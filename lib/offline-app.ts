@@ -10,7 +10,7 @@
 //   shown from it.
 // The app's own files of a stored page load through the app's bridge
 // (src/offline/loader.ts in flowplan-app), before any of this runs.
-import { appRowsKeys, offlineKind } from "./offline-kind";
+import { appRowsKeys, offlineKind, wholePictureKey } from "./offline-kind";
 import {
   DATA_CACHE,
   OFFLINE_CHANGED,
@@ -46,8 +46,12 @@ export function appOfflineFetch(
       .then((cache) => cache.match(OFFLINE_MARKER))
       .then((marker) => !!marker)
       .catch(() => false));
-  const lookup = async (kind: "static" | "data", key: string) =>
-    kind === "static" ? store.match(key) : (await store.open(DATA_CACHE)).match(key);
+  const lookup = async (kind: "static" | "data", key: string) => {
+    if (kind === "static") return store.match(key);
+    const data = await store.open(DATA_CACHE);
+    const whole = wholePictureKey(key);
+    return (await data.match(key)) ?? (whole ? data.match(whole) : undefined);
+  };
   const keep = async (key: string, response: Response) => {
     try {
       await (await store.open(DATA_CACHE)).put(key, response);

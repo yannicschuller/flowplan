@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { appRowsKeys, offlineKind } from "../lib/offline-kind";
+import { appRowsKeys, offlineKind, wholePictureKey } from "../lib/offline-kind";
+import { smallPictureUrl, SMALL_EDGES } from "../lib/small-picture-address";
 import { appOfflineFetch } from "../lib/offline-app";
 import {
   appStore,
@@ -116,6 +117,33 @@ test("the app's page requests are kept and found under the same keys as by the s
   // A document (no header) under its plain address, every record as ?rows=slim, a delta or window never.
   assert.deepEqual([keys.keep(null), keys.keep("all"), keys.keep("delta"), keys.keep("window")], [page, `${page}?rows=slim`, null, null]);
   assert.deepEqual(keys.lookups, [page, `${page}?rows=slim`]);
+});
+
+test("without a connection the small version of a picture comes from the copy, else the picture itself", async () => {
+  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: ORIGIN } }, URL, URLSearchParams };
+  const kept = new Map<string, string>();
+  context.caches = { open: async () => ({ match: async (key: string) => kept.get(key) }) };
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.api = { wholePictureKey, storedAnswer };`, context);
+  const worker = (context.self as { api: { wholePictureKey: typeof wholePictureKey; storedAnswer: (r: unknown, c: string, k: string) => Promise<string | undefined> } }).api;
+  const picture = "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  for (const edge of SMALL_EDGES) assert.equal(wholePictureKey(smallPictureUrl(picture, edge)), picture);
+  for (const key of [...SMALL_EDGES.map((edge) => smallPictureUrl(picture, edge)), picture, `${picture}?rotate=90`, `${picture}/preview?small=480`, "/api/bootstrap?small=480"])
+    assert.equal(worker.wholePictureKey(key), wholePictureKey(key), key);
+  const ask = (key: string) => worker.storedAnswer({ mode: "no-cors" }, "flowplan-data-v1", key);
+  assert.equal(await ask(`${picture}?small=480`), undefined);
+  kept.set(picture, "whole");
+  assert.equal(await ask(`${picture}?small=480`), "whole");
+  kept.set(`${picture}?small=480`, "small");
+  assert.equal(await ask(`${picture}?small=480`), "small");
+  assert.equal(await ask(picture), "whole", "never a small version for the picture");
+
+  // The iPhone and iPad app.
+  const bridge = new FakeBridge();
+  await enable(bridge);
+  bridge.unreachable = true;
+  const { fetch: answer } = appOfflineFetch(bridge, async () => text("net"), ORIGIN);
+  await bridge.put("flowplan-data-v1", picture, await responseEntry(text("whole", "image/jpeg")));
+  assert.equal(await (await answer(`${ORIGIN}${picture}?small=480`)).text(), "whole");
 });
 
 test("entries keep status, headers and every byte", async () => {

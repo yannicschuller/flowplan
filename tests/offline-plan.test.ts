@@ -43,6 +43,7 @@ const recordInput = {
   includeRecords: true,
 };
 const fileInput = { keys, referenced: [f1, f3], includeRecords: true };
+const seenInput = { keys: [`/api/files/${f1}?small=480`, `/api/files/${f2}?small=96`], referenced: [f1], includeRecords: true };
 // Flashcards (docs/specs/flashcards.md §10.4): decks studied lately, whole.
 const studyInput = { keys: [...keys, `/api/pages/${a}/study?offline=1`, `/api/pages/${c}/study?offline=1`, `/api/pages/${c}/study?limit=50`], decks: [c, d] };
 
@@ -65,6 +66,10 @@ test("records: changed ones again, hidden or deleted dropped, others added on re
 test("files: unreferenced dropped, referenced added on request", () => {
   assert.deepEqual(plan.planFiles(fileInput), { add: [`/api/files/${f3}`], drop: [`/api/files/${f2}?download=1`] });
   assert.deepEqual(plan.planFiles({ ...fileInput, includeRecords: false }).add, []);
+  // Seen in a list only, the small version of a picture (?small=) is not the
+  // picture: it stays, and the picture is added; a new version drops it.
+  assert.deepEqual(plan.planFiles(seenInput), { add: [`/api/files/${f1}`], drop: [`/api/files/${f2}?small=96`] });
+  assert.deepEqual(plan.planReplaced({ keys: [`/api/files/${f1}`, `/api/files/${f1}?small=480`], replaced: [f1] }), { refresh: [`/api/files/${f1}`], drop: [`/api/files/${f1}?small=480`] });
   // The pictures of stored flashcard decks come without records too.
   assert.deepEqual(plan.planFiles({ ...fileInput, includeRecords: false, cards: [f3.toUpperCase()] }).add, [`/api/files/${f3}`]);
   assert.deepEqual(plan.fileRefs(`{"html":"<img src=\\"/api/files/${f1}\\">","cover":"/api/files/${f1}","x":"/api/files/${f2.toUpperCase()}"}`), [f1, f2]);
@@ -88,6 +93,7 @@ test("the service worker plans the same way", () => {
   same(worker.planPages({ ...pageInput, full: true }), plan.planPages({ ...pageInput, full: true }));
   same(worker.planRecords(recordInput), plan.planRecords(recordInput));
   same(worker.planFiles(fileInput), plan.planFiles(fileInput));
+  same(worker.planFiles(seenInput), plan.planFiles(seenInput));
   same(worker.planFiles({ ...fileInput, includeRecords: false, cards: [f3] }), plan.planFiles({ ...fileInput, includeRecords: false, cards: [f3] }));
   same(worker.fileRefs(`/api/files/${f1} /api/files/${f1}`), plan.fileRefs(`/api/files/${f1} /api/files/${f1}`));
   same(worker.planStudy(studyInput), plan.planStudy(studyInput));

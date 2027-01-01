@@ -187,10 +187,17 @@ function answered(response) {
 // Files may come from the browser's own cache: those say nothing about the
 // server.
 const fromServer = (key) => key === "/" || key.startsWith("/api/bootstrap") || key.startsWith("/api/pages/");
+// A small version of a picture (?small=480) that is not in the copy: the
+// picture itself may be. Mirrors lib/offline-kind.ts (tests/offline-app.test.ts).
+const SMALL_PICTURE = /^(\/api\/files\/[0-9a-f-]{36})\?small=\d+$/i;
+function wholePictureKey(key) {
+  return SMALL_PICTURE.exec(key)?.[1] ?? null;
+}
 // The stored answer to a request; a page only with every file it loads.
 async function storedAnswer(request, cacheName, key, anyCache) {
   const rows = appRows(key);
-  for (const lookup of rows ? rows.lookups : [key]) {
+  const whole = wholePictureKey(key);
+  for (const lookup of rows ? rows.lookups : whole ? [key, whole] : [key]) {
     const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
     if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
   }
@@ -472,7 +479,8 @@ const offlinePlan = {
       const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
       if (!file) continue;
       if (!wanted.has(file)) drop.push(key);
-      else stored.add(file);
+      // A small version of a picture seen in a list is not the picture.
+      else if (!wholePictureKey(key)) stored.add(file);
     }
     const missing = [...wanted].filter((id) => !stored.has(id) && (includeRecords || always.has(id)));
     const add = [...missing.filter((id) => keep.has(id)), ...missing.filter((id) => !keep.has(id))].map((id) => `/api/files/${id}`);
