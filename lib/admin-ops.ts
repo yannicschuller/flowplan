@@ -592,6 +592,8 @@ export function startOpsWorker() {
         // Shared short-lived state: outcomes of background jobs past their
         // hour, expired print views and their staged copies.
         await (await import("./background-jobs")).sweepBackgroundJobs(now);
+        // Exports nobody fetched.
+        await (await import("./stored-exports")).sweepStoredExports(now);
         // What imports interrupted by the end of their process made
         // (lib/importers/batches.ts).
         await (await import("./importers/batches")).sweepAbandonedImports(now);

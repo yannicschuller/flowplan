@@ -53,7 +53,7 @@ const aliveTimers = () => (alive.flowplanJobsAlive ??= new Map());
 const isInterrupted = (job: { id: string; status: string; boot: string; updated_at: number | string }, now: number) =>
   job.status === "running" && (job.boot === BOOT ? !aliveTimers().has(job.id) : !hasPeers() || now - Number(job.updated_at) > JOB_ALIVE_LIMIT);
 
-const current = new AsyncLocalStorage<{ id: string; reported: number; phase?: string; asked?: number }>();
+const current = new AsyncLocalStorage<{ id: string; reported: number; phase?: string; asked?: number; launched?: boolean }>();
 
 // Cancelling (#1819): a job started with `cancellable` can be stopped while
 // it only reads. Its row says so in `error`, which nothing else uses while
@@ -182,6 +182,8 @@ export async function jobProgress(share: number, step?: JobStep) {
 // never the label, which may be a file name.
 export async function trackJob<T>(user: Pick<Identity, "id">, kind: JobKind, label: string, job: () => T | Promise<T>, what?: string): Promise<T> {
   const work = () => measureNative(what ? `job.${kind}.${what}` : `job.${kind}`, job);
+  // Part of a job that was launched: that one is recorded already.
+  if (current.getStore()?.launched) return await work();
   let jobId: string | null = null;
   try {
     jobId = await startJob(user, kind, label);
@@ -223,7 +225,7 @@ export async function launchJob<T>(
   schedule(async () => {
     const area = enterArea("jobs");
     try {
-      const value = await current.run({ id: jobId, reported: 0 }, () => measureNative(`job.${kind}`, work));
+      const value = await current.run({ id: jobId, reported: 0, launched: true }, () => measureNative(`job.${kind}`, work));
       await finishJob(jobId, undefined, JSON.stringify({ value: value === undefined ? null : value }));
     } catch (error) {
       // After its request: only the error details of the monitoring see it.

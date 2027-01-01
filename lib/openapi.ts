@@ -4780,6 +4780,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
 // other handler has at least one path here.
 export const routesOutsideSpec: Record<string, string> = {
   "app/api/pages/[id]/link-check/handler.ts": "“Check links” of a database (#1176): the server asks foreign addresses, a few at a time for the dialog that shows them; internal to the browser app",
+  "app/api/export/file/handler.ts": "The file of an export the browser app made in the background, fetched once by whoever exported it; a token gets the file from the export itself",
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/office/[action]/handler.ts": "The office editor of the browser app (#1664): its tokens are tied to a browser session, never to an API token; the connection test is administration",

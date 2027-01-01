@@ -117,6 +117,7 @@ import { openUpload, publishUpload, uploadSource, withUploadFile } from "./stora
 import { sha256File } from "./file-hashes";
 import { storeFile } from "./move-file";
 import { offThread, type PoolJobOptions } from "./worker-pool";
+import { exportStep } from "./export-steps";
 import { preparedDocument } from "./document-import";
 import { stripLocation, stripLocationFile } from "./upload-safety";
 import { withOptionColors } from "./option-colors";
@@ -699,7 +700,8 @@ async function snapshotFor(user: Identity, wid: string) {
         ...(spacePageModeOf(s.page_mode) ? { page_mode: spacePageModeOf(s.page_mode)! } : {}),
       }));
     })(),
-    pages: await mapAsync(pages, async (p) => {
+    pages: await mapAsync(pages, async (p, at) => {
+      await exportStep(at + 1, pages.length);
       const db =
         p.kind === "database"
           ? (await one<{ fields: string; views: string; record_layout: string }>(

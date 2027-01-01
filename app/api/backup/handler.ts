@@ -14,6 +14,7 @@ import {
   importArchive,
 } from "@/lib/archive";
 import { blockingJob, launchJob, trackJob, trackStream } from "@/lib/background-jobs";
+import { startedExport } from "@/lib/export-route";
 import { withIdempotency } from "@/lib/idempotency";
 import { downloadBody } from "@/lib/zip-parts";
 export const runtime = "nodejs";
@@ -39,18 +40,23 @@ function error(e: unknown) {
 export async function GET(req: Request) {
   try {
     const user = await requireUser(),
-      wid = z
-        .string()
-        .uuid()
-        .parse(new URL(req.url).searchParams.get("workspace"));
-    const stream = await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid, { owner: user.id, signal: req.signal }));
-    return new Response(downloadBody(stream, req.signal), {
-      headers: {
-        "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="flowplan-${new Date().toISOString().slice(0, 10)}.zip"`,
-        "Cache-Control": "private, no-store",
-      },
-    });
+      query = new URL(req.url).searchParams,
+      wid = z.string().uuid().parse(query.get("workspace"));
+    const answer = (stream: Readable, signal: AbortSignal) =>
+      new Response(downloadBody(stream, signal), {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="flowplan-${new Date().toISOString().slice(0, 10)}.zip"`,
+          "Cache-Control": "private, no-store",
+        },
+      });
+    // The web app: reading every page and file before the first byte outlasts
+    // a proxy's patience, so a job makes the file (lib/stored-exports.ts).
+    if (query.get("background") === "1") {
+      await requireMember(user, wid);
+      return await startedExport(user, "Flowplan", async (job) => answer(await exportArchiveStream(user, wid, job), job.signal!));
+    }
+    return answer(await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid, { owner: user.id, signal: req.signal })), req.signal);
   } catch (e) {
     return error(e);
   }

@@ -8,10 +8,11 @@
 import { useState, type ReactNode } from "react";
 import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
-import { serverMessage } from "@/lib/server-message";
 import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
-import { api, download, downloadBlob } from "../../ui";
+import { api, download } from "../../ui";
+import { prepareLargeExport } from "../../export-download";
+import { ExportProgress, useExportRun } from "../../export-run";
 import { SpaceExportDialog } from "../../space-export";
 import dynamic from "next/dynamic";
 import { settingsHash } from "@/lib/settings-sections";
@@ -56,7 +57,8 @@ export default function DataSection() {
   const t = useT();
   const { boot, mutate, onRefresh, owner } = useUserSettings();
   const canWrite = boot.workspace.role !== "viewer" && !boot.workspace.guest;
-  const [archiveBusy, setArchiveBusy] = useState(false);
+  const archive = useExportRun();
+  const [jsonBusy, setJsonBusy] = useState(false);
   const restore = useRestore(boot.workspace.id);
   const [spaceExport, setSpaceExport] = useState(false);
   const importLimit = importLimitOf(boot.myLimits);
@@ -179,24 +181,24 @@ export default function DataSection() {
           <Stack>
             <button
               className="button primary"
-              disabled={archiveBusy}
-              onClick={async () => {
-                setArchiveBusy(true);
+              disabled={archive.busy}
+              aria-busy={archive.busy || undefined}
+              onClick={() => {
                 report("archive", null);
-                try {
-                  const response = await fetch(`/api/backup?workspace=${boot.workspace.id}`);
-                  if (!response.ok) throw new Error(serverMessage((await response.json()).error));
-                  downloadBlob(`flowplan-${new Date().toISOString().slice(0, 10)}.zip`, await response.blob());
-                } catch (e) {
-                  fail("archive")(e);
-                } finally {
-                  setArchiveBusy(false);
-                }
+                void archive.run((watch) => prepareLargeExport(`/api/backup?workspace=${boot.workspace.id}`, watch)).catch(fail("archive"));
               }}
             >
               <DownloadSimple aria-hidden />
-              {archiveBusy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP mit Dateien exportieren", "Export ZIP with files")}
+              {archive.busy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP mit Dateien exportieren", "Export ZIP with files")}
             </button>
+            {archive.stage && (
+              <div className="import-wizard-running">
+                <ExportProgress stage={archive.stage} />
+                <button type="button" className="button compact" onClick={archive.cancel}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+              </div>
+            )}
             <Outcome result={results.archive} />
           </Stack>
         </SettingRow>
@@ -204,18 +206,23 @@ export default function DataSection() {
           <Stack>
             <button
               className="button"
+              disabled={jsonBusy}
+              aria-busy={jsonBusy || undefined}
               onClick={async () => {
+                setJsonBusy(true);
                 report("json", null);
                 try {
                   const data = await api(`/api/export?workspace=${boot.workspace.id}`);
                   download("flowplan-export.json", JSON.stringify(data, null, 2), "application/json");
                 } catch (e) {
                   fail("json")(e);
+                } finally {
+                  setJsonBusy(false);
                 }
               }}
             >
               <DownloadSimple aria-hidden />
-              {t("JSON ohne Dateien exportieren", "Export JSON without files")}
+              {jsonBusy ? t("Export wird erstellt …", "Creating export …") : t("JSON ohne Dateien exportieren", "Export JSON without files")}
             </button>
             <Outcome result={results.json} />
           </Stack>

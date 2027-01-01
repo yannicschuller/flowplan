@@ -10499,6 +10499,22 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").last().waitFor();
     },
   },
+  // While the server makes the file: the page it is at, and Cancel.
+  {
+    id: "space-export-running",
+    group: "Dialogs",
+    title: "Export a space: page 120 of 300",
+    path: "#settings/data",
+    covers: ["components/export-run.tsx", "components/export-download.ts", "components/space-export.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/markdown-export?background=1", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await button(page, "Export space …").click();
+      const space = dialog(page, "Export space");
+      await button(space, "Download").click();
+      await space.getByRole("progressbar").waitFor();
+    },
+  },
   {
     id: "page-tree-select",
     group: "Dialogs",
