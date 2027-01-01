@@ -214,3 +214,18 @@ test("when only the small version comes (offline), it stays, with the message ov
   assert.match(standIn()!.style.backgroundImage, /\?small=480/);
   assert.equal(shown().hidden, true);
 });
+
+test("a file with a new version since the page was opened: the new one, not what the browser still has", async () => {
+  const { fileContentChanged } = await import("../components/file-content");
+  const fresh = (n: number) => new RegExp(`^${file(n)}\\?(small=480&)?v=\\w+$`);
+  fileContentChanged(id(6));
+  fileContentChanged(id(7));
+  await open([file(6), file(7)]);
+  await wait();
+  assert.equal(asked().length, 1);
+  assert.match(asked()[0], fresh(6));
+  await arrive(shown(), 800, 600);
+  await wait();
+  assert.equal(asked().length, 3);
+  for (const src of asked().slice(1)) assert.match(src, fresh(7));
+});

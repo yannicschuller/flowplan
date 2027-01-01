@@ -7,15 +7,17 @@
 // loaded already, over the blurred placeholder. A picture the page shows
 // anyway is there at once and asks for neither.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { markedAddress } from "./file-content";
 import { usePlaceholder } from "./image-placeholder";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 import { svgOfDataUrl, svgSize, type ExpandItem, type Size } from "@/lib/expand-viewer";
 
 const addressOf = (item: ExpandItem) => (item.kind === "image" ? item.src : item.url);
+// Of a file with a new version since this page was opened, the new one.
 const smallOf = (item: ExpandItem) => {
   if (item.kind !== "image") return null;
   const small = smallPictureUrl(item.src, 480, item.alt);
-  return small === item.src ? null : small;
+  return small === item.src ? null : markedAddress(small);
 };
 const canLoad = () => typeof Image === "function";
 
@@ -120,7 +122,7 @@ export function useNextPictures(items: ExpandItem[], index: number, ready: boole
       if (item?.kind !== "image" || !item.src.startsWith("/api/")) return;
       const small = smallOf(item);
       if (small) wanted.add(small);
-      if (whole && !saving) wanted.add(item.src);
+      if (whole && !saving) wanted.add(markedAddress(item.src));
     };
     want(items[index + step], true);
     want(items[index - step], false);
@@ -130,7 +132,7 @@ export function useNextPictures(items: ExpandItem[], index: number, ready: boole
       image.src = address;
       held.current.set(address, image);
     }
-    for (const address of held.current.keys()) if (!wanted.has(address) && address !== addressOf(items[index])) held.current.delete(address);
+    for (const address of held.current.keys()) if (!wanted.has(address) && address !== markedAddress(addressOf(items[index]))) held.current.delete(address);
   }, [items, index, ready]);
   useEffect(() => {
     const images = held.current;
