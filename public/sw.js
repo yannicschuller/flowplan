@@ -193,11 +193,14 @@ const SMALL_PICTURE = /^(\/api\/files\/[0-9a-f-]{36})\?small=\d+$/i;
 function wholePictureKey(key) {
   return SMALL_PICTURE.exec(key)?.[1] ?? null;
 }
+// Where the copy may hold an answer to this address, the best one first.
+function copyKeys(key) {
+  const whole = wholePictureKey(key);
+  return appRows(key)?.lookups || (whole ? [key, whole] : [key]);
+}
 // The stored answer to a request; a page only with every file it loads.
 async function storedAnswer(request, cacheName, key, anyCache) {
-  const rows = appRows(key);
-  const whole = wholePictureKey(key);
-  for (const lookup of rows ? rows.lookups : whole ? [key, whole] : [key]) {
+  for (const lookup of copyKeys(key)) {
     const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
     if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
   }
@@ -256,7 +259,8 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     // unlocked – a copy kept earlier goes.
     if (response.headers.get("X-Flowplan-No-Copy") === "1") {
       try {
-        await (await caches.open(cacheName)).delete(key);
+        const copy = await caches.open(cacheName);
+        for (const kept of copyKeys(key)) await copy.delete(kept);
       } catch {}
       return response;
     }

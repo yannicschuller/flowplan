@@ -146,6 +146,23 @@ test("without a connection the small version of a picture comes from the copy, e
   assert.equal(await (await answer(`${ORIGIN}${picture}?small=480`)).text(), "whole");
 });
 
+test("the app keeps nothing of protected pages, and what was kept before goes", async () => {
+  const bridge = new FakeBridge();
+  await enable(bridge);
+  const page = "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f",
+    picture = "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  const open = "/api/pages/1b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  for (const key of [page, picture]) await bridge.put("flowplan-data-v1", key, await responseEntry(text("kept")));
+  const { fetch: answer } = appOfflineFetch(
+    bridge,
+    async (input) => new Response("net", { headers: String(input).includes(open) ? {} : { "X-Flowplan-No-Copy": "1" } }),
+    ORIGIN,
+  );
+  for (const asked of [`${page}?rows=window`, `${picture}?small=480`, open]) assert.equal(await (await answer(`${ORIGIN}${asked}`)).text(), "net");
+  for (let i = 0; i < 50 && ((await bridge.keys("flowplan-data-v1")).join() !== open); i++) await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual(await bridge.keys("flowplan-data-v1"), [open]);
+});
+
 test("entries keep status, headers and every byte", async () => {
   const bytes = new Uint8Array(70000).map((_, i) => (i * 7) % 256);
   assert.deepEqual(fromBase64(toBase64(bytes)), bytes);

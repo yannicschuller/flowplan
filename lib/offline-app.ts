@@ -57,6 +57,12 @@ export function appOfflineFetch(
       await (await store.open(DATA_CACHE)).put(key, response);
     } catch {}
   };
+  const drop = async (keys: string[]) => {
+    try {
+      const data = await store.open(DATA_CACHE);
+      for (const key of keys) await data.delete(key);
+    } catch {}
+  };
 
   const answer: typeof fetch = async (input, init) => {
     let request: Request;
@@ -85,7 +91,9 @@ export function appOfflineFetch(
     try {
       const response = await original(input, init);
       const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-      if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
+      // Protected pages (#950): never in the copy, and one kept earlier goes.
+      if (response.headers.get("X-Flowplan-No-Copy") === "1") void drop(rows ? rows.lookups : [key, wholePictureKey(key) ?? key]);
+      else if (kind === "data" && keptAs && response.ok && response.status === 200) void keep(keptAs, response.clone());
       return response;
     } catch (error) {
       // Only a failed network, not a cancelled request.
