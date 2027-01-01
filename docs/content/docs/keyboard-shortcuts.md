@@ -34,7 +34,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Eingehenden [Anruf](/calls#anrufe-im-chat) annehmen / ablehnen, auch beim Schreiben {since=0.18.0} |
 | – | Helles oder dunkles Design (nur mit eigenem Kürzel) |
-| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen; aus einem Untermenü zuerst zurück zu seinem Eintrag {since=0.18.0} |
+| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen; Untermenüs zuerst {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor: die letzte Eingabe) |
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).
@@ -70,7 +70,7 @@ Das Suchfeld filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, 
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
-- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste); Übersicht und Hinweise an Knöpfen nennen sie dann nicht mehr. {since=0.18.0}
+- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
 - Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten (mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>) und drückst eine Ziffer. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
@@ -164,7 +164,7 @@ Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Ein Kürzel
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Nochmal / Schwer / Gut / Leicht |
 | <kbd>A</kbd> … <kbd>E</kbd> | Multiple Choice: Antwort wählen |
 | <kbd>H</kbd> / <kbd>S</kbd> | Hinweis / Notizzettel |
-| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Letzte Wertung oder Kartenaktion rückgängig |
+| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Wertung oder Kartenaktion rückgängig |
 | <kbd>-</kbd> / <kbd>@</kbd> | Karte zurückstellen / aussetzen |
 | ++⌘ 1++ … ++⌘ 4++ | Karte markieren |
 | <kbd>I</kbd> / <kbd>E</kbd> | Karteninfo / Eintrag bearbeiten |

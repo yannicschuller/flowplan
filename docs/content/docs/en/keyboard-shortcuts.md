@@ -34,7 +34,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Accept / decline an incoming [call](/calls#calls-in-the-chat), also while typing {since=0.18.0} |
 | – | Light or dark theme (no default, you can set one) |
-| <kbd>Esc</kbd> | Close a dialog, menu or the search; from a submenu, first back to its entry {since=0.18.0} |
+| <kbd>Esc</kbd> | Close a dialog, menu or the search; submenus first {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo a deletion, move or bulk edit while the **Undo** notice shows (outside text fields; in the editor: the last input) |
 
 Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kbd> can be changed, see [Your own shortcuts](#your-own-shortcuts).
@@ -69,7 +69,7 @@ First <kbd>G</kbd>, then a second letter within about a second: that takes you t
 The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
 - The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default.
-- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts); overview and button hints then omit them. {since=0.18.0}
+- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.18.0}
 - The shortcuts of the editor, page tree, presentations and split view are fixed.
 
 For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the keys and press a digit. {since=0.14.1}
@@ -163,7 +163,7 @@ In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. Set 
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Again / Hard / Good / Easy |
 | <kbd>A</kbd> … <kbd>E</kbd> | Multiple choice: pick an answer |
 | <kbd>H</kbd> / <kbd>S</kbd> | Hint / scratchpad |
-| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Undo last rating or card action |
+| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Undo rating or card action |
 | <kbd>-</kbd> / <kbd>@</kbd> | Bury / suspend the card |
 | ++⌘ 1++ … ++⌘ 4++ | Flag the card |
 | <kbd>I</kbd> / <kbd>E</kbd> | Card info / edit the record |
