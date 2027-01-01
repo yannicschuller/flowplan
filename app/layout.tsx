@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+// The app's typefaces, in the bundled styles: no request of their own before
+// the first paint. The file also stands alone (exports, lib/export-pdf.ts).
+import "../public/fonts.css";
 import "./palette.css";
 import "./globals.css";
 import "./expand-viewer.css";
@@ -238,7 +241,6 @@ export default async function RootLayout({
           type="font/woff2"
           crossOrigin=""
         />
-        <link rel="stylesheet" href="/fonts.css" />
         {/* The labels the style sheets draw (page break, callouts) in the
             page's language, from the translations (lib/content-labels.ts). */}
         <style data-content-labels="" dangerouslySetInnerHTML={{ __html: contentLabelsCss(translate(locale)) }} />

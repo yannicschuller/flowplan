@@ -312,6 +312,8 @@ const config: NextConfig = {
           { key: "Cache-Control", value: "no-cache" },
         ],
       },
+      // The app's typefaces never change under their name (tests/fonts.test.ts).
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Files (lib/file-response.ts): kept by the browser and asked for
       // again each time – "no-cache" with an ETag; the read permission is
       // checked on every request and an unchanged file answers 304.
