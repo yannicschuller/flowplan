@@ -130,6 +130,7 @@ test("the links of a record stand beside the button that opens it, in every view
       { id: "board", name: "Board", type: "board", groupBy: "done", filters: [], sorts: [] },
       { id: "gallery", name: "Galerie", type: "gallery", filters: [], sorts: [] },
       { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
+      { id: "before", name: "Seite zuerst", type: "list", filters: [], sorts: [], fieldOrder: ["site", "title", "note", "done"] },
       { id: "checklist", name: "Checkliste", type: "checklist", filters: [], sorts: [], checklist: { meta: ["site", "note"] } },
       { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], phoneFields: ["site", "note"] },
     ],
@@ -137,7 +138,7 @@ test("the links of a record stand beside the button that opens it, in every view
   await command({ action: "row.create", pageId: db.id, cells: { title: "Messestand", site: "https://example.org/plan", note: "Halle vier" } });
   const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The table shows its records as cards on a phone only.
-  for (const view of ["board", "gallery", "list", "checklist", ...(phone ? ["table"] : [])]) {
+  for (const view of ["board", "gallery", "list", "before", "checklist", ...(phone ? ["table"] : [])]) {
     await page.goto(`/#page=${db.id}&view=${view}`);
     const record = page.locator("[data-row-id]:has(.card-opener)");
     const opener = record.getByRole("button", { name: "Messestand", exact: true });
@@ -165,7 +166,7 @@ test("the links of a record stand beside the button that opens it, in every view
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener, view).toBeFocused();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(view === "before" ? "Shift+Tab" : "Tab");
     await expect(link, view).toBeFocused();
     await opener.press("Enter");
     await expect(dialog, view).toBeVisible();

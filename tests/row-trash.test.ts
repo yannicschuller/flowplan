@@ -348,3 +348,20 @@ test("emptying the trash deletes all of its records, not the newest 500", async 
   assert.equal(statements.filter((s) => s.startsWith("DELETE FROM page_ink ")).length, 1);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM row_trash WHERE workspace_id=?", wid))!.n), 0);
 });
+
+test("the trash calls a record by its linked record, but never by a private one (#2081)", async () => {
+  const workspaceId = await createWorkspace(owner.id, "Kundenarbeit");
+  const spaceId = (await bootstrap(owner, workspaceId)).spaces[0].id;
+  const [clients, projects] = await mapAsync(["Kunden", "Mandate"], async (title) => (await act({ action: "page.create", workspaceId, spaceId, title, kind: "database" })).id);
+  const d = await database(projects);
+  await act({ action: "database.update", pageId: projects, version: d.version, fields: [{ id: "title", name: "Kunde", type: "relation", relationPage: clients }], views: [{ ...d.views[0], filters: [], sorts: [] }] });
+  const titles: string[] = [];
+  for (const access of ["inherit", "private"]) {
+    const client = (await act({ action: "row.create", pageId: clients, cells: { title: `Kunde ${access}` } })).id;
+    await run("UPDATE rows SET access=? WHERE id=?", access, client);
+    const project = await act({ action: "row.create", pageId: projects, cells: { title: [client] } });
+    await act({ action: "row.delete", pageId: projects, rowId: project.id });
+    titles.push((await listRowTrash(owner, workspaceId)).find((r) => r.id === project.id)!.title);
+  }
+  assert.deepEqual(titles, ["Kunde inherit", "Nicht verfügbar"]);
+});

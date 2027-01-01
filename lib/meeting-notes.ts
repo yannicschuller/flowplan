@@ -23,7 +23,7 @@ import { createPage } from "./seed";
 import { escaped, htmlState } from "./document-server";
 import { indexPageTasks } from "./doc-tasks";
 import { syncedAttendees, type Attendee } from "./calendar-sync";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { visibleFields } from "./field-access";
 import { contentLocale, ct } from "./content-locale";
 import { localeTag } from "./i18n";
@@ -161,7 +161,7 @@ export async function createMeetingNote(user: Identity, input: unknown) {
     const declared = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
     const fields = await visibleFields(user, page, declared);
     const cells = JSON.parse(row.cells as unknown as string) as Record<string, unknown>;
-    if (declared[0] && fields.includes(declared[0])) title = cellText(cells[declared[0].id]) || title;
+    if (declared[0] && fields.includes(declared[0])) title = (await recordTitle(declared, cells, undefined, { reader: user })) || title;
     for (const f of fields.filter((f) => f.type === "person")) {
       const value = cells[f.id];
       for (const v of Array.isArray(value) ? value : [value]) if (typeof v === "string" && v) userIds.push(v);

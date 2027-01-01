@@ -234,6 +234,17 @@ test("the filter editor's buttons, and why it did not save, stay in view above a
   // At the top of a filter longer than the window.
   await expect(filter.getByLabel("Filterwert", { exact: true }).last()).not.toBeInViewport();
   for (const name of ["Alle Filter entfernen", "Abbrechen", "Anwenden"]) await expect(filter.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  // On a phone they share the width: each of their lines is full.
+  if (testInfo.project.name === "mobile")
+    expect(
+      await filter.locator(".filter-editor-actions").evaluate((foot) => {
+        const style = getComputedStyle(foot),
+          { left, right } = foot.getBoundingClientRect();
+        const lines = new Map<number, DOMRect[]>();
+        for (const box of [...foot.querySelectorAll("button")].map((b) => b.getBoundingClientRect())) lines.set(Math.round(box.top), [...(lines.get(Math.round(box.top)) ?? []), box]);
+        return [...lines.values()].every((line) => Math.abs(line[0].left - left - parseFloat(style.paddingLeft)) < 2 && Math.abs(right - parseFloat(style.paddingRight) - line.at(-1)!.right) < 2);
+      }),
+    ).toBe(true);
   // A change that is not saved says so beside the buttons.
   await page.route("**/api/command", (route) => (route.request().postDataJSON()?.action === "database.update" ? route.fulfill({ status: 400, json: { error: "Ungültige Eingabe." } }) : route.fallback()));
   await filter.getByLabel("Filterwert", { exact: true }).first().fill("Anderes");

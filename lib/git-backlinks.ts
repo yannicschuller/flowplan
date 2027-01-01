@@ -208,6 +208,9 @@ async function commentBody(page: Page, rowIds: string[]) {
   const idField = fields.find((f) => f.type === "id" && f.prefix);
   if (!idField) return [];
   const titleField = fields.find((f) => f.type !== "id");
+  // Whoever reads the repository reads the comment: no people and no linked
+  // records in it, and never their ids.
+  const unnamed = titleField?.type === "person" || titleField?.type === "relation";
   // Nobody has entered a PIN: a database below a locked journal shows numbers only.
   const locked = await journalLocked(NOBODY, page);
   const rows: { id: string; cells: string; number: number; access: string | null }[] = [];
@@ -224,7 +227,7 @@ async function commentBody(page: Page, rowIds: string[]) {
     .sort((a, b) => a.number - b.number)
     .map((row) => {
       const key = ticketId(idField, row.number);
-      const restricted = locked || row.access === "private";
+      const restricted = locked || unnamed || row.access === "private";
       let title = "";
       if (!restricted)
         try {

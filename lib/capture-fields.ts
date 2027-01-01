@@ -25,7 +25,7 @@ import { unwritableFieldIds, visibleFields } from "./field-access";
 import { rowRoleResolver } from "./row-access";
 import { validateCellPatch } from "./database-operations";
 import { isMultiPerson } from "./person-values";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { localToInstant, validZone } from "./date-values";
 import { MAX_SHORTHAND_OPTIONS, norm, relationQueries, shorthandUses, type CaptureMember, type CaptureProperty, type CaptureRecord, type ShorthandUse } from "./capture-parse";
 import type { Field, Identity, Page } from "./types";
@@ -35,6 +35,8 @@ import type { Field, Identity, Page } from "./types";
 export const CAPTURE_FIELD_TYPES = ["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "person", "relation"] as const;
 // Records of a database looked at for a title (the most recently changed).
 const MAX_SCANNED = 5000;
+// Fewer where the title is a linked record: each one is looked up by itself.
+const MAX_SCANNED_LINKED = 500;
 const MAX_RECORDS = 20;
 // Records per relation property handed to the shorthand.
 const MAX_RELATION_CANDIDATES = 200;
@@ -60,7 +62,7 @@ export async function capturableFields(user: Identity, page: Page) {
   return out;
 }
 
-type RelationTarget = { page: Page; titleId: string };
+type RelationTarget = { page: Page; title: Field };
 // The database a relation links to, when the person may read it and its
 // titles; never one of an end-to-end encrypted space (no titles on the server).
 async function relationTarget(user: Identity, f: Field): Promise<RelationTarget | null> {
@@ -71,7 +73,7 @@ async function relationTarget(user: Identity, f: Field): Promise<RelationTarget 
   const fields = (await database(page.id)).fields;
   const title = fields[0];
   if (!title || !(await visibleFields(user, page, fields)).some((v) => v.id === title.id)) return null;
-  return { page, titleId: title.id };
+  return { page, title };
 }
 
 // Records of the relation's database the person may read, with their
@@ -80,19 +82,22 @@ async function readableRecords(user: Identity, target: RelationTarget, keep: (ke
   const rows = await all<{ id: string; access: string; created_by: string | null; cells: string }>(
     "SELECT id,access,created_by,cells FROM rows WHERE page_id=? ORDER BY updated_at DESC LIMIT ?",
     target.page.id,
-    MAX_SCANNED,
+    target.title.type === "relation" ? MAX_SCANNED_LINKED : MAX_SCANNED,
   );
+  const names = new Map<string, string>();
   const readable = await rowRoleResolver(user, target.page);
   const out: (CaptureRecord & { key: string })[] = [];
   for (const row of rows) {
-    let title = "";
+    if (!readable(row)) continue;
+    let cells: Record<string, unknown>;
     try {
-      title = cellText((JSON.parse(row.cells) as Record<string, unknown>)[target.titleId]).replace(/\s+/g, " ").trim().slice(0, 300);
+      cells = JSON.parse(row.cells);
     } catch {
       continue;
     }
+    const title = (await recordTitle([target.title], cells, undefined, { reader: user, names })).replace(/\s+/g, " ").trim().slice(0, 300);
     const key = norm(title);
-    if (!key || !keep(key) || !readable(row)) continue;
+    if (!key || !keep(key)) continue;
     out.push({ id: row.id, title, key });
     if (out.length >= limit) break;
   }

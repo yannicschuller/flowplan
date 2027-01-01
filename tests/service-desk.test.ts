@@ -90,6 +90,26 @@ test("customer and team talk through the record", async () => {
   await assert.rejects(async () => await customerReply(token, { body: "   " }));
 });
 
+test("a record titled by a person or a linked record: the customer and the team read no id (#2081)", async () => {
+  const token = (await submit({ title: "Access", mail: "mia@example.com" })).ticket!;
+  const row = (await one<{ row_id: string }>("SELECT row_id FROM tickets WHERE token=?", token))!.row_id;
+  for (const [type, value] of [["person", owner.id], ["relation", [row]]] as const) {
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "by", name: "By", type, relationPage: desk }, ...fields]), desk);
+    const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row))!.cells);
+    await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...cells, by: value }), row);
+    try {
+      assert.equal((await customerTicket(token)).subject, "");
+      await run("DELETE FROM notifications WHERE user_id=?", owner.id);
+      await transaction(async () => await customerReply(token, { body: "Any news?" }));
+      assert.equal((await one<{ body: string }>("SELECT body FROM notifications WHERE user_id=?", owner.id))!.body, "Neue Kundenantwort zu „Support“");
+      await act({ action: "ticket.reply", pageId: desk, rowId: row, body: "Soon." });
+      assert.equal((await mails()).filter((m) => m.recipient === "mia@example.com").at(-1)!.subject, "New reply to your request");
+    } finally {
+      await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), desk);
+    }
+  }
+});
+
 test("switching the portal off closes the links", async () => {
   const token = (await submit({ title: "Later" })).ticket!;
   const config = (await formSettings(desk))!.config;

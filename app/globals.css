@@ -13721,11 +13721,11 @@ tr.order-drop-after > td {
   .filter-group-actions > button {
     justify-content: flex-start;
   }
-  .advanced-filter-editor .modal-actions {
+  .filter-editor-actions {
     flex-wrap: wrap;
   }
   /* Narrow screens: the buttons share the width instead of one dangling. */
-  .advanced-filter-editor .modal-actions > .button {
+  .filter-editor-actions > .button {
     flex: 1 1 auto;
   }
 }
@@ -23065,6 +23065,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
    looks and answers like the button it was. */
 .opener-area {
   position: relative;
+  isolation: isolate;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
@@ -23097,13 +23098,16 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
+/* z-index: those of a list may stand before the title. */
 :is(.card-properties, .record-list-properties, .phone-card-chips, .checklist-meta) a {
   position: relative;
+  z-index: 1;
 }
 @media (hover: hover) {
   /* Under a mouse all of the properties, for their tooltips. */
   .opener-area > :is(.card-properties, .record-list-properties, .checklist-meta) {
     position: relative;
+    z-index: 1;
   }
 }
 @media (hover: hover) and (pointer: fine) {

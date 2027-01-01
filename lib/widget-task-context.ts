@@ -22,6 +22,7 @@
 // builds without them read the answer as before.
 import { one } from "./db";
 import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { hiddenFieldsFor, visibleFields } from "./field-access";
 import { isTagField } from "./page-properties";
 import { pageTagNames } from "./page-properties-server";
@@ -103,7 +104,7 @@ export async function widgetTaskDetails(user: Identity, tasks: readonly TaskRef[
       if (target.hiddenRows.has(rowId)) continue;
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, targetId);
       if (!row) continue;
-      const title = cellText(parseJson<Record<string, unknown>>(row.cells, {})[titleField.id]).replace(/\s+/g, " ").trim();
+      const title = (await recordTitle(target.fields, parseJson<Record<string, unknown>>(row.cells, {}), undefined, { reader: user, channel: true })).replace(/\s+/g, " ").trim();
       return { title: clip(title || untitled(), CONTEXT), database: clip(target.access.page.title || untitled(), DATABASE) };
     }
     return null;

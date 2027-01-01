@@ -190,7 +190,7 @@ export async function board(source: Source): Promise<BoardBody | null> {
   // Every record counts, only the shown cards are read whole.
   const { rows } = await records(source, { cells: [group.id] });
   const members = [...cells.members].map(([id, name]) => ({ id, name }));
-  const columns = configuredGroups(databaseGroups(rows, group, cells.related, members, translate(cells.lang)), { ...source.view, type: "board" })
+  const columns = configuredGroups(databaseGroups(rows, group, cells.related, members, translate(cells.lang), { fields: source.fields, schemas: cells.schemas }), { ...source.view, type: "board" })
     .filter((g) => g.key !== "empty" || g.rows.length)
     .slice(0, RECORD_LIMITS.boardColumns);
   const whole = await wholeRecords(source, [...new Set(columns.flatMap((g) => g.rows.slice(0, RECORD_LIMITS.boardCards).map((row) => row.id)))]);
@@ -351,7 +351,7 @@ export async function chart(source: Source, config: Partial<ChartConfig> & { kin
   await withRelated(source, read);
   const { rows } = await records(source, { cells: read.map((f) => f.id), computeOnly: read.map((f) => f.id) });
   const members = [...cells.members].map(([id, name]) => ({ id, name }));
-  const all = chartPoints(rows, fields, chosen, cells.related, members).filter((p): p is typeof p & { value: number } => p.value !== null);
+  const all = chartPoints(rows, fields, chosen, cells.related, members, t, { schemas: cells.schemas, sprints: cells.sprints }).filter((p): p is typeof p & { value: number } => p.value !== null);
   const label = (point: (typeof all)[number]) => {
     if (!x) return t("Alle Einträge", "All records");
     if (point.key === "empty") return t("Ohne Wert", "No value");

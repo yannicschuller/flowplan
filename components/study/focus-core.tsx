@@ -317,12 +317,6 @@ export function FocusSession({
     open.current = true;
     return () => void (open.current = false);
   }, []);
-  const close = useCallback(() => {
-    if (!ratings.waiting().length) return closeRef.current();
-    busy.current = "close";
-    setClosing(true);
-    void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
-  }, [ratings]);
   // The deck's new state; its counts only when they know every rating.
   const adopt = useCallback(
     (answer: Ready) => {
@@ -514,8 +508,9 @@ export function FocusSession({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deck?.params, deck?.zone, deck?.dayStart, shown?.reviewId, shown?.revealed],
   );
+  // `waited`: it was given while the card's flag was being saved.
   const rate = useCallback(
-    async (rating: StudyRating) => {
+    async (rating: StudyRating, waited = false) => {
       // A second press in the same moment is no answer to the next card.
       if (!shown?.revealed || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
       if (busy.current) {
@@ -531,7 +526,8 @@ export function FocusSession({
         putHistory((h) => [...h, { reviewId, card, rating, wasNew, durationMs }].slice(-UNDO_DEPTH));
         setRated((r) => [...r, { id: reviewId, key: keyOf(card), rating, wasNew }]);
         setPosition((p) => p + 1);
-        setError("");
+        // That the flag failed stays said.
+        if (!waited) setError("");
       };
       const send = (refusal: (e: Error & { status?: number }) => void) =>
         ratings.send(
@@ -595,6 +591,19 @@ export function FocusSession({
     },
     [shown, deck, outcomes, ratings, adopt, putHistory, forward, patiently, t],
   );
+  const close = useCallback(() => {
+    // A rating that waits for the flag goes into the line behind it.
+    const soon = rateSoon.current;
+    if (soon) {
+      rateSoon.current = null;
+      busy.current = false;
+      void rate(soon.rating, true);
+    }
+    if (!ratings.waiting().length) return closeRef.current();
+    busy.current = "close";
+    setClosing(true);
+    void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
+  }, [ratings, rate]);
   // A card action (#811) on the card shown: logged for undo like a rating;
   // a card that leaves the session makes way for the next one.
   const actOnCard = useCallback(
@@ -607,8 +616,7 @@ export function FocusSession({
       }
       busy.current = request.op === "flag" ? "flag" : "save";
       try {
-        await ratings.settled();
-        const answer = await actions.run(shown.card, request);
+        const answer = await ratings.inOrder(() => actions.run(shown.card, request));
         if (answer.deck) adopt(answer.deck);
         setError("");
         const flagName = (n: number) => t(FLAG_NAMES[n as 1].de, FLAG_NAMES[n as 1].en);
@@ -634,7 +642,6 @@ export function FocusSession({
         if (LEAVES.has(request.op)) await patiently(() => forward(said[request.op]));
       } catch (e) {
         undoSoon.current = false;
-        rateSoon.current = null;
         setError((e as Error).message);
       } finally {
         busy.current = false;
@@ -644,8 +651,9 @@ export function FocusSession({
     [shown, forward, patiently, adopt, putHistory, ratings, t],
   );
   const undo = useCallback(async () => {
-    // A rating that still waits was last: it is not given.
-    if (rateSoon.current) {
+    // A rating that still waits was last: it is not given. Unless this is the
+    // undo that waited before it.
+    if (rateSoon.current && (busy.current || !undoSoon.current)) {
       rateSoon.current = null;
       return;
     }
@@ -656,14 +664,15 @@ export function FocusSession({
     undoSoon.current = false;
     const wanted = historyNow.current.at(-1);
     if (!wanted) return;
-    busy.current = "undo";
+    // Taking a flag back leaves the card too: a rating waits for it.
+    busy.current = wanted.action?.op === "flag" ? "flag" : "undo";
     await ratings.settled();
     // As it is now: kept on the device meanwhile, or refused – then its card
     // is back already.
     const last = historyNow.current.find((done) => done.reviewId === wanted.reviewId);
     const ended = () => {
       busy.current = false;
-      if (undoSoon.current) setUndoTurn((n) => n + 1);
+      if (undoSoon.current || rateSoon.current) setUndoTurn((n) => n + 1);
     };
     if (!last) return ended();
     // The card again; the one shown waits behind it (unless it is that card
@@ -714,7 +723,7 @@ export function FocusSession({
     const soon = rateSoon.current;
     if (!soon || busy.current) return;
     rateSoon.current = null;
-    if (soon.reviewId === shown?.reviewId) void rate(soon.rating);
+    if (soon.reviewId === shown?.reviewId) void rate(soon.rating, true);
   }, [undoTurn, rate, shown?.reviewId]);
   // Keys win over the app's shortcuts while the session is open. Renewed with
   // the card shown, not a moment later: a quick Z takes back what is seen.

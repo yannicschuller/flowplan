@@ -9,7 +9,7 @@
 // journal PIN, not in an end-to-end encrypted space, not archived) and the
 // record itself writable (record permissions, lib/row-access.ts).
 import { all, one } from "./db";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { ct } from "./content-locale";
 import { databaseSettings } from "./database-settings";
 import { doneRule, isDone } from "./database-settings-schema";
@@ -208,7 +208,7 @@ export async function searchTimeTargets(user: Identity, workspaceId: string, que
     if (!db || db.page.workspace_id !== workspaceId) continue;
     const row = await one<{ id: string; access: string; created_by: string | null; cells: string }>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", hit.rowId!, db.page.id);
     if (!row || !db.writable(row)) continue;
-    const title = db.title ? clip(cellText((JSON.parse(row.cells || "{}") as Record<string, unknown>)[db.title.id]), 80) : "";
+    const title = db.title ? clip(await recordTitle([db.title], JSON.parse(row.cells || "{}"), undefined, { reader: user }), 80) : "";
     out.push({
       pageId: db.page.id,
       rowId: row.id,

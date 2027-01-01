@@ -387,6 +387,34 @@ test("own and administrators' overviews list record links and revoke them", asyn
   assert.equal(await recordScope(token), null);
 });
 
+test("linked records titled by a person or by a linked record stay unnamed on a record link (#2081)", async () => {
+  const clients = await page({ kind: "database", title: "Clients" }),
+    team = await page({ kind: "database", title: "Team" }),
+    projects = await page({ kind: "database", title: "Projects" }),
+    tasks = await page({ kind: "database", title: "Tasks" });
+  const define = (pageId: string, fields: unknown[]) => run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pageId);
+  await define(team, [{ id: "title", name: "Who", type: "person" }]);
+  await define(projects, [{ id: "title", name: "Client", type: "relation", relationPage: clients }]);
+  await define(tasks, [
+    { id: "title", name: "Name", type: "text" },
+    { id: "project", name: "Project", type: "relation", relationPage: projects },
+    { id: "with", name: "With", type: "relation", relationPage: team },
+  ]);
+  const add = async (pageId: string, cells: Record<string, unknown>, access = "inherit") => {
+    const rid = id();
+    await run("INSERT INTO rows(id,page_id,cells,created_by,access) VALUES(?,?,?,?,?)", rid, pageId, JSON.stringify(cells), owner.id, access);
+    return rid;
+  };
+  const secret = await add(clients, { title: "Secret client" }, "private"),
+    known = await add(clients, { title: "Known client" });
+  const task = await add(tasks, { title: "Offer", project: [await add(projects, { title: [secret] }), await add(projects, { title: [known] })], with: [await add(team, { title: owner.id })] });
+  const token = await share(tasks, task);
+  await command(owner, { action: "record.share.fields", pageId: tasks, rowId: task, fields: ["project", "with"] });
+  const scope = (await recordScope(token))!;
+  assert.deepEqual(scope.shown.map((f) => f.id), ["project", "with"]);
+  assert.deepEqual((await recordReferenceNames(scope)).relations, { project: ["—", "—"], with: ["—"] });
+});
+
 test("relations on a record link show only titles the link's creator may read", async () => {
   // Alice keeps salaries in her private space; a team record links to one
   // of them (set by someone who sees both). Bob edits the team record but

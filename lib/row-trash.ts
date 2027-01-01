@@ -99,7 +99,8 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
     rowId,
     page.id,
     page.workspace_id,
-    (await recordTitle(fields, JSON.parse(row.cells), undefined, { reader: user })).slice(0, 300) ||
+    // Kept for everybody who sees the trash: no private record's title.
+    (await recordTitle(fields, JSON.parse(row.cells), undefined, { reader: user, channel: true })).slice(0, 300) ||
       ct("Ohne Titel", "Untitled"),
     JSON.stringify(payload),
     user.id,
