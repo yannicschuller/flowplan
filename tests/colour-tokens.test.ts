@@ -46,6 +46,8 @@ test("a switch that is off is seen on every ground, in every background a worksp
         assert.ok(ratio >= 3, `${preset.id}, ${mode}: --switch-off on --${ground} ${ratio.toFixed(2)}`);
       }
   assert.match(css, /\n\.switch \{[^}]*background: var\(--switch-off\);/);
+  // Under the mouse too: buttons are highlighted in almost the page's colour.
+  assert.match(css, /\n {2}\.switch:hover \{[^}]*background: var\(--switch-off\);/);
   // The switch of the dialogs' rows is a checkbox of its own.
   const dialogs = stylesheets().find(([file]) => file.endsWith("settings-dialog.css"))![1];
   assert.match(dialogs, /\ninput\.sd-switch \{[^}]*var\(--switch-off\);/);

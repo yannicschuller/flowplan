@@ -71,6 +71,12 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   await rate.pressSequentially("85");
   await expect(rate).toHaveValue("85");
   await rate.fill("90");
+  // Escape while it is being typed asks before the change is gone.
+  await rate.press("Escape");
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(rate).toHaveValue("90");
   await setup.getByLabel("Neue Karten pro Tag").fill("");
   await expect(setup.getByLabel("Neue Karten pro Tag")).toHaveValue("");
   await rate.focus();

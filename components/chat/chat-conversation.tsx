@@ -62,10 +62,11 @@ function reading(box: HTMLElement) {
 type Scheduled = { id: string; text: string | null; cipher: string | null; threadId: string | null; alsoChannel: boolean; mentions?: string[]; mentionsChannel?: boolean; attachments: string[]; sendAt: number };
 
 // The list under the pin: the messages themselves, also from further back
-// than what the conversation has loaded.
-function PinnedMessages({ channelId, pinned, spaceId }: { channelId: string; pinned: string[]; spaceId: string | null }) {
+// than what the conversation has loaded (`shown`: those follow an edit).
+function PinnedMessages({ channelId, pinned, shown, spaceId }: { channelId: string; pinned: string[]; shown: ChatMessage[]; spaceId: string | null }) {
   const t = useT();
-  const { data: messages, error, reload } = useLoad(async () => (await api<{ messages: ChatMessage[] }>(`/api/chat/pins?channel=${channelId}`)).messages, { key: channelId });
+  const { data, error, reload } = useLoad(async () => (await api<{ messages: ChatMessage[] }>(`/api/chat/pins?channel=${channelId}`)).messages, { key: channelId });
+  const messages = useMemo(() => data?.map((m) => shown.find((now) => now.id === m.id) ?? m), [data, shown]);
   const ids = pinned.join();
   const seen = useRef(ids);
   useEffect(() => {
@@ -787,7 +788,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         {channel && !channel.rules.voice && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
         {/* A voice room (schema 187): its call always open, one click in. */}
         {channel && channel.rules.voice && !channel.archived && <VoiceRoomBar ctx={ctx} channelId={channelId} mayStart={channel.mayCall} call={call} />}
-        {showPins && conv.pinned.length > 0 && <PinnedMessages key={channelId} channelId={channelId} pinned={conv.pinned} spaceId={keyOpen ? spaceId : null} />}
+        {showPins && conv.pinned.length > 0 && <PinnedMessages key={channelId} channelId={channelId} pinned={conv.pinned} shown={conv.messages} spaceId={keyOpen ? spaceId : null} />}
         {encrypted && !keyOpen && (
           <div className="chat-locked" role="status">
             <Lock size={14} aria-hidden="true" />
@@ -923,6 +924,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           onKeyDown={(e) => {
             // What took the key itself (suggestions, an edit, a menu) keeps it.
             if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+            // Files attached to the reply are not kept as its text is.
+            if (e.currentTarget.querySelector(".chat-composer-files")) return;
             e.preventDefault();
             closeThread();
           }}

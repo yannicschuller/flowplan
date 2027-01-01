@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CursorClick, Hand, HighlighterCircle, X } from "@phosphor-icons/react";
-import { choiceKeys, ownChoiceKey } from "../choice-keys";
+import { afterPress, choiceKeys, ownChoiceKey } from "../choice-keys";
 import { useT } from "../i18n";
 import { InkLayer } from "../ink/ink-layer";
 import { PaperSvg, PdfBackground } from "./paper";
@@ -213,10 +213,11 @@ export function NotebookPresentation({
     const key = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]") || ownChoiceKey(event)) return;
       const k = shortcutLetter(event);
-      // Buttons of the bar and links on the sheet keep Enter and Space; the
-      // button that started it, behind the presentation, still has the focus.
+      // Buttons of the bar and links on the sheet keep Enter and Space, unless
+      // they were only clicked; the button that started it, behind the
+      // presentation, still has the focus.
       const pressable = (event.target as HTMLElement | null)?.closest?.("button, a");
-      if ((k === "Enter" || k === " ") && pressable && root.current?.contains(pressable)) return wake();
+      if ((k === "Enter" || k === " ") && pressable && !afterPress(event) && root.current?.contains(pressable)) return wake();
       if (k === "Escape") {
         event.preventDefault();
         event.stopPropagation();

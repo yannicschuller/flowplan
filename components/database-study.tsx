@@ -674,13 +674,13 @@ export function StudySetup({ open, onClose, database, rows, onSave }: { open: bo
         >
           <SettingsGroup>
             <SettingsRow label={t("Neue Karten pro Tag", "New cards per day")} htmlFor={`${formId}-new`} inline>
-              <NumberInput id={`${formId}-new`} className="study-number" min={0} max={9999} value={draft.newPerDay} onValue={(newPerDay) => setDraft({ ...draft, newPerDay })} />
+              <NumberInput id={`${formId}-new`} className="study-number" min={0} max={9999} value={draft.newPerDay} live onValue={(newPerDay) => setDraft({ ...draft, newPerDay })} />
             </SettingsRow>
             <SettingsRow label={t("Wiederholungen pro Tag", "Reviews per day")} htmlFor={`${formId}-reviews`} inline>
-              <NumberInput id={`${formId}-reviews`} className="study-number" min={0} max={99999} value={draft.reviewsPerDay} onValue={(reviewsPerDay) => setDraft({ ...draft, reviewsPerDay })} />
+              <NumberInput id={`${formId}-reviews`} className="study-number" min={0} max={99999} value={draft.reviewsPerDay} live onValue={(reviewsPerDay) => setDraft({ ...draft, reviewsPerDay })} />
             </SettingsRow>
             <SettingsRow label={t("Behaltensrate (%)", "Retention (%)")} htmlFor={`${formId}-retention`} inline>
-              <NumberInput id={`${formId}-retention`} className="study-number" min={70} max={99} value={Math.round(draft.retention * 100)} onValue={(percent) => setDraft({ ...draft, retention: percent / 100 })} />
+              <NumberInput id={`${formId}-retention`} className="study-number" min={70} max={99} value={Math.round(draft.retention * 100)} live onValue={(percent) => setDraft({ ...draft, retention: percent / 100 })} />
             </SettingsRow>
           </SettingsGroup>
         </SettingsSection>

@@ -17,6 +17,7 @@ import { Select } from "../select";
 import { SizeDialog } from "../size-dialog";
 import { Modal } from "../ui";
 import type { BoardApi } from "./board-context";
+import { BarMenu, useBoardSheet } from "./board-sheet";
 import { fitBarMenu } from "./item-tools";
 
 export type ElementDialog = { id: string; entry: ElementEntry };
@@ -25,7 +26,8 @@ export function ElementMenu({ item, onOpen }: { item: WhiteboardItem; onOpen: (d
   const t = useT();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const menu = useMenuKeys<HTMLSpanElement>({ open, close: () => setOpen(false), trigger: button });
+  const sheet = useBoardSheet();
+  const menu = useMenuKeys<HTMLSpanElement>({ open: open && !sheet, close: () => setOpen(false), trigger: button });
   const menuRef = useCallback(
     (node: HTMLSpanElement | null) => {
       menu.ref.current = node;
@@ -44,7 +46,7 @@ export function ElementMenu({ item, onOpen }: { item: WhiteboardItem; onOpen: (d
         <DotsThree size={16} weight="bold" />
       </button>
       {open && (
-        <span ref={menuRef} className="wb-arrange-menu wb-element-menu" role="menu" aria-label={t("Mehr", "More")} onKeyDown={menu.onKeyDown}>
+        <BarMenu role="menu" className="wb-element-menu" panel={{ ref: menuRef, onKeyDown: menu.onKeyDown }} label={t("Mehr", "More")} onClose={() => setOpen(false)}>
           {elementEntries(item).map((entry) => (
             <button
               key={entry}
@@ -57,7 +59,7 @@ export function ElementMenu({ item, onOpen }: { item: WhiteboardItem; onOpen: (d
               {names[entry]}
             </button>
           ))}
-        </span>
+        </BarMenu>
       )}
     </span>
   );

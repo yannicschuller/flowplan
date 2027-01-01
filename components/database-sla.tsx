@@ -286,7 +286,7 @@ export function DatabaseSla({
         <div className="automation-row">
           <label>
             {t("Gefährdet ab", "At risk from")}
-            <NumberInput min={1} max={draft.warn.unit === "percent" ? 99 : 43200} value={draft.warn.value} onValue={(value) => set({ warn: { ...draft.warn, value } })} />
+            <NumberInput min={1} max={draft.warn.unit === "percent" ? 99 : 43200} value={draft.warn.value} live onValue={(value) => set({ warn: { ...draft.warn, value } })} />
           </label>
           <label>
             {t("Einheit", "Unit")}
