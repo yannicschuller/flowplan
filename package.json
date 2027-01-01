@@ -91,7 +91,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/y-tiptap": "^3.3.3",
     "@typst-wasm/fonts": "^1.0.0",
-    "@xyflow/react": "^12.12.1",
+    "@xyflow/react": "^13.1.0",
     "aws4fetch": "^1.0.20",
     "dompurify": "^3.5.2",
     "dxf-parser": "^1.1.2",
