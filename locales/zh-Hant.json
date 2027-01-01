@@ -9876,7 +9876,7 @@
   "Import template from file": "從檔案匯入範本",
   "Import template from file …": "從檔案匯入範本 …",
   "Import the PDF as": "將 PDF 匯入為",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "以相同的欄對應再次匯入同一個檔案，就會繼續匯入其餘部分。",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "以相同的欄對應再次將同一個檔案匯入此資料庫，就會繼續匯入其餘部分。",
   "Import the whole OU “{0}” (also future members)": "匯入整個 OU 「{0}」（包括未來成員）",
   "Import vCard (.vcf) …": "匯入 vCard（.vcf）…",
   "Import whole OU": "匯入整個 OU",

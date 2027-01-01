@@ -9876,7 +9876,7 @@
   "Import template from file": "Importar plantilla desde un archivo",
   "Import template from file …": "Importar plantilla desde un archivo …",
   "Import the PDF as": "Importar el PDF como",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "Importa de nuevo el mismo archivo con las columnas asignadas igual y continuará con el resto.",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "Importa de nuevo el mismo archivo en esta base de datos con las columnas asignadas igual y continuará con el resto.",
   "Import the whole OU “{0}” (also future members)": "Importar toda la OU “{0}” (también los futuros miembros)",
   "Import vCard (.vcf) …": "Importar vCard (.vcf) …",
   "Import whole OU": "Importar toda la OU",

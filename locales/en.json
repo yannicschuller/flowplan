@@ -9876,7 +9876,7 @@
   "Import template from file": "Import template from file",
   "Import template from file …": "Import template from file …",
   "Import the PDF as": "Import the PDF as",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "Import the same file again with the columns matched the same way, and it continues with the rest.",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.",
   "Import the whole OU “{0}” (also future members)": "Import the whole OU “{0}” (also future members)",
   "Import vCard (.vcf) …": "Import vCard (.vcf) …",
   "Import whole OU": "Import whole OU",

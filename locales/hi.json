@@ -9876,7 +9876,7 @@
   "Import template from file": "फ़ाइल से टेम्पलेट इंपोर्ट करें",
   "Import template from file …": "फ़ाइल से टेम्पलेट इंपोर्ट करें …",
   "Import the PDF as": "PDF को इस रूप में इंपोर्ट करें",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "उसी फ़ाइल को कॉलम के उसी मिलान के साथ फिर से इंपोर्ट करें, फिर बाकी हिस्सा इंपोर्ट होगा।",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "उसी फ़ाइल को कॉलम के उसी मिलान के साथ इस डेटाबेस में फिर से इंपोर्ट करें, फिर बाकी हिस्सा इंपोर्ट होगा।",
   "Import the whole OU “{0}” (also future members)": "पूरी OU “{0}” इंपोर्ट करें (भविष्य के सदस्य भी)",
   "Import vCard (.vcf) …": "vCard (.vcf) इंपोर्ट करें …",
   "Import whole OU": "पूरी OU इंपोर्ट करें",

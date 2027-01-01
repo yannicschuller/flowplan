@@ -2,7 +2,8 @@
 // are in, with their answers, and the keys of those whose answer got lost. The
 // same file imported once more goes on with the rest (importRun in
 // lib/upload-retry.ts). A complete import is forgotten: the same file after it
-// adds its records again. `scope` names one import, what is imported included.
+// adds its records again. `scope` names where an import goes, and for a file
+// that is sent in several parts also its content.
 export type ImportPart = { key: string; answer?: { value: unknown } };
 // `prepared`: what the file became on the first try. Its records and
 // properties may be there by now, so read once more it would be another one.

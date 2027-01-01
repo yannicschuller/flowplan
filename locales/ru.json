@@ -9876,7 +9876,7 @@
   "Import template from file": "Импортировать шаблон из файла",
   "Import template from file …": "Импортировать шаблон из файла …",
   "Import the PDF as": "Импортировать PDF как",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "Импортируйте тот же файл ещё раз с тем же сопоставлением столбцов, и импорт продолжится с оставшейся части.",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "Импортируйте тот же файл ещё раз в эту базу данных с тем же сопоставлением столбцов, и импорт продолжится с оставшейся части.",
   "Import the whole OU “{0}” (also future members)": "Импортировать всё OU «{0}» (включая будущих участников)",
   "Import vCard (.vcf) …": "Импортировать vCard (.vcf) …",
   "Import whole OU": "Импортировать всё OU",

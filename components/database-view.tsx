@@ -2617,7 +2617,7 @@ function DatabaseViewBody({
     // A refused batch is refused again: there the message says what is wrong.
     const goOn =
       (outcome.cancelled && outcome.processed) || (outcome.failed && unanswered)
-        ? ` ${t("Importiere dieselbe Datei noch einmal mit denselben Zuordnungen, dann geht es mit dem Rest weiter.", "Import the same file again with the columns matched the same way, and it continues with the rest.")}`
+        ? ` ${t("Importiere dieselbe Datei noch einmal in diese Datenbank, mit denselben Zuordnungen, dann geht es mit dem Rest weiter.", "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.")}`
         : "";
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     // The result of an update by key: updated, added, skipped and why.

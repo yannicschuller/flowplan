@@ -9876,7 +9876,7 @@
   "Import template from file": "파일에서 템플릿 가져오기",
   "Import template from file …": "파일에서 템플릿 가져오기 …",
   "Import the PDF as": "PDF를 가져올 형식",
-  "Import the same file again with the columns matched the same way, and it continues with the rest.": "같은 파일을 같은 열 연결로 다시 가져오면 나머지부터 이어집니다.",
+  "Import the same file into this database again, with the columns matched the same way, and it continues with the rest.": "같은 파일을 같은 열 연결로 이 데이터베이스에 다시 가져오면 나머지부터 이어집니다.",
   "Import the whole OU “{0}” (also future members)": "OU “{0}” 전체 가져오기(향후 추가될 구성원 포함)",
   "Import vCard (.vcf) …": "vCard 가져오기(.vcf) …",
   "Import whole OU": "OU 전체 가져오기",
