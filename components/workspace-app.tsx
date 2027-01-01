@@ -2934,7 +2934,7 @@ export default function WorkspaceApp({
           if (showKept(appCache().get<PageData>(pageKey(id))?.value)) return;
           setData(null);
           setBusy(true);
-          // Loaded ahead a moment ago (hover, touch): shown as soon as it is there.
+          // Loaded ahead a moment ago (hover, focus): shown as soon as it is there.
           void pendingPrefetch(pageKey(id))?.then(() => {
             if (busyRef.current) showKept(appCache().get<PageData>(pageKey(id))?.value);
           });
