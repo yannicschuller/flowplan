@@ -71,6 +71,8 @@ Danach bleibst du im Kalender, und das Meeting steht am gewählten Tag. Eine Ter
 | Montag | nach ISO 8601: die Woche mit dem ersten Donnerstag des Jahres |
 | Sonntag | wie in den USA: die Woche mit dem 1. Januar |
 
+In den kleinen Kalendern schaltest du die Wochennummern für dich ein, auf allen Geräten: **Einstellungen → Darstellung & Sprache → Kalenderwochen**. Sie stehen dann im Tab **Kalender** der Seitenleiste (vor der Woche und im ausgeklappten Monat), im Monat der Startseite und in jeder Datumsauswahl. Der Schalter ist zuerst aus; Kalenderansichten und **Alle Kalender** behalten ihren eigenen. {since=0.18.0}
+
 ## Derselbe Kalender auf mehreren Geräten {since=0.17.0}
 
 Hast du denselben Kalender auf zwei Geräten verbunden, etwa auf iPhone und Mac, erscheinen seine Termine doppelt. Unter **Einstellungen → Kalender & Issues → Verbundene Kalender** führst du sie zusammen: Wähle im `⋯`-Menü des einen **Zusammenführen mit …** und den anderen Kalender. Dessen Datenbank bleibt, die andere kommt in den Papierkorb, auch eigene Eigenschaften und Inhalte darin.

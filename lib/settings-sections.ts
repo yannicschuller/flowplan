@@ -204,6 +204,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         keywords: { de: "uhrzeit 24 stunden 12 stunden am pm zeitformat uhr", en: "time clock 24-hour 12-hour am pm time format hours" },
         anchor: "clock",
       },
+      {
+        title: { de: "Kalenderwochen", en: "Week numbers" },
+        keywords: { de: "kalenderwoche kw wochennummer woche kalender datumsauswahl seitenleiste", en: "week number calendar week calendar date picker sidebar iso" },
+        anchor: "week-numbers",
+        level: "normal",
+      },
       { title: { de: "Design", en: "Theme" }, keywords: { de: "hell dunkel erscheinungsbild wie das gerät automatisch", en: "light dark appearance follow device automatic" }, anchor: "color-theme" },
       {
         title: { de: "Whiteboard-Fläche", en: "Whiteboard canvas" },

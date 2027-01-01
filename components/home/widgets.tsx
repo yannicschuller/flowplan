@@ -44,6 +44,8 @@ import { Sparkline } from "../sparkline";
 import { BarChart, ChartTable } from "../charts";
 import { formatNumber } from "@/lib/field-format";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
+import { useWeekNumbers } from "@/lib/week-numbers-pref-client";
+import { WeekNumberCell, WeekNumberHead } from "../week-number";
 import { serverMessage } from "@/lib/server-message";
 import { notificationLine } from "@/lib/notification-display";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
@@ -1343,6 +1345,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         : null;
   const failed = answer === "failed" || (!!day && fresh.days[day] === "failed");
 
+  const numbered = useWeekNumbers();
   const weeks = monthGrid(Number(month.slice(0, 4)), Number(month.slice(5, 7)), WEEK_START).weeks;
   const monthDaysShown = weeks.flat().filter((d): d is string => !!d);
   const tabStop = focusDay && monthDaysShown.includes(focusDay) ? focusDay : (day ?? monthDaysShown[0]);
@@ -1397,6 +1400,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         <table ref={grid} className={`home-month-grid${loaded ? "" : " loading"}`} aria-labelledby={headId} onKeyDown={keyDay}>
           <thead>
             <tr>
+              {numbered && <WeekNumberHead className="home-month-week" />}
               {weekdayOrder(WEEK_START).map((n) => (
                 <th key={n} scope="col" abbr={weekdayLong(n)}>
                   {weekday(n)}
@@ -1407,6 +1411,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
           <tbody>
             {weeks.map((row, w) => (
               <tr key={w}>
+                {numbered && <WeekNumberCell day={row.find((d) => !!d)!} first={WEEK_START} className="home-month-week" />}
                 {row.map((d, n) => {
                   if (!d) return <td key={n} />;
                   const count = counts[d] ?? 0;

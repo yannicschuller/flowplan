@@ -5816,7 +5816,8 @@
     "Kalenderwochen neben der Wahl der Ansicht zeigt die Wochennummern, im Monat vor jeder Zeile, in Woche und Wochenübersicht neben dem Monatsnamen. In der Kalenderansicht einer Datenbank gibt es denselben Schalter; er gilt dort für die Ansicht. Welche Woche die erste ist, folgt dem Wochenbeginn:",
     "Woche beginnt am Woche 1",
     "Montag nach ISO 8601: die Woche mit dem ersten Donnerstag des Jahres",
-    "Sonntag wie in den USA: die Woche mit dem 1. Januar"
+    "Sonntag wie in den USA: die Woche mit dem 1. Januar",
+    "In den kleinen Kalendern schaltest du die Wochennummern für dich ein, auf allen Geräten: Einstellungen → Darstellung & Sprache → Kalenderwochen. Sie stehen dann im Tab Kalender der Seitenleiste (vor der Woche und im ausgeklappten Monat), im Monat der Startseite und in jeder Datumsauswahl. Der Schalter ist zuerst aus; Kalenderansichten und Alle Kalender behalten ihren eigenen. {since=0.18.0}"
    ]
   },
   {
@@ -28809,7 +28810,8 @@
     "Week numbers beside the choice of view shows the calendar weeks: before every row in the month, beside the month's name in the week and the week overview. A database's calendar view has the same switch; there it applies to the view. Which week is the first follows the week start:",
     "Weeks start on Week 1",
     "Monday by ISO 8601: the week with the year's first Thursday",
-    "Sunday as in the US: the week with 1 January"
+    "Sunday as in the US: the week with 1 January",
+    "In the small calendars you switch the week numbers on for yourself, on all devices: Settings → Appearance & language → Week numbers. They then show in the sidebar's Calendar tab (before the week and in the opened month), in the start page's month and in every date picker. The switch is off at first; calendar views and All calendars keep their own. {since=0.18.0}"
    ]
   },
   {

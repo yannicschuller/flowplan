@@ -2365,6 +2365,11 @@ function migrate(d: DatabaseSync) {
   // gets its row from the retention worker, as those from before. No new
   // number.
   d.exec("CREATE TABLE IF NOT EXISTS row_trash_heads(id TEXT PRIMARY KEY REFERENCES row_trash(id) ON DELETE CASCADE,head TEXT NOT NULL)");
+  // The week numbers in the small calendars (#1904, lib/week-numbers-pref.ts):
+  // users.week_numbers, NULL = the default (off), 0 = off, 1 = on. An older
+  // version ignores the column and shows none, so no new number.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "week_numbers"))
+    d.exec("ALTER TABLE users ADD COLUMN week_numbers INTEGER");
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);

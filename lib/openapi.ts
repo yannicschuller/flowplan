@@ -16,6 +16,7 @@ import { textMenuPrefSchema } from "./text-menu-pref";
 import { printOptionsSchema, printPresetSchema, printPresetsSchema } from "./print-options";
 import { pageIconPrefSchema } from "./page-icon-pref";
 import { externalLinkIconSchema } from "./external-link-icon-pref";
+import { weekNumbersSchema } from "./week-numbers-pref";
 import { VOCABULARY_LIMITS, VOCABULARY_STYLES, vocabularyMarksSchema } from "./vocabulary";
 import { discoveryPanelsSchema } from "./discovery-panels";
 import { discoveryListsSchema } from "./discovery-lists";
@@ -149,7 +150,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels", "workspace.uiTheme", "theme.list", "theme.save", "theme.delete", "theme.choose",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.vocabularyMarks", "profile.discoveryPanels", "profile.discoveryFold", "profile.discoveryLists", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.corners", "profile.installHint", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.defaultSpace", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.vocabularyMarks", "profile.discoveryPanels", "profile.discoveryFold", "profile.discoveryLists", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.corners", "profile.installHint", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.defaultSpace", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.weekNumbers", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "tabSet.create", "tabSet.update", "tabSet.delete",
   "account.deletePlan", "account.delete", "account.keepLink",
@@ -1048,6 +1049,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: how the web app shows times of day – \"auto\" (the default: the device's 24-hour setting where the iPhone, iPad or Android app reports it, otherwise what the interface language uses), \"24\" or \"12\" in every language. Database date properties keep their own time format. Delivered with the bootstrap as `clock`.",
     input: z.object({ action: z.literal("profile.clock"), clock: clockPrefSchema }),
     result: z.object({ clock: clockPrefSchema }),
+  },
+  {
+    action: "profile.weekNumbers",
+    summary: "Show week numbers in the small calendars",
+    description: "For the caller, on all devices: whether the sidebar's calendar, the start page's month and the date pickers show the number of each week before its row (false, the default). Weeks that start on Monday count by ISO 8601, weeks that start on Sunday from the week with 1 January. Calendar views and \"All calendars\" keep their own switch. Delivered with the bootstrap as `weekNumbers`.",
+    input: z.object({ action: z.literal("profile.weekNumbers"), weekNumbers: weekNumbersSchema }),
+    result: z.object({ weekNumbers: weekNumbersSchema }),
   },
   {
     action: "profile.postponeOptions",

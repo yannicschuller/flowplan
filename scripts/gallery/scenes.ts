@@ -3702,6 +3702,41 @@ const pages: Scene[] = [
       }
     },
   })),
+  // "Week numbers" on (#1904, lib/week-numbers-pref.ts), into this browser's
+  // bootstrap only: the sidebar's strip and month, and the date picker.
+  ...([false, true] as const).map((month) => ({
+    id: month ? "week-numbers-sidebar-month" : "week-numbers-sidebar",
+    group: "Pages" as const,
+    title: month ? "Sidebar – Calendar tab, the month with week numbers" : "Sidebar – Calendar tab, the week strip with its number",
+    covers: ["components/sidebar-calendar.tsx", "components/week-number.tsx", "app/sidebar-calendar.css"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeSidebarAgenda(page);
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Week numbers" }), { weekNumbers: true });
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-week-number").waitFor();
+      if (month) {
+        await page.locator("aside.sidebar .sidebar-month-name").click();
+        await page.locator("aside.sidebar .sidebar-month-week").first().waitFor();
+      }
+    },
+  })),
+  {
+    id: "week-numbers-date-picker",
+    group: "Documents & editor",
+    title: "Date picker with week numbers",
+    covers: ["components/calendar-grid.tsx", "components/week-number.tsx", "components/date-picker.tsx", "app/date-picker.css"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Reminder", html: "<p>Call the landlord.</p>" }), { weekNumbers: true });
+      await pageAction(page, "Remind me …");
+      await waitDialog(page, "Remind me …");
+      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+      await button(page, "Open calendar: Date and time").click();
+      await waitDialog(page, "Calendar for Date and time");
+      await page.locator(".dp-week").first().waitFor();
+    },
+  },
   // The Tasks tab's destination menu, above the page beside it (#1735).
   {
     id: "sidebar-tab-tasks-target",
@@ -10961,6 +10996,16 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.locator("#discovery-spaces").getByRole("button").click();
       await waitDialog(page, "Spaces in these lists");
+    },
+  },
+  {
+    id: "settings-week-numbers",
+    group: "Settings",
+    title: "Appearance: week numbers",
+    path: "#settings/appearance/week-numbers",
+    covers: ["components/settings/user/appearance.tsx"],
+    steps: async (page) => {
+      await page.getByRole("switch", { name: "Week numbers" }).waitFor();
     },
   },
   {

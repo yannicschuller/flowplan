@@ -6,6 +6,7 @@
    tinted). Callers size it through --calendar-cell. */
 .dp-calendar {
   --calendar-cell: 34px;
+  --calendar-week: 26px;
   display: grid;
   gap: 4px;
   width: max-content;
@@ -72,6 +73,14 @@
   white-space: nowrap;
   overflow: hidden;
 }
+/* "Kalenderwochen" (#1904, components/week-number.tsx): a narrow column
+   before the days. */
+.dp-calendar.with-weeks .dp-grid th.dp-week {
+  width: var(--calendar-week);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
 .dp-grid td {
   width: var(--calendar-cell);
   height: var(--calendar-cell);
@@ -88,7 +97,7 @@
 .dp-grid td.range-end {
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
-.dp-grid tr td.in-range:first-child {
+.dp-grid tr td.in-range:first-of-type {
   border-top-left-radius: var(--radius-md);
   border-bottom-left-radius: var(--radius-md);
 }
@@ -296,6 +305,10 @@
 @media (pointer: coarse) {
   .dp-calendar {
     --calendar-cell: min(var(--control-touch), calc((100vw - 60px) / 7));
+  }
+  /* The week's number takes its room from the days. */
+  .dp-calendar.with-weeks {
+    --calendar-cell: min(var(--control-touch), calc((100vw - 60px - var(--calendar-week)) / 7));
   }
   .dp-head .dp-nav {
     position: relative;
