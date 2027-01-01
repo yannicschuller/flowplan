@@ -20,6 +20,10 @@ await as(owner, { action: "workspace.modules", workspaceId: workspace, turnOn: [
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 export const BLOCK = "rightsBlock1";
 export const today = new Date().toISOString().slice(0, 10);
+const dayFromNow = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+// For the time entries of two hours ago: early on the first of a month they
+// are last month's, and the reports show "this month" unless told otherwise.
+export const daysAroundNow = { period: "custom", from: dayFromNow(-1), to: dayFromNow(1) };
 export const LATER = Date.now() + 86400e3;
 
 export async function write(page: string, html: string) {

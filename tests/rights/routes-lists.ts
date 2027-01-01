@@ -5,7 +5,7 @@
 import { hidden, open } from "./world";
 import { ADMIN, OWNER, TEAM } from "./access-common";
 import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
-import { today } from "./routes-content";
+import { daysAroundNow, today } from "./routes-content";
 import { READERS, type ListCase, type Routes } from "./routes-common";
 
 const members = (more: Partial<ListCase> = {}): ListCase => ({ list: MEMBERS, query: "workspace=[workspace]", ...more });
@@ -102,8 +102,7 @@ export const listRoutes: Routes = {
   "GET workflows": members({ query: "workspaceId=[workspace]" }),
   "GET sharing": [everyone(), everyone({ name: "of everybody", query: "scope=all", list: ADMIN, ownerSeesNothingPrivate: "refused", mayName: { who: ["admin"], why: "administrators end every share of the instance (docs: sharing)" } })],
   "GET displays": everyone({ ownerSeesNothingPrivate: "no display is paired" }),
-  // Two hours ago may be last month: the days around now, not "this month".
-  "GET time-reports": members({ query: `workspace=[workspace]&period=custom&from=${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}&to=${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}` }),
+  "GET time-reports": members({ query: `workspace=[workspace]&${new URLSearchParams(daysAroundNow)}` }),
   "GET calendar-profile": everyone(),
   "GET settings": members({ list: OWNER, ownerSeesNothingPrivate: "members, groups and the rights given to them" }),
   "GET webhooks": members({ list: OWNER, ownerSeesNothingPrivate: "no webhook is set up" }),
