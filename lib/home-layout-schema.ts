@@ -53,6 +53,11 @@ export type HomeWidgetKind = (typeof homeWidgetKinds)[number];
 export const serverWidgetKinds = ["tasks", "journal", "calendar", "database", "pinned", "focus", "habits", "counter", "activity", "stats", "instance", "myActivity", "study"] as const satisfies readonly HomeWidgetKind[];
 export type ServerWidgetKind = (typeof serverWidgetKinds)[number];
 export const isServerKind = (kind: HomeWidgetKind): kind is ServerWidgetKind => (serverWidgetKinds as readonly string[]).includes(kind);
+// "pages" shows at once from the bootstrap, and asks only for the values of
+// the property its settings name (#2121).
+export const dataWidgetKinds = [...serverWidgetKinds, "pages"] as const satisfies readonly HomeWidgetKind[];
+export type DataWidgetKind = (typeof dataWidgetKinds)[number];
+export const asksForData = (widget: HomeWidget) => isServerKind(widget.kind) || (widget.kind === "pages" && !!widget.config.propertyId);
 
 // Width in the grid: one column, two, three, or the whole row. The grid has
 // one column on phones, two on tablets and three or four on wide screens;
@@ -136,7 +141,9 @@ export const widgetConfigs = {
       .max(5)
       .default(["page", "capture", "database"]),
   }),
-  pages: z.object({ title, spaceId: uuid.optional() }),
+  // `propertyId` (#2121): the page property shown below each page's name;
+  // none, or one that is gone: the name alone.
+  pages: z.object({ title, spaceId: uuid.optional(), propertyId: uuid.optional() }),
   favorites: z.object({ title, max: count(3, 20, 8) }),
   tasks: z.object({
     title,

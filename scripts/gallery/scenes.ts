@@ -4975,6 +4975,53 @@ const pages: Scene[] = [
       );
     },
   })),
+  // "In your workspace" with a property below the names and "Quick capture"
+  // with its text field (#2121): one page has a long value, one none. The
+  // second scene shows the choice in the widget's settings.
+  ...([false, true] as const).map((settings) => ({
+    id: settings ? "home-pages-property-settings" : "home-pages-property",
+    group: settings ? ("Dialogs" as const) : ("Pages" as const),
+    title: settings ? "Start page: settings of “In your workspace” with the property" : "Start page: a property below the page names, quick capture with text",
+    covers: ["components/home/widgets.tsx", "components/home/home.tsx", "components/home/home-editor.tsx", "components/card-value.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const { workspaceId } = ctx.ids;
+      const create = async (body: Record<string, unknown>) => (await ctx.command({ workspaceId, ...body })).id as string;
+      const spaceId = await create({ action: "space.create", name: `The World ${ctx.variant.id}${settings ? " 2" : ""}`, parentId: ctx.ids.spaceId });
+      const property = await create({ action: "property.save", name: "Description", type: "text", spaceId });
+      for (const [title, text] of [
+        ["Macro Geography", "Worlds, Continents, Vastiers, Islands."],
+        ["Geographical Regions", ""],
+        ["Natural Features", "Mountains, Caves, Forests, Oceans, Rivers and Lakes, and everything else that was there before the first settlers came and gave it a name of their own."],
+      ]) {
+        const pageId = await create({ action: "page.create", spaceId, kind: "database", title });
+        if (text) await ctx.command({ action: "page.properties", pageId, values: { [property]: text } });
+      }
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "pages", kind: "pages", size: "s", config: { title: "The World", spaceId, propertyId: property } },
+          { id: "capture", kind: "capture", size: "m", config: {} },
+          { id: "capture-small", kind: "capture", size: "s", config: { title: "Ideas" } },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-page-value").first().waitFor();
+          if (settings) {
+            await button(page, "Customize").click();
+            await page.getByRole("button", { name: "Settings of The World" }).click();
+            await page.getByRole("dialog").getByText("Property below the name").waitFor();
+            return;
+          }
+          for (const id of ["capture", "capture-small"]) {
+            const widget = page.locator(`[data-widget-id="${id}"]`);
+            await widget.getByRole("textbox", { name: "New record" }).fill("A river that runs uphill");
+            await widget.getByRole("textbox", { name: "Text", exact: true }).fill("Only at night.\nWho noticed first?");
+            await widget.getByRole("textbox", { name: "Text", exact: true }).blur();
+          }
+        },
+      );
+    },
+  })),
   { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx", "components/page-marks.tsx"] },
   {
     id: "document-reading",

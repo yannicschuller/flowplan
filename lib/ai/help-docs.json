@@ -9250,6 +9250,24 @@
   {
    "slug": "home-widgets",
    "page": "Widgets der Startseite",
+   "heading": "Eigenschaft unter dem Namen",
+   "anchor": "eigenschaft-unter-dem-namen",
+   "paragraphs": [
+    "In deinem Arbeitsbereich zeigt auf Wunsch unter jedem Seitennamen eine zweite Zeile, zum Beispiel eine Beschreibung. Im Zahnrad wählst du unter Eigenschaft unter dem Namen eine Eigenschaft der Seiten; ohne Wahl (Keine) bleibt es beim Namen. Seiten ohne Wert zeigen nur den Namen, lange Texte enden nach zwei Zeilen. Zur Wahl stehen die Eigenschaften des ganzen Arbeitsbereichs und, wenn oben ein einzelner Bereich gewählt ist, auch dessen eigene. Wie auf den Karten eines Bereichs siehst du nur Werte von Seiten, die du lesen darfst."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
+   "heading": "Schnell erfassen mit Text",
+   "anchor": "schnell-erfassen-mit-text",
+   "paragraphs": [
+    "Im Widget Schnell erfassen erscheint unter dem Titel ein Textfeld, sobald du einen Titel schreibst. Was du dort schreibst, wird der Inhalt des neuen Eintrags. Enter im Titel erfasst, im Textfeld beginnt es eine neue Zeile; ⌘ Enter oder Strg Enter erfasst aus beiden Feldern. Danach sind beide leer und du kannst den nächsten Titel schreiben."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
@@ -32326,6 +32344,24 @@
     "Instance status Backups, error rate, background workers and storage – for administrators only.",
     "Read-only and protected pages carry the same mark after their title as in the page tree: a lock for Read-only, a key for Protected with password. This holds for every widget that names pages, such as Recently edited, Favourites and In your workspace. {since=0.17.1}",
     "In the gallery they sit in four groups: Overview, Plan, Write & capture and Tools. Flowlets of the workspace add a fifth, Flowlets. {since=0.16.0}"
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "Property below the name",
+   "anchor": "property-below-the-name",
+   "paragraphs": [
+    "In your workspace can show a second line below each page name, such as a description. In the gear, pick one of the pages' properties under Property below the name; with None the widget shows the name alone. Pages without a value show only their name, and long texts end after two lines. You can choose the properties of the whole workspace and, when a single Space is selected above, that space's own as well. As on the cards of a space, you only see values of pages you may read."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "Quick capture with text",
+   "anchor": "quick-capture-with-text",
+   "paragraphs": [
+    "In the Quick capture widget a text field appears below the title as soon as you write one. What you write there becomes the content of the new record. Enter in the title captures, in the text field it starts a new line; ⌘ Enter or Ctrl Enter captures from both fields. Then both are empty and you can write the next title."
    ]
   },
   {

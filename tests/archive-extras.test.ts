@@ -98,11 +98,12 @@ await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,
 await saveFileInk(owner, fid, { base: 0, doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [{ id: "a1", type: "pen", color: "#1f1f1f", width: 2, points: [10, 10, 0.5, 40, 40, 0.5] }] } } });
 
 // The exporter's start page, pinning the guide.
+const summary = ((await act({ action: "property.save", workspaceId: wid, name: "Summary", type: "text" })) as { id: string }).id;
 await act({
   action: "home.save",
   workspaceId: wid,
   scope: "workspace",
-  layout: { version: 1, appearance: { header: { type: "gradient", value: "dusk", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" }, widgets: [{ id: "pin", kind: "pinned", size: "m", config: { pageId: guide, preview: true } }, { id: "greet", kind: "greeting", size: "full", config: {} }] },
+  layout: { version: 1, appearance: { header: { type: "gradient", value: "dusk", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" }, widgets: [{ id: "pin", kind: "pinned", size: "m", config: { pageId: guide, preview: true } }, { id: "greet", kind: "greeting", size: "full", config: {} }, { id: "pages", kind: "pages", size: "m", config: { propertyId: summary } }] },
 });
 
 const archive = await exportArchive(owner, wid);
@@ -176,6 +177,8 @@ test("an import maps everything to the new ids and the importing person", async 
   const home = await homeLayout(other, target);
   assert.equal(home.source, "workspace");
   assert.equal((home.layout.widgets[0].config as { pageId: string }).pageId, map(guide));
+  // The property below the names (#2121) is the old workspace's: none here.
+  assert.deepEqual(home.layout.widgets[2].config, {});
 });
 
 test("within the exporter's own workspace, their assignments stay theirs", async () => {

@@ -6559,6 +6559,7 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         spaceId?: string;
+        propertyId?: string;
       };
     } | {
       id: string;
