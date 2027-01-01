@@ -37,7 +37,6 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import * as Menu from "./page-menu";
-import { MenuSwitch } from "./menu-switch";
 import { openAsItems } from "./open-as-menu";
 import { useRecordExports, type RecordExports } from "./record-export";
 import { safeCollisionPadding } from "./safe-area";
@@ -195,11 +194,18 @@ function Entry({ entry }: { entry: RecordMenuEntry }) {
         <span>{entry.label}</span>
       </Menu.Item>
     );
+  if (entry.toggle)
+    return (
+      <Menu.SwitchItem className={props.className} disabled={entry.disabled} title={entry.title} on={entry.checked} onSwitch={entry.run}>
+        {entry.icon}
+        <span>{entry.label}</span>
+      </Menu.SwitchItem>
+    );
   return (
     <Menu.CheckboxItem {...props} checked={entry.checked}>
       {entry.icon}
       <span>{entry.label}</span>
-      {entry.toggle ? <MenuSwitch on={entry.checked} /> : entry.checked && <Check size={14} className="dropdown-hint" aria-hidden />}
+      {entry.checked && <Check size={14} className="dropdown-hint" aria-hidden />}
     </Menu.CheckboxItem>
   );
 }
