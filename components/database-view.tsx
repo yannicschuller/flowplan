@@ -7976,6 +7976,14 @@ function DatabaseViewBody({
                         onChange={(chosen) => updateView({ flowlet: viewPlacement(chosen, view.id) })}
                       />
                     </SettingsRow>
+                    {(view.flowletInRecords || flowletBlocks?.some(({ plugin, block }) => plugin.id === view.flowlet?.pluginId && block.type === view.flowlet.blockType && block.surfaces?.includes("record"))) && (
+                      <SettingsToggle
+                        label={t("Auch in jedem Eintrag zeigen", "Show in every record too")}
+                        disabled={!viewEditable}
+                        checked={!!view.flowletInRecords}
+                        onChange={(on) => void updateView({ flowletInRecords: on || undefined })}
+                      />
+                    )}
                   </SettingsGroup>
                 )}
                 {view.type === "study" && (
@@ -10444,6 +10452,30 @@ function DatabaseViewBody({
                     </button>
                   )}
                 </RecordPropertiesFold>
+                {/* Flowlet views that also stand in the records (#2092): the
+                    view's block and settings, with this record alone. */}
+                {!selectedCreating && data.sourceVersion === undefined && data.database.views.map((v) => v.type === "flowlet" && v.flowlet && v.flowletInRecords && (
+                  <FlowletHost
+                    key={`flowlet-${v.id}-${selected.id}`}
+                    pageId={page.id}
+                    blockId={v.id}
+                    placement={v.flowlet}
+                    surface="record"
+                    editable={selectedEditable && !readingRecord}
+                    view={{ databaseId: page.id, recordId: selected.id, state: () => ({}) }}
+                    revision={JSON.stringify(selected.cells)}
+                    onMenu={() => {}}
+                    onSave={async ({ bindings }) => {
+                      if (bindings === undefined) return;
+                      try {
+                        await api("/api/command", { action: "database.flowlet", pageId: page.id, viewId: v.id, bindings });
+                        await onRefresh();
+                      } catch (error) {
+                        onError((error as Error).message);
+                      }
+                    }}
+                  />
+                ))}
                 {/* Loaded from the server: once it has the record (#608). */}
                 {!selectedCreating && recordLists("properties")}
               </div>

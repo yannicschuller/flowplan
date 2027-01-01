@@ -156,6 +156,8 @@ export const view = z
       "flowlet",
     ]),
     flowlet: flowletPlacementSchema.optional(),
+    // The same block, with the same settings, in every record (#2092).
+    flowletInRecords: z.boolean().optional(),
     chart: chartSchema.optional(),
     checklist: checklistSchema.optional(),
     study: studyViewSchema.optional(),

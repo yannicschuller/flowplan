@@ -735,6 +735,7 @@ export type View = {
     bindings?: string;
     data?: string;
   };
+  flowletInRecords?: boolean;
   chart?: {
     kind: "bar" | "horizontal" | "line" | "donut" | "flow";
     xField?: string;
@@ -5387,6 +5388,7 @@ export type CommandDatabaseUpdate = {
       bindings?: string;
       data?: string;
     };
+    flowletInRecords?: boolean;
     chart?: {
       kind: "bar" | "horizontal" | "line" | "donut" | "flow";
       xField?: string;
