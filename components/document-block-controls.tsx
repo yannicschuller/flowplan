@@ -157,9 +157,10 @@ type Positioned = DocumentBlock & {
   // first line with the box, so its handle sits closer to its text, inside
   // the box's padding, and it has no "+" (that place is the box's handle).
   boxed: boolean;
-  // Columns in a column: their first line is that of their first block, which
-  // has a handle of its own – theirs sits above it, in their margin.
-  nested: boolean;
+  // Columns in a column, and by touch every columns block: their first line is
+  // that of their first block, which has a handle of its own – theirs sits
+  // above it, in their margin.
+  raised: boolean;
   // The first paragraph of a callout or quote (#278): no handle of its own,
   // the box's handle stands for it (as a list item's for its first
   // paragraph) – both sat on the same line, one block with two handles.
@@ -526,6 +527,7 @@ export function DocumentBlockControls({
         }
       };
       const origin = host.getBoundingClientRect();
+      const touch = window.matchMedia("(pointer: coarse)").matches;
       const doc = editor.state.doc;
       const all = documentBlocks(doc);
       // The window: a screen above and below what shows. The top-level
@@ -582,7 +584,10 @@ export function DocumentBlockControls({
           };
           measured.set(dom, known);
         }
-        const nested = b.node.type.name === "columns" && columnLevel(doc, b.pos) > 0;
+        // With a mouse the handle of a columns block is left of that of its
+        // first block. By touch both have one place, and the block's took the
+        // taps meant for the columns.
+        const raised = b.node.type.name === "columns" && (touch || columnLevel(doc, b.pos) > 0);
         return [
           {
             ...b,
@@ -592,8 +597,8 @@ export function DocumentBlockControls({
             width: rect.width,
             rtl: known.rtl,
             height: rect.height,
-            handleTop: rect.top + (nested ? -8 : known.line) - origin.top - 14 - dy,
-            nested,
+            handleTop: rect.top + (raised ? -8 : known.line) - origin.top - 14 - dy,
+            raised,
             glide: glide?.animation,
             indent: known.indent,
             front:
@@ -2859,7 +2864,7 @@ export function DocumentBlockControls({
           (b) =>
             !listContainers.includes(b.node.type.name) &&
             !b.front &&
-            y >= b.top - (b.nested ? 18 : 0) &&
+            y >= b.top - (b.raised ? 18 : 0) &&
             y <= b.top + b.height &&
             (!b.boxed || (b.rtl ? x <= b.right + 26 : x >= b.left - 26)),
         )
