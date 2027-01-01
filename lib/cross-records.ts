@@ -379,6 +379,12 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
   };
 }
 
+// The upper bound a day later; none for a day the calendar does not have
+// ("2026-13-45") or that nothing follows ("9999-12-31").
+function dayAfter(day: string) {
+  const next = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+  return next < Date.UTC(10_000, 0) ? new Date(next).toISOString().slice(0, 10) : "9999-99-99";
+}
 // The conditions of crossRecords() SQL can check; it may let through more.
 function narrowRecords(like: string | null, open: Awaited<ReturnType<typeof doneRule>>, due: ReturnType<typeof dueDates>, until: string | null) {
   const parts: string[] = [],
@@ -388,12 +394,20 @@ function narrowRecords(like: string | null, open: Awaited<ReturnType<typeof done
     params.push(...values);
   };
   if (like) add("cells LIKE ?", like);
+  // The text may also stand inside another cell (a checklist's entries have a
+  // "done" of their own): the record is out only when the property says so.
   if (open)
     for (const value of open.field.type === "checkbox" ? [true] : open.values.slice(0, 50))
-      add(`${sql.instr("cells", "?")}=0`, `${JSON.stringify(open.field.id)}:${JSON.stringify(value)}`);
+      add(
+        `(${sql.instr("cells", "?")}=0 OR coalesce(CAST(${sql.jsonKey("cells")} AS TEXT),'') NOT IN (?,?))`,
+        `${JSON.stringify(open.field.id)}:${JSON.stringify(value)}`,
+        open.field.id.replace(/"/g, ""),
+        // A JSON true is 1 on SQLite and "true" on PostgreSQL.
+        ...(value === true ? ["1", "true"] : [String(value), String(value)]),
+      );
   if (due) {
     const dates = [due.field, ...(due.start ? [due.start] : [])].map((f) => f.id.replace(/"/g, ""));
-    add(`(${dates.map(() => `substr(${sql.jsonKey("cells")},1,10) BETWEEN '0' AND ?`).join(" OR ")})`, ...dates.flatMap((id) => [id, until ? addDays(until, 1) : "9999-99-99"]));
+    add(`(${dates.map(() => `substr(${sql.jsonKey("cells")},1,10) BETWEEN '0' AND ?`).join(" OR ")})`, ...dates.flatMap((id) => [id, until ? dayAfter(until) : "9999-99-99"]));
   }
   return { sql: parts.join(""), params };
 }

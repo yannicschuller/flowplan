@@ -357,3 +357,28 @@ test("a workspace full of other tasks hides none the block asks for: the limit c
   const read = statements.filter((q) => /FROM rows WHERE page_id=\?/.test(q) && /ORDER BY position/.test(q));
   assert.ok(read.length >= 2 && read.every((q) => !q.includes("*") && q.includes("substr(") && q.includes(")=0")), read.join("\n"));
 });
+
+test("a checkbox named like a cell's own key: a ticked entry of a checklist does not make the record done", async () => {
+  const list = await page("Protokolle", team, "database");
+  await act({
+    action: "database.update",
+    pageId: list,
+    version: (await schemaOf(list)).version,
+    fields: [
+      { id: "title", name: "Title", type: "text" },
+      { id: "steps", name: "Steps", type: "checklist" },
+      { id: "done", name: "Done", type: "checkbox" },
+      { id: "due", name: "Due", type: "date" },
+    ],
+    views: (await schemaOf(list)).views,
+  });
+  const steps = [{ text: "Einladen", done: true }, { text: "Schreiben", done: false }];
+  for (const [title, cells] of Object.entries({ Angefangen: { done: false }, Unberührt: {}, Fertig: { done: true } }))
+    await act({ action: "row.create", pageId: list, cells: { title, steps, due: day(1), ...cells } });
+  const found = async (filter: Record<string, unknown>) => texts((await tasks({ assignee: "any", sources: "databases", scope: "page", scopeId: list, ...filter })).tasks).sort();
+  assert.deepEqual(await found({ status: "open" }), ["Angefangen", "Unberührt"]);
+  assert.deepEqual(await found({ status: "done" }), ["Fertig"]);
+  // A last day no calendar has, or with none after it: compared as before.
+  for (const to of ["2999-13-45", "9999-12-31"]) assert.deepEqual(await found({ status: "open", due: "range", to }), ["Angefangen", "Unberührt"]);
+  assert.deepEqual(await found({ status: "open", due: "range", to: day(0) }), []);
+});
