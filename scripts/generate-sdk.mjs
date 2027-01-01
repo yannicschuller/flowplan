@@ -45,7 +45,9 @@ function operationsOf(doc) {
         summary: op.summary || "",
         description: op.description || "",
         pathParams: params.filter((p) => p.in === "path"),
-        queryParams: params.filter((p) => p.in === "query"),
+        // Not the command's `background`: its method answers with the result
+        // of the action sent, which an answer with a job is not.
+        queryParams: op.operationId === "command" ? [] : params.filter((p) => p.in === "query"),
         body: bodyContent ? { content: bodyContent, schema: op.requestBody.content[bodyContent].schema, required: op.requestBody.required !== false } : null,
         response: okContent ? { content: okContent, schema: ok.content[okContent].schema } : null,
         // Takes an Idempotency-Key: the clients send one and keep it on retries.

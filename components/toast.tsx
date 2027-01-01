@@ -32,8 +32,9 @@ export type ToastInput = {
   text: string;
   detail?: string;
   tone?: ToastTone;
-  // A button in the toast ("Retry", "Undo").
-  action?: { label: string; run: () => void };
+  // A button in the toast ("Retry", "Undo"); with `keeps` the message stays
+  // when it is pressed.
+  action?: { label: string; run: () => void; keeps?: boolean };
   // Milliseconds until it goes (paused while hovered or focused).
   duration?: number;
   // A text to select and copy by hand (components/copy-refused.tsx).
@@ -60,6 +61,13 @@ export function showToast(input: ToastInput) {
   current = { ...input, tone: input.tone || "info", id: ++serial };
   emit();
   return current.id;
+}
+// Another text in a message that still shows (or is covered by another):
+// how far something is. One that was closed stays closed.
+export function updateToast(id: number, change: Partial<ToastInput>) {
+  covered = covered.map((toast) => (toast.id === id ? { ...toast, ...change } : toast));
+  if (current?.id === id) current = { ...current, ...change };
+  emit();
 }
 export function dismissToast(id?: number) {
   covered = covered.filter((toast) => toast.id !== id);
@@ -165,7 +173,12 @@ export function Toaster() {
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [toast, keyHints.mac]);
-  const run = (shown: Shown) => close(shown, shown.action?.run);
+  const run = (shown: Shown) => {
+    if (!shown.action?.keeps) return close(shown, shown.action?.run);
+    shown.action.run();
+    // The button may go with the press: the focus stays in the message.
+    ref.current?.querySelector<HTMLElement>(".icon-button")?.focus();
+  };
   function close(shown: Shown, then?: () => void) {
     // The focus was on the toast: it goes back to the page instead of the body.
     const hadFocus = ref.current?.contains(document.activeElement);
@@ -209,7 +222,8 @@ export function Toaster() {
       ) : toast.detail ? (
         <span className="toast-text">
           <strong>{toast.text}</strong>
-          <span>{toast.detail}</span>
+          {/* How far something is changes every second: not read out each time. */}
+          <span aria-live={toast.tone === "busy" ? "off" : undefined}>{toast.detail}</span>
         </span>
       ) : (
         <span className="toast-message">{toast.text}</span>

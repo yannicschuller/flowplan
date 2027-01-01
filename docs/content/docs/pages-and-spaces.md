@@ -108,6 +108,8 @@ Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtskl
 - **Git-Export** (nur für Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
 - in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert.
 
+**Große Kopien** {since=0.18.0}: Die Meldung oder der Dialog zeigt, wie viele Seiten und Dateien kopiert sind. **Abbrechen** geht, solange nichts gespeichert ist.
+
 **Bereich für neue Seiten** {since=0.17.1}: Unter **Einstellungen → Bereiche** wählst du für dich, welcher Bereich bei neuen Seiten vorausgewählt ist. **Automatisch** nimmt den der offenen Seite.
 
 ### Reihenfolge der Bereiche

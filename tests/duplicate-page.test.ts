@@ -4,9 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { duplicatePage } from "../components/duplicate-page";
 import { registerDocumentFlush } from "../lib/document-flush";
-import { withBusyToast } from "../components/busy-toast";
+import { busyToast } from "../components/busy-toast";
 import { currentToast, dismissToast, showToast } from "../components/toast";
 
+async function withBusyToast<T>(text: string, work: Promise<T>) {
+  const toast = busyToast(text);
+  return await work.finally(toast.end);
+}
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 function held<T>() {
   let give!: (value: T) => void, fail!: (error: Error) => void;
@@ -18,7 +22,7 @@ test("chosen twice, a page is copied once and its copy opened once", async () =>
   const answer = held<{ id: string }>(),
     sent: string[] = [],
     opened: string[] = [];
-  const send = (command: { pageId: string }) => (sent.push(command.pageId), command.pageId === "a" ? answer.promise : Promise.resolve({ id: "copy-b" }));
+  const send = (command: Record<string, unknown>) => (sent.push(String(command.pageId)), command.pageId === "a" ? answer.promise : Promise.resolve({ id: "copy-b" }));
   const first = duplicatePage("a", send, (id) => opened.push(id));
   await duplicatePage("a", send, (id) => opened.push(id));
   await duplicatePage("b", send, (id) => opened.push(id));

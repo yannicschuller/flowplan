@@ -1162,6 +1162,7 @@ const exact: Record<string, string> = {
   "Der Schlüssel muss 32 Bytes lang sein (base64 oder 64 Hex-Zeichen).": "The key must be 32 bytes long (base64 or 64 hex characters).",
   "Das ist keine Flowplan-Sicherung (weder Datenbank noch Instanzsicherung).": "This is not a Flowplan backup (neither a database nor an instance backup).",
   "Es läuft schon eine Wiederherstellung.": "A restore is already running.",
+  "Im Hintergrund läuft nur das Duplizieren von Seiten und Bereichen.": "Only duplicating pages and spaces runs in the background.",
   "Wiederherstellung fehlgeschlagen.": "Restore failed.",
   "Bitte Adresse, Bucket und Zugangsschlüssel des S3-Speichers angeben.": "Please enter the address, bucket and access keys of the S3 storage.",
   "Die Adresse des S3-Speichers muss mit https:// oder http:// beginnen.": "The address of the S3 storage must start with https:// or http://.",

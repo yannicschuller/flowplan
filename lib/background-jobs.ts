@@ -33,7 +33,9 @@ import { captureJobError } from "./error-details";
 import { measureNative } from "./native-memory";
 
 // "transcription": a voice note (lib/transcribe-job.ts). Only its page shows it.
-export const jobKinds = ["import", "export", "archive", "git", "calendar", "transcription"] as const;
+// "copy": pages or a space being duplicated (lib/copy-job.ts). Only the window
+// that asked shows it.
+export const jobKinds = ["import", "export", "archive", "git", "calendar", "transcription", "copy"] as const;
 export type JobKind = (typeof jobKinds)[number];
 
 const KEEP_MS = 24 * 3_600_000;
@@ -139,9 +141,10 @@ export async function finishJob(jobId: string, error?: unknown, outcome?: string
 }
 
 // What a job is at (an import: "Page 812 of 2000", #594), for the page that
-// waits. Kept in `outcome` while the job runs – what its poll answers.
-export type JobStep = { phase: "prepare" | "create" | "write"; done: number; total: number };
-const jobStepSchema = z.object({ phase: z.enum(["prepare", "create", "write"]), done: z.number().int().min(0), total: z.number().int().min(1) });
+// waits; "files" counts files, the others pages. Kept in `outcome` while the
+// job runs – what its poll answers.
+export type JobStep = { phase: "prepare" | "create" | "write" | "files"; done: number; total: number };
+const jobStepSchema = z.object({ phase: z.enum(["prepare", "create", "write", "files"]), done: z.number().int().min(0), total: z.number().int().min(1) });
 
 // The job's share of work done (0–1), and optionally its step. At most
 // every half second (a new phase of the step at once); outside a job it
@@ -378,7 +381,7 @@ export async function personJobs(user: Pick<Identity, "id">, recentMs = 10 * 60_
     started_at: number;
     finished_at: number | null;
   }>(
-    "SELECT * FROM background_jobs WHERE user_id=? AND kind<>'transcription' AND (status='running' OR finished_at>=?) ORDER BY started_at DESC LIMIT 20",
+    "SELECT * FROM background_jobs WHERE user_id=? AND kind NOT IN ('transcription','copy') AND (status='running' OR finished_at>=?) ORDER BY started_at DESC LIMIT 20",
     user.id,
     now - recentMs,
   )).map((job) => {
