@@ -131,3 +131,21 @@ test("kept items (#417): their records and files come without includeRecords, an
   same(worker.planRecords({ ...recordInput, keys: [], rows, kept: [c] }), mixed);
   same(worker.planFiles({ keys: [], referenced: [f1, f2, f3], includeRecords: true, kept: [f3] }), plan.planFiles({ keys: [], referenced: [f1, f2, f3], includeRecords: true, kept: [f3] }));
 });
+
+test("the bar of a refresh waits for the list of pages and never goes back", () => {
+  let now = plan.advanced(null, 0, 3, false);
+  assert.deepEqual(now, { done: 0, total: 3, share: null });
+  now = plan.advanced(now, 2, 3, false);
+  assert.equal(now.share, null);
+  // 7 pages to fetch.
+  now = plan.advanced(now, 2, 10, true);
+  assert.equal(now.share, 0.2);
+  now = plan.advanced(now, 9, 10, true);
+  // 40 files follow: the count says so, the bar stands still until they
+  // caught up.
+  now = plan.advanced(now, 9, 50, true);
+  assert.deepEqual(now, { done: 9, total: 50, share: 0.9 });
+  now = plan.advanced(now, 48, 50, true);
+  assert.equal(now.share, 0.96);
+  assert.equal(plan.advanced(now, 51, 50, true).share, 1);
+});

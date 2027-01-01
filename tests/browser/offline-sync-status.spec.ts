@@ -22,6 +22,14 @@ test("offline settings: the sync status stays in view and what waits for it is d
     }
     await route.continue();
   });
+  // The copy's own requests for pages, held until the bar was looked at.
+  let releasePages = () => {};
+  const pagesHeld = new Promise<void>((resolve) => (releasePages = resolve));
+  let asked = 0;
+  await context.route(/\/api\/pages\/[0-9a-f-]{36}$/, async (route) => {
+    if (route.request().headers()["x-flowplan-offline"] && ++asked > 2) await pagesHeld;
+    await route.continue();
+  });
 
   await page.goto("/#settings/devices");
   await page.getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" }).click();
@@ -33,6 +41,10 @@ test("offline settings: the sync status stays in view and what waits for it is d
   await expect(page.getByTestId("offline-state").getByTestId("offline-sync")).toBeVisible();
   await expect(page.getByTestId("offline-updated")).toHaveCount(0);
   await expect(status).toBeInViewport();
+  // No bar before it is known how many pages there are; its room is there.
+  const progress = page.getByTestId("offline-sync-bar");
+  await expect(progress).toBeAttached();
+  await expect(progress.getByRole("progressbar")).toHaveCount(0);
 
   // What waits for the sync: disabled, with the note.
   const records = page.getByRole("switch", { name: "Auch Eintragsinhalte und Dateien speichern" });
@@ -81,8 +93,14 @@ test("offline settings: the sync status stays in view and what waits for it is d
   await expect(page.locator(".setting-group#offline [role=status]")).toHaveCount(1);
 
   release();
+  const value = () => progress.getByRole("progressbar").evaluate((el: HTMLProgressElement) => el.value);
+  await expect(progress.getByRole("progressbar")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(value).toBeGreaterThan(0);
+  expect(await value()).toBeLessThan(1);
+  releasePages();
   await expect(status).toHaveText(/offline verfügbar\./, { timeout: 120_000 });
   await expect(status).not.toHaveClass(/syncing/);
+  await expect(progress).toHaveCount(0);
   await expect(float).toHaveCount(0);
   await expect(page.getByTestId("offline-updated")).toContainText("Offline-Kopie aktualisiert");
   await expect(page.getByTestId("offline-wait")).toHaveCount(0);

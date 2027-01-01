@@ -34663,6 +34663,16 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .offline-sync.syncing {
   color: var(--text);
 }
+.offline-state > .offline-sync-bar {
+  display: flex;
+  align-items: center;
+  height: 16px;
+}
+.offline-sync-bar progress {
+  width: 100%;
+  max-width: 280px;
+  accent-color: var(--blue);
+}
 :is(.offline-sync, .offline-sync-float) svg {
   flex: none;
   color: var(--blue);
