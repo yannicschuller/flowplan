@@ -367,11 +367,14 @@
   min-height: 0;
   border-right: 1px solid var(--border);
 }
+/* Where the name of the folder and the tools do not fit side by side, the
+   tools go below it. */
 .mail-list-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   padding: var(--space-3) var(--space-3) var(--space-2);
 }
 .mail-list-title {
@@ -386,12 +389,14 @@
 }
 .mail-list-title .muted {
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 .mail-list-tools {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   flex: none;
+  margin-inline-start: auto;
 }
 .mail-search {
   display: flex;
@@ -1398,6 +1403,9 @@ html.keyboard-docked .mail-compose-foot {
   .mail-list-tools .ui-icon-button {
     min-width: var(--control-touch);
     min-height: var(--control-touch);
+  }
+  .mail-list-tools {
+    gap: 0;
   }
   .mail-reader-bar {
     flex-wrap: nowrap;

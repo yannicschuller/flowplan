@@ -1322,6 +1322,10 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     const rows = page.locator(".mail-list .mail-row");
     const links = rows.locator("> a");
     await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    // The folder's name in full, the tools beside or below it (#2081).
+    const folder = page.getByRole("heading", { name: "Posteingang" });
+    expect(await folder.evaluate((h) => h.scrollWidth - h.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" })).toBeInViewport({ ratio: 1 });
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Mails" });
     const count = (path: string) => fake.mailboxes.get(path)!.messages.length;
     const cdp = await page.context().newCDPSession(page);
