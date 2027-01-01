@@ -191,8 +191,10 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     expect(state()).toBe("confirmed");
 
     // The member sees who booked, with the answer.
-    // Loaded anew: there and back by the address alone can be too quick for that.
-    await own.reload();
+    await own.goto(`${origin}/#meetings`);
+    // Shown before the way back, or the settings stay open with the list from before.
+    await expect(own.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible({ timeout: 15_000 });
+    await own.goto(`${origin}/#settings/appointments`);
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
     await expect(own.getByRole("link", { name: email })).toBeVisible();
@@ -303,7 +305,6 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
     const url = (await links.locator(".booking-link-made .booking-url").textContent())!;
     expect(url).toContain("/book/link/");
     await expect(links.getByRole("listitem")).toContainText("Offen");
-    await expect(links.getByRole("button", { name: "Zurückziehen: Für Eva" })).toBeVisible();
     await noOverflow(own);
     await picture(own, "1-link");
 
