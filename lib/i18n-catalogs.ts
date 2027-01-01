@@ -35,9 +35,9 @@ export function registerShortTexts(texts: ShortTexts) {
   compiled.clear();
 }
 
-// `match`: the values of a text of this form; the expression is built when a
-// text first comes near it (a catalogue has some 4,000 of them).
-type Template = { text: string; size: number; match: (text: string) => Values | undefined };
+// `valuesIn`: the values of a text of this form; the expression is built when
+// a text first comes near it (a catalogue has some 4,000 of them).
+type Template = { text: string; size: number; valuesIn: (text: string) => Values | undefined };
 type Pattern = Template & { translation: string; strict: boolean; fixed: number; german: Template[]; rank: number };
 // `byWord`: the patterns by one word each of their fixed text, `others`: those
 // without such a word (indexed()).
@@ -55,17 +55,17 @@ function template(text: string): Template {
   );
   let regex: RegExp | undefined;
   // The length of the expression as RegExp.source writes it ("/" escaped).
-  return { text, size: source.length + source.split("/").length, match: (value) => (regex ??= new RegExp(`^${source}$`)).exec(value)?.groups };
+  return { text, size: source.length + source.split("/").length, valuesIn: (value) => (regex ??= new RegExp(`^${source}$`)).exec(value)?.groups };
 }
 // The values, if the English and the German text of one call are both this
 // pattern with the same values. Split by either language: a value may hold
 // the other one's fixed text ("Table of contents" in "{0} of {1}").
 function sameValues(pattern: Pattern, english: string, german: string): Values | null {
-  const values = pattern.match(english);
+  const values = pattern.valuesIn(english);
   if (!values) return null;
   for (const de of pattern.german) {
     if (fill(de.text, values) === german) return values;
-    const other = de.match(german);
+    const other = de.valuesIn(german);
     if (other && fill(pattern.text, other) === english) return other;
   }
   return null;
@@ -143,7 +143,7 @@ export function translateCatalog(locale: string, english: string, german = ""): 
   let result: string | undefined, guess: string | undefined;
   for (const pattern of near) {
     const same = pattern.german.length && german ? sameValues(pattern, english, german) : null;
-    const values = same || pattern.match(english);
+    const values = same || pattern.valuesIn(english);
     if (!values) continue;
     if (same || !pattern.strict) {
       // A short text that fits only by its English comes first if it is the
