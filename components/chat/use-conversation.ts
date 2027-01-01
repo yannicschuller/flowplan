@@ -160,7 +160,7 @@ export function useConversation(channelId: string, around: number | null, me: st
   useEffect(() => {
     const changed = (e: Event) => {
       const ids = (e as CustomEvent<string[] | null>).detail;
-      if (!ids || ids.includes(channelId)) void catchUp();
+      if (!ids?.length || ids.includes(channelId)) void catchUp();
     };
     window.addEventListener(CHAT_CHANGED_EVENT, changed);
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
@@ -234,7 +234,7 @@ export function useThread(channelId: string | null, messageId: string | null) {
   useEffect(() => {
     const changed = (e: Event) => {
       const ids = (e as CustomEvent<string[] | null>).detail;
-      if (!ids || (channelId && ids.includes(channelId))) void load();
+      if (!ids?.length || (channelId && ids.includes(channelId))) void load();
     };
     window.addEventListener(CHAT_CHANGED_EVENT, changed);
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);

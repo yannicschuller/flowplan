@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { switchOn } from "./workspace-modules";
 
 // Reading further up in a conversation: a button leads back to the newest
 // message and says how many came meanwhile.
@@ -56,4 +57,38 @@ test("chat: back to the newest message after scrolling up", async ({ page, playw
   await back.click();
   await expect(page.getByText("Kommt ihr?", { exact: true })).toBeInViewport();
   await expect(back).toHaveCount(0);
+});
+
+// What is written while the conversation is there but the live signals are not
+// yet shows once they begin, not only with the next message.
+test("chat: a message from before the live signals began is there once they do", async ({ page }, info) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: object) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const restore = await switchOn(page.request, boot.workspace.id, ["chat"]);
+  try {
+    const { id } = await command({ action: "chat.channel.create", spaceId: boot.spaces[0].id, name: `signal-${info.project.name}-${Date.now()}` });
+    await command({ action: "chat.send", channelId: id, messageId: randomUUID(), text: "Vorher da" });
+    const begin = Promise.withResolvers<void>();
+    await page.route("**/api/live?*", async (route) => {
+      await begin.promise;
+      await route.continue();
+    });
+    const asked = page.waitForRequest((r) => r.url().includes("/api/live?"));
+    await page.goto(`/#chat/${id}`);
+    const list = page.locator(".chat-main .chat-messages");
+    await expect(list.getByText("Vorher da", { exact: true })).toBeVisible({ timeout: 60_000 });
+    await asked;
+    await command({ action: "chat.send", channelId: id, messageId: randomUUID(), text: "Dazwischen geschrieben" });
+    begin.resolve();
+    await expect(list.getByText("Dazwischen geschrieben", { exact: true })).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await restore();
+  }
 });

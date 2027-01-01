@@ -22,7 +22,8 @@ export const PRESENCE_REFRESH_MS = 30_000;
 
 export type Wanted = { boot: boolean; page: boolean };
 // The chat's signal in the tab: detail is the ids of the conversations that
-// changed, or null for "maybe all" (after a reconnect).
+// changed, null for "maybe all" (after a reconnect), or none at all: signals
+// arrive from here on, and what was loaded just before may lack a message.
 export const CHAT_CHANGED_EVENT = "flowplan:chat-changed";
 // Someone writes in a conversation (#951): detail is the live event
 // (components/workspace-live.ts LiveTyping).
@@ -134,7 +135,8 @@ export function useWorkspaceSignals(
       if (document.visibilityState !== "hidden" && pending && timer === null) run();
     };
     document.addEventListener("visibilitychange", shown);
-    let first = true;
+    let first = true,
+      on = false;
     const handlers: LiveHandlers = {
       message: (event) => {
         // The first "ready" is the start: the tab has just loaded everything.
@@ -178,7 +180,13 @@ export function useWorkspaceSignals(
         const wanted = wantedFor(event, openPage.current, linked?.current);
         if (wanted) want(wanted);
       },
-      state: setLive,
+      state: (arriving) => {
+        // Once, a "ready" later on says it itself. A tab that listens to
+        // another one's stream hears no "ready" at its start.
+        if (arriving && !on && first) window.dispatchEvent(new CustomEvent(CHAT_CHANGED_EVENT, { detail: [] }));
+        on = arriving;
+        setLive(arriving);
+      },
     };
     const stop = followWorkspace(userId, workspaceId, handlers);
     // As after a reconnect.

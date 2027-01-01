@@ -3,7 +3,8 @@
 // (GET /api/chat/channels), shared by the sidebar section and the open
 // conversations. When the live signal names conversations
 // (components/use-workspace-signals.ts, CHAT_CHANGED_EVENT), or a voice
-// room's call changes ("calls" part), these alone are fetched again; the
+// room's call changes ("calls" part), these alone are fetched again, and what
+// changed before the first signal once the signals begin; the
 // whole list after a reconnect, when the tab is shown again, and with a
 // signal once it is FULL_EVERY_MS old (what no signal tells of: the
 // notification level set on another device). Loaded with the chat only
@@ -62,7 +63,13 @@ function load(workspaceId: string, asked: Asked, anew = false): Promise<void> {
     entry.again = both(entry.again, asked);
     return entry.loading;
   }
-  const only = entry.list && asked !== "all" && asked.size <= CHANNELS_ASKED && Date.now() - entry.full < FULL_EVERY_MS ? [...asked] : null;
+  let only = entry.list && asked !== "all" && asked.size <= CHANNELS_ASKED && Date.now() - entry.full < FULL_EVERY_MS ? [...asked] : null;
+  // None named (the live signals have just begun): any one brings the order,
+  // which tells whether others changed.
+  if (only && !only.length) {
+    const any = entry.list!.channels[0] ?? entry.list!.direct[0];
+    only = any ? [any.id] : null;
+  }
   entry.loading = (async () => {
     const url = `/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`;
     try {

@@ -98,6 +98,18 @@ test("read here while an answer is on its way: it stays read, unless the server 
   Object.assign(stored[0], { readSeq: seq, unread: 0 });
 });
 
+test("the signals begin: what changed just before is found without the whole list", async () => {
+  asked = [];
+  Object.assign(stored[2], { lastSeq: 2, unread: 2 });
+  said([]);
+  await settle(900);
+  assert.deepEqual(asked, ["a", "d"]);
+  assert.equal(conversationOf("w1", "d")?.unread, 2);
+  Object.assign(stored[2], { lastSeq: 1, unread: 1 });
+  said(["d"]);
+  await settle(900);
+});
+
 test("the whole list after a reconnect, when asked for, and when asking by id failed", async () => {
   asked = [];
   said(null);

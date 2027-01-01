@@ -1064,12 +1064,19 @@ async function openMore(page: Page, name = "More") {
 // unread messages, one muted for good and one for an hour. Only the answer
 // says so, the seeded workspace stays as it is.
 async function routeMutedChats(page: Page, ctx: SceneContext) {
+  let more: Record<string, unknown>[] = [];
   await page.route("**/api/chat/channels?*", async (route) => {
     const response = await route.fetch();
-    const data = (await response.json()) as { channels: Record<string, unknown>[] };
+    const data = (await response.json()) as { channels: Record<string, unknown>[]; order?: unknown[] };
+    // Asked again for single ones: these are still there.
+    if (data.order) {
+      data.order.push(...more.map((c) => [c.id, c.lastSeq, c.readSeq]));
+      return await route.fulfill({ response, json: data });
+    }
     const like = data.channels.find((c) => c.spaceId === ctx.ids.spaceId)!;
     const channel = (n: number, name: string, over: Record<string, unknown>) => ({ ...like, id: `00000000-0000-4000-8000-00000000209${n}`, general: false, name, unread: 3, mentions: 0, notify: "all", ...over });
-    data.channels.push(channel(1, "launch", {}), channel(2, "lunch", { notify: "muted" }), channel(3, "support", { mutedUntil: FIXED_TIME.getTime() + 3_600_000 }));
+    more = [channel(1, "launch", {}), channel(2, "lunch", { notify: "muted" }), channel(3, "support", { mutedUntil: FIXED_TIME.getTime() + 3_600_000 })];
+    data.channels.push(...more);
     await route.fulfill({ response, json: data });
   });
 }
