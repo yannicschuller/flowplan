@@ -12435,6 +12435,24 @@ const publicScenes: Scene[] = [
       await page.locator(".publication-copy-done").waitFor();
     },
   },
+  // A published list with more records than one page holds: its end.
+  {
+    id: "public-database-more",
+    group: "Public",
+    title: "Published database: more records",
+    signedOut: true,
+    covers: ["components/public-page.tsx", "app/public-site.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Plant list" });
+      await ctx.command({ action: "rows.import", pageId: db, rows: Array.from({ length: 620 }, (_, i) => ({ title: `Plant no. ${i + 1}` })) });
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}`);
+      const more = page.getByRole("link", { name: "Show more (120)" });
+      await more.scrollIntoViewIfNeeded();
+      await more.waitFor();
+    },
+  },
   // A published deck: its cards to browse (one turned over) and the
   // practice without an account (state in the browser only).
   {

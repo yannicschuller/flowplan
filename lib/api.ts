@@ -487,6 +487,15 @@ export async function publicRows(pid: string): Promise<Row[]> {
     .filter((r) => r.access !== "private")
     .map((r) => ({ ...r, cells: stripCells(r.cells, hidden) }));
 }
+// Of these records the titles, as publicRows() has them: for the links of a
+// relation, without reading the other database as a whole.
+export async function publicRowTitles(pid: string, ids: string[]): Promise<Map<string, unknown>> {
+  if (!ids.length) return new Map();
+  const { fields } = await database(pid);
+  const hidden = publicHiddenFieldIds(fields);
+  const found = await all<{ id: string; access: string; cells: string }>(`SELECT id,access,cells FROM rows WHERE page_id=? AND id IN (${ids.map(() => "?").join(",")})`, pid, ...ids);
+  return new Map(found.filter((r) => r.access !== "private").map((r) => [r.id, fields[0] && stripCells(JSON.parse(r.cells), hidden)[fields[0].id]]));
+}
 // `agent`: the request's user agent – the mobile apps get no sponsor link
 // (lib/about.ts).
 // Settings → Speicher & KI (and its tile): what applies, where it comes from
