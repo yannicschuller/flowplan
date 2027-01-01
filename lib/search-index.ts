@@ -4,7 +4,7 @@ import { lockedPageIds } from "./journal-extras";
 import { protectedTreeIds, underProtection } from "./protected-pages";
 import { publicHiddenFieldIds } from "./field-access";
 import { hiddenFileIds } from "./row-files";
-import { all, inTransaction, one, run, sql, transaction } from "./db";
+import { all, inTransaction, lockFor, one, run, sql, transaction } from "./db";
 import { afterTransaction, readerThread } from "./db-driver/context";
 import { addEntry, clearIndex, entryId, entryIdIn, entryOrder, foldText, refreshSearchStats, removeEntry, snippet, textMatch, wordsMatch } from "./search-store";
 import { personalBoost, personalSignals, PHRASE_IN_TEXT, TITLE_WORDS, titleScore } from "./search-visits";
@@ -247,47 +247,49 @@ async function indexExtra(pageId: string, key: string) {
     (recognized ? `${entry.body}\n${recognized}` : entry.body).slice(0, 100000),
   );
 }
-// Takes a marker for this transaction. PostgreSQL: whoever comes second waits
-// until the first has committed, and leaves the work to it.
-const claimed = async (insert: string, ...args: number[]) => (await run(`${insert} ON CONFLICT DO NOTHING`, ...args)).changes > 0;
+// A step that prepares the index once. Several may find it missing at the
+// same moment (the first searches beside the background, two processes on
+// PostgreSQL): one does it, the others wait and find it done.
+async function prepareOnce(missing: () => Promise<boolean>, prepare: () => Promise<void>) {
+  if (!(await missing())) return;
+  await transaction(async () => {
+    await lockFor("flowplan:search-index");
+    if (await missing()) await prepare();
+  });
+}
+const withoutMark = (key: string) => async () => !(await one("SELECT 1 FROM search_meta WHERE key=?", key));
 export async function ensureSearchIndex() {
-  if (!(await one("SELECT 1 FROM search_meta WHERE key='extras'"))) {
-    await transaction(async () => {
-      if (!(await claimed("INSERT INTO search_meta(key) VALUES('extras')"))) return;
-      await run(
-        "INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING",
-      );
-      await run(
-        "INSERT INTO search_dirty SELECT t.page_id,'m:'||m.id FROM inline_messages m JOIN inline_threads t ON t.id=m.thread_id WHERE true ON CONFLICT DO NOTHING",
-      );
-      await run(
-        "INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING",
-      );
-    });
-  }
-  if (!(await one("SELECT 1 FROM search_meta WHERE key='inline-marks'"))) {
-    // Once: pages and records indexed while formatting split words
-    // ("<strong>Pro</strong>jekt", htmlText) are indexed again.
-    await transaction(async () => {
-      if (!(await claimed("INSERT INTO search_meta(key) VALUES('inline-marks')"))) return;
-      await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
-    });
-  }
-  if (!(await one("SELECT 1 FROM search_state WHERE id=1"))) {
-    // A rebuild (a new database, a restore, a migrated or moved instance:
-    // search_state emptied) indexes everything again – comments, messages
-    // and files too, whose marker (search_meta) came along with the data.
-    await transaction(async () => {
-      if (!(await claimed("INSERT INTO search_state(id,built) VALUES(1,?)", Date.now()))) return;
-      await clearIndex();
-      await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_dirty SELECT t.page_id,'m:'||m.id FROM inline_messages m JOIN inline_threads t ON t.id=m.thread_id WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING");
-    });
-  }
+  await prepareOnce(withoutMark("extras"), async () => {
+    await run(
+      "INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING",
+    );
+    await run(
+      "INSERT INTO search_dirty SELECT t.page_id,'m:'||m.id FROM inline_messages m JOIN inline_threads t ON t.id=m.thread_id WHERE true ON CONFLICT DO NOTHING",
+    );
+    await run(
+      "INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING",
+    );
+    await run("INSERT INTO search_meta(key) VALUES('extras')");
+  });
+  // Once: pages and records indexed while formatting split words
+  // ("<strong>Pro</strong>jekt", htmlText) are indexed again.
+  await prepareOnce(withoutMark("inline-marks"), async () => {
+    await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_meta(key) VALUES('inline-marks')");
+  });
+  // A rebuild (a new database, a restore, a migrated or moved instance:
+  // search_state emptied) indexes everything again – comments, messages
+  // and files too, whose marker (search_meta) came along with the data.
+  await prepareOnce(async () => !(await one("SELECT 1 FROM search_state WHERE id=1")), async () => {
+    await clearIndex();
+    await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_dirty SELECT t.page_id,'m:'||m.id FROM inline_messages m JOIN inline_threads t ON t.id=m.thread_id WHERE true ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING");
+    await run("INSERT INTO search_state(id,built) VALUES(1,?)", Date.now());
+  });
 }
 type DirtyEntry = { page_id: string; row_id: string };
 // Takes the mark of an entry and indexes it. `fields`: the properties of the

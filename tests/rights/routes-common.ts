@@ -29,10 +29,10 @@ const ORIGIN = new URL(process.env.APP_URL).origin;
 const { adminGroup, cookieName, createSession, HttpError } = await import("../../lib/auth");
 const { readExportZip } = await import("../helpers/read-export-zip");
 const route = await import("../../app/api/[...path]/route");
-// Everything is in the search before the first request: on a slow machine one
-// search catches up only in part and leaves the rest to the background.
-const { processSearchIndex } = await import("../../lib/search-index");
-while (await processSearchIndex());
+// Each request is undone again, what it indexed for the search too: the index
+// is made once before, or a search on a slow machine answers with the part it
+// got to (lib/search-index.ts, INLINE_MS).
+await (await import("../../lib/search-index")).drainSearchIndex();
 
 type Make = (c: Content, me: Identity) => unknown;
 type Request_ = {

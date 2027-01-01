@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowRight, ArrowsLeftRight, CopySimple, LineSegment, PaintBucket, Scribble, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
+import { fadeAtEnd } from "../scroll-fade";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { pageAnchors, toFreehand, withShape } from "@/lib/ink/geometry";
 import type { InkItem, InkStroke } from "@/lib/ink/model";
@@ -258,7 +259,7 @@ export function ShapeEditor({
         onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
       >
         <MenuAvoid.Provider value={avoid}>
-          <div className="ink-bar-scroll">
+          <div className="ink-bar-scroll" ref={fadeAtEnd}>
             {PEN_COLORS.map((c) => (
               <button
                 key={c}
