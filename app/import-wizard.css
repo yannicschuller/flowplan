@@ -463,12 +463,6 @@
   height: 8px;
   accent-color: var(--blue);
 }
-.step-dialog-failed p {
-  margin: 0;
-}
-.step-dialog-failed p + p {
-  margin-top: 6px;
-}
 
 /* ---- Aside and result */
 .import-wizard-aside {
