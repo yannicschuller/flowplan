@@ -334,7 +334,7 @@ import {
 } from "@/lib/document-schema";
 import { BlockCaptions, refreshCaptions } from "./block-captions-view";
 import { PageBreak } from "@/lib/page-break-node";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, markedPicture } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
 import { handlesWhileEditable, LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
@@ -3683,7 +3683,7 @@ function DocumentEditor({
     requireConnection();
     const form = new FormData();
     form.set("pageId", pageId);
-    form.set("file", new File([result.blob], `${(current.attrs.alt || "bild").replace(/\.[a-z0-9]+$/i, "")}-markiert.${result.blob.type === "image/png" ? "png" : "jpg"}`, { type: result.blob.type }));
+    form.set("file", await markedPicture(result.blob, current.attrs.alt));
     const response = await postUpload(form, { headers: idempotencyHeaders() });
     const data = await response.json();
     if (!response.ok) throw new Error(serverMessage(data.error));
