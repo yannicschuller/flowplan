@@ -147,7 +147,7 @@ Neue Einträge zu festen Zeiten – unabhängig davon, ob der letzte erledigt is
 
 ## Datums-Erinnerungen
 
-Im Eintrag kann jede Person für jedes gefüllte Datumsfeld eine persönliche Erinnerung setzen – bei Uhrzeiten zum Termin oder 5 Minuten bis 1 Woche vorher, bei ganztägigen Daten am Tag oder 1, 2 bzw. 7 Tage vorher um 09:00. Erinnerungen kommen in den Posteingang und als Push-Nachricht; der Eintrag bleibt unverändert.
+Für jedes gefüllte Datum kann jede Person eine eigene Erinnerung setzen: Datum antippen, **+ Erinnerung** {since=0.18.0}. Mit Uhrzeit zum Termin oder 5 Minuten bis 1 Woche vorher, ganztägig am Tag oder 1, 2 bzw. 7 Tage vorher um 09:00. Sie kommt in den Posteingang und als Push-Nachricht.
 
 ## Rechte pro Eintrag
 

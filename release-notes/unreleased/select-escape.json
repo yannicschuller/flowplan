@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Dialoge und Einträge: Escape schließt bei offener Auswahlliste nur noch die Liste, nicht das ganze Fenster",
+  "en": "Dialogs and records: with a selection list open, Escape closes only the list, not the whole window",
+  "fr": "Dialogues et entrées : quand une liste de choix est ouverte, Échap ne ferme que la liste, pas toute la fenêtre",
+  "zh": "对话框和记录：选择列表打开时，按 Esc 只关闭列表，不再关闭整个窗口"
+}
