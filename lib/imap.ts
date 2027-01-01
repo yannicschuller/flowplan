@@ -155,6 +155,12 @@ export class ImapClient {
     const hit = answers.find((r) => /FETCH/i.test(r.text) && r.literals.length);
     return hit ? hit.literals[0] : null;
   }
+  // Its header alone, for a message too large to fetch.
+  async fetchHeader(uid: number): Promise<Buffer | null> {
+    const answers = await this.command(`UID FETCH ${uid} (BODY.PEEK[HEADER])`);
+    const hit = answers.find((r) => /FETCH/i.test(r.text) && r.literals.length);
+    return hit ? hit.literals[0] : null;
+  }
   async markSeen(uid: number) {
     await this.command(`UID STORE ${uid} +FLAGS.SILENT (\\Seen)`);
   }

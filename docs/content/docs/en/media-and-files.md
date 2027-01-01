@@ -101,7 +101,7 @@ If the PDF has a table of contents (outline), **Contents** (the list icon in the
 
 `/voice` opens the recorder: tap the microphone, speak, **Stop recording** – up to **two hours**. You can listen to the recording or discard it; **Insert** puts it into the page as audio (within the instance's upload limit). With speech recognition set up, the spoken words follow below as text; otherwise the dialog only offers the audio.
 
-- **Until the text is there**, keep writing: it lands below the recording, even if the connection drops in between. **×** there cancels. {since=0.18.0}
+- **Until the text is there**, keep writing: it lands below the recording, even if the connection drops in between. **×** there cancels. If it does not work, the reason stands there with **Try again**; the recording stays in the page. {since=0.18.0}
 - **Long recordings** go to the server in parts. `WHISPER_MAX_MB` limits the size (default 200).
 - **Transcript with timestamps:** if speech recognition returns segments with times (OpenAI-compatible `verbose_json`, e.g. faster-whisper-server, speaches or whisper.cpp), a collapsible **Transcript · duration** block appears with one paragraph per passage and its timestamp (`00:04`, `1:02:05`).
 - **Speakers:** only when the service itself separates speakers (diarization, switched on with `WHISPER_DIARIZE=on` for servers that know `diarize`) and returns a speaker per segment, each passage starts with **Speaker 1**, **Speaker 2** … Flowplan never guesses. A service that only knows plain JSON gives plain paragraphs.

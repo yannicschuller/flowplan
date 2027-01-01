@@ -9570,6 +9570,7 @@
     "– Jede Adresse hat ein zufälliges Token aus 32 Zeichen. Neues Token erzeugen macht die bisherige Adresse sofort ungültig.",
     "– HTML aus E-Mails wird wie Gastinhalte bereinigt: keine Skripte, Formulare, Stile oder Frames; externe Bilder (z. B. Zählpixel) werden entfernt, Links bleiben.",
     "– Anhänge: höchstens 20 je E-Mail, 10 MB je Datei, 25 MB zusammen; größere werden mit Namen im Text vermerkt. Der Dateityp wird am Inhalt geprüft, Fotos verlieren ihren Standort; im Browser geöffnet werden nur Bilder und PDFs, alles andere wird heruntergeladen. Anhänge zählen zum Speicherkontingent des Arbeitsbereichs und zum Tagesbudget für anonyme Uploads (200 MB je Adresse und Tag, dazu FLOWPLAN_ANONYMOUS_UPLOAD_MB für die ganze Instanz).",
+    "– {since=0.18.0} Eine E-Mail über 40 MB nimmt Flowplan nicht an. Die Liste der Adressen sagt dann, von wem sie kam, soweit das bekannt ist.",
     "– Höchstens 60 E-Mails pro Adresse und Stunde (auch abgelehnte zählen); darüber antwortet Flowplan mit 429, und der Anbieter versucht es später erneut.",
     "– Dieselbe Message-ID wird je Adresse nur einmal gespeichert. Ohne Message-ID zählen Absender, Betreff, Datum und Text.",
     "– Die Absenderadresse einer E-Mail lässt sich fälschen. Die Absenderliste ist eine Vorauswahl; geheim bleiben muss vor allem das Token. Für Webhooks bietet der Signaturschlüssel zusätzlichen Schutz."
@@ -12729,7 +12730,7 @@
    "anchor": "sprachnotizen-und-besprechungen",
    "paragraphs": [
     "/sprachnotiz öffnet die Aufnahme: Mikrofon antippen, sprechen, Aufnahme beenden – bis zu zwei Stunden. Die Aufnahme lässt sich anhören oder verwerfen; Einfügen legt sie als Audio in die Seite (im Rahmen der Upload-Grenze der Instanz). Ist die Spracherkennung eingerichtet, folgt darunter das Gesprochene als Text; sonst bietet der Dialog nur das Audio an.",
-    "– Bis der Text da ist, schreib weiter: Er landet unter der Aufnahme, auch wenn die Verbindung zwischendurch abbricht. × dort bricht ab. {since=0.18.0}",
+    "– Bis der Text da ist, schreib weiter: Er landet unter der Aufnahme, auch wenn die Verbindung zwischendurch abbricht. × dort bricht ab. Klappt die Umwandlung nicht, steht dort der Grund mit Erneut versuchen; die Aufnahme bleibt in der Seite. {since=0.18.0}",
     "– Lange Aufnahmen gehen in Teilen an den Server. Die Größe begrenzt WHISPER_MAX_MB (Standard 200).",
     "– Transkript mit Zeitmarken: Liefert die Spracherkennung Abschnitte mit Zeiten (OpenAI-kompatibles verbose_json, etwa faster-whisper-server, speaches oder whisper.cpp), erscheint ein aufklappbarer Block Transkript · Dauer mit einem Absatz je Passage und ihrer Zeitmarke (00:04, 1:02:05).",
     "– Sprecher: Nur wenn der Dienst selbst Sprecher trennt (Diarisierung, einzuschalten mit WHISPER_DIARIZE=on bei Servern, die diarize kennen) und je Abschnitt einen Sprecher zurückgibt, steht vor jeder Passage Sprecher 1, Sprecher 2 … Flowplan rät keine Sprecher. Kennt der Dienst nur einfaches JSON, kommt der Text als Absätze.",
@@ -32676,6 +32677,7 @@
     "– Every address has a random 32-character token. Generate a new token invalidates the current address at once.",
     "– HTML from e-mails is cleaned like guest content: no scripts, forms, styles or frames; remote images (e.g. tracking pixels) are removed, links stay.",
     "– Attachments: at most 20 per e-mail, 10 MB per file, 25 MB together; larger ones are named in the text. The file type is checked against the content, photos lose their location; only images and PDFs open in the browser, everything else is downloaded. Attachments count towards the workspace's storage quota and the daily budget for anonymous uploads (200 MB per address and day, plus FLOWPLAN_ANONYMOUS_UPLOAD_MB for the whole instance).",
+    "– {since=0.18.0} Flowplan does not accept an e-mail above 40 MB. The list of addresses then says who sent it, as far as that is known.",
     "– At most 60 e-mails per address and hour (rejected ones count too); beyond that Flowplan answers 429 and the provider retries later.",
     "– The same Message-ID is stored only once per address. Without a Message-ID, sender, subject, date and text count.",
     "– The sender address of an e-mail can be forged. The sender list is a pre-filter; above all the token must stay secret. For webhooks the signing key adds protection."
@@ -35832,7 +35834,7 @@
    "anchor": "voice-notes-and-meetings",
    "paragraphs": [
     "/voice opens the recorder: tap the microphone, speak, Stop recording – up to two hours. You can listen to the recording or discard it; Insert puts it into the page as audio (within the instance's upload limit). With speech recognition set up, the spoken words follow below as text; otherwise the dialog only offers the audio.",
-    "– Until the text is there, keep writing: it lands below the recording, even if the connection drops in between. × there cancels. {since=0.18.0}",
+    "– Until the text is there, keep writing: it lands below the recording, even if the connection drops in between. × there cancels. If it does not work, the reason stands there with Try again; the recording stays in the page. {since=0.18.0}",
     "– Long recordings go to the server in parts. WHISPER_MAX_MB limits the size (default 200).",
     "– Transcript with timestamps: if speech recognition returns segments with times (OpenAI-compatible verbose_json, e.g. faster-whisper-server, speaches or whisper.cpp), a collapsible Transcript · duration block appears with one paragraph per passage and its timestamp (00:04, 1:02:05).",
     "– Speakers: only when the service itself separates speakers (diarization, switched on with WHISPER_DIARIZE=on for servers that know diarize) and returns a speaker per segment, each passage starts with Speaker 1, Speaker 2 … Flowplan never guesses. A service that only knows plain JSON gives plain paragraphs.",

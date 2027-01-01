@@ -101,7 +101,7 @@ Hat das PDF ein Inhaltsverzeichnis (Lesezeichen), zeigt **Inhalt** es an (das Li
 
 `/sprachnotiz` öffnet die Aufnahme: Mikrofon antippen, sprechen, **Aufnahme beenden** – bis zu **zwei Stunden**. Die Aufnahme lässt sich anhören oder verwerfen; **Einfügen** legt sie als Audio in die Seite (im Rahmen der Upload-Grenze der Instanz). Ist die Spracherkennung eingerichtet, folgt darunter das Gesprochene als Text; sonst bietet der Dialog nur das Audio an.
 
-- **Bis der Text da ist**, schreib weiter: Er landet unter der Aufnahme, auch wenn die Verbindung zwischendurch abbricht. **×** dort bricht ab. {since=0.18.0}
+- **Bis der Text da ist**, schreib weiter: Er landet unter der Aufnahme, auch wenn die Verbindung zwischendurch abbricht. **×** dort bricht ab. Klappt die Umwandlung nicht, steht dort der Grund mit **Erneut versuchen**; die Aufnahme bleibt in der Seite. {since=0.18.0}
 - **Lange Aufnahmen** gehen in Teilen an den Server. Die Größe begrenzt `WHISPER_MAX_MB` (Standard 200).
 - **Transkript mit Zeitmarken:** Liefert die Spracherkennung Abschnitte mit Zeiten (OpenAI-kompatibles `verbose_json`, etwa faster-whisper-server, speaches oder whisper.cpp), erscheint ein aufklappbarer Block **Transkript · Dauer** mit einem Absatz je Passage und ihrer Zeitmarke (`00:04`, `1:02:05`).
 - **Sprecher:** Nur wenn der Dienst selbst Sprecher trennt (Diarisierung, einzuschalten mit `WHISPER_DIARIZE=on` bei Servern, die `diarize` kennen) und je Abschnitt einen Sprecher zurückgibt, steht vor jeder Passage **Sprecher 1**, **Sprecher 2** … Flowplan rät keine Sprecher. Kennt der Dienst nur einfaches JSON, kommt der Text als Absätze.

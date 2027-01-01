@@ -2291,6 +2291,7 @@ const exact: Record<string, string> = {
   "E-Mails wurden verworfen, weil diese Adresse einen Tag lang ihr Stunden- oder Tageslimit erreicht hatte.": "E-mails were dropped because this address had reached its hourly or daily limit for a whole day.",
   "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.": "The target of this inbound address can no longer be written to.",
   "E-Mail zu groß.": "E-mail too large.",
+  "E-Mail nicht angenommen: größer als 40 MB.": "E-mail not accepted: larger than 40 MB.",
   "Die E-Mail konnte nicht verarbeitet werden.": "The e-mail could not be processed.",
   // Replies to requesters by e-mail (#1093, lib/requester-mail.ts)
   "Antworten an Anfragende sind für diesen Eintrag nicht eingeschaltet.": "Replies to requesters are not switched on for this record.",
@@ -3177,6 +3178,7 @@ const patterns: [RegExp, string][] = [
   ],
   [/^„(.+)“ ist nur für bestimmte Personen bearbeitbar\.$/, "“$1” can only be edited by certain people."],
   [/^Absender abgelehnt: (.+)$/, "Sender rejected: $1"],
+  [/^E-Mail von (.+) nicht angenommen: größer als 40 MB\.$/, "E-mail from $1 not accepted: larger than 40 MB."],
   [/^Der Git-Anbieter antwortet mit HTTP (\d+)\.$/, "The Git provider answers with HTTP $1."],
   [/^Das Manifest ist ungültig: (.+)$/, "The manifest is invalid: $1"],
   // Import previews (lib/importers).

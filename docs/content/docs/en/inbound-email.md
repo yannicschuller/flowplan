@@ -18,6 +18,7 @@ Security and limits:
 - Every address has a random 32-character token. **Generate a new token** invalidates the current address at once.
 - HTML from e-mails is cleaned like guest content: no scripts, forms, styles or frames; remote images (e.g. tracking pixels) are removed, links stay.
 - Attachments: at most 20 per e-mail, 10 MB per file, 25 MB together; larger ones are named in the text. The file type is checked against the content, photos lose their location; only images and PDFs open in the browser, everything else is downloaded. Attachments count towards the workspace's storage quota and the daily budget for anonymous uploads (200 MB per address and day, plus `FLOWPLAN_ANONYMOUS_UPLOAD_MB` for the whole instance).
+- {since=0.18.0} Flowplan does not accept an e-mail above 40 MB. The list of addresses then says who sent it, as far as that is known.
 - At most 60 e-mails per address and hour (rejected ones count too); beyond that Flowplan answers 429 and the provider retries later.
 - The same `Message-ID` is stored only once per address. Without a `Message-ID`, sender, subject, date and text count.
 - The sender address of an e-mail can be forged. The sender list is a pre-filter; above all the token must stay secret. For webhooks the signing key adds protection.

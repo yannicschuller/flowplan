@@ -5633,38 +5633,47 @@ const editorScenes: Scene[] = [
       },
     }),
   ),
-  {
-    id: "voice-note-to-text",
-    group: "Documents & editor",
-    // The recorder counts by the clock.
-    realTime: true,
-    title: "Voice note: being turned into text",
-    covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
-    steps: async (page, ctx) => {
-      // A microphone with a tone instead of a voice; the words never come.
-      await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
-        const audio = new AudioContext(), out = audio.createMediaStreamDestination(), tone = audio.createOscillator();
-        tone.connect(out);
-        tone.start();
-        return out.stream;
-      };`);
-      await page.route("**/api/transcribe", () => {});
-      const id = await ctx.fixture({ title: "Call with the printer", html: "<p>What we talked about:</p><p>The proofs arrive on Thursday.</p>" });
-      await withBootstrap(page, ctx, id, (boot) => ({ instance: { ...(boot.instance as object), transcription: true } }));
-      await caretAfter(page, "What we talked about:");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("/voice note");
-      await page.locator(".slash-menu").getByRole("option").first().waitFor();
-      await page.keyboard.press("Enter");
-      const recorder = page.getByRole("dialog", { name: "Voice note", exact: true });
-      await recorder.getByRole("button", { name: "Start recording" }).click();
-      await recorder.getByRole("timer").filter({ hasText: "00:02" }).waitFor();
-      await recorder.getByRole("button", { name: "Stop recording" }).click();
-      await recorder.getByRole("button", { name: "Insert", exact: true }).click();
-      await editor(page).getByRole("progressbar", { name: "Turning the voice note into text …" }).waitFor();
-      await ctx.settle();
-    },
-  },
+  ...(
+    [
+      ["voice-note-to-text", "Voice note: being turned into text"],
+      ["voice-note-failed", "Voice note: not turned into text"],
+    ] as const
+  ).map(
+    ([id, title]): Scene => ({
+      id,
+      group: "Documents & editor",
+      // The recorder counts by the clock.
+      realTime: true,
+      title,
+      covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
+      steps: async (page, ctx) => {
+        const fails = id === "voice-note-failed";
+        // A microphone with a tone instead of a voice; the words never come.
+        await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
+          const audio = new AudioContext(), out = audio.createMediaStreamDestination(), tone = audio.createOscillator();
+          tone.connect(out);
+          tone.start();
+          return out.stream;
+        };`);
+        await page.route("**/api/transcribe", (route) => (fails ? route.fulfill({ status: 503, json: { error: "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal." } }) : undefined));
+        const target = await ctx.fixture({ title: "Call with the printer", html: "<p>What we talked about:</p><p>The proofs arrive on Thursday.</p>" });
+        await withBootstrap(page, ctx, target, (boot) => ({ instance: { ...(boot.instance as object), transcription: true } }));
+        await caretAfter(page, "What we talked about:");
+        await page.keyboard.press("Enter");
+        await page.keyboard.type("/voice note");
+        await page.locator(".slash-menu").getByRole("option").first().waitFor();
+        await page.keyboard.press("Enter");
+        const recorder = page.getByRole("dialog", { name: "Voice note", exact: true });
+        await recorder.getByRole("button", { name: "Start recording" }).click();
+        await recorder.getByRole("timer").filter({ hasText: "00:02" }).waitFor();
+        await recorder.getByRole("button", { name: "Stop recording" }).click();
+        await recorder.getByRole("button", { name: "Insert", exact: true }).click();
+        if (fails) await editor(page).getByRole("button", { name: "Try again" }).waitFor();
+        else await editor(page).getByRole("progressbar", { name: "Turning the voice note into text …" }).waitFor();
+        await ctx.settle();
+      },
+    }),
+  ),
   // A query block just inserted: its settings open, a heading typed in
   // the one-line field (#1344).
   {
