@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coOwner } from "./rights/access-common";
 import { undone } from "./rights/matrix";
-import { requestOf, send, type ListCase } from "./rights/routes-common";
+import { indexed, requestOf, send, type ListCase } from "./rights/routes-common";
 import { appRoutes } from "./rights/routes-apps";
 import { listRoutes } from "./rights/routes-lists";
 import { singleRoutes } from "./rights/routes-single";
@@ -22,6 +22,7 @@ const CARRIED: Record<string, string[]> = { "GET backup": ["doc"] };
 for (const [key, cases] of Object.entries({ ...listRoutes, ...singleRoutes, ...appRoutes }))
   for (const item of [cases].flat().filter((c): c is ListCase => "list" in c && !c.ownerSeesNothingPrivate))
     test([key, item.name].filter(Boolean).join(", "), async () => {
+      await indexed();
       const { sent, status, text } = await undone(async () => {
         await coOwner();
         await item.before?.(open, editor);
