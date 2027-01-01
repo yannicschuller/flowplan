@@ -52,7 +52,8 @@ import {
 } from "@phosphor-icons/react";
 import { LoadState } from "./load-state";
 import { useNotSaved } from "./not-saved";
-import { api, ApiError, download, needsConnection, reportError } from "./ui";
+import { useEditorWork } from "./editor-work";
+import { api, ApiError, download, needsConnection, reportError, showNotice } from "./ui";
 import { useT } from "./i18n";
 import { tr } from "@/lib/locale-tag";
 import * as e2ee from "@/lib/e2ee";
@@ -479,12 +480,15 @@ export default function EncryptedEditor({
     };
   }, [doc, pageId, liveId, load, decrypt, status]);
 
+  const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   async function upload(file: File) {
     const key = spaceKey(spaceId);
     if (!key || !editor) return;
     if (file.size > MAX_FILE_BYTES) return fail(t("Maximal 50 MB pro Datei.", "At most 50 MB per file."));
     if (needsConnection()) return;
     setUploading(true);
+    const stop = new AbortController();
+    const arrived = beginWork({ file: file.name, cancel: () => stop.abort() });
     try {
       // A file that cannot be read (#799): named, not a raw browser error.
       await ensureReadable(file);
@@ -493,17 +497,22 @@ export default function EncryptedEditor({
       form.set("pageId", pageId);
       form.set("purpose", "e2ee");
       form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
-      const response = await postUpload(form, { headers: idempotencyHeaders() });
+      const response = await postUpload(form, { headers: idempotencyHeaders(), signal: stop.signal });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+      if (stop.signal.aborted) return;
+      // Closed meanwhile, e.g. locked by itself.
+      if (editor.isDestroyed)
+        return showNotice(t(`„${file.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${file.name}” was uploaded but not added to the page. Please add the file again.`));
       editor
         .chain()
         .focus()
         .insertContent({ type: "encryptedFile", attrs: { fileId: result.id, name: file.name, mime: file.type, size: file.size } })
         .run();
     } catch (error) {
-      fail((error as Error).message);
+      if (!stop.signal.aborted) fail((error as Error).message);
     } finally {
+      arrived();
       setUploading(false);
     }
   }
