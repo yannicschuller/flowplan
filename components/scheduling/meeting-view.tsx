@@ -337,7 +337,7 @@ function MeetingDetailView({
     try {
       const result = await api<Record<string, unknown>>("/api/command", body);
       if (done) showToast({ text: done });
-      // Another one follows at once: the meeting loads after that.
+      // Others follow at once: the meeting loads after the last one.
       if (more) return result;
       await load();
       onChanged();
@@ -376,8 +376,9 @@ function MeetingDetailView({
   const series = !!m.rule;
   const guest = (guestId: string, allow: boolean, more = false) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow }, undefined, more);
   const admitAll = async () => {
-    const waiting = m.waiting.filter((x) => x.state === "waiting");
-    for (const g of waiting) await guest(g.id, true, g !== waiting.at(-1));
+    for (const g of m.waiting.filter((x) => x.state === "waiting")) await guest(g.id, true, true);
+    await load();
+    onChanged();
   };
   const minutes = async () => {
     if (!series) return openPage(m.pageId!);
