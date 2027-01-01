@@ -11023,7 +11023,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "components/ink/ink-layer.tsx"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();

@@ -54,6 +54,8 @@ import {
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { confirmDiscard } from "../confirm-dialog";
+import { liveValue } from "../live-value";
+import { LevelMeter, PlayedTime, PlayerSlider, RecordedTime } from "./audio-clock";
 
 type Info = { recordings: NotebookRecording[]; canEdit: boolean; room: number | null; chunkBytes: number };
 type Live = {
@@ -119,8 +121,8 @@ export function useNotebookAudio({
     statusRef.current = next;
     setStatusState(next);
   };
-  const [elapsed, setElapsed] = useState(0);
-  const [level, setLevel] = useState(0);
+  const [elapsed] = useState(() => liveValue(0));
+  const [level] = useState(() => liveValue(0));
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<StoredSession[]>([]);
   const [menu, setMenu] = useState(false);
@@ -243,8 +245,8 @@ export function useNotebookAudio({
     now.stream.getTracks().forEach((track) => track.stop());
     void now.context?.close().catch(() => {});
     void now.wake?.release().catch(() => {});
-    setLevel(0);
-  }, [editor.stampRef]);
+    level.set(0);
+  }, [editor.stampRef, level]);
   const stop = useCallback((reason = "") => {
     const now = liveRef.current;
     if (!now || now.recorder.state === "inactive") return;
@@ -346,7 +348,7 @@ export function useNotebookAudio({
         await saveSession(session);
         release();
         liveRef.current = null;
-        setElapsed(session.durationMs);
+        elapsed.set(session.durationMs);
         if (now.reason) setNotice(now.reason);
         await finishUpload(session);
       });
@@ -365,7 +367,7 @@ export function useNotebookAudio({
     recorder.start(SLICE_MS);
     // New ink carries the moment.
     editor.stampRef.current = () => (liveRef.current === now ? { id: now.session.id, t: live(now) } : null);
-    setElapsed(0);
+    elapsed.set(0);
     setStatus({ kind: "recording", limitMs });
     // The screen stays on (a locked iPad stops the microphone of a web view).
     try {
@@ -390,7 +392,7 @@ export function useNotebookAudio({
             analyser.getByteTimeDomainData(data);
             let sum = 0;
             for (const v of data) sum += ((v - 128) / 128) ** 2;
-            setLevel(now.recorder.state === "recording" ? Math.min(1, Math.sqrt(sum / data.length) * 3) : 0);
+            level.set(now.recorder.state === "recording" ? Math.min(1, Math.sqrt(sum / data.length) * 3) : 0);
           }
           timers.current.meter = requestAnimationFrame(frame);
         };
@@ -399,7 +401,7 @@ export function useNotebookAudio({
     } catch {}
     timers.current.tick = setInterval(() => {
       const ms = live(now);
-      setElapsed(ms);
+      elapsed.set(ms);
       if (ms >= now.limitMs)
         stop(
           now.limitMs >= RECORDING_MAX_MS
@@ -454,7 +456,15 @@ export function useNotebookAudio({
   const audio = useRef<HTMLAudioElement | null>(null);
   const [current, setCurrent] = useState<NotebookRecording | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
+  // What plays and where it is: the ink follows (ink-layer.tsx).
+  const [playback] = useState(() => liveValue<Playback>(null));
+  const setTime = useCallback(
+    (t: number) => {
+      const now = playback.get();
+      if (now && now.t !== t) playback.set({ ...now, t });
+    },
+    [playback],
+  );
   const [speed, setSpeed] = useState(1);
   const [seekMode, setSeekMode] = useState(false);
   const pendingSeek = useRef<number | null>(null);
@@ -463,13 +473,13 @@ export function useNotebookAudio({
     setCurrent(null);
     setPlaying(false);
     setSeekMode(false);
-    setTime(0);
+    playback.set(null);
   };
   const open = (recording: NotebookRecording, at = 0, play = true) => {
     setMenu(false);
     if (current?.id !== recording.id) {
       setCurrent(recording);
-      setTime(at);
+      playback.set({ id: recording.id, t: at });
       pendingSeek.current = at;
     } else if (audio.current) {
       audio.current.currentTime = at / 1000;
@@ -493,8 +503,7 @@ export function useNotebookAudio({
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
-  const playback: Playback = useMemo(() => (current ? { id: current.id, t: time } : null), [current, time]);
+  }, [playing, setTime]);
   const known = useMemo(() => new Map((info?.recordings || []).map((r) => [r.id, r])), [info?.recordings]);
 
   // ---- "Play from here" ----
@@ -710,14 +719,12 @@ export function useNotebookAudio({
         <div className={`notebook-audio-bar is-recording${status.kind === "paused" ? " is-paused" : ""}`} role="region" aria-label={t("Aufnahme", "Recording")}>
           <span className="notebook-audio-live" aria-hidden="true" />
           <strong className="notebook-audio-time" aria-live="off">
-            {formatClock(elapsed)}
+            <RecordedTime elapsed={elapsed} />
           </strong>
           <small className="notebook-audio-limit">
             {status.kind === "paused" ? t("Pausiert", "Paused") : t(`von ${formatClock(limit)}`, `of ${formatClock(limit)}`)}
           </small>
-          <span className="notebook-audio-meter" role="meter" aria-label={t("Pegel", "Level||audio")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
-            <span style={{ transform: `scaleX(${level})` }} />
-          </span>
+          <LevelMeter level={level} />
           <button type="button" className="icon-button" aria-label={status.kind === "paused" ? t("Aufnahme fortsetzen", "Resume recording") : t("Aufnahme pausieren", "Pause recording")} title={status.kind === "paused" ? t("Fortsetzen", "Resume") : t("Pausieren", "Pause")} onClick={togglePause}>
             {status.kind === "paused" ? <Microphone size={18} /> : <Pause size={18} weight="fill" />}
           </button>
@@ -803,18 +810,13 @@ export function useNotebookAudio({
           >
             {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
           </button>
-          <span className="notebook-audio-time">{formatClock(time)}</span>
-          <input
-            type="range"
-            className="notebook-audio-scrub"
-            min={0}
-            max={Math.max(1, current.durationMs)}
-            step={100}
-            value={Math.min(time, current.durationMs)}
-            aria-label={t("Position", "Position")}
-            aria-valuetext={`${formatClock(time)} / ${formatClock(current.durationMs)}`}
-            onChange={(e) => {
-              const ms = Number(e.target.value);
+          <span className="notebook-audio-time">
+            <PlayedTime playback={playback} />
+          </span>
+          <PlayerSlider
+            playback={playback}
+            durationMs={current.durationMs}
+            seek={(ms) => {
               setTime(ms);
               if (audio.current) audio.current.currentTime = ms / 1000;
             }}
