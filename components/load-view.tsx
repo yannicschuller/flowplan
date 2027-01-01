@@ -77,13 +77,15 @@ function OnlineAgain({ onRetry }: { onRetry: () => void }) {
 // Until it is there the line at the top edge shows when a press asked for it
 // and no placeholder stands in its place (lib/pending-work.ts); never for a
 // quiet one, nor for a viewer, whose frame has its own spinner.
+// What it resolves to says so as well (`standIn`), for a part whose place is
+// taken by something else until it is there (components/related-record.tsx).
 // Every part loaded on demand goes through it (tests/lazy-parts.test.ts): one
 // that does not takes the whole screen it stands in down with it, and not
 // even "Try again" there brings it back.
 type ViewOptions = { viewer?: boolean; quiet?: boolean; withPage?: boolean };
-export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options?: ViewOptions): Promise<M>;
-export function loadView<C extends ComponentType<never>>(load: () => Promise<C>, options?: ViewOptions): Promise<{ default: C }>;
-export function loadView<C extends ComponentType<never>>(load: () => Promise<{ default: C } | C>, options: ViewOptions = {}): Promise<{ default: C }> {
+export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options?: ViewOptions): Promise<M & { standIn?: true }>;
+export function loadView<C extends ComponentType<never>>(load: () => Promise<C>, options?: ViewOptions): Promise<{ default: C; standIn?: true }>;
+export function loadView<C extends ComponentType<never>>(load: () => Promise<{ default: C } | C>, options: ViewOptions = {}): Promise<{ default: C; standIn?: true }> {
   const part = async () => {
     const [mod] = await Promise.all([load(), options.withPage ? undefined : wholeCatalog()]);
     return "default" in mod ? { default: mod.default as C } : { default: mod as C };
@@ -151,7 +153,7 @@ export function loadView<C extends ComponentType<never>>(load: () => Promise<{ d
         </ViewerFrame>
       );
     }
-    return { default: Unavailable as unknown as C };
+    return { default: Unavailable as unknown as C, standIn: true as const };
   });
   return loading.finally(done);
 }

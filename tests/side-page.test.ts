@@ -12,8 +12,8 @@ registerHooks({
     name === "next/error"
       ? { url: "data:text/javascript,export const catchError=()=>({children})=>children", shortCircuit: true }
       : // The view of a related record: a stand-in that names it.
-        name === "next/dynamic"
-        ? { url: "data:text/javascript,export default ()=>(props)=>'View of '+props.record?.id", shortCircuit: true }
+        name === "./database-view"
+        ? { url: "data:text/javascript,export default (props)=>'View of '+props.record?.id", shortCircuit: true }
         : next(name, context),
   load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)),
 });

@@ -119,6 +119,52 @@ test("a record from the start page shows over it, and closing or Back returns th
   expect(errors).toEqual([]);
 });
 
+// The dialog is the table's own, and its code loads with the first record:
+// the waiting one stays until then. It used to go once the data was there,
+// and Escape in the gap closed nothing.
+test("the dialog stays while the table's code is on its way, and Escape closes it", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.skip(info.project.name === "mobile", "phones open the database (test above)");
+  const { command, workspaceId, database } = await setup(page);
+  const trips = await database("Trips", "Lisbon");
+  await command({ action: "home.save", workspaceId, layout: { version: 1, widgets: [{ id: "trips", kind: "database", size: "m", config: { pageId: trips, viewId: "all" } }], appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" } } });
+  await page.goto("/#home");
+  const entry = page.locator('[data-widget-id="trips"]').getByRole("button", { name: /Lisbon/ }).first();
+  await expect(entry).toBeVisible({ timeout: 30_000 });
+  // Only the table's own code, known by a name in it: the waiting dialog has code to load as well.
+  const held: (() => Promise<void>)[] = [];
+  let hold = true;
+  await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
+    const response = await route.fetch();
+    const go = () => route.fulfill({ response });
+    if (hold && (await response.text()).includes("record-card-wrap")) held.push(go);
+    else await go();
+  });
+  const data = page.waitForResponse((r) => r.url().includes(`/api/pages/${trips}`) && r.ok());
+  await entry.click();
+  await expect(page.locator(".record-dialog")).toBeVisible();
+  await (await data).finished();
+  await expect.poll(() => held.length, { message: "the table's code is asked for" }).toBeGreaterThan(0);
+  const gone = await page.evaluate(
+    () =>
+      new Promise<boolean>((done) => {
+        const until = performance.now() + 500;
+        const look = () => (!document.querySelector(".record-dialog") ? done(true) : performance.now() > until ? done(false) : void requestAnimationFrame(look));
+        look();
+      }),
+  );
+  expect(gone, "no dialog between the data and the code").toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".record-dialog")).toHaveCount(0);
+  hold = false;
+  await Promise.all(held.map((go) => go()));
+  await expect(entry).toBeVisible();
+  await entry.click();
+  await expect(page.locator(".record-dialog").getByRole("textbox", { name: "Titel des Eintrags" })).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".record-dialog")).toHaveCount(0);
+});
+
 test("a record over the start page asks before a file on its way is lost, and its widget shows what was changed", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name === "mobile", "phones open the database (test above)");

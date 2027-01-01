@@ -17,7 +17,7 @@ import { useInstantChanges } from "./use-instant-changes";
 import { useSidePage } from "./use-side-page";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
-import { loadView } from "./load-view";
+import { loadView, ViewUnavailable } from "./load-view";
 import type { DatabaseData } from "./database-view";
 import { pageLocationHash } from "@/lib/page-location";
 import { plainClick } from "@/lib/related-record";
@@ -25,7 +25,24 @@ import type { RelatedTarget } from "./use-related-record";
 import type { AiStatus } from "@/lib/ai/features";
 import type { Page, Role, User } from "@/lib/types";
 
-const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
+// The record's dialog is the database view's own. Through next/dynamic there
+// was none between the data and the view's code: the waiting dialog went, and
+// Escape meanwhile closed nothing. It stays until the code is there, which
+// loads beside the data.
+let DatabaseView: (typeof import("./database-view"))["default"] | null = null;
+function useDatabaseView() {
+  const [state, setState] = useState<"loading" | "ready" | "missing">(DatabaseView ? "ready" : "loading");
+  const load = useCallback(() => {
+    if (DatabaseView) return;
+    setState("loading");
+    void loadView(() => import("./database-view")).then((part) => {
+      if (!part.standIn) DatabaseView = part.default;
+      setState(part.standIn ? "missing" : "ready");
+    });
+  }, []);
+  useEffect(load, [load]);
+  return { state, load };
+}
 const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
 const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
 
@@ -85,8 +102,9 @@ export function RelatedRecord({
     },
     [reload, run],
   );
+  const code = useDatabaseView();
   const usable = !!data?.database && !data.locked && data.rows.some((r) => r.id === target.rowId);
-  if (data && shown && usable)
+  if (data && shown && usable && DatabaseView)
     return (
       <DatabaseView
         key={`${data.page.id}-${target.rowId}`}
@@ -108,10 +126,12 @@ export function RelatedRecord({
     );
   const href = pageLocationHash(target);
   // Made a moment ago, the copy kept from before does not have it yet.
-  const expected = !!data?.database && !data.locked && !checked;
+  const expected = usable || (!!data?.database && !data.locked && !checked);
   return (
     <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
-      {!data || expected ? (
+      {usable && code.state === "missing" ? (
+        <ViewUnavailable onRetry={code.load} />
+      ) : !data || expected ? (
         <LoadState error={failed} onRetry={load}>
           <ViewSkeleton />
         </LoadState>
