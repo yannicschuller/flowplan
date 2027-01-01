@@ -32,8 +32,53 @@ export type PartsOptions = {
   fetch?: typeof fetch;
   Request?: typeof XMLHttpRequest;
   wait?: (ms: number) => Promise<void>;
-  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
+  storage?: DeviceStorage | null;
 };
+type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> & Partial<Pick<Storage, "length" | "key">>;
+
+// The uploads of this page that are on their way, and those of other tabs
+// (a lock for each, where the browser has them: only with HTTPS).
+const running = new Set<string>();
+const locks = () => (globalThis.navigator as Navigator | undefined)?.locks;
+function hold(id: string) {
+  running.add(id);
+  let over = () => {};
+  void locks()?.request(`${KEPT}${id}`, () => new Promise<void>((done) => (over = done))).catch(() => {});
+  return () => {
+    running.delete(id);
+    over();
+  };
+}
+// Uploads this device gave up (the connection was lost, the page closed), by
+// id with their place in the storage: the server keeps them for six hours, to
+// go on with the same file, and takes only so many. Dropped when a new one is
+// refused for them.
+const gaveUp = new Map<string, string>();
+async function dropAbandoned(storage: DeviceStorage | null, send: typeof fetch) {
+  const kept = new Map(gaveUp);
+  safely(() => {
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const key = storage!.key!(i);
+      const id = key?.startsWith(KEPT) && storage!.getItem(key);
+      if (id) kept.set(id, key!);
+    }
+  });
+  const held = await locks()
+    ?.query()
+    .then((all) => new Set((all.held ?? []).map((lock) => lock.name)))
+    .catch(() => null);
+  let dropped = 0;
+  for (const [id, key] of kept) {
+    // Without locks another tab may be sending it.
+    if (running.has(id) || (!gaveUp.has(id) && (!held || held.has(`${KEPT}${id}`)))) continue;
+    const response = await send(`/api/uploads/${encodeURIComponent(id)}`, { method: "DELETE", cache: "no-store" }).catch(() => null);
+    if (!response || response.status >= 500) continue;
+    gaveUp.delete(id);
+    safely(() => storage?.getItem(key) === id && storage.removeItem(key));
+    dropped++;
+  }
+  return dropped > 0;
+}
 
 const RETRY_STATUS = [408, 429];
 const KEPT = "flowplan-upload:";
@@ -123,11 +168,15 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     }
   }
   if (!id) {
-    const started = await answer("/api/uploads", {
-      method: "POST",
-      headers: json,
-      body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(hook()?.partSize ? { partSize: hook()!.partSize } : {}) }),
-    });
+    const start = () =>
+      answer("/api/uploads", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(hook()?.partSize ? { partSize: hook()!.partSize } : {}) }),
+      });
+    let started = await start();
+    // Too many unfinished ones.
+    if (started.status === 429 && (await dropAbandoned(storage, send))) started = await start();
     if (!started.ok) return started;
     const data = (await started.json()) as { id: string; partSize: number; received: number };
     id = data.id;
@@ -136,7 +185,13 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     safely(() => storage?.setItem(key, data.id));
   }
   const at = `/api/uploads/${encodeURIComponent(id)}`;
-  const forget = () => safely(() => storage?.removeItem(key));
+  const sent = id;
+  const letGo = hold(sent);
+  gaveUp.set(sent, key);
+  const forget = () => {
+    gaveUp.delete(sent);
+    safely(() => storage?.removeItem(key));
+  };
   // Cancelled: the server drops what it has.
   const cancelled = () => {
     forget();
@@ -184,6 +239,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     return done;
   } finally {
     signal?.removeEventListener("abort", cancelled);
+    letGo();
   }
 }
 
