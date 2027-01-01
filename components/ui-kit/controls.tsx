@@ -178,17 +178,14 @@ export type CountBadgeProps = {
   // unread"): the number is hidden from screen readers then, the label is
   // read in its place (and is the tooltip unless `title` is given).
   label?: string;
-  // The name of what it stands in says the number already (a row with an
-  // aria-label): hidden from screen readers.
-  named?: boolean;
   className?: string;
 };
 
-export function CountBadge({ count, emphasis = false, max = 99, showZero = false, title, label, named, className }: CountBadgeProps) {
+export function CountBadge({ count, emphasis = false, max = 99, showZero = false, title, label, className }: CountBadgeProps) {
   if (!count && !showZero) return null;
   const shown = count > max ? `${max}+` : count;
   return (
-    <span className={cx("ui-count", emphasis && "ui-count-emphasis", className)} title={title ?? label} aria-hidden={named || undefined}>
+    <span className={cx("ui-count", emphasis && "ui-count-emphasis", className)} title={title ?? label}>
       {label ? (
         <>
           <span aria-hidden>{shown}</span>

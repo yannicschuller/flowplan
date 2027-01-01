@@ -604,7 +604,8 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
     const removes = bar.locator(".page-tag-remove");
     await check(removes, tags.length, "24×24");
     // The links to the tags' pages: large enough for the shortest name too,
-    // and hit from one end to the other.
+    // and hit from one end to where the ✕ begins (its round edge lies over
+    // the last two pixels).
     const small = await bar.locator("button.page-tag-name").evaluateAll((names) => names.map((name) => name.getBoundingClientRect()).filter((r) => r.width < 24 || r.height < 24).length);
     expect(small).toBe(0);
     const covered = await bar.locator("button.page-tag-name").evaluateAll((names) =>
@@ -612,7 +613,7 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
         .filter((name) => {
           name.scrollIntoView({ block: "center" });
           const r = name.getBoundingClientRect();
-          return [r.left + 2, r.left + r.width / 2, r.right - 2].some((x) => !name.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+          return [r.left + 2, r.left + r.width / 2, r.right - 4].some((x) => !name.contains(document.elementFromPoint(x, r.top + r.height / 2)));
         })
         .map((name) => name.textContent),
     );

@@ -138,7 +138,8 @@ export default function ChatNav({
         <ConversationIcon conversation={c} userId={userId}>
           <PresenceDot presence={others[0] && presence[others[0].id]} />
         </ConversationIcon>
-        <span className="chat-nav-title">{title}</span>
+        {/* The space keeps the title and the number two words, as in the row's name. */}
+        <span className="chat-nav-title">{title}</span>{" "}
         {c.kind === "direct" && others.length === 1 && presence[others[0].id]?.status?.emoji && (
           <span className="chat-status-emoji" aria-hidden="true">
             {presence[others[0].id].status!.emoji}
@@ -146,7 +147,7 @@ export default function ChatNav({
         )}
         {badge.count > 0 ? (
           // Read out through the row's name (aria-label above).
-          <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} named />
+          <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} />
         ) : badge.dot ? (
           <span className="chat-nav-dot" aria-hidden="true" />
         ) : muted ? (

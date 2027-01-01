@@ -63,6 +63,17 @@ const ring = (page: Page, pageId: string) =>
   );
 const place = (page: Page) => page.evaluate(() => location.hash);
 
+// In the call, then out of it. Waits for the server both times: a page left
+// while it still joins counts as another device in the call for a while, and
+// the next answer would ask how to join.
+async function hangUp(page: Page) {
+  const call = page.locator(".side-panel-call");
+  await expect(call.locator(".call-tile")).toHaveCount(1, { timeout: 30_000 });
+  const left = page.waitForResponse((r) => r.url().endsWith("/leave") && r.request().method() === "POST");
+  await call.getByRole("button", { name: "Auflegen" }).click();
+  await left;
+}
+
 test("an incoming call is accepted and declined with keys, also while writing", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "Keys of a hardware keyboard.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
@@ -113,8 +124,7 @@ test("an incoming call is accepted and declined with keys, also while writing", 
     await page.keyboard.press("Control+Alt+Shift+A");
     await expect(card).toHaveCount(0);
     await expect.poll(() => place(page)).toContain(meeting);
-    await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 30_000 });
-    await page.locator(".side-panel-call").getByRole("button", { name: "Auflegen" }).click();
+    await hangUp(page);
 
     // Changed and switched off in the overview, while it rings: what is
     // pressed for a new combination is recorded and answers nothing.
@@ -139,6 +149,7 @@ test("an incoming call is accepted and declined with keys, also while writing", 
     await page.keyboard.press("Control+Alt+Shift+J");
     await expect(card).toHaveCount(0);
     await expect.poll(() => place(page)).toContain(meeting);
+    await hangUp(page);
 
     // The ring may also start while a new combination is being recorded: the
     // key that is pressed then belongs to the recorder alone.
@@ -163,9 +174,8 @@ test("an incoming call is accepted and declined with keys, also while writing", 
     await expect(card).toBeAttached();
     await page.keyboard.press("Control+Alt+Shift+J");
     await expect(page.locator(".presentation")).toHaveCount(0);
-    await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 30_000 });
+    await hangUp(page);
     expect(await place(page)).toContain(meeting);
-    await page.locator(".side-panel-call").getByRole("button", { name: "Auflegen" }).click();
 
     // Calls switched off in the workspace: nothing rings, the keys are idle.
     await modules({ turnOff: ["calls"] });
