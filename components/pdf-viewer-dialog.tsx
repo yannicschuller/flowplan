@@ -21,7 +21,7 @@ import { useT } from "./i18n";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
-import { loadPdf, type PdfDocument } from "./pdf-viewer";
+import { borrowPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { currentPageOf } from "@/lib/pdf-current-page";
 import { useViewerDialog } from "./use-viewer-dialog";
@@ -100,11 +100,11 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   }
   useEffect(() => {
     let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => alive && setError(true));
+    const held = borrowPdf(src);
+    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
     return () => {
       alive = false;
+      held.release();
     };
   }, [src, ann.content]);
   // Keys, focus in and back to the opener, the page held (#727).

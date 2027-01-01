@@ -21,6 +21,8 @@ import { fileIdOf } from "@/lib/file-cells";
 import { VERSION_QUERY } from "@/lib/file-address";
 import { onFileContent, useFileContent } from "./file-content";
 import { useViewerEntry } from "./use-viewer-entry";
+import { sharedDocuments } from "@/lib/shared-documents";
+import { turns } from "@/lib/turns";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -64,33 +66,32 @@ function pdfjs() {
     });
   return library ?? Promise.reject(new Error("pdf.js runs in the browser only."));
 }
-// One loaded document per file, shared by previews and the viewer.
-const documents = new Map<string, Promise<PdfDocument>>();
-// A new version of the file (#1659): read again.
-onFileContent((id) => {
-  for (const src of documents.keys()) if (fileIdOf(src)?.toLowerCase() === id) documents.delete(src);
-});
-export function loadPdf(src: string) {
-  let doc = documents.get(src);
-  if (!doc) {
-    doc = (async () => {
-      const response = await fetch(src, { credentials: "same-origin" });
-      if (!response.ok) throw new Error(String(response.status));
-      const data = new Uint8Array(await response.arrayBuffer());
-      const lib = await pdfjs();
-      return lib.getDocument({
-        data,
-        cMapUrl: "/pdfjs/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
-      }).promise;
-    })();
-    doc.catch(() => documents.delete(src));
-    documents.set(src, doc);
-  }
-  return doc;
+async function readPdf(data: Uint8Array): Promise<PdfDocument> {
+  const lib = await pdfjs();
+  return lib.getDocument({
+    data,
+    cMapUrl: "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    wasmUrl: "/pdfjs/wasm/",
+    // Named here, it is not a document's own: closing one would end the
+    // connection to the worker for a document that loads meanwhile.
+    worker: lib.PDFWorker.create({ port: lib.GlobalWorkerOptions.workerPort ?? undefined }),
+  }).promise;
 }
+async function fetchPdf(src: string) {
+  const response = await fetch(src, { credentials: "same-origin" });
+  if (!response.ok) throw new Error(String(response.status));
+  return readPdf(new Uint8Array(await response.arrayBuffer()));
+}
+// One loaded document per file, shared by previews and the viewer.
+const documents = sharedDocuments<PdfDocument>({ idle: 4, close: (doc) => doc.loadingTask.destroy() });
+// A new version of the file (#1659): read again.
+onFileContent((id) => documents.forget((src) => fileIdOf(src)?.toLowerCase() === id));
+// Stays loaded until the page is reloaded; what shows a document for a while
+// borrows it and gives it back.
+export const loadPdf = (src: string) => documents.keep(src, () => fetchPdf(src));
+export const borrowPdf = (src: string) => documents.borrow(src, () => fetchPdf(src));
 // The text layer of one page.
 export async function pageText(doc: PdfDocument, page: number) {
   const content = await (await doc.getPage(page)).getTextContent();
@@ -117,18 +118,10 @@ export const pdfPageCount = async (src: string) => (await loadPdf(src)).numPages
 // whiteboard, #455): read here, never fetched. `primePdf` keeps it for the
 // address it gets once uploaded, so it is not fetched again.
 export async function loadPdfFile(file: Blob): Promise<PdfDocument> {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const lib = await pdfjs();
-  return lib.getDocument({
-    data,
-    cMapUrl: "/pdfjs/cmaps/",
-    cMapPacked: true,
-    standardFontDataUrl: "/pdfjs/standard_fonts/",
-    wasmUrl: "/pdfjs/wasm/",
-  }).promise;
+  return readPdf(new Uint8Array(await file.arrayBuffer()));
 }
 export function primePdf(src: string, doc: PdfDocument) {
-  if (!documents.has(src)) documents.set(src, Promise.resolve(doc));
+  if (!documents.has(src)) documents.put(src, Promise.resolve(doc));
 }
 // A PDF that exists only in this browser (a mail's attachment, #1985), for
 // the viewer: read from its bytes, never fetched. `release` once it is
@@ -136,11 +129,11 @@ export function primePdf(src: string, doc: PdfDocument) {
 export function holdPdf(file: Blob) {
   const src = URL.createObjectURL(file);
   const doc = loadPdfFile(file);
-  documents.set(src, doc);
+  documents.put(src, doc);
   doc.catch(() => {}); // The viewer says so.
   const release = () =>
     void setTimeout(() => {
-      documents.delete(src);
+      documents.forget((at) => at === src);
       URL.revokeObjectURL(src);
       void doc.then((d) => d.loadingTask.destroy()).catch(() => {});
     }, 1000);
@@ -174,23 +167,54 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
 
 export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.cancel();
 
-// The first page as a small preview.
+// The first page as a small preview. It takes the whole file: a folder of a
+// hundred PDFs loads those near the screen, three at a time, and lets go of
+// each once its page is drawn.
+const thumbnailTurn = turns(3);
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
+  const [near, setNear] = useState(false);
   const content = useFileContent(src);
+  const wanted = `${src} ${width} ${content}`;
+  const latest = useRef(wanted);
+  const drawn = useRef("");
   useEffect(() => {
-    let alive = true;
+    latest.current = wanted;
     setFailed(false);
-    loadPdf(src)
-      .then((doc) => {
-        if (alive && canvas.current) return renderPage(doc, 1, canvas.current, width);
-      })
-      .catch(() => alive && setFailed(true));
+  }, [wanted]);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return setNear(true);
+    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { rootMargin: "300px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [failed]);
+  useEffect(() => {
+    if (!near || drawn.current === wanted) return;
+    let waiting = true;
+    void (async () => {
+      const done = await thumbnailTurn();
+      // Scrolled past, or gone, before its turn came.
+      if (!waiting || drawn.current === wanted) return done();
+      const held = borrowPdf(src);
+      try {
+        const doc = await held.doc;
+        if (!canvas.current || latest.current !== wanted) return;
+        await renderPage(doc, 1, canvas.current, width);
+        drawn.current = wanted;
+      } catch {
+        if (latest.current === wanted) setFailed(true);
+      } finally {
+        held.release();
+        done();
+      }
+    })();
     return () => {
-      alive = false;
+      waiting = false;
     };
-  }, [src, width, content]);
+  }, [near, src, width, wanted]);
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
 }
 
@@ -242,7 +266,8 @@ export function PdfInline({ src, title, pages = false }: { src: string; title: s
   useEffect(() => {
     if (!near) return;
     let alive = true;
-    loadPdf(src)
+    const held = borrowPdf(src);
+    held.doc
       .then((loaded) => {
         if (!alive) return;
         setFailed(false);
@@ -256,6 +281,7 @@ export function PdfInline({ src, title, pages = false }: { src: string; title: s
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
+      held.release();
     };
   }, [near, src, content]);
   const total = doc?.numPages ?? 0;

@@ -31,7 +31,7 @@ import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
-import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
+import { borrowPdf, openPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { currentPageOf } from "@/lib/pdf-current-page";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
@@ -231,11 +231,11 @@ function PdfPanelDocument({ src, title, page, request, bar }: { src: string; tit
 
   useEffect(() => {
     let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => alive && setError(true));
+    const held = borrowPdf(src);
+    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
     return () => {
       alive = false;
+      held.release();
     };
   }, [src, ann.content]);
   // The page asked for (a link to it), else where it was.
