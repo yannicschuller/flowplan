@@ -22,6 +22,7 @@ import { serverMessage } from "@/lib/server-message";
 import type { CreatedFilePage, FilePagePlace } from "@/lib/file-page-uploads";
 import type { SheetPreview } from "@/lib/sheet-files";
 import { sheetRecords } from "@/lib/sheet-records";
+import { postOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 
@@ -178,7 +179,7 @@ async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Prom
   if (place.parentId) body.set("parentId", place.parentId);
   if (sheet !== undefined) body.set("sheet", String(sheet));
   body.set("file", file);
-  const response = await fetch("/api/import/sheet-database", { method: "POST", body });
+  const response = await postOnce("/api/import/sheet-database", body);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
   return result as Answer;

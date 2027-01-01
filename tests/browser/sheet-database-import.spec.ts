@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import { ZipFile } from "yazl";
 
 // Spreadsheets as databases, part two (#779): "Datei hochladen …" in "Neue
@@ -201,4 +201,47 @@ test("import with headers the database does not have: the mapping step, new prop
   ]);
   await expect(page.getByText("Strom").first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// The server has it, but its answer never arrives (#2081): the page sends the
+// same request again, and nothing is there twice.
+test("an import whose answer gets lost is there once: records in a database, a file as a new one", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { boot, command } = await signIn(page);
+  const stamp = `${info.project.name.replace(/\W/g, "")}${Date.now()}`;
+  const database = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vorrat ${stamp}`, kind: "database", databaseKind: "empty" })).id;
+  const keys: Record<string, (string | undefined)[]> = { rows: [], file: [] };
+  const loseFirst = async (route: Route, sent: (string | undefined)[]) => {
+    sent.push(route.request().headers()["idempotency-key"]);
+    if (sent.length > 1) return route.fallback();
+    await route.fetch();
+    await route.abort("connectionreset");
+  };
+  await page.route("**/api/command", (route) => (route.request().postData()?.includes('"rows.import"') ? loseFirst(route, keys.rows) : route.fallback()));
+  await page.route("**/api/import/sheet-database", (route) => loseFirst(route, keys.file));
+  await page.goto(`/#page=${database}`);
+  await dismissWelcome(page);
+  await expect(page.getByRole("button", { name: "Importieren", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "vorrat.csv", mimeType: "text/csv", buffer: Buffer.from("Artikel;Menge\nReis;2\nLinsen;5\n") });
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  await mapping.getByRole("button", { name: "Importieren" }).click({ timeout: 20_000 });
+  await expect(mapping).toBeHidden({ timeout: 20_000 });
+  expect((await pageData(page, database)).rows.map((r) => r.cells.title).sort()).toEqual(["Linsen", "Reis"]);
+  expect((await pageData(page, database)).database.fields).toHaveLength(2);
+  expect(keys.rows).toHaveLength(2);
+  expect(keys.rows[0]).toBeTruthy();
+  expect(keys.rows[1]).toBe(keys.rows[0]);
+
+  await page.goto("/#new");
+  const dialog = page.getByRole("dialog", { name: "Neue Seite" });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("radio", { name: "Datenbank", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Datei hochladen …" }).click();
+  await (await chooser).setFiles({ name: `Keller ${stamp}.csv`, mimeType: "text/csv", buffer: Buffer.from("Artikel;Menge\nWein;12\n") });
+  await expect(page.getByText("Wein").first()).toBeVisible({ timeout: 20_000 });
+  const pages = (await (await page.request.get("/api/bootstrap")).json()).pages as { title: string }[];
+  expect(pages.filter((p) => p.title === `Keller ${stamp}`)).toHaveLength(1);
+  expect(keys.file).toHaveLength(2);
+  expect(keys.file[1]).toBe(keys.file[0]);
 });

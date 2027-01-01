@@ -13,6 +13,7 @@ import { Modal } from "../ui";
 import { Select } from "../select";
 import { browserZone } from "@/lib/date-values";
 import { toPlain } from "@/lib/inline-markdown";
+import { sendOnce } from "@/lib/upload-retry";
 import {
   IMPORTABLE,
   MAX_IMPORT_BYTES,
@@ -119,7 +120,9 @@ export function StudyImport({
         plan.records,
         now,
         async (rows) => {
-          if (!(await act({ action: "rows.import", rows, timeZone: browserZone() }))) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
+          await sendOnce(`cards:${database.page_id}`, { action: "rows.import", rows, timeZone: browserZone() }, async (batch) => {
+            if (!(await act(batch))) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
+          });
         },
         setProgress,
       );

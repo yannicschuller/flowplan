@@ -3,6 +3,7 @@
 // a preview of what the frontmatter maps to, then the import.
 import { useEffect, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
+import { postOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 
@@ -19,7 +20,7 @@ async function send(pageId: string, files: File[], options: Record<string, strin
   const body = new FormData();
   for (const file of files) body.append("file", file);
   for (const [key, value] of Object.entries(options)) body.set(key, value);
-  const response = await fetch(`/api/pages/${pageId}/import-markdown`, { method: "POST", body });
+  const response = await postOnce(`/api/pages/${pageId}/import-markdown`, body);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Import failed.");
   return result;
