@@ -157,11 +157,14 @@ async function serve(input: string, init?: { body?: string }): Promise<Response>
 const page = new EventTarget();
 let beacons: string[] = [];
 const store = new Map<string, string>();
+// This tab's own storage: it is still there after a reload.
+const tabStore = new Map<string, string>();
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices, sendBeacon: (url: string) => !!beacons.push(url), userAgent: "test", language: "de" } });
 Object.assign(globalThis, {
   window: Object.assign(globalThis, {}),
   document: Object.assign(new EventTarget(), { visibilityState: "visible", querySelector: () => null, documentElement: { lang: "de" }, cookie: "" }),
   localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  sessionStorage: { getItem: (k: string) => tabStore.get(k) ?? null, setItem: (k: string, v: string) => void tabStore.set(k, v), removeItem: (k: string) => void tabStore.delete(k) },
   location: new URL("https://flowplan.test/"),
   addEventListener: page.addEventListener.bind(page),
   removeEventListener: page.removeEventListener.bind(page),
@@ -203,6 +206,7 @@ beforeEach(() => {
   requests = [];
   beacons = [];
   store.clear();
+  tabStore.clear();
   Source.all = [];
   Connection.all = [];
   Room.all = [];
@@ -404,6 +408,37 @@ test("a page put away takes itself out and switches everything off", async () =>
   assert.equal(Source.last.readyState, Source.CLOSED);
   assert.ok(Connection.all.every((c) => c.closed));
   void session;
+});
+
+test("reloaded while it still joins: the same tab joins again, once, and only for a while", async () => {
+  const start = () => startCallSession(context, { id: ME, name: "Mara" }, () => {});
+  const joins = () => sent("join").map((b) => b.client);
+  // `after`: what happens between the reload and joining again.
+  const reload = async (after = () => {}) => {
+    requests = [];
+    server.hold.set("join", () => {});
+    const gone = start();
+    await settle();
+    page.dispatchEvent(new Event("pagehide"));
+    await gone.leave();
+    after();
+    server.hold.clear();
+    const back = start();
+    await settle();
+    const [first, second] = joins();
+    // Left again: another session is another tab.
+    await back.leave();
+    await (await inCall()).session.leave();
+    assert.notEqual(joins()[2], second);
+    return first === second;
+  };
+  assert.equal(await reload(), true);
+  assert.equal(await reload(() => mock.timers.tick(61_000)), false);
+  // Once it is in, the page that goes says so itself; nothing is kept.
+  requests = [];
+  await inCall();
+  page.dispatchEvent(new Event("pagehide"));
+  assert.equal(tabStore.size, 0);
 });
 
 test("an unplugged microphone: the default one takes over, said once, and never goes round in circles", async () => {

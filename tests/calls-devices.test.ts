@@ -323,6 +323,29 @@ test("rights stay the person's on every device; a moderator's remove takes them 
   await store.leaveCall(mara, call.id, m1);
 });
 
+test("a tab that went while it joined: the same one is back in its place at once, a place nobody came to ends soon", async () => {
+  const context = await newPage("Reloaded");
+  // Long after the server's start, when nobody is waited for (staleBefore).
+  const t0 = Date.now() + 3600_000;
+  const m1 = client(),
+    b1 = client();
+  const { call } = await store.joinCall(mara, context, m1, t0, { device: "ask" });
+  await store.joinCall(ben, context, b1, t0);
+  assert.equal(await store.keepalive(ben, call.id, b1, t0 + 1000), true);
+  // Reloaded: the same tab joins again without a question, any other is asked.
+  const again = await store.joinCall(mara, context, m1, t0 + 2000, { device: "ask" });
+  assert.equal(again.me.device, mara.id);
+  assert.equal((await choiceOf(() => store.joinCall(mara, context, client(), t0 + 3000, { device: "ask" }))).code, "already_in_call");
+  // Its stream never opened: out after CONFIRM_MS, while Ben's place, once seen, stays.
+  await store.keepalive(ben, call.id, b1, t0 + 2000 + store.CONFIRM_MS - 1);
+  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === mara.id), true);
+  await store.keepalive(ben, call.id, b1, t0 + 2000 + store.CONFIRM_MS + 1);
+  assert.deepEqual((await store.callViewOf(call.id))?.people.map((p) => p.id), [ben.id]);
+  const other = await store.joinCall(mara, context, client(), t0 + 2000 + store.CONFIRM_MS + 2, { device: "ask" });
+  assert.equal(other.me.added, false);
+  await run("DELETE FROM calls WHERE id=?", call.id);
+});
+
 test("a vanished device drops out; a vanished main device hands over to the added one", async () => {
   const context = await newPage("Stale");
   const t0 = Date.now();

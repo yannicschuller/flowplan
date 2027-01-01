@@ -302,3 +302,33 @@ test("the same account on a second tab adds the device or transfers the call", a
     for (const context of contexts) await context.close();
   }
 });
+
+// Reloaded while the join is on its way: the server has the tab in the call,
+// the page does not know. It is the same tab, not another device.
+test("a page reloaded while it joins a call is back in it without a question", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const r = await page.request.post("/api/command", {
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Neu geladen ${randomUUID().slice(0, 8)}`, kind: "whiteboard" },
+    headers: { origin },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  const board = await r.json();
+  restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
+  const joined = Promise.withResolvers<number>();
+  await page.route("**/api/calls/join", async (route) => joined.resolve((await route.fetch()).status()), { times: 1 });
+  await open(page, board.id);
+  await page.getByRole("button", { name: "Anruf starten" }).click();
+  await skipCheck(page);
+  expect(await joined.promise).toBe(200);
+  await page.reload();
+  await page.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 30_000 });
+  await skipCheck(page);
+  const panel = page.locator(".side-panel-call");
+  await expect(panel.getByRole("button", { name: "Auflegen" })).toBeVisible({ timeout: 15_000 });
+  await expect(panel.locator(".call-tile")).toHaveCount(1);
+  await expect(panel.getByText("Du bist schon auf einem anderen Gerät in diesem Anruf.")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Auflegen" }).click();
+  await expect(page.getByRole("button", { name: "Anruf starten" })).toBeVisible({ timeout: 15_000 });
+});
