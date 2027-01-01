@@ -2210,8 +2210,9 @@ body:has(.modal.study-over) .modal-overlay {
   flex: 1 1 200px;
   min-width: 0;
 }
-/* "Columns": as high as the fields beside it, its arrow as small as theirs. */
-.study-list-tools > .button {
+/* "Columns" and the search: as high as the choice beside them, its arrow as
+   small as theirs. */
+.study-list-tools > :is(.button, .study-list-search) {
   align-self: stretch;
 }
 .study-list-tools > .button > svg + svg {
@@ -2219,7 +2220,8 @@ body:has(.modal.study-over) .modal-overlay {
   height: 13px;
 }
 @media (pointer: coarse) {
-  .study-list-tools > .button {
+  .study-list-tools > :is(.button, .study-list-search),
+  .study-list-filter .fp-select {
     min-height: var(--control-touch);
   }
 }

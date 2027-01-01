@@ -260,10 +260,12 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   await page.getByRole("button", { name: "Kartenliste", exact: true }).click();
   const list = page.getByRole("dialog", { name: "Kartenliste" });
   await expect(list.locator(".study-list-table tbody tr")).toHaveCount(3);
-  // "Spalten" is as high as the search field, and in the table "…" stands in its row's first line.
+  // "Spalten" and the choice before it are as high as the search field (#2081), and in the table "…" stands in its row's first line.
   const box = async (locator: Locator) => (await locator.boundingBox())!;
   const columns = await box(list.getByRole("button", { name: "Spalten wählen" }));
-  expect(Math.abs(columns.height - (await box(list.getByRole("searchbox"))).height)).toBeLessThanOrEqual(1);
+  const search = await box(list.getByRole("searchbox"));
+  expect(Math.abs(columns.height - search.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box(list.locator(".study-list-filter .fp-select"))).height - search.height)).toBeLessThanOrEqual(1);
   if (info.project.name === "desktop") {
     const line = await box(list.locator(".study-list-front").first()),
       dots = await box(list.locator(".study-list-actions button").first());
