@@ -143,17 +143,19 @@ Cards with a preview image and all ticked, filled-in properties. The image comes
 
 ## List
 
-Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
+Compact rows: the title and as many filled-in properties as fit (phones: three). {since=0.17.0} Properties ordered before the title stay there. {since=0.18.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
-Records with their document below each other, like a blog. Title, **Open record** or comments open the record; 20 load at a time.
+Records with their document below each other, like a blog. Title, **Open record** or comments open it; 20 load at a time.
 
-{since=0.13.4} **Compact** shows documents formatted but cut to a fixed height; **Show full content** expands them.
+{since=0.13.4} **Compact** cuts documents to a fixed height; **Show full content** expands them.
 
-{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view across devices.
+{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view.
+
+{since=0.18.0} **Columns** (view settings) shows two records side by side.
 
 ## Checklist {since=0.14.2}
 

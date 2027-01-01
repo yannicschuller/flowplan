@@ -133,7 +133,7 @@ const settings = z.object({
     .optional()
     .describe("gallery: cover, fit, size"),
   chart: chartSchema.partial().optional().describe("chart: kind, xField, yField, aggregate, dateBucket … (properties by name or ID)"),
-  feed: feedSchema.partial().optional().describe("feed: content, showAuthor, showDate, showComments"),
+  feed: feedSchema.partial().optional().describe("feed: content, showAuthor, showDate, showComments, columns (1 or 2)"),
   checklist: z
     .object({
       meta: z.array(z.string().max(500)).max(CHECKLIST_META_MAX).optional().describe("Properties shown small under each title (name or ID), e.g. quantity, due date, assignee"),

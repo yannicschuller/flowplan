@@ -18,7 +18,7 @@ const { CHAT_CHANGED_EVENT } = await import("../components/use-workspace-signals
 
 const CHANNEL = "33333333-3333-4333-8333-333333333333";
 type Message = { id: string; seq: number; text: string };
-async function open(count: number, around: number | null) {
+async function open(count: number, around: number | null, unread = 0) {
   const stored: Message[] = [];
   const add = (text = `t${stored.length + 1}`) => {
     stored.push({ id: `m${stored.length + 1}`, seq: stored.length + 1, text });
@@ -33,7 +33,7 @@ async function open(count: number, around: number | null) {
     const all = after !== null ? stored.filter((m) => m.seq > Number(after)) : stored.filter((m) => m.seq < Number(q.get("before") ?? Infinity));
     const messages = (after !== null ? all.slice(0, limit) : all.slice(-limit)).map((m) => ({ ...m }));
     return Response.json({
-      channel: { id: CHANNEL, lastSeq: stored.length, unread: 0 },
+      channel: { id: CHANNEL, lastSeq: stored.length, unread },
       messages,
       refs: { users: {}, pages: {} },
       ...(after !== null ? { hasNewer: all.length > limit } : { hasOlder: all.length > limit }),
@@ -41,7 +41,7 @@ async function open(count: number, around: number | null) {
   }) as typeof fetch;
   const view = { now: null as unknown as ReturnType<typeof useConversation> };
   const View = () => {
-    view.now = useConversation(CHANNEL, around);
+    view.now = useConversation(CHANNEL, around, "me");
     return null;
   };
   const root = createRoot(document.createElement("div"));
@@ -115,4 +115,18 @@ test("a linked message among the newest ones, and no link at all, open at the en
   assert.equal(plain.view.now.hasNewer, false);
   assert.deepEqual(plain.seqs(), plain.run(151, 200));
   await plain.close();
+});
+
+test("a conversation opens with its unread messages, more than one page too", async () => {
+  const few = await open(200, null, 20);
+  assert.deepEqual(few.seqs(), few.run(151, 200), "one page holds them");
+  await few.close();
+  const many = await open(200, null, 60);
+  assert.deepEqual(many.seqs(), many.run(51, 200));
+  assert.equal(many.view.now.hasOlder, true);
+  await many.close();
+  // Very many: a few pages, the rest while scrolling up.
+  const all = await open(600, null, 600);
+  assert.deepEqual(all.seqs(), all.run(351, 600));
+  await all.close();
 });

@@ -8303,14 +8303,14 @@
     "flowlet.ready Promise des Handshakes: blockType, readOnly, grants, settings, context, bindings (je Datenquelle bound und die zugeordneten properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Zustand des Blocks woanders geändert; Thema, Kontrast oder Sprache geändert. Gibt eine Funktion zum Beenden zurück.",
     "flowlet.state.get(), .set(data, text), .patch(ops, text) Der Zustand des Blocks. ops: { op: \"set\" \\ \"delete\" \\ \"merge\", path: [...], value }. text geht in die Suche.",
-    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor.",
+    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor, colors }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor. colors nennt je Auswahl-Eigenschaft die Farbe der vorkommenden Werte ({ kind: { Fest: \"purple\" } }), im CSS var(--fp-color-purple). {since=0.18.0}",
     "flowlet.records.subscribe(source, query, fn) Wie query, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück.",
     "flowlet.records.update(source, id, values), .create(source, values) Der geänderte oder neue Datensatz.",
     "flowlet.emit(event, values) Meldet ein Ereignis an Workflows.",
     "flowlet.live.send(data), .on(fn) Mit Berechtigung live: eine kurze Nachricht an die anderen, die denselben Block offen haben; fn bekommt { from: { id }, data }.",
     "flowlet.context() Thema, Sprache, surface (der Ort) und mit Berechtigung page und user.",
     "flowlet.snapshot.provide(fn) Die Funktion, die das Standbild liefert.",
-    "flowlet.openPage(id), .openRecord(source, id) Öffnet eine Seite oder einen Datensatz.",
+    "flowlet.openPage(id), .openRecord(source, id) Öffnet eine Seite oder einen Datensatz. Ein Datensatz zeigt sich über der aktuellen Seite {since=0.18.0}, außer seine Datenbank öffnet Einträge daneben oder als Seite.",
     "flowlet.openUrl(url) Öffnet eine http(s)-Adresse, nachdem die lesende Person bestätigt.",
     "flowlet.toast(text, \"info\" \\ \"error\") Eine kurze Meldung in Flowplan.",
     "Live-Nachrichten sind für Flüchtiges – Mauszeiger, „schreibt gerade“, ein gestarteter Timer. Sie werden nie gespeichert, und from.id ist eine zufällige Kennung je offenem Rahmen, keine Person. Was bleiben soll, gehört in den Zustand oder in Datensätze.",
@@ -9188,7 +9188,8 @@
    "anchor": "",
    "paragraphs": [
     "Was jedes Widget der Startseite zeigt – und wie du mit Fokus & Zeit konzentriert arbeitest und deine Stunden im Blick behältst.",
-    "Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter Startseite anpassen. Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen."
+    "Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter Startseite anpassen. Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen.",
+    "{since=0.18.0} Ein Eintrag öffnet sich in der Mitte über der Startseite, nach dem Schließen bist du wieder dort. Öffnet seine Datenbank Einträge daneben oder als Seite, und auf dem Handy, öffnet er sich in seiner Datenbank."
    ]
   },
   {
@@ -21335,7 +21336,7 @@
    "heading": "Liste",
    "anchor": "liste",
    "paragraphs": [
-    "Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0}",
+    "Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0} Davor einsortierte Eigenschaften stehen vor dem Titel. {since=0.18.0}",
     "Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}"
    ]
   },
@@ -21345,9 +21346,10 @@
    "heading": "Feed",
    "anchor": "feed",
    "paragraphs": [
-    "Einträge samt Dokumentinhalt untereinander, wie ein Blog oder ein Protokoll. Titel, Eintrag öffnen oder die Kommentaranzahl öffnen den vollständigen Eintrag. Weitere Einträge laden in Schritten von 20.",
-    "{since=0.13.4} Kompakt zeigt Dokumente formatiert – mit Codeblöcken, Tabellen und Listen –, aber auf eine feste Höhe gekürzt und unten ausgeblendet; Vollständigen Inhalt anzeigen klappt sie auf.",
-    "{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, Alle einklappen / Alle ausklappen gilt für alle – gemerkt je Ansicht, auf allen Geräten."
+    "Einträge samt Dokumentinhalt untereinander, wie ein Blog. Titel, Eintrag öffnen oder die Kommentaranzahl öffnen den Eintrag; es laden je 20.",
+    "{since=0.13.4} Kompakt kürzt Dokumente auf eine feste Höhe; Vollständigen Inhalt anzeigen klappt sie auf.",
+    "{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, Alle einklappen / Alle ausklappen gilt für alle – gemerkt je Ansicht.",
+    "{since=0.18.0} Spalten (Ansichtseinstellungen) zeigt zwei Einträge nebeneinander."
    ]
   },
   {
@@ -31279,14 +31281,14 @@
     "flowlet.ready Promise of the handshake: blockType, readOnly, grants, settings, context, bindings (per data source bound and the mapped properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Block state changed elsewhere; theme, contrast or locale changed. Returns a function to stop.",
     "flowlet.state.get(), .set(data, text), .patch(ops, text) The block's state. ops: { op: \"set\" \\ \"delete\" \\ \"merge\", path: [...], value }. text goes into search.",
-    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor.",
+    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor, colors }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor. colors names, per select property, the colour of the values in the answer ({ kind: { Feast: \"purple\" } }), in CSS var(--fp-color-purple). {since=0.18.0}",
     "flowlet.records.subscribe(source, query, fn) Like query, then again on every change. Returns a function to stop.",
     "flowlet.records.update(source, id, values), .create(source, values) The changed or new record.",
     "flowlet.emit(event, values) Reports an event to workflows.",
     "flowlet.live.send(data), .on(fn) With permission live: a short message to the others who have the same block open; fn gets { from: { id }, data }.",
     "flowlet.context() Theme, locale, surface (the place), and with permission page and user.",
     "flowlet.snapshot.provide(fn) The function that provides the still picture.",
-    "flowlet.openPage(id), .openRecord(source, id) Opens a page or a record.",
+    "flowlet.openPage(id), .openRecord(source, id) Opens a page or a record. A record shows over the current page {since=0.18.0}, unless its database opens records beside or as a page.",
     "flowlet.openUrl(url) Opens an http(s) address after the reader confirms.",
     "flowlet.toast(text, \"info\" \\ \"error\") A short message in Flowplan.",
     "Live messages are for what passes – cursors, \"is typing\", a started timer. They are never stored, and from.id is a random id per open frame, not a person. What must last belongs in the state or in records.",
@@ -32164,7 +32166,8 @@
    "anchor": "",
    "paragraphs": [
     "What each widget of the home page shows – and how Focus & time helps you work with focus and keep an eye on your hours.",
-    "How to add, move and set up widgets is described under Customize your home page. Every widget has a heading of its own in the gear and, where it fits, further settings."
+    "How to add, move and set up widgets is described under Customize your home page. Every widget has a heading of its own in the gear and, where it fits, further settings.",
+    "{since=0.18.0} A record opens in the middle, over the home page, and closing it brings you back. If its database opens records beside or as a page, and on phones, it opens in its database."
    ]
   },
   {
@@ -44306,8 +44309,8 @@
    "heading": "List",
    "anchor": "list",
    "paragraphs": [
-    "Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}",
-    "Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}"
+    "Compact rows: the title and as many filled-in properties as fit (phones: three). {since=0.17.0} Properties ordered before the title stay there. {since=0.18.0}",
+    "Drag the titles' right edge to set their width; double-click for automatic. {since=0.13.3}"
    ]
   },
   {
@@ -44316,9 +44319,10 @@
    "heading": "Feed",
    "anchor": "feed",
    "paragraphs": [
-    "Records with their document below each other, like a blog. Title, Open record or comments open the record; 20 load at a time.",
-    "{since=0.13.4} Compact shows documents formatted but cut to a fixed height; Show full content expands them.",
-    "{since=0.14.0} A record's arrow folds it to title and properties, Collapse all folds all – kept per view across devices."
+    "Records with their document below each other, like a blog. Title, Open record or comments open it; 20 load at a time.",
+    "{since=0.13.4} Compact cuts documents to a fixed height; Show full content expands them.",
+    "{since=0.14.0} A record's arrow folds it to title and properties, Collapse all folds all – kept per view.",
+    "{since=0.18.0} Columns (view settings) shows two records side by side."
    ]
   },
   {

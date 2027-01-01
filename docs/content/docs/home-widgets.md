@@ -8,6 +8,8 @@ Was jedes Widget der Startseite zeigt – und wie du mit **Fokus & Zeit** konzen
 
 Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite anpassen](/first-steps#startseite-anpassen). Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen.
 
+{since=0.18.0} Ein Eintrag öffnet sich in der Mitte über der Startseite, nach dem Schließen bist du wieder dort. Öffnet seine Datenbank Einträge daneben oder als Seite, und auf dem Handy, öffnet er sich in seiner Datenbank.
+
 ## Die Widgets
 
 | Widget | Zeigt |

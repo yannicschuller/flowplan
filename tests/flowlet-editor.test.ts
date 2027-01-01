@@ -368,6 +368,23 @@ test("the preview's records: a bound database, read only, with the author's own 
   await drafts.deleteDraft(creator, { pluginId: state.pluginId });
 });
 
+test("the colours of a select's values come with the records, only of values the answer names (#2076)", async () => {
+  const id = ((await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ereignisse", kind: "database" })) as { id: string }).id;
+  const { version } = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", id))!;
+  await command(creator, {
+    action: "database.update",
+    pageId: id,
+    version,
+    fields: [{ id: "title", name: "Name", type: "text" }, { id: "kind", name: "Art", type: "select", options: ["Gerücht", "Fest", "Krieg"], optionColors: { Gerücht: "purple", Fest: "pink", Krieg: "red" } }],
+    views: [{ id: "all", name: "Alle", type: "table", filters: [], sorts: [] }],
+  });
+  for (const [title, kind] of [["A", "Gerücht"], ["B", "Fest"], ["C", ""]]) await command(creator, { action: "row.create", pageId: id, cells: { title, kind } });
+  const manifest = { dataSources: { events: { name: "Ereignisse", properties: { title: { name: "Name", type: "text" }, kind: { name: "Art", type: "select" } } } } };
+  const bound = await flowlets.boundSource(creator, { workspace_id: wid } as never, manifest as never, "events", { database: id, properties: { title: "title", kind: "kind" } });
+  assert.deepEqual((await flowlets.queryRecords(creator, bound, {})).colors, { kind: { Gerücht: "purple", Fest: "pink" } });
+  assert.deepEqual((await flowlets.queryRecords(creator, bound, { filter: { join: "and", rules: [{ property: "kind", op: "eq", value: "Fest" }] } })).colors, { kind: { Fest: "pink" } });
+});
+
 test("sample records come from the manifest alone", () => {
   const source = { name: "Aufgaben", properties: { title: { name: "Titel", type: "text" as const, required: true }, done: { name: "Fertig", type: "checkbox" as const, required: false }, points: { name: "Punkte", type: "number" as const, required: false } } };
   const store = sampleRecords({ tasks: source }, "Beispiel");

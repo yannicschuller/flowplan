@@ -42,7 +42,6 @@
     "components/presentation.tsx",
     "components/public-calendar-grid.tsx",
     "components/record-to-page.tsx",
-    "components/related-record.tsx",
     "components/saved-templates.tsx",
     "components/settings/user/groups.tsx",
     "components/settings/user/workspace-library.tsx",
