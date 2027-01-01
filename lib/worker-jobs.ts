@@ -15,6 +15,7 @@ import { searchWorkspace } from "./search-index";
 import { queryDatabase } from "./mcp";
 import { openedDatabaseJson } from "./page-open";
 import { pageGraph, unlinkedMentions } from "./page-graph";
+import { viewOrder } from "./row-window";
 import { importedDocument } from "./document-import";
 import { storedCleanDocument } from "./document-server";
 import { checkBackupDatabase } from "./instance-backup";
@@ -46,6 +47,9 @@ export const workerJobs = {
   // whole workspace, the same way.
   "page.graph": pageGraph,
   "page.mentions": unlinkedMentions,
+  // The order of a large database's view that is filtered or sorted by
+  // computed cells (lib/row-window.ts), the same way.
+  "view.order": viewOrder,
   // Converting an imported text or an imported document into the editor's
   // state (lib/document-import.ts).
   "document.import": importedDocument,

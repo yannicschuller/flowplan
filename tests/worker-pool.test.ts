@@ -477,6 +477,24 @@ test("the page graph and unlinked mentions give in a worker thread what they giv
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, stranger.id);
 });
 
+test("the order of a view compared by computed cells comes from a worker thread, once for its windows", async () => {
+  const { windowRows } = await import("../lib/row-window");
+  const schema = await database(table);
+  await command(owner, {
+    action: "database.update",
+    pageId: table,
+    version: schema.version,
+    fields: [...schema.fields, { id: "twice", name: "Doppelt", type: "formula", formula: "Betrag * 2" }],
+    views: [...schema.views, { id: "twice", name: "Doppelt", type: "table", filters: [], sorts: [{ field: "twice", direction: "desc" }] }],
+  });
+  await exportJira(owner, { pageId: child });
+  const window = async (offset: number) => (await windowRows(owner, table, { view: "twice", offset, limit: 3 })) as unknown as { total: number; rows: { id: string }[] };
+  const here = [await inThread(() => window(0)), await inThread(() => window(3))];
+  assert.ok(here[1].rows.length);
+  assert.deepEqual(await inWorker(() => window(0)), here[0]);
+  assert.deepEqual(await inThread(() => window(3)), here[1]);
+});
+
 // #504: one account cannot fill the queue for everyone. Its jobs (running
 // or waiting) are capped at MAX_PER_OWNER with 429; others still get in,
 // work of the instance (no owner) is not counted, and a job whose request

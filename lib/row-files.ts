@@ -1,7 +1,7 @@
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import { all, one, sql } from "./db";
-import { hiddenRowIds } from "./row-access";
-import { trashedRole } from "./row-trash";
+import { hiddenRowIds, storedRoleResolver } from "./row-access";
+import { trashHead } from "./row-trash-head";
 import type { Identity, Page } from "./types";
 
 // Files of a page hidden from the person: in the file list, downloads,
@@ -71,17 +71,19 @@ export async function hiddenRowFileIds(user: Identity, page: Pick<Page, "id" | "
     if (refs) meetingFiles.set(m.row_id, `${meetingFiles.get(m.row_id) || ""}${refs}`);
   }
   // Records in the trash keep their permissions too.
+  let trashedRole: Awaited<ReturnType<typeof storedRoleResolver>> | undefined;
   for (const trashed of await all<{ id: string; payload: string }>(
     "SELECT id,payload FROM row_trash WHERE page_id=? AND (payload LIKE '%/api/files/%' OR id IN (SELECT row_id FROM meetings WHERE page_id=? AND audio<>'[]'))",
     page.id,
     page.id,
   )) {
-    const payload = JSON.parse(trashed.payload) as Parameters<typeof trashedRole>[2];
-    if (await trashedRole(user, page as Page, payload)) continue;
+    const { row, grants } = trashHead(JSON.parse(trashed.payload) as Parameters<typeof trashHead>[0]);
+    trashedRole ??= await storedRoleResolver(user, page as Page);
+    if (trashedRole(row, grants)) continue;
     for (const id of ids(`${trashed.payload} ${meetingFiles.get(trashed.id) || ""}`)) {
       const entry = use(id);
-      if (payload.row?.created_by) entry.users.add(String(payload.row.created_by));
-      for (const grant of payload.grants || []) {
+      if (row.created_by) entry.users.add(row.created_by);
+      for (const grant of grants) {
         if (grant.user_id) entry.users.add(grant.user_id);
         if (grant.group_id) entry.groups.add(grant.group_id);
       }

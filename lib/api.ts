@@ -280,7 +280,7 @@ import {
 } from "./page-covers";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { inboxNotifications, notificationBulk, unreadNotifications } from "./notification-inbox";
-import { appRows, presentRows } from "./row-delta";
+import { appRows, presentRows, rowsCursor } from "./row-delta";
 import {
   moveRow,
   maintainRowOrders,
@@ -371,6 +371,7 @@ import { creatableRelations, relatedForView, validateDatabaseRelations } from ".
 import { configureRelation } from "./two-way-relations";
 import { pairedFields, relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
+import { copiesAhead, withCopiesAhead } from "./copy-ahead";
 import { movePlaces } from "./move-places";
 import { hasConnectedApps } from "./oauth";
 import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
@@ -881,7 +882,9 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
 // `rowsSince` only what changed since that cursor; "window": above the
 // threshold none at all, the view loads them in windows (lib/row-window.ts).
 // Without it, every visible record in the API's shape.
-export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string };
+// `relatedSince`: the tags of the related databases the tab has
+// (lib/related-data.ts); the records of those unchanged are left out.
+export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string[] };
 export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
@@ -1022,7 +1025,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     const data = await database(pid);
     // This database's own rows are already in rows (the client adds them);
     // of related databases only what the view needs (#383).
-    const { ownRows, ...relations } = await relatedForView(user, p);
+    const { ownRows, ...relations } = await relatedForView(user, p, options.rows ? { tags: { cursorOf: (page) => rowsCursor(user, page), known: new Set(options.relatedSince) } } : {});
     // Each record carries the viewer's role; hidden ones are left out.
     // `content` stays: saving a record document keeps the text there as
     // well, and API callers (and the browser specs) read it. The app's
@@ -6425,7 +6428,9 @@ async function runCommand(
     ? await applied()
     : keeps
       ? await transactionKeepingRefusals(applied, user, keeps(user, b))
-      : await transaction(applied, user);
+      : copiesAhead(action, b)
+        ? await withCopiesAhead(user, action, b, async () => await transaction(applied, user))
+        : await transaction(applied, user);
   try {
     await commandWebhooks(action, b, result, user.name);
   } catch (error) {

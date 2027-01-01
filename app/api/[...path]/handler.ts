@@ -2904,13 +2904,15 @@ function streamGuard(sessionToken: string, check: () => unknown) {
     }
   };
 }
-// `?rows=slim|window` and `rowsSince=<cursor>` of GET /api/pages/{id}
-// (lib/row-delta.ts); anything else is the API's full answer.
+// `?rows=slim|window`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
+// GET /api/pages/{id} (lib/row-delta.ts, lib/related-data.ts); anything else
+// is the API's full answer.
 function pageRowsOptions(url: URL): PageRowsOptions {
   const rows = url.searchParams.get("rows");
   if (rows !== "slim" && rows !== "window") return {};
   const since = url.searchParams.get("rowsSince");
-  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}) };
+  const related = (url.searchParams.get("relatedSince") || "").split(",").filter((tag) => /^[\w-]{16}$/.test(tag));
+  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
 // a delta or none ("window") – the service worker keeps only "all" for

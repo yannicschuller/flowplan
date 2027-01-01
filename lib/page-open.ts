@@ -41,7 +41,11 @@ export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | 
 export type RowsKind = "all" | "delta" | "window";
 export function rowsKind(data: unknown): RowsKind | null {
   if (!data || typeof data !== "object" || !("rowsCursor" in data)) return null;
-  return "rowsDelta" in data ? "delta" : "rowsPaged" in data ? "window" : "all";
+  // Every record, but not those of a related database the tab has: a part
+  // of the page as well, not one to keep for offline use.
+  const { related = {}, relatedTags = {} } = data as { related?: object; relatedTags?: object };
+  const part = Object.keys(relatedTags).some((id) => !(id in related));
+  return "rowsDelta" in data ? "delta" : "rowsPaged" in data ? "window" : part ? "delta" : "all";
 }
 // `present`: who is on the page; `activity`: the fields withActivity() adds.
 // null: not the plain answer of a database after all.

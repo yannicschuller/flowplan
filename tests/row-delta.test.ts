@@ -6,17 +6,22 @@
 // Nothing hidden ever comes through a delta: no record, no id, no cell.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Row } from "../lib/types";
+import { statementsOf } from "./helpers/statements";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-delta-"));
+// Before anything that loads Next (tests/helpers/next-request.ts).
+const { inRequestScope } = await import("./helpers/next-request");
 const { id, run, one } = await import("../lib/db");
 const { command, bootstrap, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { restoreTrashedRow } = await import("../lib/row-trash");
 const { DELTA_MAX, parseCursor } = await import("../lib/row-delta");
 const { expandRows, mergeDelta, withPageRows, pageRequest } = await import("../components/page-rows");
+const { rowsKind } = await import("../lib/page-open");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -284,4 +289,108 @@ test("above the threshold the app's answer has no records", async () => {
   } finally {
     delete process.env.FLOWPLAN_ROWS_PAGE_THRESHOLD;
   }
+});
+
+test("records of related databases come again only when they changed", async () => {
+  const customers = await database("Kunden"),
+    deals = await database("Deals");
+  const customer = async (title: string, access = "inherit") => {
+    const rid = id();
+    await run("INSERT INTO rows(id,page_id,cells,position,created_by,access) VALUES(?,?,?,?,?,?)", rid, customers, JSON.stringify({ title, amount: 5, secret: `geheim ${title}` }), 0, owner.id, access);
+    return rid;
+  };
+  const [acme, hidden] = [await customer("Acme"), await customer("Verborgen", "private")];
+  const setFields = async (pid: string, fields: unknown[]) => await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
+  const dealFields = [{ id: "title", name: "Name", type: "text" }, { id: "customer", name: "Kunde", type: "relation", relationPage: customers }, { id: "archive", name: "Archiv", type: "relation", relationPage: other }];
+  await setFields(deals, dealFields);
+  const deal = ((await command(owner, { action: "row.create", pageId: deals, cells: { title: "Eins", customer: [acme] } })) as { id: string }).id;
+
+  type Related = Answer & { related: Record<string, Row[]>; relatedTags?: Record<string, string> };
+  // A refresh as the app and the route do it: from the request's address.
+  const ask = async (who: Identity, before: Related | null) => {
+    const params = new URL(pageRequest(deals, before), "https://flowplan.test").searchParams;
+    const since = params.get("rowsSince") ?? undefined,
+      relatedSince = params.get("relatedSince")?.split(",");
+    const { result, statements } = await statementsOf(() => pageData(who, deals, { presence: false, rows: "window", rowsSince: since, relatedSince }));
+    const answer = result as unknown as Related;
+    return {
+      answer: JSON.parse(JSON.stringify(answer)) as Related,
+      kind: rowsKind(answer),
+      read: statements.filter((s) => /^SELECT id,page_id,cells.* FROM rows WHERE page_id=\?/.test(s)).length,
+      state: withPageRows(JSON.parse(JSON.stringify(answer)) as Related, before),
+    };
+  };
+  const whole = async (who: Identity) => JSON.parse(JSON.stringify((await pageData(who, deals, { presence: false }) as unknown as Related).related));
+  const plain = (state: Related) => JSON.parse(JSON.stringify(state.related));
+
+  const first = await ask(mia, null);
+  assert.equal(first.kind, "all");
+  assert.equal(first.read, 2);
+  assert.deepEqual(plain(first.state), await whole(mia));
+  assert.deepEqual(first.state.related[customers].map((r) => r.id), [acme]);
+  absent(first.answer, hidden, "Verborgen", "geheim");
+  // The API's answer keeps its shape.
+  assert.ok(!("relatedTags" in (await pageData(mia, deals, { presence: false }))));
+
+  // A deal changed: neither related database is read or sent again.
+  await command(owner, { action: "row.update", pageId: deals, rowId: deal, version: 1, cells: { title: "Eins, geändert" } });
+  const second = await ask(mia, first.state);
+  assert.deepEqual(second.answer.rowsDelta!.changed.map((r) => r.id), [deal]);
+  assert.deepEqual([second.read, Object.keys(second.answer.related)], [0, [deals]]);
+  assert.equal(second.state.related, first.state.related, "the same records, so nothing is drawn anew");
+  assert.deepEqual(plain(second.state), await whole(mia));
+
+  // A customer changed: that database alone.
+  await command(owner, { action: "row.update", pageId: customers, rowId: acme, version: 1, cells: { title: "Acme GmbH", amount: 5 } });
+  const third = await ask(mia, second.state);
+  assert.deepEqual([third.read, Object.keys(third.answer.related).sort()], [1, [deals, customers].sort()]);
+  assert.equal(third.state.related[customers][0].cells.title, "Acme GmbH");
+  assert.equal(third.state.related[other], first.state.related[other]);
+  assert.deepEqual(plain(third.state), await whole(mia));
+
+  // Another cell needed (a rollup): sent with it.
+  await setFields(deals, [...dealFields, { id: "sum", name: "Summe", type: "rollup", relationField: "customer", rollupField: "amount", aggregate: "sum" }]);
+  const fourth = await ask(mia, third.state);
+  assert.equal(fourth.state.related[customers][0].cells.amount, 5);
+  assert.deepEqual(plain(fourth.state), await whole(mia));
+
+  // What the person may see changed: a record taken away, a property hidden.
+  await command(owner, { action: "row.access", pageId: customers, rowId: acme, access: "private", grants: [] });
+  const fifth = await ask(mia, fourth.state);
+  assert.deepEqual(fifth.state.related[customers], []);
+  await command(owner, { action: "row.access", pageId: customers, rowId: acme, access: "private", grants: [{ userId: mia.id, role: "viewer" }] });
+  const sixth = await ask(mia, fifth.state);
+  assert.deepEqual(sixth.state.related[customers].map((r) => r.id), [acme]);
+  await setFields(customers, [{ id: "title", name: "Name", type: "text" }, { id: "amount", name: "Betrag", type: "number", access: { read: "owners" } }]);
+  const seventh = await ask(mia, sixth.state);
+  assert.equal(seventh.state.related[customers][0].cells.amount, undefined);
+  assert.deepEqual(plain(seventh.state), await whole(mia));
+
+  // Someone else's tags say nothing about what this person has.
+  const owners = await ask(owner, null);
+  const foreign = await ask(mia, { ...owners.state, rowsCursor: undefined } as Related);
+  assert.deepEqual(foreign.answer.related[customers].map((r) => r.id), [acme]);
+  const borrowed = (await pageData(mia, deals, { presence: false, rows: "window", relatedSince: Object.values(owners.state.relatedTags!) })) as unknown as Related;
+  assert.deepEqual(borrowed.related[customers].map((r) => r.id), [acme]);
+
+  // The address reaches it through the route.
+  const { cookieName } = await import("../lib/auth");
+  const { GET } = await import("../app/api/[...path]/route");
+  const token = id();
+  await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), mia.id, "[]", Date.now() + 3600_000);
+  const url = pageRequest(deals, seventh.state);
+  const req = new Request(`https://flowplan.example.test${url}`, { headers: { cookie: `${cookieName}=${token}` } });
+  const { value: response } = await inRequestScope(req, async () => await GET(req as never, { params: Promise.resolve({ path: ["pages", deals] }) } as never));
+  assert.equal(response.status, 200);
+  assert.deepEqual(Object.keys(((await response.json()) as Related).related), [deals]);
+
+  // All own records again, without the related ones: not a whole page, so
+  // no copy for offline use is made of it.
+  const again = await pageData(mia, deals, { presence: false, rows: "window", relatedSince: Object.values(seventh.state.relatedTags!) });
+  assert.ok("rows" in again);
+  assert.equal(rowsKind(again), "delta");
+  // A tab that no longer has them asks for them with the next request.
+  const lost = withPageRows(JSON.parse(JSON.stringify(again)) as Related, null);
+  assert.deepEqual([lost.related[customers], lost.relatedTags], [undefined, {}]);
+  assert.ok(!pageRequest(deals, lost).includes("relatedSince"));
 });
