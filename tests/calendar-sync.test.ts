@@ -20,6 +20,7 @@ const { rollJournal } = await import("../lib/journal");
 const { myTasks } = await import("../lib/doc-tasks");
 const { parseIcs, icsEventsOn } = await import("../lib/journal-extras");
 const { withMeetingNotes } = await import("../lib/meeting-notes");
+const { sealSecret } = await import("../lib/secret-box");
 const sync = await import("../lib/calendar-sync");
 type CalendarRequest = import("../lib/calendar-sync").CalendarRequest;
 
@@ -59,10 +60,12 @@ const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOStr
 type Handler = (r: CalendarRequest) => { status: number; body?: unknown } | undefined;
 const requests: CalendarRequest[] = [];
 let handlers: Handler[] = [];
+let hold = async (_r: CalendarRequest) => {};
 const waits: number[] = [];
 sync.calendarSyncTesting({
   transport: async (r) => {
     requests.push(r);
+    await hold(r);
     for (const h of handlers) {
       const answer = h(r);
       if (answer) return { status: answer.status, body: answer.body === undefined ? "" : JSON.stringify(answer.body) };
@@ -452,6 +455,64 @@ test("the sync worker pauses while the instance is read-only for a move", async 
   assert.ok(requests.length > 0);
   assert.ok((await one<{ last_sync_at: number | null }>("SELECT last_sync_at FROM calendar_sync_mappings WHERE id=?", mapping))!.last_sync_at);
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
+test("the round takes every due calendar, several accounts at once, the calendars of one account one after another", async () => {
+  await run("UPDATE calendar_sync_mappings SET next_at=?", Date.now() + 3_600_000);
+  const pages = [await calendarDatabase("Round A"), await calendarDatabase("Round B")];
+  const google = fakeGoogle();
+  // Every refresh token is good for one use, as at Microsoft.
+  const valid = new Map<string, string>();
+  const people: string[] = [];
+  for (let i = 0; i < 51; i++) {
+    const who = await user(`cal${i}`);
+    people.push(who.id);
+    await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, "editor");
+    await connect("google", who);
+    const conn = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=?", who.id))!.id;
+    const token = `refresh:${i}:0`;
+    valid.set(String(i), token);
+    await run("UPDATE calendar_connections SET refresh_token=?,access_token=NULL,access_expires=0 WHERE id=?", sealSecret(token, `calendar-sync:${conn}`), conn);
+    for (const [n, pageId] of pages.entries())
+      await run(
+        "INSERT INTO calendar_sync_mappings(id,connection_id,user_id,page_id,view_id,calendar_id,next_at,created_at) VALUES(?,?,?,?,'cal',?,0,0)",
+        id(), conn, who.id, pageId, n ? "second" : "primary",
+      );
+  }
+  const refreshing = new Set<string>();
+  let most = 0;
+  handlers = [
+    (r) => {
+      const [, account, n] = /refresh(?::|%3A)(\d+)(?::|%3A)(\d+)/.exec(r.body || "") || [];
+      if (!account) return;
+      if (valid.get(account) !== `refresh:${account}:${n}`) return { status: 400, body: { error: "invalid_grant" } };
+      const next = `refresh:${account}:${Number(n) + 1}`;
+      valid.set(account, next);
+      return { status: 200, body: { access_token: `access-${++tokenCount}`, expires_in: 60, refresh_token: next } };
+    },
+    google.handler,
+    () => ({ status: 200, body: { items: [], nextSyncToken: "t" } }),
+  ];
+  hold = async (r) => {
+    const account = /refresh(?::|%3A)(\d+)/.exec(r.body || "")?.[1];
+    if (!account) return;
+    refreshing.add(account);
+    most = Math.max(most, refreshing.size);
+    // The first ones wait for each other: how many come together.
+    for (let i = 0; i < 100 && most < 5; i++) await new Promise((done) => setTimeout(done, 5));
+    refreshing.delete(account);
+  };
+  try {
+    await sync.syncDueCalendars();
+  } finally {
+    hold = async () => {};
+  }
+  const rows = await all<{ next_at: number; last_error: string | null }>(`SELECT next_at,last_error FROM calendar_sync_mappings WHERE user_id IN (${people.map(() => "?").join(",")})`, ...people);
+  assert.equal(rows.length, 102);
+  assert.deepEqual(rows.filter((r) => r.last_error).map((r) => r.last_error), [], "no account lost its sign-in to a run beside it");
+  assert.ok(rows.every((r) => Number(r.next_at) > Date.now()), "none is left for the next minute");
+  assert.equal(most, 5);
+  for (const uid of people) await run("DELETE FROM users WHERE id=?", uid);
 });
 
 test("records the person may only read are not synced", async () => {

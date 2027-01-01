@@ -1601,7 +1601,9 @@ for several pods that can come and go at any time:
   advisory lock on a second session connection (`flowplan-duties`), so a
   round of a leader that lost its session connection blocks the next
   leader's round of the same duty until it ends. Every timed worker runs
-  through it. Test: tests/cluster.test.ts fencing.
+  through it. On a single server there is no lock, but a duty never overlaps
+  itself there either: a round still running leaves out the next ticks.
+  Test: tests/cluster.test.ts fencing.
 - **Graceful shutdown** (lib/cluster/runtime.ts): Next.js 16 keeps its own
   SIGTERM handler (closes the server, awaits after() callbacks, then
   `process.exit(143)`); Flowplan's handler runs beside it (readiness 503,

@@ -10,6 +10,9 @@ export type OllamaMock = {
   chats: ChatRequest[];
   embeds: string[][];
   answer: (request: ChatRequest, index: number) => string;
+  // How long an answer takes (ms), and the most chats answered at once.
+  delay: number;
+  mostAtOnce: number;
   // The provider refuses /api/chat with this status and message.
   fail?: () => { status: number; error: string };
   vector: (text: string) => number[];
@@ -22,9 +25,12 @@ export async function startOllamaMock(): Promise<OllamaMock> {
     chats: [],
     embeds: [],
     answer: () => "OK",
+    delay: 0,
+    mostAtOnce: 0,
     vector: (text) => [text.length % 7, 1, 0],
     close: async () => {},
   };
+  let open = 0;
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
@@ -46,8 +52,14 @@ export async function startOllamaMock(): Promise<OllamaMock> {
         }
         const text = mock.answer(request, mock.chats.length - 1);
         res.writeHead(200, { "content-type": "application/x-ndjson" });
-        res.write(JSON.stringify({ message: { role: "assistant", content: text }, done: false }) + "\n");
-        res.end(JSON.stringify({ done: true }) + "\n");
+        mock.mostAtOnce = Math.max(mock.mostAtOnce, ++open);
+        const finish = () => {
+          open--;
+          res.write(JSON.stringify({ message: { role: "assistant", content: text }, done: false }) + "\n");
+          res.end(JSON.stringify({ done: true }) + "\n");
+        };
+        if (mock.delay) setTimeout(finish, mock.delay);
+        else finish();
         return;
       }
       if (req.url === "/api/embed") {

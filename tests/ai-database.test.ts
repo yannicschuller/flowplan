@@ -16,7 +16,7 @@ const { identityFromToken } = await import("../lib/auth");
 const { command, database } = await import("../lib/api");
 const { identityFromApiToken } = await import("../lib/api-tokens");
 const { renderAiPrompt, constrainAiValue, INVALID, normalizeProposal, promptReferences, aiInputHash } = await import("../lib/ai/database-fields");
-const { runAiCell, queueAiCells, processAiCellJobs, processAutoDirty, proposeDatabase, aiDatabaseStatus } = await import("../lib/ai/database");
+const { inTurn, runAiCell, queueAiCells, processAiCellJobs, processAutoDirty, proposeDatabase, aiDatabaseStatus } = await import("../lib/ai/database");
 const { startOllamaMock } = await import("./helpers/ai-mock");
 import type { Field, Identity } from "../lib/types";
 
@@ -286,6 +286,74 @@ test("over the rate limit, queued values wait instead of failing", async () => {
   const job = await one<{ next_at: number }>("SELECT next_at FROM ai_cell_jobs WHERE row_id=?", r);
   assert.ok(job && job.next_at > Date.now() + 30_000, "postponed by a minute");
   process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
+});
+
+test("the queue takes the people in turn; a local model is asked one value at a time", async () => {
+  await run("DELETE FROM ai_cell_jobs");
+  const many = await person("Mia"),
+    few = await person("Fee");
+  for (const p of [many, few]) await run("INSERT INTO members VALUES(?,?,?)", wid, p.id, "editor");
+  const theirs: string[] = [];
+  for (let i = 0; i < 12; i++) theirs.push(await row({ title: `Viele ${i}`, desc: `Mias Text ${i}` }));
+  const own = await row({ title: "Einer", desc: "Fees Text" });
+  await queueAiCells(many, { pageId: books, fieldId: "summary", rowIds: theirs, mode: "compute" });
+  await run("UPDATE ai_cell_jobs SET queued_at=queued_at-60000");
+  await queueAiCells(few, { pageId: books, fieldId: "summary", rowIds: [own], mode: "compute" });
+  mock.chats.length = 0;
+  mock.answer = () => '{"value": "Kurz"}';
+  mock.delay = 20;
+  mock.mostAtOnce = 0;
+  assert.equal(await processAiCellJobs(4), 4);
+  assert.ok(mock.chats.slice(0, 2).some((c) => c.prompt.includes("Fees Text")), "not behind the other person's twelve");
+  assert.equal(mock.chats.length, 4);
+  assert.equal(mock.mostAtOnce, 1);
+  mock.delay = 0;
+  await run("DELETE FROM ai_cell_jobs");
+});
+
+test("values side by side: four at once, two of one person, never two of one record or two for a local model", async () => {
+  type Job = { row_id: string; user_id: string; local?: boolean };
+  const drive = async (jobs: Job[]) => {
+    const running = new Set<Job>();
+    const done: Job[] = [];
+    let most = 0;
+    await inTurn(jobs, (job) => !!job.local, async (job) => {
+      for (const other of running) {
+        assert.notEqual(other.row_id, job.row_id);
+        assert.ok(!(other.local && job.local));
+      }
+      running.add(job);
+      assert.ok([...running].filter((j) => j.user_id === job.user_id).length <= 2);
+      most = Math.max(most, running.size);
+      await new Promise((ready) => setTimeout(ready, 2));
+      running.delete(job);
+      done.push(job);
+    });
+    assert.equal(done.length, jobs.length);
+    assert.equal(new Set(done).size, jobs.length);
+    return most;
+  };
+  const of = (user_id: string, count: number, extra: Partial<Job> = {}): Job[] => Array.from({ length: count }, (_, i) => ({ row_id: `${user_id}${i}`, user_id, ...extra }));
+  assert.equal(await drive(of("a", 8)), 2);
+  assert.equal(await drive([...of("a", 6), ...of("b", 6), ...of("c", 6)]), 4);
+  assert.equal(await drive([...of("a", 3, { local: true }), ...of("b", 3, { local: true })]), 1);
+  assert.equal(await drive([...of("a", 3, { local: true }), ...of("b", 3)]), 3);
+  assert.equal(await drive([...of("a", 2, { row_id: "same" }), ...of("b", 2, { row_id: "same" })]), 1);
+  // An error stops the rest; what runs already ends first.
+  let running = 0,
+    started = 0;
+  await assert.rejects(
+    inTurn([...of("a", 5), ...of("b", 5)], () => false, async (job) => {
+      running++;
+      started++;
+      await new Promise((ready) => setTimeout(ready, job.row_id === "a0" ? 1 : 10));
+      running--;
+      if (job.row_id === "a0") throw new Error("database gone");
+    }),
+    /database gone/,
+  );
+  assert.equal(running, 0);
+  assert.equal(started, 4);
 });
 
 test("automatic updates: debounced, only when inputs change, stop when the person loses access", async (t) => {

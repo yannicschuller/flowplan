@@ -24,7 +24,7 @@ import { AI_REASON_TEXT, type AiReason } from "./features";
 import { aiJson } from "./json";
 import { AiQuotaError } from "./quota";
 import { instanceAiSettings } from "./settings";
-import { resolveAi } from "./resolve";
+import { isLocalProvider, resolveAi } from "./resolve";
 import { redactSecrets } from "./redact";
 import { noteWorkerRun } from "../ops-events";
 import { enterArea } from "../server-metrics";
@@ -47,7 +47,7 @@ import {
   type PromptContext,
 } from "./database-fields";
 import { nameLookup } from "./sources";
-import { leaderDuty } from "../cluster/leader";
+import { dutiesStopped, leaderDuty } from "../cluster/leader";
 import { fence } from "./prompts";
 import { workersPaused } from "../instance-read-only";
 import { moduleOff } from "../instance-modules";
@@ -340,23 +340,80 @@ export async function processAutoDirty(debounceMs = 8000, now = Date.now()) {
   return queued;
 }
 
-// Works through the queue; a person over their AI rate limit waits a minute.
+// Values computed at the same time, and of these for one person: their own
+// questions to the AI count against the same three answers at once
+// (AI_LIMITS.concurrent).
+const CELLS_AT_ONCE = 4;
+const CELLS_PER_PERSON = 2;
+// Runs `work` for every job, several at a time. Never two of one record: each
+// value is written against the record's version. `alone`: a model on the own
+// hardware, which answers one request after the other; one at a time.
+export async function inTurn<T extends { row_id: string; user_id: string }>(jobs: T[], alone: (job: T) => boolean, work: (job: T) => Promise<void>) {
+  const waiting = [...jobs];
+  const running = new Set<T>();
+  const free = (job: T) => {
+    let own = 0;
+    for (const other of running) {
+      if (other.row_id === job.row_id || (alone(job) && alone(other))) return false;
+      if (other.user_id === job.user_id) own++;
+    }
+    return own < CELLS_PER_PERSON;
+  };
+  let failure: { error: unknown } | null = null;
+  const take = async (job: T) => {
+    running.add(job);
+    try {
+      await work(job);
+    } catch (error) {
+      failure ??= { error };
+    } finally {
+      running.delete(job);
+    }
+    await start();
+  };
+  const start = async () => {
+    const started: Promise<void>[] = [];
+    for (let i = 0; !failure && i < waiting.length && running.size < CELLS_AT_ONCE; )
+      if (free(waiting[i])) started.push(take(waiting.splice(i, 1)[0]));
+      else i++;
+    await Promise.all(started);
+  };
+  await start();
+  // Only once nothing runs any more: the next round takes the rest.
+  if (failure) throw (failure as { error: unknown }).error;
+}
+
+type CellJob = { row_id: string; field_id: string; page_id: string; user_id: string; mode: AiCellMode; attempts: number };
+// Works through the queue, the people in turn: the values of one who queued
+// a whole database do not keep the others waiting. A person over their AI
+// rate limit waits a minute.
 export async function processAiCellJobs(limit = 12, now = Date.now()) {
-  const jobs = await all<{ row_id: string; field_id: string; page_id: string; user_id: string; mode: AiCellMode; attempts: number }>(
-    "SELECT row_id,field_id,page_id,user_id,mode,attempts FROM ai_cell_jobs WHERE next_at<=? ORDER BY queued_at LIMIT ?",
+  const jobs = await all<CellJob>(
+    `SELECT row_id,field_id,page_id,user_id,mode,attempts FROM (
+       SELECT row_id,field_id,page_id,user_id,mode,attempts,queued_at,ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY queued_at) turn FROM ai_cell_jobs WHERE next_at<=?
+     ) due ORDER BY turn,queued_at LIMIT ?`,
     now,
     limit,
   );
+  // Whose values a local model computes.
+  const keyOf = (job: CellJob) => `${job.user_id} ${job.page_id}`;
+  const local = new Set<string>();
+  for (const [key, job] of new Map(jobs.map((job) => [keyOf(job), job]))) {
+    const user = await activeUser(job.user_id);
+    const page = await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", job.page_id);
+    const resolved = user && page ? await resolveAi(user, "database", { workspaceId: page.workspace_id }) : null;
+    if (resolved?.ok && (resolved.config.kind === "ollama" || isLocalProvider(resolved.config))) local.add(key);
+  }
   const waiting = new Set<string>();
   let done = 0;
-  for (const job of jobs) {
-    if (waiting.has(job.user_id)) continue;
+  await inTurn(jobs, (job) => local.has(keyOf(job)), async (job) => {
+    if (waiting.has(job.user_id) || dutiesStopped()) return;
     const remove = async () => await run("DELETE FROM ai_cell_jobs WHERE row_id=? AND field_id=?", job.row_id, job.field_id);
     const user = await activeUser(job.user_id);
     if (!user) {
       await remove();
       if (job.mode === "auto") await disableAutoAi(job.page_id, job.field_id, "Konto deaktiviert oder gelöscht");
-      continue;
+      return;
     }
     try {
       await runAiCell(user, job.page_id, job.field_id, job.row_id, job.mode);
@@ -370,13 +427,13 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
         // A used-up AI quota (#382): the values wait until it resets.
         const until = error instanceof AiQuotaError ? Math.max(error.quota.resetAt, Date.now() + 60_000) : Date.now() + 60_000;
         await run("UPDATE ai_cell_jobs SET next_at=? WHERE user_id=? AND next_at<=?", until, job.user_id, until);
-        continue;
+        return;
       }
       const scope = error instanceof AiCellError ? error.scope : status >= 500 ? null : "row";
       if (scope === "access") {
         await remove();
         if (job.mode === "auto") await disableAutoAi(job.page_id, job.field_id, message);
-        continue;
+        return;
       }
       if (scope === "row" || scope === "instance") {
         await remove();
@@ -391,7 +448,7 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
             job.user_id,
             message === AI_BLOCKED_MESSAGE ? "blocked" : "error",
           );
-        continue;
+        return;
       }
       // The provider failed: a few more tries, then the value is left as it is.
       if (job.attempts + 1 >= AI_QUEUE_LIMITS.attempts) {
@@ -408,7 +465,7 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
         console.error("KI-Eigenschaft fehlgeschlagen:", redactSecrets(message));
       } else await run("UPDATE ai_cell_jobs SET attempts=attempts+1,next_at=? WHERE row_id=? AND field_id=?", Date.now() + 30_000 * (job.attempts + 1), job.row_id, job.field_id);
     }
-  }
+  });
   return done;
 }
 
