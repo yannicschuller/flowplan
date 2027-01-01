@@ -97,9 +97,9 @@ Direktnachrichten und Erwähnungen melden sich; Kanäle sind standardmäßig sti
 - **Nur Erwähnungen** – der Standard für Kanäle.
 - **Stumm** – gar nichts, auch keine Erwähnungen.
 
-In den [Kanaleinstellungen](#kanaleinstellungen) schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe.
+In den [Kanaleinstellungen](#kanaleinstellungen) schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe. Stumme Unterhaltungen zeigen in der Seitenleiste eine durchgestrichene Glocke statt einer Zahl. {since=0.18.0}
 
-Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du wie gewohnt unter [Benachrichtigungen](/notifications) ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.
+Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du unter [Benachrichtigungen](/notifications) ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.
 
 In den [Apps für iPhone, iPad und Android](/mobile-apps) beantwortet **Antworten** eine Nachricht direkt aus ihrer Benachrichtigung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet **Teilen** in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die [Desktop-App](/desktop-app#anrufe-in-der-desktop-app) zeigt Chatnachrichten und Erwähnungen als Benachrichtigung, außer bei Nicht stören und in Ruhezeiten.
 
@@ -110,18 +110,18 @@ Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten 
 | Punkt | Bedeutung |
 |---|---|
 | grün | **Online** – Flowplan ist offen und die Person arbeitet gerade darin. |
-| orange Ring | **Abwesend** – Flowplan ist offen, aber seit ein paar Minuten unberührt, oder die Person war vor Kurzem da. |
+| orange Ring | **Abwesend** – Flowplan ist offen, aber seit Minuten unberührt, oder die Person war vor Kurzem da. |
 | rot | **Im Anruf** (oder im Meeting). |
 | leerer Ring | **Offline**. |
 | roter Rand | **Bitte nicht stören**. |
 
-Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.
+Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine Seiten, keine Anrufe. Gespeichert wird er nicht.
 
-**Aus Kalendern** {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
+**Aus Kalendern** {since=0.16.0}: Wer belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt) – aus Meetings, verbundenen Kalendern und Kalendereinträgen, nie mit einem Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
 
 **Dein Status** (das Smiley im Abschnitt **Chat** oder **Status** auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:
 
-- **Bitte nicht stören** für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und ohne Push. Der Posteingang sammelt weiter alles.
+- **Bitte nicht stören** für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und Push. Der Posteingang sammelt weiter alles.
 - **Ruhezeit jeden Tag**, etwa von 22 bis 7 Uhr in deiner Zeitzone – solange gilt „Bitte nicht stören“ von selbst.
 
 ## Anrufe in Unterhaltungen {since=0.14.0}

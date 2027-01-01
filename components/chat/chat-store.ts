@@ -7,6 +7,7 @@
 // part). Loaded with the chat only (components/chat/).
 import { useSyncExternalStore } from "react";
 import type { ChannelSummary } from "@/lib/chat";
+import { nextUnmute } from "@/lib/chat-client";
 import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 
@@ -19,6 +20,7 @@ const listeners = new Set<() => void>();
 let revision = 0;
 const emit = () => {
   revision++;
+  watchUnmute();
   for (const listener of [...listeners]) listener();
 };
 const entryOf = (workspaceId: string) => {
@@ -26,6 +28,18 @@ const entryOf = (workspaceId: string) => {
   if (!entry) entries.set(workspaceId, (entry = { list: null, error: null, loading: null, again: false }));
   return entry;
 };
+
+// Muted for a while: nothing comes from the server when that time is over,
+// so the lists are drawn again then and the numbers are back (at most eight
+// days ahead, lib/chat.ts SNOOZE_MAX_MS).
+let unmuteTimer: number | null = null;
+function watchUnmute() {
+  if (typeof window === "undefined") return;
+  if (unmuteTimer !== null) window.clearTimeout(unmuteTimer);
+  const now = Date.now();
+  const at = nextUnmute([...entries.values()].flatMap(({ list }) => (list ? [...list.channels, ...list.direct] : [])), now);
+  unmuteTimer = at === null ? null : window.setTimeout(emit, at - now + 1);
+}
 
 // `anew`: asked for by hand ("Erneut versuchen"), without waiting for a
 // request that does not answer.

@@ -138,6 +138,7 @@ test("the Calendar tab's dot: a meeting on now or within 15 minutes; the Chat ta
   assert.equal(tabs.meetingStatus([m(5, 30), m(-5, 30)], now), "live", "live wins");
   assert.equal(tabs.mentionTotal([]), 0);
   assert.equal(tabs.mentionTotal([{ mentions: 2, notify: "all" }, { mentions: 1, notify: "muted" }, { mentions: 3, notify: "mentions" }]), 5, "muted ones do not count");
+  assert.equal(tabs.mentionTotal([{ mentions: 2, mutedUntil: now + 1 }, { mentions: 1, mutedUntil: now }], now), 1, "nor those muted for a while");
 });
 
 test("the tab in effect is the chosen one while it shows, else Pages", () => {

@@ -2675,8 +2675,8 @@
     "– Alle Nachrichten – jede neue Nachricht meldet sich.",
     "– Nur Erwähnungen – der Standard für Kanäle.",
     "– Stumm – gar nichts, auch keine Erwähnungen.",
-    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe.",
-    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du wie gewohnt unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
+    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe. Stumme Unterhaltungen zeigen in der Seitenleiste eine durchgestrichene Glocke statt einer Zahl. {since=0.18.0}",
+    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
     "In den Apps für iPhone, iPad und Android beantwortet Antworten eine Nachricht direkt aus ihrer Benachrichtigung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet Teilen in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die Desktop-App zeigt Chatnachrichten und Erwähnungen als Benachrichtigung, außer bei Nicht stören und in Ruhezeiten."
    ]
   },
@@ -2689,14 +2689,14 @@
     "Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten der Seitenleiste, im Kopf einer Direktnachricht, in den Personenlisten und in der Auswahl nach @:",
     "Punkt Bedeutung",
     "grün Online – Flowplan ist offen und die Person arbeitet gerade darin.",
-    "orange Ring Abwesend – Flowplan ist offen, aber seit ein paar Minuten unberührt, oder die Person war vor Kurzem da.",
+    "orange Ring Abwesend – Flowplan ist offen, aber seit Minuten unberührt, oder die Person war vor Kurzem da.",
     "rot Im Anruf (oder im Meeting).",
     "leerer Ring Offline.",
     "roter Rand Bitte nicht stören.",
-    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.",
-    "Aus Kalendern {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
+    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine Seiten, keine Anrufe. Gespeichert wird er nicht.",
+    "Aus Kalendern {since=0.16.0}: Wer belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt) – aus Meetings, verbundenen Kalendern und Kalendereinträgen, nie mit einem Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
     "Dein Status (das Smiley im Abschnitt Chat oder Status auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:",
-    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und ohne Push. Der Posteingang sammelt weiter alles.",
+    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und Push. Der Posteingang sammelt weiter alles.",
     "– Ruhezeit jeden Tag, etwa von 22 bis 7 Uhr in deiner Zeitzone – solange gilt „Bitte nicht stören“ von selbst."
    ]
   },
@@ -25612,7 +25612,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Channels in spaces, direct messages and threads – with the space's permissions, no permission model of its own."
+    "Channels in spaces, direct messages and threads, with the space's permissions and none of their own."
    ]
   },
   {
@@ -25633,7 +25633,7 @@
    "anchor": "channels",
    "paragraphs": [
     "Every space has its General channel. Whoever may edit the space creates more channels: in the sidebar with + → New channel, or on the Chat overview.",
-    "– Public channels can be read by everyone who may read the space. Whoever may comment may write – in Flowplan that is everyone who reads the space.",
+    "– Public channels can be read by everyone who may read the space. Whoever may comment may write; that is everyone who reads the space.",
     "– Private channels are seen by their members only. Members add more people who may read the space; whoever may edit the space removes people. Everyone can leave a private channel.",
     "– The gear in the channel's header opens its settings. Deleting it – with all its messages – is for whoever manages the space. General can't be renamed, archived, made private, left or deleted.",
     "A channel opens like a page: in the main area, with ⌘/Ctrl+Shift-click in the split view, with the middle mouse button in a new tab."
@@ -25675,7 +25675,7 @@
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
     "– The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.",
-    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– Upload there uploads files from your device into the conversation. Only you see them until you send. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
     "– The clock next to Send sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
@@ -25730,8 +25730,8 @@
     "– All messages – every new message notifies you.",
     "– Mentions only – the default for channels.",
     "– Muted – nothing at all, not even mentions.",
-    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again.",
-    "How notifications reach you (inbox, push, e-mail) is set as usual under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
+    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}",
+    "How notifications reach you (inbox, push, e-mail) is set under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
     "In the apps for iPhone, iPad and Android, Reply answers a message right from its notification – into its thread if it was a reply there. On Android, Share in another app also offers your conversations: text, links and files become a message there. The desktop app shows chat messages and mentions as notifications, except during do not disturb and quiet hours."
    ]
   },
@@ -25741,16 +25741,16 @@
    "heading": "Presence and status",
    "anchor": "presence-and-status",
    "paragraphs": [
-    "A dot next to a name shows who is around – in the sidebar's direct messages, in the header of a direct message, in the people lists and in the picker after @:",
+    "A dot next to a name shows who is around – in the sidebar, in a direct message's header, in the people lists and in the picker after @:",
     "Dot Meaning",
     "green Online – Flowplan is open and the person is working in it.",
     "orange ring Away – Flowplan is open but untouched for a few minutes, or the person was here recently.",
     "red In a call (or in a meeting).",
     "empty ring Offline.",
     "red edge Do not disturb.",
-    "Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.",
+    "Only workspace members see this, and only the state, no pages or calls. It is not stored.",
     "From calendars {since=0.16.0}: someone busy shows as In a meeting until 15:00, someone out of office as Away until … (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off Show when I'm busy in finding a time hides it.",
-    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:",
+    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:",
     "– Do not disturb from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.",
     "– Quiet hours every day, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then."
    ]
@@ -25761,7 +25761,7 @@
    "heading": "Calls in conversations",
    "anchor": "calls-in-conversations",
    "paragraphs": [
-    "With the Calls building block on as well, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; in a channel there is only a notice, and it rings for the people you mention with @ in the announcement. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
+    "With the Calls building block on, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; a channel only gets a notice, and it rings for the people you mention in it with @. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
     "The phone next to Your status in the sidebar opens the call log with past and missed calls; a missed call also comes as a notification (Who was there). {since=0.14.0}",
     "A call at a set time with an invitation, an agenda and minutes is a scheduled meeting; calls with more than twelve people, recordings and webinars need a media server. {since=0.14.0}"
    ]
