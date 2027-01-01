@@ -82,7 +82,7 @@ export function useRelatedRecord() {
   return { target, open, close, openInDatabase };
 }
 
-type RecordData = DatabaseData & {
+export type RecordData = DatabaseData & {
   page: Page;
   role: Role;
   locked?: { journalId: string; title?: string; icon?: string; digits?: number | null; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
@@ -99,8 +99,12 @@ export function RelatedRecord({
   pages,
   ai,
   favoriteRows,
+  stay,
 }: {
   target: RelatedTarget;
+  // Whether the record shows here once its database is loaded; otherwise it
+  // opens in its database (components/record-over-host.tsx).
+  stay?: (data: RecordData) => boolean;
   onClose: () => void;
   onOpenInDatabase: (full?: boolean) => void;
   // The view behind it shows titles, icons and rollups of this record.
@@ -117,9 +121,13 @@ export function RelatedRecord({
   const [data, setData] = useState<RecordData | null>(null),
     [failed, setFailed] = useState<unknown>(null);
   const pageId = target.pageId;
+  const first = useRef({ stay, leave: onOpenInDatabase, done: false });
   const reload = useCallback(async () => {
     try {
       const next = await api<RecordData>(`/api/pages/${pageId}`);
+      const { stay, leave, done } = first.current;
+      first.current.done = true;
+      if (!done && stay && !stay(next)) return leave();
       setData(next);
       setFailed(null);
     } catch (error) {

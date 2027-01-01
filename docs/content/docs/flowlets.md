@@ -173,7 +173,7 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.live.send(data)`, `.on(fn)` | Mit Berechtigung `live`: eine kurze Nachricht an die anderen, die denselben Block offen haben; `fn` bekommt `{ from: { id }, data }`. |
 | `flowlet.context()` | Thema, Sprache, `surface` (der Ort) und mit Berechtigung `page` und `user`. |
 | `flowlet.snapshot.provide(fn)` | Die Funktion, die das [Standbild](/flowlet-still-pictures#ein-standbild-liefern) liefert. |
-| `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
+| `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. Ein Datensatz zeigt sich über der aktuellen Seite {since=0.18.0}, außer seine Datenbank öffnet Einträge daneben oder als Seite. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
 | `flowlet.toast(text, "info" \| "error")` | Eine kurze Meldung in Flowplan. |
 

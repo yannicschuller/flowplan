@@ -8,6 +8,8 @@ What each widget of the home page shows – and how **Focus & time** helps you w
 
 How to add, move and set up widgets is described under [Customize your home page](/first-steps#customize-your-home-page). Every widget has a heading of its own in the gear and, where it fits, further settings.
 
+{since=0.18.0} A record opens in the middle, over the home page, and closing it brings you back. If its database opens records beside or as a page, and on phones, it opens in its database.
+
 ## The widgets
 
 | Widget | Shows |

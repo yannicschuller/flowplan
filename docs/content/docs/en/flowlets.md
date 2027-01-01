@@ -173,7 +173,7 @@ No inline scripts or styles: the policy only allows files. The stylesheet brings
 | `flowlet.live.send(data)`, `.on(fn)` | With permission `live`: a short message to the others who have the same block open; `fn` gets `{ from: { id }, data }`. |
 | `flowlet.context()` | Theme, locale, `surface` (the place), and with permission `page` and `user`. |
 | `flowlet.snapshot.provide(fn)` | The function that provides the [still picture](/flowlet-still-pictures#provide-a-still-picture). |
-| `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. |
+| `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. A record shows over the current page {since=0.18.0}, unless its database opens records beside or as a page. |
 | `flowlet.openUrl(url)` | Opens an `http(s)` address after the reader confirms. |
 | `flowlet.toast(text, "info" \| "error")` | A short message in Flowplan. |
 

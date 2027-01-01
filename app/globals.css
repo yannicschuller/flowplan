@@ -12887,6 +12887,19 @@ tr.order-drop-after > td {
 .record-list-item .record-list-properties:empty {
   display: none;
 }
+/* Properties placed before the title (#2074). */
+.record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+  grid-template-columns: fit-content(35%) fit-content(45%) minmax(0, 1fr);
+}
+@media (min-width: 601px) {
+  .record-list-item > button:has(> .record-list-before):has(> .record-list-properties:empty) {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  }
+}
+.record-list-item .record-list-before {
+  justify-content: flex-start;
+  justify-self: start;
+}
 /* A long text is shortened: at its full length it took the whole line, and
    the properties after it, a date for example, did not show (#1822). */
 .record-list-properties > span {
@@ -12936,6 +12949,9 @@ tr.order-drop-after > td {
 }
 .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
+}
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+  grid-template-columns: fit-content(35%) minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
 .record-list-sized .record-list-item .record-list-properties {
   justify-content: flex-start;
@@ -13446,6 +13462,23 @@ tr.order-drop-after > td {
   max-width: 800px;
   margin: 0 auto;
   padding: 20px 28px 40px;
+}
+/* Two columns (#2073), one where the view is narrow (its own width: a split
+   view, a sidebar). components/use-masonry.ts fills them without gaps. */
+.database-feed.two-columns {
+  max-width: 1240px;
+  container-type: inline-size;
+}
+@container (min-width: 760px) {
+  .two-columns > .feed-entries {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    align-items: start;
+  }
+  .two-columns > .feed-entries > .feed-entry:nth-child(2) {
+    padding-top: 8px;
+  }
 }
 /* The count and "Alle einklappen / ausklappen" (#981). */
 .feed-toolbar {
@@ -25796,6 +25829,14 @@ button.task-assignee {
 .public-feed {
   display: grid;
   gap: 28px;
+}
+/* Two columns (#2073), as in the app. */
+@media (min-width: 900px) {
+  .public-feed.two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    align-items: start;
+  }
 }
 .public-feed-entry {
   border-bottom: 1px solid var(--border);

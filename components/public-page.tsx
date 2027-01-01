@@ -627,7 +627,7 @@ async function renderPublishedPage({
           sprints={reader.sprints}
         />
       ) : d && !record && activeView?.type === "feed" ? (
-        <div className="public-feed">
+        <div className={activeView.feed?.columns === 2 ? "public-feed two-columns" : "public-feed"}>
           {await mapAsync(records.slice(0, 50), async (r) => {
             const body = String(
               (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", r.id))?.html || r.content || "",
