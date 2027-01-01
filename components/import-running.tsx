@@ -4,6 +4,7 @@
 // assistant instead of "An import is already running": how far it is, and
 // cancelling while it only reads. Its window may be long closed, or have
 // lost the connection. The new import starts only when the person says so.
+import "@/app/import-running.css";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { cancelImport, ImportCancelled, waitForJob, type JobState, type JobStep, type RunningJob } from "./import-client";

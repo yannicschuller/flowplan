@@ -1027,6 +1027,8 @@ export type PageData = {
   related?: Record<string, Row[]>;
   /** Since 0.18.0, only with `rows`: by page ID a tag of the state of a related database's records; pass them as `relatedSince` to get only the databases that changed. A database named here but not in `related` is unchanged. */
   relatedTags?: Record<string, string>;
+  /** Since 0.18.0, only with `rows`: a tag of a document's text (`html` and `state`); pass it as `textSince` to get the text only when it changed. */
+  textTag?: string;
   /** Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`) */
   relatedCreate?: string[];
   files?: FileInfo[];
@@ -7815,7 +7817,7 @@ export class FlowplanClient {
   }
 
   /** Workspaces, spaces, pages and members — `workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs. (GET /api/bootstrap) */
-  async bootstrap(query?: { workspace?: string }, options?: RequestOptions): Promise<Bootstrap> {
+  async bootstrap(query?: { workspace?: string; pages?: "slim" }, options?: RequestOptions): Promise<Bootstrap> {
     return this.json<Bootstrap>("GET", `/api/bootstrap`, { query }, options);
   }
 
@@ -8717,7 +8719,7 @@ export class FlowplanClient {
   }
 
   /** A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId}) */
-  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string }, options?: RequestOptions): Promise<PageData> {
+  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string; textSince?: string }, options?: RequestOptions): Promise<PageData> {
     return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, { query }, options);
   }
 

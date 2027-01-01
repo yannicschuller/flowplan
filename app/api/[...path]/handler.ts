@@ -170,6 +170,7 @@ import { recordContext } from "@/lib/record-context";
 import { pagePreview } from "@/lib/page-preview";
 import { blockPreview, searchBlocks } from "@/lib/block-links";
 import { withActivity } from "@/lib/page-activity";
+import { withTextTag } from "@/lib/text-since";
 import { myTasks, otherWorkspaceTasks } from "@/lib/doc-tasks";
 import { allWorkspaceTasks } from "@/lib/all-workspace-tasks";
 import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
@@ -673,7 +674,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
       if (unchanged) return unchanged;
       const tracked = await trackedAnswer(() => bootstrap(user, wid, agent, zone));
-      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value));
+      // The app's own reload gets the page list slim, or what changed in it (lib/page-list.ts).
+      const app = url.searchParams.get("pages") === "slim" ? { since: req.headers.get("x-flowplan-pages-since") } : null;
+      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value, app));
     }
     // Offline copies on a device: readable pages and what changed since.
     if (path.length === 2 && path[0] === "offline" && path[1] === "changes") {
@@ -1305,10 +1308,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // The app's records of a database (lib/row-delta.ts): slim, only
       // what changed since a cursor, or in windows above the threshold.
       const rowsOptions = pageRowsOptions(url);
+      // … and a document's text only when it is not the one it has (lib/text-since.ts).
+      const textSince = rowsOptions.rows && path.length === 2 ? url.searchParams.get("textSince")?.slice(0, 40) || "" : null;
       // The refresh of an open page (no visit): 304 right away while
       // nothing its last answer was read from changed (lib/kept-answers.ts);
       // the person stays present on the page as with a full answer.
-      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}\n${JSON.stringify(rowsOptions)}` : null;
+      const key = !visit && path.length === 2 ? `page\n${path[1]}\n${presence ? 1 : 0}\n${contentLocale()}\n${JSON.stringify(user)}\n${JSON.stringify(rowsOptions)}\n${textSince ?? ""}` : null;
       if (key) {
         const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
         if (unchanged) {
@@ -1324,7 +1329,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence, ...rowsOptions }), visit));
       // Never the text to an older editor that would delete parts of it (lib/document-format.ts).
       if (path.length === 2) requireKnownBlocks(olderEditor(req.headers, user), (tracked.value as { html?: string }).html);
-      const response = jsonWithTag(req, tracked.value, { headers: rowsHeader(rowsKind(tracked.value)) });
+      const answer = textSince === null ? tracked.value : withTextTag(tracked.value, textSince);
+      const response = jsonWithTag(req, answer, { headers: rowsHeader(rowsKind(answer)) });
       return key ? keepAnswer(key, tracked, response) : response;
     }
     if (path[0] === "settings") {
@@ -2952,8 +2958,8 @@ function pageRowsOptions(url: URL): PageRowsOptions {
   return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
-// a delta or none ("window") – the service worker keeps only "all" for
-// offline use (public/sw.js).
+// a delta (or a document without its text) or none ("window") – the service
+// worker keeps only "all" for offline use (public/sw.js).
 function rowsHeader(kind: RowsKind | null): Record<string, string> {
   return kind ? { "X-Flowplan-Rows": kind } : {};
 }

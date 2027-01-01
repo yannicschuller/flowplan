@@ -7,13 +7,16 @@
 // the workspace is still rendered on the server and its files are preloaded
 // with the page, the gate's path loads it only when needed.
 import dynamic from "next/dynamic";
-import type { ComponentProps } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { pageCode } from "@/lib/page-code";
+import { wholeBootstrap } from "./bootstrap-request";
 
 const WorkspaceApp = dynamic(() => pageCode(() => import("./workspace-app")));
 const StartGate = dynamic(() => pageCode(() => import("./start-capture").then((m) => m.StartGate)));
 type Props = ComponentProps<typeof import("./workspace-app").default>;
 
-export function AppEntry({ startGate, ...props }: Props & { startGate: boolean }) {
-  return startGate ? <StartGate {...props} /> : <WorkspaceApp {...props} />;
+// `initial` comes with its page list slim (lib/page-list.ts).
+export function AppEntry({ startGate, initial, ...props }: Props & { startGate: boolean }) {
+  const start = useMemo(() => wholeBootstrap(initial)!, [initial]);
+  return startGate ? <StartGate {...props} initial={start.boot} pageList={start.base} /> : <WorkspaceApp {...props} initial={start.boot} pageList={start.base} />;
 }

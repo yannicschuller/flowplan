@@ -100,16 +100,18 @@ test("a large file goes in parts, the restore names the upload instead of sendin
       assert.deepEqual(JSON.parse(String(init.body)).fields, { workspaceId: "w", target: "archive" });
       return Response.json({ id: "u1", partSize: 600, received: 0, size: 1000 });
     }
-    if (init.method === "PUT") return Response.json({ received: url.endsWith("=0") ? 600 : 1000, size: 1000 });
     return Response.json({ upload: "kept", name: "backup.zip", size: 1000 });
   }) as typeof fetch;
   try {
-    await withRequests([started], async (sent) => {
-      assert.equal(await startRestore(t, file(), options()), JOB);
-      assert.deepEqual(asked, ["POST /api/uploads", "PUT /api/uploads/u1?offset=0", "PUT /api/uploads/u1?offset=600", "POST /api/uploads/u1/complete"]);
-      assert.equal(sent[0].url, "/api/backup?workspace=w&background=1&upload=kept");
-      assert.equal(sent[0].body, null);
+    const part = (received: number) => ({ status: 200, body: JSON.stringify({ received, size: 1000 }) });
+    const shares: number[] = [];
+    await withRequests([part(600), part(1000), started], async (sent) => {
+      assert.equal(await startRestore(t, file(), options({ onProgress: ({ loaded }) => shares.push(loaded) })), JOB);
+      assert.deepEqual(asked, ["POST /api/uploads", "POST /api/uploads/u1/complete"]);
+      assert.deepEqual(sent.map((s) => s.url), ["/api/uploads/u1?offset=0", "/api/uploads/u1?offset=600", "/api/backup?workspace=w&background=1&upload=kept"]);
+      assert.equal(sent[2].body, null);
     });
+    assert.deepEqual([...new Set(shares)], [0, 300, 600, 800, 1000], "also within a part");
   } finally {
     globalThis.fetch = real;
     delete (globalThis as { __flowplanChunkedUpload?: unknown }).__flowplanChunkedUpload;

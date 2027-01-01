@@ -4663,6 +4663,33 @@ const pages: Scene[] = [
       await waitDialog(page, "Create account");
     },
   },
+  // An action for the selection, while it runs: the count on its button. The
+  // commands are answered here, nobody is signed out.
+  {
+    id: "admin-users-bulk",
+    group: "Admin",
+    title: "Users: ending the sessions of several, 3 done",
+    covers: ["components/settings/admin/users.tsx"],
+    steps: async (page, ctx) => {
+      let asked = 0;
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "admin.revoke") return await route.fallback();
+          // The fourth never ends.
+          if (++asked > 3) return;
+          await new Promise((done) => setTimeout(done, 250));
+          await route.fulfill({ json: { ok: true } });
+        },
+      );
+      await ctx.open("#settings/instance/users");
+      const boxes = page.locator(".admin-user-table tbody input[type=checkbox]");
+      for (let i = 0; i < 5; i++) await boxes.nth(i).check();
+      await button(page, "End sessions").first().click();
+      await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "End sessions" }).click();
+      await page.locator(".admin-bulk").getByText("3 of 5", { exact: true }).waitFor();
+    },
+  },
   // One account in the side panel, a bottom sheet on phones.
   {
     id: "admin-user-panel",
@@ -10967,6 +10994,25 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
     },
   },
+  // While a page is copied: the message with a spinner. The command is held
+  // here, no copy is made.
+  {
+    id: "duplicate-busy-toast",
+    group: "Dialogs",
+    title: "Toast: a page is being duplicated",
+    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
+        },
+      );
+      await editorWith(page, ctx, RICH_HTML, "Team handbook");
+      await pageAction(page, "Duplicate");
+      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+    },
+  },
   {
     id: "home-add-widget",
     group: "Dialogs",
@@ -11257,6 +11303,37 @@ const dialogScenes: Scene[] = [
       const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
       if (await toggle.count()) await toggle.first().click();
       await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
+    },
+  },
+  // A filter that fits hundreds of pages shows the first ones, the rest under
+  // the tree. The pages are put into the server's answer.
+  {
+    id: "sidebar-filter-more",
+    group: "Pages",
+    title: "Sidebar – page filter with more matches than it shows",
+    path: "#home",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          // The whole list, not what changed in it (lib/page-list.ts).
+          const { "if-none-match": _tag, ...headers } = route.request().headers();
+          const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
+          const data = await response.json();
+          const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
+          if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });
+          await route.fulfill({ response, json: data });
+        },
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+      if (ctx.phone) await openDrawer(page);
+      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
+      if (await toggle.count()) await toggle.first().click();
+      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("protocol");
+      const more = button(page, "Show 200 more of 440");
+      await more.waitFor();
+      await more.scrollIntoViewIfNeeded();
     },
   },
   // A sub-space's menu in the sidebar (#909): right click on its row.

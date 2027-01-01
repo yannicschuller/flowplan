@@ -27,6 +27,9 @@
 import { all, inTransaction } from "./db";
 import { cacheVersion, VersionedCache } from "./cache-versions";
 import { contentTag, jsonWithTag, tagMatches } from "./etag";
+import { keepEqual } from "./keep-equal";
+import { pagesDelta, slimPages } from "./page-list";
+import { SentPageLists } from "./sent-page-lists";
 import { pageRole, workspaceRoles } from "./permissions";
 import type { Identity, Page } from "./types";
 
@@ -42,10 +45,16 @@ const store = globalThis as {
   flowplanReadablePages?: VersionedCache<Readable>;
   flowplanPageIndexes?: VersionedCache<ReadonlyMap<string, number>>;
   flowplanMemberLists?: VersionedCache<Kept<Member>>;
+  flowplanLastStoredPages?: VersionedCache<readonly Page[]>;
+  flowplanSentPageLists?: SentPageLists;
 };
 // Stored rows shared by everyone: frozen, so a caller that changed one
 // would fail loudly instead of changing it for others.
 const workspacePages = (store.flowplanWorkspacePages ??= new VersionedCache<readonly Page[]>(50));
+// The same list whatever its version: the next one takes over the pages
+// that did not change, so two lists differ by the pages that are others.
+const lastStored = (store.flowplanLastStoredPages ??= new VersionedCache<readonly Page[]>(50));
+const sentLists = (store.flowplanSentPageLists ??= new SentPageLists());
 // What one person sees of them (per workspace, person and guest state).
 const pageLists = (store.flowplanPageLists ??= new VersionedCache<Kept<Page>>(500));
 const readablePages = (store.flowplanReadablePages ??= new VersionedCache<Readable>(500));
@@ -59,11 +68,15 @@ const lists: Record<Part, VersionedCache<Kept<unknown>>> = { pages: pageLists as
 const answerTags = new WeakMap<object, Partial<Record<Part, PartTag>>>();
 
 async function storedPages(workspaceId: string) {
-  return (await all<Page>(
+  const pages = await all<Page>(
     // Synced blocks live inside the pages that show them, not in the tree.
     "SELECT * FROM pages WHERE workspace_id=? AND synced=0 ORDER BY position",
     workspaceId,
-  )).map((p) => Object.freeze(p));
+  );
+  const shared = keepEqual(lastStored.get(workspaceId, ""), pages);
+  for (const p of shared) Object.freeze(p);
+  lastStored.set(workspaceId, "", shared);
+  return shared;
 }
 // Workflow pages are not for guests (#168).
 const forGuest = (p: Page, guest: boolean) => !(guest && p.kind === "workflow");
@@ -153,10 +166,28 @@ export function withKeptParts<T extends { pages: Page[]; members: Member[] }>(an
   return answer;
 }
 
+// The page list as the app asks for it (`pages=slim`, lib/page-list.ts):
+// what changed since the list it has, else slim – and its cursor.
+function appPages(tag: PartTag, pages: readonly Page[], since: string | null) {
+  const before = since ? sentLists.find(tag.key, since) : undefined;
+  const delta = before && pagesDelta(since!, before, pages);
+  const pagesCursor = sentLists.note(tag.key, pages);
+  return delta ? { pagesCursor, pagesDelta: delta } : { pagesCursor, pagesSlim: slimPages(pages) };
+}
+// The same for the answer in the HTML of a start (app/page.tsx).
+export function slimBootstrap<T extends { pages: Page[] }>(answer: T): T | (Omit<T, "pages"> & ReturnType<typeof appPages>) {
+  const tag = answerTags.get(answer)?.pages;
+  if (!tag) return answer;
+  const { pages, ...rest } = answer;
+  return { ...rest, ...appPages(tag, pages, null) };
+}
+
 // The bootstrap as JSON with an ETag over the rest of the answer and the
 // names of the kept parts; 304 when the browser has exactly that. An
-// answer without kept parts is hashed whole (lib/etag.ts).
-export function bootstrapResponse(req: Request, answer: Record<string, unknown>) {
+// answer without kept parts is hashed whole (lib/etag.ts). The ETag names
+// the state, not the form: `app` asks for the page list in the app's form,
+// with the cursor of the list it has.
+export function bootstrapResponse(req: Request, answer: Record<string, unknown>, app: { since: string | null } | null = null) {
   const tags = answerTags.get(answer);
   if (!tags) return jsonWithTag(req, answer);
   const parts = Object.keys(tags) as Part[];
@@ -173,6 +204,7 @@ export function bootstrapResponse(req: Request, answer: Record<string, unknown>)
   // list's is not – one per person would hold the whole tree per person.
   const json = parts.map((part) => {
     const value = answer[part];
+    if (part === "pages" && app) return JSON.stringify(appPages(tags.pages!, value as Page[], app.since)).slice(1, -1);
     const kept = part === "members" ? lists.members.get(tags[part]!.key, tags[part]!.version) : undefined;
     return `${JSON.stringify(part)}:${kept && kept.list === value ? (kept.json ??= JSON.stringify(value)) : JSON.stringify(value)}`;
   });

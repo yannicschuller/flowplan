@@ -199,6 +199,9 @@ import { deviceZone, zoneCookie, zoneFromCookies } from "@/lib/person-day";
 import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
+import { pageOpening } from "./page-opening";
+import { duplicatePage } from "./duplicate-page";
+import { bootstrapRequests, type PageListBase } from "./bootstrap-request";
 import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
@@ -209,6 +212,7 @@ import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
 import { routePendingDone } from "@/lib/route-pending";
+import { replayEarlyTap } from "@/lib/early-tap";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/lib/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/lib/motion";
 import { Collapse, useLeaving } from "./motion";
@@ -359,6 +363,7 @@ import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { localDay, localZone } from "./journal-day";
 import type { JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
+import { filterTree, TREE_FILTER_STEP } from "@/lib/tree-filter";
 import { childSpaces, hasOwnSpaceIcon, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
@@ -455,6 +460,8 @@ import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoic
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
 import { primeDiscoveryLists, setDiscoveryListsFromServer } from "@/lib/discovery-lists-client";
 import { afterOwnSaves } from "@/lib/own-setting-saves";
+import { keepEqualLists } from "@/lib/keep-equal";
+import { createdPage, withCreatedPage } from "@/lib/created-page";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { newOfficeFile, setOfficeOffer } from "@/lib/office-client";
@@ -498,7 +505,7 @@ import { foldersWideFromAbove } from "@/lib/folder-width";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
-import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
+import { DROPPED_RETRY_MS, LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
 import { preloadLinked } from "./linked-preload";
 import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
@@ -847,8 +854,11 @@ type Screen =
 function openQuickCapture(open: (on: boolean) => void) {
   if (!nativeQuickCapture()) open(true);
 }
+// The workspace's reloads (components/bootstrap-request.ts).
+const bootRequests = bootstrapRequests(apiIfChanged, offlineMarker);
 export default function WorkspaceApp({
   initial,
+  pageList = null,
   useTemplate,
   inviteResult,
   invitePage,
@@ -857,6 +867,9 @@ export default function WorkspaceApp({
   maintenance = null,
 }: {
   initial: Bootstrap;
+  // Its page list as the server knows it: the next reload asks for what
+  // changed since (components/app-entry.tsx).
+  pageList?: PageListBase | null;
   // A scheduled maintenance (Administration → Operations), read by the
   // server with the page; later changes come over the live stream.
   maintenance?: MaintenanceNotice | null;
@@ -911,6 +924,7 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (initial.language) writeLocaleCookie(initial.language);
   }, [initial.language]);
+  useEffect(() => bootRequests.begin(pageList), [pageList]);
   const [clock, setClock] = useState<number | null>(null);
   useEffect(() => {
     // The server and initial browser render must not depend on different clocks.
@@ -1877,6 +1891,12 @@ export default function WorkspaceApp({
   );
   const navigationVersion = useRef(0);
   const navigationPending = useRef(false);
+  // The request of the page being opened (components/page-opening.ts).
+  const [pageLoad] = useState(() => pageOpening());
+  useEffect(() => {
+    // Left for a screen meanwhile; the ref: not a page opened since then.
+    if (screen !== "page" && screenRef.current !== "page") pageLoad.stop();
+  }, [screen, pageLoad]);
   // Set by a workspace switch in the sidebar that changes the address: the
   // next navigation leaves the drawer on phones open (goStart).
   const keepNavOnce = useRef(false);
@@ -1916,11 +1936,22 @@ export default function WorkspaceApp({
       }
       return;
     }
+    // The open page is asked for along with the workspace, not after it: who
+    // waits for both (`mutate`) waits for one round trip. Whether its answer
+    // counts is decided below, once the workspace is there – an error too:
+    // a page somebody else deleted is not found.
+    const shownPage = currentId.current;
+    const pageAsked =
+      only.page !== false && shownPage && screenRef.current === "page" && missingRef.current?.id !== shownPage &&
+      dataRef.current?.page.id === shownPage && !dataRef.current.draft?.local && !dataRef.current.offlineNew
+        ? apiIfChanged<PageData>(pageRequest(shownPage, dataRef.current))
+        : null;
+    pageAsked?.catch(() => {});
     let result: Bootstrap;
     try {
       // Unchanged (304): the same object, setBoot changes nothing.
       // Never one from before an own setting was saved: it would undo it.
-      result = await afterOwnSaves(() => apiIfChanged<Bootstrap>(`/api/bootstrap?workspace=${currentWorkspace.current}`));
+      result = await afterOwnSaves(() => bootRequests.load(currentWorkspace.current));
     } catch (error) {
       if (version !== navigationVersion.current || navigationPending.current)
         return false;
@@ -1943,7 +1974,8 @@ export default function WorkspaceApp({
     const overtaken = count < bootShown.current;
     if (!overtaken) {
       bootShown.current = count;
-      setBoot(result);
+      // What did not change keeps its objects (the tree's rows are memoized).
+      setBoot((before) => keepEqualLists(before, result));
     }
     // A page link that led nowhere (404/403) keeps its empty state
     // (PageMissing): the refresh does not trade it for the start page – also
@@ -1991,7 +2023,7 @@ export default function WorkspaceApp({
       const first = dataRef.current?.page.id !== pid;
       const p = first
         ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
-        : await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
+        : await (pageAsked && pid === shownPage ? pageAsked : apiIfChanged<PageData>(pageRequest(pid, dataRef.current)));
       if (
         pid === currentId.current &&
         version === navigationVersion.current &&
@@ -2628,15 +2660,39 @@ export default function WorkspaceApp({
     return () => window.removeEventListener("flowplan:create-workspace", open);
   }, []);
   const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void) => {
+    async (b: Record<string, unknown>, retry?: () => void, options?: { refresh?: boolean }) => {
       try {
-        return await mutate(b);
+        return await mutate(b, options);
       } catch (e) {
         notifyError(e, retry);
         return null;
       }
     },
     [mutate, notifyError],
+  );
+  // A new page opens once the server has it: its row is in the tree from
+  // what was asked for, and the workspace is loaded beside it, when the
+  // page is there. Below a record it waits for the list: the tree places it
+  // by the record's entry (boot.recordParents).
+  const createPage = useCallback(
+    async (command: Record<string, unknown>, retry?: () => void) => {
+      if (command.parentRowId) return act(command, retry);
+      const result = await act(command, retry, { refresh: false });
+      const page = createdPage(command, result, bootRef.current.user.id);
+      if (!page) return result;
+      // A reload asked for before the page existed does not take it away.
+      bootShown.current = ++refreshCount.current;
+      bootRef.current = withCreatedPage(bootRef.current, page);
+      setBoot((b) => withCreatedPage(b, page));
+      const reload = async (): Promise<void> => {
+        const done = await refresh(currentId.current === page.id ? { page: false } : {}).catch(() => null);
+        if (done === false) return void setTimeout(reload, DROPPED_RETRY_MS);
+        for (const other of splitReloads.current.values()) void other.current?.().catch(() => {});
+      };
+      setTimeout(reload);
+      return result;
+    },
+    [act, refresh],
   );
   // "Mit Passwort schützen" (#950). Without a protection password in the
   // space, whoever may set one gets there from the message.
@@ -2860,6 +2916,10 @@ export default function WorkspaceApp({
         else location.hash = overview;
         return;
       }
+      const place = pageLocationHash(target || { pageId: id });
+      const twice = navigationPending.current && screenRef.current === "page" && currentId.current === id ? pageLoad.twice(place) : null;
+      if (twice) return twice;
+      pageLoad.stop();
       const version = ++navigationVersion.current;
       navigationPending.current = true;
       screenRef.current = "page";
@@ -2935,7 +2995,7 @@ export default function WorkspaceApp({
           if (showKept(appCache().get<PageData>(pageKey(id))?.value)) return;
           setData(null);
           setBusy(true);
-          // Loaded ahead a moment ago (hover, touch): shown as soon as it is there.
+          // Loaded ahead a moment ago (hover, focus): shown as soon as it is there.
           void pendingPrefetch(pageKey(id))?.then(() => {
             if (busyRef.current) showKept(appCache().get<PageData>(pageKey(id))?.value);
           });
@@ -2947,13 +3007,16 @@ export default function WorkspaceApp({
       // Asked again: what the last answer said no longer counts.
       setMissingPage((missing) => (missing?.id === id ? null : missing));
       setFailedPage(null);
+      const asked = pageLoad.begin(place);
       try {
-        // A kept copy shown meanwhile gets only what changed since it.
-        const kept = keptShown ? dataRef.current : null;
+        // A kept copy gets only what changed since it. Not what is on screen:
+        // the copy may come in with the next frame only (transitionView).
+        const copy = appCache().get<PageData>(pageKey(id))?.value;
+        const kept = copy?.page.workspace_id === currentWorkspace.current ? copy : null;
         const p = withPageRows(
           await api<PageData>(pageRequest(id, kept), undefined, {
             "X-Flowplan-Visit": "1",
-          }),
+          }, asked.signal),
           kept,
         );
         view.flush();
@@ -2965,6 +3028,9 @@ export default function WorkspaceApp({
         if (p.page.workspace_id !== currentWorkspace.current) {
           const next = await api<Bootstrap>(
             `/api/bootstrap?workspace=${p.page.workspace_id}`,
+            undefined,
+            {},
+            asked.signal,
           );
           if (
             version !== navigationVersion.current ||
@@ -2987,6 +3053,8 @@ export default function WorkspaceApp({
         }
       } catch (e) {
         view.flush();
+        // Ended because something else was opened: nothing to say.
+        if (asked.signal.aborted) return;
         // Gone or no longer allowed: the kept copy goes too.
         if (e instanceof ApiError && [403, 404, 423].includes(e.status)) {
           appCache().delete(pageKey(id));
@@ -3009,6 +3077,7 @@ export default function WorkspaceApp({
         const kind = classifyError(e).kind;
         reportError(e, { retry: kind === "offline" || kind === "server" ? openAgain : undefined, background: currentId.current === id });
       } finally {
+        asked.done();
         if (version === navigationVersion.current) {
           navigationPending.current = false;
           setBusy(false);
@@ -3016,7 +3085,7 @@ export default function WorkspaceApp({
         }
       }
     },
-    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData],
+    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, pageLoad],
   );
   openPageRef.current = openPage;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
@@ -3497,6 +3566,8 @@ export default function WorkspaceApp({
     routePendingDone();
     setRouteSettled(true);
   }, [screen]);
+  // What was tapped while the page was only drawn yet.
+  useEffect(replayEarlyTap, []);
   const templateUsed = useRef(false);
   useEffect(() => {
     if (!useTemplate || templateUsed.current) return;
@@ -4730,7 +4801,7 @@ export default function WorkspaceApp({
       return;
     }
     const typing = typeAhead();
-    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
+    const result = await createPage({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
     if (!result?.id) return void typing.cancel();
     const id = String(result.id);
     void openPage(id);
@@ -4964,7 +5035,7 @@ export default function WorkspaceApp({
       setE2eeDialog("unlock");
       return null;
     }
-    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
+    const result = await (encrypted ? act : createPage)({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
     const id = result?.id ? String(result.id) : null;
     if (id && encrypted)
       try {
@@ -5018,7 +5089,7 @@ export default function WorkspaceApp({
         setE2eeDialog("unlock");
         return null;
       }
-      const result = await act({
+      const result = await (encrypted ? act : createPage)({
         action: "page.create",
         workspaceId: host.workspace_id,
         spaceId: host.space_id,
@@ -5133,6 +5204,7 @@ export default function WorkspaceApp({
   // a link, Settings, a moved page) closes it as any navigation does.
   async function switchWorkspace(id: string, { fromSidebar = false } = {}) {
     if (leavesUnsaved("home") && !(await mayLeave("home"))) return;
+    pageLoad.stop();
     const version = ++navigationVersion.current;
     latestSwitch.current = version;
     navigationPending.current = true;
@@ -5941,21 +6013,29 @@ export default function WorkspaceApp({
   // the typing: one letter can match thousands of pages, and the next one
   // need not wait until all their rows were drawn.
   const treeQuery = useDeferredValue(treeFilter);
-  const filterMatches = useMemo(() => {
+  // The first ones only, in the tree's order; "Show more" below the tree adds
+  // as many again (of this filter: the next one starts anew).
+  const [treeMore, setTreeMore] = useState({ query: "", steps: 1 });
+  const treeLimit = TREE_FILTER_STEP * (treeMore.query === treeQuery ? treeMore.steps : 1);
+  const treeFiltered = useMemo(() => {
     const query = treeQuery.trim().toLocaleLowerCase("de");
     if (!query) return null;
-    const byId = activeById;
-    const shown = new Set<string>();
-    for (const p of activePages)
-      if ((p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query))
-        for (
-          let at: Page | undefined = p;
-          at && !shown.has(at.id);
-          at = at.parent_id ? byId.get(at.parent_id) : undefined
-        )
-          shown.add(at.id);
-    return shown;
-  }, [treeQuery, activePages, activeById, t]);
+    const pagesIn = (spaces: Space[]): Page[] => spaces.flatMap((sp) => [...(treeIndex.get(`space:${sp.id}`) || []), ...pagesIn(childSpaces(boot.spaces, sp.id))]);
+    return filterTree(
+      branchPage ? [branchPage] : pagesIn(rootSpaces(boot.spaces)),
+      (p) => [...(recordItems.get(p.id) || []).flatMap((r) => treeIndex.get(`row:${p.id}:${r.rowId}`) || []), ...(treeIndex.get(p.id) || [])],
+      (p) => (p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query),
+      treeLimit,
+    );
+  }, [treeQuery, treeLimit, boot.spaces, branchPage, treeIndex, recordItems, t]);
+  const filterMatches = treeFiltered && treeFiltered.shown;
+  // The focus goes on to the first row that came: the button may be gone.
+  const treeMoreFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const id = treeMoreFrom.current !== null && treeFiltered?.found[treeMoreFrom.current];
+    treeMoreFrom.current = null;
+    if (id) treeRoot.current?.querySelector<HTMLElement>(`[role="tree"] [data-tree-id="${id}"]`)?.focus({ preventScroll: true });
+  }, [treeFiltered]);
   // After a page is dropped elsewhere in the tree, the other pages move up
   // or down to make room smoothly instead of jumping (FLIP from the
   // positions measured at the drop).
@@ -8232,6 +8312,19 @@ export default function WorkspaceApp({
           <p className="sr-only" role="status" aria-live="polite">
             {branchNote || spaceMoveNote}
           </p>
+          {treeFiltered && treeFiltered.total > treeFiltered.found.length && (
+            <button
+              type="button"
+              className="add-space"
+              onClick={() => {
+                treeMoreFrom.current = treeFiltered.found.length;
+                setTreeMore({ query: treeQuery, steps: treeLimit / TREE_FILTER_STEP + 1 });
+              }}
+            >
+              <CaretDown size={15} />
+              {t(`Weitere ${Math.min(TREE_FILTER_STEP, treeFiltered.total - treeFiltered.found.length)} von ${treeFiltered.total - treeFiltered.found.length} anzeigen`, `Show ${Math.min(TREE_FILTER_STEP, treeFiltered.total - treeFiltered.found.length)} more of ${treeFiltered.total - treeFiltered.found.length}`)}
+            </button>
+          )}
           {canCreate && !branchPage && (
             <button className="add-space" onClick={() => setNewSpace(true)}>
               <Plus size={15} />
@@ -8783,13 +8876,7 @@ export default function WorkspaceApp({
                       {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          onSelect={async () => {
-                            const r = await act({
-                              action: "page.duplicate",
-                              pageId,
-                            });
-                            if (r?.id) void openPage(String(r.id));
-                          }}
+                          onSelect={() => void duplicatePage(data.page.id, act, openPage)}
                         >
                           <Copy />
                           {t("Duplizieren", "Duplicate")}
@@ -10668,7 +10755,7 @@ export default function WorkspaceApp({
             const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
             if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
             const typing = typeAhead();
-            const result = await act({
+            const result = await (titleEncrypted ? act : createPage)({
               action: "page.create",
               workspaceId: boot.workspace.id,
               spaceId,
@@ -11472,10 +11559,7 @@ export default function WorkspaceApp({
                           {!sheetMenus && orderItems}
                           <Dropdown.Item
                             className="dropdown-item"
-                            onSelect={async () => {
-                              const r = await act({ action: "page.duplicate", pageId: target.id });
-                              if (r?.id) void openPage(String(r.id));
-                            }}
+                            onSelect={() => void duplicatePage(target.id, act, openPage)}
                           >
                             <Copy />
                             {t("Duplizieren", "Duplicate")}

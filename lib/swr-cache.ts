@@ -150,6 +150,13 @@ export function createSwrCache({
         remove(key);
         return;
       }
+      // The copy shown from here is no new one to write.
+      const before = memory.get(key);
+      if (before?.value === value && before.version === version && before.persist && policy === "persist") {
+        memory.delete(key);
+        memory.set(key, { ...before, at: now() });
+        return;
+      }
       let persist = policy === "persist" && !!storage;
       const entry: CacheEntry<T> = { at: now(), persist, version, value };
       if (persist) {
