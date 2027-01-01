@@ -84,3 +84,14 @@ test("an editor beside the open page is not left with the address, only with the
   assert.equal(warns(), true);
   await page.end();
 });
+
+test("a voice note whose page is closed already does not hold the next one", async () => {
+  const { page, begin } = await editor(`#page=${PAGE}`);
+  await page.end();
+  win.location.hash = `#page=${OTHER}`;
+  const over = begin({ cancel: () => assert.fail("its words are still offered") });
+  assert.equal(leavesUnsaved(`page=${PAGE}`), false);
+  assert.equal(warns(), true);
+  over();
+  assert.equal(warns(), false);
+});

@@ -36,6 +36,13 @@ export function useEditorWork(dom: () => Element | null): BeginWork {
     release.current = null;
   };
   useEffect(() => free, []);
+  // A page beside the open one (split view) is not left with the address; nor
+  // is the open one by an editor that is gone (a voice note still becomes text
+  // for the message that offers it): only closing the tab ends it then.
+  const apart = () => {
+    const el = latest.current.dom();
+    return !el?.isConnected || !!el.closest(".split-pane, .center-pane");
+  };
   const held = (): HeldPlace => ({
     ask: async () => {
       const { t } = latest.current;
@@ -56,8 +63,7 @@ export function useEditorWork(dom: () => Element | null): BeginWork {
       for (const work of ended) work.cancel();
       return true;
     },
-    // A page beside the open one (split view) is not left with the address.
-    at: latest.current.dom()?.closest(".split-pane, .center-pane") ? () => "" : placeReader(),
+    at: apart() ? () => "" : placeReader(),
   });
   const begin = useRef<BeginWork>((work) => {
     running.current.add(work);
