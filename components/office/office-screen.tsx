@@ -389,10 +389,14 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
             <a className="button" href={`/api/files/${fileId}?download=1`}>
               <DownloadSimple size={16} aria-hidden /> {t("Herunterladen", "Download")}
             </a>
-            {left && <Button onClick={() => reopen(true)}>{t("Ohne diese Änderungen öffnen", "Open without these changes")}</Button>}
-            <Button variant="primary" onClick={() => reopen(fresh)}>
+            {left && (
+              <button type="button" className="button" onClick={() => reopen(true)}>
+                {t("Ohne diese Änderungen öffnen", "Open without these changes")}
+              </button>
+            )}
+            <button type="button" className="button primary" onClick={() => reopen(fresh)}>
               {t("Erneut versuchen", "Try again")}
-            </Button>
+            </button>
           </div>
         </div>
       </div>

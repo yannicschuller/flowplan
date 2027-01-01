@@ -40,7 +40,7 @@
   font-size: var(--text-xs);
 }
 .call-hint.warn {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 /* The session's notice floats above the bar: it never pushes the bar
    (CallNotice). */
@@ -1151,7 +1151,7 @@
 }
 .call-tab-badge.hand {
   background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .call-tab-collapse {
   flex: none;

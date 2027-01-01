@@ -290,7 +290,7 @@
   color: var(--muted);
 }
 .setup-summary > div[data-state="warn"] dd {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .setup-summary > div[data-state="todo"] dd {
   color: var(--secondary);

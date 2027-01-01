@@ -1560,7 +1560,7 @@ label.mail-search-scope {
   font-size: var(--text-sm);
 }
 .mail-scheduled-fired {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .mail-rule[data-off] .mail-rule-name {
   color: var(--secondary);

@@ -397,7 +397,6 @@ export function DatePill({
         type="date"
         aria-label={label}
         aria-haspopup="dialog"
-        aria-expanded={open}
         value={value}
         disabled={disabled}
         onClick={(e) => {

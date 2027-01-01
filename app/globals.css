@@ -2244,7 +2244,7 @@ a.icon-button {
   padding: var(--space-1) var(--space-2) 0;
 }
 .save-status-alert {
-  color: var(--warn);
+  color: var(--warn-text);
   font-weight: 600;
 }
 /* Everything saved: the cloud fades out on wide screens too (#599), as
@@ -19448,7 +19448,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   color: var(--muted);
 }
 .wb-status-failed {
-  color: var(--warn);
+  color: var(--warn-text);
   font-weight: 600;
 }
 .wb-style-bar {
@@ -26024,58 +26024,59 @@ button.task-assignee {
 
 /* Indented paragraphs and headings (Tab / Shift+Tab). Padding, not margin:
    the editor's and the published page's "p { margin: … }" rules are more
-   specific and would reset a margin. */
+   specific and would reset a margin. A large heading's step follows the
+   width of a phone, so the deepest one leaves room for its words. */
 [data-indent="1"] {
-  padding-inline-start: 1.75em;
+  padding-inline-start: min(1.75em, 7.2vw);
 }
 [data-indent="2"] {
-  padding-inline-start: 3.5em;
+  padding-inline-start: min(3.5em, 14.4vw);
 }
 [data-indent="3"] {
-  padding-inline-start: 5.25em;
+  padding-inline-start: min(5.25em, 21.6vw);
 }
 [data-indent="4"] {
-  padding-inline-start: 7.0em;
+  padding-inline-start: min(7em, 28.8vw);
 }
 [data-indent="5"] {
-  padding-inline-start: 8.75em;
+  padding-inline-start: min(8.75em, 36vw);
 }
 [data-indent="6"] {
-  padding-inline-start: 10.5em;
+  padding-inline-start: min(10.5em, 43.2vw);
 }
 [data-indent="7"] {
-  padding-inline-start: 12.25em;
+  padding-inline-start: min(12.25em, 50.4vw);
 }
 [data-indent="8"] {
-  padding-inline-start: 14.0em;
+  padding-inline-start: min(14em, 57.6vw);
 }
 /* Indented lists and task lists: the whole list by the same step, as a
    margin – the list keeps its own padding for the bullets, numbers and
    boxes. The repeated :is() outweighs the editor's ".document-editor ul"
    margin. */
 :is(ul, ol)[data-indent="1"]:is(ul, ol) {
-  margin-inline-start: 1.75em;
+  margin-inline-start: min(1.75em, 7.2vw);
 }
 :is(ul, ol)[data-indent="2"]:is(ul, ol) {
-  margin-inline-start: 3.5em;
+  margin-inline-start: min(3.5em, 14.4vw);
 }
 :is(ul, ol)[data-indent="3"]:is(ul, ol) {
-  margin-inline-start: 5.25em;
+  margin-inline-start: min(5.25em, 21.6vw);
 }
 :is(ul, ol)[data-indent="4"]:is(ul, ol) {
-  margin-inline-start: 7.0em;
+  margin-inline-start: min(7em, 28.8vw);
 }
 :is(ul, ol)[data-indent="5"]:is(ul, ol) {
-  margin-inline-start: 8.75em;
+  margin-inline-start: min(8.75em, 36vw);
 }
 :is(ul, ol)[data-indent="6"]:is(ul, ol) {
-  margin-inline-start: 10.5em;
+  margin-inline-start: min(10.5em, 43.2vw);
 }
 :is(ul, ol)[data-indent="7"]:is(ul, ol) {
-  margin-inline-start: 12.25em;
+  margin-inline-start: min(12.25em, 50.4vw);
 }
 :is(ul, ol)[data-indent="8"]:is(ul, ol) {
-  margin-inline-start: 14.0em;
+  margin-inline-start: min(14em, 57.6vw);
 }
 
 /* Move page dialog */
@@ -41939,6 +41940,13 @@ tr:hover .row-open-mark,
   .mobile-tab[aria-current="page"] > span:last-child {
     font-weight: 600;
   }
+  /* 64 px each: "Posteingang" just fits without its padding. */
+  @media (max-width: 340px) {
+    .mobile-tab {
+      padding-inline: 0;
+      letter-spacing: -0.02em;
+    }
+  }
   .mobile-tab:disabled {
     opacity: var(--disabled-opacity);
   }
@@ -46012,7 +46020,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 .notebook-outline section + section {
   margin-top: 22px;
 }
-.notebook-outline h3 {
+.notebook-outline h2 {
   margin: 0 0 8px;
   font-size: var(--text-md);
   text-transform: uppercase;
@@ -46027,7 +46035,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   gap: 8px;
   margin-bottom: 8px;
 }
-.notebook-outline-head h3 {
+.notebook-outline-head h2 {
   margin: 0;
 }
 .notebook-outline-list {

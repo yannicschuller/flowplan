@@ -45,3 +45,31 @@ test("a reload keeps the workspace on the start page and on a page", async ({ pa
   await expect(served.locator(".workspace-switch")).toContainText(name);
   await plain.close();
 });
+
+// A link of the page the server sent, tapped while the app still starts: the
+// router writes the address it began with back over the new one.
+test("a place opened before the app is ready stays open", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const target = boot.pages.find((p: { kind: string }) => p.kind === "document") as { id: string; title: string };
+  await page.addInitScript((id) => {
+    const replace = history.replaceState;
+    history.replaceState = function (state, title, url) {
+      // The router's first write, begun before the tap.
+      if (state?.__NA) {
+        history.replaceState = replace;
+        return replace.call(this, state, title, "/#home");
+      }
+      return replace.call(this, state, title, url);
+    };
+    new MutationObserver((_changes, watch) => {
+      if (!document.querySelector(".sidebar")) return;
+      watch.disconnect();
+      location.hash = `page=${id}`;
+    }).observe(document, { childList: true, subtree: true });
+  }, target.id);
+  await page.goto("/#home");
+  await expect(page.locator(".page-title")).toHaveValue(target.title);
+  await expect(page).toHaveURL(new RegExp(`#page=${target.id}`));
+});

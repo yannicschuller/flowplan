@@ -209,6 +209,7 @@ import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
+import { restoreEarlyAddress } from "@/lib/early-address";
 import { routePendingDone } from "@/lib/route-pending";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/lib/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/lib/motion";
@@ -873,6 +874,8 @@ export default function WorkspaceApp({
   // joined, a member already, or why the link did not open.
   joinResult?: string;
 }) {
+  // Before any effect reads the address.
+  useLayoutEffect(() => restoreEarlyAddress(), []);
   const toggleReadingRef = useRef(() => {});
   const mayCreate = useRef(false);
   // What a global shortcut does (set each render, see runShortcut).
