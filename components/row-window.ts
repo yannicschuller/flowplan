@@ -207,6 +207,7 @@ export function useRowWindow({
       loading.current?.abort();
       asked.current = "";
       setBusy(false);
+      setFailure(null);
       return;
     }
     // The view changed: loaded once the server has it (another page of

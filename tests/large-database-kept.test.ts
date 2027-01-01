@@ -251,20 +251,29 @@ test("after a failure the table still has the records it had while it asks again
   await (await next(window)).answer({ total, offset: 0, rows: range(0, 200).filter((r) => r.cells.state === "Offen"), cursor: `1.${PRINT}` });
   await pass(60);
 
-  // A board that could not be loaded, and back: another filter keeps them too.
+  // A board or a filter that could not be loaded, and back: the next filter
+  // keeps them too, the one that failed before as well.
   const odd = page.titles();
+  let gone = 0;
+  const watch = new MutationObserver((changes) => void (gone += changes.flatMap((c) => [...c.removedNodes]).filter((n) => (n as Element).matches?.("tr[data-row-id]")).length));
+  const filter = async () => {
+    watch.observe(page.host, { childList: true, subtree: true });
+    await page.draw({ views: [table, board] });
+    await pass(60);
+    watch.disconnect();
+    assert.deepEqual([page.titles(), gone], [odd, 0]);
+  };
   await page.tab("Board");
   await (await next(every)).answer({ error: "Kaputt." }, 500);
   await until(() => assert.ok(again()));
   await page.tab("Tabelle");
   assert.deepEqual(page.titles(), odd);
-  let gone = 0;
-  const watch = new MutationObserver((changes) => void (gone += changes.flatMap((c) => [...c.removedNodes]).filter((n) => (n as Element).matches?.("tr[data-row-id]")).length));
-  watch.observe(page.host, { childList: true, subtree: true });
-  await page.draw({ views: [table, board] });
-  await pass(60);
-  watch.disconnect();
-  assert.deepEqual([page.titles(), gone], [odd, 0]);
+  await filter();
+  await (await next(window)).answer({ error: "Kaputt." }, 500);
+  await until(() => assert.ok(again()));
+  await page.draw({ views: [open, board] });
+  assert.deepEqual(page.titles(), odd);
+  await filter();
   await page.end();
 });
 
