@@ -2636,6 +2636,18 @@ async function recordValueFixture(ctx: SceneContext) {
     html: `<p>The bridge is ${value("status")} and opens on ${value("due")}. It costs ${value("cost")}, built by ${value("lead")}, checked by ${value("gone")}.</p>`,
   };
 }
+// A copy that takes longer: its job, somewhere in the middle.
+async function copyRunning(page: Page, action: string) {
+  await page.route(
+    (url) => url.pathname === "/api/command",
+    async (route) => {
+      if (route.request().postDataJSON()?.action !== action) return await route.fallback();
+      await route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } });
+    },
+  );
+  await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.21, step: { phase: "prepare", done: 312, total: 1240 }, cancellable: true } }));
+}
+
 async function editorWith(page: Page, ctx: SceneContext, html: string, title = "Draft") {
   const id = await ctx.fixture({ html, title });
   await ctx.open(`#page=${id}`);
@@ -11201,18 +11213,19 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
     },
   },
-  // An archive being restored: the server's step with its bar and Cancel.
+  // An archive being restored: the files it is saving, with the share of the
+  // whole. Cancel is there until it starts to write.
   {
     id: "archive-restore-running",
     group: "Pages",
     title: "Import & export: an archive being restored",
     path: "#settings/data",
-    covers: ["components/restore-progress.tsx", "components/settings/user/data.tsx"],
+    covers: ["components/restore-progress.tsx", "components/import-running.tsx", "components/settings/user/data.tsx"],
     steps: async (page) => {
       await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
-      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.77, step: { phase: "files", done: 146, total: 312 }, cancellable: false } }));
       await page.locator('input[type=file][accept=".zip"]').last().setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
-      await button(page, "Cancel").scrollIntoViewIfNeeded();
+      await page.getByText("Saving file 146 of 312 … 77 %").first().scrollIntoViewIfNeeded();
     },
   },
   {
@@ -11696,23 +11709,35 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
     },
   },
-  // While a page is copied: the message with a spinner. The command is held
-  // here, no copy is made.
+  // While a page with many sub-pages is copied: the message with how far it
+  // is and Cancel. Both are answered here, no copy is made.
   {
     id: "duplicate-busy-toast",
     group: "Dialogs",
     title: "Toast: a page is being duplicated",
-    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts"],
+    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts", "components/copy-run.ts"],
     steps: async (page, ctx) => {
-      await page.route(
-        (url) => url.pathname === "/api/command",
-        async (route) => {
-          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
-        },
-      );
+      await copyRunning(page, "page.duplicate");
       await editorWith(page, ctx, RICH_HTML, "Team handbook");
       await pageAction(page, "Duplicate");
-      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+      await page.getByRole("status").filter({ hasText: "312 of 1,240 pages" }).waitFor();
+    },
+  },
+  {
+    id: "space-duplicate-running",
+    group: "Dialogs",
+    title: "Duplicate a space: how far it is",
+    path: "#home",
+    covers: ["components/copy-progress.tsx", "components/copy-run.ts", "components/space-manager.tsx"],
+    steps: async (page, ctx) => {
+      await copyRunning(page, "space.duplicate");
+      if (ctx.phone) await openDrawer(page);
+      await button(page, "Manage space Teamspace").click();
+      await page.getByRole("menuitem", { name: "Space settings …" }).click();
+      await waitDialog(page, "Space settings");
+      await button(page, "Duplicate space").click();
+      await button(page, "Create copy").click();
+      await page.getByText("312 of 1,240 pages").waitFor();
     },
   },
   // A record restored meanwhile: the others come back, the toast names why

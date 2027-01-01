@@ -106,6 +106,8 @@ Spaces and sub-spaces have the same menu: `…` next to the name, right click or
 - **Git export** (only for the owner of the space, if the administration switched it on): push the space into a Git repository daily or weekly, see [Git export of a space](/markdown-git-export#git-export-of-a-space),
 - move it to the trash. The last active space stays until there is another one.
 
+**Large copies** {since=0.18.0}: the message or the dialog shows how many pages and files have been copied. **Cancel** works as long as nothing is saved.
+
 **Space for new pages** {since=0.17.1}: **Settings → Spaces** sets which space your new pages preselect. **Automatic**: the open page's.
 
 ### Order of spaces

@@ -16,6 +16,9 @@ import { spacePageModeOf, type SpacePageMode } from "@/lib/page-mode";
 import { ownLibrary } from "@/lib/workspace-navigation";
 import { counted } from "@/lib/counted";
 import { api } from "./ui";
+import { CopyProgress } from "./copy-progress";
+import { sendCopy, type CopyStage } from "./copy-run";
+import { cancelImport } from "./import-client";
 import { confirmDiscard } from "./confirm-dialog";
 import { useChanged } from "./use-changed";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
@@ -83,6 +86,8 @@ export function SpaceManager({
     [overviewPage, setOverviewPage] = useState(space.overview_page || pages[0]?.id || ""),
     [pagesTo, setPagesTo] = useState<"trash" | "parent">("parent"),
     [busy, setBusy] = useState(false),
+    // How far a copy is that takes longer.
+    [copying, setCopying] = useState<CopyStage | null>(null),
     [error, setError] = useState(""),
     [section, setSection] = useState<ManageSection>(protection ? "access" : "general");
   const formId = useId();
@@ -138,7 +143,7 @@ export function SpaceManager({
       const move = moving ? await askSpaceMove(t, space, parent, visibility === "private" ? "private" : "team") : null;
       if (moving && !move) return;
       if ((removing && !purge) || duplicating) await flushOpenDocuments();
-      await api("/api/command", {
+      const command = {
         action: duplicating ? "space.duplicate" : purge ? "space.purge" : removing ? "space.delete" : "space.update",
         spaceId: space.id,
         version,
@@ -151,7 +156,10 @@ export function SpaceManager({
         ...(!removing && !duplicating ? { pageMode } : {}),
         confirmName: confirmation,
         ...(sub && removing && !purge ? { pagesTo } : {}),
-      });
+      };
+      if (!duplicating) await api("/api/command", command);
+      // Cancelled: back to the form.
+      else if ((await sendCopy(command, setCopying)).cancelled) return;
       if (managing) {
         updated = true;
         setVersion(version + 1);
@@ -171,8 +179,13 @@ export function SpaceManager({
       if (updated) void onDone();
     } finally {
       setBusy(false);
+      setCopying(null);
     }
   }
+  const cancelCopy = (stage: CopyStage) => {
+    setCopying({ ...stage, cancellable: false, cancelling: true });
+    void cancelImport(stage.job).catch((error: Error) => setError(error.message));
+  };
   const managing = !removing && !duplicating;
   const sections: SettingsSectionItem<ManageSection>[] = [
     { id: "general", label: t("Allgemein", "General"), icon: GearSix },
@@ -186,12 +199,14 @@ export function SpaceManager({
   const nameField = <input id={`${formId}-name`} autoFocus required maxLength={500} value={name} onChange={(event) => setName(event.target.value)} disabled={busy} />;
   const footer = (
     <SettingsFooter>
-      <button type="button" className="button" disabled={busy} onClick={onClose}>
+      <button type="button" className="button" disabled={busy && !copying?.cancellable} onClick={() => (copying ? cancelCopy(copying) : onClose())}>
         {t("Abbrechen", "Cancel")}
       </button>
       <button className={`button ${removing ? "danger" : "primary"}`} disabled={busy || (removing ? confirmation !== space.name : !name.trim())}>
         {busy
-          ? t("Wird gespeichert …", "Saving …")
+          ? duplicating
+            ? t("Wird dupliziert …", "Duplicating …")
+            : t("Wird gespeichert …", "Saving …")
           : purge
             ? t("Endgültig löschen", "Delete permanently")
             : removing
@@ -291,6 +306,7 @@ export function SpaceManager({
             </label>
           )}
           {errorLine}
+          {copying && <CopyProgress stage={copying} />}
         </>
       ) : (
         <>
