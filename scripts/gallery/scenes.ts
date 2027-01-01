@@ -13362,6 +13362,32 @@ const mailScenes: Scene[] = [
       await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
     },
   },
+  // A large mail opens without its attachment; the first piece of it is here,
+  // the next one is held back. In the trash, so no other scene shows the mail.
+  {
+    id: "mail-attachment-progress",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a large attachment on its way",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/omitted-row.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const data = Buffer.alloc(3 << 20).toString("base64").replace(/.{76}/g, "$&\n");
+      const mail = galleryMailOnce(
+        "large",
+        "Trash",
+        `From: Lena Hoffmann <lena@partner.test>\nTo: Ada Lovelace <ada@mail-gallery.flowplan.test>\nSubject: Engine drawings\nDate: ${new Date().toUTCString()}\nMessage-ID: <large-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nHi Ada,\n\nall drawings are in the archive.\n--files\nContent-Type: application/zip; name="Drawings.zip"\nContent-Disposition: attachment; filename="Drawings.zip"\nContent-Transfer-Encoding: base64\n\n${data}\n--files--\n`,
+        ["\\Seen"],
+      );
+      const later = new RegExp(`^UID FETCH ${mail.uid} .*BODY\\.PEEK\\[2\\]<(?!0\\.)`);
+      galleryMailServer()!.hold = (command) => (later.test(command) ? new Promise(() => {}) : undefined);
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Trash/${uid}`), mail.uid);
+      await page.getByRole("button", { name: "Download Drawings.zip" }).click();
+      await page.locator(".mail-attachment [role=progressbar]:not([aria-valuenow='0'])").waitFor();
+    },
+  },
   {
     // An iPad upright with the sidebar open (#1986): list and mail take turns.
     id: "mail-reader-ipad",
