@@ -105,6 +105,9 @@ test("Schnell erfassen: a text below the title", async ({ page }, info) => {
   ]);
   const inbox = (await command(page, { action: "page.create", workspaceId, spaceId, title: "Eingang", kind: "database" })).id as string;
   await command(page, { action: "capture.target", workspaceId, pageId: inbox });
+  // With a second database there is a choice beside the title, whatever else
+  // the account holds.
+  await command(page, { action: "page.create", workspaceId, spaceId, title: "Ideen", kind: "database" });
   const sent: { title: string; text: string; pageId: string }[] = [];
   let refuse = false;
   await page.route("**/api/command", async (route) => {
@@ -121,6 +124,9 @@ test("Schnell erfassen: a text below the title", async ({ page }, info) => {
   const button = widget.getByRole("button", { name: "Erfassen" });
   await expect(title).toBeVisible({ timeout: 30_000 });
   await expect(text).toHaveCount(0);
+
+  // The choice takes its place once the databases are known; measured after.
+  await expect(widget.getByRole("combobox", { name: "Datenbank" })).toBeVisible();
 
   // The field comes with the title, below it, and is next with the keyboard.
   const before = (await title.boundingBox())!;
