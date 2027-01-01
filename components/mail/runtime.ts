@@ -196,6 +196,8 @@ const SNIPPET_BYTES = 600;
 // The device cache's salt: one cache per vault key (lib/mail/cache.ts).
 const CACHE_SALT = new TextEncoder().encode("flowplan:mail:device-cache:v1");
 const CACHE_DB = "flowplan-mail";
+// Between two rounds of syncs when the news do not stop (watch).
+const NEWS_PAUSE = 2000;
 
 class VaultConflict extends Error {}
 
@@ -1940,6 +1942,11 @@ export class MailRuntime {
         // News that came with other commands first (new mail can arrive
         // while syncing, too).
         for (let round = 0; round < 5 && this.dirty.delete(accountId); round++) await this.syncFolder(accountId, folder);
+        // Still more: a pause, then on. IDLE would not tell of it again.
+        if (this.dirty.has(accountId)) {
+          await sleep(NEWS_PAUSE, signal);
+          continue;
+        }
         // Ends with news, also news that arrives between here and the
         // server's "+" (ImapClient counts it).
         await client.idle({ timeoutMs: folder === INBOX ? 20 * 60_000 : 2 * 60_000, returnOnUpdate: true, signal });
