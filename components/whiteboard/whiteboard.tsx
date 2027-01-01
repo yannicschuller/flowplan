@@ -1,5 +1,7 @@
 "use client";
-import { postUpload } from "@/lib/upload-progress";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
+import { uploadFile } from "../upload-file";
+import { trayUpload } from "../tray-upload";
 import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { caretScroll, visibleBand } from "@/lib/keyboard-caret";
@@ -211,7 +213,6 @@ import {
   stylusTouch,
   writingInField,
 } from "@/lib/stylus";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { primePlaceholder, type PlaceholderInfo } from "../image-placeholder";
 // Diagrams: shape library, Mermaid/PlantUML import, prototypes, timelines.
 import { setActiveFlowlet } from "./flowlet-item";
@@ -3501,7 +3502,8 @@ export default function Whiteboard({
       say(PLACED.includes(next) ? t(`${name}: Enter fügt in der Mitte ein`, `${name}: Enter inserts in the middle`) : name);
     }
   }
-  async function upload(original: File): Promise<{ url: string; placeholder?: PlaceholderInfo }> {
+  // `watch`: a dialog that shows the progress itself (pdf-pages-dialog.tsx).
+  async function upload(original: File, watch?: Watch): Promise<{ url: string; placeholder?: PlaceholderInfo }> {
     // Guests do not upload (#280): images from https addresses only.
     if (guest) throw new Error(t("Hochladen ist für Gäste nicht möglich.", "Uploading is not available to guests."));
     requireConnection();
@@ -3509,11 +3511,9 @@ export default function Whiteboard({
     const body = new FormData();
     body.set("pageId", pageId);
     body.set("file", file);
-    const response = await postUpload(body, { headers: idempotencyHeaders() });
-    const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+    const result = await (watch ? uploadFile<{ url: string; placeholder?: PlaceholderInfo }>(body, watch) : trayUpload<{ url: string; placeholder?: PlaceholderInfo }>(body));
     primePlaceholder(result.url, result.placeholder);
-    return { url: result.url as string, placeholder: result.placeholder as PlaceholderInfo | undefined };
+    return result;
   }
   const center = () => {
     const rect = svg.current!.getBoundingClientRect();
@@ -3588,7 +3588,6 @@ export default function Whiteboard({
     if (!file.type.startsWith("image/"))
       return onError(t("Nur Bilder können auf das Whiteboard gelegt werden.", "Only images can be placed on the whiteboard."));
     try {
-      setStatus(t("Bild wird hochgeladen …", "Uploading image …"));
       const { url, placeholder } = await upload(file);
       // The server knows the size; otherwise the browser measures it.
       const size = placeholder || await new Promise<{ w: number; h: number }>((resolve) => {
@@ -3612,7 +3611,7 @@ export default function Whiteboard({
       });
       setSelection(new Set([id]));
     } catch (e) {
-      onError((e as Error).message);
+      if (!isCancelled(e)) onError((e as Error).message);
     }
   }
   function onCopy(e: React.ClipboardEvent) {

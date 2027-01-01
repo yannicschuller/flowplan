@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { boardInsert } from "./whiteboard-ui";
+import { holdRequests } from "./held-upload";
 
 // Issue #455: PDFs on the whiteboard – pages chosen on import (one element
 // limited to them, or one per page), drawn sharp for the zoom, with the
@@ -270,4 +271,46 @@ test("comment pins: authors edit and delete their own messages", async ({ page }
   await expect(comment).toHaveCount(0);
   await expect(wb.locator("g.wb-comment")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a PDF and a picture for the board can be given up on their way", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
+  const { board } = await setup(page, `Abbrechen ${Date.now()}`);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  await expect(wb.locator(".wb-canvas")).toBeVisible();
+  const uploads = await holdRequests(page, "**/api/upload");
+  await boardInsert(wb, "Einbetten");
+  await page.getByLabel("PDF für das Whiteboard").setInputFiles({ name: "Handbuch.pdf", mimeType: "application/pdf", buffer: pdfBytes });
+  const pick = page.getByRole("dialog", { name: "Seiten auswählen" });
+  await expect(pick.getByText("5 von 5 Seiten ausgewählt.")).toBeVisible();
+  await pick.getByRole("button", { name: /hinzufügen/ }).click();
+  await expect(pick.getByRole("progressbar", { name: "Hochladen von „Handbuch.pdf“" })).toBeVisible();
+  await uploads.arrived(1);
+  // The line's X ends the upload, the choice stays; "Cancel" ends both.
+  await pick.getByRole("button", { name: "Hochladen von „Handbuch.pdf“ abbrechen" }).click();
+  await expect(pick.getByRole("progressbar")).toHaveCount(0);
+  await uploads.ended(1);
+  await expect(pick.getByRole("button", { name: /hinzufügen/ })).toBeEnabled();
+  await pick.getByRole("button", { name: /hinzufügen/ }).click();
+  await uploads.arrived(2);
+  await pick.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(pick).toBeHidden();
+  await uploads.ended(2);
+  await expect(wb.locator("g.wb-embed")).toHaveCount(0);
+
+  // A pasted picture: its line stands at the window's corner.
+  await wb.locator(".wb-canvas").evaluate((el) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(50_000)], "plan.gif", { type: "image/gif" }));
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const tray = page.getByRole("region", { name: "Hochladen" });
+  await expect(tray.getByRole("progressbar", { name: "Hochladen von „plan.gif“" })).toBeVisible();
+  await uploads.arrived(3);
+  await tray.getByRole("button", { name: "Hochladen von „plan.gif“ abbrechen" }).click();
+  await expect(tray).toBeHidden();
+  await uploads.ended(3);
+  await expect(wb.locator("image")).toHaveCount(0);
+  await uploads.release();
 });

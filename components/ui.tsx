@@ -372,8 +372,9 @@ export function Modal({
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
-            // The find bar is drawn into the dialog from outside of it.
-            if (event.target instanceof Element && event.target.closest(".toast, .find-bar")) event.preventDefault();
+            // The find bar is drawn into the dialog from outside of it. So do
+            // the uploads at the window's corner with their "Cancel".
+            if (event.target instanceof Element && event.target.closest(".toast, .find-bar, .upload-panels")) event.preventDefault();
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);

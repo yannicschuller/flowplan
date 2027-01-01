@@ -365,6 +365,7 @@ import { IssueLinkStates, issueStateLabel } from "./issue-links";
 import { chipTitle, pageChipContent } from "@/lib/page-chip";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress";
+import { trayUpload } from "./tray-upload";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ensureReadable } from "@/lib/unreadable-file";
 import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
@@ -3600,9 +3601,7 @@ function DocumentEditor({
       const form = new FormData();
       form.set("pageId", pageId);
       form.set("file", file);
-      const r = await postUpload(form, { headers: idempotencyHeaders() });
-      const data = await r.json();
-      if (!r.ok) throw new Error(serverMessage(data.error));
+      const data = await trayUpload<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>(form);
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
       const now = heldNode(editor.state, image);
@@ -3614,7 +3613,7 @@ function DocumentEditor({
       );
       beginUndoStep(editor.state);
     } catch (e) {
-      onError((e as Error).message);
+      if (!isCancelled(e)) onError((e as Error).message);
     }
   }
   // The markup window open: the editor lets go of the focus and the native

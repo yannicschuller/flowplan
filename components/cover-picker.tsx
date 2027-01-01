@@ -1,6 +1,7 @@
 "use client";
-import { postUpload } from "@/lib/upload-progress";
-import { serverMessage } from "@/lib/server-message";
+import { isCancelled } from "@/lib/progress-fetch";
+import { uploadFile } from "./upload-file";
+import { UploadLines, useUploadLines } from "./upload-lines";
 import { focusKeys } from "./choice-keys";
 import { useT } from "./i18n";
 import { colorName } from "@/lib/color-names";
@@ -29,7 +30,6 @@ import {
 import type { Page } from "@/lib/types";
 import type { MediaItem } from "@/lib/media-library";
 import { compressImage } from "@/lib/image-compress";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { COVER_DRAWING_NAME, inkFromPng, isCoverDrawing } from "@/lib/cover-drawing";
 import { coverCredit } from "@/lib/cover-credit";
@@ -196,6 +196,7 @@ export function CoverPicker({
   // Uploads a cover image (a file or a drawing) and chooses it. A refusal
   // shows in this dialog, or – for a drawing – is thrown to the drawing's
   // own dialog.
+  const sending = useUploadLines();
   async function upload(file: File, { rethrow = false } = {}) {
     if (file.size > 10 * 1024 * 1024) {
       const message = t("Maximal 10 MB pro Bild.", "At most 10 MB per image.");
@@ -210,10 +211,7 @@ export function CoverPicker({
       body.set("pageId", page.id);
       body.set("file", file);
       body.set("purpose", "cover");
-      const response = await postUpload(body, { headers: idempotencyHeaders() });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+      const result = await sending.run(file.name, file.size, (watch) => uploadFile<PageImage & { placeholder?: Parameters<typeof primePlaceholder>[1] }>(body, watch));
       primePlaceholder(result.url, result.placeholder);
       setUploads((prior) => [...prior, result]);
       setCover(result.url);
@@ -221,7 +219,7 @@ export function CoverPicker({
       return true;
     } catch (error) {
       if (rethrow) throw error;
-      setError((error as Error).message);
+      if (!isCancelled(error)) setError((error as Error).message);
       return false;
     } finally {
       setBusy(false);
@@ -435,6 +433,7 @@ export function CoverPicker({
             {redraw ? t("Zeichnung bearbeiten", "Edit drawing") : t("Zeichnen", "Draw")}
           </button>
         </div>
+        <UploadLines of={sending} />
         {/* The chosen file, or before one is chosen what may be uploaded. */}
         <p id={`${uploadId}-name`} className="file-pick-name muted">
           {fileName || t("PNG, JPEG, GIF, WebP oder AVIF · maximal 10 MB", "PNG, JPEG, GIF, WebP or AVIF · at most 10 MB")}

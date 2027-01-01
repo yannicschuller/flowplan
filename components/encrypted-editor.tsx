@@ -10,7 +10,8 @@
 // the summary run on the device (lib/ai/device.ts) – the decrypted text
 // never leaves it.
 import { holdNode } from "@/lib/held-position";
-import { postUpload } from "@/lib/upload-progress";
+import { isCancelled } from "@/lib/progress-fetch";
+import { trayUpload } from "./tray-upload";
 import { ensureReadable } from "@/lib/unreadable-file";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
@@ -61,7 +62,6 @@ import { exportName } from "@/lib/export-name";
 import type { SaveStatus } from "@/lib/save-status";
 import { beforeLock, openSpace, spaceKey } from "./e2ee-store";
 import { accountHeaders, openPartWriter, waitingParts, type PartWriter, type SealedPart } from "./unsent-store";
-import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { aiTargetPlugin } from "@/lib/ai/target";
 import { aiInsertedPlugin, selectionText } from "@/lib/ai/insert";
 import { registerAiReader } from "@/lib/ai/editor-bridge";
@@ -492,16 +492,15 @@ export default function EncryptedEditor({
       form.set("pageId", pageId);
       form.set("purpose", "e2ee");
       form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
-      const response = await postUpload(form, { headers: idempotencyHeaders() });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+      const result = await trayUpload<{ id: string }>(form, file.name);
+      if (editor.isDestroyed) return;
       editor
         .chain()
         .focus()
         .insertContent({ type: "encryptedFile", attrs: { fileId: result.id, name: file.name, mime: file.type, size: file.size } })
         .run();
     } catch (error) {
-      fail((error as Error).message);
+      if (!isCancelled(error)) fail((error as Error).message);
     } finally {
       setUploading(false);
     }
