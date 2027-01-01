@@ -15,6 +15,9 @@ import { ApiError, apiIfChanged, reportError } from "./ui";
 import { PAGE_GAP_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS } from "./use-workspace-signals";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 
+// A reload without an answer for this long is not waited for any more.
+const HANGS_MS = 30_000;
+
 type PaneAnswer = {
   page: Page;
   rows?: Row[];
@@ -75,9 +78,11 @@ export function usePanePage<T extends PaneAnswer>({
       setFailed(null);
       setData((before) => withPageRows(answer, before));
     } catch (error) {
-      if (current.current !== id) return;
-      // Gone or no longer allowed: the kept copy goes too.
-      if (error instanceof ApiError && [403, 404, 423].includes(error.status)) {
+      // Overtaken by a newer answer: nothing is wrong.
+      if (current.current !== id || turn < applied.current.count) return;
+      // Gone or no longer allowed: the kept copy goes too. Not on the word
+      // of a proxy while the server restarts (#284).
+      if (error instanceof ApiError && !error.transient && [403, 404, 423].includes(error.status)) {
         appCache().delete(pageKey(id));
         applied.current = { count: turn, answer: null };
         setData(null);
@@ -110,18 +115,21 @@ export function usePanePage<T extends PaneAnswer>({
   // Databases and dashboards follow changes made elsewhere (documents sync live).
   const follows = !!data && data.page.kind !== "document";
   // One at a time. A change told while one runs is asked for after it: its
-  // answer may be from before the change.
-  const running = useRef(false),
+  // answer may be from before the change. One that hangs (the network
+  // changed) holds the next ones up only for a while.
+  const running = useRef(-Infinity),
     missed = useRef(false);
   const again = useCallback(
     async (changed: boolean) => {
-      if (running.current) return void (missed.current ||= changed);
-      running.current = true;
+      if (Date.now() - running.current < HANGS_MS) return void (missed.current ||= changed);
+      let own: number;
       do {
+        own = running.current = Date.now();
         missed.current = false;
         await reload().catch(() => {});
+        if (running.current !== own) return;
       } while (missed.current);
-      running.current = false;
+      running.current = -Infinity;
     },
     [reload],
   );

@@ -29,6 +29,7 @@ Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgen
 // The server: the answer's tag is its content, as lib/etag.ts makes it.
 type Asked = { url: string; tag: string | null; status: number; visit: boolean };
 const asked: Asked[] = [];
+const PROXY = Symbol();
 let answerOf: (url: URL) => unknown = () => ({});
 // Held until released, to let answers overtake each other.
 let hold: ((answer: () => void) => void) | null = null;
@@ -36,6 +37,8 @@ globalThis.fetch = (async (input: string, init?: RequestInit) => {
   const headers = new Headers(init?.headers);
   const answer = answerOf(new URL(input, "https://flowplan.test"));
   if (hold) await new Promise<void>((done) => hold!(done));
+  // Something in front of the server answers while it restarts.
+  if (answer === PROXY) return new Response("404 page not found", { status: 404 });
   const status = answer instanceof Error ? 404 : 200;
   const body = JSON.stringify(answer instanceof Error ? { error: answer.message } : answer);
   const tag = `"${body}"`;
@@ -224,6 +227,81 @@ test("a frame whose page is gone forgets its copy; without a connection the copy
   assert.equal(seen.data, null);
   assert.equal((seen.failed as unknown as { status: number }).status, 404);
   assert.equal(appCache().get(pageKey("db")), undefined);
+  await view.close();
+  appCache().clear();
+});
+
+test("a proxy's 404 while the server restarts does not take the page away", async (t) => {
+  clock(t);
+  appCache().scope("u1");
+  const db = database([{ id: "a", position: 1, title: "A" }]);
+  answerOf = (url) => db.answer(url);
+  const { seen, element } = pane(false);
+  const view = await show(element());
+  answerOf = () => PROXY;
+  await pass(t, 10_000);
+  assert.equal(seen.data?.rows?.length, 1);
+  assert.equal(seen.failed, null);
+  assert.ok(appCache().get(pageKey("db")));
+  // Back again, it follows as before.
+  answerOf = (url) => db.answer(url);
+  db.change({ id: "a", position: 1, title: "A2" });
+  await pass(t, 10_000);
+  assert.equal(seen.data?.rows?.[0].title, "A2");
+  await view.close();
+  appCache().clear();
+});
+
+test("a refusal overtaken by a newer answer does not take the page away", async (t) => {
+  clock(t);
+  appCache().scope("u1");
+  const db = database([{ id: "a", position: 1, title: "A" }]);
+  answerOf = (url) => db.answer(url);
+  const { seen, element } = pane(true);
+  const view = await show(element());
+  const held: (() => void)[] = [];
+  hold = (go) => void held.push(go);
+  // Locked for a moment, then open again.
+  answerOf = () => new Error("Seite nicht gefunden.");
+  const older = seen.reload();
+  await settle();
+  answerOf = (url) => db.answer(url);
+  const newer = seen.reload();
+  await settle();
+  await act(async () => held.pop()!());
+  await newer;
+  await act(async () => held.pop()!());
+  await older;
+  await settle();
+  assert.equal(seen.data?.rows?.length, 1);
+  assert.equal(seen.failed, null);
+  hold = null;
+  await view.close();
+  appCache().clear();
+});
+
+test("a reload that never gets its answer holds the next ones up only for a while", async (t) => {
+  clock(t);
+  appCache().scope("u1");
+  const db = database([{ id: "a", position: 1, title: "A" }]);
+  answerOf = (url) => db.answer(url);
+  const { seen, element } = pane(false);
+  const view = await show(element());
+  const held: (() => void)[] = [];
+  hold = (go) => void held.push(go);
+  await pass(t, 30_000);
+  assert.equal(held.length, 1, "one at a time");
+  hold = null;
+  db.change({ id: "a", position: 1, title: "A2" });
+  await pass(t, 10_000);
+  assert.equal(seen.data?.rows?.[0].title, "A2");
+  // The first one's answer comes after all: too late, and the reloads go on.
+  await act(async () => held[0]());
+  await settle();
+  assert.equal(seen.data?.rows?.[0].title, "A2");
+  db.change({ id: "a", position: 1, title: "A3" });
+  await pass(t, 10_000);
+  assert.equal(seen.data?.rows?.[0].title, "A3");
   await view.close();
   appCache().clear();
 });
