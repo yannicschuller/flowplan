@@ -158,7 +158,7 @@
       "exhaustive-deps": 1
     },
     "components/whiteboard/whiteboard.tsx": {
-      "exhaustive-deps": 2
+      "exhaustive-deps": 1
     },
     "components/workspace-app.tsx": {
       "exhaustive-deps": 8

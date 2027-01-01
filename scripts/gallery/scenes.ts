@@ -2109,7 +2109,7 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
@@ -2121,7 +2121,7 @@ const fileVersionScenes: Scene[] = [
     id: "pdf-side-panel",
     group: "Dialogs",
     title: "PDF side panel with annotations",
-    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "app/side-panel.css"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (side panel)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
@@ -9342,7 +9342,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Moderation",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/whiteboard.tsx"],
+    covers: ["components/whiteboard/whiteboard.tsx", "components/whiteboard/render.tsx", "components/whiteboard/board-cursors.tsx", "components/whiteboard/board-timer.tsx"],
     steps: async (page) => {
       await button(page, "Facilitation").click();
       await waitDialog(page, "Facilitation");
@@ -9499,7 +9499,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Pen options",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/pen-options.tsx"],
+    covers: ["components/whiteboard/pen-options.tsx", "components/whiteboard/pen-draft.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
     },
@@ -11140,7 +11140,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "components/ink/ink-layer.tsx"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();

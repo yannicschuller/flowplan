@@ -95,6 +95,7 @@ import { ImageFrame, InkImageItem, useFileSrc, type ImageAction } from "./ink-pi
 import { splitHighlights } from "@/lib/ink/svg";
 import { useLocale } from "../i18n";
 import { isUnspoken, type Playback } from "@/lib/ink/audio-sync";
+import { liveValue, useLive, type LiveValue } from "../live-value";
 import { dragShape, followPen, type ShapeName } from "@/lib/ink/shape-recognize";
 import { defaultUnit } from "@/lib/ink/ruler";
 import type { InkShape } from "@/lib/ink/shapes";
@@ -169,25 +170,34 @@ type Gesture =
 // rest in another. Highlighter above a picture (in order) is drawn among
 // the ink, multiplied, so it shows on the picture (lib/ink/svg.ts).
 // With `playback`, what the recording has not reached yet is dimmed (notebook
-// audio); each item is its own memo, so playing re-draws only those that change.
+// audio); each item is its own memo, so playing re-draws only those that change,
+// and only the sheets that have some.
+const SILENCE = liveValue<Playback>(null);
 const InkItems = memo(function InkItems({
   items,
   layer,
   src,
-  playback = null,
+  playback = SILENCE,
 }: {
   items: InkItem[];
   layer: "highlight" | "ink";
   src?: (file: string) => string;
-  playback?: Playback;
+  playback?: LiveValue<Playback>;
 }) {
+  const marked = useMemo(() => items.filter((item) => item.rec), [items]);
+  // Drawn again when this changes: what is dimmed are always the latest so
+  // many of one recording.
+  useLive(playback, (now) => {
+    const ahead = now ? marked.filter((item) => isUnspoken(item, now)).length : 0;
+    return ahead ? `${now!.id} ${ahead}` : "";
+  });
   const under = splitHighlights(items);
   return (
     <>
       {items.map((item, index) => {
         const shown = item.type === "highlighter" ? (layer === "highlight") === index < under : layer === "ink";
         if (!shown) return null;
-        return <InkItemView key={item.id} item={item} dim={isUnspoken(item, playback)} multiply={item.type === "highlighter" && index >= under} src={src} />;
+        return <InkItemView key={item.id} item={item} dim={isUnspoken(item, playback.get())} multiply={item.type === "highlighter" && index >= under} src={src} />;
       })}
     </>
   );
@@ -273,7 +283,7 @@ export function InkLayer({
   onImageAction,
   onSaveSticker,
   imageSrc: givenSrc,
-  playback = null,
+  playback,
   words = true,
   recognized,
 }: {
@@ -313,7 +323,7 @@ export function InkLayer({
   // The address of a picture's file.
   imageSrc?: (file: string) => string;
   // Notebook audio playing: items written later in it are dimmed.
-  playback?: Playback;
+  playback?: LiveValue<Playback>;
   // The typed text for screen readers, with recognised handwriting where it
   // is known; off where the text is named elsewhere, and in thumbnails.
   words?: boolean;
