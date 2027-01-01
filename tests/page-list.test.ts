@@ -14,7 +14,7 @@ const { id, run } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { withReadMemo } = await import("../lib/read-memo");
-const { bootstrapResponse, slimBootstrap } = await import("../lib/bootstrap-pages");
+const { bootstrapResponse, slimBootstrap, withKeptParts } = await import("../lib/bootstrap-pages");
 const { mergePages, pagesDelta, slimPages, wholePages } = await import("../lib/page-list");
 const { SentPageLists } = await import("../lib/sent-page-lists");
 const { bootstrapRequests, wholeBootstrap, PAGES_SINCE_HEADER } = await import("../components/bootstrap-request");
@@ -182,6 +182,27 @@ test("a list the server no longer has, or gave another person, is sent whole", a
   assert.deepEqual(urls, [`/api/bootstrap?workspace=${wid}&pages=slim`, `/api/bootstrap?workspace=${wid}`]);
 });
 
+test("two lists read under one version: the changes belong to the one the tab has", async () => {
+  // The version is read before the pages: with a write in between, a second
+  // request answers with other pages under the same version.
+  const row = (name: string) => ({ id: name, title: name }) as unknown as Page;
+  const [a, b, brief] = ["a", "b", "brief"].map(row);
+  const ask = async (version: string, pages: Page[], since: string | null) => {
+    const answer = withKeptParts({ pages, members: [], workspace: { id: "w" } }, { pages: { key: "w:race:0", version } });
+    return JSON.parse(await bootstrapResponse(new Request("http://localhost/x"), answer, { since }).text()) as never;
+  };
+  const first = [a, b];
+  const one = wholeBootstrap(await ask("1", first, null))!;
+  const two = wholeBootstrap(await ask("1", [a, brief, b], null))!;
+  assert.deepEqual(two.boot.pages.map((p) => p.id), ["a", "brief", "b"]);
+  assert.equal(wholeBootstrap(await ask("1", first, null))!.base!.cursor, one.base!.cursor, "the same list, the same cursor");
+  // The page of the moment between them is gone again.
+  for (const { base } of [one, two]) {
+    const next = wholeBootstrap(await ask("2", [a, { ...b, title: "B" }], base!.cursor), base)!;
+    assert.deepEqual(next.boot.pages.map((p) => p.title), ["a", "B"]);
+  }
+});
+
 test("with an offline copy on the device, and for other clients, the whole answer", async () => {
   const mine = tab(owner);
   const boot = await bootstrapRequests(mine.get, async () => ({ user: owner.id })).load(wid);
@@ -207,18 +228,21 @@ test("the list in the page's HTML: the first reload builds on it", async () => {
 test("only so many lists are kept, the last ones of each person", () => {
   const list = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i) })) as unknown as Page[];
   const sent = new SentPageLists(100);
-  for (let i = 0; i < 6; i++) sent.note("a", `a${i}`, list(10));
+  const lists = Array.from({ length: 6 }, () => list(10));
+  const cursors = lists.map((l) => sent.note("a", l));
+  assert.equal(new Set(cursors).size, 6, "every list has its own");
   assert.equal(sent.size, 40);
-  assert.equal(sent.find("a", "a1"), undefined);
-  assert.equal(sent.find("a", "a2")?.length, 10);
-  sent.note("a", "a5", list(10));
+  assert.equal(sent.find("a", cursors[1]), undefined);
+  assert.equal(sent.find("a", cursors[2]), lists[2]);
+  assert.equal(sent.find("b", cursors[2]), undefined, "never for another person");
+  assert.equal(sent.note("a", lists[5]), cursors[5]);
   assert.equal(sent.size, 40, "the same one again");
-  sent.note("b", "b0", list(50));
-  sent.note("a", "a6", list(10));
-  sent.note("c", "c0", list(30));
-  assert.equal(sent.find("b", "b0"), undefined, "who asked longest ago goes first");
-  assert.ok(sent.find("a", "a6") && sent.find("c", "c0"));
-  sent.note("d", "d0", list(500));
-  assert.ok(sent.find("d", "d0"), "one large list is kept all the same");
+  const b = sent.note("b", list(50));
+  const a = sent.note("a", list(10));
+  const c = sent.note("c", list(30));
+  assert.equal(sent.find("b", b), undefined, "who asked longest ago goes first");
+  assert.ok(sent.find("a", a) && sent.find("c", c));
+  const d = sent.note("d", list(500));
+  assert.ok(sent.find("d", d), "one large list is kept all the same");
   assert.equal(sent.size, 500);
 });

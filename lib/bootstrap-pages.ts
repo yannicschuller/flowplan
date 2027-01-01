@@ -29,7 +29,7 @@ import { cacheVersion, VersionedCache } from "./cache-versions";
 import { contentTag, jsonWithTag, tagMatches } from "./etag";
 import { keepEqual } from "./keep-equal";
 import { pagesDelta, slimPages } from "./page-list";
-import { pageListCursor, SentPageLists } from "./sent-page-lists";
+import { SentPageLists } from "./sent-page-lists";
 import { pageRole, workspaceRoles } from "./permissions";
 import type { Identity, Page } from "./types";
 
@@ -169,10 +169,9 @@ export function withKeptParts<T extends { pages: Page[]; members: Member[] }>(an
 // The page list as the app asks for it (`pages=slim`, lib/page-list.ts):
 // what changed since the list it has, else slim – and its cursor.
 function appPages(tag: PartTag, pages: readonly Page[], since: string | null) {
-  const pagesCursor = pageListCursor(tag.key, tag.version);
   const before = since ? sentLists.find(tag.key, since) : undefined;
   const delta = before && pagesDelta(since!, before, pages);
-  sentLists.note(tag.key, pagesCursor, pages);
+  const pagesCursor = sentLists.note(tag.key, pages);
   return delta ? { pagesCursor, pagesDelta: delta } : { pagesCursor, pagesSlim: slimPages(pages) };
 }
 // The same for the answer in the HTML of a start (app/page.tsx).

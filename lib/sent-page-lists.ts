@@ -5,25 +5,27 @@
 // list of the workspace shares (lib/bootstrap-pages.ts). In this process
 // only: a cursor another instance gave out, or one that is too old, is
 // answered with the whole list.
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { Page } from "./types";
 
 type Sent = { cursor: string; list: readonly Page[] };
 const PER_PERSON = 4;
-
-// The state of a list: which one, for whom, and its version.
-export const pageListCursor = (key: string, version: string) => createHash("sha256").update(`${key}\n${version}`).digest("base64url").slice(0, 22);
 
 export class SentPageLists {
   private entries = new Map<string, Sent[]>();
   private held = 0;
   // `max`: places in all lists together (8 bytes each).
   constructor(private max = 2_000_000) {}
-  note(key: string, cursor: string, list: readonly Page[]) {
+  // The list's cursor: one of its own for every list, not for its version –
+  // a write between reading the version and the pages makes two lists of one
+  // version, and changes built on the wrong one leave pages behind for good.
+  note(key: string, list: readonly Page[]): string {
     const sent = this.entries.get(key) ?? [];
     this.entries.delete(key);
     this.entries.set(key, sent);
-    if (!sent.some((s) => s.cursor === cursor)) {
+    let cursor = sent.find((s) => s.list === list)?.cursor;
+    if (!cursor) {
+      cursor = randomBytes(16).toString("base64url");
       sent.push({ cursor, list });
       this.held += list.length;
       if (sent.length > PER_PERSON) this.held -= sent.shift()!.list.length;
@@ -34,6 +36,7 @@ export class SentPageLists {
       this.entries.delete(oldest);
       for (const s of lists) this.held -= s.list.length;
     }
+    return cursor;
   }
   find(key: string, cursor: string) {
     return this.entries.get(key)?.find((s) => s.cursor === cursor)?.list;
