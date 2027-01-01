@@ -277,10 +277,13 @@ export function FocusSession({
     // The scratchpad (#812): open until closed, blank with every card.
     [scratch, setScratch] = useState(false),
     [undoTurn, setUndoTurn] = useState(0);
-  const busy = useRef<false | "save" | "undo" | "close">(false),
-    // Undo asked for while a rating or an action is still being saved: done
-    // as soon as it is (`undoTurn`), not dropped.
+  const busy = useRef<false | "save" | "flag" | "undo" | "close">(false),
+    // Undo asked for while a rating, an action or another undo is still being
+    // saved: done as soon as it is (`undoTurn`), not dropped.
     undoSoon = useRef(false),
+    // So is a rating while the card's flag is being saved, which waits for
+    // the ratings before it: the card stays, and may be rated at once.
+    rateSoon = useRef<{ reviewId: string; rating: StudyRating } | null>(null),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
     backRef = useRef<HTMLDivElement>(null),
@@ -514,7 +517,11 @@ export function FocusSession({
   const rate = useCallback(
     async (rating: StudyRating) => {
       // A second press in the same moment is no answer to the next card.
-      if (!shown?.revealed || busy.current || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      if (!shown?.revealed || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      if (busy.current) {
+        if (busy.current === "flag") rateSoon.current = { reviewId: shown.reviewId, rating };
+        return;
+      }
       setNote("");
       const { card, reviewId } = shown;
       const state = timer.current;
@@ -598,7 +605,7 @@ export function FocusSession({
         setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
         return;
       }
-      busy.current = "save";
+      busy.current = request.op === "flag" ? "flag" : "save";
       try {
         await ratings.settled();
         const answer = await actions.run(shown.card, request);
@@ -627,17 +634,23 @@ export function FocusSession({
         if (LEAVES.has(request.op)) await patiently(() => forward(said[request.op]));
       } catch (e) {
         undoSoon.current = false;
+        rateSoon.current = null;
         setError((e as Error).message);
       } finally {
         busy.current = false;
-        if (undoSoon.current) setUndoTurn((n) => n + 1);
+        if (undoSoon.current || rateSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, forward, patiently, adopt, putHistory, ratings, t],
   );
   const undo = useCallback(async () => {
+    // A rating that still waits was last: it is not given.
+    if (rateSoon.current) {
+      rateSoon.current = null;
+      return;
+    }
     if (busy.current) {
-      if (busy.current === "save") undoSoon.current = true;
+      if (busy.current !== "close") undoSoon.current = true;
       return;
     }
     undoSoon.current = false;
@@ -648,10 +661,11 @@ export function FocusSession({
     // As it is now: kept on the device meanwhile, or refused – then its card
     // is back already.
     const last = historyNow.current.find((done) => done.reviewId === wanted.reviewId);
-    if (!last) {
+    const ended = () => {
       busy.current = false;
-      return;
-    }
+      if (undoSoon.current) setUndoTurn((n) => n + 1);
+    };
+    if (!last) return ended();
     // The card again; the one shown waits behind it (unless it is that card
     // itself, back in the session – #814).
     const back = (card: StudyCard, said: string) => {
@@ -671,9 +685,10 @@ export function FocusSession({
           setAnnounce(undone);
         } else back(last.card, undone);
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
-        busy.current = false;
+        ended();
       }
       return;
     }
@@ -686,14 +701,21 @@ export function FocusSession({
       // Unrated.
       back(answer.card ?? last.card, t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
+      undoSoon.current = false;
       setError((e as Error).message);
     } finally {
-      busy.current = false;
+      ended();
     }
   }, [phase, show, adopt, putHistory, ratings, t]);
   useEffect(() => {
     if (undoSoon.current && !busy.current) void undo();
   }, [undoTurn, undo]);
+  useEffect(() => {
+    const soon = rateSoon.current;
+    if (!soon || busy.current) return;
+    rateSoon.current = null;
+    if (soon.reviewId === shown?.reviewId) void rate(soon.rating);
+  }, [undoTurn, rate, shown?.reviewId]);
   // Keys win over the app's shortcuts while the session is open. Renewed with
   // the card shown, not a moment later: a quick Z takes back what is seen.
   const actions = backend.actions;

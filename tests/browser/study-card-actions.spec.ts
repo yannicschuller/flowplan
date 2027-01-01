@@ -192,6 +192,56 @@ test("Z right after a rating takes it back, also while the rating is still being
   await expect(focus.locator(".study-focus-count.new b")).toHaveText("3");
 });
 
+test("a rating right after a flag counts, and Z twice takes back two, while the first is still being saved", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { pageId } = await deck(page, `Schnell hintereinander ${Date.now()}`);
+  await page.goto(`/#page=${pageId}`);
+  await page.getByRole("button", { name: "Lernen starten" }).click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  const front = focus.locator(".study-front");
+  await expect(front).toContainText("hola");
+  // Holds the next command of this kind until `go`.
+  const hold = async (kind: string) => {
+    let asked = () => {},
+      go = () => {};
+    const sent = new Promise<void>((resolve) => (asked = resolve)),
+      released = new Promise<void>((resolve) => (go = resolve));
+    let held = false;
+    await page.route("**/api/command", async (route) => {
+      if (!held && route.request().postDataJSON()?.action === kind) {
+        held = true;
+        asked();
+        await released;
+      }
+      await route.fallback();
+    });
+    return { sent, go };
+  };
+  await page.keyboard.press("Space");
+  await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
+  const flag = await hold("study.card");
+  await page.keyboard.press("Control+3");
+  await flag.sent;
+  await page.keyboard.press("4");
+  await expect(front).toContainText("hola");
+  flag.go();
+  await expect(front).toContainText("perro");
+  await page.keyboard.press("Space");
+  await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
+  await page.keyboard.press("4");
+  await expect(front).toContainText("gato");
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("1");
+  const undo = await hold("study.undo");
+  await page.keyboard.press("z");
+  await undo.sent;
+  await page.keyboard.press("z");
+  undo.go();
+  await expect(front).toContainText("hola");
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("3");
+  // The flag, given before the rating, is still there.
+  await expect(focus.locator(".study-card-flag.flag-3")).toBeVisible();
+});
+
 test("the card list: filter, a row action, a bulk action and undo; deck options", async ({ page }, info) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
