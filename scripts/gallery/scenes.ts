@@ -12123,6 +12123,23 @@ const presentScenes: Scene[] = [
       await (await onDisplay(page, ctx)).remove().catch(() => {});
     },
   },
+  // One of one's own runs already on another display: asked first (#2099).
+  {
+    id: "present-own-running",
+    group: "Dialogs",
+    title: "Show on a display: the question before one's own running presentation ends",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-dialog.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.route("**/api/displays/present", (route) =>
+        route.fulfill({ status: 409, json: { error: "You are already presenting on “Foyer”.", code: "own_running", running: { id: "00000000-0000-4000-8000-0000000000e2", display: "Foyer" } } }),
+      );
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.getByRole("alertdialog").getByText("You are already presenting").waitFor();
+      await display.remove().catch(() => {});
+    },
+  },
   {
     id: "present-remote",
     group: "Pages",

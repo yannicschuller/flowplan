@@ -6,7 +6,8 @@
 //   GET    /api/displays                          the displays this person paired
 //   POST   /api/displays                          pair, name, content, message, remove …
 //   GET    /api/displays/present?page=            the displays offered for a page
-//   POST   /api/displays/present                  start (409 `busy`: somebody presents there)
+//   POST   /api/displays/present                  start (409 `busy`: somebody presents there,
+//                                                 `own_running`: this person presents already)
 //   GET    /api/displays/present/{id}             what runs, for the remote
 //   GET    /api/displays/present/{id}/slides/{n}  a slide with its speaker notes
 //   GET    /api/displays/present/{id}/media/{m}   a picture of a slide
@@ -28,7 +29,7 @@ import { readTextLimited } from "@/lib/request-body";
 import { noteRequestCaller, serverError } from "@/lib/request-context";
 import { openDisplayStream } from "@/lib/displays/events";
 import { memberDisplayAction, memberDisplays } from "@/lib/displays/member";
-import { PresentBusy, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
+import { PresentBusy, PresentOwn, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
 import { sendCall, sendTargets, takeBack } from "@/lib/displays/send";
 import { remoteChannel } from "@/lib/displays/present-store";
 import { MEDIA_WIDTHS } from "@/lib/displays/render";
@@ -50,6 +51,8 @@ function failure(e: unknown) {
       ...(e instanceof DisplayError ? { code: e.code } : {}),
       // Whom the question before taking over names.
       ...(e instanceof PresentBusy ? { running: { id: e.presentation, by: e.by } } : {}),
+      // Which display the question before ending one's own names.
+      ...(e instanceof PresentOwn ? { running: { id: e.presentation, display: e.display } } : {}),
     },
     { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
   );
