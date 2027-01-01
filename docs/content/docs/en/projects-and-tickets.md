@@ -64,12 +64,12 @@ The rules apply everywhere: table and board, bulk edits, guests and the Git conn
 
 **Rules → Automations** takes care of recurring steps in the form *When … only if … then …*:
 
-- **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an [SLA](#sla) deadline is at risk or missed, or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
+- **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a [button is pressed](/workflows#button-property-in-databases) {since=0.18.0}, a date has passed, an [SLA](#sla) deadline is at risk or missed, or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
 - **Only if** (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before [Today](/databases#filter-sort-group)”. {since=0.17.1}
 - **Then**: set properties, notify, **apply a template** or **create a task** (see [Creating tasks](#creating-tasks)).
   - Values for properties can be fixed, or *today*, *now*, *the person who triggered it* or *the creator*.
   - You can notify the person in a person property, the creator, the person who triggered it or a specific member.
-  - **Apply template** puts a [record template](/templates#record-templates) on the triggering record – with its [placeholders](/templates#placeholders) filled in. Either **only if the content is empty** (existing text then stays untouched) or **append below**. Empty properties get the template's values. Each rule applies a template to a record only once – even if the status later goes back and forth.
+  - **Apply template** puts a [record template](/templates#record-templates) on the triggering record – with its [placeholders](/templates#placeholders) filled in. Either **only if the content is empty** or **append below**. Empty properties get the template's values. Each rule applies a template to a record only once, whatever the status does.
 
 Suggestions add the usual rules in one click:
 - “When Status → Done, set a date”,

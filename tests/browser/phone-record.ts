@@ -39,4 +39,6 @@ export async function recordMenuItem(page: Page, record: Locator, name: string |
   await (sheet ? sheet.getByRole("button", { name: "Mehr …", exact: true }) : page.getByRole("menuitem", { name: "Mehr", exact: true })).waitFor();
   if (!(await entry.count())) await recordMore(page);
   await entry.click();
+  // A switch leaves the menu open (#2101).
+  if (!sheet && name === "Volle Breite") await page.keyboard.press("Escape");
 }

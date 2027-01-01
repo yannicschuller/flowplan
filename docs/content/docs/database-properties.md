@@ -21,23 +21,24 @@ Die Eigenschaftstypen einer Datenbank im Überblick, Farben für Auswahl-Optione
 | Dateien | Anhänge und Bilder direkt am Eintrag |
 | Relation, Rollup | Verknüpfung mit Einträgen einer anderen Datenbank und Berechnungen darüber |
 | Formel | Berechneter Wert aus anderen Eigenschaften |
+| Knopf {since=0.18.0} | [Startet Automationen](/workflows#knopf-eigenschaft-in-datenbanken) |
 | Erstellt am/von, Bearbeitet am/von | Werden automatisch gepflegt |
 
 Relationen, Rollups und Formeln sind unter [Eigenschaften, Formeln und Rollups](/properties-and-formulas) beschrieben.
 
 ### Mehrere Personen {since=0.11.6}
 
-Schalte in den Einstellungen einer Personen-Eigenschaft **Mehrere Personen** ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste.
+Schalte in den Einstellungen einer Personen-Eigenschaft **Mehrere Personen** ein, wenn ein Eintrag mehr als eine Person haben soll. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste.
 
 ### Eigenschaften im Eintrag {since=0.11.6}
 
-Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden wie gewohnt gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort **Kalender**, **Datum entfernen** und **+ Uhrzeit**. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.
+Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort **Kalender**, **Datum entfernen** und **+ Uhrzeit**. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.
 
 **Wiederholung** steht unter dem ersten Datum, **Wiederkehrende Aufgabe** nur in Datenbanken mit Erledigt-Status oder -Häkchen. Ohne Regel zählen beide als leere Eigenschaften und verschwinden mit **Leere Eigenschaften ausblenden**, bis du die leeren Eigenschaften einblendest. {since=0.11.6} Ohne Regel bekommen sie keine eigene Zeile: Tippe auf das erste Datum des Eintrags und wähle im Menü **+ Wiederholung** oder **+ Wiederkehrende Aufgabe**. Haben mehrere Datumsfelder eine Erinnerung, nennt jede ihr Datum, z. B. „Erinnerung (Fällig)“.
 
 ### Eigenschaften im Eintrag einklappen
 
-Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben – gerade auf dem Telefon.
+Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben.
 
 - Die Wahl gilt für **alle Einträge der Datenbank** und wird in deinem Konto gespeichert, **getrennt für Telefon und Computer**: Wer auf dem Telefon einklappt, sieht am Computer weiter alles.
 - Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt.

@@ -182,6 +182,23 @@ test("database view: state without a new version, a schema save keeps it, not in
   assert.deepEqual(forced.tasks, { database: db, view: "flow", properties: { title: "a" } });
 });
 
+test("in a record (#2092): that record alone, whatever the view filters; never one the reader cannot see", async () => {
+  const bound = JSON.parse(surfaces.viewBindings(JSON.stringify({ tasks: binding() }), "tasks", db));
+  assert.equal(bound.tasks.view, undefined);
+  const ask = async (who: Identity, recordId: string, more: Record<string, unknown> = {}) =>
+    ((await flowlets.flowletRecords(who, { pluginId, pageId: db, source: "tasks", binding: bound.tasks, op: "query", recordId, query: {}, ...more } as never)) as { records: { id: string }[] }).records.map((r) => r.id);
+  const everyone = (await act({ action: "row.create", pageId: db, cells: { title: "Seen by all" } })) as { id: string };
+  const hidden = (await act({ action: "row.create", pageId: db, cells: { title: "Only mine" } })) as { id: string };
+  await act({ action: "row.access", pageId: db, rowId: hidden.id, access: "private", grants: [] });
+  assert.deepEqual(await ask(owner, everyone.id), [everyone.id]);
+  assert.deepEqual(await ask(viewer, everyone.id), [everyone.id]);
+  assert.deepEqual(await ask(owner, hidden.id), [hidden.id]);
+  assert.deepEqual(await ask(viewer, hidden.id), []);
+  // Bound to the view: its search does not hide the record either.
+  assert.deepEqual(await ask(owner, everyone.id, { view: { search: "nothing like it" } }), [everyone.id]);
+  for (const created of [everyone, hidden]) await act({ action: "row.delete", pageId: db, rowId: created.id });
+});
+
 test("switched off: Flowlets cannot be saved, what is stored stays", async () => {
   await saveInstanceSettings({ modulesOff: ["marketplace"] });
   try {

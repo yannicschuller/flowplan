@@ -5,6 +5,7 @@
 // records (access.ts). Records are read whole only as far as they
 // are shown: what groups, sorts or adds up all of them reads just those
 // cells.
+import { withoutButtons } from "../../record-button";
 import { one, sql } from "../../db";
 import { translate, localeTag } from "../../i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "../../database-query";
@@ -78,7 +79,7 @@ export async function openDatabase(reader: Reader, page: Page, view?: View | str
   // A property only some may read is never on a display: who looks at the
   // wall is not known, and whoever edits a page chooses what it embeds.
   const hidden = await restrictedFieldIds(reader.user, all);
-  const fields = (await visibleFields(reader.user, page, all)).filter((f) => !hidden.has(f.id));
+  const fields = withoutButtons(await visibleFields(reader.user, page, all)).filter((f) => !hidden.has(f.id));
   const settings = settingsSchema.safeParse(parse(raw.settings, {}));
   const { lang, zone, hour12 } = reader.ctx;
   const source: Source = {

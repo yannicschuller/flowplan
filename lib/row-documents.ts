@@ -305,6 +305,7 @@ export async function saveRowTemplate(
         "sla",
         "last_contact",
         "next_step",
+        "button",
       ].includes(f.type)
     )
       delete cells[f.id];

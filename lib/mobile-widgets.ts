@@ -12,6 +12,7 @@
 // not entered ("locked") and only a status for end-to-end encrypted spaces,
 // whose content the server cannot read anyway. Titles follow the language
 // of the profile, else the app's (`lang`, Accept-Language).
+import { withoutButtons } from "./record-button";
 import { recordTitle } from "./record-title";
 import { serverError } from "./request-context";
 import { toPlain } from "./inline-markdown";
@@ -841,7 +842,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   if (access.locked || access.encrypted) return { title: heading, ...status(access), url: url(access.page.id), items: [] };
   if (access.page.kind === "database") {
     const loaded = await loadView(user, access.page, config.viewId, { limit: config.max });
-    const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f !== loaded.fields[0]);
+    const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f.type !== "button" && f !== loaded.fields[0]);
     const where = { zone: ctx.zone, hour12: (await userClockHours(user.id, contentLocale())) === 12, sprints: (loaded.settings as DatabaseSettings | undefined)?.sprints, fields: loaded.fields, schemas: await rollupSchemas(user, access.page, loaded.fields, props) };
     return {
       title: heading,
@@ -1441,7 +1442,8 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
       kind: "database",
       name: clip(access.page.title || untitled()),
       views: parse<View[]>(raw?.views, []).filter((v) => v.type !== "form").map((v) => ({ id: v.id, name: clip(v.name, 40), type: v.type })),
-      properties: fields.map((f) => ({
+      // A button is pressed in Flowplan only (#2087).
+      properties: withoutButtons(fields).map((f) => ({
         id: f.id,
         name: clip(f.name, 40),
         type: f.type,

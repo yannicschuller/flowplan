@@ -221,6 +221,7 @@ test("full width for a folder and its subfolders, also a new one (#1899)", async
   await expect(below).not.toBeChecked();
   await below.click();
   await expect(content).toHaveClass(/full-width/);
+  await expect(below).toBeChecked();
 
   const later = await folder(`Neu ${tag}`, sub);
   await page.goto("about:blank");

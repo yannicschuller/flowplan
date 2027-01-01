@@ -7,6 +7,7 @@ import { currencies } from "@/lib/currencies";
 import { browserZone, isTimed, localValue, validDateValue } from "@/lib/date-values";
 import { fieldUnit } from "@/lib/field-format";
 import { frozenFirst, frozenIds } from "@/lib/frozen-columns";
+import { withoutButtons } from "@/lib/record-button";
 import type { Field, View } from "@/lib/types";
 import { viewHiddenFields } from "@/lib/view-toolbar";
 import { dateFormat } from "./actions";
@@ -22,7 +23,8 @@ export function columnsOf(view: View, fields: Field[]): Field[] {
   const order = view.fieldOrder ?? [],
     place = (f: Field) => (order.includes(f.id) ? order.indexOf(f.id) : 999),
     hidden = viewHiddenFields(view, fields);
-  const shown = [...fields].sort((a, b) => place(a) - place(b)).filter((f) => !hidden.includes(f.id));
+  // A button has no column in the database's CSV either (#2087).
+  const shown = withoutButtons(fields).sort((a, b) => place(a) - place(b)).filter((f) => !hidden.includes(f.id));
   const list = view.type === "table" ? frozenFirst(shown, frozenIds(view, shown.map((f) => f.id))) : shown;
   return !fields[0] || list.includes(fields[0]) ? list : [fields[0], ...list];
 }
