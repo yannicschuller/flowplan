@@ -47,6 +47,10 @@ export const usable = (el: HTMLElement) => el.isConnected && el.getClientRects()
 export const opensKeyboard = (el: HTMLElement) =>
   !usingKeyboard() && matchMedia("(pointer: coarse)").matches && (el.isContentEditable || el.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"], [type="color"], [type="file"])'));
 
+// What is closing while it gives the focus back: a dialog in it no longer
+// keeps the focus inside (useKeepFocus, whose listeners go a moment later).
+let leaving: Element | null = null;
+
 // To what opened the dialog – or, when that is gone (the row was deleted),
 // to what had the focus before it in the same part of the page, and when that
 // part is gone too (a dialog that led to this one), to what opened that. Never
@@ -64,8 +68,13 @@ export function returnFocus(mark: FocusMark, closing?: Element | null) {
     // A document through its editor: focused directly, the browser puts the
     // caret at the start of the text, and the editor takes that over.
     const { editor } = el as HTMLElement & { editor?: Editor };
-    if (editor && !editor.isDestroyed) editor.view.focus();
-    else el.focus({ preventScroll: true });
+    leaving = closing ?? null;
+    try {
+      if (editor && !editor.isDestroyed) editor.view.focus();
+      else el.focus({ preventScroll: true });
+    } finally {
+      leaving = null;
+    }
     return;
   }
 }
@@ -112,7 +121,7 @@ export function useKeepFocus(dialog: RefObject<HTMLElement | null>, on = true) {
     const out = (event: FocusEvent) => {
       const root = dialog.current;
       const to = event.target;
-      if (!root || !(to instanceof HTMLElement) || root.contains(to) || to.contains(root)) return;
+      if (!root || !(to instanceof HTMLElement) || root.contains(to) || to.contains(root) || leaving?.contains(root)) return;
       const above = to.closest(ABOVE);
       if (above && !above.contains(root)) return;
       const list = stops(root);
