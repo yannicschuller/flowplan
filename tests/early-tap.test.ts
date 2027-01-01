@@ -13,6 +13,9 @@ class Button {
   clicks = 0;
   isConnected = true;
   inert = false;
+  hidden = false;
+  // `inShell`: one of the sidebar, the tab bar or the start page; else
+  // another control (a link, a field).
   constructor(private inShell = true) {}
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
@@ -22,7 +25,8 @@ class Button {
   }
   closest(selector: string) {
     if (selector === EARLY_TAP_BUTTONS) return this.inShell ? this : null;
-    return selector === "[inert]" && this.inert ? this : null;
+    if (selector.startsWith("a,button,")) return this;
+    return (this.inert && selector.includes("[inert]")) || (this.hidden && selector.includes('[aria-hidden="true"]')) ? this : null;
   }
   click() {
     this.clicks++;
@@ -81,6 +85,47 @@ test("a tap the workspace answers itself, taking over in the middle of it, is no
   assert.equal(button.attributes.size, 0);
 });
 
+test("what is tapped after it counts, whoever answers it", async () => {
+  // Another control: a link the browser follows itself, a field to write in.
+  for (const [target, more] of [[new Button(false), {}], [new Button(), { ctrlKey: true }]] as const) {
+    const page = drawn();
+    const button = new Button();
+    page.tap(button);
+    await wait();
+    page.tap(target, more);
+    assert.equal(button.attributes.size, 0);
+    replayEarlyTap();
+    await wait();
+    assert.deepEqual([button.clicks, target.clicks], [0, 0]);
+  }
+  // The workspace takes over in the middle of the later tap and answers it.
+  const page = drawn();
+  const [first, last] = [new Button(), new Button()];
+  page.tap(first);
+  await wait();
+  page.tap(last);
+  replayEarlyTap();
+  await wait();
+  assert.deepEqual([first.clicks, last.clicks, first.attributes.size, last.attributes.size], [0, 0, 0, 0]);
+  // Two taps before the first one is kept.
+  const quick = drawn();
+  const button = new Button();
+  quick.tap(button);
+  quick.tap(new Button(false));
+  await wait();
+  replayEarlyTap();
+  await wait();
+  assert.equal(button.clicks, 0);
+  // A tap beside the controls says nothing.
+  const beside = drawn();
+  beside.tap(button);
+  await wait();
+  beside.tap({ closest: () => null });
+  replayEarlyTap();
+  await wait();
+  assert.equal(button.clicks, 1);
+});
+
 test("only a plain tap on a button of the shell is kept", async () => {
   const page = drawn();
   const button = new Button();
@@ -99,6 +144,8 @@ test("not carried out when the button is gone or something lies over it", async 
   for (const [dialog, change] of [
     [false, { isConnected: false }],
     [false, { inert: true }],
+    // A dialog hides what lies under it from screen readers.
+    [false, { hidden: true }],
     [true, {}],
   ] as const) {
     const page = drawn({ dialog });
