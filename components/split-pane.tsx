@@ -28,6 +28,7 @@ import type { DatabaseData } from "./database-view";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { PageBodyLoading, PageLoadingContent, pageLoadingLayoutClass } from "./page-skeleton";
+import { ListSkeleton } from "./skeleton";
 import { pageSkeletonVariant } from "@/lib/page-skeleton";
 import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
@@ -52,8 +53,8 @@ import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirectio
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
-const FolderView = dynamic(() => loadView(() => import("./folder-view")), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
+const FolderView = dynamic(() => loadView(() => import("./folder-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });

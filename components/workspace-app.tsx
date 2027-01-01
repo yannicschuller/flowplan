@@ -173,6 +173,7 @@ import { startTransition, useState, useEffect, useCallback, useDeferredValue, us
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
 import { leftOverMessage } from "@/lib/transfer-left-over";
+import { ProgressLine } from "./progress-line";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -572,7 +573,7 @@ const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder"
 const loadFolderView = () => import("./folder-view");
 const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const FolderDrop = dynamic(() => loadView(() => import("./folder-target-dialog").then((m) => m.FolderDrop)), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
+const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).
 const MediaLibrary = dynamic(() => loadView(() => import("./media-library").then((m) => ({ default: m.MediaLibrary }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
@@ -11762,6 +11763,7 @@ export default function WorkspaceApp({
         onMenu={() => setNav((open) => !open)}
       />
       <Toaster />
+      <ProgressLine />
       <div className="upload-panels">
         {folderTrees.panel}
         <EncryptedTransfersHost />
