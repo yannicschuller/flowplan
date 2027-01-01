@@ -6,8 +6,7 @@ import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { requireAdmin } from "@/lib/permissions";
 import { createScimToken, revokeScimToken, scimOverview, ScimError } from "@/lib/scim";
 import { ldapStatus, syncLdapAccounts, testLdapConnection } from "@/lib/ldap-auth";
-import { contactsLdapConfig, contactsLdapStatus, saveContactsLdapSettings } from "@/lib/contacts-ldap";
-import { ldapTest } from "@/lib/ldap";
+import { contactsLdapStatus, saveContactsLdapSettings, testContactsLdap } from "@/lib/contacts-ldap";
 import { proxyAuthStatus } from "@/lib/proxy-auth";
 import { withRequestLocale } from "@/lib/content-locale";
 export const runtime = "nodejs";
@@ -52,14 +51,12 @@ export const POST = withRequestLocale(async (req: Request) => {
       case "ldap.sync":
         return Response.json({ sync: await syncLdapAccounts(), ...(await overview()) });
       // Contacts from the directory (lib/contacts-ldap.ts): base DN, filter,
-      // interval and on/off; the connection test uses that base.
+      // interval and on/off; the connection test uses what the form holds.
       case "contacts.ldap.save":
         await saveContactsLdapSettings(user, body.settings);
         return Response.json(await overview());
-      case "contacts.ldap.test": {
-        const config = await contactsLdapConfig();
-        return Response.json({ test: config ? { ...(await ldapTest(config, { userFilter: false })), at: Date.now() } : { ok: false, ms: 0, error: "LDAP is not configured", at: Date.now() }, ...(await overview()) });
-      }
+      case "contacts.ldap.test":
+        return Response.json({ test: await testContactsLdap(body.settings), ...(await overview()) });
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }

@@ -65,7 +65,17 @@ test("offline use is opt-in per device and its copies are removable", async ({
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#settings/devices");
   await page.reload();
+  // A chat message typed here and not sent goes with them: asked.
+  const draft = "flowplan-chat-draft:jemand:unterhaltung";
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ at: Date.now(), text: "Noch nicht gesendet", refs: [] })), draft);
   await page.getByRole("button", { name: "Offline-Kopien entfernen" }).click();
+  const ask = page.getByRole("alertdialog", { name: /noch nicht gesendet/ });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  expect((await cached()).length).toBeGreaterThan(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), draft)).not.toBeNull();
+  await page.getByRole("button", { name: "Offline-Kopien entfernen" }).click();
+  await ask.getByRole("button", { name: "Entfernen" }).click();
   await expect(
     page.getByText("Offline-Kopien auf diesem Gerät wurden entfernt."),
   ).toBeVisible();

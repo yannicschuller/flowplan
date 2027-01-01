@@ -4150,10 +4150,11 @@ CommandChatPinResult = TypedDict("CommandChatPinResult", {
     "pinned": Required[list[str]],
 }, total=False)
 
-# Send a chat message later. The content as `chat.send` takes it, sent at `sendAt` (epoch milliseconds, one minute to a year ahead) as you – if you may still post there then, else it lapses. At most 100 waiting; GET /api/chat/scheduled?channel= lists yours, `chat.schedule.cancel` takes one back.
+# Send a chat message later. The content as `chat.send` takes it, sent at `sendAt` (epoch milliseconds, one minute to a year ahead) as you – if you may still post there then, else it lapses. `messageId` is the ID it is sent under; in encrypted spaces it is required, because the text is encrypted for this ID. At most 100 waiting; GET /api/chat/scheduled?channel= lists yours, `chat.schedule.cancel` takes one back.
 CommandChatSchedule = TypedDict("CommandChatSchedule", {
     "action": Required[Literal["chat.schedule"]],
     "channelId": Required[str],
+    "messageId": str,
     "sendAt": Required[int],
     "text": str,
     "cipher": str,

@@ -228,11 +228,14 @@ function MathPopover({
 }
 
 // Mounted per opening: a remote update never replaces the user's local draft.
+// Kept open by a conflict, it stays with its formula: a click on that one
+// again takes its current state as the base, a click on another formula
+// changes nothing – the draft must never end up there.
 // An existing formula opens in a popover at it (#541; the dialog on
 // phones), a new one in the dialog.
 export function MathEditorDialog({
   editor,
-  target,
+  target: wanted,
   onClose,
 }: {
   editor: Editor | null;
@@ -242,6 +245,7 @@ export function MathEditorDialog({
   const t = useT();
   const locale = useLocale();
   const hints = useKeyboardHints();
+  const [target, setTarget] = useState(wanted);
   const [expression, setExpression] = useState(target.expression);
   // KaTeX for the check and the preview (lib/math-render-lazy.ts).
   const [math, setMath] = useState(mathLoaded);
@@ -300,6 +304,14 @@ export function MathEditorDialog({
     });
   }
   const [conflict, setConflict] = useState("");
+  useEffect(() => {
+    if (wanted === target || !editor) return;
+    const clicked = openedNode(editor.state, wanted);
+    // Told by its Yjs element: another formula may stand at its old place by now.
+    if (!clicked || (opened?.element ? clicked.element !== opened.element : nodeTargetPosition(editor.state, target, opened) !== wanted.getPos?.())) return;
+    setTarget(wanted);
+    setConflict("");
+  }, [wanted, target, editor, opened]);
   const inline = target.type === "mathInline";
   // The shortcut shown on the primary button.
   const submitKeys = inline ? "Enter" : "Mod+Enter";

@@ -111,11 +111,66 @@ test("incidents: search, filters, pages of 20 and a deep link past the first pag
   await page.getByRole("link", { name: "Alle Vorfälle" }).click();
   await expect(search).toBeVisible();
 
+  // "Alle erledigt" asks in the app's own dialog, not in the browser's.
+  const native: string[] = [];
+  page.on("dialog", (dialog) => {
+    native.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await section.getByRole("button", { name: "Alle erledigt" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Alle offenen Vorfälle als erledigt markieren?" });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(native).toEqual([]);
+
   // Dark.
   await page.emulateMedia({ colorScheme: "dark" });
   await search.fill(marker);
   await expect(count).toHaveText("20 von 47");
   await page.screenshot({ path: join(shots, `${testInfo.project.name}-dark.png`) });
+});
+
+// What the list keeps while one filters: a filter chosen right after typing
+// is not undone by the search that still waited, and a list without a hit
+// follows the refresh of the page as one with hits does.
+test("incidents: a filter right after typing stays, and an empty list fills by itself", async ({ page }, testInfo) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(testInfo.project.name !== "desktop", "Once is enough.");
+  const { token, marker } = seed();
+  await signIn(page, token);
+  await page.goto(`${origin}/#settings/instance/threats/incidents`);
+  const section = page.locator("#incidents");
+  const search = section.getByRole("searchbox", { name: "Vorfälle durchsuchen" });
+  await expect(search).toBeVisible({ timeout: 20_000 });
+  const count = section.getByRole("status").filter({ hasText: / von / });
+  const openOnly = section.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Offen/ });
+
+  // Both in one go: the search waits 250 ms, the click comes before that.
+  await search.evaluate(async (input, value) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 50));
+    [...document.querySelectorAll<HTMLButtonElement>("#incidents .segmented button")].find((b) => b.textContent!.startsWith("Offen"))!.click();
+  }, marker);
+  await expect(openOnly).toHaveAttribute("aria-pressed", "true");
+  await expect(count).toHaveText("2 von 2");
+  await page.waitForTimeout(600);
+  await expect(openOnly).toHaveAttribute("aria-pressed", "true");
+  await expect(count).toHaveText("2 von 2");
+
+  // Nothing yet for this search. Then an incident comes in; the page asks
+  // again (every 30 s, and when its tab is shown again).
+  await search.fill(`${marker}-later`);
+  await expect(section.getByText("Keine passenden Vorfälle")).toBeVisible();
+  const d = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  d.exec("PRAGMA busy_timeout=5000;");
+  d.prepare("INSERT INTO security_incidents(id,rule,key,severity,actor_id,network,address_key,detail,first_at,last_at,count,resolved_at,resolved_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").run(
+    randomUUID(), "brute_force_account", `${marker}:later`, "warn", null, "198.51.100.0/24", "", `${marker}-later ida@example.test: 12`, Date.now(), Date.now(), 1, null, null,
+  );
+  d.close();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(count).toHaveText("1 von 1", { timeout: 40_000 });
+  await expect(section.getByRole("list", { name: "Offene Vorfälle" }).locator(".security-incident-title")).toHaveText(["Passwort-Raten bei einem Konto"]);
 });
 
 test.use({ deviceScaleFactor: 2 });

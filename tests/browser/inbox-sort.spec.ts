@@ -121,6 +121,8 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     if (mobile) await dialog.getByRole("button", { name: "Überspringen" }).click();
     else await page.keyboard.press("ArrowRight");
     await expect(dialog.getByText("Durchgesehen. 1 übersprungen.")).toBeVisible();
+    // "Rückgängig" still says what it takes back, not "Übersprungen".
+    await expect(dialog.locator(".inbox-sort-undo")).toContainText(`„Idee Startseite“ nach „`);
     await dialog.getByRole("button", { name: "Übersprungene ansehen" }).click();
     await expect(dialog.getByRole("heading", { name: "Alter Zettel" })).toBeVisible();
 

@@ -15,6 +15,8 @@ import { spacePageModeOf, type SpacePageMode } from "@/lib/page-mode";
 import { ownLibrary } from "@/lib/workspace-navigation";
 import { counted } from "@/lib/counted";
 import { api } from "./ui";
+import { confirmDiscard } from "./confirm-dialog";
+import { useChanged } from "./use-changed";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
 const SpaceAccess = dynamic(() => loadView(() => import("./space-access")), { ssr: false });
 // The protection password of protected pages (#950): loaded with the dialog.
@@ -73,6 +75,8 @@ export function SpaceManager({
     [section, setSection] = useState<ManageSection>(protection ? "access" : "general");
   const formId = useId();
   const sub = !!space.parent_id;
+  // The copy's form starts with a name and an access of its own.
+  const changed = useChanged({ name, icon, color, visibility, library, pageMode, description, overview, overviewPage }, duplicating);
   // The choice of who sees the space: a sub-space's two cards, a space's select.
   const visibilityCards = (
     <ChoiceCards
@@ -186,6 +190,7 @@ export function SpaceManager({
       onClose={() => {
         if (!busy) onClose();
       }}
+      dirty={changed && !busy}
       className="space-manager"
       sections={managing ? sections : undefined}
       section={section}
@@ -323,7 +328,8 @@ export function SpaceManager({
                     type="button"
                     className="button"
                     disabled={busy}
-                    onClick={() => {
+                    onClick={async () => {
+                      if (changed && !(await confirmDiscard())) return;
                       onClose();
                       window.dispatchEvent(new CustomEvent("flowplan:content-manager", { detail: { spaceId: space.id } }));
                     }}

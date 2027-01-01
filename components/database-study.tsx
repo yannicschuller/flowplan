@@ -24,6 +24,8 @@ import { MenuContent } from "./menu-sheet";
 import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { confirmDiscard } from "./confirm-dialog";
+import { DraftConflict, useStoredDraft } from "./settings-draft";
 import { Modal, api, needsConnection } from "./ui";
 import { Select } from "./select";
 import { SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
@@ -463,19 +465,18 @@ export function StudySetup({ open, onClose, database, rows, onSave }: { open: bo
   // The cloze shortcut only where it can be pressed, written for this system.
   const keyHints = useKeyboardHints();
   const fields = database.fields.filter((f) => STUDY_FIELD_TYPES.has(f.type));
-  const initial = database.settings?.study || suggestStudySettings(database.fields);
-  const [draft, setDraft] = useState<StudySettings>(initial);
+  const { draft, setDraft, dirty, stale, reload } = useStoredDraft<StudySettings>(database.settings?.study || suggestStudySettings(database.fields));
   const [busy, setBusy] = useState(false);
   const [optionsValid, setOptionsValid] = useState(true);
   const [section, setSection] = useState<SetupSection>("fields");
   const formId = useId();
+  // Every opening starts with the fields, as they are saved.
   useEffect(() => {
-    if (open) setDraft(database.settings?.study || suggestStudySettings(database.fields));
-  }, [open, database.settings?.study, database.fields]);
-  // Every opening starts with the fields.
-  useEffect(() => {
-    if (open) setSection("fields");
-  }, [open]);
+    if (!open) return;
+    reload();
+    setOptionsValid(true);
+    setSection("fields");
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const same = sideValue(draft.front) === sideValue(draft.back);
   // The preview counts cards of properties; document sides are counted by
   // the server (the documents are not loaded here).
@@ -532,13 +533,14 @@ export function StudySetup({ open, onClose, database, rows, onSave }: { open: bo
     <SettingsDialog
       title={t("Karten einrichten", "Set up cards")}
       onClose={onClose}
+      dirty={(dirty || !optionsValid) && !busy}
       className="study-setup"
       sections={sections}
       section={section}
       onSection={setSection}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (same || !optionsValid) return;
+        if (same || !optionsValid || stale) return;
         setBusy(true);
         try {
           await onSave(studySettingsSchema.parse(draft));
@@ -561,12 +563,13 @@ export function StudySetup({ open, onClose, database, rows, onSave }: { open: bo
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || same || !fields.length || !optionsValid}>
+          <button className="button primary" disabled={busy || same || !fields.length || !optionsValid || stale}>
             {t("Speichern", "Save")}
           </button>
         </SettingsFooter>
       }
     >
+      {stale && !busy && <DraftConflict onReload={reload} />}
       {section === "fields" && (
         <SettingsSection
           title={t("Felder", "Fields")}
@@ -840,30 +843,28 @@ function StudyPrefs({
   const modelDate = model?.at ? new Date(model.at).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" }) : "";
   const own = overview.prefs,
     deck = overview.deckDefaults;
-  const [draft, setDraft] = useState({ newPerDay: "", reviewsPerDay: "", retention: "" });
-  // Own deck options (#811): a missing key keeps the deck's.
-  const [options, setOptions] = useState<Partial<DeckOptions>>({}),
-    [optionsValid, setOptionsValid] = useState(true);
-  const ownOptionsKey = JSON.stringify(own.options ?? {});
+  const { draft, setDraft, dirty, reload } = useStoredDraft({
+    newPerDay: own.newPerDay === null ? "" : String(own.newPerDay),
+    reviewsPerDay: own.reviewsPerDay === null ? "" : String(own.reviewsPerDay),
+    retention: own.retention === null ? "" : String(Math.round(own.retention * 100)),
+    // Own deck options (#811): a missing key keeps the deck's.
+    options: (own.options ?? {}) as Partial<DeckOptions>,
+  });
+  const options = draft.options;
+  const [optionsValid, setOptionsValid] = useState(true);
+  const unsaved = dirty || !optionsValid;
   useEffect(() => {
-    if (open)
-      setDraft({
-        newPerDay: own.newPerDay === null ? "" : String(own.newPerDay),
-        reviewsPerDay: own.reviewsPerDay === null ? "" : String(own.reviewsPerDay),
-        retention: own.retention === null ? "" : String(Math.round(own.retention * 100)),
-      });
-    if (open) {
-      setOptions(JSON.parse(ownOptionsKey));
-      setOptionsValid(true);
-    }
-  }, [open, own.newPerDay, own.reviewsPerDay, own.retention, ownOptionsKey]);
+    if (!open) return;
+    reload();
+    setOptionsValid(true);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = (value: string, min: number, max: number) => {
     if (!value.trim()) return null;
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Meine Einstellungen", "My settings")} sheet>
+    <Modal open={open} onClose={onClose} title={t("Meine Einstellungen", "My settings")} sheet dirty={unsaved}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -901,7 +902,7 @@ function StudyPrefs({
             value={options}
             defaults={deck.options}
             onChange={(value, valid) => {
-              setOptions(value);
+              setDraft((d) => ({ ...d, options: value }));
               setOptionsValid(valid);
             }}
           />
@@ -927,7 +928,7 @@ function StudyPrefs({
                 : t(`Seit dem letzten Optimieren sind ${formatNumber(note.since ?? 0)} Wertungen dazugekommen – optimieren lohnt sich wieder.`, `${formatNumber(note.since ?? 0)} ratings since you last optimised – worth optimising again.`)}
             </p>
           )}
-          <button type="button" className="button compact" onClick={onOptimize}>
+          <button type="button" className="button compact" onClick={async () => (!unsaved || (await confirmDiscard())) && onOptimize()}>
             <Brain aria-hidden /> {t("Parameter optimieren …", "Optimise parameters …")}
           </button>
         </section>
@@ -936,8 +937,7 @@ function StudyPrefs({
             type="button"
             className="button"
             onClick={() => {
-              setDraft({ newPerDay: "", reviewsPerDay: "", retention: "" });
-              setOptions({});
+              setDraft({ newPerDay: "", reviewsPerDay: "", retention: "", options: {} });
               setOptionsValid(true);
             }}
           >

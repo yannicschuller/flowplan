@@ -208,3 +208,67 @@ test("changes without an answer are known, also those waiting behind another, ea
   await open[1].done;
   assert.deepEqual(changes.unsent(), []);
 });
+
+// #1249: a record ticked off and "Alle wieder öffnen" pressed before the
+// reloaded page was there: the command carried the version from before the
+// tick and was refused as a conflict.
+test("a command on several records waits for their changes and carries the versions those led to", async () => {
+  const changes = createRowChanges();
+  const server = new Map([["a", 1], ["b", 1], ["c", 7]]);
+  const sent: Record<string, unknown>[] = [];
+  const send = async (body: Record<string, unknown>) => {
+    sent.push(body);
+    await new Promise((r) => setTimeout(r, 5));
+    if (body.action === "rows.bulk") {
+      const rows = body.rows as { id: string; version: number }[];
+      if (rows.some((r) => server.get(r.id) !== r.version)) throw new Error("Mindestens ein ausgewählter Eintrag wurde geändert.");
+      for (const r of rows) server.set(r.id, r.version + 1);
+      return { count: rows.length };
+    }
+    const id = body.rowId as string;
+    if (body.version !== server.get(id)) throw new Error("Datensatz wurde geändert.");
+    server.set(id, (body.version as number) + 1);
+    return { ok: true, rowVersion: server.get(id) };
+  };
+  const tick = (rowId: string, done: boolean) => changes.run({ action: "row.update", rowId, version: 1, cells: { done } }, () => 1, send);
+  const bulk = (rows: { id: string; version: number }[]) =>
+    changes.run({ action: "rows.bulk", operation: "update", rows, cells: { done: false } }, () => undefined, send);
+  const rows = [{ id: "a", version: 1 }, { id: "b", version: 1 }, { id: "c", version: 7 }];
+  // Both still on their way, then a change behind the command: all in order.
+  const all = await Promise.all([tick("a", true), tick("b", true), bulk(rows), tick("a", true)]);
+  assert.deepEqual(all[2], { count: 3 });
+  assert.deepEqual(sent[2].rows, [{ id: "a", version: 2 }, { id: "b", version: 2 }, { id: "c", version: 7 }]);
+  assert.deepEqual([...server], [["a", 4], ["b", 3], ["c", 8]]);
+  // Once more, with nothing waiting and the page still not reloaded.
+  assert.deepEqual(await bulk(rows), { count: 3 });
+});
+
+test("a record someone else changed still refuses a command on several records", async () => {
+  const changes = createRowChanges();
+  const sent: unknown[] = [];
+  const send = async (body: Record<string, unknown>) => {
+    sent.push(body.rows);
+    throw new Error("Mindestens ein ausgewählter Eintrag wurde geändert.");
+  };
+  // Shown meanwhile with version 5: the command keeps the one it was chosen with.
+  const rows = [{ id: "a", version: 1 }];
+  await assert.rejects(changes.run({ action: "rows.bulk", operation: "delete", rows }, () => 5, send), /geändert/);
+  assert.deepEqual(sent, [rows]);
+});
+
+test("records whose creation was refused are not part of a command on several", async () => {
+  const changes = createRowChanges();
+  const sent: unknown[] = [];
+  const send = async (body: Record<string, unknown>) => {
+    if (body.action === "row.create") throw new Error("Keine Berechtigung");
+    sent.push(body.rows);
+    return { count: 1 };
+  };
+  const created = changes.run({ action: "row.create", rowId: "n", cells: {} }, () => undefined, send);
+  const bulk = (rows: { id: string; version: number }[]) => changes.run({ action: "rows.bulk", operation: "delete", rows }, () => undefined, send);
+  const both = bulk([{ id: "n", version: 1 }, { id: "a", version: 3 }]);
+  await assert.rejects(created);
+  await both;
+  assert.equal(await bulk([{ id: "n", version: 1 }]), null);
+  assert.deepEqual(sent, [[{ id: "a", version: 3 }]]);
+});

@@ -48,6 +48,11 @@ test("sprint planning from the backlog to completion", async ({ page }, info) =>
     await expect(sprint.locator("li", { hasText: name })).toBeVisible();
   }
   await expect(sprint.getByText("1/2 Einträge erledigt")).toBeVisible();
+  // Deleting it would send both back: asked with their number.
+  await sprint.getByRole("button", { name: "Sprint 1 löschen" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Sprint „Sprint 1“ löschen? 2 Einträge gehen zurück ins Backlog." });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(sprint.locator("li", { hasText: "Login bauen" })).toBeVisible();
   await sprint.getByRole("button", { name: "Starten" }).click();
   await expect(sprint.getByText("läuft")).toBeVisible();
   await expect(sprint.getByRole("img", { name: /Burndown/ })).toBeVisible();

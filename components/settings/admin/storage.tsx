@@ -23,7 +23,7 @@ import { AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type Sta
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
-import { BackupCatalog } from "./backup-catalog";
+import { BackupCatalog, RestoreConfirm } from "./backup-catalog";
 import { backupNow } from "./backup-now";
 import { InstanceStorageChart } from "../previews";
 import { SECTION_TABS } from "@/lib/settings-tabs";
@@ -122,7 +122,7 @@ export default function StorageSection() {
           ) : tab === "move-restore" ? (
             <>
               <InstanceMove onChange={load} onError={onError} />
-              <Restore pending={data.restorePending} onChange={load} onError={onError} />
+              <Restore pending={data.restorePending} instanceName={data.settings.name || ""} onChange={load} onError={onError} />
             </>
           ) : (
             <>
@@ -292,9 +292,28 @@ function InstanceBackup() {
 }
 
 // Restoring replaces everything on the next restart: at the end, in red.
-function Restore({ pending, onChange, onError }: { pending: AdminData["restorePending"]; onChange: () => Promise<void>; onError: (message: string) => void }) {
+function Restore({ pending, instanceName, onChange, onError }: { pending: AdminData["restorePending"]; instanceName: string; onChange: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  // Asked before the upload: the server stages the file as soon as it is there.
+  const [file, setFile] = useState<File | null>(null);
+  const upload = async (chosen: File) => {
+    setFile(null);
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(chosen.name)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: chosen,
+      });
+      if (!r.ok) throw new Error(serverMessage((await r.json()).error));
+      await onChange();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <DangerZone
       id="restore"
@@ -365,29 +384,15 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
               hidden
               aria-label={t("Instanzsicherung hochladen", "Upload instance backup")}
               disabled={busy}
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
+              onChange={(e) => {
+                setFile(e.currentTarget.files?.[0] ?? null);
                 e.currentTarget.value = "";
-                if (!file) return;
-                setBusy(true);
-                try {
-                  const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(file.name)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/octet-stream" },
-                    body: file,
-                  });
-                  if (!r.ok) throw new Error(serverMessage((await r.json()).error));
-                  await onChange();
-                } catch (e) {
-                  onError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
               }}
             />
           </label>
         </SettingRow>
       )}
+      {file && <RestoreConfirm choice={{ name: file.name }} instanceName={instanceName} busy={busy} onClose={() => setFile(null)} onConfirm={() => upload(file)} />}
     </DangerZone>
   );
 }

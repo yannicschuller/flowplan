@@ -47,7 +47,8 @@ import { moduleLabels } from "@/lib/feature-block-texts";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
-import { Select } from "../../select";
+import { useChanged } from "../../use-changed";
+import { putBack, Select } from "../../select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, StatusBadge, confirmOf, useSaveButton, type Tone } from "../../settings-ui";
 import { AiUserSwitch } from "../../ai-settings";
@@ -62,6 +63,7 @@ import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
 import { activeSince, activityCounts, isLive, midnightIn } from "@/lib/user-activity-counts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { settingsHash } from "@/lib/settings-sections";
 import { explainStorage } from "@/lib/limit-explain";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { MAX_RECORDING_MINUTES } from "@/lib/transcription-quota-text";
@@ -114,18 +116,20 @@ const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
 // A notification's link to one account (lib/dormant-accounts.ts):
 // #settings/instance/users/user/<id>.
-const linkedUser = () => (typeof location === "undefined" ? null : (/\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null));
+const linkedUser = () => /\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
 
 export default function UsersSection() {
   const t = useT();
-  const { data, mutate, load, act, onError } = useAdminData("base", "people");
+  const { data, mutate, load, act, ensure, onError } = useAdminData("base", "people");
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
     [sort, setSort] = useState<Sort>({ key: "last", dir: "desc" }),
     [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(25),
     [selected, setSelected] = useState<Set<string>>(new Set()),
-    [open, setOpen] = useState<string | null>(linkedUser),
+    [open, setOpen] = useState<string | null>(null),
+    // The account a link led to, until the search has found it.
+    [linked, setLinked] = useState<string | null>(null),
     [bulk, setBulk] = useState(false),
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
@@ -133,13 +137,32 @@ export default function UsersSection() {
   const now = useMemo(() => Date.now(), [data]);
   const live = useLiveActivity();
   const scroll = useEdgeShadows();
-  // Opened from a notification's link to one account: the search finds it.
-  const loaded = !!data;
+  // A link followed while the section shows opens its account as well, with
+  // its state of now. The account leaves the address at once: the same link
+  // works again, and "back" does not open it a second time – with a
+  // hashchange, so that the tabs do not keep the old address as their step.
   useEffect(() => {
-    const u = loaded && open === linkedUser() ? data?.users.find((x) => x.id === open) : null;
-    if (u) setQuery(u.email || u.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+    const follow = () => {
+      const id = linkedUser();
+      if (!id) return;
+      setOpen(id);
+      setLinked(id);
+      ensure("base", "people");
+      location.replace(settingsHash({ area: "admin", section: "users" }));
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [ensure]);
+  // … and the search finds it.
+  const found = linked ? data?.users.find((u) => u.id === linked) : undefined;
+  useEffect(() => {
+    if (!found) return;
+    setLinked(null);
+    setQuery(found.email || found.name);
+    setFilter("all");
+    setPage(1);
+  }, [found]);
   if (!data) return <AdminLoading />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
@@ -224,7 +247,7 @@ export default function UsersSection() {
     }
   };
   const block = async (u: User) => {
-    if (await confirmDanger(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block||account")))
+    if (await confirmAsk(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block||account")))
       void act({ action: "admin.user", userId: u.id, disabled: true });
   };
   const signOut = async (u: User) => {
@@ -398,7 +421,11 @@ export default function UsersSection() {
         {chosen.length > 0 && (
           <div className="admin-bulk" role="region" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
             <strong>{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</strong>
-            <button type="button" className="button" disabled={bulk} onClick={() => void runBulk((u) => ({ action: "admin.revoke", userId: u.id }))}>
+            <button type="button" className="button" disabled={bulk} onClick={async () => {
+              const n = chosen.length;
+              if (n === 1 || (await confirmAsk(t(`Sitzungen von ${n} Personen beenden? Alle müssen sich neu anmelden.`, `End the sessions of ${n} people? They all have to sign in again.`), t("Sitzungen beenden", "End sessions"))))
+                void runBulk((u) => ({ action: "admin.revoke", userId: u.id }));
+            }}>
               {t("Sitzungen beenden", "End sessions")}
             </button>
             {chosen.some((u) => u.disabled) && (
@@ -409,11 +436,11 @@ export default function UsersSection() {
             {chosen.some((u) => !u.disabled) && (
               <button
                 type="button"
-                className="button danger"
+                className="button"
                 disabled={bulk}
                 onClick={async () => {
                   const n = chosen.filter((u) => !u.disabled).length;
-                  if (await confirmDanger(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block||account")))
+                  if (await confirmAsk(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block||account")))
                     void runBulk((u) =>
                       u.disabled
                         ? null
@@ -518,6 +545,8 @@ export default function UsersSection() {
           onClose={() => setOpen(null)}
           onMark={markable.has(person.id) ? () => setMarking([person]) : undefined}
           onCancelMark={() => void cancelMark(person)}
+          onBlock={() => void block(person)}
+          onConfirm={() => void confirmEmail(person)}
         />
       )}
       {marking && (
@@ -569,8 +598,9 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
     [created, setCreated] = useState<{ email: string; mailed: boolean; url?: string; confirmed: boolean } | null>(null);
   // Follows the name until it is edited.
   const workspaceName = workspace ?? workspaceNameFor(name, t);
+  const changed = useChanged([name, email, role, withWorkspace, workspace, confirmed]);
   return (
-    <Modal open sheet className="ws-sheet" title={t("Konto erstellen", "Create account")} onClose={() => !busy && onClose()}>
+    <Modal open dirty={changed && !created && !busy} sheet className="ws-sheet" title={t("Konto erstellen", "Create account")} onClose={() => !busy && onClose()}>
       {created ? (
         <div className="ws-form">
           {created.mailed ? (
@@ -1091,7 +1121,7 @@ function UserRow({
                   </Dropdown.Item>
                 )
               )}
-              <Dropdown.Item className={`dropdown-item${u.disabled ? "" : " danger"}`} onSelect={onBlock}>
+              <Dropdown.Item className="dropdown-item" onSelect={onBlock}>
                 {u.disabled ? <LockOpen size={16} aria-hidden /> : <Prohibit size={16} aria-hidden />} {u.disabled ? t("Entsperren", "Unblock") : t("Sperren …", "Block …")}
               </Dropdown.Item>
             </MenuContent>
@@ -1166,6 +1196,8 @@ function UserDrawer({
   onClose,
   onMark,
   onCancelMark,
+  onBlock,
+  onConfirm,
 }: {
   user: User;
   data: AdminData;
@@ -1175,6 +1207,8 @@ function UserDrawer({
   onClose: () => void;
   onMark?: () => void;
   onCancelMark: () => void;
+  onBlock: () => void;
+  onConfirm: () => void;
 }) {
   const t = useT();
   const { act, mutate, load } = useAdminData("base", "people");
@@ -1332,7 +1366,7 @@ function UserDrawer({
   const more = [t("Grenzen", "limits"), t("Neuigkeiten", "what’s new"), t("Einstellungsstufe", "settings level"), t("Funktionen", "features"), ai ? t("KI-Zugang", "AI access") : null, local?.totp ? "2FA" : null, t("Anmeldemethoden", "sign-in methods"), t("Zusammenführen", "merging")].filter(Boolean).join(", ");
   const storageMb = usage?.effective.storageMb ?? 0;
   return (
-    <Modal open onClose={onClose} title={u.name} className="modal-side ux-drawer" sheet>
+    <Modal open onClose={onClose} dirty={limitsChanged || !!newEmail?.trim() || (newName !== null && newName.trim() !== u.name)} title={u.name} className="modal-side ux-drawer" sheet>
       <header className="ux-drawer-head">
         <Avatar name={u.name} userId={u.id} />
         <span className="ux-drawer-who">
@@ -1416,7 +1450,13 @@ function UserDrawer({
           hint={local ? t("Admins verwalten die ganze Instanz.", "Admins manage the whole instance.") : t(`Vergeben über die Gruppe „${data.adminGroup}“ der Anmeldung.`, `Given by the sign-in group “${data.adminGroup}”.`)}
         >
           {local ? (
-            <Select id={`role-${u.id}`} className="ux-select" value={local.admin ? "admin" : "member"} onChange={(e) => void run({ action: "admin.localAdmin", userId: u.id, admin: e.target.value === "admin" })}>
+            <Select id={`role-${u.id}`} className="ux-select" value={local.admin ? "admin" : "member"} onChange={async (e) => {
+              const select = e.target;
+              const admin = select.value === "admin";
+              const ask = t(`${u.name} zum Admin machen? Admins verwalten die ganze Instanz, auch alle Konten und Einstellungen.`, `Make ${u.name} an admin? Admins manage the whole instance, all accounts and settings included.`);
+              if (admin && !(await confirmAsk(ask, t("Zum Admin machen", "Make admin")))) return putBack(select, "member");
+              await run({ action: "admin.localAdmin", userId: u.id, admin });
+            }}>
               <option value="member">{t("Mitglied", "Member")}</option>
               <option value="admin">{t("Admin", "Admin")}</option>
             </Select>
@@ -1605,7 +1645,7 @@ function UserDrawer({
         )}
         {local && !local.verified && (
           <PanelRow label={t("E-Mail-Adresse", "E-mail address")} hint={confirmedMeaning(t)}>
-            <button type="button" className="button compact" onClick={() => void run({ action: "admin.confirmEmail", userId: u.id })}>
+            <button type="button" className="button compact" onClick={onConfirm}>
               {t("Als bestätigt markieren", "Mark as confirmed")}
             </button>
           </PanelRow>
@@ -1893,7 +1933,7 @@ function UserDrawer({
           label={u.disabled ? t("Konto entsperren", "Unblock account") : t("Konto sperren", "Block account")}
           hint={u.disabled ? t("Die Person kann sich wieder anmelden.", "The person can sign in again.") : t("Beendet alle Sitzungen, lässt sich rückgängig machen.", "Ends all sessions, can be undone.")}
         >
-          <button type="button" className="button compact" onClick={() => void act({ action: "admin.user", userId: u.id, disabled: !u.disabled })}>
+          <button type="button" className="button compact" onClick={() => (u.disabled ? void act({ action: "admin.user", userId: u.id, disabled: false }) : onBlock())}>
             {u.disabled ? <LockOpen size={15} aria-hidden /> : <Prohibit size={15} aria-hidden />} {u.disabled ? t("Entsperren", "Unblock") : t("Sperren", "Block||account")}
           </button>
         </PanelRow>

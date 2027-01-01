@@ -65,6 +65,8 @@ The misses that came back in review and CI again and again:
   margin-bottom: 18px }`: override it where the label is a row or sits in a toolbar.
 - Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts), so the PR's
   screenshots show them.
+- No new warning of React's rules for hooks (`npm run lint`, Yannic's decision of 2026-12-31): name the
+  value in the list of dependencies, or say above it why not. `scripts/lint-hooks-known.json` may only shrink.
 - Browser specs never depend on today's date (weekday, month end, "today" in a calendar).
 - A change to phone-only behaviour: review the `mobile` project's specs too. Specs can run
   without a local build: `browser-spec.yml` (workflow_dispatch, CONTRIBUTING.md).

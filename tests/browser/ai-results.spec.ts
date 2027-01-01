@@ -114,6 +114,11 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
   await panel.getByRole("region", { name: "Entscheidungen" }).getByRole("button", { name: "Verwerfen" }).click();
   await expect(panel.getByRole("region", { name: "Entscheidungen" })).toHaveCount(0);
   expect(runs).toEqual([]);
+  // Closing asks: what was edited here is kept nowhere else.
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog");
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(tasks.getByRole("textbox", { name: "Text" })).toHaveValue("Angebot an Contoso schicken");
 
   await panel.getByRole("button", { name: "Annehmen (2)" }).click();
   await expect(panel.getByRole("status")).toContainText("2 Ergebnisse angenommen.");

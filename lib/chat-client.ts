@@ -53,6 +53,52 @@ export function firstStoredSeq(messages: readonly { seq: number; pending?: boole
   return first;
 }
 
+// The loaded part of a conversation: its messages without a hole (those on
+// their way at the end), and whether there are more before and after it. A
+// linked message far back loads what is around it: then newer ones follow.
+export type Loaded = { messages: ChatMessage[]; hasOlder: boolean; hasNewer: boolean };
+type LoadedPage = { messages: ChatMessage[]; hasOlder?: boolean; hasNewer?: boolean };
+const isStored = (m: ChatMessage) => !m.pending && !m.failed && m.seq < PENDING_SEQ;
+
+// The page before or after a message (`from`, its number) – not when the list
+// went elsewhere while the page was on its way.
+export function withOlder(s: Loaded, page: LoadedPage, from: number): Loaded {
+  if (firstStoredSeq(s.messages) !== from) return s;
+  return { ...s, messages: mergeMessages(s.messages, page.messages), hasOlder: !!page.hasOlder };
+}
+export function withNewer(s: Loaded, page: LoadedPage, from: number): Loaded {
+  if (!s.hasNewer || lastStoredSeq(s.messages) !== from) return s;
+  return { ...s, messages: mergeMessages(s.messages, page.messages), hasNewer: !!page.hasNewer };
+}
+// What changed in the loaded messages (edited, deleted, a reaction); no others.
+export function withChanges(s: Loaded, messages: readonly ChatMessage[]): Loaded {
+  const loaded = new Set(s.messages.filter(isStored).map((m) => m.id));
+  return { ...s, messages: mergeMessages(s.messages, messages.filter((m) => loaded.has(m.id))) };
+}
+// The latest page. It joins the loaded part only at its end: while newer
+// messages are still to load, it says no more than what changed. `jump`: on
+// to the newest messages all the same.
+export function withLatest(s: Loaded, page: LoadedPage, jump = false): Loaded {
+  if (s.hasNewer && !jump) return withChanges(s, page.messages);
+  const last = lastStoredSeq(s.messages);
+  const first = firstStoredSeq(page.messages);
+  // More new messages than one page: the latest page alone.
+  const gap = last !== null && first !== null && first > last + 1 && !!page.hasOlder;
+  return {
+    messages: mergeMessages(gap ? s.messages.filter((m) => !isStored(m)) : s.messages, page.messages),
+    hasOlder: gap || s.hasOlder,
+    hasNewer: false,
+  };
+}
+// Messages written or changed here. One the server has stored behind messages
+// that are not loaded yet waits at the end, as those on their way do, until
+// the list gets there.
+export function withWritten(s: Loaded, messages: readonly ChatMessage[]): Loaded {
+  const last = lastStoredSeq(s.messages);
+  const placed = messages.map((m) => (s.hasNewer && isStored(m) && last !== null && m.seq > last ? { ...m, seq: s.messages.find((x) => x.id === m.id)?.seq ?? PENDING_SEQ } : m));
+  return { ...s, messages: mergeMessages(s.messages, placed) };
+}
+
 // Counts as unread as lib/chat.ts does: in the conversation itself (a reply
 // only when also sent there), not deleted, not one's own.
 const countsAsUnread = (m: Pick<ChatMessageView, "deleted" | "author" | "threadId" | "alsoChannel">, me: string) =>

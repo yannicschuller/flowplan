@@ -74,6 +74,9 @@ export type StepDialogProps = {
   // `busyLabel`.
   busy?: boolean;
   busyLabel?: string;
+  // Closing while the work runs (it goes on without the dialog); without
+  // it the dialog stays until the work is done.
+  onCloseBusy?: () => void;
   // Submitting is not possible right now (e.g. a limit reached).
   submitDisabled?: boolean;
   // Beside the step on wide screens (a live preview); hidden on narrow ones.
@@ -105,6 +108,7 @@ export function StepDialog({
   keepLabel,
   busy = false,
   busyLabel,
+  onCloseBusy,
   submitDisabled = false,
   aside,
   note,
@@ -140,7 +144,7 @@ export function StepDialog({
     else setOwn(next);
   };
   const requestClose = async () => {
-    if (busy) return;
+    if (busy) return onCloseBusy?.();
     if (done || !dirty) return onClose();
     const ok = await confirmDanger(discardText ?? t("Verwerfen? Was du eingestellt hast, geht verloren.", "Discard? What you set up will be lost."), discardLabel ?? t("Verwerfen", "Discard"), { dismiss: keepLabel });
     if (ok) onClose();
