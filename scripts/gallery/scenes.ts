@@ -6087,6 +6087,22 @@ const editorScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
+  // While reading, the way back to writing stands where reading mode was (#2100).
+  {
+    id: "page-menu-reading",
+    group: "Mobile-only",
+    title: "Page actions menu while reading",
+    devices: ["phone"],
+    covers: ["components/page-menu.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Packing list", html: "<p>Tent, stove, map.</p>" });
+      await ctx.open(`#page=${id}`);
+      await pageAction(page, "Reading mode");
+      await menu(page).waitFor({ state: "detached" });
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
   // A read-only page (#1934): what it keeps from working is greyed out.
   {
     id: "page-menu-read-only",

@@ -25,6 +25,7 @@ import {
   DotsThree,
   Image as ImageIcon,
   NotePencil,
+  PencilSimple,
   QrCode,
   SlidersHorizontal,
   Smiley,
@@ -124,7 +125,7 @@ export function recordMenu(t: T, a: RecordMenuActions, exports: RecordMenuEntry[
       },
       done && { id: "done", icon: <CheckCircle />, ...done },
       status && { id: "status", icon: <CircleHalf />, ...status },
-      reading && { id: "reading", icon: <BookOpen />, label: t("Lesemodus", "Reading mode"), checked: reading.on, run: reading.run },
+      reading && { id: "reading", icon: reading.on ? <PencilSimple /> : <BookOpen />, label: reading.on ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode"), run: reading.run },
     ],
     [
       a.duplicate && { id: "duplicate", icon: <CopySimple />, label: many ? t(`${n} duplizieren`, `Duplicate ${n}`) : t("Duplizieren", "Duplicate"), run: a.duplicate },

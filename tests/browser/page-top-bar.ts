@@ -20,9 +20,8 @@ export async function openShare(page: Page) {
 // Reading mode on or off ("Lesemodus" / "Bearbeiten").
 export async function toggleReadingMode(page: Page, name: "Lesemodus" | "Bearbeiten" = "Lesemodus") {
   if (phoneTopBar(page)) {
+    // Both ways are on the first level (#2100).
     const menu = await openPageMenu(page);
-    // Back to writing is on the first level.
-    if (name === "Lesemodus") await menuLevel(page);
     await menu.getByRole("menuitem", { name, exact: true }).click();
   }
   else await page.getByRole("button", { name, exact: true }).click();
