@@ -44,9 +44,8 @@ import { cellText } from "@/lib/database";
 import {
   calendarDays,
   calendarLayout,
-  calendarRange,
+  calendarRanges,
   calendarWeekStart,
-  rangeOnDay,
   daySegments,
   calendarClock,
   type CalendarConfig,
@@ -66,8 +65,7 @@ import {
   validZone,
 } from "@/lib/date-values";
 import { scheduleFields, dateDay } from "@/lib/database-timeline";
-import { formatFieldDate } from "@/lib/field-format";
-import { useClockVersion } from "@/lib/use-clock";
+import { entriesByDay, usePeriodTexts } from "./calendar-entries";
 import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
 import type { Field, Row, View } from "@/lib/types";
@@ -143,8 +141,6 @@ export default function DatabaseCalendar({
 }) {
   const t = useT();
   const locale = useLocale();
-  // Times of properties without their own format follow the clock (#1276).
-  useClockVersion();
   const [local, setLocal] = useState<CalendarConfig>(),
     [anchor, setAnchor] = useState(() => overview?.day ??
       dateInZone(view.calendar?.timeZone || browserZone()),
@@ -273,12 +269,11 @@ export default function DatabaseCalendar({
     onOpen(rowId, date, zone);
   };
   const ranges = useMemo(
-    () =>
-      new Map(
-        rows.map((row) => [row.id, calendarRange(row, fields, view, zone)]),
-      ),
+    () => calendarRanges(rows, fields, view, zone),
     [rows, fields, view, zone],
   );
+  const byDay = useMemo(() => entriesByDay(rows, ranges, days), [rows, ranges, days]);
+  const texts = usePeriodTexts(start, end, zone);
   // Whole-day entries are dragged with pointer events (components/
   // pointer-drag.ts, #100): with the mouse by the entry, on touch devices by
   // its handle. The day under the pointer is the target (month cells and
@@ -620,7 +615,7 @@ export default function DatabaseCalendar({
           }
           title={
             range
-              ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}`
+              ? `${texts.from(range)} – ${texts.to(range)}`
               : title(row)
           }
           // By touch a month cell's entry is held and moved itself (#1569: no
@@ -652,9 +647,9 @@ export default function DatabaseCalendar({
               {/* A later day of an entry over midnight: when it ends, not
                   the start again. */}
               {range.startMs >= day.start
-                ? calendarClock(range.start, zone, start?.timeFormat)
+                ? texts.fromTime(range)
                 : range.endMs <= day.end
-                  ? t(`bis ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`, `until ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}||time`)
+                  ? t(`bis ${texts.toTime(range)}`, `until ${texts.toTime(range)}||time`)
                   : "…"}{" "}
             </span>
           )}
@@ -696,10 +691,7 @@ export default function DatabaseCalendar({
     );
   }
   const onDay = (day: CalendarDay, sorted = !!overview) => {
-    const shown = rows.filter((row) => {
-      const range = ranges.get(row.id);
-      return range && rangeOnDay(range, day);
-    });
+    const shown = byDay.get(day.date) ?? [];
     // In "Alle Kalender" and the week overview by time: what goes on from the day before after
     // the whole days and before what starts that day.
     if (!sorted) return shown;
@@ -707,7 +699,7 @@ export default function DatabaseCalendar({
       const range = ranges.get(row.id)!;
       return range.timed ? Math.max(range.startMs, day.start) : -Infinity;
     };
-    return shown.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+    return [...shown].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
   };
   // The chosen day of a phone's month is the anchor (or the next day shown
   // when weekends are hidden).
@@ -1163,18 +1155,8 @@ export default function DatabaseCalendar({
                           >
                             {t("Ganztägig", "All day")}{canEdit || planOn(day.date) ? " +" : ""}
                           </button>
-                          {rows
-                            .filter((r) => {
-                              const range = calendarRange(
-                                r,
-                                fields,
-                                view,
-                                zone,
-                              );
-                              return (
-                                range && !range.timed && rangeOnDay(range, day)
-                              );
-                            })
+                          {onDay(day, false)
+                            .filter((r) => !ranges.get(r.id)?.timed)
                             .map((r) => eventChip(r, day))}
                         </div>
                       </header>
@@ -1242,29 +1224,14 @@ export default function DatabaseCalendar({
                             );
                           },
                         )}
-                        {daySegments(rows, fields, view, zone, day, ranges).map(
+                        {daySegments(onDay(day, false), fields, view, zone, day, ranges).map(
                           (segment) => {
-                            const actual = rows.find(
-                                (r) => r.id === segment.row.id,
-                              )!,
-                              original = calendarRange(
-                                actual,
-                                fields,
-                                view,
-                                zone,
-                              )!,
+                            const actual = segment.row,
                               name = title(actual),
                               label = t(
-                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} bis ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
-                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} to ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
+                                `${name}: ${texts.from(segment.range)} bis ${texts.to(segment.range)}`,
+                                `${name}: ${texts.from(segment.range)} to ${texts.to(segment.range)}`,
                               ),
-                              gesture = {
-                                ...segment,
-                                row: actual,
-                                range: original,
-                                start: Math.max(original.startMs, day.start),
-                                end: Math.min(original.endMs, day.end),
-                              },
                               active =
                                 drag?.row.id === actual.id &&
                                 drag.day.date === day.date
@@ -1315,7 +1282,7 @@ export default function DatabaseCalendar({
                                     touchAction: movable(actual) ? "none" : "auto",
                                   }}
                                   onPointerDown={(e) =>
-                                    begin(e, gesture, day, "move-time")
+                                    begin(e, segment, day, "move-time")
                                   }
                                   {...handlers}
                                   onClick={(e) => {
@@ -1365,9 +1332,9 @@ export default function DatabaseCalendar({
                                 >
                                   <strong>{name}</strong>{" "}
                                   <span>
-                                    {calendarClock(segment.range.start, zone, start?.timeFormat)}
+                                    {texts.fromTime(segment.range)}
                                     –
-                                    {calendarClock(segment.range.end, zone, (end ?? start)?.timeFormat)}
+                                    {texts.toTime(segment.range)}
                                   </span>
                                 </button>
                                 {movable(actual) && (
@@ -1397,7 +1364,7 @@ export default function DatabaseCalendar({
                                           onPointerDown={(e) =>
                                             begin(
                                               e,
-                                              gesture,
+                                              segment,
                                               day,
                                               edge === "start"
                                                 ? "resize-time-start"
