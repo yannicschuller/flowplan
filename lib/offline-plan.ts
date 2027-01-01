@@ -221,6 +221,15 @@ export function countsAsUpdate({ pages, others, failed }: { pages: number; other
   return missed.length <= Math.max(3, Math.floor((pages + others) / 10));
 }
 
+// How far a refresh is. `share` is for a bar: none until it knows which pages
+// to fetch (`planned`), and never less than before although later steps
+// (records, files) add to the total.
+export type OfflineProgress = { done: number; total: number; share: number | null };
+export function advanced(before: OfflineProgress | null, done: number, total: number, planned: boolean): OfflineProgress {
+  const share = planned && total > 0 ? Math.max(before?.share ?? 0, Math.min(1, done / total)) : (before?.share ?? null);
+  return { done, total, share };
+}
+
 // Visible record ids of a stored page answer (databases only).
 export function pageRows(data: unknown): string[] {
   const rows = (data as { rows?: { id?: unknown }[] } | null)?.rows;

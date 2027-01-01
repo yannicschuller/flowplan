@@ -5,7 +5,7 @@
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
 // when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
 // PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
@@ -24,6 +24,8 @@ import { useViewerEntry } from "./use-viewer-entry";
 import { sharedDocuments } from "@/lib/shared-documents";
 import { turns } from "@/lib/turns";
 import { preparePrint } from "./print-ready";
+import { downloadBytes } from "@/lib/download-bytes";
+import type { Progress } from "@/lib/progress-fetch";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -80,10 +82,27 @@ async function readPdf(data: Uint8Array): Promise<PdfDocument> {
     worker: lib.PDFWorker.create({ port: lib.GlobalWorkerOptions.workerPort ?? undefined }),
   }).promise;
 }
+// How much of a file has arrived: of the one shared load, whoever started it
+// (a preview of the page before the viewer opened).
+const arriving = new Map<string, Progress>();
+const arrivals = new Set<() => void>();
+function setArriving(src: string, progress: Progress | null) {
+  if (progress) arriving.set(src, progress);
+  else arriving.delete(src);
+  for (const tell of arrivals) tell();
+}
+const onArrival = (tell: () => void) => (arrivals.add(tell), () => void arrivals.delete(tell));
+export const usePdfProgress = (src: string) => useSyncExternalStore(onArrival, () => arriving.get(src) ?? null, () => null);
 async function fetchPdf(src: string) {
-  const response = await fetch(src, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(String(response.status));
-  return readPdf(new Uint8Array(await response.arrayBuffer()));
+  try {
+    const response = await fetch(src, { credentials: "same-origin" });
+    if (!response.ok) throw new Error(String(response.status));
+    const data = new Uint8Array(await downloadBytes(response, (progress) => setArriving(src, progress)));
+    setArriving(src, { loaded: data.length, total: data.length });
+    return await readPdf(data);
+  } finally {
+    setArriving(src, null);
+  }
 }
 // One loaded document per file, shared by previews and the viewer.
 const documents = sharedDocuments<PdfDocument>({ idle: 4, close: (doc) => doc.loadingTask.destroy() });

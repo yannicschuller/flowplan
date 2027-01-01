@@ -35,6 +35,7 @@ import {
 } from "@/lib/form-settings";
 import { alwaysRequired } from "@/lib/field-required";
 import type { Field, Page, Row } from "@/lib/types";
+import type { Watch } from "@/lib/progress-fetch";
 import { SurveyBuilder } from "./survey-builder";
 import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
@@ -67,7 +68,7 @@ export default function DatabaseForm({
   version?: number;
   members?: { id: string; name: string }[];
   related?: Record<string, { id: string; cells: { title: string } }[]>;
-  upload?: (file: File) => Promise<string>;
+  upload?: (file: File, watch?: Watch) => Promise<string>;
   page: Page;
   fields: Field[];
   form: Form;

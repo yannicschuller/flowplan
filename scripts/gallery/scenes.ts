@@ -2074,6 +2074,223 @@ const folderTreeScenes: Scene[] = [
     },
   },
 ];
+// Files on their way, standing still at a share: the browser reports it and
+// sends nothing. `refused`: a file by this name does go out (to a route that
+// answers it).
+async function holdUploads(page: Page, share: number, url = "/api/upload", refused = "") {
+  await page.evaluate(
+    ({ share, url, refused }) => {
+      const { open, send } = XMLHttpRequest.prototype;
+      const held = new WeakSet<XMLHttpRequest>();
+      XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+        if (String(args[1]).includes(url)) held.add(this);
+        return Reflect.apply(open, this, args);
+      } as typeof open;
+      XMLHttpRequest.prototype.send = function (body) {
+        const files = body instanceof FormData ? [...body.values()].filter((part) => part instanceof File) : body instanceof Blob ? [body] : [];
+        if (!held.has(this) || (refused && files.some((file) => "name" in file && file.name === refused))) return send.call(this, body);
+        const total = files.reduce((sum, file) => sum + file.size, 0);
+        setTimeout(() => this.upload.dispatchEvent(new ProgressEvent("progress", { lengthComputable: true, loaded: Math.round(total * share), total })), 50);
+      };
+    },
+    { share, url, refused },
+  );
+}
+// A file a viewer fetches, standing still at a share of its size.
+async function holdDownload(page: Page, url: string, share: number, total: number) {
+  await page.evaluate(
+    ({ url, share, total }) => {
+      const fetched = window.fetch;
+      window.fetch = (input, init) =>
+        String(input instanceof Request ? input.url : input).includes(url)
+          ? Promise.resolve(new Response(new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array(Math.round(total * share))) }), { headers: { "content-length": String(total) } }))
+          : fetched(input, init);
+    },
+    { url, share, total },
+  );
+}
+const MB = 1024 * 1024;
+const uploadScenes: Scene[] = [
+  {
+    // One on its way, one waiting, one refused with its reason.
+    id: "chat-uploads",
+    group: "Pages",
+    title: "Chat: files on their way, one refused",
+    covers: ["components/chat/chat-composer.tsx", "components/chat/chat-upload.ts", "components/upload-queue.tsx", "components/upload-file.ts", "app/upload-queue.css"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "site-photos", "Pictures from the building site");
+      await ctx.open(`#chat/${id}`);
+      await holdUploads(page, 0.37, "/api/upload", "Raw footage.mov");
+      await page.route("**/api/upload", (route) => route.fulfill({ status: 413, json: { error: "Diese Datei ist zu groß." } }));
+      await page.locator(".chat-composer textarea").first().evaluate((el, mb) => {
+        const data = new DataTransfer();
+        for (const [name, type, size] of [
+          ["Raw footage.mov", "video/quicktime", 64],
+          ["Walkthrough second floor.mp4", "video/mp4", 6 * mb],
+          ["Plan.pdf", "application/pdf", mb],
+        ] as const)
+          data.items.add(new File([new Uint8Array(size)], name, { type }));
+        el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+      }, MB);
+      await page.getByText("37%").waitFor();
+    },
+  },
+  {
+    id: "comment-uploads",
+    group: "Documents & editor",
+    title: "A comment with a file on its way",
+    covers: ["components/comment-composer.tsx", "components/comment-body.tsx", "components/upload-queue.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Launch film", html: "<p>The cut goes to the agency on Friday.</p>" });
+      await ctx.command({ action: "comment.create", pageId: id, body: "Who has the last version?" });
+      await commentsAbove(page, ctx, id);
+      await holdUploads(page, 0.62);
+      const section = page.locator(".page-comments-inline");
+      await section.getByRole("textbox", { name: "Comment", exact: true }).fill("Here it is, with the new ending.");
+      await section.locator('input[type="file"]').first().setInputFiles({ name: "Launch film v4.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(8 * MB) });
+      await page.getByText("62%").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "form-public-uploading",
+    group: "Public",
+    title: "Form (public): files on their way, with Cancel",
+    signedOut: true,
+    covers: ["components/form-client.tsx", "components/form-flow.tsx", "components/upload-lines.tsx", "app/upload-lines.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Damage reports" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Subject", type: "text" },
+          { id: "photos", name: "Photos", type: "files" },
+        ],
+        views: database.views,
+      });
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true });
+      await ctx.open(`/forms/${(await read()).form.token}`);
+      await page.getByRole("textbox", { name: "Subject" }).fill("Water damage in the cellar");
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("group", { name: "Photos" }).getByRole("button").first().click()]);
+      await chooser.setFiles([
+        { name: "Cellar.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(5 * MB) },
+        { name: "Invoice.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(MB) },
+      ]);
+      await holdUploads(page, 0.45, "/api/forms/");
+      await button(page, "Send answer").click();
+      const line = page.locator(".upload-lines");
+      await line.waitFor();
+      await line.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "whiteboard-upload",
+    group: "Whiteboard",
+    title: "A picture on its way to the whiteboard",
+    covers: ["components/upload-lines.tsx", "components/tray-upload.ts", "app/upload-lines.css", "components/whiteboard/text-style-tools.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      const board = page.locator(".whiteboard");
+      await board.locator(".wb-canvas").waitFor();
+      await holdUploads(page, 0.58);
+      await board.evaluate((el, size) => {
+        const data = new DataTransfer();
+        // A GIF goes out as it is, not made smaller first.
+        data.items.add(new File([new Uint8Array(size)], "Site plan.gif", { type: "image/gif" }));
+        el.querySelector(".wb-canvas")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, 4 * MB);
+      await page.locator(".upload-panels .file-page-upload").waitFor();
+    },
+  },
+  {
+    id: "whiteboard-pdf-uploading",
+    group: "Whiteboard",
+    title: "Pages of a PDF on their way to the whiteboard",
+    covers: ["components/whiteboard/pdf-pages-dialog.tsx", "components/upload-lines.tsx"],
+    steps: async (page, ctx) => {
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      const board = page.locator(".whiteboard");
+      await board.locator(".wb-canvas").waitFor();
+      await holdUploads(page, 0.7);
+      await board.evaluate((el, pdf) => {
+        const data = new DataTransfer();
+        data.items.add(new File([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], "Manual.pdf", { type: "application/pdf" }));
+        el.querySelector(".wb-canvas")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }, samplePdf(["Assembly", "Operation", "Care", "Spare parts"]).toString("base64"));
+      await waitDialog(page, "Choose pages");
+      await button(dialog(page, "Choose pages"), "Add 4 pages").click();
+      const line = dialog(page, "Choose pages").locator(".file-page-upload");
+      await line.waitFor();
+      await line.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meeting-upload",
+    group: "Documents & editor",
+    title: "A recording on its way to a meeting",
+    covers: ["components/meeting-block.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const meetingId = "00000000-0000-4000-8000-0000000000e1";
+      await page.route(`**/api/meetings/${meetingId}`, (route) =>
+        route.fulfill({ json: { id: meetingId, status: "new", error: null, durationMs: 0, sessions: [], audio: [], audioUntil: null, summarizedAt: null, pendingAssignees: [], consentRequired: false, transcription: true } }),
+      );
+      await page.route("**/api/meetings/settings?*", (route) => route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "This meeting is recorded.", transcription: true } }));
+      await page.route(`**/api/meetings/${meetingId}/start`, (route) => route.fulfill({ json: { session: 1 } }));
+      const id = await ctx.fixture({
+        title: "Customer visit",
+        html: `<div data-meeting="${meetingId}" data-meeting-title="Customer visit" data-meeting-date="2026-10-15" data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Customer visit</p><div class="meeting-parts"><div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p></p></div><div data-meeting-part="transcript"></div></div></div><p></p>`,
+      });
+      await ctx.open(`#page=${id}`);
+      const block = page.locator(".meeting-block").first();
+      await block.locator(".meeting-head").waitFor();
+      await holdUploads(page, 0.8, "/chunk?");
+      await block.locator('input[type="file"]').first().setInputFiles({ name: "Visit.m4a", mimeType: "audio/mp4", buffer: Buffer.alloc(5 * MB) });
+      await page.getByText("Uploading … 64 %").waitFor({ timeout: 15_000 });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "pdf-downloading",
+    group: "Dialogs",
+    title: "PDF viewer while a large file arrives",
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/download-status.tsx", "app/download-status.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Plans", html: "<p>The plans of the new building.</p>" });
+      await ctx.open(`#page=${id}`);
+      const file = "00000000-0000-4000-8000-0000000000e2";
+      await holdDownload(page, file, 0.43, 48 * MB);
+      await page.evaluate((src) => window.dispatchEvent(new CustomEvent("flowplan:pdf", { detail: { src, title: "Plans of the new building.pdf" } })), `/api/files/${file}`);
+      await page.getByText("21 MB of 48 MB").waitFor();
+    },
+  },
+  ...(["glb", "dxf"] as const).map(
+    (format): Scene => ({
+      id: `${format}-downloading`,
+      group: "Dialogs",
+      title: format === "glb" ? "3D viewer while a large file arrives" : "Drawing viewer while a large file arrives",
+      covers: format === "glb" ? ["components/viewer3d/dialog.tsx", "components/viewer3d/load.ts", "components/download-status.tsx"] : ["components/viewer2d/dialog.tsx", "components/viewer2d/load.ts", "components/download-status.tsx"],
+      steps: async (page, ctx) => {
+        const name = `Bridge.${format}`;
+        const sent = async (pageId: string) => {
+          const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType: "application/octet-stream", buffer: Buffer.from("Bridge") } } });
+          if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+          return (await response.json()) as { id: string };
+        };
+        const folder = await ctx.fixture({ kind: "folder", title: format === "glb" ? "Models" : "Drawings" });
+        const { id } = await sent(folder);
+        await ctx.open(`#page=${folder}`);
+        await holdDownload(page, id, 0.43, 48 * MB);
+        await page.getByRole("link", { name }).click();
+        await page.getByText("21 MB of 48 MB").waitFor();
+      },
+    }),
+  ),
+];
 const fileVersionScenes: Scene[] = [
   {
     id: "file-versions",
@@ -14685,6 +14902,7 @@ export const SCENES: Scene[] = [
   ...collectScenes,
   ...officeScenes,
   ...fileVersionScenes,
+  ...uploadScenes,
   ...editorScenes,
   ...databaseScenes,
   ...whiteboardScenes,

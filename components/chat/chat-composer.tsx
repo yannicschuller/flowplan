@@ -9,7 +9,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
-import { At, CircleNotch, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
+import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { PageIcon } from "../ui";
 import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
@@ -17,6 +17,10 @@ import { resolveDropped, takeDropped, takePasted, type Dropped } from "@/lib/dro
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { draftText, readChatDraft, writeChatDraft } from "@/lib/chat-drafts";
 import type { MediaPick } from "../media-picker";
+import { QueuedUploads, useUploadQueue } from "../upload-queue";
+import { underWay } from "@/lib/upload-queue";
+import { isCancelled } from "@/lib/progress-fetch";
+import type { ChatUpload } from "./chat-upload";
 import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -68,7 +72,7 @@ export function ChatComposer({
   // Files of the media library may be attached (not in encrypted spaces).
   attach: boolean;
   // Files from the device (stored with the conversation), when given.
-  upload?: (file: File) => Promise<MediaPick>;
+  upload?: ChatUpload;
   disabled?: boolean;
   onSend: (text: string, files: MediaPick[]) => Promise<boolean>;
   // The message stands in the conversation at once and is looked after there,
@@ -110,9 +114,22 @@ export function ChatComposer({
   // Which attached files are clips (their chip shows a film strip).
   const [clipIds, setClipIds] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
-  // Names of the files on their way up; sending waits for them.
-  const [uploading, setUploading] = useState<string[]>([]);
-  const busy = sending || uploading.length > 0;
+  // The files on their way up; sending waits for them. One that failed stays
+  // with its reason and holds nothing up.
+  const { queue, items: uploads } = useUploadQueue<MediaPick>(
+    (file, watch) => upload!(file, watch),
+    (stored) => setFiles((f) => [...f, stored].slice(0, MAX_FILES)),
+  );
+  // How many more fit in: what is on its way, or may go again, has its place.
+  const room = useRef(MAX_FILES);
+  room.current = Math.max(0, MAX_FILES - files.length - uploads.length);
+  const uploading = underWay(uploads);
+  const busy = sending || uploading;
+  // Enter while a file is still on its way: the composer says what it waits for.
+  const [waits, setWaits] = useState(false);
+  useEffect(() => {
+    if (!uploading) setWaits(false);
+  }, [uploading]);
   const [dropping, setDropping] = useState(false);
   // "Später senden": the chosen time (local, datetime-local) while open.
   const [later, setLater] = useState<string | null>(null);
@@ -229,6 +246,7 @@ export function ChatComposer({
   };
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));
+    if (uploading) return setWaits(true);
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     const at = later ? new Date(later).getTime() : NaN;
     if (later !== null && schedule && !(at > Date.now())) {
@@ -284,23 +302,9 @@ export function ChatComposer({
   const fromDevice = async (list: Iterable<File> | null) => {
     if (!list || !upload) return;
     const all = [...list];
-    const picked = all.slice(0, Math.max(0, MAX_FILES - files.length - uploading.length));
+    const picked = all.slice(0, room.current);
     if (picked.length < all.length) await tooMany();
-    if (!picked.length) return;
-    setUploading((now) => [...now, ...picked.map((file) => file.name)]);
-    let done = 0;
-    try {
-      for (const file of picked) {
-        const stored = await upload(file);
-        done++;
-        setFiles((f) => [...f, stored].slice(0, MAX_FILES));
-        setUploading((now) => without(now, [file.name]));
-      }
-    } catch (e) {
-      setUploading((now) => without(now, picked.slice(done).map((file) => file.name)));
-      const { reportError } = await import("../ui");
-      reportError(e);
-    }
+    queue.add(picked);
   };
   // Pasted or dropped: a package (a Pages document that is a folder) goes up
   // zipped, another folder gets a message (#799).
@@ -338,7 +342,7 @@ export function ChatComposer({
         field.current?.focus();
       }}
     >
-      {(files.length > 0 || uploading.length > 0) && (
+      {(files.length > 0 || uploads.length > 0) && (
         // Pictures as thumbnails (#1692), each a link that opens the viewer with
         // all attached pictures (components/file-image-viewer.tsx).
         <ul
@@ -367,14 +371,12 @@ export function ChatComposer({
               </li>
             ),
           )}
-          {uploading.map((name, i) => (
-            <li key={`uploading-${i}`} className="chip" title={t("Wird hochgeladen …", "Uploading …")}>
-              <CircleNotch size={12} className="spin" aria-label={t("Wird hochgeladen …", "Uploading …")} />
-              <span>{name}</span>
-            </li>
-          ))}
+          <QueuedUploads items={uploads} onCancel={queue.cancel} onAgain={queue.again} back={() => field.current} />
         </ul>
       )}
+      <p className="chat-composer-waits" role="status">
+        {waits && t("Bitte warte, bis die Anhänge hochgeladen sind.", "Please wait until the attachments are uploaded.")}
+      </p>
       <div className="chat-composer-field">
         <textarea
           ref={field}
@@ -491,12 +493,12 @@ export function ChatComposer({
             </button>
           )}
           {(attach || upload) && (
-            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Datei anhängen", "Attach a file")} title={t("Datei anhängen", "Attach a file")} onClick={() => (attach ? setPicking(true) : deviceInput.current?.click())}>
+            <button type="button" className="icon-button" disabled={disabled || sending} aria-label={t("Datei anhängen", "Attach a file")} title={t("Datei anhängen", "Attach a file")} onClick={() => (attach ? setPicking(true) : deviceInput.current?.click())}>
               <Paperclip size={16} />
             </button>
           )}
           {clips && upload && (
-            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Clip aufnehmen", "Record a clip")} title={t("Clip aufnehmen", "Record a clip")} onClick={() => setRecording(true)}>
+            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Clip aufnehmen", "Record a clip")} title={t("Clip aufnehmen", "Record a clip")} onClick={() => (room.current ? setRecording(true) : void tooMany())}>
               <VideoCamera size={16} />
             </button>
           )}
@@ -557,15 +559,18 @@ export function ChatComposer({
           open
           useLabel={t("Clip anhängen", "Attach clip")}
           onClose={() => setRecording(false)}
+          // Its chip shows the share; given up or failed, the recording is back.
+          aside
           onUse={async (clip) => {
             try {
-              const picked = await upload(clip.file);
+              const picked = await queue.one(clip.file);
               const { registerClip } = await import("../clip-client");
               if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
               setFiles((f) => [...f, picked].slice(0, MAX_FILES));
               setRecording(false);
               requestAnimationFrame(() => field.current?.focus());
             } catch (e) {
+              if (isCancelled(e)) return;
               const { reportError } = await import("../ui");
               reportError(e);
             }
@@ -579,8 +584,8 @@ export function ChatComposer({
           pageId=""
           choose={async (item) => ({ id: item.id, url: `/api/files/${item.id}`, name: item.name, mime: item.mime, size: item.size })}
           onPick={(file) => {
-            if (files.length >= MAX_FILES && !files.some((x) => x.id === file.id)) void tooMany();
-            setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, MAX_FILES));
+            if (!room.current && !files.some((x) => x.id === file.id)) void tooMany();
+            else setFiles((f) => [...f.filter((x) => x.id !== file.id), file]);
             setPicking(false);
           }}
           onClose={() => setPicking(false)}
@@ -589,15 +594,6 @@ export function ChatComposer({
       )}
     </div>
   );
-}
-// The list without one of each of the given names.
-function without(names: string[], gone: string[]) {
-  const left = [...names];
-  for (const name of gone) {
-    const at = left.indexOf(name);
-    if (at >= 0) left.splice(at, 1);
-  }
-  return left;
 }
 // A time for <input type="datetime-local"> (local, to the minute).
 function localInput(ms: number) {

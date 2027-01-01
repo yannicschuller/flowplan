@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { holdRequests } from "./held-upload";
 
 // Attachments, page mentions and links in page comments and in replies to
 // text comments (#450): files by the paperclip, image previews open in the
@@ -145,4 +146,31 @@ test("letters typed while the composer still loads are kept", async ({ page }, t
   await expect(field).toBeFocused({ timeout: LOAD });
   await expect(field).toHaveText(text);
   await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a file of a comment can be given up on its way; the comment goes without it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "The comments panel's phone layout has its own specs.");
+  const { p } = await setup(page, `Anhang abbrechen ${Date.now()}`);
+  await page.goto(`/#page=${p.id}`);
+  const panel = await openComments(page);
+  await panel.getByPlaceholder("Schreibe einen Kommentar …").click();
+  const field = panel.locator(".comment-input");
+  await expect(field).toBeFocused({ timeout: LOAD });
+  const uploads = await holdRequests(page, "**/api/upload");
+  await panel.locator('input[type="file"]').setInputFiles({ name: "film.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(200_000) });
+  const waiting = panel.locator(".comment-uploads");
+  await expect(waiting.getByRole("progressbar", { name: "Hochladen von „film.mp4“" })).toBeVisible();
+  await uploads.arrived(1);
+  await field.click();
+  await page.keyboard.type("Ohne den Film");
+  // By keyboard the focus is back in the text afterwards.
+  await waiting.getByRole("button", { name: "Hochladen von „film.mp4“ abbrechen" }).press("Enter");
+  await expect(waiting).toHaveCount(0);
+  await uploads.ended(1);
+  await expect(field).toBeFocused();
+  await uploads.release();
+  await panel.getByRole("button", { name: "Kommentieren", exact: true }).click();
+  const comment = panel.locator(".comment").filter({ hasText: "Ohne den Film" });
+  await expect(comment).toBeVisible({ timeout: LOAD });
+  await expect(comment).not.toContainText("film.mp4");
 });

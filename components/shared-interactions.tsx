@@ -1,5 +1,6 @@
 "use client";
-import { jsonPost, serverJson } from "@/lib/server-fetch";
+import { jsonPost, readServerJson, serverJson, serverUpload } from "@/lib/server-fetch";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
@@ -73,7 +74,7 @@ export function SharedInteractions({
       setData((d) => (d.version === version ? d : { ...d, version }));
     },
   });
-  async function upload(original: File) {
+  async function upload(original: File, watch?: Watch) {
     setAbout("save");
     setError("");
     const file = await compressImage(original);
@@ -81,10 +82,11 @@ export function SharedInteractions({
     form.set("pageId", data.pageId);
     form.set("file", file);
     try {
-      const file = await serverJson<CellFile>(t, `/api/share/${token}/files`, { method: "POST", body: form });
+      const file = await readServerJson<CellFile>(t, await serverUpload(t, `/api/share/${token}/files`, form, watch));
       setUploaded((list) => [...list, file]);
       return file;
     } catch (e) {
+      if (isCancelled(e)) throw e;
       setError((e as Error).message);
       return null;
     }
@@ -206,8 +208,8 @@ export function SharedInteractions({
                     (data.related || {}) as unknown as Record<string, Row[]>
                   }
                   files={[...(data.files || []), ...uploaded]}
-                  upload={async (file) => {
-                    const result = await upload(file);
+                  upload={async (file, watch) => {
+                    const result = await upload(file, watch);
                     if (!result) throw new Error(t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
                     return result.url;
                   }}

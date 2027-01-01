@@ -397,6 +397,7 @@ import { canPickFolders, draggedFiles, folderZipUrl, FOLDER_FILES_TYPE, FOLDER_U
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { useFolderTreeUploads } from "./folder-tree-uploads";
 import { EncryptedTransfersHost } from "./encrypted-transfers-host";
+import { UploadTray } from "./upload-lines";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import { hasFolders, resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -11766,6 +11767,7 @@ export default function WorkspaceApp({
         {folderTrees.panel}
         <EncryptedTransfersHost />
         {filePages.panel}
+        <UploadTray />
       </div>
       <FileVersionsHost />
       {folderDrop && (

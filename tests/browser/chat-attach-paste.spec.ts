@@ -1,15 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { press } from "./phone-bar";
+import { holdRequests } from "./held-upload";
 
-// Files from the clipboard and dropped files in the chat's field (#1670):
-// a pasted picture becomes an attachment and goes out with the message;
-// text with a picture of itself (spreadsheet cells) stays text.
-test("chat: a pasted picture and a dropped file are attached", async ({ page }) => {
-  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
+// The general channel of a workspace of a new person.
+async function openChat(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const uid = randomUUID(),
     token = randomBytes(32).toString("hex");
@@ -36,6 +33,16 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   await page.goto(`/#chat/${general.id}`);
   const field = page.locator(".chat-composer textarea").first();
   await expect(field).toBeEnabled({ timeout: 60_000 });
+  return { field, command, general };
+}
+
+// Files from the clipboard and dropped files in the chat's field (#1670):
+// a pasted picture becomes an attachment and goes out with the message;
+// text with a picture of itself (spreadsheet cells) stays text.
+test("chat: a pasted picture and a dropped file are attached", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  const { field, command, general } = await openChat(page);
 
   const files = page.locator(".chat-composer-files");
   const send = (kind: "paste" | "drop", name: string, text = "") =>
@@ -109,4 +116,71 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
     expect(await page.locator(".chat-messages").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(1);
     await expect(page.getByText("kurz 4", { exact: true })).toBeInViewport();
   }
+});
+
+const drop = (field: Locator, files: { name: string; type: string; size: number }[]) =>
+  field.evaluate((el, files) => {
+    const data = new DataTransfer();
+    for (const { name, type, size } of files) data.items.add(new File([new Uint8Array(size)], name, { type }));
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, files);
+
+test("chat: a file on its way shows its share and can be given up, a refused one stays with its reason", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  const { field } = await openChat(page);
+  const composer = page.locator(".chat-composer").first();
+  const files = composer.locator(".chat-composer-files");
+  const uploads = await holdRequests(page, "**/api/upload");
+  await drop(field, [
+    { name: "film.mp4", type: "video/mp4", size: 200_000 },
+    { name: "notizen.txt", type: "text/plain", size: 20 },
+  ]);
+  const film = files.getByRole("listitem").filter({ hasText: "film.mp4" });
+  await expect(film.getByRole("progressbar", { name: "Hochladen von „film.mp4“" })).toBeVisible();
+  await expect(files.getByRole("listitem").filter({ hasText: "notizen.txt" })).toContainText("Wartet");
+  await uploads.arrived(1);
+
+  // Enter while it is on its way: nothing goes out, and the composer says why.
+  await field.fill("Mit Anhang");
+  await field.press("Enter");
+  await expect(composer.getByText("Bitte warte, bis die Anhänge hochgeladen sind.")).toBeVisible();
+  await expect(field).toHaveValue("Mit Anhang");
+
+  // Given up: the request ends, the next one starts.
+  const cancel = film.getByRole("button", { name: "Hochladen von „film.mp4“ abbrechen" });
+  const box = (await cancel.boundingBox())!;
+  if (test.info().project.name === "mobile") expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await cancel.click();
+  await expect(film).toHaveCount(0);
+  await uploads.ended(1);
+  await uploads.arrived(2);
+  await uploads.release();
+  await expect(files.getByRole("button", { name: "notizen.txt entfernen" })).toBeVisible({ timeout: 30_000 });
+  await expect(files.getByRole("listitem")).toHaveCount(1);
+  await expect(composer.getByText("Bitte warte, bis die Anhänge hochgeladen sind.")).toHaveCount(0);
+
+  // Refused: stays with its reason, does not hold up the message, and is
+  // not sent with it.
+  await page.route("**/api/upload", (route) => route.fulfill({ status: 400, json: { error: "Dieser Dateityp ist nicht erlaubt." } }));
+  await drop(field, [{ name: "setup.exe", type: "application/octet-stream", size: 20 }]);
+  const refused = files.getByRole("listitem").filter({ hasText: "setup.exe" });
+  await expect(refused.getByRole("alert")).toHaveText("Dieser Dateityp ist nicht erlaubt.");
+  await expect(refused.getByRole("button", { name: "Erneut versuchen" })).toHaveCount(0);
+  // The server could not take it: once more from here.
+  await page.route("**/api/upload", (route) => route.fulfill({ status: 500, body: "" }));
+  await drop(field, [{ name: "plan.txt", type: "text/plain", size: 20 }]);
+  const failed = files.getByRole("listitem").filter({ hasText: "plan.txt" });
+  await expect(failed.getByRole("button", { name: "Erneut versuchen" })).toBeVisible({ timeout: 30_000 });
+  await page.unroute("**/api/upload");
+  await failed.getByRole("button", { name: "Erneut versuchen" }).click();
+  await expect(files.getByRole("button", { name: "plan.txt entfernen" })).toBeVisible({ timeout: 30_000 });
+  await refused.getByRole("button", { name: "setup.exe entfernen" }).click();
+  await expect(refused).toHaveCount(0);
+
+  await composer.getByRole("button", { name: "Senden", exact: true }).click();
+  const message = page.locator("[data-chat-message]").filter({ hasText: "Mit Anhang" });
+  await expect(message).toContainText("notizen.txt", { timeout: 30_000 });
+  await expect(message).toContainText("plan.txt");
+  await expect(message).not.toContainText("film.mp4");
 });

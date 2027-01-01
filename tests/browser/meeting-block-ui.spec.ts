@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { expectButtonsFree } from "./dialog-buttons";
+import { holdRequests } from "./held-upload";
 
 // The meeting block's interface (#229, #228, #199 comment): anchored menus
 // that float above the content, a calm state after processing, the pickers
@@ -452,4 +453,26 @@ test("asking the meeting shows that it reads, and never the last answer below a 
   await expect.poll(() => asked).toBe(2);
   release();
   await expect(answer).toHaveText("Herr Mayr.");
+});
+
+test("a recording on its way shows its share and can be given up", async ({ page }) => {
+  const { block } = await openMeeting(page, { status: { status: "new", sessions: [], durationMs: 0, summarizedAt: null } });
+  await page.route("**/api/meetings/*/start", (route) => route.fulfill({ json: { session: 1 } }));
+  const given: unknown[] = [];
+  await page.route("**/api/meetings/*/cancel", (route) => {
+    given.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  const pieces = await holdRequests(page, "**/api/meetings/*/chunk?*");
+  await block.locator('input[type="file"]').first().setInputFiles({ name: "termin.m4a", mimeType: "audio/mp4", buffer: Buffer.alloc(100_000) });
+  const bar = block.getByRole("progressbar", { name: "Aufnahme hochladen" });
+  // (The browser first tries to read how long the recording is.)
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  await pieces.arrived(1);
+  await block.locator(".meeting-record-state").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(bar).toHaveCount(0);
+  await pieces.ended(1);
+  // The server forgets the session; the block is as it was before.
+  await expect.poll(() => given).toEqual([{ session: 1 }]);
+  await expect(block.getByRole("button", { name: "Aufnahme starten" }).first()).toBeVisible();
 });

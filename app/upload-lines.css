@@ -1,0 +1,36 @@
+/* Uploads that take a moment (components/upload-lines.tsx), a line each in
+   the look of the other uploads (.file-page-upload, app/globals.css). */
+.upload-lines {
+  width: 100%;
+  max-width: 460px;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  list-style: none;
+}
+.file-page-uploads > .upload-lines {
+  max-width: none;
+}
+/* One row above the bar, also where a document's placeholder has two. */
+.upload-lines .upload-placeholder-status {
+  grid-column: 2;
+  grid-row: 1;
+}
+.upload-lines .upload-placeholder-cancel {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+}
+/* Everything is sent: the button goes, its room stays. */
+.upload-lines .upload-placeholder-cancel:disabled {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .upload-lines .upload-placeholder-cancel::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+}

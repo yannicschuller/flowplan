@@ -665,6 +665,15 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   align-items: center;
   gap: 4px;
 }
+.chat-composer-waits:empty {
+  display: none;
+}
+.chat-composer-waits {
+  margin: 0;
+  padding: var(--space-1) var(--space-2) 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
 /* An attached picture before sending (#1692): a thumbnail, its remove button
    on the corner. */
 .chat-composer-image {

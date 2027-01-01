@@ -8,9 +8,9 @@
 // server answers a repeated one with what the first one made. The answer is the completion's Response –
 // for an upload the same as POST /api/upload's – so callers read it as
 // they read fetch()'s. Loaded only when a file is that large.
-import type { Progress } from "./upload-progress";
+import { progressFetch, type Progress } from "./progress-fetch";
 import { ensureReadable } from "./unreadable-file";
-import { RETRIES, retryPause, sendAgain, waitFor } from "./upload-retry";
+import { pause, RETRIES, retryPause, sendAgain } from "./upload-retry";
 
 // Which files go in parts: needsParts (lib/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
@@ -30,6 +30,7 @@ export type PartsOptions = {
   signal?: AbortSignal;
   // For tests.
   fetch?: typeof fetch;
+  Request?: typeof XMLHttpRequest;
   wait?: (ms: number) => Promise<void>;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 };
@@ -61,9 +62,10 @@ const safely = <T>(work: () => T) => {
 export async function uploadInParts(file: Blob & { name?: string; lastModified?: number }, options: PartsOptions): Promise<Response> {
   await ensureReadable(file);
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
-  const wait = options.wait ?? waitFor;
-  const storage = options.storage === undefined ? deviceStorage() : options.storage;
   const signal = options.signal;
+  // Cancelled during a pause: over at once, the next file can go.
+  const wait = options.wait ?? ((ms: number) => pause(ms, signal));
+  const storage = options.storage === undefined ? deviceStorage() : options.storage;
   const name = file.name || "datei";
   const total = file.size;
   const key = `${KEPT}${options.purpose}|${name}|${total}|${file.lastModified ?? 0}|${JSON.stringify(options.fields)}`;
@@ -72,7 +74,22 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     options.onStatus?.(response.status);
     return response;
   };
-  const progress = (loaded: number) => options.onProgress?.({ loaded, total });
+  // Only forward: a part that is sent again goes over bytes already counted.
+  let shown = -1;
+  const progress = (loaded: number) => {
+    if (loaded <= shown) return;
+    shown = loaded;
+    options.onProgress?.({ loaded, total });
+  };
+  // A part counts while it goes out: on a slow line one takes most of a minute.
+  // The file is there only with the server's answer, not with its last byte.
+  const sendPart = async (url: string, from: number, body: Blob) => {
+    const init = { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body };
+    if (options.fetch && !options.Request) return await answer(url, init);
+    const response = await progressFetch(url, { ...init, signal }, ({ loaded }) => progress(Math.min(total - 1, from + Math.min(loaded, body.size))), options.Request);
+    options.onStatus?.(response.status);
+    return response;
+  };
 
   const complete = (id: string) =>
     sendAgain(() => answer(`/api/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", headers: { ...json, ...options.headers }, body: JSON.stringify({ size: total }) }), {
@@ -133,11 +150,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       signal?.throwIfAborted();
       let response: Response | null = null;
       try {
-        response = await answer(`${at}?offset=${received}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: file.slice(received, Math.min(total, received + partSize)),
-        });
+        response = await sendPart(`${at}?offset=${received}`, received, file.slice(received, Math.min(total, received + partSize)));
       } catch (error) {
         if (signal?.aborted) throw error;
       }

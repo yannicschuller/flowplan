@@ -17,6 +17,7 @@ import { inkId, type InkImage } from "@/lib/ink/model";
 import { isPicture, notebookPictures, PICTURE_TYPES, preparePicture, uploadToPage, type NotebookPicture } from "./notebook-media";
 import { StickerPanel } from "./sticker-panel";
 import { CLIP_TYPE, getClip, type PdfClip } from "@/lib/pdf-clip";
+import { isCancelled } from "@/lib/progress-fetch";
 
 type XY = { x: number; y: number };
 // Points per pixel of a picture (96 per inch).
@@ -29,7 +30,6 @@ export function useNotebookInsert({
   current,
   canEdit,
   onError,
-  onBusy,
   onPdf,
   onClip,
   refuse,
@@ -42,7 +42,6 @@ export function useNotebookInsert({
   current: () => string;
   canEdit: boolean;
   onError: (message: string) => void;
-  onBusy: (text: string) => void;
   // A PDF dropped or pasted: imported as sheets.
   onPdf?: (file: File) => void;
   // A region of a PDF dragged from the side panel (#392, lib/pdf-clip.ts).
@@ -86,7 +85,6 @@ export function useNotebookInsert({
       if (!pictures.length && !pdf) onError(t("Bitte ein Bild wählen (PNG, JPEG, WebP, GIF, HEIC).", "Please choose a picture (PNG, JPEG, WebP, GIF, HEIC)."));
       let offset = 0;
       for (const file of pictures.slice(0, 20)) {
-        onBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
         try {
           const ready = await preparePicture(file);
           const uploaded = await uploadToPage(pageId, ready.file);
@@ -97,13 +95,11 @@ export function useNotebookInsert({
           place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
           offset += 18;
         } catch (e) {
-          onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
-        } finally {
-          onBusy("");
+          if (!isCancelled(e)) onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
         }
       }
     },
-    [canEdit, current, onBusy, onError, onPdf, pageId, place, refuse, t],
+    [canEdit, current, onError, onPdf, pageId, place, refuse, t],
   );
 
   // ⌘V with a picture on the clipboard (copied ink goes first, see useInkShortcuts).
