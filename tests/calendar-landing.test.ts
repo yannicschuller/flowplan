@@ -46,7 +46,9 @@ async function setup(rows: Row[], mode: "month" | "week" = "month", day = "2026-
   const button = (id: string) => page.host.querySelector<HTMLButtonElement>(`[data-entry="${id}"] :is(.calendar-event, .calendar-time-body)`)!;
   const press = async (id: string, key: string, more: object = {}) => {
     button(id).focus();
-    await act(async () => void button(id).dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true, ...more })));
+    const event = new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true, ...more });
+    await act(async () => void button(id).dispatchEvent(event));
+    return event.defaultPrevented;
   };
   // The server's answer: the record with its new dates and version, reloaded.
   const saved = (rows: Row[], at: number) => {
@@ -129,6 +131,16 @@ test("a change of the record saved just before the move does not put it back", a
   await c.draw([{ ...moved[0], version: 4, cells: { title: "Neu", start: "2026-10-13" } }]);
   assert.deepEqual(c.on("A"), ["2026-10-13"]);
   await c.end();
+});
+
+test("Alt and an arrow never leave the page while the entry's move is saved", async () => {
+  for (const [mode, cells] of [["month", { start: "2026-10-13" }], ["week", { start: "2026-10-13T08:00:00Z", end: "2026-10-13T09:00:00Z" }]] as const) {
+    const c = await setup([row("A", cells)], mode, "2026-10-13");
+    assert.equal(await c.press("A", "ArrowLeft"), true);
+    assert.equal(await c.press("A", "ArrowLeft"), true, mode);
+    assert.equal(c.sent.length, 1);
+    await c.end();
+  }
 });
 
 test("the focus goes along with an entry moved with the keyboard, and back", async () => {

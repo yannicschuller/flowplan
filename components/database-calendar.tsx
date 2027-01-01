@@ -669,7 +669,7 @@ export default function DatabaseCalendar({
           }}
           onKeyDown={(e) => {
             // Alt + ←/→ moves the entry by a day, Alt + ↑/↓ by a week.
-            if (!e.altKey || !movable(row) || held(row)) return;
+            if (!e.altKey || !movable(row)) return;
             const days = {
               ArrowLeft: -1,
               ArrowRight: 1,
@@ -677,7 +677,9 @@ export default function DatabaseCalendar({
               ArrowDown: 7,
             }[e.key];
             if (!days) return;
+            // Also while its last move is saved: Alt + ← would leave the page.
             e.preventDefault();
+            if (held(row)) return;
             follow(row);
             void apply(row, version, {
               operation: "move-calendar",
@@ -1347,7 +1349,6 @@ export default function DatabaseCalendar({
                                     }
                                     if (
                                       !movable(actual) ||
-                                      held(actual) ||
                                       !e.altKey ||
                                       ![
                                         "ArrowUp",
@@ -1358,6 +1359,7 @@ export default function DatabaseCalendar({
                                     )
                                       return;
                                     e.preventDefault();
+                                    if (held(actual)) return;
                                     follow(actual);
                                     if (
                                       e.key === "ArrowLeft" ||
@@ -1422,12 +1424,9 @@ export default function DatabaseCalendar({
                                           {...handlers}
                                           onKeyDown={(e) => {
                                             if (e.key === "Escape") cancel();
-                                            if (
-                                              !held(actual) &&
-                                              (e.key === "ArrowUp" ||
-                                                e.key === "ArrowDown")
-                                            ) {
+                                            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                                               e.preventDefault();
+                                              if (held(actual)) return;
                                               shift(
                                                 actual,
                                                 edge === "start"
