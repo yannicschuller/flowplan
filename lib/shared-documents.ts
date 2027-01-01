@@ -49,8 +49,9 @@ export function sharedDocuments<T>({ idle, close }: { idle: number; close: (doc:
     has: (src: string) => !!find(src),
     // One that was loaded elsewhere.
     put: (src: string, doc: Promise<T>) => void add(src, doc, true),
-    // Another document is at the address now. Who shows the old one still
-    // has it until it is given back.
+    // Another document is at the address now. Who shows the old one has it
+    // until it is given back, and then it is among the last few: its pages
+    // may still be on the screen until the new ones are drawn.
     forget(at: (src: string) => boolean) {
       for (const entry of [...entries])
         if (entry.src !== null && at(entry.src)) {

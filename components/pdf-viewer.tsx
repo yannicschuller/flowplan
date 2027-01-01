@@ -171,6 +171,7 @@ export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.c
 // hundred PDFs loads those near the screen, three at a time, and lets go of
 // each once its page is drawn.
 const thumbnailTurn = turns(3);
+const THUMBNAIL_MARGIN = "300px 0px";
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
@@ -187,7 +188,7 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
     const el = canvas.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") return setNear(true);
-    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { rootMargin: "300px 0px" });
+    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { rootMargin: THUMBNAIL_MARGIN });
     observer.observe(el);
     return () => observer.disconnect();
   }, [failed]);
@@ -215,7 +216,8 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
       waiting = false;
     };
   }, [near, src, width, wanted]);
-  return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
+  // An upright A4 page until it is drawn: most are, and nothing moves then.
+  return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} width={width} height={Math.round(width * Math.SQRT2)} className="pdf-thumb" />;
 }
 
 // A PDF block at full width (#1000): its name and size, the current page
@@ -365,6 +367,18 @@ export const fileLink = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY
 // The inline viewers of static PDF blocks at full width, by their element;
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();
+function onceNear(el: Element, then: () => void) {
+  if (typeof IntersectionObserver === "undefined") return then();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      then();
+    },
+    { rootMargin: THUMBNAIL_MARGIN },
+  );
+  observer.observe(el);
+}
 // Static PDF blocks (read-only pages, published pages) get their preview:
 // the first page, or at full width (#1000) and with all pages (#2001) the
 // inline viewer.
@@ -395,10 +409,16 @@ function decorate(root: ParentNode, locale: Locale) {
     }
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-thumb";
+    canvas.width = 260;
+    canvas.height = Math.round(260 * Math.SQRT2);
     block.prepend(canvas);
-    loadPdf(src)
-      .then((doc) => renderPage(doc, 1, canvas, 260))
-      .catch(() => canvas.remove());
+    onceNear(canvas, async () => {
+      const done = await thumbnailTurn();
+      const held = borrowPdf(src);
+      await held.doc.then((doc) => renderPage(doc, 1, canvas, 260)).catch(() => canvas.remove());
+      held.release();
+      done();
+    });
   }
 }
 
