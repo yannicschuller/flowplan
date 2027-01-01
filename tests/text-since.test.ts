@@ -13,7 +13,7 @@ const { inRequestScope } = await import("./helpers/next-request");
 const { id, run, one } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { pageRequest, withPageRows } = await import("../components/page-rows");
+const { pageRequest, setOfflineCopy, withPageRows } = await import("../components/page-rows");
 const { appRowsKeys } = await import("../lib/offline-kind");
 const general = await import("../app/api/[...path]/handler");
 
@@ -65,6 +65,21 @@ test("opened again, a document comes without the text the tab has, and the visit
   // The service worker must not take it for the page (public/sw.js).
   assert.equal(appRowsKeys(pageRequest(doc, kept))!.keep(second.headers.get("x-flowplan-rows")), null);
   assert.equal(appRowsKeys(pageRequest(doc, null))!.keep(first.headers.get("x-flowplan-rows")), `/api/pages/${doc}`);
+});
+
+test("with an offline copy on the device a page comes whole: the copy is renewed with each visit", async () => {
+  const kept = (await get(pageRequest(doc, null))).answer;
+  setOfflineCopy(true);
+  try {
+    const url = pageRequest(doc, kept);
+    const again = await get(url, visit);
+    assert.equal(again.answer.html, kept.html);
+    // Only a whole answer is kept for offline use (public/sw.js).
+    assert.equal(appRowsKeys(url)!.keep(again.headers.get("x-flowplan-rows")), `/api/pages/${doc}`);
+  } finally {
+    setOfflineCopy(false);
+  }
+  assert.match(pageRequest(doc, kept), /textSince=/);
 });
 
 test("another text comes whole", async () => {
