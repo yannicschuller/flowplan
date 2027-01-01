@@ -2578,6 +2578,7 @@ const exact: Record<string, string> = {
   "Ein Eintrag ist für das Token nicht (mehr) sichtbar und wurde nur mit seinem Titel übernommen.": "An item is not (or no longer) visible to the token and was imported with its title only.",
   "Der Import wurde abgebrochen.": "The import was cancelled.",
   "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.": "The import was interrupted, for example by a restart of the server. Please start it again.",
+  "Der Vorgang wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.": "This was interrupted, for example by a restart of the server. Please start it again.",
   "Ein Dokument konnte nicht gelesen werden.": "A document could not be read.",
   "Ein Dokument ist zu groß und wurde übersprungen.": "A document is too large and was skipped.",
   "Ein Dokument ohne Inhalt wurde nur mit seinem Titel übernommen.": "A document without content was imported with its title only.",

@@ -9502,6 +9502,7 @@
     "– Ältere Archive lassen sich wie bisher importieren; ältere Server überspringen, was sie nicht kennen.",
     "– Importierte Bereiche und Vorlagen sind privat, Freigaben und Formulare nicht aktiv.",
     "– Ein fehlerhafter Import wird vollständig zurückgerollt.",
+    "– {since=0.18.0} Beim Wiederherstellen siehst du den Fortschritt des Uploads und des Lesens; solange noch nichts geschrieben ist, bricht Abbrechen ab, ohne etwas anzulegen. Die Seite darfst du verlassen: Das Ergebnis kommt dann als Meldung. Archive über 64 MB gehen in Teilen hoch.",
     "– Grenzen: 2 GB ZIP, 20.000 Dateien, 50.000 Seiten, 200.000 Einträge je Datenbank und 64 MB für Seiten, Einträge, Kommentare und Versionen ohne die Dateien (die Datei flowplan.json im Archiv) – je nach Inhalt reicht das für rund 100.000 Einträge. Dieselbe Grenze gilt beim Export, beim Import und beim Wiederherstellen; Versionen von Datenbanken kommen nur mit, solange sie darin Platz haben.",
     "Konten, Sitzungen und Anmeldung gehören nicht dazu – die sichert der Betrieb täglich mit der gesamten Instanz."
    ]
@@ -18064,7 +18065,7 @@
    "anchor": "wege-zur-wiederherstellung",
    "paragraphs": [
     "– Aus einer geplanten Sicherung im Datenordner, im Bucket oder auf dem SFTP-Server: in der Liste unter Einstellungen → Instanz → Speicher & Sicherung → Sicherung → Vorhandene Sicherungen auswählen und Wiederherstellen wählen – ohne Herunter- und Hochladen. Siehe Aus der Liste wiederherstellen. {since=0.16.0}",
-    "– Aus einer Instanzsicherung: unter Einstellungen → Instanz → Speicher & Sicherung → Umzug & Wiederherstellen → Aus Sicherung wiederherstellen {since=0.14.1} (ganz unten) hochladen und mit dem Namen der Instanz bestätigen {since=0.18.0}. Flowplan prüft sie und übernimmt sie beim nächsten Neustart; der vorherige Stand bleibt unter pre-restore-… im Datenverzeichnis.",
+    "– Aus einer Instanzsicherung: unter Einstellungen → Instanz → Speicher & Sicherung → Umzug & Wiederherstellen → Aus Sicherung wiederherstellen {since=0.14.1} (ganz unten) hochladen und mit dem Namen der Instanz bestätigen {since=0.18.0}. Der Upload zeigt seinen Fortschritt, lässt sich abbrechen und geht ab 64 MB in Teilen an einem Proxy mit Größengrenze vorbei {since=0.18.0}. Flowplan prüft sie und übernimmt sie beim nächsten Neustart; der vorherige Stand bleibt unter pre-restore-… im Datenverzeichnis.",
     "– Aus einer geplanten Sicherung bei gestoppter App: eine verschlüsselte erst entschlüsseln, dann die bestehende flowplan.sqlite samt -wal und -shm beiseitelegen und die Sicherung als /app/data/flowplan.sqlite einsetzen. Mit S3 kommen die Dateien aus dem Bucket nach.",
     "– Auf einem neuen Host mit S3: neue Installation mit denselben S3_*-Variablen und leerem Volume starten. Litestream stellt die Datenbank her, die Dateien folgen im Hintergrund. Die alte Instanz vorher stoppen; secrets.key und web-push-keys.json liegen nicht im Bucket (siehe Instanz umziehen, Weg C).",
     "– Auf einen anderen Server umziehen: siehe Instanz umziehen – das eingebaute Umzugswerkzeug holt Datenbank, Dateien und Schlüssel direkt von der alten Instanz, mit wenigen Minuten Ausfallzeit.",
@@ -19860,6 +19861,7 @@
     "sqlite3 /app/data/flowplan.sqlite \"VACUUM INTO '/backup/flowplan.sqlite'\"",
     "Dazu uploads/ und web-push-keys.json mitsichern.",
     "Einstellungen → Instanz → Speicher & Sicherung → Sicherung zeigt einen Überblick der geplanten Sicherung und listet die vorhandenen Sicherungen jedes Ziels mit Prüfen und Wiederherstellen – siehe Aus der Liste wiederherstellen. {since=0.16.0}",
+    "Jetzt sichern läuft auf dem Server weiter, auch wenn du die Seite schließt. Dauert es länger als einen Moment, zeigt die Karte den Schritt (Kopie der Datenbank, Übertragung, Aufräumen, SFTP-Ziel) und seit wann die Sicherung läuft, auch bei einer geplanten oder auf einem anderen Gerät gestarteten. {since=0.18.0}",
     "Mit PostgreSQL werden die geplanten Sicherungen und Jetzt sichern zu pg_dump-Archiven (flowplan-….dump), Litestream entfällt; Ziele, Verschlüsselung und Aufbewahrung bleiben gleich. Siehe Sicherungen mit pg_dump.",
     "Das Inhaltsarchiv unter Einstellungen → Import & Export → Export → Arbeitsbereich als ZIP sichert einen Arbeitsbereich, ersetzt aber keine Instanzsicherung mit Konten und Rechten."
    ]
@@ -32548,6 +32550,7 @@
     "– Older archives import as before; older servers skip what they do not know.",
     "– Imported spaces and templates are private, shares and forms are not active.",
     "– A failed import is rolled back completely.",
+    "– {since=0.18.0} While an archive is restored you see the progress of the upload and of reading it; as long as nothing is written yet, Cancel stops it without creating anything. You may leave the page: the result then comes as a message. Archives above 64 MB go up in parts.",
     "– Limits: 2 GB ZIP, 20,000 files, 50,000 pages, 200,000 records per database and 64 MB for pages, records, comments and versions without the files (the file flowplan.json in the archive) – depending on the content, enough for around 100,000 records. The same limit applies to export, import and restore; database versions only go along as long as they fit.",
     "Accounts, sessions and sign-in are not part of it – operations back them up every day with the whole instance."
    ]
@@ -41106,7 +41109,7 @@
    "anchor": "ways-to-restore",
    "paragraphs": [
     "– From a scheduled backup in the data folder, the bucket or on the SFTP server: pick it in the list under Settings → Instance → Storage & backup → Backup → Existing backups and choose Restore – no download and upload needed. See Restore from the list. {since=0.16.0}",
-    "– From an instance backup: upload it under Settings → Instance → Storage & backup → Move & restore → Restore from backup {since=0.14.1} (at the very end) and confirm with the instance's name {since=0.18.0}. Flowplan checks it and applies it on the next restart; the previous state stays as pre-restore-… in the data directory.",
+    "– From an instance backup: upload it under Settings → Instance → Storage & backup → Move & restore → Restore from backup {since=0.14.1} (at the very end) and confirm with the instance's name {since=0.18.0}. The upload shows its progress, can be cancelled and goes in parts above 64 MB, past a proxy's size limit {since=0.18.0}. Flowplan checks it and applies it on the next restart; the previous state stays as pre-restore-… in the data directory.",
     "– From a scheduled backup, with the app stopped: decrypt an encrypted one first, then move the existing flowplan.sqlite with -wal and -shm aside and put the backup in place as /app/data/flowplan.sqlite. With S3, the files follow from the bucket.",
     "– On a new host with S3: start a new installation with the same S3_* variables and an empty volume. Litestream restores the database, the files follow in the background. Stop the old instance first; secrets.key and web-push-keys.json are not in the bucket (see Moving an instance, way C).",
     "– Moving to another server: see Moving an instance – the built-in move tool fetches database, files and keys straight from the old instance, with a few minutes of downtime.",
@@ -42902,6 +42905,7 @@
     "sqlite3 /app/data/flowplan.sqlite \"VACUUM INTO '/backup/flowplan.sqlite'\"",
     "Back up uploads/ and web-push-keys.json as well.",
     "Settings → Instance → Storage & backup → Backup shows an overview of the scheduled backup and lists the existing backups of each target with Verify and Restore – see Restore from the list. {since=0.16.0}",
+    "Back up now goes on on the server even when you close the page. When it takes longer than a moment, the card shows the step (copy of the database, transfer, clean-up, SFTP target) and how long the backup has been running, also for a scheduled one or one started on another device. {since=0.18.0}",
     "With PostgreSQL, scheduled backups and Back up now become pg_dump archives (flowplan-….dump) and Litestream is not used; targets, encryption and retention stay the same. See Backups with pg_dump.",
     "The content archive under Settings → Import & export → Export → Workspace as ZIP backs up a workspace but does not replace an instance backup with accounts and permissions."
    ]

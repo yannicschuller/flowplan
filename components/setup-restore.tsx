@@ -16,6 +16,7 @@ import { FileButton } from "./file-button";
 import { useT } from "./i18n";
 import { PasswordField } from "./password-input";
 import { counted } from "@/lib/counted";
+import { proxyTooLarge } from "@/lib/restore-upload";
 
 type Source = "file" | "s3" | "sftp";
 const ENDPOINT = "/api/setup/restore";
@@ -90,7 +91,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
       if (xhr.status >= 200 && xhr.status < 300 && data.result) {
         setResult(data.result);
         setBusy(false);
-      } else fail(serverMessage(data.error || t("Wiederherstellung fehlgeschlagen.", "Restore failed.")), data.needsKey);
+      } else fail(data.error ? serverMessage(data.error) : xhr.status === 413 ? proxyTooLarge(t) : t("Wiederherstellung fehlgeschlagen.", "Restore failed."), data.needsKey);
     };
     xhr.onerror = () => {
       setUploaded(null);

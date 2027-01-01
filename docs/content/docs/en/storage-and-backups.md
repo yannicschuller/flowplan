@@ -92,6 +92,8 @@ Back up `uploads/` and `web-push-keys.json` as well.
 
 **Settings → Instance → Storage & backup → Backup** shows an overview of the scheduled backup and lists the existing backups of each target with **Verify** and **Restore** – see [Restore from the list](/restore#restore-from-the-list). {since=0.16.0}
 
+**Back up now** goes on on the server even when you close the page. When it takes longer than a moment, the card shows the step (copy of the database, transfer, clean-up, SFTP target) and how long the backup has been running, also for a scheduled one or one started on another device. {since=0.18.0}
+
 With **PostgreSQL**, scheduled backups and **Back up now** become `pg_dump` archives (`flowplan-….dump`) and Litestream is not used; targets, encryption and retention stay the same. See [Backups with pg_dump](/postgresql#backups-with-pg-dump).
 
 The content archive under **Settings → Import & export → Export → Workspace as ZIP** backs up a workspace but does not replace an instance backup with accounts and permissions.

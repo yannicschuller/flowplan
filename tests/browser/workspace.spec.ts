@@ -506,7 +506,11 @@ test("content archives download and restore through settings with files intact",
   });
   const response = await responsePromise;
   expect(response.ok(), await response.text()).toBe(true);
-  const restored = await response.json();
+  // A background job.
+  const { job } = await response.json();
+  const state = async () => (await page.request.get(`/api/import/source/job?id=${job}`)).json();
+  await expect.poll(async () => (await state()).status).toBe("done");
+  const restored = (await state()).result;
   expect(restored.pages).toBe(2);
   expect(restored.files).toBe(1);
   await expect(

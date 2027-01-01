@@ -92,6 +92,8 @@ Dazu `uploads/` und `web-push-keys.json` mitsichern.
 
 **Einstellungen → Instanz → Speicher & Sicherung → Sicherung** zeigt einen Überblick der geplanten Sicherung und listet die vorhandenen Sicherungen jedes Ziels mit **Prüfen** und **Wiederherstellen** – siehe [Aus der Liste wiederherstellen](/restore#aus-der-liste-wiederherstellen). {since=0.16.0}
 
+**Jetzt sichern** läuft auf dem Server weiter, auch wenn du die Seite schließt. Dauert es länger als einen Moment, zeigt die Karte den Schritt (Kopie der Datenbank, Übertragung, Aufräumen, SFTP-Ziel) und seit wann die Sicherung läuft, auch bei einer geplanten oder auf einem anderen Gerät gestarteten. {since=0.18.0}
+
 Mit **PostgreSQL** werden die geplanten Sicherungen und **Jetzt sichern** zu `pg_dump`-Archiven (`flowplan-….dump`), Litestream entfällt; Ziele, Verschlüsselung und Aufbewahrung bleiben gleich. Siehe [Sicherungen mit pg_dump](/postgresql#sicherungen-mit-pg-dump).
 
 Das Inhaltsarchiv unter **Einstellungen → Import & Export → Export → Arbeitsbereich als ZIP** sichert einen Arbeitsbereich, ersetzt aber keine Instanzsicherung mit Konten und Rechten.

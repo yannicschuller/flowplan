@@ -4487,6 +4487,29 @@ const pages: Scene[] = [
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
     },
   },
+  // A scheduled backup's run going on: its step and how long it takes.
+  {
+    id: "admin-backup-running",
+    group: "Admin",
+    title: "Backups – a run going on",
+    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/backups?job=1", async (route) => {
+        const response = await route.fetch();
+        const now = await page.evaluate(() => Date.now());
+        await route.fulfill({ response, json: { ...(await response.json()), backup: { id: "run", startedAt: now - 252_000, step: "upload" } } });
+      });
+      await page.route(adminData, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const now = await page.evaluate(() => Date.now());
+        if (data.backup) data.backup.run = { id: "run", startedAt: now - 252_000, step: "upload" };
+        await route.fulfill({ response, json: data });
+      });
+      await ctx.open("#settings/instance/storage");
+      await page.getByRole("progressbar", { name: "Backup running" }).scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "admin-backup-restore-confirm",
     group: "Admin",
@@ -9962,6 +9985,20 @@ const dialogScenes: Scene[] = [
       const wizard = page.getByRole("dialog", { name: "Import" });
       await wizard.getByLabel("File to import").setInputFiles({ name: "Notes.enex", mimeType: "application/xml", buffer: Buffer.from("<en-export></en-export>") });
       await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
+    },
+  },
+  // An archive being restored: the server's step with its bar and Cancel.
+  {
+    id: "archive-restore-running",
+    group: "Pages",
+    title: "Import & export: an archive being restored",
+    path: "#settings/data",
+    covers: ["components/restore-progress.tsx", "components/settings/user/data.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await page.getByLabel("Choose ZIP archive").setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await button(page, "Cancel").scrollIntoViewIfNeeded();
     },
   },
   {

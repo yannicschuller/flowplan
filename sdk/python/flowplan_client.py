@@ -5489,6 +5489,8 @@ ExportBackupQuery = TypedDict("ExportBackupQuery", {
 
 ImportBackupQuery = TypedDict("ImportBackupQuery", {
     "workspace": Required[str],  # Workspace ID
+    "upload": str,  # The id of an archive sent in parts, instead of the body
+    "background": Literal["0", "1"],  # 1: answer with a job instead of the result
 }, total=False)
 
 SendUploadPartQuery = TypedDict("SendUploadPartQuery", {
@@ -6589,11 +6591,11 @@ class FlowplanClient:
         return self._bytes("GET", "/api/backup", query=dict(query) if query else None, headers=headers)
 
     def import_backup(self, body: bytes, query: "ImportBackupQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Restore a workspace backup — Write tokens of an editor. The body is the ZIP itself, up to 2 GB. (POST /api/backup)"""
+        """Restore a workspace backup — Write tokens of an editor. The body is the ZIP itself, up to 2 GB, or `upload` names one sent in parts (POST /api/uploads, purpose `import`, target `archive`). `background=1` (since 0.18.0) answers at once with 202 and `job` (an id) and restores afterwards; `GET /api/import/source/job?id=<job>` then reports it (`POST` cancels it while it only reads). One such restore per person at a time (409). (POST /api/backup)"""
         return self._json("POST", "/api/backup", raw=body, content_type="application/zip", query=dict(query) if query else None, headers=headers)
 
     def start_chunked_upload(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`, `expectedVersion`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads)"""
+        """Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`, `expectedVersion`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`); with `target: "archive"` (and `workspaceId`, since 0.18.0) the `upload` id is for POST /api/backup. The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads)"""
         return self._json("POST", "/api/uploads", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def chunked_upload_status(self, upload_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

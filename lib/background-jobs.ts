@@ -311,6 +311,9 @@ export async function jobOutcome(
   return row.status === "done" ? { status: "done", value: parsed.value } : { status: "failed", error: restoredError(parsed.error) };
 }
 
+export const jobKindOf = async (user: Pick<Identity, "id">, jobId: string) =>
+  (await one<{ kind: JobKind }>("SELECT kind FROM background_jobs WHERE id=? AND user_id=? AND launched=1", jobId, user.id))?.kind;
+
 // The step a running job reported last (jobProgress), if any.
 function runningStep(outcome: string | null): JobStep | null {
   if (!outcome) return null;

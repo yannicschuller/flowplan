@@ -1,4 +1,5 @@
 import { serverError } from "@/lib/request-context";
+import { after } from "next/server";
 import { createWriteStream, mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -12,7 +13,8 @@ import {
   exportArchiveStream,
   importArchive,
 } from "@/lib/archive";
-import { trackJob, trackStream } from "@/lib/background-jobs";
+import { blockingJob, launchJob, trackJob, trackStream } from "@/lib/background-jobs";
+import { withIdempotency } from "@/lib/idempotency";
 import { downloadBody } from "@/lib/zip-parts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,18 +55,43 @@ export async function GET(req: Request) {
     return error(e);
   }
 }
-export async function POST(req: Request) {
+// The restore: the ZIP as the body, or `upload`, the id of one that came in
+// parts (/api/uploads, target "archive"). background=1 (the web app) answers
+// at once with a job, whose state is at GET /api/import/source/job: a large
+// archive outlasts a proxy's timeout. Sent again with the same
+// Idempotency-Key it is the same restore.
+export const POST = withIdempotency(handlePOST, { check: checkOrigin });
+async function handlePOST(req: Request) {
   const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "tmp");
   const file = resolve(dir, `upload-${randomUUID()}.zip`);
+  let discard = () => rmSync(file, { force: true });
+  let launched = false;
   try {
     await checkOrigin(req);
     const user = await requireUser();
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+    const query = new URL(req.url).searchParams;
     const wid = z
       .string()
       .uuid()
-      .parse(new URL(req.url).searchParams.get("workspace"));
+      .parse(query.get("workspace"));
     await requireMember(user, wid, "editor");
+    const run = async (path: string) => {
+      const work = () => importArchive(user, wid, path);
+      if (query.get("background") !== "1") return Response.json(await trackJob(user, "archive", "Flowplan", work, "import"));
+      const running = await blockingJob(user, "archive");
+      if (running) return Response.json({ error: "Es läuft schon eine Wiederherstellung.", running }, { status: 409 });
+      const job = await launchJob(user, "archive", "Flowplan", () => work().finally(discard), (task) => after(task), { cancellable: true });
+      launched = true;
+      return Response.json({ job }, { status: 202 });
+    };
+    const sent = query.get("upload");
+    if (sent) {
+      const { discardImportUpload, importUploadFile } = await import("@/lib/importers/upload");
+      const path = await importUploadFile(user.id, sent);
+      discard = () => discardImportUpload(user.id, sent);
+      return await run(path);
+    }
     if (Number(req.headers.get("content-length") || 0) > LARGE_ARCHIVE_LIMIT)
       throw new HttpError(413, "ZIP darf maximal 2 GB groß sein.");
     if (!req.body) throw new HttpError(400, "Archiv fehlt.");
@@ -84,10 +111,10 @@ export async function POST(req: Request) {
       Readable.fromWeb(req.body.pipeThrough(limit) as never),
       createWriteStream(file, { flags: "wx" }),
     );
-    return Response.json(await trackJob(user, "archive", "Flowplan", () => importArchive(user, wid, file), "import"));
+    return await run(file);
   } catch (e) {
     return error(e);
   } finally {
-    rmSync(file, { force: true });
+    if (!launched) discard();
   }
 }

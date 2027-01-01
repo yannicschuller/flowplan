@@ -26,6 +26,7 @@ import { lockedPageIds } from "./journal-extras";
 import { parseRecurrence, parseRepeat } from "./recurrence";
 import { quotaCheckpoint } from "./instance-ops";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
+import { jobProgress, jobStopPoint, jobWrites } from "./background-jobs";
 import { instanceSettings } from "./instance-settings";
 import { mapFileCell } from "./file-cells";
 import { spaceColorSchema } from "./space-appearance";
@@ -1447,8 +1448,10 @@ export async function importArchive(
 // (MANIFEST_LIMIT).
 async function preparedDocuments(pages: z.infer<typeof archiveSchema>["pages"], rewriteHtml: (html: string) => string) {
   const prepared = new Map<object, StoredHtml>();
-  for (const p of pages) {
+  for (const [done, p] of pages.entries()) {
     if (p.kind === "database" || p.kind === "whiteboard") continue;
+    await jobStopPoint();
+    await jobProgress(0.1 + (0.6 * done) / pages.length, { phase: "prepare", done, total: pages.length });
     for (const source of [p, ...(p.kind === "document" || p.kind === "journal" ? p.snapshots : [])]) {
       const html = rewriteHtml(source.html!);
       const stored = await preparedDocument(cleanHtml(html));
@@ -1632,6 +1635,10 @@ async function importEntries(
     // before it, the files their place (moved from the unpacked archive).
     await transaction(async () => await enforceUserStorage(user, importedBytes));
     const prepared = await preparedDocuments(data.pages, rewriteHtml);
+    // As a background job (lib/background-jobs.ts): from here on it writes,
+    // so it can no longer be cancelled. The transaction reports no share.
+    await jobWrites();
+    await jobProgress(0.7, { phase: "write", done: 0, total: Math.max(1, data.pages.length) });
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     mkdirSync(dir, { recursive: true });
     for (const f of data.files) {

@@ -11,8 +11,10 @@
 //   DELETE /api/uploads/{id}            { ok }
 // purpose "upload": `fields` are the form fields of POST /api/upload (pageId,
 // purpose, spaceId, parentId, rowId, fileId); "import": workspaceId, spaceId
-// and target ("source" or "zip"). The limits of the target are checked at
-// the start, before anything is sent, and again at the end.
+// and target ("source" or "zip"), or for a restore the target "archive"
+// (workspaceId; the id for /api/backup) or "instance" (administration; the
+// id for /api/admin/instance-backup). The limits of the target are checked
+// at the start, before anything is sent, and again at the end.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
@@ -24,6 +26,7 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { withIdempotency } from "@/lib/idempotency";
 import { IDEMPOTENCY_HEADER, isIdempotencyKey } from "@/lib/idempotency-key";
 import { incomingDir, sweepIncoming } from "@/lib/multipart-stream";
+import { requireAdmin, requireMember } from "@/lib/permissions";
 import { readJsonLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { uploadsDir } from "@/lib/storage";
@@ -58,6 +61,17 @@ async function limitsFor(user: Identity, purpose: (typeof UPLOAD_PURPOSES)[numbe
     const maxUpload = await maxUploadMbFor(user);
     await checkUploadStart(user, fields, file);
     return { maxBytes: maxUpload * 1024 * 1024, tooLarge: () => uploadTooLarge(maxUpload, user) };
+  }
+  // A restore: a workspace's archive, a backup of the whole instance.
+  if (fields.get("target") === "archive") {
+    const { LARGE_ARCHIVE_LIMIT } = await import("@/lib/archive");
+    await requireMember(user, z.uuid().parse(fields.get("workspaceId")), "editor");
+    return { maxBytes: LARGE_ARCHIVE_LIMIT, tooLarge: () => new HttpError(413, "ZIP darf maximal 2 GB groß sein.") };
+  }
+  if (fields.get("target") === "instance") {
+    const { INSTANCE_ARCHIVE_LIMIT } = await import("@/lib/instance-backup");
+    requireAdmin(user);
+    return { maxBytes: INSTANCE_ARCHIVE_LIMIT, tooLarge: () => new HttpError(413, "Sicherung ist zu groß.") };
   }
   const upload = await import("@/lib/importers/upload");
   const limitMb = await upload.importLimitFor(user);
