@@ -52,7 +52,7 @@ Selected elements show a bar with colour, font size, bold, alignment, line width
 
 A double click edits an element's text. Copy and paste work between whiteboards too. **Italic** and **Underline** apply to an element's whole text, like **Bold**.
 
-**Text fit** in the bar, for shapes and text: **Grow shape to fit text** (default for new ones) never gets lower than its text; **Shrink text to fit** shrinks the font to 6 px; **Fixed** marks cut text at the bottom edge. Scaling a selection rewraps growing text. Font sizes start at 6 px. {since=0.14.1}
+**Text fit** in the bar, for shapes and text: **Grow shape to fit text** (default for new ones) never gets lower than its text; **Shrink text to fit** shrinks the font to 6 px; **Fixed** marks cut text at the bottom edge. Scaling a selection rewraps growing text. Sizes start at 6 px. {since=0.14.1}
 
 ## Group
 

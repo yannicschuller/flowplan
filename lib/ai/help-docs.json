@@ -45247,7 +45247,7 @@
    "paragraphs": [
     "Selected elements show a bar with colour, font size, bold, alignment, line width and style, Bring forward/Send backward, Duplicate (⌘ D) and Delete (Del). Sticky notes and text can also be hidden like a spoiler, revealed with a click. On a phone this bar is one row that scrolls sideways. A click or tap on an empty spot of the board deselects, as does picking the Hand tool. {since=0.9.8}",
     "A double click edits an element's text. Copy and paste work between whiteboards too. Italic and Underline apply to an element's whole text, like Bold.",
-    "Text fit in the bar, for shapes and text: Grow shape to fit text (default for new ones) never gets lower than its text; Shrink text to fit shrinks the font to 6 px; Fixed marks cut text at the bottom edge. Scaling a selection rewraps growing text. Font sizes start at 6 px. {since=0.14.1}"
+    "Text fit in the bar, for shapes and text: Grow shape to fit text (default for new ones) never gets lower than its text; Shrink text to fit shrinks the font to 6 px; Fixed marks cut text at the bottom edge. Scaling a selection rewraps growing text. Sizes start at 6 px. {since=0.14.1}"
    ]
   },
   {
