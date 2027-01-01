@@ -65,7 +65,7 @@ export function useConversation(channelId: string, around: number | null, userId
     const ask = () => void fetchPage(channelId, around !== null ? { before: String(around + 25), limit: "50" } : { limit: "50" })
       .then((page) => {
         if (!alive) return;
-        if (copy) return setState((s) => ({ ...s, ...withReopened(s, page), channel: channelNow(s.channel, page.channel), refs: mergeRefs(s.refs, page.refs), fresh: true, pinned: page.pinned ?? [] }));
+        if (copy) return setState((s) => ({ ...s, ...withReopened(s, page, copy), channel: channelNow(s.channel, page.channel), refs: mergeRefs(s.refs, page.refs), fresh: true, pinned: page.pinned ?? [] }));
         // Around a message far back: the rest up to now comes while scrolling down.
         const last = lastStoredSeq(page.messages);
         const hasNewer = around !== null && last !== null && page.channel.lastSeq > last;

@@ -19,16 +19,19 @@ const { CHAT_CHANGED_EVENT } = await import("../components/use-workspace-signals
 type Row = { id: string; kind: "channel" | "direct"; lastSeq: number; readSeq: number; unread: number };
 const stored: Row[] = ["a", "b", "c"].map((id) => ({ id, kind: "channel", lastSeq: 1, readSeq: 1, unread: 0 }));
 let asked: (string | null)[] = [];
+let gate: Promise<void> | null = null;
 // GET /api/chat/channels as lib/chat.ts listChannels answers it.
 globalThis.fetch = (async (url: string) => {
   const ids = new URL(url, "https://flowplan.test").searchParams.get("ids");
   asked.push(ids);
   const rows = stored.filter((c) => !ids || ids.split(",").includes(c.id)).map((c) => ({ ...c }));
-  return Response.json({
+  const answer = Response.json({
     enabled: true, retentionDays: null,
     channels: rows.filter((c) => c.kind === "channel"), direct: rows.filter((c) => c.kind === "direct"),
     ...(ids ? { order: stored.map((c) => [c.id, c.lastSeq, c.readSeq]) } : {}),
   });
+  await gate;
+  return answer;
 }) as typeof fetch;
 const root = createRoot(document.createElement("div"));
 const View = () => {
@@ -69,6 +72,20 @@ test("read on another device, a new conversation and one no longer there come wi
   said(["d"]);
   await settle(900);
   assert.deepEqual(asked, ["d"]);
+});
+
+test("read here while the answer is on its way: it stays read", async () => {
+  Object.assign(stored[0], { lastSeq: 3, unread: 1 });
+  const held = Promise.withResolvers<void>();
+  gate = held.promise;
+  said(["a"]);
+  await settle(900);
+  patchConversation("w1", "a", { unread: 0, mentions: 0, readSeq: 3 });
+  Object.assign(stored[0], { readSeq: 3, unread: 0 });
+  gate = null;
+  held.resolve();
+  await settle();
+  assert.equal(conversationOf("w1", "a")?.unread, 0);
 });
 
 test("the whole list after a reconnect, when asked for, and when asking by id failed", async () => {

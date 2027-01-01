@@ -104,12 +104,13 @@ export function copyOf<C extends Loaded>(s: C): C {
   return { ...s, messages: stored.slice(-COPY_MESSAGES), hasOlder: s.hasOlder || stored.length > COPY_MESSAGES };
 }
 // That copy once the server's latest page is there: the page, with what was
-// written here meanwhile. The rest of the copy may have changed since, and is
-// loaded again while scrolling up.
-export function withReopened(s: Loaded, page: LoadedPage): Loaded {
+// written here meanwhile. The rest of the copy may have changed since or be
+// gone (kept only for some days), and is loaded again while scrolling up.
+export function withReopened(s: Loaded, page: LoadedPage, copy: Pick<Loaded, "messages">): Loaded {
   const last = lastStoredSeq(page.messages) ?? -1;
   const there = new Set(page.messages.map((m) => m.id));
-  return { messages: mergeMessages(s.messages.filter((m) => there.has(m.id) || !isStored(m) || m.seq > last), page.messages), hasOlder: !!page.hasOlder, hasNewer: false };
+  const copied = new Set(copy.messages.map((m) => m.id));
+  return { messages: mergeMessages(s.messages.filter((m) => there.has(m.id) || !isStored(m) || (m.seq > last && !copied.has(m.id))), page.messages), hasOlder: !!page.hasOlder, hasNewer: false };
 }
 // Messages written or changed here. One the server has stored behind messages
 // that are not loaded yet waits at the end, as those on their way do, until
@@ -226,10 +227,13 @@ export function chatBadgeTotal(list: readonly (Pick<ChannelSummary, "kind" | "un
 }
 // At most this many conversations are asked for by id (GET /api/chat/channels).
 export const CHANNELS_ASKED = 50;
+// Read marks only go up: an answer that knows less than what was read here
+// was on its way before that, and does not bring the count back.
+type Listed = Pick<ChannelSummary, "id" | "kind" | "lastSeq" | "readSeq" | "unread" | "mentions">;
+const readHere = <C extends Listed>(had: C | undefined, now: C): C => (had && had.readSeq > now.readSeq && had.readSeq >= now.lastSeq ? { ...now, readSeq: had.readSeq, unread: 0, mentions: 0 } : now);
 // The list with the conversations asked for by id (`part`) in their place,
 // without those the person no longer reads, and `also`: the ids of others
 // that changed meanwhile, or that are new here, still to be asked for.
-type Listed = Pick<ChannelSummary, "id" | "kind" | "lastSeq" | "readSeq">;
 export function withConversations<C extends Listed, L extends { channels: C[]; direct: C[] }>(list: L, part: L & { order: ChannelPlace[] }): { list: L; also: string[] } {
   const { order, ...rest } = part;
   const fresh = new Map([...part.channels, ...part.direct].map((c) => [c.id, c]));
@@ -237,9 +241,11 @@ export function withConversations<C extends Listed, L extends { channels: C[]; d
   const shown: C[] = [];
   const also: string[] = [];
   for (const [id, lastSeq, readSeq] of order) {
-    const c = fresh.get(id) ?? known.get(id);
+    const had = known.get(id),
+      now = fresh.get(id);
+    const c = now ? readHere(had, now) : had;
     if (c) shown.push(c);
-    if (!c || (!fresh.has(id) && (c.lastSeq !== lastSeq || c.readSeq !== readSeq))) also.push(id);
+    if (!c || (now ? !!had && had.readSeq > c.readSeq : c.lastSeq !== lastSeq || c.readSeq !== readSeq)) also.push(id);
   }
   return { list: { ...list, ...rest, channels: shown.filter((c) => c.kind !== "direct"), direct: shown.filter((c) => c.kind === "direct") }, also };
 }
