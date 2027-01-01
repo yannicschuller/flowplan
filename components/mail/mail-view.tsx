@@ -327,10 +327,10 @@ function MessageRow({
           ))}
           {team}
         </span>
-        {(e.snippet || account) && (
-          <span className="mail-row-snippet">
+        {(e.snippet || account || e.coming) && (
+          <span className="mail-row-snippet" aria-busy={e.coming || undefined}>
             {account && <span className="mail-row-account">{accountLabel(account)}</span>}
-            {e.snippet}
+            {e.snippet || (e.coming ? "\u00a0" : null)}
           </span>
         )}
         {unread && <span className="sr-only">{t(", ungelesen", ", unread")}</span>}

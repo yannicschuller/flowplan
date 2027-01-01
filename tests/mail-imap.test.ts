@@ -451,3 +451,27 @@ test("IDLE aborted while waiting for the server's “+” still ends (no IDLE le
   assert.ok(Date.now() - started < 5000, "IDLE ended at once");
   imap.close();
 });
+
+test("the newest messages by position: counted once an IDLE has ended, which may move them", async () => {
+  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
+    if (/ SELECT /.test(cmd.text)) return `* 10 EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\n${cmd.tag} OK [READ-WRITE] ok\r\n`;
+    if (/ IDLE$/.test(cmd.text)) {
+      await server.write("+ idling\r\n");
+      assert.equal(await server.reader.readLine(), "DONE");
+      return `* 9 EXPUNGE\r\n* 9 EXPUNGE\r\n${cmd.tag} OK idle done\r\n`;
+    }
+    if (/ FETCH /.test(cmd.text)) return `* 1 FETCH (FLAGS (\\Seen))\r\n* 6 FETCH (UID 60 FLAGS ())\r\n* 7 FETCH (UID 70 FLAGS (\\Seen))\r\n* 8 FETCH (UID 80 FLAGS ())\r\n${cmd.tag} OK done\r\n`;
+    return `${cmd.tag} OK\r\n`;
+  });
+  const updates: string[] = [];
+  const imap = await ImapClient.connect(client, { onUpdate: (u) => updates.push(u.type) });
+  await imap.select("INBOX");
+  assert.deepEqual(updates, [], "what it holds when it is opened is no news");
+  const idle = imap.idle({ timeoutMs: 60_000 });
+  await new Promise((r) => setTimeout(r, 10));
+  const newest = await imap.newest(3);
+  await idle;
+  assert.deepEqual(newest, [{ uid: 60, flags: [] }, { uid: 70, flags: ["\\Seen"] }, { uid: 80, flags: [] }]);
+  assert.match(server.log.at(-1)!, / FETCH 6:\* \(UID FLAGS\)$/);
+  imap.close();
+});

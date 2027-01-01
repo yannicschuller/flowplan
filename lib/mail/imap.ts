@@ -298,7 +298,8 @@ export class ImapClient {
         break;
       case "EXISTS":
         if (this.selected && response.number !== null) this.selected.exists = response.number;
-        if (response.number !== null) this.emit({ type: "exists", count: response.number });
+        // What a mailbox holds when it is opened is no news.
+        if (response.number !== null && this.current?.name !== "SELECT" && this.current?.name !== "EXAMINE") this.emit({ type: "exists", count: response.number });
         break;
       case "RECENT":
         if (this.selected && response.number !== null) this.selected.recent = response.number;
@@ -333,14 +334,14 @@ export class ImapClient {
     return `F${this.tagCounter}`;
   }
 
-  /** Runs one command (queued behind the others; ends IDLE first). */
+  /** Runs one command (queued behind the others; ends IDLE first). A function makes its text when its turn comes. */
   private run(
     name: string,
-    pieces: Piece[],
+    pieces: Piece[] | (() => Piece[]),
     respond?: (challenge: string) => string,
   ): Promise<{ untagged: ImapResponse[]; code: ResponseCode | null; text: string }> {
     this.idleStop?.();
-    const task = this.queue.then(() => this.send(name, pieces, respond));
+    const task = this.queue.then(() => this.send(name, typeof pieces === "function" ? pieces() : pieces, respond));
     this.queue = task.catch(() => undefined);
     return task;
   }
@@ -620,6 +621,51 @@ export class ImapClient {
       if (response.kind === "data" && response.name === "FETCH" && response.number !== null) out.push(this.parseFetch(response.number, response.tokens));
     }
     return out;
+  }
+
+  /**
+   * UID and flags of the newest `count` messages of the selected mailbox,
+   * the oldest of them first: by position, so the size of the mailbox does
+   * not matter.
+   */
+  async newest(count: number): Promise<{ uid: number; flags: string[] }[]> {
+    let from = 1;
+    const { untagged } = await this.run("FETCH", () => {
+      // Only now: what ends an IDLE may have moved the positions.
+      const exists = this.selected?.exists ?? 0;
+      from = Math.max(1, exists - count + 1);
+      return [exists ? `FETCH ${from}:* (UID FLAGS)` : "NOOP"];
+    });
+    const found = new Map<number, string[]>();
+    for (const response of untagged) {
+      if (response.kind !== "data" || response.name !== "FETCH" || response.number === null || response.number < from) continue;
+      const message = this.parseFetch(response.number, response.tokens);
+      if (message.uid && message.flags) found.set(message.uid, message.flags);
+    }
+    return [...found].map(([uid, flags]) => ({ uid, flags })).sort((a, b) => a.uid - b.uid).slice(-count);
+  }
+
+  /**
+   * How many messages of the selected mailbox are unread. The number alone
+   * with ESEARCH (RFC 4731); else the list of them, or for a very large
+   * mailbox STATUS: the list comes on one line.
+   */
+  async unseen(): Promise<number> {
+    const { exists = 0, path = "" } = this.selected ?? {};
+    if (this.has("ESEARCH")) {
+      const { untagged } = await this.run("SEARCH", ["UID SEARCH RETURN (COUNT) UNSEEN"]);
+      for (const response of untagged) {
+        if (response.kind !== "data" || response.name !== "ESEARCH") continue;
+        const at = response.tokens.findIndex((token) => str(token)?.toUpperCase() === "COUNT");
+        const count = at < 0 ? null : num(response.tokens[at + 1]);
+        if (count !== null) return count;
+      }
+    }
+    if (exists > 50_000) {
+      const { unseen } = await this.status(path);
+      if (unseen !== null) return unseen;
+    }
+    return (await this.search({ seen: false })).length;
   }
 
   private parseFetch(seq: number, tokens: ImapToken[]): FetchedMessage {
