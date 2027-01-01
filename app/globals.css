@@ -47352,6 +47352,33 @@ svg.page-mark {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+/* The property below a page's name (#2121): two lines at most. */
+.home-page-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.home-page-text > strong {
+  flex: none;
+}
+.home-page-value {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.home-page-value > svg {
+  display: inline;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
 .home-inbox li.unread > button {
   font-weight: 550;
 }
@@ -47506,8 +47533,32 @@ svg.page-mark {
   min-height: 58px;
   font-size: var(--text-md);
 }
-.home-capture input {
+/* The title and the text below it (#2121); what is beside them keeps the
+   title's height, so nothing moves when the text field appears. */
+.home-capture {
+  align-items: flex-start;
+}
+.home-capture-fields {
+  display: flex;
   flex: 1 1 180px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.home-capture-fields textarea {
+  min-height: 76px;
+}
+.home-capture :is(input, .fp-select, .button) {
+  min-height: 40px;
+}
+@media (max-width: 767.98px), (pointer: coarse) {
+  .home-capture :is(input, .fp-select, .button) {
+    min-height: var(--control-touch);
+  }
+  /* 16 px: iOS does not zoom into the field. */
+  .home-capture-fields :is(input, textarea) {
+    font-size: var(--text-lg);
+  }
 }
 .home-capture .fp-select,
 .home-capture select {

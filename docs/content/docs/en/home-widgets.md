@@ -41,6 +41,14 @@ How to add, move and set up widgets is described under [Customize your home page
 
 In the gallery they sit in four groups: **Overview**, **Plan**, **Write & capture** and **Tools**. Flowlets of the workspace add a fifth, **Flowlets**. {since=0.16.0}
 
+## Property below the name {since=0.18.0}
+
+**In your workspace** can show a second line below each page name, such as a description. In the gear, pick one of the pages' [properties](/properties-and-formulas) under **Property below the name**; with **None** the widget shows the name alone. Pages without a value show only their name, and long texts end after two lines. You can choose the properties of the whole workspace and, when a single **Space** is selected above, that space's own as well. As on the [cards of a space](/subspaces), you only see values of pages you may read.
+
+## Quick capture with text {since=0.18.0}
+
+In the **Quick capture** widget a text field appears below the title as soon as you write one. What you write there becomes the content of the new record. <kbd>Enter</kbd> in the title captures, in the text field it starts a new line; <kbd>⌘</kbd> <kbd>Enter</kbd> or <kbd>Ctrl</kbd> <kbd>Enter</kbd> captures from both fields. Then both are empty and you can write the next title.
+
 ## Flowlets {since=0.16.0}
 
 Each block of the workspace's [Flowlets](/flowlets#on-the-home-page) can be a widget: pick it under **Flowlets** in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself.

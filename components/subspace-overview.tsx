@@ -16,15 +16,14 @@ import { ArrowRight, Check, FolderSimplePlus, GearSix, ListBullets, Lock, PushPi
 import { useLocale, useT } from "./i18n";
 import { PageIcon, api } from "./ui";
 import { relativeTime } from "./home/format";
+import { cardValueText } from "./card-value";
 import { CoverFrame } from "./cover-frame";
 import { SubspaceIcon } from "./space-appearance";
 import { TagSymbol } from "./tag-symbol";
 import { safeCollisionPadding } from "./safe-area";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { imageFileId } from "@/lib/page-appearance";
-import { browserZone } from "@/lib/date-values";
-import { formatDateValueHere } from "@/lib/clock-date";
-import { contextOf, isEmptyValue, isInfoProperty, isLinkProperty, propertyText, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
+import { contextOf, isEmptyValue, isInfoProperty, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
 import {
   cardDate,
   cardFieldsOf,
@@ -349,9 +348,6 @@ function Cards({
   const people = (id: string) => members?.find((m) => m.id === id)?.name;
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
   const shownFolders = filter === "all" || filter === "folders" ? children : [];
-  const valueOf = (def: PagePropertyDef, value: unknown) =>
-    // Relations and rollups come as text (lib/subspaces.ts).
-    isLinkProperty(def.type) ? String(value ?? "") : def.type === "date" ? formatDateValueHere(String(value ?? ""), browserZone()) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
   return (
     <>
       <div className="subspace-cards-bar">
@@ -377,7 +373,7 @@ function Cards({
           const date = cardDate(p, fields);
           const props = shownDefs.flatMap((def) => {
             const value = values[p.id]?.[def.id];
-            return isEmptyValue(value) ? [] : [{ def, text: valueOf(def, value) }];
+            return isEmptyValue(value) ? [] : [{ def, text: cardValueText(def, value, people) }];
           });
           const description = props.find((x) => x.def.type === "text");
           const others = props.filter((x) => x !== description);

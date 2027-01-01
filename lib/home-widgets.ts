@@ -58,12 +58,13 @@ import {
 } from "./mobile-widgets";
 import { widgetAction } from "./mobile-widget-actions";
 import { searchTimeTargets, timeSuggestions } from "./time-targets";
-import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKind, type WidgetConfig } from "./home-layout-schema";
+import { dataWidgetKinds, MAX_HOME_WIDGETS, widgetConfigs, type DataWidgetKind, type WidgetConfig } from "./home-layout-schema";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync, findAsync, flatMapAsync, mapAsync } from "./each-async";
 import { fitMonth, monthDays, monthOfDay } from "./home-month";
 import { labelsFor } from "./link-labels-server";
 import { withRecordValues } from "./record-values-server";
+import { topPageValues } from "./subspaces";
 
 // Bytes per widget answer (the phone's widgets get 2 KB).
 export const HOME_WIDGET_BYTES = 12_000;
@@ -117,7 +118,7 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
 }
 // ---- Builders ----
 
-type Builder<K extends ServerWidgetKind> = (ctx: Context, scope: Scope, config: WidgetConfig<K>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+type Builder<K extends DataWidgetKind> = (ctx: Context, scope: Scope, config: WidgetConfig<K>) => Record<string, unknown> | Promise<Record<string, unknown>>;
 
 // Records of end-to-end encrypted spaces stay out of the lists that show
 // titles: the server cannot show them.
@@ -486,7 +487,15 @@ const study: Builder<"study"> = async (ctx, scope, config) => {
   };
 };
 
-const builders: { [K in ServerWidgetKind]: Builder<K> } = { tasks, calendar, journal, database, pinned, focus, habits, counter, activity, stats, instance, myActivity, study };
+// "In deinem Arbeitsbereich" (#2121): the chosen property of the top-level
+// pages, by page id, as the cards of a space's overview get it. Long texts
+// are cut: the widget shows two lines.
+const pages: Builder<"pages"> = async (_ctx, scope, config) => {
+  const values = config.propertyId ? await topPageValues(scope.user, scope.workspaceId, config.propertyId, config.spaceId) : {};
+  return { values: Object.fromEntries(Object.entries(values).map(([pageId, value]) => [pageId, typeof value === "string" ? clip(value, 300) : value])) };
+};
+
+const builders: { [K in DataWidgetKind]: Builder<K> } = { pages, tasks, calendar, journal, database, pinned, focus, habits, counter, activity, stats, instance, myActivity, study };
 
 export const homeDataSchema = z.object({
   workspaceId: uuid,
@@ -494,7 +503,7 @@ export const homeDataSchema = z.object({
   today: day.optional(),
   zone: z.string().max(100).optional(),
   widgets: z
-    .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/i), kind: z.enum(serverWidgetKinds), config: z.record(z.string(), z.unknown()).default({}) }))
+    .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/i), kind: z.enum(dataWidgetKinds), config: z.record(z.string(), z.unknown()).default({}) }))
     .max(MAX_HOME_WIDGETS),
 });
 
