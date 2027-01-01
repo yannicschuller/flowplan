@@ -96,7 +96,7 @@ test("'Mehr': a larger word, a symbol, handwriting and a cover picture", async (
   await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length - 9, el.value.length));
   const more = wb.getByRole("button", { name: "Mehr", exact: true });
   await more.click();
-  const menu = wb.getByRole("dialog", { name: "Mehr Textformate" });
+  const menu = wb.getByRole("dialog", { name: "Mehr", exact: true });
   await menu.getByRole("button", { name: "Groß", exact: true }).click();
   await expect(field).toHaveValue("# Sprint-Ziele\nLogin wird [schneller](size:l)");
   await expect(field).toBeFocused();

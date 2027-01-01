@@ -49,9 +49,9 @@ test("elements are selected, read out, opened and placed by keyboard", async ({ 
   // Escape closes a panel of the bar first.
   const more = bar.getByRole("button", { name: "Mehr", exact: true });
   await more.press("Enter");
-  await expect(bar.getByRole("dialog", { name: "Mehr Textformate" })).toBeVisible();
+  await expect(bar.getByRole("dialog", { name: "Mehr", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(bar.getByRole("dialog", { name: "Mehr Textformate" })).toHaveCount(0);
+  await expect(bar.getByRole("dialog", { name: "Mehr", exact: true })).toHaveCount(0);
   await expect(more).toBeFocused();
   // From a list of the bar as from a button.
   await bar.locator("select").first().focus();

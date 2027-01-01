@@ -249,7 +249,7 @@ export function ItemTools(props: Props) {
               {...keep}
               ref={morePopover.trigger}
               aria-label={t("Mehr", "More")}
-              title={t("Mehr Textformate", "More text formats")}
+              title={t("Mehr", "More")}
               aria-expanded={open === "more"}
               onClick={() => setOpen(open === "more" ? null : "more")}
             >
@@ -424,7 +424,7 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
   const cover = single?.type === "sticky" && !single.locked ? single : null;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr Textformate", "More text formats")} keepFocus={props.editingText} onClose={props.close}>
+    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr", "More")} keepFocus={props.editingText} onClose={props.close}>
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (
