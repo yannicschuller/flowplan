@@ -114,7 +114,7 @@ Whoever may edit the folder and share it publicly can make a link. It works with
 
 ## Deleting and export {since=0.17.0}
 
-Deleted files are in the [trash](/pages-and-spaces#trash) and go back to their folder when restored. Files in folders always count as used: **Delete all unused** in Media leaves them alone. If you delete a folder for good, a file that is still in a document stays there.
+Deleted files are in the [trash](/pages-and-spaces#trash) and go back to their folder when restored. Files in folders always count as used: **Move all unused to the trash** in Media leaves them alone. If you delete a folder for good, a file that is still in a document stays there.
 
 The [Markdown export](/export) as a ZIP includes the files until it is about 60 MB large; the others are links in it. PDF, Word and e-book contain a list with links.
 

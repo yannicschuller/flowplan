@@ -356,7 +356,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     title: t("Neue Konten", "New accounts"),
     value: num(created),
     unit: t("in 30 Tagen", "in 30 days"),
-    line: [counted(t, "accounts", a.total), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} disabled`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
+    line: [counted(t, "accounts", a.total), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} blocked`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
       .filter(Boolean)
       .join(" · "),
     body: (

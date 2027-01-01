@@ -29,10 +29,10 @@ test("apply shows at once, commit resolves, a failure rolls back and reports", a
     onError: (e) => errors.push(e),
   });
   assert.equal(value, "newer", "visible before the server answered");
-  request.reject(new Error("Datensatz wurde geändert. Bitte neu laden."));
+  request.reject(new Error("Eintrag wurde geändert. Bitte neu laden."));
   assert.equal(await pending, undefined);
   assert.equal(value, "new", "rolled back");
-  assert.equal((errors[0] as Error).message, "Datensatz wurde geändert. Bitte neu laden.");
+  assert.equal((errors[0] as Error).message, "Eintrag wurde geändert. Bitte neu laden.");
 
   // Without onError the failure is thrown (after the rollback).
   await assert.rejects(
@@ -227,7 +227,7 @@ test("records: edit cells, delete, bulk change, a property removed", () => {
   assert.equal(commandOverlay({ action: "database.update", pageId: "db", fields: [], views: [], relation: { fieldId: "x" } }, ctx), null);
 });
 
-// #608: "Neue Zeile" opens the record before the server answered – the
+// #608: "Neuer Eintrag" opens the record before the server answered – the
 // record with the id the browser chose is there at once, with its values
 // and the properties' defaults.
 test("records: a new record with its id shows at once, with defaults", () => {

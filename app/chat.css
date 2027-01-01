@@ -205,6 +205,9 @@
   color: var(--text);
   font-weight: 600;
 }
+.chat-overview-row.muted .chat-overview-name {
+  color: var(--muted);
+}
 .chat-overview-name {
   flex: 1;
   min-width: 0;

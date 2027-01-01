@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import { useMemo, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { api } from "./ui";
+import { PublicBrand, type BrandHead } from "./public-brand";
 import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormFlow, FormThanks, useFormDraft } from "./form-flow";
@@ -23,7 +24,9 @@ export default function FormClient({
   related = {},
   closed = "",
   prefill,
+  brand,
 }: {
+  brand: BrandHead;
   // Answers filled in ahead (#846, lib/feedback.ts formPrefill): only
   // without a saved draft, which always wins.
   prefill?: Record<string, string>;
@@ -109,9 +112,7 @@ export default function FormClient({
   if (config.survey?.enabled)
     return (
       <main className="public-page survey-page">
-        <a href="/" className="public-brand">
-          flowplan
-        </a>
+        <PublicBrand brand={brand} />
         <div className="form-preview">
           {closed ? (
             <div className="survey-done">
@@ -157,9 +158,7 @@ export default function FormClient({
     );
   return (
     <main className="public-page">
-      <a href="/" className="public-brand">
-        flowplan
-      </a>
+      <PublicBrand brand={brand} />
       <div className="form-preview">
         <div className="form-heading">
           <h1>{title}</h1>

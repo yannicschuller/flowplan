@@ -605,7 +605,7 @@ function MembersSection({
               : people.length === 1
                 ? t("1 Person", "1 person")
                 : t(`${people.length} Personen`, `${people.length} people`)
-            : t("Lädt …", "Loading…")
+            : t("Lädt …", "Loading …")
         }
       >
         <ul className="cs-people" aria-label={t("Mitglieder", "Members")}>

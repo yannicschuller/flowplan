@@ -9,6 +9,8 @@ import { reportsEnabled, resolveReportTarget } from "@/lib/content-reports";
 import { instanceSettings } from "@/lib/instance-settings";
 import { ReportDone, ReportForm } from "@/components/report-form";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { PublicBrand } from "@/components/public-brand";
+import { brandHead } from "@/lib/publication-meta";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
@@ -25,11 +27,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const t = await serverT();
   const settings = await instanceSettings();
   const instance = settings.name || "Flowplan";
-  const header = (
-    <a href="/" className="public-brand">
-      flowplan <span className="muted">/ {t("Inhalt melden", "Report content")}</span>
-    </a>
-  );
+  const header = <PublicBrand brand={await brandHead()} place={t("Inhalt melden", "Report content")} />;
   // After the plain form (without JavaScript): the confirmation.
   const done = one(q.done);
   if (done) {

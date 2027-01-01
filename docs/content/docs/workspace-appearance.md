@@ -71,12 +71,12 @@ Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übern
 
 ## Branding der Instanz {since=0.15.0}
 
-Admins geben der ganzen Instanz unter **Administration → Name & Version → Branding** ein eigenes Gesicht. Ohne eigene Bilder bleibt Flowplans Darstellung; Rechte und Anmeldung ändern sich nie.
+Admins geben der ganzen Instanz unter **Einstellungen → Instanz → Name & Version → Branding** ein eigenes Gesicht. Ohne eigene Bilder bleibt Flowplans Darstellung; Rechte und Anmeldung ändern sich nie.
 
-- **Logo**: auf der Anmeldeseite, in der Seitenleiste und im Kopf geteilter Seiten von Arbeitsbereichen ohne eigenes Logo.
+- **Logo**: auf der Anmeldeseite, in der Seitenleiste und im Kopf geteilter Seiten von Arbeitsbereichen ohne eigenes Logo. {since=0.18.0} Auch Formulare, Kundenanfragen, die Vorlagengalerie und die Seite für unbekannte Adressen tragen es, ohne Logo den **Namen der Instanz**.
 - **App-Symbol und Favicon**: Aus einem SVG oder einem PNG/WebP ab 512 × 512 Pixel erzeugt der Server das Symbol im Browser-Tab (32 px), das Apple-Touch-Icon (180 px), die Symbole der installierten App (192 und 512 px) und ein maskierbares Symbol.
 - **Bild der Anmeldeseite**: im farbigen Feld der Anmeldung auf breiten Bildschirmen (PNG, WebP oder JPEG bis 5 MB).
-- **Name der installierten App** und **Kurzname**: im Web-App-Manifest, also beim Installieren als App; der Name der App ist auch der Titel der Startseite.
+- **Name der installierten App** und **Kurzname**: im Web-App-Manifest, also beim Installieren als App; der Name der App ist auch der Titel der Startseite und steht im Tab hinter dem Titel der Seiten vor der Anmeldung.
 - **Akzentfarbe der Anmeldung**: für die Seiten vor der Anmeldung, für Hell und Dunkel lesbar abgeleitet wie die eines Arbeitsbereichs.
 
 Der **Name der Instanz** steht weiter im Tab **Instanz**. Hochgeladene SVGs bereinigt der Server: Skripte, `foreignObject`, Event-Handler und Verweise nach außen fallen weg. Den Typ einer Datei erkennt er an ihrem Inhalt, nicht am Namen. Jede Änderung steht im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll).

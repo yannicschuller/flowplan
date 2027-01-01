@@ -66,7 +66,7 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 - **Group by** (also there) takes a select property, such as the aisle in the shop or a context like @errands; groups follow the order of its options. **Hide empty groups** leaves out options without records.
 - Ticked records fold into **Completed (n)** at the end of their group – or, with **Completed records → Folded at the end of the list**, at the end of the whole list. Unticked, a record moves back up. What you fold or open is kept per view for you, on every device.
 - **+ Add** below each group: type, <kbd>Enter</kbd> – the record gets the group's value and the values the view's filters ask for. A view filtered on *Location = Chalet* adds to the chalet. Several pasted lines become one record each.
-- **Delete completed** moves the ticked records to the trash, **Mark all as open** unticks them for the next trip. Both ask first and offer **Undo**.
+- **Move completed to trash** moves the ticked records to the trash, **Mark all as open** unticks them for the next trip. Both ask first and offer **Undo**.
 - Ticking, adding and deleting work offline too and are sent once the device is online again. People who may only read see the boxes greyed out, without **+ Add** and the buttons above.
 - Published, the checklist shows read-only, ticked and open, when its done property is public.
 

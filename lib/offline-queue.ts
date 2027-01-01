@@ -23,7 +23,7 @@ export type QueuedChange = { key?: string } & (
       base: Record<string, unknown>;
       // All of the record's values when the change was made (#1412): a
       // record deleted elsewhere comes back whole ("Als neuen Eintrag
-      // anlegen"). Changes queued before have none.
+      // erstellen"). Changes queued before have none.
       snapshot?: Record<string, unknown>;
       at: number;
       // The server has it: the record's version after it. Shown until the
@@ -133,7 +133,7 @@ const FILLED_IN = new Set(["formula", "rollup", "created_at", "updated_at", "cre
 // Values that stand on their own; links to records, files, people and
 // sprints may be gone by now.
 const PLAIN = new Set(["text", "number", "select", "multiselect", "checkbox", "date", "url", "email", "phone", "checklist", "aliases"]);
-// The values of a record deleted elsewhere that "Als neuen Eintrag anlegen"
+// The values of a record deleted elsewhere that "Als neuen Eintrag erstellen"
 // recreates (#1412): the record as it was on this device – the change's
 // snapshot or, for a change queued without one, the offline copy's record
 // (`copy`) – with the offline change on top. Only properties that exist and

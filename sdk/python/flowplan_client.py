@@ -6296,7 +6296,7 @@ class FlowplanClient:
         return self._json("POST", "/api/time-reports", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def list_banners(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Banners of the administration for the signed-in person — Banners each person sees until they close them (Administration → Maintenance & notices). Not with API tokens: the answer is empty. Answered with `Cache-Control: no-store`. (GET /api/banners)"""
+        """Banners of the administration for the signed-in person — Banners each person sees until they close them (Settings → Instance → Maintenance & notices). Not with API tokens: the answer is empty. Answered with `Cache-Control: no-store`. (GET /api/banners)"""
         return self._json("GET", "/api/banners", headers=headers)
 
     def maintenance_notice(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

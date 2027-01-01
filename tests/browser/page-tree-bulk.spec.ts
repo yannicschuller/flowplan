@@ -112,7 +112,7 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await title(`Beta ${tag}`).click({ modifiers: ["Shift"] });
     await expect(bar).toContainText("2 ausgewählt");
   }
-  await bar.getByRole("button", { name: "Papierkorb" }).click();
+  await bar.getByRole("button", { name: "In den Papierkorb", exact: true }).click();
   // At once, without a question: "Rückgängig" brings them back.
   const undo = page.locator(".toast", { hasText: "2 Seiten in den Papierkorb gelegt" }).getByRole("button", { name: "Rückgängig" });
   await expect(undo).toBeVisible();

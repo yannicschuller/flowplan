@@ -21,7 +21,9 @@ import { chooseRange, chosenRows, finalRemoval, mailGroups, NOTHING, pruneChosen
 import { isMacPlatform } from "@/lib/keymap";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
+import { clockOptions, formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
+import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
 import { showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
@@ -146,9 +148,10 @@ function MailScreen({ place }: { place: MailPlace }) {
 
 function useDateFormat() {
   const locale = useLocale();
+  const clock = useClockVersion();
   return useMemo(() => {
     const tag = LOCALE_TAG;
-    const time = new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit" });
+    const time = new Intl.DateTimeFormat(tag, clockOptions({ hour: "2-digit", minute: "2-digit" }));
     const day = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short" });
     const full = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric" });
     return (ms: number) => {
@@ -157,7 +160,8 @@ function useDateFormat() {
       if (date.toDateString() === now.toDateString()) return time.format(date);
       return date.getFullYear() === now.getFullYear() ? day.format(date) : full.format(date);
     };
-  }, [locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock is read inside
+  }, [locale, clock]);
 }
 
 // A finger held still this long on a row opens its menu, on phones selects it.
@@ -487,7 +491,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     setCompose(null);
     setSendLater(null);
     showToast({
-      text: t(`Geplant für ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Scheduled for ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`),
+      text: t(`Geplant für ${formatDateTime(at, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Scheduled for ${formatDateTime(at, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`),
       action: { label: t("Ansehen", "View||action"), run: () => setScheduledOpen(true) },
     });
   };

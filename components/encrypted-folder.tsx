@@ -42,6 +42,7 @@ import { ListSkeleton } from "./skeleton";
 import { showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { arrangeFiles, drawable, readableText, TEXT_PREVIEW_MAX, type SecretFile } from "@/lib/encrypted-folder";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { FILE_NAME_MAX, fileNameProblemText, renamedFileName, splitFileName } from "@/lib/file-rename";
@@ -366,7 +367,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
     }
   };
 
-  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(locale);
+  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(LOCALE_TAG);
   const filtered = !!query || kind !== "all" || !!person;
   const empty = !!listing && !files.length && !below.length;
   const nothing = !!listing && !all.length && !below.length;
@@ -605,7 +606,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
         <p role="alert" className="field-error">
           {error}{" "}
           <button type="button" className="text-button" onClick={() => setReload((n) => n + 1)}>
-            {t("Erneut versuchen", "Retry")}
+            {t("Erneut versuchen", "Try again")}
           </button>
         </p>
       )}

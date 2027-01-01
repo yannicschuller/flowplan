@@ -97,7 +97,7 @@ export function SnippetPicker({ snippets, onChoose, onClose }: { snippets: MailS
   return (
     <div className="mail-snippet-picker" role="group" aria-label={t("Textbaustein einfügen", "Insert a text snippet")}>
       {snippets.length === 0 ? (
-        <p className="muted">{t("Noch keine Textbausteine. Lege sie in den Mail-Einstellungen an.", "No text snippets yet. Add them in the mail settings.")}</p>
+        <p className="muted">{t("Noch keine Textbausteine. Erstelle sie in den Mail-Einstellungen.", "No text snippets yet. Add them in the mail settings.")}</p>
       ) : (
         <>
           <input
@@ -213,7 +213,7 @@ export function SnippetsEditor() {
           </label>
           <p className="muted mail-setting-note">
             {t(
-              "Platzhalter aus dem Datensatz des Empfängers (Kontakte aus Datenbank): {Vorname}, {Firma} oder jede Eigenschaft, mit Ersatz {Vorname|zusammen}.",
+              "Platzhalter aus dem Eintrag des Empfängers (Kontakte aus Datenbank): {Vorname}, {Firma} oder jede Eigenschaft, mit Ersatz {Vorname|zusammen}.",
               "Placeholders from the recipient's record (contacts from a database): {First name}, {Company} or any property, with a fallback {First name|there}.",
             )}
           </p>
@@ -284,8 +284,8 @@ export function ContactsSetting() {
       </label>
       <p className="muted mail-setting-note">
         {chosen && count !== null
-          ? t(`${count} Adressen aus den E-Mail-Eigenschaften der Datensätze.`, `${count} addresses from the records' e-mail properties.`)
-          : t("Die Datensätze (Titel und E-Mail-Eigenschaften) werden beim Schreiben als Empfänger vorgeschlagen.", "The records (title and e-mail properties) are suggested as recipients while writing.")}
+          ? t(`${count} Adressen aus den E-Mail-Eigenschaften der Einträge.`, `${count} addresses from the records' e-mail properties.`)
+          : t("Die Einträge (Titel und E-Mail-Eigenschaften) werden beim Schreiben als Empfänger vorgeschlagen.", "The records (title and e-mail properties) are suggested as recipients while writing.")}
       </p>
       {error && (
         <p className="form-error" role="alert">

@@ -282,7 +282,7 @@ withEditor("Cell: a new record whose answer is lost is there once, and nothing s
     await route.fetch();
     await route.abort();
   });
-  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   await line.tried(2);
   await expect.poll(async () => (await rows()).length, { timeout: 40_000 }).toBe(2);
   await editor.saved(page);

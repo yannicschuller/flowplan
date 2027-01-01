@@ -48,7 +48,7 @@ test("workspaces get an emoji or an image as their symbol", async ({
   await expect(picker.getByRole("tab")).toHaveText(["Emoji", "Symbole"]);
   await picker.getByRole("tab", { name: "Symbole", exact: true }).click();
   await picker.getByRole("radio", { name: "Farbe Grün" }).click();
-  await picker.getByRole("option", { name: "Symbol Rocket" }).click();
+  await picker.getByRole("option", { name: "Symbol Rakete" }).click();
   await expect.poll(icon).toBe("icon:Rocket:#448361");
   await expect(
     page.locator('.workspace-switch .workspace-letter svg[fill="#448361"]'),

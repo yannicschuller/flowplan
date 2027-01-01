@@ -181,7 +181,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     await dialog
-      .getByRole("button", { name: "Bereich löschen", exact: true })
+      .getByRole("button", { name: "In den Papierkorb …", exact: true })
       .click();
     dialog = page.getByRole("dialog", {
       name: "Bereich in den Papierkorb verschieben",
@@ -245,7 +245,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .click();
     await page
       .getByRole("dialog", { name: "Bereichseinstellungen", exact: true })
-      .getByRole("button", { name: "Bereich löschen", exact: true })
+      .getByRole("button", { name: "In den Papierkorb …", exact: true })
       .click();
     dialog = page.getByRole("dialog", {
       name: "Bereich in den Papierkorb verschieben",
@@ -313,10 +313,10 @@ test("workspace owners delete a confirmed workspace with uploads and revoke its 
   // Leaving and deleting live in Settings → Arbeitsbereich → Allgemein.
   await page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Allgemein/ }).click();
   await expect(
-    page.getByRole("button", { name: "Arbeitsbereich verlassen", exact: true }),
+    page.getByRole("button", { name: "Arbeitsbereich verlassen …", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("button", { name: "Arbeitsbereich löschen", exact: true })
+    .getByRole("button", { name: "Arbeitsbereich löschen …", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
     name: "Arbeitsbereich endgültig löschen",
@@ -431,10 +431,10 @@ test("leaving a workspace transfers private areas and removes the leaving member
     await nav(tab, "Einstellungen", mobile);
     await tab.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Allgemein/ }).click();
     await expect(
-      tab.getByRole("button", { name: "Arbeitsbereich löschen", exact: true }),
+      tab.getByRole("button", { name: "Arbeitsbereich löschen …", exact: true }),
     ).toHaveCount(0);
     await tab
-      .getByRole("button", { name: "Arbeitsbereich verlassen", exact: true })
+      .getByRole("button", { name: "Arbeitsbereich verlassen …", exact: true })
       .click();
     const dialog = tab.getByRole("dialog", {
       name: "Arbeitsbereich verlassen",

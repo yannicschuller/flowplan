@@ -47,7 +47,7 @@ Instead of `pageId`, `spaceId` exports a whole [space](/export#export-a-whole-sp
 
 {since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
 
-Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; locked accounts lose their tokens automatically.
+Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; blocked accounts lose their tokens automatically.
 
 To connect Claude, ChatGPT or other AI assistants, use the [MCP server](/mcp) with a token like this.
 
@@ -118,7 +118,7 @@ Webhooks have their own section: **Settings → Webhooks** (group “Connections
 
 Stored credentials (the token for Slack or Matrix) never go to a new address: if you change the address or the format of a webhook with a token, enter the token again, otherwise it isn't saved.
 
-A webhook acts with the rights of the person who created it: it only reports pages, records and comments they may read – content from other people's private spaces stays out, as do hidden properties. If that person is deactivated or leaves the workspace, the webhook stops delivering. Its address and secret are stored encrypted.
+A webhook acts with the rights of the person who created it: it only reports pages, records and comments they may read – content from other people's private spaces stays out, as do hidden properties. If that person is blocked or leaves the workspace, the webhook stops delivering. Its address and secret are stored encrypted.
 
 | Event | When |
 | --- | --- |

@@ -501,9 +501,9 @@ function DisableAccount({ actor, act, busy, look = "text-button" }: { actor: Act
       type="button"
       className={look}
       disabled={busy}
-      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable"), ask: true })}
+      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter „Benutzer“ lässt es sich wieder entsperren.`, `Block the account of ${person(actor)}? All sessions and tokens end; you can unblock it again under “Users”.`), confirm: t("Sperren", "Block||account"), ask: true })}
     >
-      {t("Konto sperren", "Disable account")}
+      {t("Konto sperren", "Block account")}
     </button>
   );
 }

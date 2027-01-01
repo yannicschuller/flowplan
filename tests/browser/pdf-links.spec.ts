@@ -132,6 +132,14 @@ test("notebook from a PDF: the outline becomes its contents, links jump to the s
   await expect(tab).toHaveAttribute("aria-selected", "true");
   const entries = page.locator(".notebook-outline-list .notebook-outline-open");
   await expect(entries).toHaveCount(5);
+  // Alt and an arrow to the side nest an entry, and do not leave the page.
+  const chapter = page.locator(".notebook-outline-entry", { hasText: "Kapitel 2" });
+  await expect(chapter).toHaveClass(/level-0/);
+  await chapter.locator(".notebook-outline-open").press("Alt+ArrowRight");
+  await expect(chapter).toHaveClass(/level-1/);
+  await chapter.locator(".notebook-outline-open").press("Alt+ArrowLeft");
+  await expect(chapter).toHaveClass(/level-0/);
+  expect(page.url()).toContain(`page=${id}`);
   await entries.filter({ hasText: "Anhang A" }).click();
   await expect(sheets.nth(2)).toBeInViewport({ ratio: 0.3 });
   if (await tab.isVisible()) await page.keyboard.press("Escape");

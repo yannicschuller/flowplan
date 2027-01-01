@@ -3,7 +3,7 @@
 // the meeting – title, time, organiser, agenda – and the answer, or the
 // poll's times to vote on. Nothing about the other people invited. An
 // answer is sent only with a click (POST), never by opening the link.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -30,7 +30,7 @@ async function ask<T>(url: string, body?: unknown): Promise<T> {
   return data;
 }
 
-export function InvitationAnswer({ token }: { token: string }) {
+export function InvitationAnswer({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
   const [inv, setInv] = useState<Invitation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +118,7 @@ export function InvitationAnswer({ token }: { token: string }) {
           </>
         )}
       </div>
+      {footer}
     </main>
   );
 }

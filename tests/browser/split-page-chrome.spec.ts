@@ -85,7 +85,7 @@ test("the same database in both frames looks the same (#652)", async ({ page }, 
   // the right frame's 10 s refresh).
   const [main, side] = frames(page);
   await expect(side.locator("tr[data-row-id]")).toHaveCount(0);
-  await main.getByRole("button", { name: "Neue Zeile", exact: true }).click();
+  await main.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   await expect(main.locator("tr[data-row-id]")).toHaveCount(1, { timeout: 15_000 });
   await page.keyboard.press("Escape");
   await expect(side.locator("tr[data-row-id]")).toHaveCount(1, { timeout: 5_000 });

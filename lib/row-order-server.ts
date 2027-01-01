@@ -293,7 +293,7 @@ export async function moveRow(
         ...(await validateCellPatch(user, page, d.fields, patch, row.cells)),
       };
       if (JSON.stringify(cells).length > 200000)
-        throw new HttpError(413, "Datensatz zu groß.");
+        throw new HttpError(413, "Eintrag zu groß.");
       await run(
         "UPDATE rows SET cells=?,version=version+1,updated_by=?,updated_at=? WHERE id=?",
         JSON.stringify(cells),

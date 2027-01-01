@@ -114,7 +114,7 @@ In a mail's **…** menu under **Add to Flowplan** {since=0.18.0}:
 
 - **As a task …** creates a task in **My tasks** with the subject as its title, with a due date if you like. Only the title is saved.
 - **As a page …** creates a page with the sender, date and the mail's text as a quote.
-- **To a record …** makes it a record of a database you choose.
+- **As a record …** makes it a record of a database you choose.
 - **Insert into a page …** puts a mail card into a document (see below).
 
 What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.

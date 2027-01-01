@@ -681,6 +681,12 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
+/* The legal links under the card (components/legal-footer-server.tsx). */
+.meet-public:has(> .legal-footer) {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+}
 .meet-card h1 {
   margin: 0;
   font-size: var(--display-md);
@@ -903,6 +909,12 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+  .meet-public:has(> .legal-footer) > :first-child {
+    flex: 1 0 auto;
+  }
+  .meet-public:has(> .legal-footer) .meet-card {
+    min-height: 0;
   }
   .meet-card h1 {
     font-size: var(--text-xl);

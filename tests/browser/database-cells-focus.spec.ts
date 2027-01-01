@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // Database fixes of #710–#719: the title cannot be hidden, a table cell's
 // editor takes the focus and closes cleanly, the file upload in a cell is a
@@ -184,17 +184,18 @@ test("the grouped table keeps its group headers in view while it scrolls sideway
   const view = (await scroller.boundingBox())!;
   await scroller.evaluate((el) => (el.scrollLeft = el.scrollWidth));
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(1000);
-  // In view: the group's toggle and the footer's "Neue Zeile".
-  const inView = async (name: string | RegExp) => {
-    const box = (await page.getByRole("button", { name }).first().boundingBox())!;
+  // In view: the group's toggle and the footer's "Neuer Eintrag".
+  const newRecord = page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true });
+  const inView = async (button: Locator) => {
+    const box = (await button.boundingBox())!;
     return box.x >= view.x - 1 && box.x + box.width <= view.x + view.width + 1;
   };
-  await expect.poll(() => inView("Gruppe Offen einklappen")).toBe(true);
-  await expect.poll(() => inView("Neue Zeile")).toBe(true);
+  await expect.poll(() => inView(toggle)).toBe(true);
+  await expect.poll(() => inView(newRecord)).toBe(true);
   // Without the sticky rule they scroll away (what #718 reported).
   await page.addStyleTag({ content: ".pinned-table-scroll .database-group-header, .pinned-table-scroll .table-footer-bar { position: static !important; }" });
-  await expect.poll(() => inView("Gruppe Offen einklappen")).toBe(false);
-  await expect.poll(() => inView("Neue Zeile")).toBe(false);
+  await expect.poll(() => inView(toggle)).toBe(false);
+  await expect.poll(() => inView(newRecord)).toBe(false);
 });
 
 test("My tasks shows a record's status in its option's colour (#719)", async ({ page }, info) => {

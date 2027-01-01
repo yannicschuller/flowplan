@@ -107,7 +107,7 @@ test("'Mehr': a larger word, a symbol, handwriting and a cover picture", async (
   await menu.getByRole("button", { name: "Emoji oder Symbol einfügen …" }).click();
   const picker = page.getByRole("dialog", { name: "Emoji oder Symbol einfügen" });
   await picker.getByRole("tab", { name: "Symbole" }).click();
-  await picker.getByRole("option", { name: "Symbol Rocket" }).or(picker.getByRole("button", { name: "Symbol Rocket" })).first().click();
+  await picker.getByRole("option", { name: "Symbol Rakete" }).or(picker.getByRole("button", { name: "Symbol Rakete" })).first().click();
   await expect(picker).toBeHidden();
   await expect(field).toBeFocused();
   await expect(field).toHaveValue(/ \[Rocket\]\(icon:Rocket:#[0-9a-f]{6}\)$/);

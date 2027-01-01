@@ -156,7 +156,7 @@ export async function assertRowAccess(
   write: boolean,
 ) {
   const role = await rowRole(user, page, row);
-  if (!role) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (!role) throw new HttpError(404, "Eintrag nicht gefunden.");
   if (write && rank[role] < 2)
     throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
   return role;
@@ -175,7 +175,7 @@ export async function assertRowsWritable(
     );
     if (!row) continue;
     const role = resolve(row);
-    if (!role) throw new HttpError(404, "Datensatz nicht gefunden.");
+    if (!role) throw new HttpError(404, "Eintrag nicht gefunden.");
     if (rank[role] < 2)
       throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
   }
@@ -213,7 +213,7 @@ export async function setRowAccess(user: Identity, raw: unknown) {
     b.rowId,
     page.id,
   );
-  if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (!row) throw new HttpError(404, "Eintrag nicht gefunden.");
   if (!(await canManageRow(user, page, row)))
     throw new HttpError(
       403,

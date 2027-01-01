@@ -6,6 +6,8 @@ import { activeUser, HttpError } from "@/lib/auth";
 import { getForm } from "@/lib/forms";
 import { formPrefill } from "@/lib/feedback";
 import FormClient from "@/components/form-client";
+import { PublicBrand } from "@/components/public-brand";
+import { brandHead } from "@/lib/publication-meta";
 import { surveyClosed } from "@/lib/survey";
 import { one } from "@/lib/db";
 import { workspaceLook } from "@/lib/workspace-fonts";
@@ -37,13 +39,14 @@ export default async function FormPage({
   // Forms switched off for the instance (#386): closed, with a message.
   if (await moduleOff("forms"))
     return (
-      <main className="public-page">
-        <a className="public-brand" href="/">
-          flowplan
-        </a>
-        <h1>{t("Formular", "Form")}</h1>
-        <p>{t("Dieses Formular ist nicht verfügbar: Formulare sind auf dieser Instanz ausgeschaltet.", "This form is not available: forms are switched off on this instance.")}</p>
-      </main>
+      <>
+        <main className="public-page">
+          <PublicBrand brand={await brandHead()} />
+          <h1>{t("Formular", "Form")}</h1>
+          <p>{t("Dieses Formular ist nicht verfügbar: Formulare sind auf dieser Instanz ausgeschaltet.", "This form is not available: forms are switched off on this instance.")}</p>
+        </main>
+        <PublicLegalFooter />
+      </>
     );
   try {
     const form = await getForm(token, await activeUser());
@@ -55,6 +58,7 @@ export default async function FormPage({
       <WorkspaceThemeStyle look={await workspaceLook(form.workspace_id)} fontUrl={(id) => `/api/forms/${token}/fonts/${id}`} />
       <FormClient
         closed={state === "full" ? t("Diese Umfrage hat genug Antworten – danke für dein Interesse.", "This survey has enough answers – thank you for your interest.") : state ? t("Diese Umfrage ist geschlossen.", "This survey is closed.") : ""}
+        brand={await brandHead(form.workspace_id)}
         token={token}
         config={form.config}
         title={form.title}
@@ -77,10 +81,9 @@ export default async function FormPage({
     // An unknown or closed form: the same 404 page as an unknown share link (#1581).
     if (e instanceof HttpError && e.status === 404) notFound();
     return (
+      <>
       <main className="public-page">
-        <a className="public-brand" href="/">
-          flowplan
-        </a>
+        <PublicBrand brand={await brandHead()} />
         <h1>{t("Formular", "Form")}</h1>
         <p>
           {e instanceof HttpError
@@ -95,6 +98,8 @@ export default async function FormPage({
           </a>
         )}
       </main>
+      <PublicLegalFooter />
+      </>
     );
   }
 }

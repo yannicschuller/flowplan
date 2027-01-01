@@ -29,6 +29,7 @@ import { useChanged } from "../use-changed";
 import { MaskShape, OcclusionImage, OcclusionTextShape } from "./occlusion-image";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { shortcutLetter } from "@/lib/keymap";
+import { counted } from "@/lib/counted";
 import {
   MAX_MASKS,
   MAX_POINTS,
@@ -417,10 +418,10 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             >
               <Plus size={18} />
             </button>
-            <button type="button" aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren: gemeinsam abfragen (G)", "Group: ask together (G)")} disabled={!canGroup} onClick={group}>
+            <button type="button" aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren: gemeinsam abfragen", "Group: ask together") + keyHints.suffix("G")} disabled={!canGroup} onClick={group}>
               <UniteSquare size={18} />
             </button>
-            <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen (G)", "Ungroup (G)")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">
+            <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen", "Ungroup") + keyHints.suffix("G")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">
               <ExcludeSquare size={18} />
             </button>
             <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen", "Delete selection") + keyHints.suffix("Delete")} disabled={!chosen.length} onClick={() => remove(selected)}>
@@ -558,7 +559,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             <p className="muted occlusion-count">
               {masks.length === 0
                 ? t("Noch keine Masken: Zieh ein Rechteck über das Bild.", "No masks yet: drag a rectangle over the picture.")
-                : t(`${masks.length} Masken · ${targets.length} Karten`, `${masks.length} masks · ${targets.length} cards`)}
+                : `${masks.length === 1 ? t("1 Maske", "1 mask") : t(`${masks.length} Masken`, `${masks.length} masks`)} · ${counted(t, "cards", targets.length)}`}
             </p>
             {masks.length > 0 && (
               <ol className="occlusion-list" aria-label={t("Masken", "Masks")}>

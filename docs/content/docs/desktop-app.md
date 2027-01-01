@@ -1,5 +1,5 @@
 ---
-keywords: Desktop, Mac, macOS, Windows, Linux, App, Profile, Fenster, Offline-Kopie, Sicherung, Speicherort, Datenordner, Laufwerk
+keywords: Desktop, Mac, macOS, Windows, Linux, App, Mitteilung, Profile, Fenster, Offline-Kopie, Sicherung, Speicherort, Datenordner, Laufwerk
 ---
 
 # Desktop-App für macOS, Windows und Linux
@@ -9,7 +9,7 @@ Eine schlanke Desktop-App umschließt deine Flowplan-Instanz. Beim ersten Start 
 - Alle Daten bleiben auf dem Server.
 - Die App merkt sich Fenstergröße und -position, bietet deutsche Menüs und öffnet externe Links im Standardbrowser. Rechtsklick-Menü mit Rechtschreibvorschlägen, [Schnell erfassen von überall](/desktop-capture), Symbol in Menüleiste oder Infobereich, Seiten in eigenen Fenstern und mehr: siehe [Mehr aus der Desktop-App](#mehr-aus-der-desktop-app).
 - Die Offline-Nutzung funktioniert auch in der Desktop-App: **Einstellungen → Offline & Geräte** in der App einschalten – die App hat eigene Offline-Kopien, getrennt von Browser oder installierter Web-App. Ohne Verbindung öffnet sie dann die gespeicherte Kopie; ihre eigene Offline-Seite (**Erneut versuchen**, **Profile**) erscheint nur, wenn auf dem Gerät keine Kopie liegt. Die App bewahrt die Kopie dauerhaft auf (Chromium löscht sie nicht, wenn die Festplatte voll wird), und das [Speicherbudget](/what-works-offline#speicherbudget) für Eintragsinhalte und Dateien liegt hier bei 2 GB. Sie ist eine Arbeitskopie, [keine Sicherung](/storage-and-backups#offline-kopien-sind-keine-sicherung) des Servers. Ist das Systemlaufwerk knapp, legst du die Daten der App auf ein anderes Laufwerk: [Speicherort der App-Daten](#speicherort-der-app-daten).
-- **Mitteilungen:** Die App zeigt neue Benachrichtigungen aus dem Posteingang als Mitteilungen des Systems und die Zahl der ungelesenen am App-Symbol – auch bei minimiertem oder ausgeblendetem Fenster. Mehr unter [Mitteilungen in der Desktop-App](#mitteilungen-in-der-desktop-app).
+- **Benachrichtigungen:** Die App zeigt neue Benachrichtigungen aus dem Posteingang über das System und die Zahl der ungelesenen am App-Symbol – auch bei minimiertem oder ausgeblendetem Fenster. Mehr unter [Benachrichtigungen in der Desktop-App](#benachrichtigungen-in-der-desktop-app).
 - Sie akzeptiert nur echte Flowplan-Instanzen – eine Adresse, hinter der etwas anderes läuft oder die auf eine andere Seite weiterleitet, wird abgelehnt.
 - **Handoff (Mac):** Die Seite im Fenster erscheint auf deinem iPad und iPhone (gleicher Apple Account, Handoff an) und öffnet sich dort in der Flowplan-App – ohne App im Browser. Eine Seite, die in der iPad- oder iPhone-App offen ist, erscheint im Dock des Mac und öffnet sich in der Desktop-App, im Profil ihrer Instanz. Siehe [iPad: Fenster, Tastatur und Handoff](/mobile-capture#ipad-fenster-tastatur-und-handoff).
 - **Mit Passkey anmelden** und **Mit SSO anmelden** öffnen die Anmeldung im Standardbrowser, wo Passkeys (iCloud-Schlüsselbund, Windows Hello, Passwortmanager) zur Verfügung stehen. Nach **In der App anmelden** übernimmt die App die Anmeldung; E-Mail und Passwort gehen direkt in der App (**Mit E-Mail und Passwort** öffnet das Formular). Das braucht Flowplan 0.3.3 oder neuer. Füllt dein Passwort-Manager in der App nichts aus, meldet dich **Im Browser anmelden** unter dem Formular ebenfalls über den Browser an (ab Flowplan 0.8.8).
@@ -37,24 +37,24 @@ Jedes Profil hat seine eigene Anmeldung, seine eigene Offline-Kopie und eigene C
 
 Wer bisher eine Adresse eingerichtet hatte, findet sie nach dem Update als erstes Profil wieder – angemeldet und mit der bisherigen Offline-Kopie.
 
-## Mitteilungen in der Desktop-App
+## Benachrichtigungen in der Desktop-App
 
 Browser bekommen Benachrichtigungen per Web-Push – das gibt es in der Desktop-App nicht. Sie fragt deshalb selbst bei deiner Instanz nach, etwa einmal pro Minute, solange sie läuft:
 
-- **Was erscheint:** jede neue ungelesene Benachrichtigung einmal, mit der Zeile aus dem Posteingang als Titel und dem Eintrag darunter (bei mehreren Profilen auch der Profilname). Es gelten deine **Benachrichtigungsarten** unter **Einstellungen → Benachrichtigungen**: Mitteilungen gibt es nur für Arten, bei denen **Push** eingeschaltet ist. Kommen mehr als drei auf einmal, fasst die App sie zu einer Mitteilung zusammen, die den Posteingang öffnet.
+- **Was erscheint:** jede neue ungelesene Benachrichtigung einmal, mit der Zeile aus dem Posteingang als Titel und dem Eintrag darunter (bei mehreren Profilen auch der Profilname). Es gelten deine **Benachrichtigungsarten** unter **Einstellungen → Benachrichtigungen**: Benachrichtigungen gibt es nur für Arten, bei denen **Push** eingeschaltet ist. Kommen mehr als drei auf einmal, fasst die App sie zu einer Benachrichtigung zusammen, die den Posteingang öffnet.
 - **Klick:** holt das Fenster nach vorn, wechselt bei Bedarf ins richtige Profil und öffnet die Seite.
 - **Zahl am Symbol:** die ungelesenen Benachrichtigungen – im Dock (macOS), im Starter (Linux, wenn der Desktop Zahlen anzeigt) und als roter Punkt an der Taskleisten-Schaltfläche (Windows).
-- **Einstellungen:** im Menü **Mitteilungen** (macOS: im Menü *Flowplan*, Windows und Linux: im Menü *Datei*): **Mitteilungen anzeigen**, **Nicht stören** für eine Stunde oder bis morgen früh und **Alle Profile** (sonst nur das aktive Profil). In der App zeigt **Einstellungen → Benachrichtigungen** statt Web-Push denselben Schalter.
+- **Einstellungen:** im Menü **Benachrichtigungen** (macOS: im Menü *Flowplan*, Windows und Linux: im Menü *Datei*): **Benachrichtigungen anzeigen**, **Nicht stören** für eine Stunde oder bis morgen früh und **Alle Profile** (sonst nur das aktive Profil). In der App zeigt **Einstellungen → Benachrichtigungen** statt Web-Push denselben Schalter.
 
-Für das Fenster im Vordergrund erscheinen keine Mitteilungen – dort siehst du den Posteingang ohnehin. Was beim ersten Start schon da war, zeigt die App nicht noch einmal, auch nicht nach einem Neustart.
+Für das Fenster im Vordergrund erscheinen keine Benachrichtigungen – dort siehst du den Posteingang ohnehin. Was beim ersten Start schon da war, zeigt die App nicht noch einmal, auch nicht nach einem Neustart.
 
-Auf dem Mac läuft die App nach dem Schließen des Fensters im Dock weiter und meldet sich weiter. Unter Windows und Linux beendet das Schließen des Fensters die App; Mitteilungen kommen, solange sie läuft (minimiert reicht) – oder mit dem [Symbol im Infobereich](#mehr-aus-der-desktop-app) auch ohne Fenster.
+Auf dem Mac läuft die App nach dem Schließen des Fensters im Dock weiter und meldet sich weiter. Unter Windows und Linux beendet das Schließen des Fensters die App; Benachrichtigungen kommen, solange sie läuft (minimiert reicht) – oder mit dem [Symbol im Infobereich](#mehr-aus-der-desktop-app) auch ohne Fenster.
 
 Das braucht einen Flowplan-Server ab 0.7.0 und die Desktop-App 1.0.7 oder neuer. Die App fragt nur die eigene Instanz des Profils, mit dessen Anmeldung; auf dem Server wird dafür nichts hinterlegt.
 
 ## Anrufe in der Desktop-App
 
-[Anrufe](/calls) laufen im Fenster, mit Kamera und Mikrofon. **Bildschirm teilen** fragt mit einer Vorschau, welcher Bildschirm oder welches Fenster geteilt wird. Solange das Fenster nicht vorn ist, erscheint ein eingehender Anruf als Mitteilung mit **Annehmen** und **Ablehnen** und im Symbol in der Menüleiste bzw. im Infobereich. Auch Chatnachrichten und Erwähnungen kommen als Mitteilung. Braucht Desktop-App 1.4.4 oder neuer.
+[Anrufe](/calls) laufen im Fenster, mit Kamera und Mikrofon. **Bildschirm teilen** fragt mit einer Vorschau, welcher Bildschirm oder welches Fenster geteilt wird. Solange das Fenster nicht vorn ist, erscheint ein eingehender Anruf als Benachrichtigung mit **Annehmen** und **Ablehnen** und im Symbol in der Menüleiste bzw. im Infobereich. Auch Chatnachrichten und Erwähnungen kommen als Benachrichtigung. Braucht Desktop-App 1.4.4 oder neuer.
 
 ## Selbstsignierte Zertifikate
 

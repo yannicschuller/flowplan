@@ -48,7 +48,7 @@ export function CallViewActions() {
         {gallery ? <UserSquare size={18} /> : <SquaresFour size={18} />}
       </button>
       {prefs.full && fullscreenSupported() && (
-        <button type="button" className="icon-button" title={t("Vollbild (F)", "Full screen (F)")} aria-label={t("Vollbild", "Full screen")} onClick={() => void toggleFullscreen(panelElement())}>
+        <button type="button" className="icon-button" title={t("Vollbild", "Full screen") + keyHints.suffix("F")} aria-label={t("Vollbild", "Full screen")} onClick={() => void toggleFullscreen(panelElement())}>
           {typeof document !== "undefined" && document.fullscreenElement ? <CornersIn size={18} /> : <CornersOut size={18} />}
         </button>
       )}

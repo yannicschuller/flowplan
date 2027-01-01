@@ -115,7 +115,7 @@ export async function writeLinkResults(user: Identity, page: Page, stored: Field
     const after = { ...before, ...patch };
     const text = JSON.stringify(after);
     if (text === JSON.stringify(before)) continue;
-    if (text.length > 200000) throw new HttpError(413, "Datensatz zu groß.");
+    if (text.length > 200000) throw new HttpError(413, "Eintrag zu groß.");
     await run("UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?", text, nowText(), user.id, row.id);
     await rowChanged(user, page, row.id, before, after, fields);
     changed++;

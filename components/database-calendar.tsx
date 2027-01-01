@@ -931,8 +931,8 @@ export default function DatabaseCalendar({
       {!start || invalidEnd ? (
         <p className="timeline-notice">
           {t(
-            "In den Ansichtsoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
-            "Choose valid, different date fields for start and end in the view options.",
+            "In den Kalenderoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
+            "Choose valid, different date fields for start and end in the calendar options.",
           )}
         </p>
       ) : (
@@ -941,7 +941,7 @@ export default function DatabaseCalendar({
             <p className="timeline-notice">
               {t(
                 `Die Formel „${start.name}“ bestimmt die Daten: Einträge lassen sich hier nicht verschieben.`,
-                `The formula “${start.name}” sets the dates: entries can't be moved here.`,
+                `The formula “${start.name}” sets the dates: records can't be moved here.`,
               )}
             </p>
           )}
@@ -1138,13 +1138,16 @@ export default function DatabaseCalendar({
                               ),
                               label = at.toZonedDateTimeISO(zone),
                               // "8 AM", not "8:00 AM": events start 40px in.
-                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, "");
+                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, ""),
+                              // The hour that comes twice when the clocks go back says which one it is.
+                              twice = [-1, 1].some((step) => at.add({ hours: step }).toZonedDateTimeISO(zone).hour === label.hour),
+                              hourName = twice ? `${text} (UTC${label.offset})` : text;
                             return (
                               <button
                                 key={i}
                                 className="calendar-hour"
                                 style={{ top: i * 60 * PX }}
-                                aria-label={plan ? t(`Meeting am ${day.date} um ${text} planen`, `Plan a meeting on ${day.date} at ${text}`) : t(`Termin am ${day.date} um ${text} UTC${label.offset} erstellen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
+                                aria-label={plan ? t(`Meeting am ${dayLabel(day.date)} um ${hourName} planen`, `Plan a meeting on ${dayLabel(day.date)} at ${hourName}`) : t(`Termin am ${dayLabel(day.date)} um ${hourName} erstellen`, `Create event on ${dayLabel(day.date)} at ${hourName}`)}
                                 title={planOn(day.date) ? t("Doppelklick: Meeting planen", "Double-click to plan a meeting") : undefined}
                                 disabled={(!canEdit && !planOn(day.date)) || busy}
                                 // "Alle Kalender" (#1901): a double-click plans
@@ -1464,7 +1467,7 @@ export default function DatabaseCalendar({
               </label>
             ) : (
               <p>
-                {t("Für einen Zeitraum in den Ansichtsoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the view options.")}
+                {t("Für einen Zeitraum in den Kalenderoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the calendar options.")}
               </p>
             )}
             <p className="muted">

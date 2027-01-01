@@ -234,7 +234,7 @@ function issueFields(r: PublicErrorReport, frames: string[], message: string): G
       "",
       `Error signature: ${r.signature}`,
     ].join("\n"),
-    steps: "Not known – recorded by the server's error monitoring (Settings → Administration → Monitoring → Errors in detail).",
+    steps: "Not known – recorded by the server's error monitoring (Settings → Instance → Monitoring → Errors in detail).",
     expected: "No server error.",
     // The template's "Installation details" (#630): what the error report
     // knows of the server – the version and commit, no instance details.

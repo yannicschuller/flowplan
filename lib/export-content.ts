@@ -480,9 +480,9 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       : chosenRows && page.id === root?.id
         ? [...new Set(chosenRows)].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
         : readableRecords;
-    if (options.rowId && !visibleRecords.length) throw new HttpError(404, "Datensatz fehlt.");
+    if (options.rowId && !visibleRecords.length) throw new HttpError(404, "Eintrag fehlt.");
     rowCount += visibleRecords.length;
-    if (rowCount > MAX_ROWS) throw new HttpError(413, `Bitte höchstens ${MAX_ROWS.toLocaleString("de-DE")} Datensätze je ${options.format}-Export auswählen.`);
+    if (rowCount > MAX_ROWS) throw new HttpError(413, `Bitte höchstens ${MAX_ROWS.toLocaleString("de-DE")} Einträge je ${options.format}-Export auswählen.`);
     const records = await mapAsync(visibleRecords, async (row) => {
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
       const title = cellText(computed[fields[0].id]) || recordWord();

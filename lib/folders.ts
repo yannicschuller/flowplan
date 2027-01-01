@@ -7,7 +7,7 @@
 //
 // Unlike the files of a document nothing refers to a folder's files, so
 // lying in the folder counts as being used (lib/file-usage.ts): no cleanup,
-// "Alle unbenutzten löschen" or merging of duplicates takes them away.
+// "Alle unbenutzten in den Papierkorb" or merging of duplicates takes them away.
 //
 // Names are unique within a folder (ignoring case): a second "Scan.pdf"
 // becomes "Scan (2).pdf"; renaming to a taken name is refused. The address

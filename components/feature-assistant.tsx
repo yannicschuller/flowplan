@@ -711,8 +711,8 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus(
       t(
-        "Einstellungsdatei gespeichert – importiere sie unter Administration → Instanz → Einstellungen exportieren / importieren.",
-        "Settings file saved – import it under Administration → Instance → Export / import settings.",
+        "Einstellungsdatei gespeichert – importiere sie unter Einstellungen → Instanz → Name & Version → Einstellungen exportieren / importieren.",
+        "Settings file saved – import it under Settings → Instance → Name & version → Export / import settings.",
       ),
     );
   };

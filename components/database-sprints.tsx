@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
 import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
-import { localeTag } from "@/lib/i18n";
+import { localeTag, type Locale } from "@/lib/i18n";
 import { Select } from "./select";
 import { useReportDirty } from "./settings-draft";
 import { Modal, api } from "./ui";
@@ -27,6 +27,7 @@ type Charts = {
   total: number;
   velocity: { name: string; completed: number; committed: number }[];
 };
+const shortDay = (day: string, locale: Locale) => new Date(`${day}T12:00:00`).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
 // Sprint planning: the running sprint, planned sprints and the backlog.
 // Records move between them by dragging (pointer events, components/
 // pointer-drag.ts: the mouse on the record, by touch a long press on its
@@ -123,7 +124,7 @@ export function DatabaseSprints({
   const open = sprints.filter((s) => s.state !== "closed");
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
   const backlog = rows.filter((r) => !sprintOf(r) || (closedIds.has(sprintOf(r)) && !isDone(rule, r.cells)));
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
+  const date = (d: string) => shortDay(d, locale);
   const move = async (row: Row, target: string) => {
     if (target === sprintOf(row)) return;
     await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
@@ -428,6 +429,7 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
 // Burndown of the running sprint: remaining work per day against the ideal.
 function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId: string; version: number }) {
   const t = useT();
+  const locale = useLocale();
   const [charts, setCharts] = useState<Charts | null>(null);
   const [show, setShow] = useState(true);
   useEffect(() => {
@@ -459,10 +461,10 @@ function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId:
           <polyline className="chart-actual" points={actual} />
           {charts.remaining.map((v, i) => v !== null && <circle key={i} className="chart-dot" cx={x(i)} cy={y(v)} r={3} />)}
           <text className="chart-label" x={left} y={h - 6}>
-            {charts.days[0].slice(5)}
+            {shortDay(charts.days[0], locale)}
           </text>
           <text className="chart-label" x={w - pad} y={h - 6} textAnchor="end">
-            {charts.days.at(-1)!.slice(5)}
+            {shortDay(charts.days.at(-1)!, locale)}
           </text>
           <text className="chart-label" x={left - 6} y={y(max) + 4} textAnchor="end">
             {charts.total}

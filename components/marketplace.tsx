@@ -456,7 +456,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
   const host = new URL(config.origin).host;
   const note = (n: { code: string; count?: number }) =>
     n.code === "images-dropped"
-      ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Datensatzkarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
+      ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Eintragskarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
       : n.code === "references-cleared"
         ? (n.count === 1 ? t("1 Verweis auf eine Seite, eine Person oder einen Zugang dieses Arbeitsbereichs wird beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.", "1 reference to a page, person or credential of this workspace is matched again or cleared on import. Names of people and the address of this instance are not included.") : t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`))
         : n.code === "theme-fonts"
@@ -1034,7 +1034,7 @@ function ImportDialog({
           <section className="marketplace-creates">
             <h4>{t("Was entsteht", "What will be created")}</h4>
             {flowlet ? <FlowletImport name={c?.name ?? preview.title} flowlet={flowlet} workspaceId={ws.id} /> : <p>{what}</p>}
-            {preview.kind === "whiteboard" && !!c?.dropped && <p className="muted">{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Datensatzkarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
+            {preview.kind === "whiteboard" && !!c?.dropped && <p className="muted">{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Eintragskarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
             {preview.kind === "appearance" && (
               <p className="marketplace-look">
                 {c?.accent && <span className="marketplace-swatch" style={{ background: c.accent }} aria-hidden />}

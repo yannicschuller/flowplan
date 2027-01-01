@@ -19,10 +19,6 @@
     "{0} Tage ohne Nutzung",
     "{0} Tagen ohne Nutzung"
   ],
-  "{0} disabled": [
-    "{0} deaktiviert",
-    "{0} gesperrt"
-  ],
   "{0} duplicates": [
     "{0} Duplikate",
     "{0} doppelt"
@@ -43,14 +39,6 @@
   "{0} notes": [
     "{0} Notizen",
     "{0} Zettel"
-  ],
-  "{0} of {1} records": [
-    "{0} von {1} Datensätzen",
-    "{0} von {1} Einträgen"
-  ],
-  "{0} records imported.": [
-    "{0} Datensätze importiert.",
-    "{0} Einträge importiert."
   ],
   "{0} waiting": [
     "{0} warten",
@@ -174,10 +162,6 @@
   "All messages": [
     "Alle Nachrichten",
     "Allen Nachrichten"
-  ],
-  "All records": [
-    "Alle Datensätze",
-    "Alle Einträge"
   ],
   "Answer options": [
     "Antwortmöglichkeiten",
@@ -317,10 +301,6 @@
     "In der Mitte",
     "Zentriert"
   ],
-  "Change icon": [
-    "Icon ändern",
-    "Symbol ändern"
-  ],
   "Chart type": [
     "Diagrammart",
     "Diagrammtyp"
@@ -424,7 +404,6 @@
     "Weiterschreiben"
   ],
   "Create": [
-    "Anlegen",
     "Erstellen",
     "Erzeugen",
     "Neu erzeugen"
@@ -432,14 +411,6 @@
   "Create link": [
     "Link erstellen",
     "Link erzeugen"
-  ],
-  "Create record": [
-    "Datensatz erstellen",
-    "Eintrag erstellen"
-  ],
-  "Create records": [
-    "Datensätze erstellen",
-    "Einträge erstellen"
   ],
   "Create token": [
     "Token erstellen",
@@ -530,10 +501,6 @@
   "Details": [
     "Angaben",
     "Details"
-  ],
-  "Disable account": [
-    "Konto deaktivieren",
-    "Konto sperren"
   ],
   "Disk": [
     "Datenträger",
@@ -716,10 +683,6 @@
   "Highlight": [
     "Hervorheben",
     "Markieren"
-  ],
-  "Icon": [
-    "Icon",
-    "Symbol"
   ],
   "imported": [
     "importiert",
@@ -1021,7 +984,7 @@
     "ohne Grenze"
   ],
   "No owner": [
-    "Kein Besitzer",
+    "Kein Eigentümer",
     "Ohne Besitzer"
   ],
   "No password": [
@@ -1203,10 +1166,6 @@
     "Bitte eine Adresse mit https:// angeben.",
     "Bitte eine Adresse mit https://."
   ],
-  "Please select at most {0} records per {1} export.": [
-    "Bitte höchstens {0} Datensätze je {1}-Export auswählen.",
-    "Bitte höchstens {0} Einträge je {1}-Export auswählen."
-  ],
   "Polygon": [
     "Polygon",
     "Vieleck"
@@ -1279,14 +1238,6 @@
     "Zuletzt benutzt",
     "Zuletzt verwendet"
   ],
-  "Record": [
-    "Datensatz",
-    "Eintrag"
-  ],
-  "Record cover": [
-    "Cover des Eintrags",
-    "Datensatz-Cover"
-  ],
   "Record missing.": [
     "Datensatz fehlt.",
     "Eintrag fehlt."
@@ -1299,9 +1250,13 @@
     "Eintragsrechte",
     "Rechte des Eintrags"
   ],
-  "Record template": [
-    "Datensatzvorlage",
-    "Eintragsvorlage"
+  "Record template not found.": [
+    "Datensatzvorlage nicht gefunden.",
+    "Eintragsvorlage nicht gefunden."
+  ],
+  "Record too large.": [
+    "Datensatz zu groß.",
+    "Eintrag zu groß."
   ],
   "Recording": [
     "Aufnahme",
@@ -1322,10 +1277,6 @@
   "records": [
     "Einträge",
     "Einträgen"
-  ],
-  "Records": [
-    "Datensätze",
-    "Einträge"
   ],
   "Release notes": [
     "Release Notes",
@@ -1367,10 +1318,6 @@
   "Resume": [
     "Fortsetzen",
     "Weiter"
-  ],
-  "Retry": [
-    "Erneut",
-    "Erneut versuchen"
   ],
   "retrying": [
     "Wiederholung",
@@ -1605,13 +1552,21 @@
     "Schriftgröße",
     "Textgröße"
   ],
+  "The account that set up the export no longer exists or is blocked.": [
+    "Das Konto, das den Export eingerichtet hat, gibt es nicht mehr oder es ist deaktiviert.",
+    "Das Konto, das den Export eingerichtet hat, gibt es nicht mehr oder es ist gesperrt."
+  ],
   "The linked database is read-only.": [
     "Die verknüpfte Datenbank ist schreibgeschützt.",
     "Verknüpfte Datenbank ist schreibgeschützt."
   ],
-  "The record was changed. Please reload.": [
-    "Datensatz wurde geändert. Bitte neu laden.",
-    "Der Eintrag wurde geändert. Bitte neu laden."
+  "The owner's account is blocked – the export is paused.": [
+    "Das Konto des Besitzers ist deaktiviert – der Export pausiert.",
+    "Das Konto des Besitzers ist gesperrt – der Export pausiert."
+  ],
+  "The person running it no longer exists or their account is blocked.": [
+    "Die ausführende Person gibt es nicht mehr oder ihr Konto ist deaktiviert.",
+    "Die ausführende Person gibt es nicht mehr oder ihr Konto ist gesperrt."
   ],
   "The request could not be processed.": [
     "Anfrage konnte nicht verarbeitet werden.",
@@ -1733,10 +1688,6 @@
   "untitled": [
     "ohne Text",
     "ohne Titel"
-  ],
-  "Untitled": [
-    "Ohne Titel",
-    "Unbenannt"
   ],
   "up to date": [
     "aktuell",

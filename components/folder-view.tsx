@@ -27,7 +27,7 @@ import {
   UploadSimple,
   X,
 } from "@phosphor-icons/react";
-import { useLocale, useT } from "./i18n";
+import { useT } from "./i18n";
 import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
@@ -50,6 +50,7 @@ import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
 import { FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { COLLECT_EVENT } from "@/lib/collect-client";
@@ -115,7 +116,6 @@ export type FolderViewProps = {
 
 export default function FolderView({ page, editable, revision, spaces, pages, onOpenPage, onAddFolder }: FolderViewProps) {
   const t = useT();
-  const locale = useLocale();
   const folderId = page.id;
   const [look, setLookState] = useState<FolderLook>(() => {
     try {
@@ -419,7 +419,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   };
   const focusFile = (id: string) => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-file-id="${CSS.escape(id)}"] .folder-file-link`)?.focus());
 
-  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(locale);
+  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(LOCALE_TAG);
   const untitled = t("Ohne Titel", "Untitled");
   const images = useMemo(() => {
     const items = files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: f.url, alt: f.name }));

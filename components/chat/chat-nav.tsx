@@ -22,7 +22,7 @@ import { MenuContent } from "../menu-sheet";
 import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { At, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
+import { At, ChatsCircle, Hash, PhoneCall, Plus, Smiley } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
@@ -32,10 +32,11 @@ import { safeCollisionPadding } from "../safe-area";
 import { LoadState } from "../load-state";
 import { loadChatList, useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
-import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
+import { chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
 import { unreadFirstOrder } from "@/lib/sidebar-tabs";
 import type { ChannelSummary } from "@/lib/chat";
 import { PresenceDot, usePresence } from "./presence";
+import { ConversationIcon, rowState } from "./row-state";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { activeCall, callKey, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
@@ -113,21 +114,13 @@ export default function ChatNav({
   );
   const row = (c: ChannelSummary) => {
     const title = conversationTitle(c, userId, words);
-    const badge = badgeOf(c);
+    const { badge, unreadText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== userId);
-    const unreadText =
-      badge.count > 0
-        ? c.mentions > 0 && c.kind === "channel"
-          ? c.mentions === 1 ? t("1 Erwähnung", "1 mention") : t(`${c.mentions} Erwähnungen`, `${c.mentions} mentions`)
-          : t(`${badge.count} ungelesen`, `${badge.count} unread`)
-        : badge.dot
-          ? t("Neue Nachrichten", "New messages")
-          : "";
     return (
       <a
         key={c.id}
         href={`#${chatHash(c.id)}`}
-        className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${badge.count || badge.dot ? " unread" : ""}${c.notify === "muted" || (c.mutedUntil ?? 0) > Date.now() ? " muted" : ""}`}
+        className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${className}`}
         aria-current={current === c.id ? "page" : undefined}
         aria-label={unreadText ? `${title}, ${unreadText}` : title}
         data-chat-conversation={c.id}
@@ -142,26 +135,9 @@ export default function ChatNav({
           onOpen(chatHash(c.id), e);
         }}
       >
-        <span className={`chat-nav-icon${c.kind === "direct" ? " direct" : ""}`} aria-hidden="true">
-          {c.kind === "direct" ? (
-            others.length === 1 ? (
-              <span className="chat-avatar-presence">
-                <Avatar name={others[0].name} userId={others[0].id} small />
-                <PresenceDot presence={presence[others[0].id]} />
-              </span>
-            ) : (
-              <UsersThree size={16} />
-            )
-          ) : c.rules?.voice ? (
-            <SpeakerHigh size={15} />
-          ) : c.icon ? (
-            <span className="chat-nav-emoji">{c.icon}</span>
-          ) : c.private ? (
-            <Lock size={15} />
-          ) : (
-            <Hash size={15} />
-          )}
-        </span>
+        <ConversationIcon conversation={c} userId={userId}>
+          <PresenceDot presence={others[0] && presence[others[0].id]} />
+        </ConversationIcon>
         <span className="chat-nav-title">{title}</span>
         {c.kind === "direct" && others.length === 1 && presence[others[0].id]?.status?.emoji && (
           <span className="chat-status-emoji" aria-hidden="true">

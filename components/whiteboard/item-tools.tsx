@@ -137,6 +137,11 @@ const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 export function ItemTools(props: Props) {
   const keyHints = useKeyboardHints();
   const t = useT();
+  // These keys are for the text while it is written.
+  const typingKey = (label: string, combo: string) => {
+    const keys = keyHints.keys(combo);
+    return keys ? t(`${label} (beim Schreiben: ${keys})`, `${label} (while typing: ${keys})`) : label;
+  };
   const { selected, items } = props;
   const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
   const shut = () => setOpen(null);
@@ -173,7 +178,7 @@ export function ItemTools(props: Props) {
         </button>
       )}
       {props.canUngroup && (
-        <button aria-label={t("Gruppierung aufheben", "Ungroup")} title={t("Gruppierung aufheben (Umschalt+Strg/⌘+G)", "Ungroup (Shift+Ctrl/⌘+G)")} onClick={props.onUngroup}>
+        <button aria-label={t("Gruppierung aufheben", "Ungroup")} title={t("Gruppierung aufheben", "Ungroup") + keyHints.suffix("Mod+Shift+G")} onClick={props.onUngroup}>
           <SelectionAll size={16} />
         </button>
       )}
@@ -193,7 +198,7 @@ export function ItemTools(props: Props) {
             className={first.italic ? "active" : ""}
             aria-pressed={!!first.italic}
             aria-label={t("Kursiv", "Italic")}
-            title={t("Kursiv (beim Schreiben: Strg/⌘+I)", "Italic (while typing: Ctrl/⌘+I)")}
+            title={typingKey(t("Kursiv", "Italic"), "Mod+I")}
             onClick={() => props.set({ italic: !first.italic })}
           >
             <TextItalic size={16} />
@@ -203,7 +208,7 @@ export function ItemTools(props: Props) {
             className={first.underline ? "active" : ""}
             aria-pressed={!!first.underline}
             aria-label={t("Unterstrichen", "Underline")}
-            title={t("Unterstrichen (beim Schreiben: Strg/⌘+U)", "Underline (while typing: Ctrl/⌘+U)")}
+            title={typingKey(t("Unterstrichen", "Underline"), "Mod+U")}
             onClick={() => props.set({ underline: !first.underline })}
           >
             <TextUnderline size={16} />

@@ -21,7 +21,7 @@ const viewOf = async (params: Props["params"]) => {
 };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { view } = await viewOf(params);
-  return { title: view.state === "open" ? view.page.title : "Flowplan", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { ...(view.state === "open" && { title: view.page.title }), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function Page({ params }: Props) {

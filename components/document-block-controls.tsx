@@ -142,6 +142,7 @@ import { CAPTION_KINDS, captionText } from "@/lib/block-captions";
 import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
 import { shortcutLetter } from "@/lib/keymap";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
@@ -409,6 +410,7 @@ export function DocumentBlockControls({
   // The names of the blocks: link texts change with who may read what.
   useLinkTargetsVersion();
   const t = useT();
+  const keyHints = useKeyboardHints();
   const phone = usePhone();
   const surface = useRef<HTMLDivElement>(null);
   const selected = useRef<number[]>([]);
@@ -2747,7 +2749,7 @@ export function DocumentBlockControls({
     const removal = checkedRemoval(editor.state.doc, positions);
     if (!removal.removed) return;
     const before = editor.state.doc;
-    const question = deleteCheckedQuestion(t, removal);
+    const question = deleteCheckedQuestion(t, removal, keyHints.suffix("Mod+Z"));
     if (!(await confirmDanger(question.text, question.confirm))) return;
     if (editor.isDestroyed || !editor.isEditable) return;
     // Someone changed these tasks while the question was open: nothing
@@ -3085,7 +3087,11 @@ export function DocumentBlockControls({
                 className={`document-block-add${adding.rtl ? " rtl" : ""}`}
                 style={{ left: adding.rtl ? adding.right - adding.indent : adding.left + adding.indent, top: adding.handleTop }}
                 aria-label={t(`Block darunter einfügen: ${adding.label}`, `Add a block below: ${adding.label}`)}
-                title={t("Klicken: Block darunter einfügen · ⌥-Klick: darüber", "Click to add a block below · ⌥-click to add above")}
+                title={
+                  keyHints.visible
+                    ? t(`Klicken: Block darunter einfügen · ${keyHints.mac ? "⌥" : "Alt"} + Klick: darüber`, `Click to add a block below · ${keyHints.mac ? "⌥" : "Alt"} + click to add above`)
+                    : t("Block darunter einfügen", "Add a block below")
+                }
                 onPointerDown={(event) => event.preventDefault()}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={(event) => addBlock(adding, event.altKey)}

@@ -87,6 +87,7 @@ import {
 import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { localeTag, textLocale } from "@/lib/i18n";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -207,6 +208,7 @@ const useTranscriptUnlocked = (meetingId: string) =>
 
 function MeetingView({ node, updateAttributes, editor, extension, getPos }: NodeViewProps) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const locale = useLocale();
   const context = (extension.options as { context: () => MeetingContext }).context();
   const hostEditable = useEditorEditable(editor);
@@ -604,8 +606,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     await load();
   };
+  const undoKeys = keyHints.suffix("Mod+Z");
   const deleteTranscript = async () => {
-    if (!(await confirmDanger(t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere. Rückgängig machen geht mit ⌘Z / Strg+Z.", "Delete the transcript? The summary stays; its source references then point nowhere. Undo with ⌘Z / Ctrl+Z."), t("Löschen", "Delete"))))
+    if (!(await confirmDanger(`${t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere.", "Delete the transcript? The summary stays; its source references then point nowhere.")} ${t(`Das lässt sich rückgängig machen${undoKeys}.`, `This can be undone${undoKeys}.`)}`, t("Löschen", "Delete"))))
       return;
     const pos = position();
     if (pos === undefined) return;

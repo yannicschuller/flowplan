@@ -122,7 +122,7 @@ Die Mac-App ist ab Version 1.0.6 mit einer Developer ID signiert und von Apple n
 
 Die Desktop-App kann mehrere Instanzen als Profile speichern (Bedienung: [Mehrere Instanzen](/desktop-app#mehrere-instanzen-profile)). Technisch:
 
-- Jedes Profil hat eine eigene Electron-Sitzung (`persist:profile-<id>`): Cookies, Service Worker, Offline-Kopie, IndexedDB und Cache sind getrennt, auch für zwei Profile auf derselben Instanz. Berechtigungen (Mitteilungen, Mikrofon) bekommt nur die Instanz des aktiven Profils, eine im Browser begonnene Anmeldung verfällt beim Wechsel.
+- Jedes Profil hat eine eigene Electron-Sitzung (`persist:profile-<id>`): Cookies, Service Worker, Offline-Kopie, IndexedDB und Cache sind getrennt, auch für zwei Profile auf derselben Instanz. Berechtigungen (Benachrichtigungen, Mikrofon) bekommt nur die Instanz des aktiven Profils, eine im Browser begonnene Anmeldung verfällt beim Wechsel.
 - Die Profile stehen in `config.json` im Benutzerordner der App (`profiles`, `activeProfile`). Eine Adresse aus Version 1.0.4 oder älter wird beim ersten Start automatisch zum ersten Profil und behält die bisherige Sitzung; `server` spiegelt weiterhin das aktive Profil, damit eine ältere Version nach einem Downgrade eine Adresse findet.
 - `--profile=<ID oder Name>` startet die App mit einem gespeicherten Profil oder wechselt in einer laufenden App dorthin, etwa aus einem Starter unter Linux. Neue Adressen nimmt die App so nicht an; die schlägt weiterhin nur `--server=<URL>` bzw. `FLOWPLAN_SERVER` beim ersten Start vor.
 - Ein Profil entfernen meldet es bei der Instanz ab und leert seine Sitzung auf diesem Rechner.

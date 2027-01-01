@@ -43,7 +43,7 @@ export function SpaceManager({
   // grant.set): shows "Wer hat Zugriff".
   manageAccess?: boolean;
   purge?: boolean;
-  // Opens straight at deleting (a sub-space's "Löschen" in the sidebar, #909).
+  // Opens straight at the trash (a sub-space's "In den Papierkorb …" in the sidebar, #909).
   remove?: boolean;
   // Opens at the protection password ("Mit Passwort schützen" without one).
   protection?: boolean;
@@ -345,7 +345,7 @@ export function SpaceManager({
                     disabled={busy}
                     onClick={() => {
                       setDuplicating(true);
-                      setName(`${space.name.slice(0, 492)} (Kopie)`);
+                      setName(t(`${space.name.slice(0, 492)} (Kopie)`, `${space.name.slice(0, 492)} (copy)`));
                       setVisibility("private");
                     }}
                   >
@@ -355,12 +355,12 @@ export function SpaceManager({
               </SettingsGroup>
               <SettingsGroup title={t("Gefahrenzone", "Danger zone")} danger>
                 <SettingsRow
-                  label={sub ? t("Unterbereich löschen", "Delete sub-space") : t("Bereich löschen", "Delete space")}
+                  label={sub ? t("Unterbereich in den Papierkorb verschieben", "Move sub-space to trash") : t("Bereich in den Papierkorb verschieben", "Move space to trash")}
                   hint={t("Mit allen Seiten in den Papierkorb – von dort lässt er sich wiederherstellen.", "Into the trash with all its pages – it can be restored from there.")}
                 >
                   <button type="button" className="button sd-danger-button" onClick={() => setRemoving(true)} disabled={busy}>
                     <Trash size={15} aria-hidden="true" />
-                    {sub ? t("Unterbereich löschen", "Delete sub-space") : t("Bereich löschen", "Delete space")}
+                    {t("In den Papierkorb …", "Move to trash …")}
                   </button>
                 </SettingsRow>
               </SettingsGroup>

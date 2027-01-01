@@ -120,8 +120,8 @@ test("record versions show changes and compare two saved versions", async ({
       .snapshots.length as number;
   const save = async () => {
     const before = await saved();
-    await entry.getByTitle("Datensatz-Versionen").click();
-    const dialog = page.getByRole("dialog", { name: "Datensatz-Versionen" });
+    await entry.getByTitle("Versionen des Eintrags").click();
+    const dialog = page.getByRole("dialog", { name: "Versionen des Eintrags" });
     await dialog
       .getByRole("button", { name: "Aktuelle Version sichern" })
       .click();

@@ -89,7 +89,7 @@ test("deleting an account: only after deactivating; own workspaces go, shared on
   ]);
   assert.deepEqual(active.kept, []);
   await run("UPDATE users SET disabled=1 WHERE id=?", staying);
-  await assert.rejects(async () => await command(identity(admin, true), { action: "admin.deleteUser", userId: leaving }), /zuerst deaktivieren/);
+  await assert.rejects(async () => await command(identity(admin, true), { action: "admin.deleteUser", userId: leaving }), /zuerst sperren/);
   await assert.rejects(async () => await command(identity(leaving), { action: "admin.deleteUser", userId: leaving }));
   await run("UPDATE users SET disabled=1 WHERE id=?", leaving);
   await command(identity(admin, true), { action: "admin.deleteUser", userId: leaving });
@@ -164,7 +164,7 @@ test("own deletion is refused for the last admin, demos and workspaces nobody ca
   assert.deepEqual(plan.removed, []);
   assert.deepEqual(plan.kept.map((w) => w.name), ["Mit Inaktiven"]);
   assert.deepEqual(plan.blocked.map((w) => w.name), ["Mit Inaktiven"]);
-  assert.match(plan.refusal || "", /„Mit Inaktiven“ hat außer dir nur deaktivierte Mitglieder/);
-  await assert.rejects(async () => await deleteOwnAccount(identity(stuck), { confirm: "fest@example.test" }, true), /deaktivierte Mitglieder/);
+  assert.match(plan.refusal || "", /„Mit Inaktiven“ hat außer dir nur gesperrte Mitglieder/);
+  await assert.rejects(async () => await deleteOwnAccount(identity(stuck), { confirm: "fest@example.test" }, true), /gesperrte Mitglieder/);
   assert.ok(await one("SELECT 1 FROM workspaces WHERE id=?", shared));
 });

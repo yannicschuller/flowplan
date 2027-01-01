@@ -10,7 +10,7 @@ A page made of tiles: metrics, charts and views of your databases, tasks due, yo
 
 ::: steps
 
-1. **New page → Dashboard**, or `> New dashboard` in the quick search. Like any page, the dashboard sits in a space of the page tree and can have subpages.
+1. **New page → Dashboard**, or `> New dashboard` in the quick search. Like any page, the dashboard sits in a space of the page tree and can have sub-pages.
 2. A new dashboard is empty: **Add the first tile** switches to edit mode and opens the settings of the first tile.
 3. Choose the **Type**, an optional **Title** and the **Size**, then the source and what the tile shows (below). **Add** places the tile; further tiles come with **Add tile**.
 

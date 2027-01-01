@@ -185,7 +185,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
         title={t("Push-Benachrichtigungen", "Push notifications")}
         description={
           desktop
-            ? t("Benachrichtigungen übernimmt die Desktop-App: Sie fragt, solange sie läuft, nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Systems mit der Zahl am App-Symbol. „Nicht stören“ und „Alle Profile“ findest du im Menü der App.", "Notifications are handled by the desktop app: while it runs, it asks for new notifications and shows them as system notifications with the count on the app icon. Find “Do Not Disturb” and “All Profiles” in the app's menu.")
+            ? t("Benachrichtigungen übernimmt die Desktop-App: Sie fragt, solange sie läuft, nach neuen Benachrichtigungen und zeigt sie über das System, mit der Zahl am App-Symbol. „Nicht stören“ und „Alle Profile“ findest du im Menü der App.", "Notifications are handled by the desktop app: while it runs, it asks for new notifications and shows them as system notifications with the count on the app icon. Find “Do Not Disturb” and “All Profiles” in the app's menu.")
             : t("Erhalte Hinweise zu neuen Kommentaren und Erwähnungen, auch wenn Flowplan geschlossen ist. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis ohne Dokumentinhalt.", "Get notified about new comments and mentions even when Flowplan is closed. The lock screen shows a general notice without document content.")
         }
       >
@@ -195,8 +195,8 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
           </SettingRow>
         ) : desktop?.notifications ? (
           <SettingRow
-            label={t("Mitteilungen der Desktop-App", "Desktop app notifications")}
-            description={desktopOn ? t("Die Desktop-App zeigt Mitteilungen an", "The desktop app shows notifications") : t("Die Desktop-App zeigt keine Mitteilungen an", "The desktop app does not show notifications")}
+            label={t("Benachrichtigungen der Desktop-App", "Desktop app notifications")}
+            description={desktopOn ? t("Die Desktop-App zeigt Benachrichtigungen an", "The desktop app shows notifications") : t("Die Desktop-App zeigt keine Benachrichtigungen an", "The desktop app does not show notifications")}
           >
             <StatusBadge tone={desktopOn ? "ok" : "off"}>{desktopOn ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
             <button
@@ -213,7 +213,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
                 }
               }}
             >
-              {desktopOn ? t("Mitteilungen ausschalten", "Turn off notifications") : t("Mitteilungen einschalten", "Turn on notifications")}
+              {desktopOn ? t("Benachrichtigungen ausschalten", "Turn off notifications") : t("Benachrichtigungen einschalten", "Turn on notifications")}
             </button>
           </SettingRow>
         ) : app ? (
@@ -252,7 +252,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
             wide
             anchor="desktop-notification-test"
             label={t("Auf diesem Computer", "On this computer")}
-            description={t("Zeigt eine Mitteilung des Systems direkt hier, so wie neue Benachrichtigungen erscheinen.", "Shows a system notification right here, the way new notifications appear.")}
+            description={t("Zeigt eine Systembenachrichtigung direkt hier, so wie neue Benachrichtigungen erscheinen.", "Shows a system notification right here, the way new notifications appear.")}
           >
             <DesktopNotificationTest test={desktopTest} os={desktopOs} />
           </SettingRow>
@@ -312,14 +312,14 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
       ) : desktop?.notifications ? (
         <>
           <p>
-            {t("Benachrichtigungen übernimmt die Desktop-App: Sie fragt, solange sie läuft, nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Systems mit der Zahl am App-Symbol. „Nicht stören“ und „Alle Profile“ findest du im Menü der App.", "Notifications are handled by the desktop app: while it runs, it asks for new notifications and shows them as system notifications with the count on the app icon. Find “Do Not Disturb” and “All Profiles” in the app's menu.")}
+            {t("Benachrichtigungen übernimmt die Desktop-App: Sie fragt, solange sie läuft, nach neuen Benachrichtigungen und zeigt sie über das System, mit der Zahl am App-Symbol. „Nicht stören“ und „Alle Profile“ findest du im Menü der App.", "Notifications are handled by the desktop app: while it runs, it asks for new notifications and shows them as system notifications with the count on the app icon. Find “Do Not Disturb” and “All Profiles” in the app's menu.")}
           </p>
           <p>
             {t("Status:", "Status:")}{" "}
             <strong>
               {desktopOn
-                ? t("Die Desktop-App zeigt Mitteilungen an", "The desktop app shows notifications")
-                : t("Die Desktop-App zeigt keine Mitteilungen an", "The desktop app does not show notifications")}
+                ? t("Die Desktop-App zeigt Benachrichtigungen an", "The desktop app shows notifications")
+                : t("Die Desktop-App zeigt keine Benachrichtigungen an", "The desktop app does not show notifications")}
             </strong>
           </p>
           <div className="push-actions">
@@ -337,7 +337,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
                 }
               }}
             >
-              {desktopOn ? t("Mitteilungen ausschalten", "Turn off notifications") : t("Mitteilungen einschalten", "Turn on notifications")}
+              {desktopOn ? t("Benachrichtigungen ausschalten", "Turn off notifications") : t("Benachrichtigungen einschalten", "Turn on notifications")}
             </button>
           </div>
           {desktopTest && <DesktopNotificationTest test={desktopTest} os={desktopOs} />}

@@ -257,7 +257,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "beginner",
       },
       {
-        title: { de: "Symbole unten in der Seitenleiste", en: "Symbols at the bottom of the sidebar" },
+        title: { de: "Symbole unten in der Seitenleiste", en: "Icons at the bottom of the sidebar" },
         keywords: {
           de: "seitenleiste leiste symbole icons werkzeuge ausblenden einblenden vorlagen medien lernen tags graph papierkorb einstellungen tastenkürzel aufgeräumt",
           en: "sidebar toolbar symbols icons tools hide show templates media study tags graph trash settings keyboard shortcuts tidy",
@@ -937,7 +937,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Konten der Instanz: Status, Grenzen, Sitzungen, Sperren und Löschen.", en: "Accounts of the instance: state, limits, sessions, blocking and deleting." },
     keywords: { de: "benutzer konten personen sperren deaktivieren aktivieren inaktiv sitzungen admin grenzen speicher passwort zurücksetzen löschen", en: "users accounts people block disable enable inactive sessions admin limits storage reset password delete" },
     entries: [
-      { title: { de: "Konto deaktivieren", en: "Disable account" }, keywords: { de: "sperren", en: "block lock" } },
+      { title: { de: "Konto sperren", en: "Block account" }, keywords: { de: "deaktivieren entsperren", en: "disable lock suspend unblock" } },
       { title: { de: "Grenzen einer Person", en: "Limits of a person" }, keywords: { de: "speicher upload", en: "storage upload" } },
       { title: { de: "Link zum Zurücksetzen des Passworts", en: "Password reset link" } },
       { title: { de: "Konten zusammenführen", en: "Merge accounts" }, keywords: { de: "doppelt duplikat sso verbinden", en: "duplicate sso link merge" } },
@@ -1189,7 +1189,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Was Besucher auf veröffentlichten und geteilten Seiten melden – prüfen, Veröffentlichung beenden oder abweisen.", en: "What visitors report on published and shared pages – review, end the publication or dismiss." },
     keywords: {
       de: "melden meldung inhalt melden rechtswidrig missbrauch urheberrecht phishing spam dsa digital services act notice and action veröffentlichung beenden freigabe deaktivieren konto sperren abweisen begründung",
-      en: "report reports report content illegal abuse copyright phishing spam dsa digital services act notice and action end publication disable share suspend account dismiss statement of reasons",
+      en: "report reports report content illegal abuse copyright phishing spam dsa digital services act notice and action end publication disable share block suspend account dismiss statement of reasons",
     },
     entries: [
       { title: { de: "Offene Meldungen", en: "Open reports" }, anchor: "list" },

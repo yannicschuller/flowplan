@@ -110,7 +110,7 @@ Für einen Eingang („Inbox“), etwa nach PARA: **Schnell erfassen** auf der S
 
 **Text verbessern** (mit dem KI-Symbol) unter den Feldern lässt den [Schreibassistenten](/ai-writing#schreibassistent) Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt **Übernehmen** in die Felder; gespeichert wird erst mit **Erfassen**. Kürzel wie `#tag` oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder [auf dem Gerät](/ai#ki-auf-dem-geraet-apple).
 
-**Vorlage** wählt eine [Datensatzvorlage](/templates#datensatzvorlagen) der Datenbank. **+ Eigenschaft** setzt Eigenschaften des neuen Eintrags, wie in der [Desktop-App](/desktop-capture#jede-eigenschaft-setzen). Eine andere Datenbank verwirft die Werte. {since=0.17.1}
+**Vorlage** wählt eine [Eintragsvorlage](/templates#eintragsvorlagen) der Datenbank. **+ Eigenschaft** setzt Eigenschaften des neuen Eintrags, wie in der [Desktop-App](/desktop-capture#jede-eigenschaft-setzen). Eine andere Datenbank verwirft die Werte. {since=0.17.1}
 
 **In vorhandenen Eintrag …** sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: **Als Aufgabe** in die Aufgabenliste (und in **Meine Aufgaben**), sonst als Absatz. Kürzel wirken wie [in einer Seite](/desktop-capture#kuerzel-im-text). {since=0.17.1}
 

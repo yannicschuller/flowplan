@@ -238,7 +238,7 @@ export class Organiser {
     // One of the two names it is found by again (not translated further).
     await this.runtime.createFolder(accountId, PAGE_LOCALE === "de" ? SNOOZE_FOLDER_NAMES[0] : SNOOZE_FOLDER_NAMES[1]);
     const made = find();
-    if (!made) throw new Error(tr("Der Ordner „Zurückgestellt“ lässt sich nicht anlegen.", "The “Snoozed” folder can't be created."));
+    if (!made) throw new Error(tr("Der Ordner „Zurückgestellt“ lässt sich nicht erstellen.", "The “Snoozed” folder can't be created."));
     return made.path;
   }
 

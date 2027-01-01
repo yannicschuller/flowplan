@@ -66,7 +66,7 @@ Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einer Check
 - **Gruppieren nach** (ebenfalls dort) nimmt eine Auswahl-Eigenschaft, etwa den Gang im Laden oder einen Kontext wie @unterwegs; die Gruppen folgen der Reihenfolge ihrer Optionen. **Leere Gruppen ausblenden** lässt Optionen ohne Einträge weg.
 - Abgehakte Einträge klappen in **Erledigt (n)** am Ende ihrer Gruppe – oder mit **Erledigte Einträge → Eingeklappt am Ende der Liste** am Ende der ganzen Liste. Nimmst du das Häkchen weg, rutscht der Eintrag zurück nach oben. Was du auf- oder zuklappst, merkt sich Flowplan je Ansicht für dich, auf allen Geräten.
 - **+ Hinzufügen** unter jeder Gruppe: tippen, <kbd>Enter</kbd> – der Eintrag bekommt den Wert der Gruppe und die Werte, die die Filter der Ansicht verlangen. Eine Ansicht mit dem Filter *Ort = Hütte* legt also für die Hütte an. Mehrere eingefügte Zeilen werden je ein Eintrag.
-- **Erledigte löschen** legt die abgehakten Einträge in den Papierkorb, **Alle wieder öffnen** macht sie für die nächste Reise wieder offen. Beides fragt vorher nach und bietet **Rückgängig**.
+- **Erledigte in den Papierkorb** legt die abgehakten Einträge in den Papierkorb, **Alle wieder öffnen** macht sie für die nächste Reise wieder offen. Beides fragt vorher nach und bietet **Rückgängig**.
 - Abhaken, Hinzufügen und Löschen klappen auch offline und werden gesendet, sobald das Gerät wieder online ist. Wer nur lesen darf, sieht die Kästchen ausgegraut, ohne **+ Hinzufügen** und die Knöpfe darüber.
 - Veröffentlicht erscheint die Checkliste nur zum Lesen, mit abgehakten und offenen Einträgen, wenn ihre Erledigt-Eigenschaft öffentlich ist.
 

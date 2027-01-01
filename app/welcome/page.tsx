@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import WelcomePassword from "@/components/welcome-password";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { welcomeAccount } from "@/lib/account-create";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Passwort festlegen · Flowplan", "Set your password · Flowplan"),
+    title: await brandedTitle((await serverT())("Passwort festlegen", "Set your password")),
     referrer: "no-referrer",
     robots: { index: false, follow: false },
   };

@@ -432,9 +432,9 @@ test("a deactivated owner pauses the export instead of ending it", async () => {
   assert.ok(row?.token);
   assert.ok(existsSync(copyOf(faySpace)), "working copy kept");
   const last = JSON.parse(row!.last_run) as { error: string; pushed: boolean };
-  assert.match(last.error, /deaktiviert/);
+  assert.match(last.error, /gesperrt/);
   assert.equal(last.pushed, false);
-  assert.ok((await spaceGitOverview()).failing.some((f) => f.owner === "Fay" && /deaktiviert/.test(f.error)));
+  assert.ok((await spaceGitOverview()).failing.some((f) => f.owner === "Fay" && /gesperrt/.test(f.error)));
   // Enabled again: the export is still set up for the owner.
   await run("UPDATE users SET disabled=0 WHERE id=?", fay.id);
   const status = await spaceGitStatus(fay, faySpace);

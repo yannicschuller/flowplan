@@ -92,7 +92,7 @@ export default function WorkspacesSection() {
             <input
               type="search"
               aria-label={t("Arbeitsbereiche suchen", "Search workspaces")}
-              placeholder={t("Arbeitsbereich oder Besitzer suchen …", "Search workspace or owner …")}
+              placeholder={t("Arbeitsbereich oder Eigentümer suchen …", "Search workspace or owner …")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -115,7 +115,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "owners",
-              header: t("Besitzer", "Owner"),
+              header: t("Eigentümer", "Owner"),
               render: (w) =>
                 w.owners.length ? (
                   <span className="admin-owners">
@@ -127,7 +127,7 @@ export default function WorkspacesSection() {
                     ))}
                   </span>
                 ) : (
-                  <span className="muted">{t("Kein Besitzer", "No owner")}</span>
+                  <span className="muted">{t("Kein Eigentümer", "No owner")}</span>
                 ),
             },
             {

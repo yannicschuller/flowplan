@@ -274,7 +274,7 @@ export function AiActionsPanel({
             </button>
             {phase === "error" && (
               <button type="button" className="button" onClick={() => void propose()}>
-                {t("Erneut", "Retry")}
+                {t("Erneut versuchen", "Try again")}
               </button>
             )}
             {(phase === "preview" || phase === "running") && previews.some((p) => p.ok) && (

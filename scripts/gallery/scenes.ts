@@ -1092,7 +1092,7 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
 // visitor's page on a real link with the sending made up, so nothing depends
 // on the spam check's seconds.
 const collectOwnerCovers = ["components/collect-dialog.tsx", "app/collect.css"];
-const collectPageCovers = ["components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
+const collectPageCovers = ["app/collect/[token]/page.tsx", "components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
 const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
 async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
   const pageId = await ctx.fixture({ kind: "folder", title });
@@ -2065,7 +2065,7 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
 // An entry of the page's ⋯ menu.
 // The appearance entries sit in a submenu of the dropdown; the phone sheet
 // keeps them behind "Appearance …"; what is rarer is behind "More".
-const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
+const APPEARANCE = ["Change page icon …", "Change cover …", "Full width", "Number captions", "Change font"];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
   const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
@@ -2704,10 +2704,29 @@ const pages: Scene[] = [
     id: "chat-overview",
     group: "Pages",
     title: "Chat – all conversations",
-    covers: ["components/chat/chat-view.tsx"],
+    covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
+    },
+  },
+  // A muted conversation is as grey here as in the sidebar. Only the
+  // answer says so: the seeded channel stays as it is.
+  {
+    id: "chat-overview-muted",
+    group: "Pages",
+    title: "Chat – all conversations, one muted",
+    covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx", "app/chat.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await page.route("**/api/chat/channels?*", async (route) => {
+        const response = await route.fetch();
+        const data = (await response.json()) as { channels: { spaceId: string | null; notify: string }[] };
+        for (const channel of data.channels) if (channel.spaceId === ctx.ids.spaceId) channel.notify = "muted";
+        await route.fulfill({ response, json: data });
+      });
+      await ctx.open("#chat");
+      await page.locator(".chat-overview-row.muted").first().waitFor();
     },
   },
   {
@@ -4172,7 +4191,7 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/monitoring/errors");
       const group = page.locator("#errors .mon-errgroup").filter({ hasText: "GalleryExampleError" }).first();
       await group.locator("summary").click();
-      await button(group, "Open GitHub issue").click();
+      await button(group, "Open GitHub issue …").click();
       await waitDialog(page, "GitHub issue: preview");
     },
   },
@@ -4379,7 +4398,7 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
-    covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
+    covers: ["components/charts.tsx", "components/settings/admin/tiles.ts", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
     steps: async (page) => {
       await page.locator(".sv-start-instance .sv-start-tile").first().waitFor();
     },
@@ -5079,8 +5098,23 @@ const editorScenes: Scene[] = [
     covers: ["components/page-icon-picker.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change icon");
+      await pageAction(page, "Change page icon …");
       await waitDialog(page, "Page icon");
+    },
+  },
+  // The icon library, searched by what an icon stands for.
+  {
+    id: "page-icon-library",
+    group: "Documents & editor",
+    title: "Page icon picker (icons, searched)",
+    covers: ["components/icon-library-picker.tsx", "components/icon-names.ts", "components/icon-choice.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await pageAction(page, "Change page icon …");
+      const picker = dialog(page, "Page icon").first();
+      await picker.getByRole("tab", { name: "Icons", exact: true }).click();
+      await picker.getByRole("searchbox", { name: "Search icons" }).fill("goal");
+      await picker.getByRole("option", { name: "Icon Target", exact: true }).waitFor();
     },
   },
   {
@@ -5137,7 +5171,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.locator(".cover-image-unused").first().waitFor();
     },
   },
@@ -5171,7 +5205,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.getByRole("tab", { name: "Image library", exact: true }).click();
       await page.locator(".cover-library-missing").nth(1).waitFor();
     },
@@ -5366,7 +5400,7 @@ const editorScenes: Scene[] = [
     covers: ["components/cover-draw.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await waitDialog(page, "Choose cover");
       await button(page, "Draw").click();
       await waitDialog(page, "Draw a cover");
@@ -5794,7 +5828,7 @@ const editorScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Page actions").click();
       await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Change icon", exact: true }).waitFor();
+      await menu(page).getByRole("menuitem", { name: "Change page icon …", exact: true }).waitFor();
     },
   },
   {
@@ -8769,6 +8803,7 @@ const databaseScenes: Scene[] = [
     title: "Form (public)",
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
+    covers: ["app/forms/[token]/page.tsx", "components/form-client.tsx", "components/public-brand.tsx"],
   },
   // Sent without any answer (#1564): the form asks for at least one.
   {
@@ -8797,6 +8832,7 @@ const databaseScenes: Scene[] = [
       "components/form-rich-answer.tsx",
       "components/form-questions.tsx",
       "components/form-client.tsx",
+      "components/public-brand.tsx",
       "app/form-rich-text.css",
     ],
     steps: async (page, ctx) => {
@@ -9649,7 +9685,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/move-page-dialog.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Move");
+      await pageAction(page, "Move …");
       await waitDialog(page, "Move page");
     },
   },
@@ -9671,7 +9707,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/page-export.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Export");
+      await pageAction(page, "Export …");
       await waitDialog(page, "Export page");
     },
   },
@@ -9692,7 +9728,7 @@ const dialogScenes: Scene[] = [
     title: "Save as template",
     path: docPath,
     steps: async (page) => {
-      await pageAction(page, "Save as template");
+      await pageAction(page, "Save as template …");
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -10049,7 +10085,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant for the instance",
     path: "#settings/instance/general/features",
     steps: async (page) => {
-      await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
+      await page.locator("#modules-off").getByRole("button", { name: "Open assistant …" }).click();
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
@@ -10084,7 +10120,7 @@ const dialogScenes: Scene[] = [
     path: "#settings/features",
     covers: ["components/feature-assistant.tsx", "app/feature-assistant.css"],
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       await assistant.getByText("Work & projects", { exact: true }).click();
@@ -10098,7 +10134,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant: the proposal",
     path: "#settings/features",
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
@@ -10822,21 +10858,22 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-messengers": ["components/settings/admin/messengers.tsx"],
   "admin-maintenance": ["components/settings/admin/maintenance.tsx", "components/settings/admin/banners.tsx"],
   "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "components/settings/admin/live.tsx", "app/admin-monitoring.css"],
-  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx", "app/branding.css"],
+  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx", "app/branding.css", "components/settings/admin/settings-file.tsx", "components/settings/admin/modules-default.tsx"],
+  "admin-limits": ["components/settings/admin/limits-file.tsx"],
+  "admin-reports": ["components/settings/admin/reports.tsx"],
+  "admin-workspaces": ["components/settings/admin/workspaces.tsx"],
   "admin-extensions": ["components/settings/admin/flowlets.tsx", "components/settings/admin/image-library.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
   "admin-signin": ["components/settings/admin/signin.tsx", "components/admin-directory.tsx"],
   "admin-storage": ["components/admin-storage.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/sftp-backup.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx", "components/settings/admin/ai-quotas.tsx", "components/settings/admin/ai-rule.tsx", "components/settings/admin/ai-statistics.tsx", "app/ai-quota.css"],
-  "admin-limits": ["components/settings/admin/limits-file.tsx"],
-  "admin-workspaces": ["components/settings/admin/workspaces.tsx"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
   "settings-ai": ["components/ai-settings.tsx", "components/ai-provider-fields.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
-  "settings-appearance": ["components/settings/user/appearance.tsx", "components/settings/user/look-pickers.tsx", "components/select.tsx"],
+  "settings-appearance": ["components/settings/user/appearance.tsx", "components/settings/user/look-pickers.tsx", "components/select.tsx", "components/settings/user/sidebar-tools-settings.tsx"],
   "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
   "settings-api": ["components/integration-settings.tsx", "components/connected-apps.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
@@ -10844,10 +10881,10 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx", "components/issue-sync-settings.tsx"],
   "settings-workspace": ["components/settings/user/workspace.tsx", "components/inbound-mail-settings.tsx"],
-  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx", "components/push-settings.tsx"],
+  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx", "components/push-settings.tsx", "components/notification-settings.tsx"],
   "settings-clipper": ["components/clipper-settings.tsx"],
   "settings-autolinks": ["app/link-rules.css"],
-  "settings-data": ["components/settings/user/slack-import.tsx"],
+  "settings-data": ["components/settings/user/slack-import.tsx", "components/settings/user/data.tsx"],
   "settings-meetings": ["components/settings/user/meetings.tsx"],
   "settings-time": ["components/time-report.tsx"],
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
@@ -11570,7 +11607,7 @@ const appointmentScenes: Scene[] = [
 ];
 
 const authScenes: Scene[] = [
-  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
+  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx", "app/login/page.tsx"] },
   // The language menu of the sign-in page: a popover, a sheet on phones.
   {
     id: "sign-in-language",
@@ -11620,13 +11657,13 @@ const authScenes: Scene[] = [
   ),
   { id: "connect-app-problem", group: "Auth", title: "Connect an app – unknown app", path: "/oauth/authorize?client_id=app_unknown", covers: ["components/connect-app.tsx"] },
   { id: "connect-app-sign-in", group: "Auth", title: "Connect an app – sign in first", path: "/oauth/authorize?client_id=app_unknown", signedOut: true, covers: ["components/login.tsx"] },
-  { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
-  { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
+  { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true, covers: ["app/register/page.tsx"] },
+  { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true, covers: ["app/reset/page.tsx"] },
   // The links of a change of the e-mail address (#405): nothing happens before the button.
-  { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
+  { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true, covers: ["app/email-change/page.tsx"] },
   { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
   // The links about a dormant account (lib/dormant-accounts.ts): nothing happens before the button.
-  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true },
+  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true, covers: ["app/reactivate/page.tsx"] },
   { id: "keep-account", group: "Auth", title: "Keep the account before its deletion", path: "/reactivate?token=gallery-example&keep=1", signedOut: true },
 ];
 
@@ -11725,8 +11762,23 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Meeting guest link: start page",
     signedOut: true,
+    covers: ["components/scheduling/guest-meeting.tsx", "app/meet/[token]/page.tsx", "app/scheduling.css"],
     realTime: true,
     steps: openGuestPage,
+  },
+  // The answer link of an invitation by e-mail, with a made-up invitation.
+  {
+    id: "meet-invitation",
+    group: "Public",
+    title: "Meeting invitation: accept or decline",
+    signedOut: true,
+    covers: ["components/scheduling/invitation-answer.tsx", "app/meet/r/[token]/page.tsx", "app/scheduling.css"],
+    steps: async (page, ctx) => {
+      const invitation = { title: "Quarterly review", organizer: "Mara Plan", agenda: "Numbers, plans, questions", status: "scheduled", allDay: false, startsAt: Date.UTC(2026, 9, 20, 8), duration: 45, timeZone: "Europe/Berlin", response: "accepted", poll: null, join: null };
+      await page.route("**/api/meet/invite?*", (route) => route.fulfill({ json: invitation }));
+      await ctx.open("/meet/r/gallery");
+      await page.getByRole("group", { name: "Your answer" }).waitFor();
+    },
   },
   {
     id: "meet-guest-waiting",
@@ -11767,10 +11819,11 @@ const publicScenes: Scene[] = [
     },
   },
   { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
-  { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
+  { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true, covers: ["app/templates/page.tsx", "components/public-brand.tsx"] },
+  { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
-  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true, covers: ["components/report-form.tsx", "app/content-reports.css"] },
+  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true, covers: ["components/report-form.tsx", "app/content-reports.css", "app/report/page.tsx", "components/public-brand.tsx"] },
   // Copying a publication with a page a copy cannot hold (#1414): the
   // copy names it before it opens. The command's answer is set here, so
   // the gallery's workspace gets no copy.
@@ -12929,7 +12982,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click({ button: "right" });
-      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash (#)" }).waitFor();
+      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash" }).waitFor();
       await secondLevel(page);
       await page.getByRole("menuitem", { name: "Download as .eml" }).waitFor();
     },

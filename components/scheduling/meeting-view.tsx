@@ -675,7 +675,7 @@ function MeetingDetailView({
                     }
                     const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId, databaseId: database });
                     const n = ((result?.created as unknown[]) ?? []).length;
-                    showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
+                    showToast({ text: n ? (n === 1 ? t("1 Aufgabe übernommen.", "1 action item taken over.") : t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`)) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
                   }}
                 >
                   {t("Übernehmen", "Take over")}

@@ -17,7 +17,7 @@ Displays sind ausgeschaltet, bis eine Administratorin oder ein Administrator unt
 Jedes Mitglied koppelt eigene Displays unter **Einstellungen → Offline & Geräte → Displays**, etwa den Fernseher oder das Apple TV zu Hause. Du gibst dort den Code ein, den der Bildschirm zeigt, oder scannst seinen QR-Code, und wählst Arbeitsbereich und Name. Danach legst du [Inhalte](#inhalte-und-leserechte) und [Zeiten](#zeiten) fest und schickst [Nachrichten](#nachricht-identifizieren-entfernen) wie auf jedem anderen Display.
 
 - Du siehst und änderst nur Displays, die du selbst gekoppelt hast, höchstens zehn. Gäste können keine koppeln.
-- Verlässt du den Arbeitsbereich oder wird dein Konto deaktiviert, zeigt das Display deine Inhalte und Nachrichten nicht mehr. Entfernen kannst du es trotzdem.
+- Verlässt du den Arbeitsbereich oder wird dein Konto gesperrt, zeigt das Display deine Inhalte und Nachrichten nicht mehr. Entfernen kannst du es trotzdem.
 - Auf deinen Displays kannst du sofort [Dokumente und Whiteboards präsentieren](/reading-and-presenting#auf-bildschirm-zeigen) und [Anrufe dorthin senden](#einen-anruf-an-ein-display-senden), in dem Arbeitsbereich, in dem du sie gekoppelt hast. Andere können das nicht.
 - Displays für Räume und Türen, die Raumübersicht und die Freigabe zum Präsentieren für alle bleiben der Administration vorbehalten.
 
@@ -54,7 +54,7 @@ Das Gerät bleibt gekoppelt, auch nach einem Neustart. Für den Dauerbetrieb ric
 
 Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, Ankündigungen (eine Datenbankansicht), Kalender, Boards, Dokumente, Whiteboards als Bild, die Raumübersicht, eine Willkommensseite mit Gästen und einem Bild aus der Mediathek, und QR-Codes. Jeder Inhalt kann eine eigene Dauer haben, sonst gilt der **Wechsel**.
 
-- Du gibst Inhalte **mit deinen Leserechten** frei. Eigenschaften, die nur bestimmte Personen lesen dürfen, und private Einträge erscheinen nie, auch wenn du sie selbst siehst. Verlierst du den Zugriff, verlässt du den Arbeitsbereich oder wird dein Konto deaktiviert, verschwindet der Inhalt vom Display. Die Liste nennt, mit wessen Rechten ein Display zeigt.
+- Du gibst Inhalte **mit deinen Leserechten** frei. Eigenschaften, die nur bestimmte Personen lesen dürfen, und private Einträge erscheinen nie, auch wenn du sie selbst siehst. Verlierst du den Zugriff, verlässt du den Arbeitsbereich oder wird dein Konto gesperrt, verschwindet der Inhalt vom Display. Die Liste nennt, mit wessen Rechten ein Display zeigt.
 - **Mit meinen Rechten zeigen** übernimmt einen Inhalt, den jemand anderes zugewiesen hat.
 - Seiten aus Ende-zu-Ende-verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen, auch nicht nachträglich.
 - Titel von Seiten, die du nicht lesen darfst, siehst du auch in der Verwaltung nicht.

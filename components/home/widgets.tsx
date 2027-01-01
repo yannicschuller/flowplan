@@ -680,7 +680,7 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t("Was geht dir durch den Kopf?", "What's on your mind?")}
-            aria-label={t("Neuer Eintrag", "New entry")}
+            aria-label={t("Neuer Eintrag", "New record")}
             maxLength={300}
             disabled={busy}
           />
@@ -1783,7 +1783,7 @@ function TrackTime({
       ) : (
         <button type="button" className="text-button home-track-open" onClick={() => setPicking(true)}>
           <MagnifyingGlass size={13} aria-hidden />
-          {t("Worauf buchen?", "Track time on…")}
+          {t("Worauf buchen?", "Track time on …")}
         </button>
       )}
     </div>

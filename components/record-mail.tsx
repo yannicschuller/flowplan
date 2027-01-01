@@ -12,6 +12,7 @@ import { useT } from "./i18n";
 import { showUndo } from "./toast";
 import { Modal, reportError, showNotice } from "./ui";
 import { Button, IconButton } from "./ui-kit";
+import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { mailHash } from "@/lib/mail-app/route";
 import { mailAvailable, requestMailCardOpen, requestMailCompose } from "@/lib/mail-known";
@@ -26,7 +27,7 @@ import "@/app/record-crm.css";
 type T = (de: string, en: string) => string;
 const SHOWN = 8;
 
-const dateText = (ms: number | string) => new Date(ms).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+const dateText = (ms: number | string) => formatDateTime(new Date(ms), LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
 const person = (a: { name?: string; address: string }) => a.name || a.address;
 
 // Opens a mail of my mailboxes in the mail client.

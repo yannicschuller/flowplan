@@ -1069,7 +1069,7 @@ function DatabaseViewBody({
     } catch {}
   }, [templateDraftKey]);
   const [documentRevision, setDocumentRevision] = useState(0);
-  const [bulk, setBulk] = useState<"update" | "delete" | null>(null),
+  const [bulk, setBulk] = useState(false),
     [bulkField, setBulkField] = useState(""),
     [bulkValue, setBulkValue] = useState<unknown>(undefined),
     [bulkBusy, setBulkBusy] = useState(false);
@@ -1155,7 +1155,7 @@ function DatabaseViewBody({
     ? t("Neue Aufgabe", "New task")
     : recordLayout.open === "full"
       ? t("Neues Dokument", "New document")
-      : t("Neuer Eintrag", "New entry");
+      : t("Neuer Eintrag", "New record");
   // The address asks for the record as a page of its own (#231, "&full=1").
   const [fullFromUrl, setFullFromUrl] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false),
@@ -1232,7 +1232,7 @@ function DatabaseViewBody({
       const [rows, max] = [result.rows.length.toLocaleString(LOCALE_TAG), IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG)];
       onError(
         t(
-          `Die CSV-Datei hat ${rows} Datensätze; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
+          `Die CSV-Datei hat ${rows} Einträge; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
           `The CSV file has ${rows} records; one import takes at most ${max}. Split the file.`,
         ),
       );
@@ -1446,7 +1446,7 @@ function DatabaseViewBody({
     order.splice(order.indexOf(target), 0, source);
     await updateView({ fieldOrder: order });
   }
-  // "Erledigte löschen" / "Alle wieder öffnen" of a checklist (#1050): after
+  // "Erledigte in den Papierkorb" / "Alle wieder öffnen" of a checklist (#1050): after
   // asking, in batches of rows.bulk online (the workspace offers "Undo"; the
   // deleted records go to the trash), one record change each offline – those
   // wait in the offline queue (lib/checklist-view.ts checklistBulkCommands).
@@ -1457,8 +1457,8 @@ function DatabaseViewBody({
     const asked =
       kind === "delete"
         ? await confirmDanger(
-            n === 1 ? t("Den erledigten Eintrag löschen? Er kommt in den Papierkorb.", "Delete the completed record? It goes to the trash.") : t(`${n} erledigte Einträge löschen? Sie kommen in den Papierkorb.`, `Delete ${n} completed records? They go to the trash.`),
-            t("Löschen", "Delete"),
+            n === 1 ? t("Den erledigten Eintrag in den Papierkorb legen?", "Move the completed record to the trash?") : t(`${n} erledigte Einträge in den Papierkorb legen?`, `Move ${n} completed records to the trash?`),
+            t("In den Papierkorb", "Move to trash"),
           )
         : await confirmAsk(
             n === 1 ? t("Den erledigten Eintrag wieder öffnen?", "Mark the completed record as open?") : t(`${n} erledigte Einträge wieder öffnen?`, `Mark ${n} completed records as open?`),
@@ -1488,12 +1488,15 @@ function DatabaseViewBody({
   const saveOpenRecord = async (rowIds: string[]) => {
     if (rowId && rowIds.includes(rowId)) await flushOpenDocuments().catch(() => {});
   };
+  // Several records go to the trash after asking; for one "Rückgängig" does.
+  const mayTrash = async (n: number) =>
+    n < 2 || (await confirmDanger(t(`${n} Einträge in den Papierkorb legen?`, `Move ${n} records to the trash?`), t("In den Papierkorb", "Move to trash")));
   // Duplicate or delete the records of a record's menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
     const list = data.rows.filter((r) => rowIds.includes(r.id));
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
     if (list.length > ROWS_BULK_MAX) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
-    if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
+    if (operation === "delete" && !(await mayTrash(list.length))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
     else await saveOpenRecord(rowIds);
@@ -1527,6 +1530,7 @@ function DatabaseViewBody({
   }
   async function bulkAction(operation: "update" | "duplicate" | "delete") {
     if (tooManyRows) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
+    if (operation === "delete" && !(await mayTrash(selectionRows.length))) return;
     setBulkBusy(true);
     const since = toastSerial();
     const result = await act({
@@ -1541,7 +1545,7 @@ function DatabaseViewBody({
     setBulkBusy(false);
     if (result) {
       setSelection(new Map());
-      setBulk(null);
+      setBulk(false);
       if (!undoShownSince(since))
         showToast({
           text:
@@ -1549,7 +1553,7 @@ function DatabaseViewBody({
               ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record updated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
               : operation === "duplicate"
                 ? selectionRows.length === 1 ? t("1 Eintrag dupliziert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record duplicated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
-                : selectionRows.length === 1 ? t("1 Eintrag gelöscht. Vorheriger Stand im Versionsverlauf gesichert.", "1 record deleted. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
+                : selectionRows.length === 1 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.") : t(`${selectionRows.length} Einträge in den Papierkorb gelegt.`, `${selectionRows.length} records moved to the trash.`),
         });
     }
   }
@@ -2202,7 +2206,7 @@ function DatabaseViewBody({
       return;
     }
     if (rowAskedFor === rowId)
-      onError(t("Dieser Datensatz ist nicht mehr verfügbar.", "This record is no longer available."));
+      onError(t("Dieser Eintrag ist nicht mehr verfügbar.", "This record is no longer available."));
   }, [rowId, selected, rowAskedFor, onError, onRefresh]);
   // A checklist ticks the database's done property (#1050); the view type is
   // offered only when there is one.
@@ -2457,7 +2461,7 @@ function DatabaseViewBody({
     if (tooLong >= 0)
       throw new Error(
         t(
-          `Der Inhalt von Datensatz ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
+          `Der Inhalt von Eintrag ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
           `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
         ),
       );
@@ -2515,19 +2519,19 @@ function DatabaseViewBody({
         const { from, to, message } = outcome.failed;
         onError(
           t(
-            `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert. Die Datensätze ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
+            `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert. Die Einträge ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
             `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
           ),
         );
       } else if (outcome.cancelled)
         showToast({
           text: t(
-            `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert.`,
+            `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert.`,
             `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
           ),
         });
       else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Einträge importiert.`, `${count(outcome.imported)} records imported.`) });
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
@@ -5849,7 +5853,7 @@ function DatabaseViewBody({
             <button
               className="database-serial-mail"
               aria-label={t("An diese Ansicht senden …", "Send to this view …")}
-              title={t("An diese Ansicht senden … – eine Mail je Datensatz", "Send to this view … – one mail per record")}
+              title={t("An diese Ansicht senden … – eine Mail je Eintrag", "Send to this view … – one mail per record")}
               onClick={() => setSerialMail(true)}
             >
               <EnvelopeSimple size={17} />
@@ -6450,7 +6454,7 @@ function DatabaseViewBody({
                 fields.find((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))?.id || "",
               );
               setBulkValue(undefined);
-              setBulk("update");
+              setBulk(true);
             }}
           >
             {t("Gemeinsam bearbeiten", "Edit together")}
@@ -6464,7 +6468,7 @@ function DatabaseViewBody({
           </button>
           <button
             className="button compact"
-            title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument · ⌘C / Strg+C", "Copy to the clipboard – to paste into Excel, Numbers or a document · ⌘C / Ctrl+C")}
+            title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument", "Copy to the clipboard – to paste into Excel, Numbers or a document") + keyHints.suffix("Mod+C")}
             onClick={() => void copySelection()}
           >
             {t("Kopieren", "Copy")}
@@ -6484,7 +6488,7 @@ function DatabaseViewBody({
             className="button compact danger"
             disabled={bulkBusy || tooManyRows || !selectionWritable}
             title={selectionHint}
-            onClick={() => setBulk("delete")}
+            onClick={() => void bulkAction("delete")}
           >
             {t("In den Papierkorb", "Move to trash")}
           </button>
@@ -6843,7 +6847,7 @@ function DatabaseViewBody({
               </tbody>
             )}
 
-            {/* The footer (#1174): "Neue Zeile" (and the pages, #1173) in one
+            {/* The footer (#1174): "Neuer Eintrag" (and the pages, #1173) in one
                 line, the count and the calculations in one more, below their
                 columns. */}
             <tfoot>
@@ -6854,7 +6858,7 @@ function DatabaseViewBody({
                       {editable && (
                         <button className="new-record" onClick={() => createRow()}>
                           <Plus size={15} />
-                          {t("Neue Zeile", "New row")}
+                          {t("Neuer Eintrag", "New record")}
                         </button>
                       )}
                       {!!pageSize && shownCount > 0 && <TablePager page={pageNow} size={pageSize} total={shownCount} busy={paging.busy} onPage={turnPage} />}
@@ -8018,7 +8022,7 @@ function DatabaseViewBody({
                       >
                         <option value="none">{t("Keine Bilder", "No images")}</option>
                         <option value="auto">{t("Cover, sonst erstes Bild", "Cover, else first image")}</option>
-                        <option value="record">{t("Datensatz-Cover", "Record cover")}</option>
+                        <option value="record">{t("Cover des Eintrags", "Record cover")}</option>
                         <option value="document">{t("Erstes Bild im Eintragsinhalt", "First image in the record content")}</option>
                         {fields
                           .filter((field) => field.type === "files")
@@ -8440,64 +8444,56 @@ function DatabaseViewBody({
         </SettingsDialog>
       )}
       <Modal sheet
-        open={bulk !== null}
+        open={bulk}
         onClose={() => {
-          if (!bulkBusy) setBulk(null);
+          if (!bulkBusy) setBulk(false);
         }}
-        title={
-          bulk === "delete"
-            ? t("Einträge löschen", "Delete records")
-            : t("Einträge gemeinsam bearbeiten", "Edit records together")
-        }
+        title={t("Einträge gemeinsam bearbeiten", "Edit records together")}
       >
         <p>
           {t("Ausgewählt:", "Selected:")} {counted(t, "records", selectionRows.length)}. {t("Vor der Änderung wird eine Datenbankversion gesichert.", "A database version is saved before the change.")}
         </p>
-        {bulk === "update" && (
-          <>
-            <label>
-              {t("Eigenschaft", "Property")}
-              <Select
-                aria-label={t("Eigenschaft", "Property")}
-                value={bulkField}
-                onChange={(e) => {
-                  setBulkField(e.target.value);
-                  setBulkValue(undefined);
-                }}
-              >
-                {fields
-                  .filter((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-              </Select>
-            </label>
-            {fields.find((f) => f.id === bulkField) && (
-              <FieldLabel field={fields.find((f) => f.id === bulkField)!}>
-                {t("Neuer Wert", "New value")}
-                <CellInput
-                  key={bulkField}
-                  field={fields.find((f) => f.id === bulkField)!}
-                  value={bulkValue}
-                  members={members}
-                  related={related}
-                  relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
-                  relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
-                  onChange={setBulkValue}
-                  upload={editable ? uploadFile : undefined}
-                  files={data.files}
-                  formatted={isFormattedText(fields.find((f) => f.id === bulkField), fields)}
-                  commit="change"
-                />
-              </FieldLabel>
-            )}
-          </>
+        <label>
+          {t("Eigenschaft", "Property")}
+          <Select
+            aria-label={t("Eigenschaft", "Property")}
+            value={bulkField}
+            onChange={(e) => {
+              setBulkField(e.target.value);
+              setBulkValue(undefined);
+            }}
+          >
+            {fields
+              .filter((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+          </Select>
+        </label>
+        {fields.find((f) => f.id === bulkField) && (
+          <FieldLabel field={fields.find((f) => f.id === bulkField)!}>
+            {t("Neuer Wert", "New value")}
+            <CellInput
+              key={bulkField}
+              field={fields.find((f) => f.id === bulkField)!}
+              value={bulkValue}
+              members={members}
+              related={related}
+              relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
+              relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
+              onChange={setBulkValue}
+              upload={editable ? uploadFile : undefined}
+              files={data.files}
+              formatted={isFormattedText(fields.find((f) => f.id === bulkField), fields)}
+              commit="change"
+            />
+          </FieldLabel>
         )}
         <button
-          className={`button ${bulk === "delete" ? "danger" : "primary"}`}
-          disabled={bulkBusy || (bulk === "update" && bulkValue === undefined)}
+          className="button primary"
+          disabled={bulkBusy || bulkValue === undefined}
           onClick={(e) => {
             const invalid = e.currentTarget
               .closest('[role="dialog"]')
@@ -8506,14 +8502,12 @@ function DatabaseViewBody({
               invalid.reportValidity();
               return;
             }
-            void bulkAction(bulk === "delete" ? "delete" : "update");
+            void bulkAction("update");
           }}
         >
           {bulkBusy
             ? t("Wird gespeichert …", "Saving …")
-            : bulk === "delete"
-              ? t("Einträge löschen", "Delete records")
-              : t("Änderung anwenden", "Apply change")}
+            : t("Änderung anwenden", "Apply change")}
         </button>
       </Modal>
       <p role="status" className="sr-only">
@@ -9351,7 +9345,7 @@ function DatabaseViewBody({
             <p className="muted">
               {fields.some((f) => f.parent)
                 ? t("Zeigt, wie viel der Unteraufgaben erledigt ist (über alle Ebenen).", "Shows how much of the subtasks is done (across all levels).")
-                : t("Lege zuerst eine Eigenschaft „Übergeordneter Eintrag“ an.", "First add a “Parent record” property.")}
+                : t("Erstelle zuerst eine Eigenschaft „Übergeordneter Eintrag“.", "First add a “Parent record” property.")}
             </p>
           )}
           {fieldDraft.type === "relation" && !fieldDraft.parent && (
@@ -9438,7 +9432,7 @@ function DatabaseViewBody({
           {fieldDraft.type === "rollup" && (
             <>
               <label>
-                Relation
+                {t("Relation", "Relation")}
                 <Select
                   aria-label={t("Rollup-Relation", "Rollup relation")}
                   required
@@ -9475,7 +9469,7 @@ function DatabaseViewBody({
                     }))
                   }
                 >
-                  <option value="">{t("Nur verknüpfte Einträge zählen", "Only linked records count")}</option>
+                  <option value="">{t("Nur verknüpfte Einträge zählen", "Only count linked records")}</option>
                   {rollupFields.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name} · {t(...fieldNames[f.type])}
@@ -9822,7 +9816,7 @@ function DatabaseViewBody({
       <Modal sheet
         open={manageTemplates}
         onClose={() => setManageTemplates(false)}
-        title={t("Datensatzvorlagen", "Record templates")}
+        title={t("Eintragsvorlagen", "Record templates")}
       >
         <p className="muted">
           {t("Speichere einen Eintrag mit seinen Eigenschaften und Inhalten als Vorlage. Platzhalter wie {{Firma}} oder {{Heute}} werden beim Anwenden durch die Werte des Eintrags ersetzt.", "Save a record with its properties and content as a template. Placeholders like {{Company}} or {{Today}} are replaced with the record's values when the template is applied.")}

@@ -30,13 +30,13 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   const picker = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
-  await recordAction(page, entry, "Symbol hinzufügen");
+  await recordAction(page, entry, "Symbol hinzufügen", "Symbol hinzufügen …");
   await picker.getByRole("tab", { name: "Symbole", exact: true }).click();
   await picker.getByLabel("Symbole durchsuchen").fill("ziel");
-  await picker.getByRole("option", { name: "Symbol Target" }).click();
+  await picker.getByRole("option", { name: "Symbol Ziel" }).click();
   await expect(picker).toHaveCount(0);
   await expect.poll(icon).toContain("icon:Target");
-  await recordAction(page, entry, "Symbol ändern");
+  await recordAction(page, entry, "Symbol ändern", "Symbol ändern …");
   await picker.getByRole("tab", { name: "Emoji", exact: true }).click();
   await picker.getByRole("searchbox", { name: "Emoji suchen", exact: true }).fill("Rakete");
   await picker.getByRole("button", { name: "Rakete 🚀", exact: true }).click();
@@ -51,7 +51,7 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
     await expect(sheet.getByRole("button", { name: "In den Papierkorb", exact: true })).toHaveCount(0);
     await recordMore(page);
     await expect(sheet.getByRole("button", { name: "QR-Code", exact: true })).toBeVisible();
-    for (const name of ["Symbol ändern", "Cover hinzufügen"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Symbol ändern …", "Cover hinzufügen …"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
     return;
   }
   await expect(entry.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
@@ -91,21 +91,21 @@ for (const open of ["center", "side"] as const)
     const html = `<p>Oben.</p><div data-linked-database="${crypto.randomUUID()}" data-linked-source="${source.id}" data-linked-version="1" data-linked-views="${views}">Linked</div><p>Unten.</p>`;
     await command({ action: "document.sync", pageId: host.id, generation: (await read(host.id)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
 
-    const pick = async (id: string, symbol: string) => {
+    const pick = async (id: string, symbol: string, name: string) => {
       await page.locator(".record-card", { hasText: "Messestand" }).first().click();
       const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
       await entry.getByRole("button", { name: /^Symbol (hinzufügen|ändern)$/ }).click();
       const picker = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
       await picker.getByRole("tab", { name: "Symbole", exact: true }).click();
       await picker.getByLabel("Symbole durchsuchen").fill(symbol);
-      await picker.getByRole("option", { name: `Symbol ${symbol}` }).first().click();
+      await picker.getByRole("option", { name: `Symbol ${name}` }).first().click();
       await expect(picker, id).toHaveCount(0);
       await expect.poll(icon).toContain(`icon:${symbol}`);
       await page.keyboard.press("Escape");
       await expect(entry).toHaveCount(0);
     };
     await page.goto(`/#page=${host.id}`);
-    await pick("embedded", "Target");
+    await pick("embedded", "Target", "Ziel");
     await page.goto(`/#page=${source.id}&view=grouped`);
-    await pick("grouped", "Heart");
+    await pick("grouped", "Heart", "Herz");
   });

@@ -61,7 +61,7 @@ test("settings file: export, check, apply", async ({ browser }, info) => {
     // Another name: the change in words, nothing stored by the check.
     await field.fill(JSON.stringify({ ...file, instance: { ...file.instance, name } }, null, 2));
     await section.getByRole("button", { name: "Prüfen" }).click();
-    await expect(result).toContainText("1 Änderungen:");
+    await expect(result).toContainText("1 Änderung:");
     await expect(result).toContainText(`instance.name:`);
     await expect(result).toContainText(`„${name}“`);
     expect((db.prepare("SELECT value FROM instance_settings WHERE key='name'").get() as { value: string } | undefined)?.value).not.toBe(JSON.stringify(name));
@@ -69,9 +69,9 @@ test("settings file: export, check, apply", async ({ browser }, info) => {
 
     // Asked in the app's own dialog (components/confirm-dialog.tsx).
     await section.getByRole("button", { name: "Übernehmen" }).click();
-    const ask = page.getByRole("alertdialog", { name: /1 Änderungen jetzt übernehmen\?/ });
+    const ask = page.getByRole("alertdialog", { name: /1 Änderung jetzt übernehmen\?/ });
     await ask.getByRole("button", { name: "Übernehmen" }).click();
-    await expect(section).toContainText("1 Änderungen übernommen.");
+    await expect(section).toContainText("1 Änderung übernommen.");
     await expect.poll(() => (db.prepare("SELECT value FROM instance_settings WHERE key='name'").get() as { value: string } | undefined)?.value).toBe(JSON.stringify(name));
 
     // The same file again: no changes.

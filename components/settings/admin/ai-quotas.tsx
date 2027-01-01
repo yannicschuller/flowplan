@@ -201,7 +201,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
       <SettingRow
         id={ids.unit}
         label={t("Einheit", "Unit")}
-        description={view.priced ? t("Kosten rechnet Flowplan aus den Preisen je Modell oben.", "Flowplan computes cost from the prices per model above.") : t("Kosten gibt es, sobald oben Preise je Modell eingetragen sind.", "Cost becomes available once prices per model are entered above.")}
+        description={view.priced ? t("Kosten rechnet Flowplan aus den Preisen je Modell unten.", "Flowplan computes cost from the prices per model below.") : t("Kosten gibt es, sobald unten Preise je Modell eingetragen sind.", "Cost becomes available once prices per model are entered below.")}
       >
         <Select
           id={ids.unit}
@@ -223,8 +223,8 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
           <Info size={20} aria-hidden="true" />
           <span>
             {t(
-              `Ohne Preis und daher nicht in den Kostengrenzen: ${view.missingPrices.join(", ")}. Trage oben einen Preis ein.`,
-              `No price, so not in the cost limits: ${view.missingPrices.join(", ")}. Enter a price above.`,
+              `Ohne Preis und daher nicht in den Kostengrenzen: ${view.missingPrices.join(", ")}. Trage unten einen Preis ein.`,
+              `No price, so not in the cost limits: ${view.missingPrices.join(", ")}. Enter a price below.`,
             )}
           </span>
         </div>

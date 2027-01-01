@@ -43,7 +43,7 @@ test("the introduction: four steps, with a starter page on request", async ({ pa
   await expect(dialog.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" })).toBeVisible();
   await expect(dialog.getByRole("radio")).toHaveCount(5);
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toBeHidden();
-  await dialog.getByText("Gleich Seiten anlegen (optional)").click();
+  await dialog.getByText("Gleich Seiten erstellen (optional)").click();
   await dialog.getByRole("button", { name: /^Aufgaben/ }).click();
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: `test-results/onboarding-2-${info.project.name}.png` });

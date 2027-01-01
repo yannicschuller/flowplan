@@ -7,7 +7,7 @@
 // hint to tighten the list (node --import tsx scripts/css-scale.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { ALLOWLIST_FILE, CATEGORIES, countRaw, currentCounts, tighten, type Allowlist } from "../scripts/css-scale";
 
 const list = JSON.parse(readFileSync(ALLOWLIST_FILE, "utf8")) as Allowlist;
@@ -68,4 +68,20 @@ test("the counter sees raw values and leaves tokens alone", () => {
     /* .d { border-radius: 7px; color: #000; } */
   `;
   assert.deepEqual(countRaw(css), { radius: 2, fontSize: 2, hex: 2 });
+});
+
+test("buttons have the small corner radius, the large ones before signing in included", () => {
+  const other = globSync("app/*.css").flatMap((file) =>
+    [...readFileSync(file, "utf8").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) => {
+      const radius = /border-radius:\s*([^;]+);/.exec(body)?.[1];
+      if (!radius || radius === "var(--radius-sm)") return [];
+      return selectors
+        .split(",")
+        .map((selector) => selector.trim())
+        .filter((selector) => /\.button\b[^ :]*(:[^ :]+)*$/.test(selector))
+        .map((selector) => `${file}: ${selector} ${radius}`);
+    }),
+  );
+  // The foot of the phone's sheets is the last one left.
+  assert.deepEqual(other, ["app/database-phone.css: .phone-sheet-footer .button var(--radius-lg)"]);
 });

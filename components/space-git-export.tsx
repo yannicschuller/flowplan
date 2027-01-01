@@ -145,7 +145,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
             {t("Unterbereiche einschließen", "Include sub-spaces")}
             <small className="muted">
               {t(
-                "Überträgt auch alle Unterbereiche, die du lesen darfst, als Ordner im Ordner ihres übergeordneten Bereichs – auch solche mit eigenen Rechten und später angelegte. Ausgeschaltet landen nur die eigenen Seiten dieses Bereichs im Repository.",
+                "Überträgt auch alle Unterbereiche, die du lesen darfst, als Ordner im Ordner ihres übergeordneten Bereichs – auch solche mit eigenen Rechten und später erstellte. Ausgeschaltet landen nur die eigenen Seiten dieses Bereichs im Repository.",
                 "Also pushes all sub-spaces you may read, as folders inside the folder of the space they sit in – including those with their own access and ones added later. When off, only this space's own pages go into the repository.",
               )}
             </small>

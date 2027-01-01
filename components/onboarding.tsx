@@ -545,7 +545,7 @@ export function Onboarding({
             )}
             {space && canCreate && (
               <details className="onboarding-more">
-                <summary className="fold-summary">{t("Gleich Seiten anlegen (optional)", "Create pages right away (optional)")}</summary>
+                <summary className="fold-summary">{t("Gleich Seiten erstellen (optional)", "Create pages right away (optional)")}</summary>
                 <p className="muted">
                   {t(`Wir erstellen die gewählten Seiten im Bereich „${space.name}“. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
                 </p>

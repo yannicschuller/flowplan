@@ -135,7 +135,7 @@ test("stopping cancels the request on the device", async ({ page }) => {
   await expect(writer.locator(".ai-preview")).toContainText("Das ist");
   await writer.getByRole("button", { name: "Stopp" }).click();
   await expect(writer.getByRole("button", { name: "Stopp" })).toHaveCount(0);
-  await expect(writer.getByRole("button", { name: "Erneut" })).toBeVisible();
+  await expect(writer.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
   await expect.poll(async () => (await deviceCalls(page)).map((c) => c.op)).toEqual(["stream", "cancel"]);
   const [stream, cancel] = await deviceCalls(page);
   expect(cancel.id).toBe(stream.id);

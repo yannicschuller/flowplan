@@ -114,7 +114,7 @@ Einen Link erstellt, wer den Ordner bearbeiten und öffentlich teilen darf. Er a
 
 ## Löschen und Export {since=0.17.0}
 
-Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und kommen von dort in ihren Ordner zurück. Dateien in Ordnern gelten immer als verwendet: **Alle unbenutzten löschen** in den Medien lässt sie in Ruhe. Löschst du einen Ordner endgültig, bleibt eine Datei, die noch in einem Dokument steht, dort erhalten.
+Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und kommen von dort in ihren Ordner zurück. Dateien in Ordnern gelten immer als verwendet: **Alle unbenutzten in den Papierkorb** in den Medien lässt sie in Ruhe. Löschst du einen Ordner endgültig, bleibt eine Datei, die noch in einem Dokument steht, dort erhalten.
 
 Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB groß ist; die übrigen stehen als Links darin. PDF, Word und E-Book enthalten eine Liste mit Links.
 

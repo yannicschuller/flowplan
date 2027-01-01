@@ -2169,7 +2169,7 @@ async function runCommand(
             for (const [index, row] of rows.entries()) {
               const key = row.id || `${page.id}:row:${index}`;
               if (rowIds.has(key))
-                throw new HttpError(400, "Doppelte Datensatz-ID");
+                throw new HttpError(400, "Doppelte Eintrags-ID");
               rowIds.set(key, id());
             }
           }
@@ -3729,7 +3729,7 @@ async function runCommand(
               if (!t.row_id || !restoredRows.has(t.row_id))
                 throw new HttpError(
                   400,
-                  "Ungültiger Datensatzkommentar in der Version.",
+                  "Ungültiger Eintragskommentar in der Version.",
                 );
               await ensureRowDocument((await requireRow(user, p.id, t.row_id)).row);
             }
@@ -4185,7 +4185,7 @@ async function runCommand(
         if (aliasProperty && cells[aliasProperty.id] !== undefined)
           cells[aliasProperty.id] = parseAliases(Array.isArray(cells[aliasProperty.id]) ? cells[aliasProperty.id] : aliasList(cells[aliasProperty.id]));
         if (JSON.stringify(cells).length > 200000)
-          throw new HttpError(413, "Datensatz zu groß.");
+          throw new HttpError(413, "Eintrag zu groß.");
         // Records created offline bring their own id; a repeat is a no-op.
         if (b.rowId) {
           const existing = await one<{ page_id: string }>(
@@ -4594,7 +4594,7 @@ async function runCommand(
             access: string;
             created_by: string;
           }>("SELECT * FROM rows WHERE id=? AND page_id=?", rid, pid());
-        if (!row) throw new HttpError(404, "Datensatz fehlt.");
+        if (!row) throw new HttpError(404, "Eintrag fehlt.");
         await assertRowAccess(user, p, row, true);
         await autoDatabaseSnapshot(user, p);
         const before = JSON.parse(row.cells);
@@ -4608,7 +4608,7 @@ async function runCommand(
         )
           throw new HttpError(
             409,
-            "Datensatz wurde geändert. Bitte neu laden.",
+            "Der Eintrag wurde geändert. Bitte neu laden.",
           );
         if (b.content !== undefined)
           throw new HttpError(
@@ -4619,7 +4619,7 @@ async function runCommand(
         const patch = await validateCellPatch(user, p, fieldsNow, b.cells || {}, before);
         const cells = await contactCellsFor(pid(), fieldsNow, before, { ...before, ...patch }, Object.keys(patch));
         if (JSON.stringify(cells).length > 200000)
-          throw new HttpError(413, "Datensatz zu groß.");
+          throw new HttpError(413, "Eintrag zu groß.");
         await run(
           "UPDATE rows SET cells=?,content=COALESCE(?,content),updated_at=?,updated_by=?,version=version+1 WHERE id=?",
           JSON.stringify(cells),
@@ -6145,7 +6145,7 @@ async function runCommand(
         if (uid === user.id)
           throw new HttpError(
             400,
-            "Eigenes Konto kann nicht deaktiviert werden.",
+            "Das eigene Konto kann nicht gesperrt werden.",
           );
         if (!(await one("SELECT 1 FROM users WHERE id=?", uid))) throw new HttpError(404, "Benutzer nicht gefunden.");
         await setUserDisabled(uid, !!b.disabled);

@@ -327,7 +327,7 @@ function ErrorGroup({
           </p>
           <div className="mon-error-actions">
             <button type="button" className="button compact primary" onClick={() => setDialog("issue")}>
-              <GithubLogo size={15} aria-hidden /> {t("GitHub-Issue öffnen", "Open GitHub issue")}
+              <GithubLogo size={15} aria-hidden /> {t("GitHub-Issue öffnen …", "Open GitHub issue …")}
             </button>
             <a className="button compact" href={githubSearchUrl(g.signature)} target="_blank" rel="noopener noreferrer">
               <MagnifyingGlass size={15} aria-hidden /> {t("Schon gemeldet?", "Already reported?")}
@@ -338,7 +338,7 @@ function ErrorGroup({
               </button>
             ) : (
               <button type="button" className="button compact" disabled={busy} onClick={() => setDialog("reported")}>
-                {t("Als gemeldet markieren", "Mark as reported")}
+                {t("Als gemeldet markieren …", "Mark as reported …")}
               </button>
             )}
             {muted ? (

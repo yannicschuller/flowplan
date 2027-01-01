@@ -17,6 +17,14 @@ import { counted } from "@/lib/counted";
 type T = ReturnType<typeof useT>;
 const num = (n: number) => n.toLocaleString(LOCALE_TAG);
 
+// The check's own sentences, the settings file's as well (./settings-file.tsx).
+export const fileText = {
+  ask: (t: T, n: number) => (n === 1 ? t("1 Änderung jetzt übernehmen?", "Apply 1 change now?") : t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`)),
+  errors: (t: T, n: number) => (n === 1 ? t("Die Datei enthält 1 Fehler – nichts wird geändert:", "The file has 1 error – nothing will be changed:") : t(`Die Datei enthält ${n} Fehler – nichts wird geändert:`, `The file has ${n} errors – nothing will be changed:`)),
+  changes: (t: T, n: number) => (n === 1 ? t("1 Änderung:", "1 change:") : t(`${n} Änderungen:`, `${n} changes:`)),
+  applied: (t: T, n: number) => (n === 1 ? t("1 Änderung übernommen.", "1 change applied.") : t(`${n} Änderungen übernommen.`, `${n} changes applied.`)),
+};
+
 function periodWord(t: T, period: QuotaSide["period"]) {
   return period === "day" ? t("am Tag", "a day") : period === "week" ? t("in der Woche", "a week") : period === "year" ? t("im Jahr", "a year") : t("im Monat", "a month");
 }
@@ -182,7 +190,7 @@ export function LimitsFile() {
   const apply = async () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
+    if (!(await confirmAsk(fileText.ask(t, n), t("Übernehmen", "Apply")))) return;
     void busyRun(async () => {
       const result = (await mutate({ action: "admin.limitsImport", file: text, dryRun: false })) as LimitsImportResult;
       setApplied(result);
@@ -254,7 +262,7 @@ export function LimitsFile() {
             {!current.ok ? (
               <>
                 <p className="limits-file-head" data-tone="error">
-                  {t(`Die Datei enthält ${current.errorCount} Fehler – nichts wird geändert:`, `The file has ${current.errorCount} error(s) – nothing will be changed:`)}
+                  {fileText.errors(t, current.errorCount)}
                 </p>
                 <ul className="limits-file-list">
                   {current.errors.map((e, i) => (
@@ -264,7 +272,7 @@ export function LimitsFile() {
               </>
             ) : current.changes.length ? (
               <>
-                <p className="limits-file-head">{t(`${current.changes.length} Änderungen:`, `${current.changes.length} changes:`)}</p>
+                <p className="limits-file-head">{fileText.changes(t, current.changes.length)}</p>
                 <ul className="limits-file-list">
                   {current.changes.map((c, i) => (
                     <li key={i}>{changeText(t, c)}</li>
@@ -285,7 +293,7 @@ export function LimitsFile() {
         )}
         {applied && (
           <p className="limits-file-head" role="status" data-tone="ok">
-            {applied.applied ? t(`${applied.changes.length} Änderungen übernommen.`, `${applied.changes.length} changes applied.`) : t("Keine Änderungen.", "No changes.")}
+            {applied.applied ? fileText.applied(t, applied.changes.length) : t("Keine Änderungen.", "No changes.")}
           </p>
         )}
       </div>

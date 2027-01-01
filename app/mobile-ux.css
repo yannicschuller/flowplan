@@ -829,7 +829,7 @@ label.hit-check {
   .favorite-nav.library-nav {
     min-height: 44px;
   }
-  /* A table's "Neue Zeile" and its calculations below the columns: only as
+  /* A table's "Neuer Eintrag" and its calculations below the columns: only as
      wide as their label (#606), but 44 px tall for a finger. */
   .data-table .new-record,
   .column-calculation {

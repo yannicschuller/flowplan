@@ -331,7 +331,7 @@ function InstanceNumbers() {
           ))
         : t(`${num(m.pages)} aktiv · ${num(m.trashedPages)} im Papierkorb`, `${num(m.pages)} active · ${num(m.trashedPages)} in trash`),
     ],
-    [t("Datensätze", "Records"), num(m.rows)],
+    [t("Einträge", "Records"), num(m.rows)],
     [t("Versionen", "Versions"), (m.retentionDays ? t(`${num(m.snapshots)} · Aufbewahrung ${m.retentionDays} Tage`, `${num(m.snapshots)} · kept ${m.retentionDays} days`) : t(`${num(m.snapshots)} · Aufbewahrung unbegrenzt`, `${num(m.snapshots)} · kept forever`))],
     [t("Erinnerungen", "Reminders"), num(m.reminders)],
     [

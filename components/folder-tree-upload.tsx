@@ -205,7 +205,7 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
               {phase.text}
             </p>
             <button type="button" className="text-button" onClick={() => setAttempt((n) => n + 1)}>
-              {t("Erneut versuchen", "Retry")}
+              {t("Erneut versuchen", "Try again")}
             </button>
           </>
         ) : (
@@ -230,8 +230,8 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
                 ? t(`Abgebrochen – ${filesText(progress.done, t)} hochgeladen`, `Cancelled – ${filesText(progress.done, t)} uploaded`)
                 : !progress.done && progress.folders
                   ? progress.folders === 1
-                    ? t("1 Ordner angelegt", "1 folder created")
-                    : t(`${number(progress.folders)} Ordner angelegt`, `${number(progress.folders)} folders created`)
+                    ? t("1 Ordner erstellt", "1 folder created")
+                    : t(`${number(progress.folders)} Ordner erstellt`, `${number(progress.folders)} folders created`)
                   : t(`${filesText(progress.done, t)} hochgeladen`, `${filesText(progress.done, t)} uploaded`)}
         </strong>
         {busy ? cancel : close}
@@ -264,7 +264,7 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
           />
           {progress.state === "done" && (
             <button type="button" className="button compact" onClick={() => uploader.current?.retry()}>
-              {t("Erneut versuchen", "Retry")}
+              {t("Erneut versuchen", "Try again")}
             </button>
           )}
         </>
@@ -326,7 +326,7 @@ function Summary({ plan, place, onCancel, onStart }: { plan: TreePlan; place: Tr
           <>
             <Button onClick={onCancel}>{t("Abbrechen", "Cancel")}</Button>
             <Button variant="primary" disabled={full} onClick={() => onStart(choices)}>
-              {files ? t("Hochladen", "Upload") : t("Ordner anlegen", "Create folders")}
+              {files ? t("Hochladen", "Upload") : t("Ordner erstellen", "Create folders")}
             </Button>
           </>
         )

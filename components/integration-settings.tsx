@@ -86,7 +86,7 @@ function McpSettings({ url, token, signIn }: { url: string; token: string; signI
       id="mcp"
       title={t("KI-Assistenten (MCP)", "AI assistants (MCP)")}
       description={t(
-        "Verbinde Claude, ChatGPT oder andere MCP-Clients mit deinem Flowplan. Sie suchen, lesen und erstellen Seiten und Datensätze (wenn du Schreiben erlaubst), immer nur mit deinen Rechten.",
+        "Verbinde Claude, ChatGPT oder andere MCP-Clients mit deinem Flowplan. Sie suchen, lesen und erstellen Seiten und Einträge (wenn du Schreiben erlaubst), immer nur mit deinen Rechten.",
         "Connect Claude, ChatGPT or other MCP clients to your Flowplan. They search, read and create pages and records (if you allow writing), always with your permissions only.",
       )}
     >

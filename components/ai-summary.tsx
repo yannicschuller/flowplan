@@ -195,7 +195,7 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
               <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
             )}
             <button type="button" className="button compact" onClick={() => void run()}>
-              <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
+              <ArrowClockwise size={14} /> {t("Erneut versuchen", "Try again")}
             </button>
           </>
         )}

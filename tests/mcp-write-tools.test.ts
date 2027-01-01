@@ -336,9 +336,9 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
   // A task in a record's document.
   const db = await createPage(wid, teamSpace, ana.id, "Projekte", "database");
   const titleField = JSON.parse((await call(benWrite, "query_database", { databaseId: db })).text).fields[0].name as string;
-  const record = await ok(benWrite, "create_record", { databaseId: db, properties: { [titleField]: "Mit Aufgabe" }, document: "- [ ] Im Datensatz" });
+  const record = await ok(benWrite, "create_record", { databaseId: db, properties: { [titleField]: "Mit Aufgabe" }, document: "- [ ] Im Eintrag" });
   const got = await ok(benWrite, "get_record", { databaseId: db, recordId: record.id });
-  assert.equal(got.tasks[0].text, "Im Datensatz");
+  assert.equal(got.tasks[0].text, "Im Eintrag");
   const done = await ok(benWrite, "set_task", { pageId: db, recordId: record.id, index: 0, key: got.tasks[0].key, done: true });
   assert.equal(done.task.done, true);
   assert.equal((await ok(benWrite, "get_record", { databaseId: db, recordId: record.id })).tasks[0].done, true);

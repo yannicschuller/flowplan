@@ -79,7 +79,7 @@ Ohne laufende Fokuszeit zeigt das Widget Knöpfe mit Minuten: deine eingestellte
 
 Während sie läuft, steht dort **Fokus** mit der Restzeit (Minuten und Sekunden). Ist sie um, beginnt von selbst eine **Pause** von 5 Minuten mit eigener Restzeit; danach zeigt das Widget wieder die Start-Knöpfe. **Beenden** bricht die Fokuszeit oder die Pause sofort ab.
 
-Am Ende gibt es im Browser keinen Ton und keine Mitteilung – das Widget wechselt nur in die Pause. Startest du sie in der App für iPhone oder Android, zeigt die App die Restzeit als Live-Aktivität bzw. laufende Mitteilung und folgt dem Wechsel in die Pause ([Live-Aktivitäten](/mobile-widgets#live-aktivitaeten-und-laufende-mitteilungen)).
+Am Ende gibt es im Browser keinen Ton und keine Benachrichtigung – das Widget wechselt nur in die Pause. Startest du sie in der App für iPhone oder Android, zeigt die App die Restzeit als Live-Aktivität bzw. laufende Mitteilung und folgt dem Wechsel in die Pause ([Live-Aktivitäten](/mobile-widgets#live-aktivitaeten-und-laufende-mitteilungen)).
 
 Es gibt eine Fokuszeit pro Person: Startest du sie auf der Startseite, siehst du sie auch auf deinen anderen Geräten und in den Widgets der Apps – und kannst sie dort beenden.
 

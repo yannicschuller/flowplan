@@ -1691,6 +1691,8 @@ export function MyTasks({
     entry.kind === "task"
       ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
       : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
+  // Records go to the trash, tasks of a page are deleted for good.
+  const onlyRecords = (list: Entry[]) => list.every((entry) => entry.kind === "record");
   type BatchOp = { kind: "due"; due?: string | null; zone?: string } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
   const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
     if (!list.length || batchBusy) return;
@@ -1716,7 +1718,9 @@ export function MyTasks({
           : op.kind === "done"
             ? n === 1 ? t("1 Aufgabe erledigt", "1 task completed") : t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
             : op.kind === "delete"
-              ? n === 1 ? t("1 Aufgabe gelöscht", "1 task deleted") : t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+              ? onlyRecords(list.map((x) => x.entry))
+                ? n === 1 ? t("1 Eintrag in den Papierkorb gelegt", "1 record moved to the trash") : t(`${n} Einträge in den Papierkorb gelegt`, `${n} records moved to the trash`)
+                : n === 1 ? t("1 Aufgabe gelöscht", "1 task deleted") : t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
               : n === 1 ? t(`1 Aufgabe nach „${targetTitle}“ verschoben`, `1 task moved to “${targetTitle}”`) : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
       const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
       if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
@@ -3364,7 +3368,7 @@ export function MyTasks({
             <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
           </button>
           <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
-            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
+            <span className="toolbar-chip-text">{onlyRecords(picked()) ? t("In den Papierkorb", "Move to trash") : t("Löschen", "Delete")}</span>
           </button>
           <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
             {t("Auswahl aufheben", "Clear selection")}

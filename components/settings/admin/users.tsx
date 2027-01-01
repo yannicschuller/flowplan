@@ -292,7 +292,7 @@ export default function UsersSection() {
   if (disabled)
     items.push({
       tone: "error",
-      label: t(`${disabled} deaktiviert`, `${disabled} disabled`),
+      label: t(`${disabled} gesperrt`, `${disabled} blocked`),
     });
   if (data.localLogin)
     items.push(
@@ -360,7 +360,7 @@ export default function UsersSection() {
                 ["today", t("Heute aktiv", "Active today"), usage.today],
                 ["active", t(`Aktiv (${INACTIVE_DAYS} Tage)`, `Active (${INACTIVE_DAYS} days)`), count("active")],
                 ["inactive", t("Inaktiv", "Inactive"), inactive],
-                ["disabled", t("Deaktiviert", "Disabled"), disabled],
+                ["disabled", t("Gesperrt", "Blocked"), disabled],
                 ["admins", t("Admins", "Admins"), count("admins")],
                 ["unconfirmed", t("E-Mail unbestätigt", "E-mail unconfirmed"), count("unconfirmed")],
               ] as [Filter, string, number][]
@@ -945,7 +945,7 @@ function StateBadge({ state }: { state: State }) {
   const tone: Tone = state.dormant ? "warn" : state.key === "disabled" ? "error" : state.key === "inactive" ? "off" : "ok";
   return (
     <StatusBadge tone={tone}>
-      {state.dormant ? t("Ruht (inaktiv)", "Dormant (inactive)") : state.key === "disabled" ? t("Gesperrt", "Locked") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
+      {state.dormant ? t("Ruht (inaktiv)", "Dormant (inactive)") : state.key === "disabled" ? t("Gesperrt", "Blocked") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
     </StatusBadge>
   );
 }
@@ -1982,8 +1982,8 @@ function UserDrawer({
               {plan.kept.map((w) => (
                 <li key={w.name}>
                   {w.disabled === 1
-                    ? t(`„${w.name}“ bleibt erhalten – 1 deaktiviertes Mitglied.`, `“${w.name}” is kept – 1 deactivated member.`)
-                    : t(`„${w.name}“ bleibt erhalten – ${w.disabled} deaktivierte Mitglieder.`, `“${w.name}” is kept – ${w.disabled} deactivated members.`)}
+                    ? t(`„${w.name}“ bleibt erhalten – 1 gesperrtes Mitglied.`, `“${w.name}” is kept – 1 blocked member.`)
+                    : t(`„${w.name}“ bleibt erhalten – ${w.disabled} gesperrte Mitglieder.`, `“${w.name}” is kept – ${w.disabled} blocked members.`)}
                 </li>
               ))}
               {plan.privateSpaces > 0 && <li>{plan.privateSpaces === 1 ? t("1 privater Bereich wird gelöscht.", "1 private space is deleted.") : t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}

@@ -35,6 +35,7 @@ import { attachmentView } from "@/lib/mail-app/attachment-view";
 import { isFlagged, isUnread, threadRows, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
+import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
@@ -190,7 +191,7 @@ export function MailReader({
 
   const files = (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment");
   const date = mail?.date ?? new Date(envelope.date);
-  const dateText = date.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const dateText = formatDateTime(date, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const flagged = isFlagged(envelope);
   const archive = runtime.folderOf(account, "archive");
   const act = (work: () => Promise<unknown>, closes = false) => {
@@ -266,16 +267,17 @@ export function MailReader({
             {t("Bearbeiten", "Edit")}
           </Button>
         )}
-        <IconButton label={t("Antworten (R)", "Reply (R)")} icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
-        <IconButton label={t("Allen antworten (A)", "Reply all (A)")} icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
-        <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
+        <IconButton label={t("Antworten", "Reply")} shortcut="R" icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
+        <IconButton label={t("Allen antworten", "Reply all")} shortcut="A" icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
+        <IconButton label={t("Weiterleiten", "Forward||mail")} shortcut="F" icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
         <span className="mail-reader-bar-gap" />
         {archive && archive.path !== folder && (
-          <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
+          <IconButton label={t("Archivieren", "Archive")} shortcut="E" icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
         )}
-        <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders), true)} icon={<Trash size={18} />} onClick={() => void remove()} />
+        <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders))} shortcut="#" icon={<Trash size={18} />} onClick={() => void remove()} />
         <IconButton
-          label={flagged ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)")}
+          label={flagged ? t("Markierung entfernen", "Unflag") : t("Markieren", "Flag||action")}
+          shortcut="S"
           pressed={flagged}
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}

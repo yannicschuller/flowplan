@@ -83,7 +83,7 @@ test("a record from it follows the property rules, a deleted template leaves it 
   assert.equal(cells.kind, "bug");
   assert.equal(cells.salary, undefined);
   const gone = id();
-  await assert.rejects(act({ action: "row.create", pageId: db, cells: {}, templateId: gone }), /Datensatzvorlage nicht gefunden/);
+  await assert.rejects(act({ action: "row.create", pageId: db, cells: {}, templateId: gone }), /Eintragsvorlage nicht gefunden/);
   const empty = (await act({ action: "row.create", pageId: db, cells: { [title.id]: "Leer" }, templateId: gone, templateOptional: true })).id;
   assert.equal((await cellsOf(empty)).kind, undefined);
   // A template of another database is none of this one either.

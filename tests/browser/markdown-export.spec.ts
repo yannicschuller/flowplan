@@ -32,7 +32,7 @@ async function openExport(page: Page) {
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
   await page
-    .getByRole("menuitem", { name: "Exportieren", exact: true })
+    .getByRole("menuitem", { name: "Exportieren …", exact: true })
     .click();
   return page.getByRole("dialog", { name: "Seite exportieren", exact: true });
 }

@@ -17,6 +17,7 @@ import { saveFile, exportFileName } from "./board-export";
 import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/lib/whiteboard-model";
 import { serverMessage } from "@/lib/server-message";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import {
   RACK_HEADER,
   RACK_MAX_U,
@@ -1248,6 +1249,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
 type SortKey = keyof Pick<PortRow, "rack" | "device" | "port" | "type" | "connectedTo" | "cable" | "vlan">;
 export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }: { board: BoardApi; onClose: () => void; title: string; tab?: "ports" | "cables" }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [tab, setTab] = useState<"ports" | "cables">(initial);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<PortCategory | "">("");
@@ -1385,7 +1387,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
             </tbody>
           </table>
         ) : (
-          <p className="muted">{cables.length ? t("Keine passenden Kabel.", "No matching cables.") : t("Noch keine Kabel. Mit dem Verbindungswerkzeug (L) von Port zu Port ziehen.", "No cables yet. Draw them with the connector tool (L) from port to port.")}</p>
+          <p className="muted">{cables.length ? t("Keine passenden Kabel.", "No matching cables.") : t(`Noch keine Kabel. Mit dem Verbindungswerkzeug${keyHints.suffix("L")} von Port zu Port ziehen.`, `No cables yet. Draw them with the connector tool${keyHints.suffix("L")} from port to port.`)}</p>
         )}
       </div>
       <div className="wb-rack-table-actions">

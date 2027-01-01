@@ -38,14 +38,14 @@ Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum 
 
 | Aktion | Wirkung |
 | --- | --- |
-| Icon ändern, Cover ändern | **Emoji**, **Symbole** (Symbolbibliothek in zehn Farben), **Bild** oder **Symbol entfernen** {since=0.12.4}; Titelbild hochladen, wählen oder **Zeichnen** (**Zeichnung bearbeiten** öffnet es wieder {since=0.11.3}), Position, [zuschneiden oder drehen](/media-and-files#bilder-dateien-und-einbettungen) {since=0.13.0}. |
+| Seitensymbol ändern …, Cover ändern … | **Emoji**, **Symbole** (Symbolbibliothek in zehn Farben), **Bild** oder **Symbol entfernen** {since=0.12.4}; Titelbild hochladen, wählen oder **Zeichnen** (**Zeichnung bearbeiten** öffnet es wieder {since=0.11.3}), Position, [zuschneiden oder drehen](/media-and-files#bilder-dateien-und-einbettungen) {since=0.13.0}. |
 | Volle Breite | Inhalt nutzt die ganze Fensterbreite – für alle. Mit [Seiten in voller Breite anzeigen](/offline-and-apps#hell-und-dunkel) unter **Einstellungen → Darstellung & Sprache → Editor** siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6} |
 | Schrift wechseln | Standard, Serif oder Mono für diese Seite. |
 | Schreibgeschützt | Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet ([Details](/workspaces-and-permissions#seiten-sperren-und-schuetzen)). |
 | Duplizieren | Kopie samt Unterseiten, [Datenbanken](/templates#datenbank-duplizieren) und Dateien; interne Links zeigen auf die Kopien. |
-| Verschieben | Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich. |
-| Als Vorlage speichern | Siehe [Vorlagen](/templates). |
-| Exportieren, Drucken / PDF | Siehe [Import, Export und Versionen](/import-export-versions). |
+| Verschieben … | Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich. |
+| Als Vorlage speichern … | Siehe [Vorlagen](/templates). |
+| Exportieren …, Drucken / PDF | Siehe [Import, Export und Versionen](/import-export-versions). |
 | Präsentieren | Ein Dokument als Folien im Vollbild zeigen, siehe [Präsentieren](/reading-and-presenting#praesentieren). |
 | Seite daneben öffnen … | Eine zweite Seite in der [geteilten Ansicht](/tabs-and-split-view#geteilte-ansicht) rechts daneben öffnen. |
 | Besitzer und Prüfung … | Wer sich um die Seite kümmert und wann sie wieder geprüft werden soll, siehe [Besitzer und Prüfdatum](/page-tags#besitzer-und-pruefdatum). |
@@ -57,13 +57,13 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 **Alte Coverbilder entfernen**: Ein ersetztes oder entferntes Cover bleibt unter **Cover ändern → Vorhandenes Bild** wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort **Nicht verwendet** und den Knopf **In den Papierkorb**: Das Bild landet im [Papierkorb](#papierkorb) unter **Gelöschte Dateien**, **Rückgängig** holt es zurück – wie in den [Medien](/media-and-files#medien-loeschen), für alle, die die Seite bearbeiten dürfen. In [verschlüsselten Bereichen](/encrypted-spaces) gibt es keine Cover. {since=0.11.0}
 
-**Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
+**Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern …** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
 **Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
 
 ### Rechtsklick in der Seitenleiste
 
-Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen**. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
+Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen …**. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
 
 ### Seiten filtern
 
@@ -73,7 +73,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 - In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner [Unterseite](/databases#unterseiten-eines-eintrags). Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an – auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; <kbd>Esc</kbd> bricht ab. {since=0.12.1} Der Griff und das **+** für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am oberen oder unteren Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}
 - Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}
-- **Seiten auswählen** (Häkchen-Symbol am Bereich) oder <kbd>⇧</kbd>-Klick markiert mehrere Seiten (danach fügt <kbd>Strg</kbd>/<kbd>⌘</kbd>-Klick weitere hinzu). Die Leiste der Auswahl bietet **Verschieben**, **Duplizieren** und **Papierkorb**; unter `⋯` – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem **Schreibschützen** und **Schreibschutz aufheben**, **Zu Favoriten** bzw. **Aus Favoriten entfernen** und **Links kopieren**. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert <kbd>⇧</kbd>-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}
+- **Seiten auswählen** (Häkchen-Symbol am Bereich) oder <kbd>⇧</kbd>-Klick markiert mehrere Seiten (danach fügt <kbd>Strg</kbd>/<kbd>⌘</kbd>-Klick weitere hinzu). Die Leiste der Auswahl bietet **Verschieben …**, **Duplizieren** und **In den Papierkorb**; unter `⋯` oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite außerdem **Schreibschützen** und **Schreibschutz aufheben**, **Zu Favoriten** bzw. **Aus Favoriten entfernen** und **Links kopieren**. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden übersprungen; Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert <kbd>⇧</kbd>-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}
 - Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie [Einträge](/databases#seite-in-eine-datenbank-verschieben), nach einer Zusammenfassung der Änderungen. **Verschieben** in eine Datenbank fragt: **Als Einträge** (Voreinstellung) oder **Als Unterseiten**. {since=0.13.3}
 - Eine Aktion für die Auswahl gilt für bis zu **1000 Seiten auf einmal** – ganz oder gar nicht. Ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. **Links kopieren** geht für beliebig viele. {since=0.12.3}
 - **Verschieben** durchsucht die Ziele und zeigt die fünf zuletzt benutzten ([Tasten](/keyboard-shortcuts#seite-verschieben)). {since=0.13.3}

@@ -559,7 +559,7 @@ export function AiWriter({
                 )}
                 {job && (
                   <button type="button" className="button compact" onClick={() => void run(job)}>
-                    <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
+                    <ArrowClockwise size={14} /> {t("Erneut versuchen", "Try again")}
                   </button>
                 )}
                 {answer.trim() && actionsUsable && (
