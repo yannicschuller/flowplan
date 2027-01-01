@@ -8,7 +8,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
-import { loadPdfFile, renderPage, type PdfDocument } from "../pdf-viewer";
+import { loadPdfFile, renderPage } from "../pdf-document";
+import { type PdfDocument } from "../pdf-viewer";
 import { formatPageRanges, parsePageRanges } from "@/lib/whiteboard-pdf-pages";
 import type { Watch } from "@/lib/progress-fetch";
 import { UploadLines, useUploadLines } from "../upload-lines";

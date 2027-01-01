@@ -12,7 +12,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import { PdfBackground } from "./paper";
 import { useFileSrc } from "../ink/ink-picture";
-import { loadPdf } from "../pdf-viewer";
+import { loadPdf } from "../pdf-document";
 import type { Paper, PaperFit, PaperImage } from "@/lib/notebook-paper";
 import { createTemplate, listTemplates, preparePicture, type TemplateEntry } from "./notebook-media";
 

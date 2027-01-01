@@ -11,7 +11,8 @@ import { nearPages, PDF_PAGES_FIRST } from "@/lib/pdf-stack";
 import { scrollParent } from "./block-autoscroll";
 import { useT } from "./i18n";
 import { useFirstPageSize } from "./pdf-page-size";
-import { renderPage, stopDrawing, type PdfDocument } from "./pdf-viewer";
+import { renderPage, stopDrawing } from "./pdf-document";
+import { type PdfDocument } from "./pdf-viewer";
 import { preparePrint } from "./print-ready";
 
 // Drawn this far before it is seen, kept this far after.

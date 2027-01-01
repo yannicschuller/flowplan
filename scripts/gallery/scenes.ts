@@ -2418,7 +2418,7 @@ const uploadScenes: Scene[] = [
     id: "pdf-downloading",
     group: "Dialogs",
     title: "PDF viewer while a large file arrives",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/download-status.tsx", "app/download-status.css"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/download-status.tsx", "app/download-status.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Plans", html: "<p>The plans of the new building.</p>" });
       await ctx.open(`#page=${id}`);
@@ -2478,7 +2478,7 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();

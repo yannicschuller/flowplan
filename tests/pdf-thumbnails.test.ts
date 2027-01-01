@@ -1,4 +1,4 @@
-// Previews of PDFs (components/pdf-viewer.tsx PdfThumbnail): the whole file
+// Previews of PDFs (components/pdf-document.tsx PdfThumbnail): the whole file
 // is loaded for the picture of its first page, so only those near the screen
 // load, three at a time, and a document nobody shows is let go again
 // (lib/shared-documents.ts).
@@ -98,7 +98,8 @@ test("thumbnails: only near the screen, three at a time", async () => {
   const React = await import("react");
   const { act } = React;
   const { createRoot } = await import("react-dom/client");
-  const { PdfThumbnail, PdfViewerHost } = await import("../components/pdf-viewer");
+  const { PdfThumbnail } = await import("../components/pdf-document");
+  const { PdfViewerHost } = await import("../components/pdf-viewer");
   const { printNeedsTime, printReady } = await import("../components/print-ready");
   const file = (n: number) => `/api/files/00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const root = createRoot(win.document.body.appendChild(win.document.createElement("div")) as unknown as HTMLElement);
@@ -173,7 +174,7 @@ test("closing PDFs leaves the connection to the worker for the others", async (t
     terminate() {}
   }
   Object.assign(globalThis, { Worker: ChannelWorker, fetch: async (url: string) => new Response(new Uint8Array(samplePdf([url]))) });
-  const { borrowPdf } = await import("../components/pdf-viewer");
+  const { borrowPdf } = await import("../components/pdf-document");
   const open = async (n: number) => {
     const held = borrowPdf(`/api/files/10000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
     return { held, doc: await held.doc };

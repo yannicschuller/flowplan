@@ -16,7 +16,8 @@ import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@pho
 import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
 import { ImageViewer } from "./image-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
-import { openPdf, PdfThumbnail } from "./pdf-viewer";
+import { PdfThumbnail } from "./pdf-document";
+import { openPdf } from "./pdf-viewer";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";

@@ -10,7 +10,7 @@ import { isSheetName, sheetKindOf } from "@/lib/sheet-files";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 import { isOfficeName, isPresentationKind, officeKindOf } from "@/lib/office-files";
 import type { MediaItem } from "@/lib/media-library";
-import { PdfThumbnail } from "./pdf-viewer";
+import { PdfThumbnail } from "./pdf-document";
 
 export type ThumbFile = Pick<MediaItem, "name" | "url" | "kind">;
 
