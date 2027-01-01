@@ -27,6 +27,7 @@ import { showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
+import { SendingRows } from "./sending";
 import { folderName } from "./folder-icon";
 import { blankDraft, editDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
 import { isEditableDraft } from "@/lib/mail-app/draft";
@@ -465,8 +466,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     };
     runtime.onSent = () => showToast({ text: t("Gesendet.", "Sent.") });
     runtime.onSendFailed = failed(true);
+    // On another page the same is said: "Sending …" stood there as well.
     return () => {
-      runtime.onSent = null;
       runtime.onSendFailed = failed(false);
     };
   }, [runtime, t, ctx.boot, openDraft]);
@@ -510,7 +511,6 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           },
         },
       });
-    else showToast({ text: t("Wird gesendet …", "Sending …") });
   };
 
   // The hits as they are now: flagged, read, moved or deleted since.
@@ -984,6 +984,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
             {t("In allen Ordnern suchen", "Search all folders")}
           </label>
+          <SendingRows queue={runtime.sendQueue} />
           {org && <Suspense fallback={null}><OverdueBar org={org} /></Suspense>}
           {results && hits && (
             <p className="mail-list-note muted" role="status">

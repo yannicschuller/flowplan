@@ -317,7 +317,7 @@ export class MailRuntime {
       teams: {},
       teamViews: {},
     };
-    this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
+    this.sendQueue = new UndoSendQueue<SendJob>((job, progress) => this.sendNow(job, { progress }), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
     this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
   }
 
@@ -1783,7 +1783,7 @@ export class MailRuntime {
     };
   }
 
-  private async sendNow(job: SendJob, options: { serial?: boolean } = {}) {
+  private async sendNow(job: SendJob, options: { serial?: boolean; progress?: (done: number, total: number) => void } = {}) {
     const account = this.account(job.accountId);
     if (!account) throw new Error("no-account");
     const built = buildMessage({ ...job.message, date: new Date() });
@@ -1791,7 +1791,7 @@ export class MailRuntime {
     const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
     try {
       await this.smtpLogin(smtp, account);
-      const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw);
+      const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw, options.progress);
       if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
     } finally {
       await smtp.quit().catch(() => undefined);

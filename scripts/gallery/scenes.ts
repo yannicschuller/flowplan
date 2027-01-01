@@ -13473,7 +13473,7 @@ const mailScenes: Scene[] = [
     title: "Mail: writing a reply",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-compose.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-compose.tsx", "components/mail/sending.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();

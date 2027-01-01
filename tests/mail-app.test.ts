@@ -261,6 +261,33 @@ test("undo send: the mail waits, can be taken back, goes after the time, or at o
   assert.ok(changes >= 4);
 });
 
+test("a mail on its way is listed until it is through or did not go out, with its share", async () => {
+  const held = { a: Promise.withResolvers<void>(), b: Promise.withResolvers<void>() };
+  const failed: string[] = [];
+  const shares: number[] = [];
+  const queue = new UndoSendQueue<"a" | "b">(
+    async (job, progress) => {
+      for (const done of [100, 101, 200, 400]) progress(done, 400);
+      await held[job].promise;
+    },
+    { onFailed: (job) => failed.push(job) },
+  );
+  queue.watch(() => shares.push(...queue.running().filter((m) => m.total).map((m) => m.done / m.total)));
+  queue.enqueue("a", 0);
+  assert.deepEqual(shares, [0.25, 0.5, 1], "said once per percent");
+  queue.enqueue("b", 60_000);
+  assert.deepEqual([queue.pending().map((m) => m.job), queue.running().map((m) => m.job)], [["b"], ["a"]]);
+  queue.flush();
+  assert.deepEqual([queue.pending().length, queue.running().map((m) => m.job)], [0, ["a", "b"]]);
+  assert.equal(queue.running(), queue.running(), "one list while nothing changes");
+  held.a.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(queue.running().map((m) => m.job), ["b"]);
+  held.b.reject(new Error("smtp"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([queue.running().length, failed], [0, ["b"]]);
+});
+
 test("addresses: lists parse with names and quotes, suggestions rank recent before members, recipients are remembered", () => {
   const parsed = parseAddressList('Anna Beispiel <anna@example.org>, "Muster, Max" <max@example.org>; bob@example.org, kaputt, anna@example.org');
   assert.deepEqual(parsed.addresses, [

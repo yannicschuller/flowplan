@@ -392,6 +392,25 @@
   margin: 0 var(--space-3) var(--space-2);
   font-size: var(--text-sm);
 }
+/* A large mail on its way (components/mail/sending.tsx). */
+.mail-sending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-sm);
+}
+.mail-sending-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-sending .muted {
+  font-variant-numeric: tabular-nums;
+}
+.mail-sending .upload-placeholder-bar {
+  grid-column: 1 / -1;
+}
 .mail-list {
   list-style: none;
   margin: 0;
