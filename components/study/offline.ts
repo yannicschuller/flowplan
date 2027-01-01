@@ -86,8 +86,8 @@ export async function studyLoad<T>(pageId: string, options: Load): Promise<T> {
   }
 }
 
-export async function studyRateOffline(review: PendingReview) {
-  await queueReview(review);
+export async function studyRateOffline(...reviews: PendingReview[]) {
+  await queueReview(...reviews);
 }
 
 let flushing: Promise<number> | null = null;

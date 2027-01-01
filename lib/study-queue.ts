@@ -103,6 +103,13 @@ export function buildQueue(input: QueueInput): Queue {
     nextDue: dueNow.length ? null : (later?.memory!.due ?? null),
   };
 }
+// What is left once a card is rated, until the server has said it: the card
+// goes, one that is back in a learning step today counts there.
+export function countsAfter(counts: Queue["counts"], before: Memory | null, after: Memory, now: number, dayEnd: number): Queue["counts"] {
+  const kind = !before ? "new" : before.state === 2 ? "review" : "learning";
+  const left = { ...counts, [kind]: Math.max(0, counts[kind] - 1) };
+  return after.state !== 2 && after.due < learningDayEnd(now, dayEnd) ? { ...left, learning: left.learning + 1 } : left;
+}
 // The order of one batch: learning cards first, then reviews with the new
 // cards mixed in.
 export function sessionOrder(queue: Pick<Queue, "learning" | "review" | "new">, mixNew: StudyViewConfig["mixNew"] = "mixed"): QueueCard[] {

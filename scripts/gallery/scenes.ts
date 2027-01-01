@@ -8739,6 +8739,26 @@ const databaseScenes: Scene[] = [
       await page.locator(".study-ratings").waitFor();
     },
   },
+  // The last card's rating is on its way: what comes next depends on it.
+  {
+    id: "study-rating-late",
+    group: "Databases",
+    title: "Flashcards: the server is slow to take the last rating",
+    covers: ["components/study/focus-core.tsx", "components/study/rating-queue.ts"],
+    steps: async (page, ctx) => {
+      const db = await studyDeck(ctx, "Spanish A1", {});
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "el puente", back: "the bridge" } });
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action === "study.review") return;
+        await route.continue();
+      });
+      await ctx.open(`#page=${db}`);
+      await button(page, "Start studying").click();
+      await button(dialog(page, /^Study: /), /^Show answer/).click();
+      await page.locator(".study-ratings button").last().click();
+      await page.locator(".study-focus-loading").waitFor();
+    },
+  },
   // Card actions (#811): the card list with a flagged, a suspended and a
   // studied card, and the card info with its history.
   {

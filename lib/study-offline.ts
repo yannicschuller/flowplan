@@ -191,10 +191,12 @@ export async function pendingReviews(userId: string, pageId?: string): Promise<P
     return [];
   }
 }
-export async function queueReview(review: PendingReview) {
+export async function queueReview(...reviews: PendingReview[]) {
   const db = await database();
   const tx = db.transaction(STORE, "readwrite");
-  tx.objectStore(STORE).put(review);
+  for (const review of reviews) tx.objectStore(STORE).put(review);
+  // At once, without waiting for the answers: the page may be closing.
+  tx.commit?.();
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
