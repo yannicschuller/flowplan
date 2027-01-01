@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Am Telefon lassen sich Spalten jetzt an ihrem eigenen Griff fassen. Bisher lag er fast ganz unter dem Griff des ersten Blocks darin.",
-  "en": "On phones, columns can now be taken by a handle of their own. Until now, it lay almost entirely under the handle of the first block in them.",
-  "fr": "Sur téléphone, les colonnes peuvent maintenant être saisies par leur propre poignée. Jusqu’ici, elle se trouvait presque entièrement sous celle de leur premier bloc.",
-  "zh": "在手机上，现在可以通过分栏自己的手柄来抓取分栏。此前，它几乎完全被栏内第一个块的手柄遮住。",
-  "issues": []
-}

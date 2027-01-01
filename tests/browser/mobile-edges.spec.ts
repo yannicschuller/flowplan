@@ -105,6 +105,7 @@ test("a toast covers no entry of an open sheet: it stands above it, over a tall 
   await copyLink();
   await expect.poll(async () => (await edges(page, ".toast")).bottom).toBeLessThan(100);
   await openPageMenu(page);
+  await expect(page.locator(".menu-sheet")).toBeVisible();
   await expect
     .poll(async () => {
       const [message, sheet] = [await edges(page, ".toast"), await edges(page, ".menu-sheet")];
@@ -121,6 +122,7 @@ test("a toast covers no entry of an open sheet: it stands above it, over a tall 
   await page.setViewportSize({ width: 390, height: 400 });
   await copyLink();
   await openPageMenu(page);
+  await expect(page.locator(".menu-sheet")).toBeVisible();
   await expect.poll(async () => Math.round((await edges(page, ".toast")).top)).toBe(8);
   const last = page.getByRole("menuitem").last();
   await last.scrollIntoViewIfNeeded();

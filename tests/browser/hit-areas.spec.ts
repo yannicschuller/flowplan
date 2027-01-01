@@ -876,8 +876,8 @@ test("a timeline's outline, a month's days, a related record and a search filter
       { id: "who", name: "Person", type: "person" },
     ],
     views: [
-      { ...view, id: "plan", name: "Plan", type: "timeline", timeline: { scale: "month", range: "fit", hierarchyField: "parent" } },
-      { ...view, id: "month", name: "Monat", type: "calendar", calendar: { mode: "month" } },
+      { ...view, id: "plan", name: "Plan", type: "timeline", timeline: { scale: "month", showWeekends: true, range: "fit", hierarchyField: "parent" } },
+      { ...view, id: "month", name: "Monat", type: "calendar", calendar: { mode: "month", timeZone: "Europe/Berlin" } },
       { ...view, id: "board", name: "Board", type: "board", groupBy: "status" },
     ],
   });

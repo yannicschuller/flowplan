@@ -101,6 +101,10 @@ export function LinkPreview({
   // Its card was closed with Escape: not again until it is left.
   const dismissed = useRef<Element | null>(null);
   const contactCard = useRef<HTMLDivElement>(null);
+  // The person whose card a tap opened. A mouse that rests elsewhere (or the
+  // pointer a browser makes up after a tap) does not close it: the next tap
+  // or click beside it does.
+  const tapped = useRef<Element | null>(null);
   // Read when a card opens, so a new member list (a refreshed bootstrap)
   // does not set the listeners up again: that dropped a card about to open
   // and kept its link as the current one, so hovering it showed nothing.
@@ -113,6 +117,7 @@ export function LinkPreview({
       const link = current.current;
       current.current = null;
       dismissed.current = null;
+      tapped.current = null;
       leave(contactCard.current, link);
       setCard(null);
     };
@@ -213,6 +218,7 @@ export function LinkPreview({
     };
     const out = (event: Event) => {
       const related = (event as MouseEvent).relatedTarget as Element | null;
+      if (event.type === "mouseout" && tapped.current && tapped.current === current.current) return;
       if (related && (current.current ?? dismissed.current)?.contains(related))
         return;
       // A contact card can be entered (its links are clickable), a person's
@@ -243,6 +249,7 @@ export function LinkPreview({
         current.current = null;
         dismissed.current = null;
         show(target);
+        tapped.current = mouse ? null : target;
         return;
       }
       // Read-only text (reading mode, split view): Ctrl/⌘-click as well.
@@ -306,7 +313,15 @@ export function LinkPreview({
       current.current = target;
       dismissed.current = null;
     };
+    // Not every browser says with a click what clicked.
+    let mouse = true;
+    const down = (event: PointerEvent) => {
+      mouse = event.pointerType === "mouse";
+      const open = tapped.current && tapped.current === current.current ? tapped.current : null;
+      if (open && !open.contains(event.target as Node) && !contactCard.current?.contains(event.target as Node)) clear();
+    };
     document.addEventListener("keydown", press, true);
+    document.addEventListener("pointerdown", down, true);
     document.addEventListener("click", click, true);
     document.addEventListener("mouseover", over);
     document.addEventListener("focusin", over);
@@ -317,6 +332,7 @@ export function LinkPreview({
     return () => {
       window.removeEventListener("hashchange", clear);
       document.removeEventListener("keydown", press, true);
+      document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("click", click, true);
       document.removeEventListener("mouseover", over);
       document.removeEventListener("focusin", over);

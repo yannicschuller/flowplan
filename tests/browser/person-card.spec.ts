@@ -44,6 +44,12 @@ test("a mentioned person's card opens with the keyboard and by a tap, in reading
   if (info.project.name === "mobile") {
     await button.tap();
     await expect(card).toContainText(me.email);
+    // It stays until the next tap beside it.
+    await page.waitForTimeout(600);
+    await card.tap();
+    await expect(card).toBeVisible();
+    await text.locator("p").first().tap({ position: { x: 4, y: 4 } });
+    await expect(card).toHaveCount(0);
     expect(errors).toEqual([]);
     return;
   }

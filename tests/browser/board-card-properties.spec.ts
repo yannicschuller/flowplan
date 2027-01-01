@@ -156,7 +156,8 @@ test("the links of a record stand beside the button that opens it, in every view
       view,
     ).toBe(true);
     // Beside the title the record opens as well.
-    await record.getByText("Halle vier").click();
+    // Under a finger the button lies over its text.
+    await record.getByText("Halle vier").click({ force: phone });
     await expect(dialog, view).toBeVisible();
     if (phone) {
       await page.goBack();

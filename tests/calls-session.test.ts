@@ -434,6 +434,18 @@ test("reloaded while it still joins: the same tab joins again, once, and only fo
   };
   assert.equal(await reload(), true);
   assert.equal(await reload(() => mock.timers.tick(61_000)), false);
+  // The browser drops the request before the page goes.
+  requests = [];
+  server.answer.join = () => Promise.reject(new TypeError("Failed to fetch"));
+  const dropped = start();
+  await settle();
+  assert.equal(dropped.snapshot().status, "error");
+  page.dispatchEvent(new Event("pagehide"));
+  delete server.answer.join;
+  const again = start();
+  await settle();
+  assert.equal(joins()[0], joins()[1]);
+  await again.leave();
   // Once it is in, the page that goes says so itself; nothing is kept.
   requests = [];
   await inCall();

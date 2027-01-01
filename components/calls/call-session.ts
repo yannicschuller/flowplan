@@ -1244,6 +1244,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           const options = (Array.isArray(failed.data.options) ? failed.data.options : []).filter((o): o is "add" | "transfer" => o === "add" || o === "transfer");
           return set({ status: "choose", error: (e as Error).message, deviceChoice: { devices: Number(failed.data.devices) || 2, options: options.length ? options : ["transfer"] } });
         }
+        // No answer: the server may have this tab in the call all the same.
+        // A page reloaded meanwhile comes by here, too, where the browser
+        // drops the request before it says "pagehide".
+        if (how && isTransient(e)) keepPlace(place, client);
         throw e;
       }
       // Closed while the answer was on its way: the server has this tab in the call.

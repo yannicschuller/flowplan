@@ -1921,7 +1921,7 @@ const officeScenes: Scene[] = [
     steps: async (page, ctx) => {
       await ownSlidesScene(page, ctx, "Renovation (own slide text)");
       await page.locator(".os-slide-button").nth(1).click();
-      await page.locator(".os-room").getByText("Tiles in February").first().click();
+      await page.locator(".os-room").getByText("Tiles in February", { exact: true }).first().click();
       await button(page.getByRole("toolbar", { name: "Formatting", exact: true }), "Bulleted list").waitFor();
     },
   },

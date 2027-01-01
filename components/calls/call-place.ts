@@ -1,9 +1,9 @@
 // A page reloaded while it still joined: the server may have let this tab in
 // and not know that it went. Joining again as the same tab takes that place
 // over at once, instead of asking about "another device". Written only when
-// the page goes and taken once, soon: a duplicated tab copies the storage, and
-// two tabs must never be the same one. Without the call code: the workspace's
-// own bar (other-device-call.tsx) reads it, too.
+// the page goes or the join had no answer, and taken once, soon: a duplicated
+// tab copies the storage, and two tabs must never be the same one. Without the
+// call code: the workspace's own bar (other-device-call.tsx) reads it, too.
 import type { CallContext } from "@/lib/calls/rights";
 
 const PLACE = "flowplan:call-place";

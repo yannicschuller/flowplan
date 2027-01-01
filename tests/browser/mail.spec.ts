@@ -143,6 +143,8 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(page.frameLocator("iframe.mail-frame").getByRole("heading", { name: "Mail ist da" })).toBeVisible();
     expect(await frame.getAttribute("srcdoc")).not.toContain("<script");
     expect(await frame.getAttribute("srcdoc")).toContain("default-src 'none'; img-src data: blob:;");
+    // The newsletter's line comes a moment later and moves the buttons down.
+    await expect(page.getByText("Newsletter „Flowplan News“")).toBeVisible();
     await expect(page.getByText("Externe Bilder wurden blockiert")).toBeVisible();
     await page.getByRole("button", { name: "Einmal laden" }).click();
     await expect(page.getByText("Externe Bilder wurden blockiert")).toBeHidden();
@@ -199,8 +201,9 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
       await single.click();
       await expect(single).toHaveAttribute("aria-checked", String(on));
       const keys = shortcuts.getByRole("region", { name: "Mail", exact: true });
-      await expect(keys).toContainText("Mails auswählen / einen Bereich auswählen");
+      // X chooses only while single keys are on.
       await expect(keys).toContainText("Offenen Entwurf bearbeiten");
+      await expect(keys.getByText("Mails auswählen / einen Bereich auswählen")).toHaveCount(on ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(shortcuts).toBeHidden();
       if (on) break;
