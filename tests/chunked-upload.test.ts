@@ -374,7 +374,8 @@ test("a part counts while it goes out, and sent again the share does not go back
   });
   assert.equal(((await response.json()) as { size: number }).size, data.length);
   assert.equal(broken, 2);
-  assert.deepEqual(seen, [0, MB / 2, MB, 1.5 * MB, 2 * MB, 2 * MB + 5, data.length]);
+  // All of it only with the server's answer.
+  assert.deepEqual(seen, [0, MB / 2, MB, 1.5 * MB, 2 * MB, 2 * MB + 5, data.length - 1, data.length]);
   // Start, three parts, the question after the lost one, the end.
   assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200]);
 });
@@ -405,6 +406,15 @@ test("after a reload the same file continues its upload; refusals are answers; c
   await assert.rejects(uploadInParts(new File([data], "b"), { purpose: "upload", fields: {}, fetch: third.fetch, storage: null, signal: controller.signal, wait: async () => {} }));
   await new Promise((r) => setTimeout(r, 50));
   assert.ok(third.calls.some((c) => c.startsWith("DELETE")));
+});
+
+test("cancelled during the pause before a part goes out again: over at once", { timeout: 30_000 }, async (t) => {
+  // No pause ends by itself.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const controller = new AbortController();
+  const lost = server(randomUUID(), { failPut: () => (setImmediate(() => controller.abort()), "error") });
+  await assert.rejects(uploadInParts(new File([randomBytes(MB)], "b"), { purpose: "upload", fields: {}, fetch: lost.fetch, storage: null, signal: controller.signal }));
+  assert.equal(lost.calls.filter((c) => c.startsWith("PUT")).length, 1);
 });
 
 test("a completion that loses its connection is sent again and makes one file", async () => {
