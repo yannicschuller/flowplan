@@ -127,10 +127,12 @@ test("page links (#1810): names and ids of unreadable pages never leave the serv
   const make = async (title: string, where = space) => (await act({ action: "page.create", workspaceId: wid, spaceId: where, kind: "document", title })).id as string;
   const [a, b, c] = [await make("A"), await make("B"), await make("C")], hidden = await make("Kündigungen", privateSpace);
   const secretLink = { page: hidden, label: "Streng geheim" }, link = (page: string) => ({ page, label: "" });
-  const number = { id: "n", type: "number", size: "small", title: "Ziel", source: secret, view: "", aggregate: "sum", field: "gehalt", target: 98765, look: { rules: [{ op: "below", value: 43210, color: "red" }] } };
+  // 14 digits: a shorter number also turns up in a time of day (ms since 1970
+  // has 13) or in an id, and the test then takes that for the secret (#1249).
+  const number = { id: "n", type: "number", size: "small", title: "Ziel", source: secret, view: "", aggregate: "sum", field: "gehalt", target: 98765432101234, look: { rules: [{ op: "below", value: 43210987654321, color: "red" }] } };
   const save = async (links: unknown[], who: Identity, rest: unknown[] = []) => await act({ action: "dashboard.save", pageId: hub, tiles: [{ id: "l", type: "links", links }, ...rest] }, who);
   await save([link(a), secretLink, link(b), link(c)], owner, [number]);
-  const leaks = (value: unknown) => [hidden, "Streng geheim", "Kündigungen", "98765", "43210", "gehalt"].filter((x) => JSON.stringify(value).includes(x));
+  const leaks = (value: unknown) => [hidden, "Streng geheim", "Kündigungen", "98765432101234", "43210987654321", "gehalt"].filter((x) => JSON.stringify(value).includes(x));
   type Links = { tiles: { links: { page: string }[] }[]; data: Record<string, { hidden?: number }> };
   for (const who of [viewer, editor]) {
     const sent = (await pageData(who, hub)) as unknown as { dashboard: Links };
@@ -139,7 +141,7 @@ test("page links (#1810): names and ids of unreadable pages never leave the serv
     // Editors learn that one is there, readers nothing.
     assert.equal(sent.dashboard.data.l.hidden, who === editor ? 1 : undefined);
   }
-  assert.deepEqual(leaks((await pageData(owner, hub) as any).dashboard), [hidden, "Streng geheim", "Kündigungen", "98765", "43210", "gehalt"]);
+  assert.deepEqual(leaks((await pageData(owner, hub) as any).dashboard), [hidden, "Streng geheim", "Kündigungen", "98765432101234", "43210987654321", "gehalt"]);
   const stored = async () => ((await dashboardTiles(hub))[0] as unknown as { links: { page: string }[] }).links.map((l) => l.page);
   // An editor turns the order round and adds nothing: behind A, where it was.
   const tiles = ((await pageData(editor, hub)) as any).dashboard.tiles;
