@@ -2552,8 +2552,10 @@ function DocumentEditor({
   // A voice note: the audio, below it the spoken words (from the server's
   // transcription, or from the app's on the device) and, when asked, the
   // AI's summary or tasks.
-  const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number) => {
-    await upload(file);
+  // `uploaded`: the audio is on the page (not called when that failed).
+  const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number, uploaded?: () => void) => {
+    if (!(await upload(file))) return;
+    uploaded?.();
     if (!toText) return;
     onStatus("transcribing");
     try {
@@ -4920,10 +4922,11 @@ function DocumentEditor({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
-          setVoice(false);
-          void insertVoice(file, toText, summarize, actions, transcript, seconds);
-        }}
+        onInsert={(file, toText, summarize, actions, seconds, transcript) =>
+          new Promise<void>((done) => {
+            void insertVoice(file, toText, summarize, actions, transcript, seconds, () => (setVoice(false), done())).finally(done);
+          })
+        }
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
       <Modal sheet

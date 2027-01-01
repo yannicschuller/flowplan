@@ -11,7 +11,7 @@ import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { showUndo } from "../../toast";
 import { api, reportError } from "../../ui";
-import { Select } from "../../select";
+import { putBack, Select } from "../../select";
 import { ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
 import { NumberInput } from "./parts";
 import { AfterLimitField, AfterSelect, choiceText, DefaultModelSelect, LimitInput, modelSource, PERIOD_NAMES, ROLE_NAMES } from "./ai-rule";
@@ -207,8 +207,9 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
           id={ids.unit}
           value={view.settings.unit}
           onChange={async (e) => {
-            const unit = e.target.value;
-            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return;
+            const select = e.target;
+            const unit = select.value;
+            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return putBack(select, view.settings.unit);
             save({ settings: { unit } });
           }}
         >

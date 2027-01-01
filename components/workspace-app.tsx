@@ -5396,8 +5396,8 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        // "Rückgängig" stays offered (lib/undo.ts), unless pages were skipped.
-        if (skipped || !undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
+        // "Rückgängig" stays offered and names skipped pages itself (lib/undo.ts).
+        if (!undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };

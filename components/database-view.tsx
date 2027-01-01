@@ -10437,7 +10437,7 @@ function DatabaseViewBody({
         // Back to the record's row or card, so the keyboard stays in the view.
         onCloseAutoFocus={(event) => {
           const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
-          const opener = row && (row.querySelector<HTMLElement>(".row-title-link, .row-open") || row.querySelector<HTMLElement>("button"));
+          const opener = row && (row.querySelector<HTMLElement>(".row-title-link") || row.querySelector<HTMLElement>("button"));
           if (!opener) return;
           event.preventDefault();
           opener.focus();
