@@ -114,7 +114,7 @@ export function PageIcon({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={name}
+        src={smallPictureUrl(name, size > 32 ? 480 : 96)}
         alt=""
         aria-hidden="true"
         className={`page-image-icon ${props.className || ""}`}
@@ -158,6 +158,7 @@ export const viewIcons = {
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 export { SHEET_MEDIA };
 // The element that last had the focus in each dialog, or was about to get
 // it: an open dialog keeps the focus until the one above it has mounted, so

@@ -306,3 +306,13 @@ test("the folder stays bounded: the longest unused go first, leftovers and delet
   assert.ok(!existsSync(orphan));
   assert.deepEqual(there().slice(2), [false, true, true]);
 });
+
+test("an uploaded page icon is a small picture, in the app and behind a share link", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { PageIcon } = await import("../components/ui");
+  const id = "0b8f4f0e-4f6c-4d2e-9a51-3c1d2e4f5a6b";
+  const src = (name: string, size?: number) => /src="([^"]+)"/.exec(renderToStaticMarkup(createElement(PageIcon, { name, size })))?.[1];
+  assert.equal(src(`/api/files/${id}`), `/api/files/${id}?small=96`);
+  assert.equal(src(`/api/share/abc/files/${id}`, 64), `/api/share/abc/files/${id}?small=480`);
+});
