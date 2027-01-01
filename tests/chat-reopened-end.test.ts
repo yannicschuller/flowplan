@@ -70,10 +70,13 @@ let unread = 0;
 const channel = { get unread() { return unread; }, id: CHANNEL, kind: "channel", general: true, name: "", lastSeq: 200, mentions: 0, notify: "all", encrypted: false, mayPost: false, rules: {} };
 // How long the newer messages are on their way.
 let newerTakes = 30;
+// Answers wait until the test lets them through.
+let held: PromiseWithResolvers<void> | null = null;
 globalThis.fetch = (async (url: string) => {
   const { pathname, searchParams: q } = new URL(url, "https://flowplan.test");
   // On its way: what is there meanwhile is drawn.
   await new Promise((done) => setTimeout(done, q.has("after") ? newerTakes : 30));
+  await held?.promise;
   void document.querySelector(".chat-messages")?.scrollTop;
   if (pathname === "/api/chat/thread") return Response.json({ parent: stored.find((m) => m.id === q.get("message")), replies: [], refs: { users: {}, pages: {} } });
   if (pathname !== "/api/chat/messages") return Response.json({ scheduled: [], channels: [], direct: [] });
@@ -145,11 +148,12 @@ test("the conversation itself, opened from a linked message far back, shows its 
   }
 });
 
-test("back in a conversation one just left: at its end at once, then at the \"Neu\" line, and where one scrolled to meanwhile", async () => {
+test("back in a conversation one just left: at its end at once, then at the \"Neu\" line, and where one scrolled to meanwhile", async (t) => {
   const visit = async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
+    t.after(() => act(async () => root.unmount()));
     await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: null, pane: false, onBack: null })));
     const box = host.querySelector<HTMLElement>(".chat-messages")!;
     const last = () => Number(lines(box).at(-1)?.getAttribute("data-chat-message")?.slice(-12) ?? 0);
@@ -158,6 +162,10 @@ test("back in a conversation one just left: at its end at once, then at the \"Ne
       assert.equal(last(), seq);
     };
     return { box, last, until, leave: () => act(async () => root.unmount()) };
+  };
+  const answer = () => {
+    held?.resolve();
+    held = null;
   };
   const end = (box: HTMLElement) => box.scrollHeight - box.clientHeight;
   const more = (n: number) => {
@@ -171,13 +179,16 @@ test("back in a conversation one just left: at its end at once, then at the \"Ne
   await first.leave();
   // Three came meanwhile.
   more(3);
+  held = Promise.withResolvers();
   const again = await visit();
   assert.deepEqual([again.last(), again.box.scrollTop, again.box.querySelector(".skeleton")], [200, end(again.box), null]);
+  answer();
   await again.until(203);
   const line = again.box.querySelector<HTMLElement>(".chat-new-line")!;
   assert.equal(line.nextElementSibling!.getAttribute("data-chat-message"), uuid(201));
   await again.leave();
   more(20);
+  held = Promise.withResolvers();
   const third = await visit();
   assert.equal(third.last(), 203);
   const place = (seq: number) => Math.round(third.box.querySelector(`[data-chat-message="${uuid(seq)}"]`)!.getBoundingClientRect().top);
@@ -187,6 +198,7 @@ test("back in a conversation one just left: at its end at once, then at the \"Ne
     third.box.dispatchEvent(new Event("scroll", { bubbles: true }));
   });
   const read = place(190);
+  answer();
   await third.until(223);
   assert.equal(place(190), read, "nobody is taken away from what they read");
   await third.leave();
