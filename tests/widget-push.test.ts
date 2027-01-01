@@ -20,7 +20,7 @@ const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { flushPushQueue } = await import("../lib/push");
 const devices = await import("../lib/mobile-devices");
-const { flushWidgetPushes, expandWidgetMarks, widgetPushWaiting, WIDGET_PUSH_DEBOUNCE_MS, WIDGET_PUSH_INTERVAL_MS, WIDGET_PUSH_INTERVAL_ANDROID_MS } = await import("../lib/widget-push");
+const { flushWidgetPushes, expandWidgetMarks, widgetPushWaiting, WIDGET_PUSH_DEBOUNCE_MS, WIDGET_PUSH_INTERVAL_MS, WIDGET_PUSH_INTERVAL_ANDROID_MS, WIDGET_PUSH_RETRY_MAX_MS } = await import("../lib/widget-push");
 const { mySessions } = await import("../lib/my-sessions");
 const route = await import("../app/api/mobile/[action]/handler");
 import type { RelayMessage, RelayResult } from "../lib/push-relay";
@@ -166,6 +166,28 @@ test("changes mark cheaply; one debounced push per device, at most every 5 minut
   assert.equal(await flushWidgetPushes(failing.send, t4), 2);
   assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=?", await deviceOf(anna.user.id)), undefined);
   assert.ok(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=? AND pending_since IS NOT NULL", await deviceOf(ben.user.id)));
+});
+
+test("a relay that refuses this instance is asked less and less often, and a late push still arrives", async () => {
+  await reset();
+  const dora = await account("wp-dora");
+  const token = relayToken();
+  await registerMobileDevice(dora.user, dora.token, { installationId: randomUUID(), platform: "ios", widgetPush: { relayToken: token } });
+  await run("INSERT INTO widget_push_dirty(scope,key,at) VALUES('u',?,?)", dora.user.id, 1000);
+  const failing = recorder(() => ({ status: "error", reason: "keys", httpStatus: 502 }));
+  const start = 1000 + WIDGET_PUSH_DEBOUNCE_MS;
+  const tries: number[] = [];
+  // The worker's rounds of one day, every 30 seconds.
+  let now = start;
+  for (; now < start + 24 * 3_600_000; now += 30_000) if (await flushWidgetPushes(failing.send, now)) tries.push(now);
+  assert.ok(tries.length >= 24 && tries.length <= 30, `${tries.length} tries in a day`);
+  assert.equal(tries[1] - tries[0], WIDGET_PUSH_INTERVAL_MS);
+  assert.ok(tries.slice(1).every((t, i) => t - tries[i] <= WIDGET_PUSH_RETRY_MAX_MS));
+  // The relay answers again: sent within the hour, then the normal budget.
+  const relay = recorder();
+  assert.equal(await flushWidgetPushes(relay.send, now + WIDGET_PUSH_RETRY_MAX_MS), 1);
+  assert.deepEqual(relay.sent.map((m) => m.to), [token]);
+  assert.equal(await flushWidgetPushes(relay.send, now + 3 * WIDGET_PUSH_RETRY_MAX_MS), 0);
 });
 
 test("two instances at once: each mark and each device is claimed once", async () => {
