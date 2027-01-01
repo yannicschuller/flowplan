@@ -14,17 +14,17 @@
 import { z } from "zod";
 import { one } from "./db";
 import { HttpError } from "./auth";
-import { cellText } from "./cell-text";
 import { database } from "./api";
 import { visibleFields } from "./field-access";
 import { captureTarget } from "./mobile-widget-actions";
 import { clip, readablePages, untitled, writerOf } from "./mobile-widgets";
+import { recordTitle } from "./record-title";
 import { requireRow } from "./row-documents";
 import { rowRoleResolver } from "./row-access";
 import { searchWorkspace } from "./search-index";
 import { foldText } from "./search-store";
 import { searchWords } from "./search-words";
-import type { Identity, Page, Row } from "./types";
+import type { Field, Identity, Page, Row } from "./types";
 
 export const CAPTURE_ENTRIES = 20;
 export type CaptureEntry = { pageId: string; rowId: string; name: string; database: string; icon: string; space: string; workspace: string };
@@ -34,11 +34,11 @@ type EntryRow = { id: string; access: string; created_by: string | null; cells: 
 async function titleField(user: Identity, page: Page) {
   const fields = (await database(page.id)).fields;
   const title = fields[0];
-  return title && (await visibleFields(user, page, fields)).some((f) => f.id === title.id) ? title.id : null;
+  return title && (await visibleFields(user, page, fields)).some((f) => f.id === title.id) ? title : null;
 }
-const titleOf = (cells: string, field: string | null) => {
+const titleOf = async (user: Identity, cells: string, field: Field | null) => {
   try {
-    return field ? cellText((JSON.parse(cells || "{}") as Record<string, unknown>)[field]).replace(/\s+/g, " ").trim() : "";
+    return field ? (await recordTitle([field], JSON.parse(cells || "{}"), undefined, { reader: user })).replace(/\s+/g, " ").trim() : "";
   } catch {
     return "";
   }
@@ -59,7 +59,7 @@ export async function captureEntries(user: Identity, raw: unknown): Promise<{ en
   const terms = searchWords(words).terms.map(foldText);
   // Per database: the roles on its records and its title, or null where
   // nothing can be captured.
-  type Checked = { page: Page; field: string; role: Awaited<ReturnType<typeof rowRoleResolver>> } | null;
+  type Checked = { page: Page; field: Field; role: Awaited<ReturnType<typeof rowRoleResolver>> } | null;
   const checked = new Map<string, Checked>();
   const check = async (pageId: string): Promise<Checked> => {
     try {
@@ -84,7 +84,7 @@ export async function captureEntries(user: Identity, raw: unknown): Promise<{ en
       const row = await one<EntryRow>("SELECT id,access,created_by,cells,icon FROM rows WHERE id=? AND page_id=?", hit.rowId, hit.id);
       const role = row && db.role(row);
       if (!row || (role !== "editor" && role !== "owner")) continue;
-      const title = titleOf(row.cells, db.field);
+      const title = await titleOf(user, row.cells, db.field);
       const folded = foldText(title);
       // Also found for its text by the search: here the title counts.
       if (!title || !terms.every((term) => folded.includes(term))) continue;
@@ -109,5 +109,5 @@ export async function captureEntry(user: Identity, pageId: string, rowId: string
   const { page } = await captureTarget(user, pageId);
   if (page.kind !== "database" || page.synced) throw new HttpError(404, "Eintrag nicht gefunden.");
   const { row } = await requireRow(writerOf(user), page.id, rowId, true);
-  return { page, row, title: titleOf(row.cells as unknown as string, await titleField(user, page)) || untitled() };
+  return { page, row, title: (await titleOf(user, row.cells as unknown as string, await titleField(user, page))) || untitled() };
 }

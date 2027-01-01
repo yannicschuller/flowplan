@@ -72,7 +72,8 @@ export async function suggestInboxSort(user: Identity, raw: unknown, signal?: Ab
   if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
   if (!(await aiMayRead(user, inbox.id, row.id))) throw new HttpError(403, ct("Dieser Eintrag ist für die KI gesperrt.", "This record is blocked for AI."));
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", inbox.id))?.fields || "[]") as Field[];
-  const item = await itemOf(inbox, fields, row);
+  // No linked record in the title: it may be blocked for the AI.
+  const item = await itemOf(null, inbox, fields, row);
   // Destinations the person may choose; pages blocked for the AI are left out.
   const open = (await sortDestinations(user, inbox)).filter((d) => !d.disabled);
   const pageIds = open.filter((d) => d.value.startsWith("page:")).map((d) => ({ pageId: d.value.slice(5) }));

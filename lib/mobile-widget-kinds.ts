@@ -31,6 +31,7 @@ import { libraryPages } from "./library-server";
 import { hiddenRowIds, visibleRows } from "./row-access";
 import { toPlain } from "./inline-markdown";
 import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { contentLocale } from "./content-locale";
 import { localizedMessage } from "./i18n-errors";
 import { notificationUrl } from "./page-location";
@@ -358,7 +359,7 @@ export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
       const fields = parse<Field[]>((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", access.page.id))?.fields, []);
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", n.row_id, access.page.id);
       const first = fields[0];
-      const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[first.id])) : "";
+      const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(await recordTitle(fields, parse<Record<string, unknown>>(row.cells, {}), undefined, { reader: user, channel: true })) : "";
       if (record) title = record;
     }
     items.push(title ? { ...base, title, ...(line ? { text: line } : {}) } : { ...base, title: line || ct("Benachrichtigung", "Notification") });

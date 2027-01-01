@@ -192,10 +192,10 @@ export async function remindOfNewTask(user: Identity, added: { pageId: string; r
   if (note) note = note.trim();
   else if (added.target === "database" && added.rowId) {
     // A record: its title.
-    const { cellText } = await import("./cell-text");
+    const { recordTitle } = await import("./record-title");
     const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", added.rowId);
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", added.pageId))?.fields || "[]") as Field[];
-    note = fields[0] && row ? cellText(JSON.parse(row.cells)[fields[0].id]) : "";
+    note = fields[0] && row ? await recordTitle(fields, JSON.parse(row.cells), undefined, { reader: user }) : "";
   } else {
     // The task appended last.
     const task = await one<{ text: string }>("SELECT text FROM doc_tasks WHERE page_id=? AND row_id=? ORDER BY idx DESC LIMIT 1", added.pageId, added.rowId || "");

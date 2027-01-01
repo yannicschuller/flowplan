@@ -8,7 +8,8 @@ import { withDefaults } from "./field-defaults";
 import { databaseGroups, groupCellValue, groupingField, subgroupingField } from "./database-groups";
 import { orderedGroupRows, orderedRowIds } from "./row-order";
 import { orderWorkspaces } from "./workspace-order";
-import type { Bootstrap, Comment, Database, Page, Reaction, Row, View } from "./types";
+import { tr } from "./locale-tag";
+import type { Bootstrap, Comment, Database, Field, Page, Reaction, Row, View } from "./types";
 
 export type Command = Record<string, unknown>;
 // The parts of a page's data the layers change.
@@ -18,6 +19,7 @@ export type PageLike = {
   comments?: Comment[];
   database?: Database;
   related?: Record<string, Row[]>;
+  relatedSchemas?: Record<string, Field[]>;
 };
 export type CommandContext = {
   userId: string;
@@ -225,12 +227,13 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       const rowId = str(b.rowId);
       if (!pageId || !rowId) return null;
       const row = ctx.data?.page.id === pageId ? ctx.data.rows?.find((r) => r.id === rowId) : undefined;
+      const names = { related: ctx.data?.related, schemas: ctx.data?.relatedSchemas, t: tr };
       return {
         boot: (boot) => {
           const list = (boot.favoriteRows || []).filter((f) => f.rowId !== rowId);
           return {
             ...boot,
-            favoriteRows: b.value ? [...list, { pageId, rowId, title: namedTitle(row?.cells ?? {}, ctx.data?.database?.fields, { members: boot.members }), icon: row?.icon || "" }] : list,
+            favoriteRows: b.value ? [...list, { pageId, rowId, title: namedTitle(row?.cells ?? {}, ctx.data?.database?.fields, { ...names, members: boot.members }), icon: row?.icon || "" }] : list,
           };
         },
       };

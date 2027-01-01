@@ -172,6 +172,11 @@ test("the view's recipients: its filter, one per address, no address and duplica
   assert.equal(list.emailField, "mail");
   assert.equal(list.unsubscribeField, null);
   assert.equal(list.max, 200);
+  // A person as the title is no name for the address: the cell holds an ID.
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([fields[3], ...fields.filter((f) => f.id !== "owner")]), pid);
+  const unnamed = (await call("POST", ana, { action: "list", ...pick })).body!;
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
+  assert.deepEqual(unnamed.recipients.map((r: { title: string; address: string }) => [r.title, r.address]), [["", "lena@example.org"], ["", "max@example.org"]]);
   // Relations are not read by placeholders; people come with their names.
   assert.deepEqual(list.fields.map((f: { id: string }) => f.id), ["title", "first", "mail", "owner", "kind"]);
   assert.equal(list.people[ana.id], "Ana");

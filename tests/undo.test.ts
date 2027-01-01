@@ -74,6 +74,22 @@ test("deleted records come back from the record trash", () => {
   assert.equal(undoFor({ action: "rows.bulk", pageId: "db", operation: "duplicate", rows: [{ id: "r1" }] }, state()), null);
 });
 
+test("a record titled by a person or a linked record is named in the message (#2081)", () => {
+  const named = (type: "person" | "relation", cells: Record<string, unknown>, more: Partial<UndoState["data"]> = {}): UndoState => {
+    const s = state([row("r1", { due: "2026-11-01", ...cells })]);
+    return {
+      boot: { ...s.boot, members: [{ id: "u1", name: "Anna" }] } as unknown as Bootstrap,
+      data: { ...s.data!, database: { ...s.data!.database!, fields: [{ id: "who", name: "Wer", type, relationPage: "team" }, fields[1]] as Database["fields"] }, ...more },
+    };
+  };
+  const gone = (s: UndoState) => undoFor({ action: "row.delete", pageId: "db", rowId: "r1" }, s)!.message;
+  assert.equal(gone(named("person", { who: "u1" })), "„Anna“ in den Papierkorb gelegt");
+  // Somebody who left the workspace, as no title.
+  assert.equal(gone(named("person", { who: "u2" })), "Eintrag in den Papierkorb gelegt");
+  const team = { related: { team: [row("t1", { name: "Umbau" })] }, relatedSchemas: { team: [{ id: "name", name: "Name", type: "text" }] as Database["fields"] } };
+  assert.equal(gone(named("relation", { who: ["t1"] }, team)), "„Umbau“ in den Papierkorb gelegt");
+});
+
 test("a bulk edit and a cleared date are put back on the current version", () => {
   const bulk = undoFor(
     { action: "rows.bulk", pageId: "db", operation: "update", rows: [{ id: "r1" }, { id: "r2" }, { id: "r3" }], cells: { status: "Erledigt" } },

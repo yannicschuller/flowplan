@@ -220,6 +220,22 @@ test("a private record shows only its ticket number", async () => {
   assert.ok(body.includes("[WEB-2 Logout]"));
 });
 
+test("a record titled by a person or a linked record shows only its ticket number (#2081)", async () => {
+  const ana = await user("Ana Example");
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", wid, ana.id);
+  for (const [type, value, prefix, number] of [["person", ana.id, "PER", 11], ["relation", [logout], "REL", 12]] as const) {
+    const db = await ticketDatabase(`By ${type}`, prefix);
+    const { fields, version, views } = await database(db.pageId);
+    await act({ action: "database.update", pageId: db.pageId, version, fields: [{ id: "by", name: "By", type, ...(type === "relation" ? { relationPage: pageId } : {}) }, ...fields.slice(1)], views });
+    const row = (await act({ action: "row.create", pageId: db.pageId, cells: { by: value } })).id as string;
+    await act({ action: "git.token", pageId: db.pageId, provider: "github", baseUrl: "", token: TOKENS[0] });
+    await send("github", githubPr(number, `${prefix}-1 follow-up`), db);
+    await gitBackLinksSettled();
+    const comment = [...stub.comments.values()].find((c) => c.path.endsWith(`/${number}/comments`))!;
+    assert.equal(comment.body, renderComment([`[${prefix}-1](https://flowplan.example/#page=${db.pageId}&row=${row})`]));
+  }
+});
+
 test("a comment deleted on the provider is written again", async () => {
   stub.reset();
   stub.comments.clear();

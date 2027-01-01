@@ -8,6 +8,7 @@
 // contact with one click. Runs in the browser like the rest of the mail
 // client: only the record's cells reach the server, never the mail. Pure,
 // for tests/mail-invite-contacts.test.ts.
+import { nameField } from "./compose";
 import type { Invite } from "./invite";
 
 type ContactField = { id: string; name: string; type: string; relationPage?: string; parent?: boolean };
@@ -58,7 +59,7 @@ export function addressFields<F extends ContactField>(fields: F[]): F[] {
 
 // Each person with the first record carrying their address, or null.
 export function matchPeople(fields: ContactField[], rows: ContactRow[], people: Person[]): AttendeeMatch[] {
-  const title = fields[0];
+  const title = nameField(fields);
   const byAddress = new Map<string, { id: string; title: string }>();
   for (const row of rows) {
     for (const field of addressFields(fields)) {
