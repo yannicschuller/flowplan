@@ -1,7 +1,7 @@
 "use client";
 import { chartTextWidth } from "@/lib/chart-text";
 import { personIds } from "@/lib/person-values";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
 import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
@@ -13,6 +13,7 @@ import { useChanged } from "./use-changed";
 import { cellText } from "@/lib/cell-text";
 import { doneRule, isDone, type Sprint } from "@/lib/database-settings-schema";
 import { ticketId } from "@/lib/ticket-ids";
+import { focusSoon } from "./focus-after";
 import { usePointerDrag, type DragPoint } from "./pointer-drag";
 import { keyboardStep } from "@/lib/pointer-drag";
 import { fieldWritable, recordWritable } from "@/lib/record-rights";
@@ -73,6 +74,7 @@ export function DatabaseSprints({
   const [status, setStatus] = useState("");
   const startDrag = usePointerDrag();
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const run = async (b: Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -85,7 +87,7 @@ export function DatabaseSprints({
     return (
       <div className="sprint-setup">
         <Flag size={28} aria-hidden />
-        <h3>{t("Sprints für diese Datenbank", "Sprints for this database")}</h3>
+        <h2>{t("Sprints für diese Datenbank", "Sprints for this database")}</h2>
         <p className="muted">
           {t(
             "Plane Arbeit in Zeitabschnitten: Einträge aus dem Backlog in einen Sprint ziehen, den Sprint starten und am Ende abschließen – Offenes wandert in den nächsten. Burndown und Velocity zeigen den Verlauf.",
@@ -118,12 +120,19 @@ export function DatabaseSprints({
     if (await confirmDanger(question, t("Löschen", "Delete"))) await run({ action: "sprint.delete", sprintId: s.id });
   };
   const open = sprints.filter((s) => s.state !== "closed");
+  const running = open.find((s) => s.state === "active");
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
   const backlog = rows.filter((r) => !sprintOf(r) || (closedIds.has(sprintOf(r)) && !isDone(rule, r.cells)));
   const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
   const move = async (row: Row, target: string) => {
     if (target === sprintOf(row)) return;
+    // The record goes to another section's list, and what moved it with it:
+    // the focus follows to the same control there.
+    const from = document.activeElement;
+    const place = (control: string) => `[data-sprint-row="${CSS.escape(row.id)}"] ${control}`;
+    const control = [".sprint-row-handle", ".sprint-row-move select"].find((c) => from?.matches(place(c)));
     await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
+    if (control) focusSoon(() => root.current?.querySelector(place(control)), from);
   };
   // The sections in order: the open sprints, then the backlog.
   const zones = [...open.map((s) => ({ key: s.id, name: s.name })), { key: "backlog", name: t("Backlog", "Backlog") }];
@@ -185,6 +194,7 @@ export function DatabaseSprints({
         {items.map((r) => (
           <li
             key={r.id}
+            data-sprint-row={r.id}
             data-done={isDone(rule, r.cells)}
             data-lifted={lifted?.id === r.id ? "" : undefined}
             onPointerDown={(e) => {
@@ -245,7 +255,7 @@ export function DatabaseSprints({
   const sum = (items: Row[]) => items.reduce((s, r) => s + pts(r), 0);
   const unit = pointsField ? pointsField.name : t("Einträge", "records");
   return (
-    <div className="sprints">
+    <div className="sprints" ref={root}>
       <div className="sprints-bar">
         {editable && (
           <label>
@@ -275,19 +285,24 @@ export function DatabaseSprints({
           <section key={s.id} className={`sprint-section sprint-${s.state}${over === s.id ? " drop" : ""}`} aria-label={s.name} {...dropZone(s.id)}>
             <header>
               <div>
-                <h3>
+                <h2>
                   {s.name}
                   {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active||sprint")}</span>}
-                </h3>
+                </h2>
                 <p className="muted">
                   {date(s.start)} – {date(s.end)} · {sum(finished)}/{sum(items)} {unit} {t("erledigt", "done")}
                 </p>
                 {s.goal && <p className="sprint-goal">{s.goal}</p>}
+                {editable && s.state === "planned" && running && (
+                  <p className="muted" id={`sprint-waits-${s.id}`}>
+                    {t(`Lässt sich starten, sobald „${running.name}“ abgeschlossen ist.`, `Can be started once “${running.name}” is completed.`)}
+                  </p>
+                )}
               </div>
               {editable && (
                 <div className="sprint-actions">
                   {s.state === "planned" && (
-                    <button className="button compact" disabled={busy || sprints.some((x) => x.state === "active")} onClick={() => void run({ action: "sprint.start", sprintId: s.id })}>
+                    <button className="button compact" disabled={busy || !!running} aria-describedby={running ? `sprint-waits-${s.id}` : undefined} onClick={() => void run({ action: "sprint.start", sprintId: s.id })}>
                       <Play /> {t("Starten", "Start||action")}
                     </button>
                   )}
@@ -315,7 +330,7 @@ export function DatabaseSprints({
       <section className={`sprint-section sprint-backlog${over === "backlog" ? " drop" : ""}`} aria-label={t("Backlog", "Backlog")} {...dropZone("backlog")}>
         <header>
           <div>
-            <h3>{t("Backlog", "Backlog")}</h3>
+            <h2>{t("Backlog", "Backlog")}</h2>
             <p className="muted">
               {backlog.length === 1 ? t("1 Eintrag", "1 record") : `${backlog.length} ${t("Einträge", "records")}`}
               {pointsField ? ` · ${sum(backlog)} ${pointsField.name}` : ""}
@@ -480,7 +495,7 @@ function Velocity({ sprints, unit }: { sprints: Sprint[]; unit: string }) {
     <section className="sprint-section sprint-velocity" aria-label={t("Velocity", "Velocity")}>
       <header>
         <div>
-          <h3>{t("Velocity", "Velocity")}</h3>
+          <h2>{t("Velocity", "Velocity")}</h2>
           <p className="muted">
             {t("Durchschnitt", "Average")} {Math.round(average * 10) / 10} {unit} {t("pro Sprint", "per sprint")}
           </p>
@@ -488,10 +503,14 @@ function Velocity({ sprints, unit }: { sprints: Sprint[]; unit: string }) {
       </header>
       <div className="velocity-bars">
         {closed.map((s) => (
-          <div key={s.id} className="velocity-bar" title={`${s.name}: ${s.completed ?? 0}/${s.committed ?? 0}`}>
+          <div key={s.id} className="velocity-bar" role="img" aria-label={t(`${s.name}: ${s.completed ?? 0} von ${s.committed ?? 0} erledigt`, `${s.name}: ${s.completed ?? 0} of ${s.committed ?? 0} completed`)} title={`${s.name}: ${s.completed ?? 0}/${s.committed ?? 0}`}>
             <span className="velocity-committed" style={{ height: `${((s.committed ?? 0) / max) * 100}%` }} />
             <span className="velocity-completed" style={{ height: `${((s.completed ?? 0) / max) * 100}%` }} />
-            <small>{s.name}</small>
+            <small>
+              {s.name}
+              <br />
+              {s.completed ?? 0}/{s.committed ?? 0}
+            </small>
           </div>
         ))}
       </div>

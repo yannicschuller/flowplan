@@ -107,10 +107,10 @@ Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem M
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); bei ausgewählter Tabellenzeile: Zeile nach oben / unten |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Bei ausgewählter Tabellenspalte: Spalte nach links / rechts |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte |
-| <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6} |
+| <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt <kbd>Tab</kbd> den Text {since=0.18.0} |
 | ++⌥ F10++ | Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden – <kbd>⌘</kbd> <kbd>V</kbd> fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Ausgewählte Blöcke kopieren / ausschneiden – <kbd>⌘</kbd> <kbd>V</kbd> fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In einer Überschrift: ihren [Abschnitt ein- oder ausklappen](/reading-and-presenting#abschnitte-einklappen); in einem [aufklappbaren Block](/documents#aufklappbare-bloecke): ihn ein- oder ausklappen |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Zeilenumbruch im selben Block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Rückgängig / Wiederholen |

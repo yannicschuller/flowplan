@@ -30,6 +30,7 @@ import { HOME_WIDGET_MODULE, moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/fe
 import { HOME_WIDGET_PLACE, placeShownIn, type WorkspaceNavigation } from "@/lib/workspace-navigation";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { api, Modal } from "../ui";
+import { LoadFailed } from "../load-state";
 import { Select } from "../select";
 import { useCaptureTargets } from "../capture-target";
 import { imageFileId } from "@/lib/page-appearance";
@@ -62,6 +63,7 @@ import { dropCommitted, dropTicker } from "@/lib/drag-feedback";
 import { useMasonry } from "../use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
 import type { PluginInfo } from "../plugin-block";
+import { focusAdded } from "../focus-after";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), { ssr: false });
 
@@ -642,20 +644,22 @@ function Gallery({ widgets, workspaceId, isAdmin, navigation, onAdd, onClose }: 
 
 function useOptions<T>(workspaceId: string, kind: "calendar" | "habits" | "database" | "study", pageId?: string) {
   const [value, setValue] = useState<T | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [round, setRound] = useState(0);
+  const retry = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {
     if (kind === "database" && !pageId) return;
     let current = true;
     setValue(null);
-    setFailed(false);
+    setError(null);
     api<T>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind, ...(pageId ? { page: pageId } : {}) })}`)
       .then((v) => current && setValue(v))
-      .catch(() => current && setFailed(true));
+      .catch((e) => current && setError(e));
     return () => {
       current = false;
     };
-  }, [workspaceId, kind, pageId]);
-  return { value, failed };
+  }, [workspaceId, kind, pageId, round]);
+  return { value, error, retry };
 }
 type DatabaseDetail = { database: { id: string; views?: { id: string; name: string; type: string }[]; properties?: { id: string; name: string; type: string }[]; locked?: true; encrypted?: true } | null };
 
@@ -674,10 +678,10 @@ function Choice<V extends string>({ legend, value, options, onChange }: { legend
     </fieldset>
   );
 }
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+function Toggle({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="checkbox-label">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
@@ -700,9 +704,9 @@ function PagePicker({ label, value, pages, onChange, empty }: { label: string; v
 }
 function ViewPicker({ workspaceId, pageId, viewId, onChange, children }: { workspaceId: string; pageId?: string; viewId?: string; onChange: (id: string | undefined) => void; children?: (detail: DatabaseDetail["database"]) => ReactNode }) {
   const t = useT();
-  const { value, failed } = useOptions<DatabaseDetail>(workspaceId, "database", pageId);
+  const { value, error, retry } = useOptions<DatabaseDetail>(workspaceId, "database", pageId);
   if (!pageId) return null;
-  if (failed) return <p className="muted">{t("Die Datenbank lässt sich nicht laden.", "The database cannot be loaded.")}</p>;
+  if (error) return <LoadFailed error={error} onRetry={retry} size="sm" />;
   if (!value) return <p className="muted">{t("Wird geladen …", "Loading …")}</p>;
   const detail = value.database;
   if (detail?.locked || detail?.encrypted) return <p className="muted">{t("Diese Datenbank ist geschützt.", "This database is protected.")}</p>;
@@ -872,21 +876,26 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
         <>
           <PagePicker label={t("Datenbank", "Database")} value={c.pageId} pages={databases} onChange={(id) => set({ pageId: id, viewId: undefined, properties: [] })} />
           <ViewPicker workspaceId={workspaceId} pageId={c.pageId} viewId={c.viewId} onChange={(id) => set({ viewId: id })}>
-            {(detail) =>
-              detail?.properties && (
+            {(detail) => {
+              if (!detail?.properties) return null;
+              const offered = detail.properties.slice(1);
+              // One that was deleted since takes no place.
+              const chosen = (c.properties as string[]).filter((id) => offered.some((p) => p.id === id));
+              return (
                 <fieldset className="home-choice">
                   <legend>{t("Eigenschaften (höchstens 3)", "Properties (at most 3)")}</legend>
-                  {detail.properties.slice(1).map((p) => (
+                  {offered.map((p) => (
                     <Toggle
                       key={p.id}
                       label={p.name}
-                      checked={(c.properties as string[]).includes(p.id)}
-                      onChange={(on) => set({ properties: on ? [...(c.properties as string[]), p.id].slice(-3) : (c.properties as string[]).filter((id) => id !== p.id) })}
+                      checked={chosen.includes(p.id)}
+                      disabled={!chosen.includes(p.id) && chosen.length >= 3}
+                      onChange={(on) => set({ properties: on ? [...chosen, p.id] : chosen.filter((id) => id !== p.id) })}
                     />
                   ))}
                 </fieldset>
-              )
-            }
+              );
+            }}
           </ViewPicker>
           <Choice legend={t("Darstellung", "Display")} value={c.style} options={[["list", t("Liste", "List")], ["table", t("Tabelle", "Table")], ["board", t("Board (nach der ersten Eigenschaft)", "Board (by the first property)")]]} onChange={(v) => set({ style: v })} />
           <Count label={t("Einträge", "Records")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
@@ -1066,14 +1075,19 @@ function Count({ label, value, min, max, onChange }: { label: string; value: num
   );
 }
 
+// As the server takes them (lib/home-layout-schema.ts, lib/home-widgets.ts).
+const CALENDAR_VIEWS_MAX = 10,
+  CALENDARS_MAX = 30,
+  DECKS_MAX = 20;
 function CalendarFields({ workspaceId, config, set }: { workspaceId: string; config: Record<string, any>; set: (patch: Record<string, unknown>) => void }) {
   const t = useT();
-  const { value } = useOptions<{ calendars: { pageId: string; viewId?: string; name: string; database: string; synced: string | null; kind?: "ical" }[] }>(workspaceId, "calendar");
+  const { value, error, retry } = useOptions<{ calendars: { pageId: string; viewId?: string; name: string; database: string; synced: string | null; kind?: "ical" }[] }>(workspaceId, "calendar");
   const chosen = (config.sources || []) as { pageId: string; viewId?: string }[];
   const same = (s: { pageId: string; viewId?: string }, c: { pageId: string; viewId?: string }) => s.pageId === c.pageId && (s.viewId || "") === (c.viewId || "");
   const has = (c: { pageId: string; viewId?: string }) => chosen.some((s) => same(s, c));
   // At most ten views of databases; iCal calendars (#1924) beside them.
   const views = chosen.filter((s) => !value?.calendars.some((c) => c.kind === "ical" && same(s, c))).length;
+  const limited = !!value && (value.calendars.length > CALENDARS_MAX || value.calendars.filter((c) => c.kind !== "ical").length > CALENDAR_VIEWS_MAX);
   return (
     <>
       <Choice legend={t("Darstellung", "Display")} value={config.display} options={[["list", t("Liste", "List")], ["month", t("Monat", "Month")]]} onChange={(v) => set({ display: v })} />
@@ -1082,23 +1096,22 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
       )}
       <fieldset className="home-choice">
         <legend>{t("Kalender", "Calendars")}</legend>
-        {!value && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
+        {!value && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
+        {!value && !!error && <LoadFailed error={error} onRetry={retry} size="sm" />}
         {value && !value.calendars.length && <p className="muted">{t("Noch keine Datenbank mit Kalender- oder Zeitleistenansicht.", "No database with a calendar or timeline view yet.")}</p>}
         {value && value.calendars.length > 0 && <p className="muted">{t("Keine Auswahl: alle Kalender dieses Arbeitsbereichs.", "Nothing chosen: all calendars of this workspace.")}</p>}
+        {limited && (
+          <p className="muted">
+            {t(`Höchstens ${CALENDAR_VIEWS_MAX} Ansichten von Datenbanken, insgesamt ${CALENDARS_MAX} Kalender.`, `At most ${CALENDAR_VIEWS_MAX} database views, ${CALENDARS_MAX} calendars in all.`)}
+          </p>
+        )}
         {value?.calendars.map((cal) => (
           <Toggle
             key={`${cal.pageId}:${cal.viewId || ""}`}
             label={cal.kind === "ical" ? cal.database : `${cal.synced || cal.database} · ${cal.name}`}
             checked={has(cal)}
-            onChange={(on) =>
-              set({
-                sources: !on
-                  ? chosen.filter((s) => !same(s, cal))
-                  : cal.kind !== "ical" && views >= 10
-                    ? chosen
-                    : [...chosen, { pageId: cal.pageId, ...(cal.viewId ? { viewId: cal.viewId } : {}) }].slice(0, 30),
-              })
-            }
+            disabled={!has(cal) && (chosen.length >= CALENDARS_MAX || (cal.kind !== "ical" && views >= CALENDAR_VIEWS_MAX))}
+            onChange={(on) => set({ sources: on ? [...chosen, { pageId: cal.pageId, ...(cal.viewId ? { viewId: cal.viewId } : {}) }] : chosen.filter((s) => !same(s, cal)) })}
           />
         ))}
       </fieldset>
@@ -1128,7 +1141,7 @@ function CaptureFields({ workspaceId, value, onChange }: { workspaceId: string; 
 
 function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; value?: string; onChange: (id: string | undefined) => void }) {
   const t = useT();
-  const { value: options } = useOptions<{ habits: { id: string; name: string; habits: { id: string; name: string }[] }[] }>(workspaceId, "habits");
+  const { value: options, error, retry } = useOptions<{ habits: { id: string; name: string; habits: { id: string; name: string }[] }[] }>(workspaceId, "habits");
   return (
     <>
       <label>
@@ -1142,6 +1155,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
           ))}
         </Select>
       </label>
+      {!!error && <LoadFailed error={error} onRetry={retry} size="sm" />}
       <p className="muted">{t("Eine Datenbank mit einem Datum und Checkboxen: jeder Tag ein Eintrag, jedes Kästchen eine Gewohnheit.", "A database with a date and checkboxes: one record per day, one checkbox per habit.")}</p>
     </>
   );
@@ -1150,7 +1164,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
 // "Fällige Karten": all decks, or the ones ticked.
 function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; value: string[]; onChange: (ids: string[]) => void }) {
   const t = useT();
-  const { value: options } = useOptions<{ decks: { id: string; name: string }[] }>(workspaceId, "study");
+  const { value: options, error, retry } = useOptions<{ decks: { id: string; name: string }[] }>(workspaceId, "study");
   const decks = options?.decks || [];
   return (
     <fieldset className="home-choice">
@@ -1164,11 +1178,14 @@ function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; va
           <input
             type="checkbox"
             checked={value.includes(d.id)}
-            onChange={(e) => onChange(e.target.checked ? [...value, d.id].slice(0, 20) : value.filter((id) => id !== d.id))}
+            disabled={!value.includes(d.id) && value.length >= DECKS_MAX}
+            onChange={(e) => onChange(e.target.checked ? [...value, d.id] : value.filter((id) => id !== d.id))}
           />
           {d.name || t("Ohne Titel", "Untitled")}
         </label>
       ))}
+      {!!error && <LoadFailed error={error} onRetry={retry} size="sm" />}
+      {decks.length > DECKS_MAX && <p className="muted">{t(`Höchstens ${DECKS_MAX} Stapel.`, `At most ${DECKS_MAX} decks.`)}</p>}
       {options && !decks.length && <p className="muted">{t("Noch keine Lernkarten-Stapel in diesem Arbeitsbereich.", "No flashcard decks in this workspace yet.")}</p>}
     </fieldset>
   );
@@ -1205,7 +1222,11 @@ function LinkFields({ links, onChange }: { links: { title: string; url: string }
           </button>
         </div>
       ))}
-      <button type="button" className="button compact" disabled={links.length >= MAX_LINKS} onClick={() => onChange([...links, { title: "", url: "https://" }])}>
+      <button type="button" className="button compact" disabled={links.length >= MAX_LINKS} onClick={(e) => {
+        const box = e.currentTarget.parentElement;
+        focusAdded(() => box?.querySelectorAll(".home-link-row"));
+        onChange([...links, { title: "", url: "https://" }]);
+      }}>
         <Plus size={14} aria-hidden />
         {t("Link hinzufügen", "Add link")}
       </button>

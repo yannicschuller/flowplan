@@ -86,6 +86,7 @@ Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der n
 - **Zeiger:** Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.
 - **Vergrößern** zoomt an die Stelle, auf die du zeigst.
 - **Mit dem Handy steuern** zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.
+- {since=0.18.0} **Zurück zu Flowplan** verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann **Du präsentierst gerade.**; **Weiter steuern** öffnet die Fernbedienung wieder.
 
 Der Bildschirm zeigt die Seite mit deinen Leserechten, **Sprechernotizen nie**. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.
 

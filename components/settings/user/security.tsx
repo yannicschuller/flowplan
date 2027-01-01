@@ -6,14 +6,16 @@
 // latest sign-ins and changes; tips that fit this account; the HTML files whose scripts always run for this person
 // (#425, lib/html-scripts-trust.ts), to forget one or all.
 // Anchors: #settings/security/<checks|shared|html-scripts|activity|tips>.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CheckCircle, Circle, Info, ShieldCheck, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
 import type { MySecurity, SecurityCheck } from "@/lib/my-security";
 import { securityKinds, type SecurityKind } from "@/lib/security-kinds";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
 import { confirmAsk } from "../../confirm-dialog";
+import { LoadState } from "../../load-state";
 import { api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { AdminLoading } from "../shell";
@@ -25,18 +27,8 @@ const sharing = settingsHash({ area: "settings", section: "sharing" });
 
 export default function SecuritySection() {
   const { mutate, onError } = useUserSettings();
-  const [data, setData] = useState<MySecurity | null>(null);
+  const { data, error, reload: load } = useLoad(() => api<MySecurity>("/api/security"), { onError });
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<MySecurity>("/api/security"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   // Closing a link or an access: the existing commands, then a fresh check.
   // Without a question: nothing to confirm (forgetting is undone by allowing
   // again).
@@ -52,7 +44,12 @@ export default function SecuritySection() {
       setBusy(false);
     }
   };
-  if (!data) return <AdminLoading />;
+  if (!data)
+    return (
+      <LoadState error={error} onRetry={load}>
+        <AdminLoading />
+      </LoadState>
+    );
   return (
     <div className="my-security" aria-busy={busy}>
       <Checks data={data} />

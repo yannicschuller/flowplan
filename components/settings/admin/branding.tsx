@@ -10,14 +10,15 @@
 // Branding never changes permissions or sign-in; "Mit Flowplan" stays on
 // shared pages. Every change is in the audit log.
 import { useOnce } from "@/components/use-once";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Globe, Plus, Trash } from "@phosphor-icons/react";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
-import { EmptyState, SettingGroup, SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
+import { EmptyState, GroupLoading, SettingGroup, SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
 import { api } from "../../ui";
-import { useAdmin } from "../admin-context";
+import { useAdmin, useAdminData } from "../admin-context";
 import { BrandAssetRow, uploadBrandFile, type BrandSlot } from "../brand-assets";
 
 type Settings = { name?: string; appName?: string; shortName?: string; accent?: string | null; workspaceId?: string | null };
@@ -26,10 +27,8 @@ type AdminBranding = { instance: View; profiles: View[]; hosts: { host: string; 
 
 export default function BrandingSettings() {
   const t = useT();
-  const { onError, data } = useAdmin();
-  const [view, setView] = useState<AdminBranding | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
+  const { onError, data } = useAdminData();
+  const { data: view, error, reload, set: setView } = useLoad(() => api<AdminBranding>("/api/command", { action: "admin.branding" }), { onError });
   const call = async (body: Record<string, unknown>) => {
     try {
       setView(await api<AdminBranding>("/api/command", body));
@@ -39,12 +38,12 @@ export default function BrandingSettings() {
       return false;
     }
   };
-  useEffect(() => {
-    api<AdminBranding>("/api/command", { action: "admin.branding" })
-      .then(setView)
-      .catch((e) => errorRef.current((e as Error).message));
-  }, []);
-  if (!view) return null;
+  if (!view)
+    return (
+      <SettingGroup id="branding" title={t("Branding der Instanz", "Instance branding")}>
+        <GroupLoading error={error} onRetry={reload} />
+      </SettingGroup>
+    );
   const workspaces = (data?.workspaces ?? []).map((w) => ({ id: w.id, name: w.name }));
   return (
     <>

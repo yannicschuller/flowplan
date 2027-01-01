@@ -5,14 +5,14 @@
 import { useT } from "../../i18n";
 import { MarkdownExportSettings } from "../../markdown-export-settings";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, type StatusItem } from "./parts";
 import { ago } from "./format";
 
 export default function ExportSection() {
   const t = useT();
   const { data, load, onError } = useAdminData();
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const m = data.markdownExport;
   const last = m.runs.reduce<(typeof m.runs)[number] | null>((a, r) => (!a || r.at > a.at ? r : a), null);
   const items: StatusItem[] = [

@@ -1558,7 +1558,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return NextResponse.json(
         await mediaLibrary(user, wid, {
           kind: z
-            .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
+            .enum(["all", "image", "video", "audio", "pdf", "model", "document", "other"])
             .catch("all")
             .parse(url.searchParams.get("kind") || "all"),
           query: url.searchParams.get("q") || "",

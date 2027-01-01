@@ -18,6 +18,7 @@ import { BarChart, ChartTable, Legend } from "../../charts";
 import { DangerZone, ResponsiveTable, SaveState, SettingGroup, SettingRow, StatusBadge, Switch, useSaveState, type Tone } from "../../settings-ui";
 import { AlertsForm } from "../../admin-operations";
 import { useAdmin, useAdminData } from "../admin-context";
+import { LoadState } from "../../load-state";
 import { AdminLoading } from "../shell";
 import { useLive } from "./use-live";
 import { ago, compact, dateTime, dayAt, longDay, ms, num, uptime, weekday } from "./monitoring-format";
@@ -39,7 +40,7 @@ export default function OperationsTab({ range, onRange }: { range: Range; onRang
             <System s={d.system} />
             <Queues d={d} />
             {d.system.litestream?.active && <LitestreamCard s={d.system} reload={reload} />}
-            <Workers ops={ops.data} />
+            <Workers ops={ops.data} error={ops.error} onRetry={ops.reload} />
             <Deliveries d={d} />
             <InstanceNumbers />
             <WarningsCard data={d.warnings} onChange={reload} />
@@ -120,13 +121,15 @@ function Deliveries({ d }: { d: MonitoringOperationsTab }) {
   );
 }
 
-function Workers({ ops }: { ops: OpsOverview | null }) {
+function Workers({ ops, error, onRetry }: { ops: OpsOverview | null; error: unknown; onRetry: () => void }) {
   const t = useT();
   const when = (at: number | null) => (at ? dateTime(at) : "–");
   return (
     <SettingGroup id="workers" title={t("Hintergrunddienste", "Background workers")} description={t("Letzter Lauf und letzter Fehler je Dienst.", "Last run and last error per worker.")}>
       {!ops ? (
-        <AdminLoading />
+        <LoadState size="sm" error={error} onRetry={onRetry}>
+          <AdminLoading />
+        </LoadState>
       ) : (
         <div className="mon-table">
           <ResponsiveTable<WorkerStatus>

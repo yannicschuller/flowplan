@@ -9,7 +9,7 @@ import { useT } from "../../i18n";
 import { showUndo } from "../../toast";
 import { ResponsiveTable, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, InstanceNumber, InstanceText, NumberInput } from "./parts";
 import { WorkflowLimits } from "./workflow-limits";
 import { GroupPicker, groupLabel } from "./group-picker";
@@ -25,7 +25,7 @@ import { counted } from "@/lib/counted";
 export default function LimitsSection() {
   const t = useT();
   const { data } = useAdminData();
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const s = data.settings;
   const unlimited = t("unbegrenzt", "unlimited");
   const quota = s.defaultQuotaMb ?? data.metrics.defaultQuotaMb;

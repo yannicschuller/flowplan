@@ -18,7 +18,7 @@ import { api } from "../../ui";
 import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
 import { StorageCounts, StorageUsage, bytes, useStorageOverview } from "../../admin-storage";
 import { useAdminData, type AdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
@@ -34,7 +34,7 @@ export default function StorageSection() {
   const docs = useDocs();
   const { data, load, onError } = useAdminData("base", "people");
   const storage = useStorageOverview(onError);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const s3 = storage.data?.objectStorage;
   const backup = data.backup;
   const items: StatusItem[] = [];

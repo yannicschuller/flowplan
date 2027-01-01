@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CalendarBlank, Plus } from "@phosphor-icons/react";
 import { DatePickerPanel } from "./date-picker";
 import { serverMessage } from "@/lib/server-message";
@@ -56,6 +56,7 @@ export default function DateInput({
     [choice, setChoice] = useState<TimeChoice>("reject"),
     [error, setError] = useState(""),
     [showCalendar, setShowCalendar] = useState(calendar === "open");
+  const errorId = useId();
   const calendarButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null),
     timeInput = useRef<HTMLInputElement>(null),
@@ -218,6 +219,7 @@ export default function DateInput({
         disabled={disabled}
         value={day}
         aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
         // Emptied by hand, the field is all-day again (like "Datum entfernen").
         onChange={(e) => {
           const next = e.target.value;
@@ -238,6 +240,7 @@ export default function DateInput({
           disabled={disabled}
           value={time}
           aria-invalid={!!error}
+          aria-describedby={error ? errorId : undefined}
           onChange={(e) => update(`${day || dateInZone(zone)}T${e.target.value}`)}
         />
       )}
@@ -359,7 +362,7 @@ export default function DateInput({
         </Select>
       )}
       {error && (
-        <span className="error" role="alert">
+        <span className="error" role="alert" id={errorId}>
           {error}
         </span>
       )}

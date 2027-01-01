@@ -44,8 +44,12 @@ test("sprint planning from the backlog to completion", async ({ page }, info) =>
   const backlog = page.getByRole("region", { name: "Backlog" });
   for (const name of ["Login bauen", "Doku"]) {
     const item = backlog.locator("li", { hasText: name });
+    // selectOption() alone does not focus the field.
+    await item.getByLabel("Verschieben nach").focus();
     await item.getByLabel("Verschieben nach").selectOption({ label: "Sprint 1" });
     await expect(sprint.locator("li", { hasText: name })).toBeVisible();
+    // The focus goes with the record, to the same field in the sprint.
+    if (info.project.name === "desktop") await expect(sprint.locator("li", { hasText: name }).getByLabel("Verschieben nach")).toBeFocused();
   }
   await expect(sprint.getByText("1/2 Einträge erledigt")).toBeVisible();
   // Deleting it would send both back: asked with their number.
@@ -61,6 +65,8 @@ test("sprint planning from the backlog to completion", async ({ page }, info) =>
   await expect(dialog.getByText(/1 Eintrag in „Sprint 1“ ist noch nicht erledigt/)).toBeVisible();
   await dialog.getByRole("button", { name: "Sprint abschließen" }).click();
   await expect(backlog.locator("li", { hasText: "Login bauen" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Velocity" })).toBeVisible();
+  const velocity = page.getByRole("region", { name: "Velocity" });
+  await expect(velocity.getByRole("img", { name: "Sprint 1: 1 von 2 erledigt" })).toBeVisible();
+  await expect(velocity.getByText("1/2")).toBeVisible();
   expect(errors).toEqual([]);
 });

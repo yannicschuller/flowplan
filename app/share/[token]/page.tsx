@@ -3,8 +3,8 @@ import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { ExternalLinkGuard } from "@/components/external-link-guard";
 import { publicationMetadata, requestCustomHost } from "@/lib/publication-meta";
 export const dynamic = "force-dynamic";
-export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
-  return publicationMetadata((await params).token);
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ row?: string | string[] }> }) {
+  return publicationMetadata((await params).token, undefined, (await searchParams).row);
 }
 export default async function Page({
   params,

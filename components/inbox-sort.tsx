@@ -42,6 +42,7 @@ import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier 
 import type { UndoState } from "@/lib/undo";
 import { moduleShown } from "@/lib/feature-modules-client";
 import type { Command } from "@/lib/optimistic-commands";
+import { focusAdded } from "./focus-after";
 
 type SortFile = { id: string; name: string; kind: "audio" | "image" | "file" };
 type SortItem = {
@@ -642,7 +643,11 @@ function SortRules({
           type="button"
           className="button"
           disabled={rules.length >= RULES_MAX || !firstTarget}
-          onClick={() => setRules((list) => [...list, { id: newRuleId(), field: "any", contains: "", target: firstTarget }])}
+          onClick={(e) => {
+            const list = e.currentTarget.closest(".inbox-sort-rules")?.querySelector("ol");
+            focusAdded(() => list?.children);
+            setRules((list) => [...list, { id: newRuleId(), field: "any", contains: "", target: firstTarget }]);
+          }}
         >
           <Plus size={16} aria-hidden="true" />
           {t("Regel hinzufügen", "Add rule")}

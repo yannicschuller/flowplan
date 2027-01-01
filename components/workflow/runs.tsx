@@ -6,11 +6,13 @@
 // see them (§9.3). Open runs can be cancelled, failed ones retried from the
 // failed node (on the run's own version).
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowClockwise, ArrowLeft, Check, Clock, MagnifyingGlass, MinusCircle, X } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { api } from "../ui";
+import { LoadState } from "../load-state";
 import { StatusBadge, type Tone } from "../settings-ui";
+import { useLoad } from "../use-load";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { localizedMessage } from "@/lib/i18n-errors";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
@@ -63,31 +65,29 @@ const FILTERS = [
   ["test", "Tests", "Tests"],
 ] as const;
 
-export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; graph: WorkflowGraph | null; onOpen: (id: string) => void; onError: (e: unknown) => void }) {
+// How many runs the list asks for.
+const RUNS_SHOWN = 100;
+
+export function RunList({ pageId, graph, onOpen }: { pageId: string; graph: WorkflowGraph | null; onOpen: (id: string) => void }) {
   const t = useStableT();
   const locale = useLocale();
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [runs, setRuns] = useState<RunSummary[] | null>(null);
   // The search waits for a pause in typing.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const load = useCallback(async () => {
-    const q = [filter === "test" ? "mode=test" : filter ? `status=${filter}` : "", query ? `q=${encodeURIComponent(query)}` : ""].filter(Boolean).join("&");
-    try {
-      setRuns((await api<{ runs: RunSummary[] }>(`/api/workflows/${pageId}/runs?limit=100${q ? `&${q}` : ""}`)).runs);
-    } catch (e) {
-      onError(e);
-    }
-  }, [filter, query, pageId, onError]);
+  const url = `/api/workflows/${pageId}/runs?${[`limit=${RUNS_SHOWN}`, filter === "test" ? "mode=test" : filter ? `status=${filter}` : "", query ? `q=${encodeURIComponent(query)}` : ""].filter(Boolean).join("&")}`;
+  const { data: runs, error, reload } = useLoad(async () => (await api<{ runs: RunSummary[] }>(url)).runs, { key: url, keep: true });
+  // Up to date while it is open; a failed list waits for "Erneut versuchen".
+  const there = useRef(false);
+  there.current = !!runs;
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 5000);
+    const timer = setInterval(() => document.visibilityState === "visible" && there.current && void reload(), 5000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [reload]);
   const labels = new Map((graph?.nodes || []).map((n) => [n.id, n.label]));
   const time = new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" }));
   return (
@@ -106,7 +106,9 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
         </label>
       </div>
       {runs === null ? (
-        <p className="muted">{t("Läufe werden geladen …", "Loading runs …")}</p>
+        <LoadState size="sm" error={error} onRetry={reload}>
+          <p className="muted">{t("Läufe werden geladen …", "Loading runs …")}</p>
+        </LoadState>
       ) : !runs.length ? (
         <p className="muted wf-empty">{filter || query ? t("Keine Läufe mit diesem Filter.", "No runs with this filter.") : t("Noch keine Läufe. Ein Testlauf oder das erste Ereignis erscheint hier.", "No runs yet. A test run or the first event shows up here.")}</p>
       ) : (
@@ -138,6 +140,9 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
             );
           })}
         </ul>
+      )}
+      {runs && runs.length >= RUNS_SHOWN && (
+        <p className="muted wf-note">{t(`Nur die neuesten ${RUNS_SHOWN} Läufe. Ältere findest du mit der Suche und den Filtern.`, `Only the latest ${RUNS_SHOWN} runs. Find older ones with the search and the filters.`)}</p>
       )}
     </section>
   );

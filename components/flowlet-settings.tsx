@@ -4,15 +4,16 @@
 // network origins, its versions (immutable, by SHA-256) and which one is
 // active, switch it off or remove it. The approval of the grants happens
 // where a block is inserted (components/flowlet-block.ts).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger, promptText } from "./confirm-dialog";
 import { FLOWLETS_CHANGED, flowletsChanged, openFlowletEditor } from "./flowlet-editor-open";
 import { showToast } from "./toast";
-import { serverMessage } from "@/lib/server-message";
-import { EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
+import { serverJson } from "@/lib/server-fetch";
+import { EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveState } from "./settings-ui";
+import { useLoad } from "./use-load";
 import { grantLabel } from "./flowlet-block";
 import { MarketplaceLink, PublishButton } from "./marketplace";
 import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
@@ -49,41 +50,36 @@ const isUpdate = (v: Version, info?: { active: string | null; versions: Version[
 export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { workspaceId: string; owner: boolean; marketplace?: MarketplaceClientConfig | null; onError: (message: string) => void }) {
   const t = useT();
   const locale = useLocale();
-  const [flowlets, setFlowlets] = useState<Flowlet[]>([]),
-    [state, setState] = useState<{ on: boolean; canCreate: boolean; drafts: Draft[] }>({ on: true, canCreate: false, drafts: [] }),
-    [busy, setBusy] = useState(""),
-    [versions, setVersions] = useState<Record<string, { active: string | null; canManage: boolean; versions: Version[] }>>({});
+  const { data, error, reload: load } = useLoad(
+    async () => {
+      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean; drafts: Draft[] } }>(`/api/plugins?workspace=${workspaceId}`);
+      const flowlets = r.plugins.filter((p): p is Flowlet => p.kind === "bundle");
+      const versions: Record<string, { active: string | null; canManage: boolean; versions: Version[] }> = {};
+      for (const f of flowlets) versions[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`);
+      return { flowlets, versions, state: r.flowlets };
+    },
+    { key: workspaceId, onError },
+  );
+  const { flowlets = [], versions = {}, state = { on: true, canCreate: false, drafts: [] as Draft[] } } = data ?? {};
+  const [busy, setBusy] = useState("");
+  // The Flowlet whose change saves right now, or did last.
+  const [status, run] = useSaveState();
+  const [savedIn, setSavedIn] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const target = useRef<string>("");
-  const load = useCallback(async () => {
-    try {
-      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean; drafts: Draft[] } }>(`/api/plugins?workspace=${workspaceId}`);
-      const list = r.plugins.filter((p): p is Flowlet => p.kind === "bundle");
-      setFlowlets(list);
-      if (r.flowlets) setState(r.flowlets);
-      const all: typeof versions = {};
-      for (const f of list) all[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`);
-      setVersions(all);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
   // Published or saved in the editor (components/flowlet-editor.tsx).
   useEffect(() => {
     const changed = () => void load();
     window.addEventListener(FLOWLETS_CHANGED, changed);
     return () => window.removeEventListener(FLOWLETS_CHANGED, changed);
   }, [load]);
-  const act = async (body: Record<string, unknown>) => {
-    try {
+  const act = (body: { action: string; pluginId: string } & Record<string, unknown>) => {
+    setSavedIn(body.pluginId);
+    return run(async () => {
       await api("/api/command", body);
       await load();
       return true;
-    } catch (e) {
-      onError((e as Error).message);
-      return false;
-    }
+    });
   };
   const begin = async () => {
     const name = await promptText(t("Wie soll das Flowlet heißen?", "What should the Flowlet be called?"), { confirm: t("Erstellen", "Create"), maxLength: 60 });
@@ -117,9 +113,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       form.set("workspaceId", workspaceId);
       if (flowletId) form.set("flowletId", flowletId);
       form.set("file", picked);
-      const response = await fetch("/api/flowlets", { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(serverMessage(body.error) || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+      const body = await serverJson<{ existed?: boolean }>(t, "/api/flowlets", { method: "POST", body: form });
       showToast({
         text: body.existed
           ? t("Diese Version gibt es schon.", "This version exists already.")
@@ -212,7 +206,8 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
             </MarketplaceLink>
           </SettingRow>
         )}
-        {!flowlets.length && (
+        {!data && <GroupLoading error={error} onRetry={load} />}
+        {data && !flowlets.length && (
           <div className="setting-row wide">
             <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")}>
               {state.canCreate
@@ -233,6 +228,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
             description={flowlet.description || undefined}
             actions={
               <>
+                {savedIn === flowlet.id && status.state !== "idle" && <SaveState status={status} />}
                 <StatusBadge tone={flowlet.blocked ? "off" : flowlet.enabled ? "ok" : "off"}>
                   {flowlet.blocked ? t("Von der Administration gesperrt", "Blocked by the administrators") : flowlet.enabled ? t("Aktiv", "Active") : t("Aus", "Off")}
                 </StatusBadge>
@@ -309,7 +305,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                             {t("Öffnen", "Open")}
                           </button>
                         )}
-                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash }).then(flowletsChanged)}>
+                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash }).then((done) => done && flowletsChanged())}>
                           {t("Aktivieren", "Activate")}
                         </button>
                         <button

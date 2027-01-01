@@ -10,12 +10,13 @@ import { IssueSyncSettings } from "../../issue-sync-settings";
 import { useUserSettings } from "../user-context";
 
 export default function ConnectionsSection() {
-  const { boot, onError } = useUserSettings();
+  const { boot, owner, onError } = useUserSettings();
   return (
     <>
       {!boot.user.demo && <CalendarConnections onError={onError} />}
       {!boot.user.demo && <CalDavProfile onError={onError} />}
-      <IssueSyncSettings workspaceId={boot.workspace.id} onError={onError} />
+      {/* Nobody else has this group: a failed load must not show them one. */}
+      {(owner || boot.user.isAdmin) && <IssueSyncSettings workspaceId={boot.workspace.id} onError={onError} />}
     </>
   );
 }

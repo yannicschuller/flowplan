@@ -714,6 +714,13 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
 .chat-composer-bar > .chat-composer-send {
   order: 1;
 }
+.chat-composer-bar > .field-error {
+  order: 2;
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 0 6px;
+  text-align: end;
+}
 .chat-also input {
   flex: none;
   width: 16px;

@@ -10,6 +10,7 @@ import type { Field, View } from "@/lib/types";
 import { ConfirmButton } from "./confirm-button";
 import { MappingStatus, providerName, syncedAt, useSyncFollow, type CalendarSyncStatus, type SyncBefore } from "./calendar-sync-status";
 import { useT } from "./i18n";
+import { LoadFailed, LoadState } from "./load-state";
 import { Modal, api } from "./ui";
 import { confirmAsk } from "./confirm-dialog";
 import { Select } from "./select";
@@ -33,9 +34,12 @@ export function CalendarSyncModal({ pageId, fields, views, open, onClose }: { pa
 function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields: Field[]; views: View[] }) {
   const t = useT();
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [viewId, setViewId] = useState("");
   const [connectionId, setConnectionId] = useState("");
   const [calendars, setCalendars] = useState<ExternalCalendar[] | null>(null);
+  const [calendarsFailed, setCalendarsFailed] = useState<unknown>(null);
+  const [round, setRound] = useState(0);
   const [calendarId, setCalendarId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -50,6 +54,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
         .then((all) => {
           const s = { ...all, connections: all.connections.filter((c) => c.sync !== false) };
           setStatus(s);
+          setFailed(null);
           // The first time: start with a synced view and its calendar.
           if (started.current) return s;
           started.current = true;
@@ -61,7 +66,8 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
           return s;
         })
         .catch((e) => {
-          setMessage((e as Error).message);
+          setFailed(e);
+          if (started.current) setMessage((e as Error).message);
           return null;
         }),
     [pageId, fields, views],
@@ -75,19 +81,22 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
   }, [load]);
   useEffect(() => {
     if (!connectionId) return;
+    let current = true;
     setCalendars(null);
+    setCalendarsFailed(null);
     api<{ calendars: ExternalCalendar[] }>(`/api/calendar-sync/calendars?connection=${connectionId}`)
       .then((r) => {
+        if (!current) return;
         setCalendars(r.calendars);
         const pick = r.calendars.find((c) => wanted.current && sameCalendar(c.id, wanted.current));
         wanted.current = "";
         setCalendarId((current) => pick?.id || (r.calendars.some((c) => c.id === current) ? current : r.calendars.find((c) => c.primary)?.id || r.calendars[0]?.id || ""));
       })
-      .catch((e) => {
-        setCalendars([]);
-        setMessage((e as Error).message);
-      });
-  }, [connectionId]);
+      .catch((e) => current && setCalendarsFailed(e));
+    return () => {
+      current = false;
+    };
+  }, [connectionId, round]);
   const follow = useSyncFollow(status, load);
   // Runs on the server, also when the dialog is closed: only its start keeps
   // the controls waiting.
@@ -123,7 +132,19 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       setBusy(false);
     }
   };
-  if (!status) return <p className="muted">{message || t("Lädt …", "Loading …")}</p>;
+  if (!status)
+    return (
+      <LoadState
+        error={failed}
+        onRetry={() => {
+          setFailed(null);
+          void load();
+        }}
+        size="sm"
+      >
+        <p className="muted">{t("Lädt …", "Loading …")}</p>
+      </LoadState>
+    );
   const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });
   const viewName = (id: string) => views.find((v) => v.id === id)?.name || id;
   // Picking a view shows the calendar it is synced with.
@@ -257,6 +278,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
               ))}
             </Select>
           </label>
+          {calendarsFailed !== null && <LoadFailed error={calendarsFailed} onRetry={() => setRound((n) => n + 1)} size="sm" />}
           {taken ? (
             // Not a dead end (#964): say where the calendar is synced and offer to move it here.
             <div className="calendar-sync-current" role="note">
@@ -277,7 +299,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
             </div>
           ) : (
             <div className="calendar-subscribe-actions">
-              <button className="button primary" disabled={busy || !!mapping?.syncing || !viewId || !calendarId} onClick={() => void connect(false)}>
+              <button className="button primary" disabled={busy || !!mapping?.syncing || !viewId || !calendarId || !calendars} onClick={() => void connect(false)}>
                 {mapping ? t("Speichern und synchronisieren", "Save and sync") : t("Verbinden", "Connect")}
               </button>
             </div>

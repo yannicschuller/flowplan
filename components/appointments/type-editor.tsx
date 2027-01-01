@@ -23,6 +23,7 @@ import { api } from "../ui";
 import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
 import { durationLabel } from "./labels";
+import { focusAdded } from "../focus-after";
 
 type Hosts = { together: boolean; hosts: TeamType["hosts"] };
 type Draft = { name: string; slug: string; enabled: TypeOpen; config: TypeConfig } & Partial<Hosts>;
@@ -300,7 +301,11 @@ function TimesTab({ config, set }: TabProps) {
         <SettingsBlock>
           <small>{t("Für einen Tag andere Zeiten, oder gar keine: zum Beispiel Urlaub.", "Other times for one day, or none at all: a holiday, for example.")}</small>
           {config.exceptions.length < APPOINTMENT_LIMITS.exceptions && (
-            <button type="button" className="button compact booking-add" onClick={() => set({ exceptions: [...config.exceptions, { date: deviceToday(), ranges: [] }] })}>
+            <button type="button" className="button compact booking-add" onClick={(e) => {
+              const group = e.currentTarget.parentElement?.parentElement;
+              focusAdded(() => group?.querySelectorAll(".booking-exception"));
+              set({ exceptions: [...config.exceptions, { date: deviceToday(), ranges: [] }] });
+            }}>
               <Plus size={16} aria-hidden /> {t("Tag hinzufügen", "Add day")}
             </button>
           )}
@@ -395,7 +400,10 @@ function QuestionsTab({ config, set, address }: TabProps & { address: string }) 
         </SettingsGroup>
       ))}
       {config.questions.length < APPOINTMENT_LIMITS.questions && (
-        <button type="button" className="button booking-add" onClick={() => set({ questions: [...config.questions, { id: newIdempotencyKey().slice(0, 40), label: t("Worum geht es?", "What is it about?"), kind: "short", required: false, options: [] }] })}>
+        <button type="button" className="button booking-add" onClick={() => {
+          focusAdded(() => document.querySelectorAll(`[id^="${CSS.escape(id)}-"][id$="-label"]`));
+          set({ questions: [...config.questions, { id: newIdempotencyKey().slice(0, 40), label: t("Worum geht es?", "What is it about?"), kind: "short", required: false, options: [] }] });
+        }}>
           <Plus size={16} aria-hidden /> {t("Frage hinzufügen", "Add question")}
         </button>
       )}

@@ -7,11 +7,12 @@ import { CopyButton } from "./confirm-button";
 import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
-import { useCallback, useEffect, useState } from "react";
+import { useId, useState } from "react";
 import { Key, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
 import { Select } from "./select";
-import { CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, type Tone } from "./settings-ui";
+import { useLoad } from "./use-load";
+import { CONTROL, EmptyState, GroupLoading, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, type Tone } from "./settings-ui";
 import { useModuleShown } from "@/lib/feature-modules-client";
 import { ConnectedAppsSettings, useConnectedApps } from "./connected-apps";
 
@@ -159,8 +160,8 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
   const t = useT();
   // The AI switched off in Funktionen (#1374): tokens without AI, no assistants.
   const aiShown = useModuleShown("ai");
-  const [tokens, setTokens] = useState<Token[] | null>(null),
-    [tokenName, setTokenName] = useState(""),
+  const { data: tokens, error: failed, reload: load } = useLoad(() => api<Token[]>("/api/tokens"), { onError });
+  const [tokenName, setTokenName] = useState(""),
     [scope, setScope] = useState<"read" | "write" | "clipper">("read"),
     // Off unless chosen (#199): AI, transcription and meeting notes.
     [ai, setAi] = useState(false),
@@ -168,14 +169,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
     [marketplaceCheck, setMarketplaceCheck] = useState(false),
     [fresh, setFresh] = useState<{ label: string; value: string } | null>(null),
     [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setTokens(await api<Token[]>("/api/tokens"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
+  const explained = useId();
   const apps = useConnectedApps(onError);
   const origin = typeof location === "undefined" ? "" : location.origin;
   const scopes: Record<Token["scope"], { label: string; tone: Tone }> = {
@@ -206,7 +200,9 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
           </div>
         )}
         <div className="setting-row wide">
-          {tokens && !tokens.length ? (
+          {!tokens ? (
+            <GroupLoading error={failed} onRetry={load} />
+          ) : !tokens.length ? (
             <EmptyState icon={<Key size={20} />} title={t("Noch keine Tokens", "No tokens yet")}>
               {t("Erstelle unten ein Token, z. B. für Home Assistant oder einen KI-Assistenten.", "Create a token below, e.g. for Home Assistant or an AI assistant.")}
             </EmptyState>
@@ -214,7 +210,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
             <div className="integration-list">
               <ResponsiveTable
                 label={t("Persönliche API-Tokens", "Personal API tokens")}
-                rows={tokens || []}
+                rows={tokens}
                 rowKey={(token) => token.id}
                 columns={[
                   {
@@ -286,15 +282,21 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
             </Select>
           </label>
           {aiShown && (
-          <label className="api-token-ai" title={t("KI-Funktionen, Transkription und Besprechungsnotizen – zählen gegen dieselben KI-Grenzen wie die Oberfläche", "AI features, transcription and meeting notes – count against the same AI limits as the interface")}>
-            <input type="checkbox" checked={ai && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setAi(e.target.checked)} />
-            {t("KI und Transkription", "AI and transcription")}
-          </label>
+          <div className="api-token-option">
+            <label className="api-token-ai">
+              <input type="checkbox" aria-describedby={`${explained}-ai`} checked={ai && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setAi(e.target.checked)} />
+              {t("KI und Transkription", "AI and transcription")}
+            </label>
+            <small id={`${explained}-ai`}>{t("KI-Funktionen, Transkription und Besprechungsnotizen – zählen gegen dieselben KI-Grenzen wie die Oberfläche", "AI features, transcription and meeting notes – count against the same AI limits as the interface")}</small>
+          </div>
           )}
-          <label className="api-token-ai" title={t("Prüft Marketplace-Pakete wie ein Import und nimmt alles wieder zurück – importiert nie wirklich", "Checks marketplace packages like an import and undoes everything – never really imports")}>
-            <input type="checkbox" checked={marketplaceCheck && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setMarketplaceCheck(e.target.checked)} />
-            {t("Marketplace-Prüfung", "Marketplace check")}
-          </label>
+          <div className="api-token-option">
+            <label className="api-token-ai">
+              <input type="checkbox" aria-describedby={`${explained}-check`} checked={marketplaceCheck && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setMarketplaceCheck(e.target.checked)} />
+              {t("Marketplace-Prüfung", "Marketplace check")}
+            </label>
+            <small id={`${explained}-check`}>{t("Prüft Marketplace-Pakete wie ein Import und nimmt alles wieder zurück – importiert nie wirklich", "Checks marketplace packages like an import and undoes everything – never really imports")}</small>
+          </div>
           <button className="button primary" disabled={busy}>
             {t("Token erstellen", "Create token")}
           </button>

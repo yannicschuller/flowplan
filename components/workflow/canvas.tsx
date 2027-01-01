@@ -46,7 +46,8 @@ export type CanvasProps = {
   editable: boolean;
   selected: string | null;
   statuses: Map<string, NodeStatus>;
-  onSelect: (id: string | null) => void;
+  // Without it the graph is only looked at: nothing opens on a click or Enter.
+  onSelect?: (id: string | null) => void;
   // Enter on a node (which selects it): on to its settings.
   onOpen?: () => void;
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
@@ -209,8 +210,8 @@ function Flow(props: CanvasProps) {
       setNodes((ns) => applyNodeChanges(changes, ns));
       // Selection by the person (click, Enter, Esc, the pane): the panel follows.
       const picked = changes.find((c): c is NodeSelectionChange => c.type === "select" && c.selected);
-      if (picked) props.onSelect(picked.id);
-      else if (changes.some((c) => c.type === "select" && !c.selected && c.id === selected)) props.onSelect(null);
+      if (picked) props.onSelect?.(picked.id);
+      else if (changes.some((c) => c.type === "select" && !c.selected && c.id === selected)) props.onSelect?.(null);
       const moves = changes.flatMap((c) => (c.type === "position" && c.position && !c.dragging ? [{ id: c.id, x: Math.round(c.position.x), y: Math.round(c.position.y) }] : []));
       if (moves.length && editable) props.onMove(moves);
     },
@@ -241,7 +242,7 @@ function Flow(props: CanvasProps) {
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });
     else if (e.key === "Enter" && props.onOpen && target.classList.contains("react-flow__node")) props.onOpen();
     else if (e.key === "Escape" && selected) {
-      props.onSelect(null);
+      props.onSelect?.(null);
       // React Flow blurs the node a frame later: it keeps the focus and so the keys.
       const el = document.activeElement as HTMLElement | null;
       requestAnimationFrame(() => document.activeElement === document.body && el?.focus());
@@ -256,6 +257,15 @@ function Flow(props: CanvasProps) {
     fitted.current = true;
     void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 });
   }, [nodes, flow]);
+  // What the keys do on a node, for screen readers.
+  const keysText = editable
+    ? t(
+        "Enter öffnet die Einstellungen, Pfeiltasten verschieben, Entf löscht, A fügt dahinter an, C verbindet.",
+        "Enter opens the settings, arrow keys move, Delete removes, A appends after it, C connects.",
+      )
+    : props.onSelect
+      ? t("Enter zeigt den Schritt.", "Enter shows the step.")
+      : "";
   return (
     <div className="wf-canvas" ref={wrapper} onKeyDown={key}>
       {pending && (
@@ -301,7 +311,7 @@ function Flow(props: CanvasProps) {
         }}
         nodesDraggable={editable}
         nodesConnectable={editable}
-        elementsSelectable
+        elementsSelectable={!!props.onSelect}
         nodesFocusable
         edgesFocusable={editable}
         deleteKeyCode={null}
@@ -313,11 +323,9 @@ function Flow(props: CanvasProps) {
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         ariaLabelConfig={{
-          "node.a11yDescription.default": t(
-            "Enter öffnet die Einstellungen, Pfeiltasten verschieben, Entf löscht, A fügt dahinter an, C verbindet.",
-            "Enter opens the settings, arrow keys move, Delete removes, A appends after it, C connects.",
-          ),
-          "node.a11yDescription.keyboardDisabled": t("Enter öffnet die Einstellungen.", "Enter opens the settings."),
+          // Both the same: the library swaps the two.
+          "node.a11yDescription.default": keysText,
+          "node.a11yDescription.keyboardDisabled": keysText,
           "edge.a11yDescription.default": t("Entf löscht die Verbindung.", "Delete removes the connection."),
           "controls.ariaLabel": t("Ansicht", "View"),
           "controls.zoomIn.ariaLabel": t("Vergrößern", "Zoom in"),

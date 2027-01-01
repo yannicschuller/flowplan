@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { Fire } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { api } from "../ui";
+import { LoadFailed, SlowLoad } from "../load-state";
 import { BarChart, ChartTable } from "../charts";
 import { formatNumber } from "@/lib/field-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -42,20 +43,29 @@ export const RETENTION_MIN_REVIEWS = 20;
 
 export function useStudyStats(query: { pageId?: string; workspaceId?: string }, version = 0) {
   const [stats, setStats] = useState<StudyStatsData | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const params = new URLSearchParams({ zone: studyZoneNow() });
     if (query.pageId) params.set("page", query.pageId);
     if (query.workspaceId) params.set("workspace", query.workspaceId);
     api<StudyStatsData>(`/api/study/stats?${params}`)
-      .then((s) => live && setStats(s))
-      .catch((e) => live && setError((e as Error).message));
+      .then((s) => {
+        if (!live) return;
+        setStats(s);
+        setError(null);
+      })
+      .catch((e) => live && setError(e));
     return () => {
       live = false;
     };
-  }, [query.pageId, query.workspaceId, version]);
-  return { stats, error };
+  }, [query.pageId, query.workspaceId, version, attempt]);
+  const retry = () => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
+  return { stats, error, retry };
 }
 
 // A year of study days, one column per week (Monday on top), as the
@@ -247,13 +257,22 @@ function ModelLine({ model }: { model: StudyModel }) {
 // The panel with loading and errors.
 export function StudyStatsPanel({ pageId, workspaceId, version }: { pageId?: string; workspaceId?: string; version?: number }) {
   const t = useT();
-  const { stats, error } = useStudyStats({ pageId, workspaceId }, version);
-  if (error) return <p className="study-error" role="alert">{error}</p>;
-  if (!stats) return <p className="muted">{t("Statistik wird geladen …", "Loading statistics …")}</p>;
+  const { stats, error, retry } = useStudyStats({ pageId, workspaceId }, version);
+  const failed = error !== null && <LoadFailed size="sm" error={error} onRetry={retry} />;
+  if (!stats)
+    return (
+      failed || (
+        <>
+          <SlowLoad onRetry={retry} />
+          <p className="muted">{t("Statistik wird geladen …", "Loading statistics …")}</p>
+        </>
+      )
+    );
   if (!stats.studiedDays && !stats.states.learning && !stats.states.young && !stats.states.mature)
-    return <p className="muted">{t("Noch keine Statistik: Sobald du Karten wertest, erscheinen hier deine Zahlen. Nur du siehst sie.", "No statistics yet: once you rate cards, your numbers show here. Only you see them.")}</p>;
+    return failed || <p className="muted">{t("Noch keine Statistik: Sobald du Karten wertest, erscheinen hier deine Zahlen. Nur du siehst sie.", "No statistics yet: once you rate cards, your numbers show here. Only you see them.")}</p>;
   return (
     <>
+      {failed}
       <StudyStats stats={stats} />
       <p className="muted study-stats-note">{t(`Nur du siehst diese Zahlen. Ein Lerntag beginnt um ${formatClockTime("04:00")}.`, `Only you see these numbers. A study day starts at ${formatClockTime("04:00")}.`)}</p>
     </>

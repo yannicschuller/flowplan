@@ -5,6 +5,7 @@
 import { useId, useState } from "react";
 import type { TeamPerson } from "@/lib/appointments/team";
 import { useT } from "../i18n";
+import { useInlineForm } from "../focus-after";
 import { Select } from "../select";
 import { SaveState, useSaveState } from "../settings-ui";
 import { showToast } from "../toast";
@@ -14,6 +15,7 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { form, opener } = useInlineForm<HTMLFormElement>(open);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, run] = useSaveState();
@@ -22,7 +24,7 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
   const taker = others.some((o) => o.id === to) ? to : "";
   if (!open)
     return (
-      <button type="button" className="button compact" aria-label={t(`Übergeben: ${name}`, `Hand over: ${name}`)} onClick={() => setOpen(true)}>
+      <button ref={opener} type="button" className="button compact" aria-label={t(`Übergeben: ${name}`, `Hand over: ${name}`)} onClick={() => setOpen(true)}>
         {t("Übergeben", "Hand over")}
       </button>
     );
@@ -35,6 +37,7 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
     });
   return (
     <form
+      ref={form}
       className="booking-handover"
       onSubmit={(e) => {
         e.preventDefault();

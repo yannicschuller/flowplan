@@ -4,7 +4,7 @@
 // erinnern" and one's own status. A conversation's settings:
 // components/chat/channel-settings.tsx.
 import { clockOptions, formatClockTime } from "@/lib/clock";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api, reportError } from "../ui";
@@ -324,6 +324,10 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
   const [quietOn, setQuietOn] = useState(false);
   const [quietFrom, setQuietFrom] = useState("22:00");
   const [quietTo, setQuietTo] = useState("07:00");
+  // Whether saving was tried with times that make no quiet hours.
+  const [quietAsked, setQuietAsked] = useState(false);
+  const quietField = useRef<HTMLInputElement>(null);
+  const quietId = useId();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void api<OwnStatus>("/api/chat/status")
@@ -365,7 +369,15 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
     }
     return null;
   };
+  const from = minutesOf(quietFrom),
+    to = minutesOf(quietTo);
+  const quietWrong = quietOn && (from === null || to === null || from === to);
   const save = async () => {
+    // Nothing is saved without the times: the hours would be off unnoticed.
+    if (quietWrong) {
+      setQuietAsked(true);
+      return quietField.current?.focus();
+    }
     setBusy(true);
     try {
       const cleared = !emoji.trim() && !text.trim();
@@ -376,10 +388,8 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
         ...(cleared ? {} : ends === "keep" ? (own?.expiresAt ? { expiresAt: own.expiresAt } : {}) : { expiresAt: until(ends) }),
       });
       if (dnd !== "keep") await api("/api/command", { action: "chat.dnd", until: dnd === "off" ? null : until(dnd) });
-      const from = minutesOf(quietFrom),
-        to = minutesOf(quietTo);
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      await api("/api/command", { action: "chat.quiet", quiet: quietOn && from !== null && to !== null && from !== to ? { from, to, timeZone } : null });
+      await api("/api/command", { action: "chat.quiet", quiet: quietOn && from !== null && to !== null ? { from, to, timeZone } : null });
       refreshPresence(workspaceId);
       // The desktop app's rail shows do-not-disturb by the tile (components/desktop-identity.tsx).
       window.dispatchEvent(new Event(OWN_STATUS_EVENT));
@@ -467,13 +477,18 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
             <div className="chat-status-row">
               <label className="chat-status-field">
                 <span>{t("Von", "From||range")}</span>
-                <input type="time" className="input" value={quietFrom} onChange={(e) => setQuietFrom(e.target.value)} />
+                <input ref={quietField} type="time" className="input" value={quietFrom} aria-invalid={(quietAsked && quietWrong) || undefined} aria-describedby={quietAsked && quietWrong ? quietId : undefined} onChange={(e) => setQuietFrom(e.target.value)} />
               </label>
               <label className="chat-status-field">
                 <span>{t("Bis", "To||range")}</span>
-                <input type="time" className="input" value={quietTo} onChange={(e) => setQuietTo(e.target.value)} />
+                <input type="time" className="input" value={quietTo} aria-invalid={(quietAsked && quietWrong) || undefined} aria-describedby={quietAsked && quietWrong ? quietId : undefined} onChange={(e) => setQuietTo(e.target.value)} />
               </label>
             </div>
+          )}
+          {quietAsked && quietWrong && (
+            <p id={quietId} className="field-error" role="alert">
+              {from !== null && from === to ? t("Beginn und Ende müssen sich unterscheiden.", "Start and end must differ.") : t("Bitte Beginn und Ende angeben.", "Please enter a start and an end.")}
+            </p>
           )}
           {own?.silenced && <p className="chat-status-now">{t("Gerade aktiv.", "Active right now.")}</p>}
         </fieldset>

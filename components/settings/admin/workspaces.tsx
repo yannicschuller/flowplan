@@ -8,7 +8,7 @@ import { MagnifyingGlass, Stack } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { EmptyState, ResponsiveTable, SaveState, useSaveState } from "../../settings-ui";
 import { useAdminData, type AdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, NumberInput, Pager } from "./parts";
 import { mb } from "./format";
 import { counted } from "@/lib/counted";
@@ -29,7 +29,7 @@ export default function WorkspacesSection() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(25);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const rows: Row[] = data.workspaces.map((w) => {
     const usage = data.usage.find((u) => u.id === w.id);
     const effective = usage?.effectiveQuotaMb || 0;

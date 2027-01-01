@@ -176,6 +176,14 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect.poll(() => fake.mailboxes.get("Sent")!.messages.some((m) => m.raw.toString().includes("Mache ich, bis morgen."))).toBe(true);
     await expect.poll(() => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"))?.flags).toContain("\\Answered");
 
+    // Escape closes the mail: its row has the focus, Enter opens it again.
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("Escape");
+    const retro = list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a");
+    await expect(retro).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+
     // Archive with E: gone from the inbox, in "Archiv" on the server.
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("e");
@@ -290,6 +298,18 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await setUpMail(page, host, fake.caPem);
     const list = page.locator(".mail-list");
     await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    // Back from the last mail of a list that scrolls: the list stands where it
+    // was, with the focus on that mail.
+    await page.addStyleTag({ content: ".mail-list { flex: none !important; max-height: 120px }" });
+    const last = list.locator(".mail-row").last().locator("a");
+    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const top = await list.evaluate((el) => el.scrollTop);
+    expect(top).toBeGreaterThan(0);
+    await last.click();
+    await expect(list).toBeHidden();
+    await page.getByRole("button", { name: "Zurück zur Liste" }).click();
+    await expect(last).toBeFocused();
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(top);
     await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     await expect(list).toBeHidden();
@@ -300,6 +320,11 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(compose).toBeVisible();
     const box = (await compose.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+    // Nothing behind it can be reached: Tab goes round inside.
+    await expect(compose).toHaveAttribute("aria-modal", "true");
+    await compose.locator("button:enabled").last().focus();
+    await page.keyboard.press("Tab");
+    expect(await compose.evaluate((el) => el.contains(document.activeElement))).toBe(true);
     // With a hardware keyboard's hints on, too: no shortcut in "Senden", and
     // nothing of the row beyond the screen.
     await page.evaluate(() => document.documentElement.setAttribute("data-keyboard-hints", "on"));
@@ -324,6 +349,8 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     expect(docked.foot).toBeLessThanOrEqual(481);
     expect(docked.foot).toBeGreaterThan(400);
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
+    await expect(compose).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Antworten/ })).toBeFocused();
     await back.click();
     await expect(list).toBeVisible();
 

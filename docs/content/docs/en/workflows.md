@@ -107,7 +107,7 @@ E-mail to addresses from placeholders and the hosts of HTTP requests have rules 
 
 ## Runs and versions
 
-The **Runs** tab lists every run with status, duration and version; filter by failed, waiting, open and tests, search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). **Retry from the failed node** and **Cancel** are there.
+The **Runs** tab lists the latest 100 runs with status, duration and version; find older ones with the filters (failed, waiting, open, tests) and the search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). **Retry from the failed node** and **Cancel** are there.
 
 Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.
 

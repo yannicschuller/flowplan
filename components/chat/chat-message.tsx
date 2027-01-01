@@ -5,7 +5,7 @@
 // react, reply in the thread, and the menu: edit, delete, as a task or page,
 // remind me later, pin, copy link.
 import { clockOptions, formatDateTime } from "@/lib/clock";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Trash, WebhooksLogo } from "@phosphor-icons/react";
@@ -13,7 +13,6 @@ import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { safeCollisionPadding } from "../safe-area";
 import { ReactionPicker, Reactions } from "../reactions";
-import { usingKeyboard } from "../input-modality";
 import { fileSizeText, attachmentKind } from "../comment-body";
 import { ClipPlayer } from "../clip-player";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -23,6 +22,7 @@ import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
 import type { WebhookCard } from "@/lib/chat-webhook-format";
 import { useToolbarKeys } from "../toolbar-keys";
+import { focusSoon } from "../focus-after";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -75,13 +75,12 @@ export function ChatMessageItem({
   const t = useT();
   const locale = useLocale();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
-  // After editing the focus stays with the message (its field is gone).
-  const article = useRef<HTMLElement>(null);
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    if (wasEditing.current && !editing && document.activeElement === document.body && usingKeyboard()) article.current?.focus({ preventScroll: true });
-    wasEditing.current = !!editing;
-  }, [editing]);
+  const root = useRef<HTMLElement>(null);
+  // The editor goes away with the caret in it: on with the message.
+  const endEdit = (from = document.activeElement) => {
+    setEditing(null);
+    focusSoon(() => root.current, from);
+  };
   const tools = useToolbarKeys<HTMLDivElement>();
   const textId = useId();
   // Imported from Slack by someone without an account here (lib/chat-slack-import.ts),
@@ -94,7 +93,7 @@ export function ChatMessageItem({
   const readable = text !== null;
   return (
     <article
-      ref={article}
+      ref={root}
       className={`chat-message${runOn ? " run-on" : ""}${highlight ? " flash" : ""}${m.pending ? " pending" : ""}${m.failed ? " failed" : ""}${m.deleted ? " deleted" : ""}${pinned ? " pinned" : ""}`}
       data-chat-message={m.id}
       aria-label={t(`${name}, ${full}`, `${name}, ${full}`)}
@@ -144,10 +143,11 @@ export function ChatMessageItem({
             attach={false}
             autoFocus
             submitLabel={t("Speichern", "Save")}
-            onCancel={() => setEditing(null)}
+            onCancel={() => endEdit()}
             onSend={async (value) => {
+              const from = document.activeElement;
               const ok = await actions.edit(m, value);
-              if (ok) setEditing(null);
+              if (ok) endEdit(from);
               return ok;
             }}
           />

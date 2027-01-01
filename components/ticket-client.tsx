@@ -1,9 +1,10 @@
 "use client";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { useState } from "react";
-import { serverMessage } from "@/lib/server-message";
+import { useRef, useState } from "react";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "./i18n";
+import { NoScriptNote } from "./no-script-note";
 import type { customerTicket } from "@/lib/service-desk";
 
 type Ticket = Awaited<ReturnType<typeof customerTicket>>;
@@ -15,7 +16,9 @@ export default function TicketClient({ token, initial }: { token: string; initia
   const [ticket, setTicket] = useState(initial),
     [body, setBody] = useState(""),
     [busy, setBusy] = useState(false),
+    [sent, setSent] = useState(false),
     [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const date = (at: number) =>
     new Date(at).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
@@ -54,23 +57,23 @@ export default function TicketClient({ token, initial }: { token: string; initia
             </li>
           ))}
         </ol>
+        <NoScriptNote />
         <form
           className="ticket-reply"
+          method="post"
+          action="/api/auth/no-script"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!body.trim()) return;
             setBusy(true);
             setError("");
+            setSent(false);
             try {
-              const response = await fetch(`/api/tickets/${token}`, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ body }),
-              });
-              const data = await response.json().catch(() => ({}));
-              if (!response.ok) throw new Error(serverMessage(data.error) || t("Nachricht konnte nicht gesendet werden. Versuche es noch einmal.", "The message could not be sent. Try again."));
-              setTicket(data);
+              setTicket(await serverJson<Ticket>(t, `/api/tickets/${token}`, jsonPost({ body })));
               setBody("");
+              setSent(true);
+              // The button is off again without text: go on writing here.
+              field.current?.focus({ preventScroll: true });
             } catch (e) {
               setError((e as Error).message);
             } finally {
@@ -80,7 +83,17 @@ export default function TicketClient({ token, initial }: { token: string; initia
         >
           <label>
             {t("Antwort an das Team", "Reply to the team")}
-            <textarea value={body} maxLength={5000} rows={4} onChange={(e) => setBody(e.target.value)} disabled={busy} />
+            <textarea
+              ref={field}
+              value={body}
+              maxLength={5000}
+              rows={4}
+              onChange={(e) => {
+                setBody(e.target.value);
+                setSent(false);
+              }}
+              readOnly={busy}
+            />
           </label>
           {error && (
             <p className="error" role="alert">
@@ -90,6 +103,9 @@ export default function TicketClient({ token, initial }: { token: string; initia
           <button className="button primary" disabled={busy || !body.trim()}>
             {busy ? t("Wird gesendet …", "Sending …") : t("Antwort senden", "Send reply")}
           </button>
+          <span className="muted" role="status">
+            {sent && t("Deine Antwort ist beim Team.", "The team has your reply.")}
+          </span>
         </form>
       </section>
       {ticket.answers.length > 0 && (

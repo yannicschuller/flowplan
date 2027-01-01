@@ -72,6 +72,7 @@ import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms } from "../rooms/room-data";
 import { RoomPicker } from "../rooms/room-picker";
 import "@/app/scheduling.css";
+import { focusAdded } from "../focus-after";
 import "@/app/scheduling-wizards.css";
 
 type T = (de: string, en: string) => string;
@@ -348,7 +349,9 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
               type="button"
               className="button compact"
               disabled={draft.slots.length >= MEETING_LIMITS.slots}
-              onClick={() => {
+              onClick={(e) => {
+                const box = e.currentTarget.parentElement;
+                focusAdded(() => box?.querySelectorAll(".mp-proposal"));
                 const last = pollSlots(draft.slots).at(-1) ?? draft.start;
                 change({ slots: [...draft.slots, defaultProposals(last, 1)[0] ?? last] });
               }}

@@ -66,7 +66,8 @@ export function ActivateDialog({
   flush: () => Promise<void>;
   onClose: () => void;
   onDone: () => void;
-  onPick: (nodeId: string) => void;
+  // Opens the node a problem names (none where there is no editor).
+  onPick?: (nodeId: string) => void;
   onError: (e: unknown, retry?: () => void) => void;
 }) {
   const t = useStableT();
@@ -119,7 +120,7 @@ export function ActivateDialog({
         ) : errors.length ? (
           <>
             <p>{t("Vor dem Aktivieren ist noch etwas zu tun:", "Something needs fixing before activating:")}</p>
-            <IssueList issues={issues} labels={labels} onPick={(id) => (onPick(id), onClose())} />
+            <IssueList issues={issues} labels={labels} onPick={onPick && ((id) => (onPick(id), onClose()))} />
           </>
         ) : (
           <>
@@ -177,7 +178,7 @@ export function ActivateDialog({
             {issues.length > 0 && (
               <>
                 <h3>{t("Hinweise", "Notes||hints")}</h3>
-                <IssueList issues={issues} labels={labels} onPick={(id) => (onPick(id), onClose())} />
+                <IssueList issues={issues} labels={labels} onPick={onPick && ((id) => (onPick(id), onClose()))} />
               </>
             )}
             <div className="wf-field">

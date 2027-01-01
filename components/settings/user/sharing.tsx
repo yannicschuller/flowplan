@@ -7,7 +7,7 @@
 // between "Nur meine" and "Alle" (every share of the instance;
 // #settings/sharing/all opens it there, the link of Offene Zugänge).
 // Anchor: #settings/sharing/shares.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowSquareOut, ClipboardText, EnvelopeSimple, Globe, Link as LinkIcon, MagnifyingGlass, TrayArrowDown, ShareNetwork, User, UsersThree } from "@phosphor-icons/react";
 import type { ShareRole, SharingItem, SharingOverview, SharingRow, SharingScope } from "@/lib/sharing-overview";
 import { pageLocationHash } from "@/lib/page-location";
@@ -15,7 +15,9 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
+import { LoadState } from "../../load-state";
 import { api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { AdminLoading } from "../shell";
@@ -39,27 +41,13 @@ export default function SharingSection() {
   const { boot, mutate, onError } = useUserSettings();
   const admin = !!boot.user.isAdmin;
   const [scope, setScope] = useState<SharingScope>(() => (admin ? readScope() : "mine"));
-  const [data, setData] = useState<SharingOverview | null>(null);
+  const { data, error, reload: load } = useLoad(() => api<SharingOverview>(`/api/sharing?scope=${scope}`), { key: scope, onError });
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<KindFilter>("all");
   const [place, setPlace] = useState("all");
   const [right, setRight] = useState<RightFilter>("all");
   const [sort, setSort] = useState<Sort>("date");
-  // The app's callbacks may change identity on every render.
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setData(await api<SharingOverview>(`/api/sharing?scope=${scope}`));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, [scope]);
-  useEffect(() => {
-    setData(null);
-    void load();
-  }, [load]);
   // The address of Offene Zugänge (#settings/sharing/all) while open.
   useEffect(() => {
     if (!admin) return;
@@ -135,7 +123,9 @@ export default function SharingSection() {
         }
       >
         {!data ? (
-          <AdminLoading />
+          <LoadState size="sm" error={error} onRetry={load}>
+            <AdminLoading />
+          </LoadState>
         ) : !rows.length ? (
           <EmptyState icon={<ShareNetwork size={20} />} title={scope === "all" ? t("Nichts geteilt", "Nothing shared") : t("Du hast nichts geteilt", "You have not shared anything")}>
             {scope === "all"

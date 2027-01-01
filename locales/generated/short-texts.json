@@ -495,9 +495,6 @@
   "Every {0} {1}": [
     "Alle {0} {1}"
   ],
-  "Files {0} / {1}": [
-    "Dateien {0} / {1}"
-  ],
   "Fill {0}": [
     "Füllung {0}"
   ],
@@ -677,6 +674,9 @@
   ],
   "Move {0}": [
     "{0} verschieben"
+  ],
+  "Moved “{0}”": [
+    "„{0}“ verschoben"
   ],
   "Moved: {0}": [
     "Verschoben: {0}"

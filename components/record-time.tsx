@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
 import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
+import { LoadFailed } from "./load-state";
 import { api } from "./ui";
 import { formatDuration, parseMinutes, timeEntryDay } from "@/lib/durations";
 import { TIMER_CHANGED, offerUndoStart, timerChanged } from "./row-timer";
@@ -54,13 +55,23 @@ export function RecordTime({
   const [wrong, setWrong] = useState<string | null>(null);
   const wrongId = useId();
   const [showAll, setShowAll] = useState(false);
-  const load = useCallback(
-    () =>
-      api<Data>(`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`)
-        .then(setData)
-        .catch(() => setData(null)),
-    [pageId, row.id, field.id],
-  );
+  const [failed, setFailed] = useState<unknown>(null);
+  // The newest read or change; an older one's answer no longer counts.
+  const run = useRef(0);
+  const load = useCallback(() => {
+    const mine = ++run.current;
+    return api<Data>(`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`).then(
+      (answer) => {
+        if (mine !== run.current) return;
+        setData(answer);
+        setFailed(null);
+      },
+      // What is shown stays.
+      (e) => {
+        if (mine === run.current) setFailed(e);
+      },
+    );
+  }, [pageId, row.id, field.id]);
   useEffect(() => void load(), [load]);
   // Started or stopped elsewhere in this tab (a view's ▶️/⏹️, #963).
   useEffect(() => {
@@ -77,7 +88,9 @@ export function RecordTime({
     setBusy(true);
     try {
       const result = await api<Data & { entryId?: string }>("/api/command", { pageId, rowId: row.id, fieldId: field.id, ...body });
+      run.current++;
       setData(result);
+      setFailed(null);
       if (body.action === "time.start" || body.action === "time.stop") timerChanged();
       onChanged();
       // #1030: "Timer gestartet: … · Rückgängig".
@@ -88,7 +101,18 @@ export function RecordTime({
       setBusy(false);
     }
   };
-  if (!data) return null;
+  const heading = (
+    <h3>
+      <Timer aria-hidden /> {field.name}
+    </h3>
+  );
+  if (!data)
+    return failed === null ? null : (
+      <section className="settings-section record-time" aria-label={field.name}>
+        {heading}
+        <LoadFailed size="sm" error={failed} onRetry={() => void load()} />
+      </section>
+    );
   const running = data.running ? Math.max(0, Math.round((now - data.running) / 1000)) : 0;
   const clock = `${Math.floor(running / 3600)}:${String(Math.floor((running % 3600) / 60)).padStart(2, "0")}:${String(running % 60).padStart(2, "0")}`;
   const total = data.entries.filter((e) => e.end !== null).reduce((s, e) => s + e.seconds, 0) + running;
@@ -101,9 +125,7 @@ export function RecordTime({
   };
   return (
     <section className="settings-section record-time" aria-label={field.name}>
-      <h3>
-        <Timer aria-hidden /> {field.name}
-      </h3>
+      {heading}
       <div className="record-time-head">
         <strong className={over ? "over" : ""}>{formatDuration(total)}</strong>
         {estimate !== null && (

@@ -9,7 +9,9 @@ import { ArrowSquareOut, Globe } from "@phosphor-icons/react";
 import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api, Modal } from "./ui";
+import { LoadState } from "./load-state";
 import { Select } from "./select";
+import { ListSkeleton } from "./skeleton";
 import { Hint } from "./share-hint";
 import { confirmDanger } from "./confirm-dialog";
 import { PublicationLook } from "./share-dialog";
@@ -55,6 +57,7 @@ export default function SpacePublishDialog({
   const t = useT();
   const id = useId();
   const [state, setState] = useState<SpacePublicationState | null>(initial ?? null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const [start, setStart] = useState(initial?.startPageId || initial?.pages[0]?.id || "");
@@ -64,13 +67,22 @@ export default function SpacePublishDialog({
   useEffect(() => {
     reportError.current = onError;
   }, [onError]);
+  const run = useRef(0),
+    there = useRef(!!initial);
   const load = useCallback(async () => {
+    const mine = ++run.current;
+    setFailed(null);
     try {
       const next = await api<SpacePublicationState>("/api/command", { action: "space.publication", spaceId });
+      if (mine !== run.current) return;
+      there.current = true;
       setState(next);
       setStart((s) => next.startPageId || s || next.pages[0]?.id || "");
     } catch (e) {
-      reportError.current((e as Error).message);
+      if (mine !== run.current) return;
+      // Already open: what is shown stays. Otherwise the dialog itself says it.
+      if (there.current) reportError.current((e as Error).message);
+      else setFailed(e);
     }
   }, [spaceId]);
   useEffect(() => {
@@ -117,6 +129,11 @@ export default function SpacePublishDialog({
   );
   return (
     <Modal open onClose={onClose} title={t("Bereich im Web veröffentlichen", "Publish space on the web")} subtitle={state?.name} className="share-dialog space-publish-dialog">
+      {!state && (
+        <LoadState size="sm" error={failed} onRetry={() => void load()}>
+          <ListSkeleton rows={3} />
+        </LoadState>
+      )}
       {state && (
         <div className="sh-root" data-published={published || undefined}>
           <div className="sh-publish">

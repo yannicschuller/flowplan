@@ -23,6 +23,7 @@ import type { CallSession, SessionView } from "./call-session";
 import { callViewState, fullscreenSupported, resetCallView, setAutoPip, setCallFull, setCallLayout, toggleFullscreen, useCallViewState } from "./call-view-state";
 import { pipSupported, usePipControls } from "./call-pip";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { announce } from "@/lib/announce";
 
 const panelElement = () => document.querySelector<HTMLElement>(".side-panel-call");
 // Dialogs, menus and lists that take Escape themselves (as components/side-panel.tsx).
@@ -134,8 +135,28 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
   const latest = useRef({ session, view });
   latest.current = { session, view };
   const joined = view?.status === "joined" && !!session;
+  const t = useT();
+  // Switched with a shortcut, away from the button that shows it: the new
+  // state is said once it is there.
+  const asked = useRef({ mic: false, cam: false });
+  const mic = !!view?.mic,
+    cam = !!view?.cam;
+  useEffect(() => {
+    if (asked.current.mic) announce(mic ? t("Das Mikrofon ist an.", "The microphone is on.") : t("Das Mikrofon ist aus.", "The microphone is off."));
+    asked.current.mic = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mic]);
+  useEffect(() => {
+    if (asked.current.cam) announce(cam ? t("Die Kamera ist an.", "The camera is on.") : t("Die Kamera ist aus.", "The camera is off."));
+    asked.current.cam = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cam]);
   useEffect(() => {
     if (!joined) return;
+    const toggle = (s: CallSession, what: "mic" | "cam") => {
+      asked.current[what] = true;
+      void (what === "mic" ? s.toggleMic() : s.toggleCam());
+    };
     const mac = isMacPlatform();
     let talking = false;
     const down = (e: KeyboardEvent) => {
@@ -162,8 +183,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
       }
       e.preventDefault();
       if (e.repeat) return;
-      if (action === "mic" && v.speaker) void s.toggleMic();
-      else if (action === "cam" && v.speaker) void s.toggleCam();
+      if ((action === "mic" || action === "cam") && v.speaker) toggle(s, action);
       else if (action === "fullscreen") void toggleFullscreen(panelElement());
     };
     const up = (e: KeyboardEvent) => {
@@ -181,7 +201,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     // any app in front – active only while this call runs.
     const muteFromApp = () => {
       const { session: s, view: v } = latest.current;
-      if (s && v?.speaker) void s.toggleMic();
+      if (s && v?.speaker) toggle(s, "mic");
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);

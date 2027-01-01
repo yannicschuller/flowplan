@@ -52,8 +52,9 @@ import {
 } from "@phosphor-icons/react";
 import { LoadState } from "./load-state";
 import { useNotSaved } from "./not-saved";
-import { api, download, needsConnection } from "./ui";
+import { api, ApiError, download, needsConnection, reportError } from "./ui";
 import { useT } from "./i18n";
+import { tr } from "@/lib/locale-tag";
 import * as e2ee from "@/lib/e2ee";
 import { documentMarkdown, type JsonNode } from "@/lib/e2ee-markdown";
 import { exportName } from "@/lib/export-name";
@@ -103,41 +104,71 @@ function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
         const { spaceId, pageId } = keys();
         const name = String(node.attrs.name || "");
         const mime = String(node.attrs.mime || "");
-        let url = "";
+        let url = "",
+          gone = false;
         const fetchPlain = async () => {
           const response = await fetch(`/api/files/${node.attrs.fileId}`, { cache: "no-store" });
-          if (!response.ok) throw new Error(String(response.status));
-          const file = await e2ee.decryptFile((v) => spaceKey(spaceId, v), pageId, new Uint8Array(await response.arrayBuffer()));
+          if (!response.ok) throw new ApiError(response.status === 404 ? tr("Die Datei gibt es nicht mehr.", "The file no longer exists.") : tr("Die Datei konnte nicht geladen werden.", "The file could not be loaded."), response.status);
+          const sealed = new Uint8Array(await response.arrayBuffer());
+          const file = await e2ee.decryptFile((v) => spaceKey(spaceId, v), pageId, sealed).catch(() => {
+            throw new Error(tr("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
+          });
           return new Blob([file.bytes as Uint8Array<ArrayBuffer>], { type: file.mime || "application/octet-stream" });
         };
         if (mime.startsWith("image/")) {
           const img = document.createElement("img");
           img.alt = name;
-          dom.append(img);
-          void fetchPlain()
-            .then((blob) => {
-              url = URL.createObjectURL(blob);
-              // For the viewer: which pictures may open on their own.
-              img.dataset.mime = blob.type;
-              img.src = url;
-            })
-            .catch(() => dom.classList.add("failed"));
+          const failed = document.createElement("p");
+          const again = document.createElement("button");
+          again.type = "button";
+          again.className = "button compact";
+          again.textContent = tr("Erneut versuchen", "Try again");
+          const show = () => {
+            dom.classList.remove("failed");
+            dom.replaceChildren(img);
+            void fetchPlain()
+              .then((blob) => {
+                if (gone) return;
+                url = URL.createObjectURL(blob);
+                // For the viewer: which pictures may open on their own.
+                img.dataset.mime = blob.type;
+                img.src = url;
+              })
+              .catch(() => {
+                dom.classList.add("failed");
+                failed.textContent = `${name ? `${name}: ` : ""}${tr("Das Bild konnte nicht geladen werden.", "The image could not be loaded.")}`;
+                dom.replaceChildren(failed, again);
+              });
+          };
+          again.onclick = show;
+          show();
         } else {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "e2ee-file-download";
           button.textContent = `🔒 ${name}`;
-          button.onclick = () =>
-            void fetchPlain().then((blob) => {
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(blob);
-              link.download = name || "file";
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-            });
+          button.onclick = () => {
+            button.disabled = true;
+            void fetchPlain()
+              .then((blob) => {
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = name || "file";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+              })
+              .catch((e) => reportError(e))
+              .finally(() => (button.disabled = false));
+          };
           dom.append(button);
         }
-        return { dom, destroy: () => url && URL.revokeObjectURL(url) };
+        return {
+          dom,
+          destroy: () => {
+            gone = true;
+            if (url) URL.revokeObjectURL(url);
+          },
+        };
       };
     },
   });

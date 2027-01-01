@@ -2721,6 +2721,7 @@ const pages: Scene[] = [
     id: "chat-general",
     group: "Pages",
     title: "Chat – a space's General channel with a message",
+    covers: ["components/chat/chat-conversation.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
@@ -5879,6 +5880,7 @@ const editorScenes: Scene[] = [
     id: "focus-mode",
     group: "Documents & editor",
     title: "Focus mode",
+    covers: ["components/focus-bar.tsx"],
     devices: ["desktop"],
     path: docPath,
     steps: async (page) => {
@@ -5886,7 +5888,7 @@ const editorScenes: Scene[] = [
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("Focus mode");
       await page.getByLabel("Search or command").press("Enter");
-      await page.getByRole("status", { name: "Focus mode" }).waitFor();
+      await page.getByRole("region", { name: "Focus mode" }).waitFor();
     },
   },
 ];
@@ -6203,6 +6205,62 @@ const databaseScenes: Scene[] = [
       await builder.getByRole("tab", { name: "Preview" }).click();
       await builder.getByRole("button", { name: "Start", exact: true }).click();
       await builder.locator(".survey-scale").first().waitFor();
+    },
+  },
+  // A public survey: a required slider without an answer looks unanswered (#2025).
+  {
+    id: "public-survey",
+    group: "Public",
+    title: "Survey – a slider without an answer, a ranking",
+    covers: ["components/survey-runner.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Team survey" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "mood", name: "Mood", type: "number" },
+          { id: "order", name: "Order", type: "multiselect", options: ["Workshop", "Hike", "Dinner"] },
+        ],
+        views: database.views,
+      });
+      const items = [
+        { kind: "question", id: "q1", type: "slider", field: "mood", title: "How happy are you with the last month?", required: true },
+        { kind: "question", id: "q2", type: "ranking", field: "order", title: "What should come first?" },
+      ];
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Team survey", survey: { enabled: true, items } } });
+      await ctx.open(`/forms/${(await read()).form.token}`);
+      await page.getByRole("slider").waitFor();
+    },
+  },
+  // Moving an entry of a shared calendar through an edit link: an ordinary dialog (#2025).
+  {
+    id: "public-calendar-move",
+    group: "Public",
+    title: "Shared calendar – move an entry",
+    covers: ["components/public-calendar-grid.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Studio bookings" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+        ],
+        views: [{ id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "start" }],
+      });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Review", start: "2026-10-14" } });
+      const { token } = (await ctx.command({ action: "share.create", pageId: db, role: "editor", name: "Team" })) as { token: string };
+      await ctx.open(`/share/${token}/${db}?view=calendar&month=2026-10`);
+      await button(page, "Move Review").click();
+      await waitDialog(page, "Move Review");
     },
   },
   // The form designer: "Formatting and pictures" of a long text question
@@ -7497,6 +7555,66 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, RECORD);
     },
   },
+  // Ctrl+F in an open record searches the record, not the page behind it (#2025).
+  {
+    id: "record-find",
+    group: "Databases",
+    title: "Find on page – in an open record",
+    covers: ["components/find-in-page.tsx"],
+    devices: ["desktop"],
+    path: recordPath,
+    steps: async (page) => {
+      await waitDialog(page, RECORD);
+      await page.keyboard.press("ControlOrMeta+f");
+      const bar = page.getByRole("search", { name: "Find on page" });
+      await bar.getByRole("searchbox", { name: "Find on page" }).fill("a");
+      await bar.getByRole("button", { name: "Next match" }).and(page.locator(":enabled")).waitFor();
+    },
+  },
+  // The sprints of a database with two closed ones: velocity in numbers (#2025).
+  {
+    id: "database-sprints",
+    group: "Databases",
+    title: "Sprints – planning and velocity",
+    covers: ["components/database-sprints.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Website relaunch" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
+        ],
+        views: [...database.views, { id: "plan", name: "Planning", type: "sprint", filters: [], sorts: [] }],
+      });
+      await ctx.command({ action: "sprint.setup", pageId: db });
+      const field = ((await read()).database.fields as { id: string; type: string }[]).find((f) => f.type === "sprint")!.id;
+      const add = (title: string, status: string, sprint = "") => ctx.command({ action: "row.create", pageId: db, cells: { title, status, [field]: sprint } });
+      const sprints = async () => (await read()).database.settings.sprints as { id: string; name: string }[];
+      const past = [
+        { start: "2026-09-14", end: "2026-09-27", rows: ["Site map", "Colours", "Header", "Footer"], done: 3 },
+        { start: "2026-09-28", end: "2026-10-11", rows: ["Contact form", "Search"], done: 1 },
+      ];
+      for (const [i, { start, end, rows, done }] of past.entries()) {
+        const { id: sprintId, name } = (await sprints())[i];
+        await ctx.command({ action: "sprint.update", pageId: db, sprintId, name, start, end, goal: "" });
+        for (const [n, title] of rows.entries()) await add(title, n < done ? "Done" : "Open", sprintId);
+        await ctx.command({ action: "sprint.create", pageId: db });
+        await ctx.command({ action: "sprint.complete", pageId: db, sprintId, moveTo: "backlog" });
+      }
+      const next = (await sprints())[2];
+      await ctx.command({ action: "sprint.update", pageId: db, sprintId: next.id, name: next.name, start: "2026-10-12", end: "2026-10-25", goal: "The first pages are online" });
+      await add("Imprint", "Done", next.id);
+      await add("Blog", "Open", next.id);
+      await ctx.open(`#page=${db}`);
+      await openView(page, "Planning");
+      await page.getByRole("region", { name: "Velocity" }).scrollIntoViewIfNeeded();
+    },
+  },
   // Previous / next record at the top of an open record (#1200), opened
   // from a page: "Back to …" above its title.
   {
@@ -8163,6 +8281,18 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.locator(".comment-system").waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // What the server did not answer is not an empty list (#2027).
+  {
+    id: "members-load-failed",
+    group: "Settings",
+    title: "Members – the invitations did not load",
+    covers: ["components/load-state.tsx", "components/settings-ui.tsx", "components/settings/user-context.tsx", "components/settings/user/members.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/settings?workspace=*", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await ctx.open("#settings/members");
+      await button(page, "Try again").scrollIntoViewIfNeeded();
     },
   },
   // Settings → Freigaben (#1232): the seeded publications, link and form,
@@ -10248,6 +10378,7 @@ const dialogScenes: Scene[] = [
     title: "Workflow: activate",
     devices: ["desktop"],
     path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/workflow/workflow-view.tsx", "components/workflow/canvas.tsx"],
     steps: async (page) => {
       await button(page, "Activate").click();
       await waitDialog(page, "Activate the workflow");
@@ -11146,7 +11277,7 @@ const presentScenes: Scene[] = [
     group: "Pages",
     title: "The remote of a presentation on a display",
     instanceSettings: { displays: true },
-    covers: ["components/displays/present-remote.tsx", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
+    covers: ["components/displays/present-remote.tsx", "components/displays/present-alive.ts", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
     steps: async (page, ctx) => {
       const display = await onDisplay(page, ctx);
       await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
@@ -11154,6 +11285,20 @@ const presentScenes: Scene[] = [
       await page.locator(".present-remote-forward").click();
       await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
       await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+    },
+  },
+  {
+    id: "present-remote-left",
+    group: "Pages",
+    title: "A presentation on a display goes on while its remote is left",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-bar.tsx", "components/displays/present-host.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page.getByRole("button", { name: "Back to Flowplan" }).click();
+      await page.getByRole("button", { name: "Go on controlling" }).waitFor();
     },
   },
   {
@@ -11459,7 +11604,7 @@ const appointmentScenes: Scene[] = [
 ];
 
 const authScenes: Scene[] = [
-  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
+  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx", "components/auth-screen.tsx", "app/login/page.tsx"] },
   // The language menu of the sign-in page: a popover, a sheet on phones.
   {
     id: "sign-in-language",
@@ -11593,6 +11738,28 @@ const publicScenes: Scene[] = [
       await page.getByText(/^New time:/).waitFor();
     },
   },
+  // The free times did not load (#2027): not "no free times".
+  {
+    id: "appointment-load-failed",
+    group: "Public",
+    title: "Appointment: the free times did not load",
+    signedOut: true,
+    covers: [...appointmentCovers, "components/appointments/slot-picker.tsx", "components/appointments/ask.ts", "components/load-state.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointment(page, ctx, "confirmed");
+      await page.route("**/api/book/move-slots?*", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await button(page, "Move").click();
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    id: "reset-link-expired",
+    group: "Auth",
+    title: "Password reset: a link that no longer works",
+    path: "/reset?token=gallery-expired",
+    signedOut: true,
+    covers: ["app/reset/page.tsx", "components/reset-password.tsx"],
+  },
   {
     // The HTML reference of the OpenAPI document (/api/docs) at an upload:
     // its Idempotency-Key parameter and error answers are shared
@@ -11613,6 +11780,7 @@ const publicScenes: Scene[] = [
     id: "meet-guest-start",
     group: "Public",
     title: "Meeting guest link: start page",
+    covers: ["components/scheduling/guest-meeting.tsx"],
     signedOut: true,
     realTime: true,
     steps: openGuestPage,

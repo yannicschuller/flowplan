@@ -462,7 +462,7 @@ function QuestionTiles({ a, q, focus }: { a: FeatureAssistantState; q: Question;
   // step's or dialog's heading has the focus then).
   useEffect(() => {
     if (focus) heading.current?.focus({ preventScroll: false });
-    // On mount only (each question mounts anew).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only (each question mounts anew)
   }, []);
   const chosen = a.answers[q.id] ?? [];
   return (
@@ -625,8 +625,15 @@ function Checklist({ a }: { a: FeatureAssistantState }) {
   );
 }
 
-function ProposalView({ a }: { a: FeatureAssistantState }) {
+function ProposalView({ a, focus }: { a: FeatureAssistantState; focus: boolean }) {
   const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const summaryId = useId();
+  // As for the questions: it takes the place of the last one.
+  useEffect(() => {
+    if (focus) heading.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only
+  }, []);
   const view = a.levelView();
   const proposed = a.proposed;
   // A card's note: the proposal's reason – "Von dir umgestellt" once its
@@ -653,8 +660,11 @@ function ProposalView({ a }: { a: FeatureAssistantState }) {
         : t(`${view.count} von ${TOTAL_BLOCKS} Funktionen für neue Konten`, `${view.count} of ${TOTAL_BLOCKS} features for new accounts`);
   return (
     <div className="assistant-proposal">
+      <h3 ref={heading} tabIndex={-1} className="sr-only" aria-describedby={summaryId}>
+        {t("Vorschlag", "Proposal")}
+      </h3>
       <div className="assistant-summary-row">
-        <p className="assistant-summary" role="status" aria-live="polite" aria-atomic="true">
+        <p id={summaryId} className="assistant-summary" role="status" aria-live="polite" aria-atomic="true">
           <strong>{summary}</strong>
         </p>
         {proposed?.ai && (
@@ -811,7 +821,7 @@ export function FeatureAssistantView({ a }: { a: FeatureAssistantState }) {
     <div className="feature-assistant" data-phase={a.inProposal ? "proposal" : "questions"}>
       <Progress a={a} />
       {a.inProposal ? (
-        <ProposalView a={a} />
+        <ProposalView a={a} focus={shown.current} />
       ) : (
         <div className="assistant-layout" data-ai={a.ai || undefined}>
           <QuestionTiles key={q.id} a={a} q={q} focus={shown.current} />
@@ -841,7 +851,9 @@ export function FeatureAssistantActions({ a, leading, onBackOut, className = "" 
           {t("Zurück", "Back")}
         </button>
       )}
-      <button type="button" className="button primary" disabled={a.primary.disabled} onClick={() => void a.primary.run()}>
+      {/* "Vorschlag ansehen" and "Übernehmen" are two buttons: a second Enter
+          or the second half of a double click does not apply it unread. */}
+      <button key={a.inProposal ? "apply" : "next"} type="button" className="button primary" disabled={a.primary.disabled} onClick={(e) => (a.inProposal && e.detail > 1 ? undefined : void a.primary.run())}>
         {a.primary.label}
       </button>
     </div>

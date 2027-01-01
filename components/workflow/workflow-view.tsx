@@ -144,7 +144,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
     setRunId(id);
     setTab("runs");
   };
-  const renderGraph = (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect: (id: string | null) => void) => (
+  const renderGraph = (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect?: (id: string | null) => void) => (
     <ReadOnlyGraph graph={graph} ws={ws} statuses={statuses} selected={selected} onSelect={onSelect} list={phone} />
   );
   const tabs: { id: typeof tab; label: string }[] = [
@@ -243,13 +243,13 @@ export default function WorkflowView(props: WorkflowViewProps) {
             canRestore={manage && props.editable && !!state.draft}
             onRestored={props.onReload}
             onError={onError}
-            renderGraph={(graph) => renderGraph(graph, NO_STATUS, null, NOOP)}
+            renderGraph={(graph) => renderGraph(graph, NO_STATUS, null)}
           />
         ) : tab === "runs" ? (
           runId ? (
             <RunView runId={runId} canEdit={manage} onBack={() => setRunId(null)} onError={onError} renderGraph={renderGraph} onApprovals={() => setTab("approvals")} />
           ) : (
-            <RunList pageId={pageId} graph={shownGraph} onOpen={setRunId} onError={onError} />
+            <RunList pageId={pageId} graph={shownGraph} onOpen={setRunId} />
           )
         ) : canEditDraft ? (
           <Editor {...props} ws={ws} live={live} onActivate={() => setActivating(true)} onOpenRun={openRun} />
@@ -258,7 +258,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
             {phone && manage && <p className="wf-note muted">{t("Bearbeiten auf Tablet oder Computer.", "Edit on a tablet or computer.")}</p>}
             {!manage && state.status === "draft" && <p className="muted">{t("Dieser Workflow wurde noch nicht aktiviert.", "This workflow has not been activated yet.")}</p>}
             {(manage ? shownGraph : state.active?.graph) && (
-              <ReadOnlyGraph graph={(manage ? shownGraph : state.active?.graph)!} ws={ws} statuses={NO_STATUS} selected={null} onSelect={NOOP} list={phone} />
+              <ReadOnlyGraph graph={(manage ? shownGraph : state.active?.graph)!} ws={ws} statuses={NO_STATUS} selected={null} list={phone} />
             )}
           </>
         )}
@@ -287,7 +287,8 @@ export default function WorkflowView(props: WorkflowViewProps) {
             setActivating(false);
             props.onReload();
           }}
-          onPick={(id) => live.current?.select(id)}
+          // No editor to open the node in: its name, no link.
+          onPick={canEditDraft ? (id) => live.current?.select(id) : undefined}
           onError={onError}
         />
       )}
@@ -296,7 +297,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
 }
 
 // A graph to look at: the canvas (computers, tablets) or the list (phones).
-function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { graph: WorkflowGraph; ws: Omit<Workspace, "fields">; statuses: Map<string, NodeStatus>; selected: string | null; onSelect: (id: string | null) => void; list: boolean }) {
+function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { graph: WorkflowGraph; ws: Omit<Workspace, "fields">; statuses: Map<string, NodeStatus>; selected: string | null; onSelect?: (id: string | null) => void; list: boolean }) {
   const { fields } = useDatabases(databasesOf(graph));
   const full = useMemo(() => ({ ...ws, fields }), [ws, fields]);
   const noop = NOOP;

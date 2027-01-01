@@ -50,6 +50,8 @@ export function OfflineOfferPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
+  // Offline use is on, but the copy is not there: only the person can help.
+  const [stuck, setStuck] = useState(false);
   const answer = (value: "enabled" | "later" | "never") => {
     saveOfferAnswer(value);
     onAnswered?.(value);
@@ -72,10 +74,15 @@ export function OfflineOfferPanel({
           ? t("Du wurdest abgemeldet – melde dich erneut an, um die Offline-Kopie zu aktualisieren.", "You were signed out – sign in again to update the offline copy.")
           : result.status === "storage"
             ? storageText()
-            : result.status === "incomplete"
-              ? t("Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.", "Not every page could be stored – they follow with the next update.")
-              : pages === 1 ? t("1 Seite auf diesem Gerät offline verfügbar.", "1 page available offline on this device.") : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
+            : result.status === "disabled"
+              ? t("Offline-Nutzung konnte nicht eingeschaltet werden.", "Offline use could not be switched on.")
+              : result.status === "incomplete"
+                ? t("Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.", "Not every page could be stored – they follow with the next update.")
+                : pages === 1 ? t("1 Seite auf diesem Gerät offline verfügbar.", "1 page available offline on this device.") : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
       );
+      const failed = result.status === "signed-out" || result.status === "storage" || result.status === "disabled";
+      setStuck(failed);
+      if (failed) return;
       setDone(true);
       answer("enabled");
     } catch (error) {
@@ -101,9 +108,10 @@ export function OfflineOfferPanel({
         <a href={settingsHash({ area: "settings", section: "devices", anchor: "offline" })}>{t("Zu den Einstellungen", "To the settings")}</a>
       </p>
       {progress && (
-        <div className="import-sources-progress" role="status">
-          <progress max={progress[1] || 1} value={progress[0]} />
-          <span>{`${t("Wird gespeichert …", "Saving …")} ${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
+        <div className="import-sources-progress">
+          <progress max={progress[1] || 1} value={progress[0]} aria-label={t("Fortschritt", "Progress")} />
+          <span role="status">{t("Wird gespeichert …", "Saving …")}</span>
+          <span>{`${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
         </div>
       )}
       {message && (
@@ -114,14 +122,18 @@ export function OfflineOfferPanel({
       {!done && (
         <div className="offline-offer-actions">
           <button type="button" className="button primary" disabled={busy} onClick={() => void enable()}>
-            <CloudArrowDown size={16} aria-hidden /> {t("Offline nutzen", "Use offline")}
+            <CloudArrowDown size={16} aria-hidden /> {stuck ? t("Erneut versuchen", "Try again") : t("Offline nutzen", "Use offline")}
           </button>
-          <button type="button" className="button" disabled={busy} onClick={() => answer("later")}>
-            {t("Später", "Later")}
-          </button>
-          <button type="button" className="text-button" disabled={busy} onClick={() => answer("never")}>
-            {t("Nicht mehr fragen", "Don't ask again")}
-          </button>
+          {!stuck && (
+            <>
+              <button type="button" className="button" disabled={busy} onClick={() => answer("later")}>
+                {t("Später", "Later")}
+              </button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => answer("never")}>
+                {t("Nicht mehr fragen", "Don't ask again")}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -217,7 +229,8 @@ export default function OfflineOfferPrompt({
         workspaceId={workspaceId}
         onStart={() => (own.current = true)}
         onAnswered={(answer) => {
-          // After switching on the outcome stays a moment.
+          // After switching on the outcome stays a moment; without a copy
+          // the card stays with its message and another try.
           if (answer === "enabled") {
             onEnabled?.();
             window.setTimeout(close, 5000);
