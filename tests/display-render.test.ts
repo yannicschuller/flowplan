@@ -280,6 +280,26 @@ test("a chart has at most 40 points, the rest summed up as Other", async () => {
   assert.equal(data.points.reduce((sum, p) => sum + p.value, 0), position, "nothing is lost");
 });
 
+test("records linked to one titled by a person: a board's column and a chart's points have the name (#2081)", async () => {
+  const define = (pageId: string, fields: unknown[], views: unknown[] = []) => run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
+  const team = await page("database", "Team"),
+    jobs = await page("database", "Jobs");
+  await define(team, [{ id: "title", name: "Who", type: "person" }]);
+  await define(jobs, [{ id: "title", name: "Name", type: "text" }, { id: "with", name: "With", type: "relation", relationPage: team }], [{ id: "board", name: "Board", type: "board", groupBy: "with", filters: [], sorts: [] }]);
+  const people = [await user("Zoe Lang"), await user("Ben Ito"), await user("Mia Roth")];
+  for (const [i, person] of people.entries()) {
+    await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", wid, person.id);
+    const one = (await act({ action: "row.create", pageId: team, cells: { title: person.id } })).id;
+    await act({ action: "row.create", pageId: jobs, cells: { title: `Job ${i}`, with: [one] } });
+  }
+  const reader = new Reader(ctx),
+    source = (await reader.source(jobs))!;
+  const board = (await renderBoard((await openDatabase(reader, source, "board"))!))!;
+  assert.deepEqual(board.columns.map((c) => c.name).sort(), ["Ben Ito", "Mia Roth", "Zoe Lang"]);
+  const body = (await chart((await openDatabase(reader, source))!, { kind: "bar", xField: "with", order: "label_asc" }))!;
+  assert.deepEqual(body.points.map((p) => p.label), ["Ben Ito", "Mia Roth", "Zoe Lang"]);
+});
+
 // ---- Documents ----
 
 test("a table of contents covers spoilers and leaves suggestions out, whatever the text holds", async () => {
