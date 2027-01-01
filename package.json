@@ -137,7 +137,7 @@
   },
   "devDependencies": {
     "@babel/parser": "^8.1.9",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/papaparse": "^5.5.3",
