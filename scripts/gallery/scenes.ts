@@ -12,6 +12,7 @@ import { aiScenes } from "./scenes/ai";
 import { recordScenes } from "./scenes/records";
 import { fileScenes } from "./scenes/files";
 import { accountScenes } from "./scenes/account";
+import { chatScenes } from "./scenes/chat";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
@@ -16125,4 +16126,5 @@ export const SCENES: Scene[] = [
   ...recordScenes,
   ...fileScenes,
   ...accountScenes,
+  ...chatScenes,
 ];
