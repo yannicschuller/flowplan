@@ -176,7 +176,7 @@ test("Enter in a table cell leads back to the cell, a closed search to its butto
 
 test("the panel of a toolbar chip closes when Tab leaves it, not within it", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "On phones the panel is a sheet, which keeps the focus");
-  const { id } = await database(page, [TABLE], ["Alpha"]);
+  const { id } = await database(page, [TABLE], ["Alpha"], [{ id: "note", name: "Notiz", type: "text" }]);
   await page.goto(`/#page=${id}`);
   const chip = page.locator("button.toolbar-chip", { hasText: "Eigenschaften" });
   await expect(chip).toBeVisible({ timeout: LOAD });

@@ -112,6 +112,8 @@ test("a dialog from a menu that opens at the pointer gives the focus back to its
     await page.getByRole("menuitem", { name: "Als Markdown exportieren …", exact: true }).press("Enter");
     const dialog = page.getByRole("dialog", { name: "Bereich exportieren" });
     await expect(dialog).toBeVisible();
+    // The closed menu looks a frame later whether the focus got lost.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(button, how).toBeFocused();

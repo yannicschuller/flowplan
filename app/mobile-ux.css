@@ -475,10 +475,10 @@ label.hit-check {
     position: relative;
   }
   /* Around a checkbox, not over it: the box itself stays the target. */
-  :where(.hit-check, .document-editor ul[data-type="taskList"] > li > label) {
+  :where(.hit-check, .ai-results-all, .ai-results-remember, .pdf-template-check, .document-editor ul[data-type="taskList"] > li > label) {
     z-index: 0;
   }
-  :where(.hit-check, .document-editor ul[data-type="taskList"] > li > label)::after {
+  :where(.hit-check, .ai-results-all, .ai-results-remember, .pdf-template-check, .document-editor ul[data-type="taskList"] > li > label)::after {
     z-index: -1;
   }
   /* Block handles reach out into the margin left of the text, not over it,

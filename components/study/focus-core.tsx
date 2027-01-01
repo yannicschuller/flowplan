@@ -44,7 +44,7 @@
 //   so the buttons say what happens in the session (again soon / done)
 //   instead of an interval.
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -530,9 +530,10 @@ export function FocusSession({
       busy.current = false;
     }
   }, [history, shown, phase, show, t]);
-  // Keys win over the app's shortcuts while the session is open.
+  // Keys win over the app's shortcuts while the session is open. Renewed with
+  // the card shown, not a moment later: a quick Z takes back what is seen.
   const actions = backend.actions;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       // Dialogs and menus above the session and form fields keep their keys.
