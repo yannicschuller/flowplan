@@ -9,6 +9,7 @@
 import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { exportName } from "@/lib/export-name";
+import { nativeApp } from "@/lib/native-app";
 import { tr } from "@/lib/locale-tag";
 import { downloadBlob } from "./ui";
 import { cancelImport, waitForJob, type JobStep } from "./import-client";
@@ -55,7 +56,7 @@ async function exportedFile(url: string, init: RequestInit, { signal, onStart, o
     throw error.message === "network" ? new Error(tr("Keine Verbindung zum Server.", "No connection to the server.")) : error;
   });
 }
-// A download of the browser's (the phone apps take it over themselves).
+// A download of the browser's.
 export function downloadAddress(url: string) {
   const link = document.createElement("a");
   link.href = url;
@@ -80,7 +81,8 @@ export async function prepareExport(url: string, fallbackName: string, watch: Ex
 }
 export async function prepareLargeExport(url: string, watch: ExportWatch = {}, init: RequestInit = {}): Promise<HandOver> {
   const address = await exportedFile(url, init, watch);
-  return () => downloadAddress(address);
+  // The phone apps' share sheet takes the file itself, under its name.
+  return nativeApp()?.saveFile ? await prepareExport(address, "flowplan", watch) : () => downloadAddress(address);
 }
 export async function downloadExport(url: string, fallbackName: string) {
   (await prepareExport(url, fallbackName))();

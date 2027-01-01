@@ -54,6 +54,23 @@ test("a large export starts a job, says how far it is and is downloaded by its a
   );
 });
 
+test("the phone apps get the finished file itself, under its name", async () => {
+  const saved = new Promise<unknown[]>((resolve) => Object.assign(globalThis, { window: { FlowplanApp: { platform: "android", version: "1.6.3", saveFile: (...file: unknown[]) => resolve(file) } } }));
+  const headers = { "content-type": "application/zip", "content-disposition": "attachment; filename=\"flowplan.zip\"; filename*=UTF-8''B%C3%BCro.zip" };
+  try {
+    await answering(
+      (call) => (call.includes("/api/export/file") ? new Response("ZIP", { headers }) : Response.json(call.includes("/job") ? { status: "done", result: { file: FILE, size: 3 } } : { job: JOB })),
+      async (asked) => {
+        (await prepareLargeExport("/api/export/epub?space=s"))();
+        assert.deepEqual(await saved, ["Büro.zip", btoa("ZIP"), "application/zip"]);
+        assert.equal(asked.at(-1), `GET /api/export/file?id=${FILE}`);
+      },
+    );
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
 test("one record or page is answered right away, without a job", async () => {
   await answering(
     () => new Response("PDF"),
