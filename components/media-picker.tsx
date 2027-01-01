@@ -17,6 +17,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { MediaFilterKind, MediaItem } from "@/lib/media-library";
 import { loadFailure } from "@/lib/load-failure";
 import { LoadFailed } from "./load-state";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 export type MediaPick = { id: string; url: string; name: string; mime: string; size: number };
 // "images": pictures only (covers); "documents": everything but pictures,
@@ -168,7 +169,7 @@ export function MediaPickerList({
               <span className="media-picker-thumb">
                 {item.kind === "image" ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.url} alt="" loading="lazy" />
+                  <img src={smallPictureUrl(item.url, 480, item.name)} alt="" loading="lazy" decoding="async" />
                 ) : item.kind === "pdf" ? (
                   <FilePdf size={34} weight="duotone" />
                 ) : (

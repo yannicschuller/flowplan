@@ -47,6 +47,7 @@ import { onFileRenamed } from "./file-rename";
 import { openFileVersions } from "./file-versions";
 import { OfficeEditLink } from "./office-edit-link";
 import { sameCell } from "@/lib/row-patch";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
 // id is the picker's, so trying the same title again never makes a second one.
@@ -942,7 +943,7 @@ function FilesInput({
             <li key={url}>
               {image(url) && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt="" className="file-thumb" />
+                <img src={smallPictureUrl(url, 96, fileLabel(url, names))} alt="" className="file-thumb" />
               )}
               {/* A 3D file (#384): the link opens the 3D viewer. */}
               {!image(url) && isModelName(fileLabel(url, names)) && <Cube size={16} aria-hidden className="file-model-icon" />}

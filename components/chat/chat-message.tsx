@@ -23,6 +23,7 @@ import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-clien
 import type { WebhookCard } from "@/lib/chat-webhook-format";
 import { useToolbarKeys } from "../toolbar-keys";
 import { focusSoon } from "../focus-after";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -185,7 +186,7 @@ export function ChatMessageItem({
                 <li key={f.id}>
                   <a href={f.url} target="_blank" rel="noopener noreferrer" className="chat-file-image">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.url} alt={f.name} loading="lazy" />
+                    <img src={smallPictureUrl(f.url, 480, f.name)} alt={f.name} loading="lazy" decoding="async" />
                   </a>
                 </li>
               ) : (

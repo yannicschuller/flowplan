@@ -98,6 +98,7 @@ import { pageRole } from "@/lib/permissions";
 import { compactHeaderOn } from "@/lib/compact-header";
 import { publicBranding } from "@/lib/publication-meta";
 import { requestBrand } from "@/lib/branding";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
@@ -710,7 +711,7 @@ async function renderPublishedPage({
                 {image && (
                   <span className="gallery-cover">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image} alt="" loading="lazy" decoding="async" />
+                    <img src={smallPictureUrl(image, 960)} alt="" loading="lazy" decoding="async" />
                   </span>
                 )}
                 <strong>
