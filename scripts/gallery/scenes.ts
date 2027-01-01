@@ -4310,6 +4310,33 @@ const pages: Scene[] = [
       await waitDialog(page, "Create account");
     },
   },
+  // An action for the selection, while it runs: the count on its button. The
+  // commands are answered here, nobody is signed out.
+  {
+    id: "admin-users-bulk",
+    group: "Admin",
+    title: "Users: ending the sessions of several, 3 done",
+    covers: ["components/settings/admin/users.tsx"],
+    steps: async (page, ctx) => {
+      let asked = 0;
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "admin.revoke") return await route.fallback();
+          // The fourth never ends.
+          if (++asked > 3) return;
+          await new Promise((done) => setTimeout(done, 250));
+          await route.fulfill({ json: { ok: true } });
+        },
+      );
+      await ctx.open("#settings/instance/users");
+      const boxes = page.locator(".admin-user-table tbody input[type=checkbox]");
+      for (let i = 0; i < 5; i++) await boxes.nth(i).check();
+      await button(page, "End sessions").first().click();
+      await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "End sessions" }).click();
+      await page.locator(".admin-bulk").getByText("3 of 5", { exact: true }).waitFor();
+    },
+  },
   // One account in the side panel, a bottom sheet on phones.
   {
     id: "admin-user-panel",

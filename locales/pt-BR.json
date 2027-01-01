@@ -987,6 +987,7 @@
   "{0} of {1}": "{0} de {1}",
   "{0} of {1} · {2} left": "{0} de {1} · {2} restantes",
   "{0} of {1} {2}": "{0} de {1} {2}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "{0} de {1} contas concluídas. Não funcionou para: {2}. {3}",
   "{0} of {1} cards": "{0} de {1} cartões",
   "{0} of {1} characters. Empty: none.": "{0} de {1} caracteres. Vazio: nenhuma.",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{0} de {1} caracteres. FLOWPLAN_AI_INSTRUCTIONS ou FLOWPLAN_AI_INSTRUCTIONS_FILE define o padrão; os valores salvos têm prioridade.",

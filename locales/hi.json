@@ -987,6 +987,7 @@
   "{0} of {1}": "{1} में से {0}",
   "{0} of {1} · {2} left": "{1} में से {0} · {2} बाकी",
   "{0} of {1} {2}": "{1} {2} में से {0}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "{1} में से {0} खाते पूरे हुए। इनके लिए नहीं हो पाया: {2}. {3}",
   "{0} of {1} cards": "{1} कार्ड में से {0}",
   "{0} of {1} characters. Empty: none.": "{1} में से {0} वर्ण। खाली: कोई नहीं।",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{1} में से {0} वर्ण। FLOWPLAN_AI_INSTRUCTIONS या FLOWPLAN_AI_INSTRUCTIONS_FILE डिफ़ॉल्ट तय करता है; सहेजे गए मानों को प्राथमिकता मिलती है।",

@@ -987,6 +987,7 @@
   "{0} of {1}": "{0} of {1}",
   "{0} of {1} · {2} left": "{0} of {1} · {2} left",
   "{0} of {1} {2}": "{0} of {1} {2}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "{0} of {1} accounts done. It did not work for: {2}. {3}",
   "{0} of {1} cards": "{0} of {1} cards",
   "{0} of {1} characters. Empty: none.": "{0} of {1} characters. Empty: none.",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.",

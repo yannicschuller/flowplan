@@ -987,6 +987,7 @@
   "{0} of {1}": "{0} / {1}",
   "{0} of {1} · {2} left": "{0} / {1} · 剩餘 {2}",
   "{0} of {1} {2}": "{0} / {1} {2}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "已完成 {1} 個帳號中的 {0} 個。未能處理：{2}。{3}",
   "{0} of {1} cards": "{1} 張中的 {0} 張",
   "{0} of {1} characters. Empty: none.": "{0}/{1} 個字元。留空：無。",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{0}/{1} 個字元。預設值由 FLOWPLAN_AI_INSTRUCTIONS 或 FLOWPLAN_AI_INSTRUCTIONS_FILE 設定；已儲存的值優先。",

@@ -987,6 +987,7 @@
   "{0} of {1}": "{0}/{1}",
   "{0} of {1} · {2} left": "{1} 중 {0} · {2} 남음",
   "{0} of {1} {2}": "{0}/{1} {2}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "계정 {1}개 중 {0}개를 처리했습니다. 처리하지 못한 계정: {2}. {3}",
   "{0} of {1} cards": "카드 {1}개 중 {0}개",
   "{0} of {1} characters. Empty: none.": "{1}자 중 {0}자. 비워 두면 없음.",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{1}자 중 {0}자. FLOWPLAN_AI_INSTRUCTIONS 또는 FLOWPLAN_AI_INSTRUCTIONS_FILE이 기본값을 정하며, 저장된 값이 우선합니다.",

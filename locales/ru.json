@@ -987,6 +987,7 @@
   "{0} of {1}": "{0} из {1}",
   "{0} of {1} · {2} left": "{0} из {1} · осталось {2}",
   "{0} of {1} {2}": "{0} из {1} {2}",
+  "{0} of {1} accounts done. It did not work for: {2}. {3}": "Готово учётных записей: {0} из {1}. Не получилось для: {2}. {3}",
   "{0} of {1} cards": "{0} из {1} карточек",
   "{0} of {1} characters. Empty: none.": "{0} из {1} символов. Пусто: нет.",
   "{0} of {1} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.": "{0} из {1} символов. FLOWPLAN_AI_INSTRUCTIONS или FLOWPLAN_AI_INSTRUCTIONS_FILE задаёт значение по умолчанию; сохранённые значения имеют приоритет.",
