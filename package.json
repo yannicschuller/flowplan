@@ -57,7 +57,7 @@
     "@ironcalc/workbook": "^0.9.1",
     "@js-temporal/polyfill": "^0.5.1",
     "@mediapipe/tasks-vision": "1.5.0",
-    "@mlightcad/libredwg-web": "0.9.12",
+    "@mlightcad/libredwg-web": "0.10.4",
     "@myriaddreamin/typst-ts-renderer": "^0.7.0",
     "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
     "@myriaddreamin/typst.ts": "^0.7.0",
