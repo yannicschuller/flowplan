@@ -1349,6 +1349,8 @@ export default function NotebookView({
                     >
                       <span className="notebook-thumb-number">
                         {index + 1}
+                        {/* The space keeps number and title apart when read. */}
+                        {sheet.title && " "}
                         {sheet.title && <span className="notebook-thumb-title">{sheet.title}</span>}
                       </span>
                     </button>
