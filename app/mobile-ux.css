@@ -763,6 +763,11 @@ label.hit-check {
     position: absolute;
     inset: -2px 0 calc(100% - 42px);
   }
+  /* Room below the last one, so that the next section's areas begin below
+     its 44 px. */
+  #favorites-list {
+    padding-bottom: 4px;
+  }
   /* The sidebar's collections: each row (38 px, the next drawn 38 px
      below) is a layer of its own with the name and its menu (30 px). The
      areas lie below the two and reach up to the row's top, the menu's to

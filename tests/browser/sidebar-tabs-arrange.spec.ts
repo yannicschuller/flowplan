@@ -34,7 +34,7 @@ async function setUp(page: Page, modules: string[]) {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
   });
-  return boot as { workspace: { id: string }; user: { id: string }; spaces: { id: string }[] };
+  return boot as { workspace: { id: string }; user: { id: string }; spaces: { id: string; name: string; visibility: string; library?: unknown; deleted_at?: string | null }[] };
 }
 const tabNames = async (page: Page) =>
   page
@@ -268,6 +268,14 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const boot = await setUp(page, ["chat", "scheduling"]);
+  // Specs before this one on the same server may have left AI on or a shelf
+  // behind: their chips ("KI fragen", "Bibliothek") would begin a second row.
+  const without = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(r.ok(), await r.text()).toBe(true);
+  };
+  await without({ action: "admin.ai", settings: { enabled: false } });
+  for (const shelf of boot.spaces.filter((space) => space.library && !space.deleted_at)) await without({ action: "space.update", spaceId: shelf.id, name: shelf.name, private: shelf.visibility === "private", library: false });
   const created = await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kompakt ${Date.now()}` },
