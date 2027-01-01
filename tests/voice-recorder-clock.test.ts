@@ -2,7 +2,7 @@
 // passed, also when the browser slowed a background tab's timers down; the
 // longest recording ends by it, and closing the dialog while the browser
 // still asks for the microphone switches it off again.
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { Window } from "happy-dom";
@@ -69,6 +69,9 @@ const { createRoot } = await import("react-dom/client");
 const { VoiceRecorder } = await import("../components/voice-recorder");
 
 const wait = (ms = 20) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+// Also after a failure: its clock would keep the test running.
+let close: () => Promise<void> = async () => {};
+afterEach(() => close());
 async function recorder(onInsert: (...args: unknown[]) => void = () => {}) {
   Recorder.now = null;
   microphones.length = 0;
@@ -76,8 +79,9 @@ async function recorder(onInsert: (...args: unknown[]) => void = () => {}) {
   document.body.append(host);
   const root = createRoot(host);
   const show = (open: boolean) => act(async () => root.render(h(VoiceRecorder, { open, transcription: false, onClose: () => {}, onInsert })));
+  close = () => act(async () => root.unmount());
   await show(true);
-  return { show, press: (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click()), close: () => act(async () => root.unmount()) };
+  return { show, press: (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click()) };
 }
 const clock = () => document.querySelector(".voice-time")?.textContent;
 
@@ -103,7 +107,6 @@ test("the clock shows the time that has passed, whatever the timers did, and it 
   assert.deepEqual(microphones, [{ on: false }]);
   await view.press(".modal-actions .primary");
   assert.equal(length, 2 * 3600);
-  await view.close();
 });
 
 test("closed while the microphone is asked for: once allowed it is switched off and nothing records", async () => {
@@ -114,5 +117,4 @@ test("closed while the microphone is asked for: once allowed it is switched off 
   await wait();
   assert.deepEqual(microphones, [{ on: false }]);
   assert.equal(Recorder.now, null);
-  await view.close();
 });
