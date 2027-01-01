@@ -1015,7 +1015,8 @@ export default function Whiteboard({
     }
   }, [doc, editable, generation, onReload, pageId, guest, keep, notSaved]);
   // Own changes go out within the tick, others' after their signal; without
-  // the live channel every tick asks, with it a full check every 20 s.
+  // the live channel every tick asks, with it a full check every 20 s. A
+  // hidden tab only sends what is its own.
   const syncNow = useRef(() => {});
   syncNow.current = () => {
     if (inflight.current) signaled.current = true;
@@ -1023,7 +1024,7 @@ export default function Whiteboard({
   };
   useEffect(() => {
     const timer = setInterval(() => {
-      if (dirty.current || signaled.current || !boardLive.current || Date.now() - lastExchange.current > 20_000) void sync();
+      if (dirty.current || (document.visibilityState !== "hidden" && (signaled.current || !boardLive.current || Date.now() - lastExchange.current > 20_000))) void sync();
     }, 900);
     // Also what an earlier save still carries: the browser drops that
     // request with the page.
@@ -1157,6 +1158,7 @@ export default function Whiteboard({
     const startPolling = () => {
       if (poll) return;
       poll = setInterval(async () => {
+        if (document.visibilityState === "hidden") return;
         try {
           const list = await api<{ userId: string; name: string; x: number; y: number; laser?: boolean; view?: Presence["view"] }[]>(
             `/api/whiteboards/${pageId}/cursors`,

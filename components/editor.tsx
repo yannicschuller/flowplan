@@ -377,6 +377,7 @@ import { useDatabaseEntries } from "./database-picker";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
 import { LiveSource } from "./live-source";
+import { claimStream } from "./stream-budget";
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -2073,6 +2074,9 @@ function DocumentEditor({
   // Push channel: changes and cursor moves of the others arrive at once.
   useEffect(() => {
     if (typeof EventSource === "undefined" || !liveOn) return;
+    // Synced blocks beyond the second do without where streams are scarce.
+    const claimed = embedded ? claimStream() : undefined;
+    if (claimed === null) return;
     const params = new URLSearchParams({ page: pageId, generation, client: liveId });
     if (rowId) params.set("row", rowId);
     // What this editor has: "ready" brings what it lacks of the stored
@@ -2084,10 +2088,14 @@ function DocumentEditor({
     // into it ahead of the first save – that save replaces the blank page
     // (lib/document-server.ts), the catch-up would have kept both.
     caughtUp.current = false;
-    const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
-    if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+    const catchUp = !!initial.current.state && created.current && !draftRef.current;
     params.set("format", String(DOCUMENT_FORMAT));
-    const source = new LiveSource(`/api/documents/live?${params}`);
+    const source = new LiveSource(() => {
+      const vector = catchUp ? bytesTo64(Y.encodeStateVector(doc)) : "";
+      if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+      else params.delete("vector");
+      return `/api/documents/live?${params}`;
+    });
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
       let message: { type: string; update?: string; generation?: string; others?: boolean; peer?: LiveCursor["peer"] };
@@ -2153,8 +2161,9 @@ function DocumentEditor({
       live.current = false;
       setLiveState(key, false);
       source.close();
+      claimed?.();
     };
-  }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn]);
+  }, [doc, pageId, rowId, generation, liveId, sync, applyRemote, liveOn, embedded]);
   useEffect(
     () =>
       registerDocumentFlush(async () => {

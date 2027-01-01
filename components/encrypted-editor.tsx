@@ -446,7 +446,8 @@ export default function EncryptedEditor({
   useEffect(() => {
     status("loading");
     void load();
-    const poll = setInterval(() => void load(), 20_000);
+    // A hidden tab does not ask; shown again, the stream says what it missed.
+    const poll = setInterval(() => document.visibilityState !== "hidden" && void load(), 20_000);
     let source: LiveSource | null = null;
     if (typeof EventSource !== "undefined") {
       const params = new URLSearchParams({ page: pageId, generation: "e2ee", client: liveId });
