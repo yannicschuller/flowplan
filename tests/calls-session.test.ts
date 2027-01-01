@@ -487,6 +487,26 @@ test("a microphone that does not start is said at once, without waiting for anot
   await session.leave();
 });
 
+test("so is a picture that cannot be used, who muted everyone and a recording that does not come", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const { session, view } = await inCall();
+  let last = view();
+  const shown: unknown[] = [];
+  const off = session.subscribe(() => {
+    if (view() !== last) shown.push(session.notice()?.text);
+    last = view();
+  });
+  // Without createImageBitmap (here): as with a damaged file.
+  await session.setOwnBackground(new File(["x"], "bild.avif"));
+  assert.equal(shown.at(-1), "effect:picture");
+  Source.last.say({ type: "mute", by: "Eva" });
+  assert.equal(shown.at(-1), "mute:Eva");
+  Source.last.say({ type: "recording", outcome: "declined" });
+  assert.equal(shown.at(-1), "recording:declined");
+  off();
+  await session.leave();
+});
+
 test("an unplugged camera goes off and says so; no other camera switches itself on", async () => {
   const { session, view } = await inCall({ mic: false, cam: true });
   assert.equal(view().cam, true);

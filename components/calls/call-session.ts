@@ -26,6 +26,7 @@ import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant 
 import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
 import { desktopApp } from "@/lib/native-app";
 import { api, ApiError, isTransient } from "../ui";
+import { keepPlace, placeOf, takePlace } from "./call-place";
 import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/lib/calls/video-effects";
 import {
   camera,
@@ -289,29 +290,6 @@ export function devicePeers(people: Participant[], self: string) {
     for (const d of p.devices ?? []) if (d.peer !== self) out.push({ id: d.peer, person: p, media: d.media, hand: d.hand });
   }
   return out;
-}
-
-// A page reloaded while it still joined: the server may have let this tab in
-// and not know that it went. Joining again as the same tab takes that place
-// over at once, instead of asking about "another device". Written only when
-// the page goes and taken once, soon: a duplicated tab copies the storage, and
-// two tabs must never be the same one.
-const PLACE = "flowplan:call-place";
-const PLACE_MS = 60_000;
-const placeOf = (context: CallContext, userId: string) => `${context.kind}:${context.id}:${userId}`;
-function keepPlace(place: string, client: string) {
-  try {
-    sessionStorage.setItem(PLACE, JSON.stringify({ place, client, at: Date.now() }));
-  } catch {}
-}
-function takePlace(place: string): string | null {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(PLACE) ?? "null") as { place?: unknown; client?: unknown; at?: unknown } | null;
-    sessionStorage.removeItem(PLACE);
-    return kept?.place === place && typeof kept.client === "string" && Math.abs(Date.now() - Number(kept.at)) < PLACE_MS ? kept.client : null;
-  } catch {
-    return null;
-  }
 }
 
 // Where the session talks to: the members' /api/calls, or a meeting's guest
@@ -593,8 +571,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     set({ effectPipeline: pipeline, effectNotice: said });
     if (said && said !== effectNoticed) {
       effectNoticed = said;
-      notice = { text: `effect:${said}`, at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say(`effect:${said}`);
     }
   };
   // The camera track sent: the raw one (no effect, or the camera's own
@@ -644,8 +621,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       return next.track;
     } catch (e) {
       console.warn("Call: noise suppression", (e as Error)?.message || e);
-      notice = { text: "noise:failed", at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say("noise:failed");
       return raw;
     }
   };
@@ -874,8 +850,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           stopMic();
           void publishMedia().catch(fail);
         } else stopMic();
-        notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say(`mute:${String(data.by || "")}`);
         return;
       case "broadcast": {
         const b: Broadcast = { id: rid(), name: String(data.name || ""), text: String(data.text || ""), at: Number(data.at) || Date.now() };
@@ -885,10 +860,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // A recording request ended or a recording started: the state shows it;
       // a "no" or a failure is noted (never who said no).
       case "recording":
-        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") {
-          notice = { text: `recording:${String(data.outcome)}`, at: Date.now() };
-          for (const listener of [...listeners]) listener();
-        }
+        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") say(`recording:${String(data.outcome)}`);
         return;
     }
   }
@@ -1442,12 +1414,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (ended) return;
       try {
         await saveOwnBackground(file);
+        // The one before did not work, this one does.
+        if (notice?.text === "effect:picture") notice = null;
         set({ ownBackground: true });
         await applyEffect({ kind: "image", image: "own" }, true);
       } catch (e) {
         console.warn("Call: own background", (e as Error)?.message || e);
-        notice = { text: "effect:picture", at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say("effect:picture");
       }
     },
     removeOwnBackground: async () => {

@@ -240,6 +240,9 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await page.getByLabel("Mail-Passphrase").fill("falsche Passphrase");
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(page.getByText("Passphrase oder Schlüssel stimmt nicht.")).toBeVisible({ timeout: 20_000 });
+    // Marked, described by the message, and the caret is back in it.
+    await expect(page.getByLabel("Mail-Passphrase")).toBeFocused();
+    await expect(page.getByLabel("Mail-Passphrase")).toHaveAccessibleDescription("Passphrase oder Schlüssel stimmt nicht.");
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(list.locator(".mail-row", { hasText: "Kurze Frage" })).toBeVisible({ timeout: 30_000 });
@@ -916,6 +919,23 @@ test("mail: what could not be stored or sent is offered again; an open mail is n
     fake.refuseAppend = false;
     refuse();
     await expect.poll(() => stored("Noch ein Text"), { timeout: 20_000 }).toBe(true);
+
+    // Sending taken back while a copy of it still goes up: the next one replaces that.
+    let arrive = () => {};
+    const sending = appends();
+    fake.hold = (command) => (/^APPEND /.test(command) ? new Promise<void>((done) => (arrive = done)) : undefined);
+    await write("Halber Text");
+    await expect.poll(appends, { timeout: 20_000 }).toBeGreaterThan(sending);
+    await text.press("Control+Enter");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(text).toHaveValue("Halber Text");
+    await text.fill("Halber Text und der Rest");
+    fake.hold = null;
+    arrive();
+    await text.press("Escape");
+    await expect.poll(() => stored("Halber Text und der Rest"), { timeout: 20_000 }).toBe(true);
+    const halves = () => fake.mailboxes.get("Drafts")!.messages.filter((m) => !m.flags.includes("\\Deleted") && m.raw.toString().includes("Halber Text"));
+    await expect.poll(() => halves().length, { timeout: 20_000 }).toBe(1);
 
     // Sending taken back while the next mail is open: that one is stored first.
     await write("Zweiter Text");

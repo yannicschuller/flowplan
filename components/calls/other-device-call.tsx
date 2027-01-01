@@ -6,7 +6,8 @@
 // calls/call-store.ts joinCall with the device check; the call screen then
 // asks whether to add this device or move the call here). Hidden while this
 // tab is in that call itself (or handed it to the iPhone/Android app's
-// native call layer), and for a call the person dismissed it for.
+// native call layer, or was reloaded while it joined: ./call-place.ts), and
+// for a call the person dismissed it for.
 //
 // The list comes from GET /api/calls/mine – only the person's own calls
 // whose context still lets them in (lib/calls/store.ts myCalls) – asked for
@@ -22,6 +23,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { api } from "../ui";
 import { useT } from "../i18n";
+import { keptPlace, placeOf } from "./call-place";
 import { activeCall, handedToAppAt, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import "@/app/call-button.css";
 
@@ -40,16 +42,21 @@ export function OtherDeviceCall({ workspaceId, self }: { workspaceId: string; se
   // list was asked for again (the server may not have heard the leave yet).
   const [skip, setSkip] = useState<string | null>(null);
   const lastOwn = useRef<string | null>(null);
+  // The call whose place on the server may be this tab's own, from before it
+  // was reloaded; the list is asked for again once that is over.
+  const [reloaded, setReloaded] = useState<string | null>(null);
   const load = useCallback(() => {
     if (document.visibilityState === "hidden") return;
     api<{ calls: MyCall[] }>(`/api/calls/mine?workspace=${encodeURIComponent(workspaceId)}`).then(
       (answer) => {
-        setCalls(Array.isArray(answer.calls) ? answer.calls : []);
+        const list = Array.isArray(answer.calls) ? answer.calls : [];
+        setCalls(list);
+        setReloaded(list.find((c) => keptPlace(placeOf(c.context, self.id)))?.key ?? null);
         setSkip(null);
       },
       () => {},
     );
-  }, [workspaceId]);
+  }, [workspaceId, self.id]);
   useEffect(() => {
     const before = lastOwn.current;
     lastOwn.current = ownKey;
@@ -76,8 +83,8 @@ export function OtherDeviceCall({ workspaceId, self }: { workspaceId: string; se
       document.removeEventListener("visibilitychange", visible);
     };
   }, [shown, load]);
-  const call = shown ? otherDeviceCall(calls, ownKey, dismissed, handedToAppAt, skip) : null;
-  const showing = !!call;
+  const call = shown ? otherDeviceCall(calls.filter((c) => c.key !== reloaded), ownKey, dismissed, handedToAppAt, skip) : null;
+  const showing = !!call || !!reloaded;
   useEffect(() => {
     if (!showing) return;
     const timer = window.setInterval(load, REFRESH_MS);

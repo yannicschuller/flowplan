@@ -63,6 +63,8 @@ export type ComposeDraft = {
   answered: { folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
+  // Taken back from sending while a copy of it still went there: where it is then.
+  storing?: Promise<ComposeDraft["saved"]>;
   // Written before – taken back from sending, or in no folder: saved without
   // another change.
   unsaved?: boolean;
@@ -255,7 +257,7 @@ export function MailCompose({
   const locale = useLocale();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
-  const [draft, setDraft] = useState<ComposeDraft>(initial);
+  const [draft, setDraft] = useState<ComposeDraft>(() => (initial.storing ? { ...initial, storing: undefined } : initial));
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
@@ -271,10 +273,20 @@ export function MailCompose({
   const failure = useRef<unknown>(null);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
   // On its way to "Entwürfe" now, and when it may go there again by itself.
-  const storing = useRef(false);
+  const storing = useRef(!!initial.storing);
   const againAt = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  // The next copy waits for the one still going up, and replaces it.
+  useEffect(() => {
+    if (!initial.storing) return;
+    savingRef.current = initial.storing.then((saved) => {
+      storing.current = false;
+      draftRef.current = { ...draftRef.current, saved };
+      setDraft((d) => ({ ...d, saved }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
   const senders = useMemo(() => senderOptions(snapshot.accounts), [snapshot.accounts]);
   const from = account ? senderAddress(account, draft.from) : "";

@@ -10,6 +10,8 @@
 // noted on its record (subject and time) for the record's timeline.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CaretLeft, CaretRight, EnvelopeSimple, Fingerprint, PaperPlaneTilt, Stop, Warning } from "@phosphor-icons/react";
+import { invalid } from "@/lib/field-error";
+import { DecryptError } from "@/lib/mail-vault";
 import { senderAddress, senderOptions } from "@/lib/mail-app/accounts";
 import type { PlaceholderContext } from "@/lib/mail-app/placeholders";
 import { FAILURES_STOP, PAUSE_DEFAULT, PAUSE_MAX, PAUSE_MIN, SERIAL_MAX, clampPause, serialMail, serialProblems, type SerialProblem, type SerialRecord } from "@/lib/mail-app/serial";
@@ -86,13 +88,21 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
   const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const go = async (work: () => Promise<void>) => {
+  // Wrong is the passphrase only by this error, not when the connection fails.
+  const [wrong, setWrong] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const go = async (work: () => Promise<void>, typed = false) => {
     setBusy(true);
     setError("");
+    setWrong(false);
     try {
       await work();
     } catch (e) {
       setError(mailErrorText(e, t));
+      if (typed && e instanceof DecryptError) {
+        setWrong(true);
+        field.current?.focus();
+      }
     } finally {
       setBusy(false);
     }
@@ -104,16 +114,16 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
       className="serial-mail-unlock"
       onSubmit={(e) => {
         e.preventDefault();
-        void go(() => runtime.unlock(passphrase));
+        void go(() => runtime.unlock(passphrase), true);
       }}
     >
       <p>{t("Gesendet wird über dein Mailkonto. Entsperre dafür Mail.", "Mails go out through your mail account. Unlock mail for it.")}</p>
       <label>
         {t("Mail-Passphrase", "Mail passphrase")}
-        <PasswordInput autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="current-password" />
+        <PasswordInput ref={field} {...invalid("serial-mail-unlock-error", wrong)} autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="current-password" />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p id="serial-mail-unlock-error" className="form-error" role="alert">
           {error}
         </p>
       )}
