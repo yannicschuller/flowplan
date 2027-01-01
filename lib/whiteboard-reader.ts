@@ -3,6 +3,7 @@
 // through the elements (components/whiteboard/whiteboard.tsx).
 import { readingOrder } from "./whiteboard-frames";
 import { isMindLine, isMindRoot, isMindTopic } from "./whiteboard-mind-kind";
+import { guestLabel } from "./guest-name";
 import { nextMenuIndex } from "./menu-keys";
 import { connectorPoint, itemText, type WhiteboardItem } from "./whiteboard-model";
 import { boardEmbed } from "./whiteboard-embeds";
@@ -19,7 +20,7 @@ const short = (text: string) => {
 // stored in its place before 0.18.0.
 const given = (name: string | undefined, before: string) => (name && name !== before ? name : "");
 export const givenAuthor = (name: string | undefined) => given(name, "Unbekannt");
-export const messageAuthor = (t: T, name: string | undefined) => givenAuthor(name) || t("Unbekannt", "Unknown");
+export const messageAuthor = (t: T, name: string | undefined) => guestLabel(t, givenAuthor(name)) || t("Unbekannt", "Unknown");
 export const presenterName = (t: T, name: string | undefined) => given(name, "Jemand") || t("Jemand", "Someone");
 
 export function itemKind(t: T, item: WhiteboardItem): string {

@@ -279,6 +279,7 @@ import { isUndoSink } from "@/lib/system-undo";
 import { announce } from "@/lib/announce";
 import { nextMenuIndex } from "@/lib/menu-keys";
 import { controlTakesKey, SURFACE_CONTROLS } from "@/lib/surface-keys";
+import { guestLabel } from "@/lib/guest-name";
 import { itemFrame, itemKind, itemName, itemPlace, nextItem, presenterName } from "@/lib/whiteboard-reader";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
@@ -2143,7 +2144,7 @@ export default function Whiteboard({
     else if (action === "column") place(stackItems(list, "y"));
     else {
       // Not only who is here now: whoever has left the board is a member still.
-      const names = new Map([...members.map((m) => [m.id, m.name] as const), ...cursors.get().map((p) => [p.user_id, p.name] as const)]);
+      const names = new Map([...members.map((m) => [m.id, m.name] as const), ...cursors.get().map((p) => [p.user_id, guestLabel(t, p.name)] as const)]);
       if (userId) names.set(userId, userName || t("Ich", "Me"));
       const { positions, labels } = clusterItems(list, action as ClusterMode, (id) => names.get(id) || t("Unbekannt", "Unknown"));
       change(() => {

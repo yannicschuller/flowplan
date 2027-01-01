@@ -19,6 +19,8 @@ import {
   type CursorPeer,
   type CursorRequest,
 } from "./cursor-protocol";
+import { guestLabel } from "./guest-name";
+import { tr } from "./locale-tag";
 import { AUDIENCE_EVENT, audienceOthers, CURSOR_EVENT, LIVE_EVENT, liveOpen as isLiveOpen, type LiveCursor, type LiveState } from "./live-state";
 
 // The editor's live channel (lib/live-state.ts) tells whether it is open:
@@ -111,7 +113,8 @@ export function decorations(state: EditorState, peers: Peer[]) {
     const max = Math.max(0, state.doc.content.size - 1),
       anchor = Math.min(a, max),
       head = Math.min(h, max);
-    const color = cursorColor(peer.userId);
+    const color = cursorColor(peer.userId),
+      name = guestLabel(tr, peer.name);
     marks.push(
       Decoration.widget(
         head,
@@ -120,12 +123,12 @@ export function decorations(state: EditorState, peers: Peer[]) {
           caret.className = "collaborator-cursor";
           caret.dataset.peer = peer.id;
           caret.style.setProperty("--cursor-color", color);
-          caret.setAttribute("aria-label", `${peer.name}: Cursor`);
+          caret.setAttribute("aria-label", `${name}: Cursor`);
           caret.setAttribute("role", "img");
           caret.contentEditable = "false";
           const label = document.createElement("span");
           label.className = "collaborator-name";
-          label.textContent = peer.name;
+          label.textContent = name;
           caret.append(label);
           return caret;
         },
