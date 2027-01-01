@@ -26,14 +26,20 @@ import { isGuest, memberRole, requirePage } from "../permissions";
 import type { Identity } from "../types";
 import { renderContext } from "./context";
 import { signalDisplay } from "./events";
-import { endPresentations, presentationById, presentationOn, presentationsOf, remoteChannel, type PresentationRow } from "./present-store";
+import { endPresentations, endReason, noteEnd, presentationById, presentationOn, presentationsOf, remoteChannel, type EndReason, type PresentationRow } from "./present-store";
 import { Reader, renderMedia, slideDeck, within, type SlideDeck } from "./render";
 import { DisplayError, ONLINE_MS, displayRow, displaysOn, ownPresenting, presentable, tooMany, type DisplayRow } from "./store";
 import type { Block, MediaWidth } from "./types";
 
 export type Present = { id: string; kind: "slides" | "board"; title: string; by: string; count: number; index: number };
 
-const ended = () => new DisplayError(410, "ended", ct("Diese Präsentation ist beendet.", "This presentation has ended."));
+// `reason`: how, where that is known (present-store.ts).
+export class PresentEnded extends DisplayError {
+  constructor(public reason?: EndReason) {
+    super(410, "ended", ct("Diese Präsentation ist beendet.", "This presentation has ended."));
+  }
+}
+const ended = (reason?: EndReason) => new PresentEnded(reason);
 const noDisplay = () => new HttpError(404, ct("Auf diesem Bildschirm lässt sich gerade nicht präsentieren.", "You can't present on this display right now."));
 const clamp = (index: number, count: number) => Math.max(0, Math.min(count - 1, index));
 
@@ -177,11 +183,14 @@ export async function startPresenting(who: Presenter, input: unknown, now = Date
     await run("DELETE FROM display_presentations WHERE display_id=?", display.id);
     await run("INSERT INTO display_presentations(id,display_id,page_id,user_id,session_token,slide,started_at,seen_at) VALUES(?,?,?,?,?,?,?,?)", id, display.id, b.pageId, who.user.id, who.session, clamp(b.index, count), now, now);
     await audit(who.user.id, "display.present", display.id, b.pageId);
-    return { replaced: running?.id, elsewhere: own.filter((row) => row.display_id !== display.id) };
+    return { replaced: running, elsewhere: own.filter((row) => row.display_id !== display.id) };
   });
-  if (replaced) signalDisplay(remoteChannel(replaced), "end");
+  if (replaced) {
+    noteEnd({ id: replaced.id, userId: replaced.user_id, reason: replaced.user_id === who.user.id ? "restarted" : "taken" });
+    signalDisplay(remoteChannel(replaced.id), "end");
+  }
   signalDisplay(display.id, "state");
-  for (const row of elsewhere) await endPresentations(row.display_id, row.id);
+  for (const row of elsewhere) await endPresentations(row.display_id, row.id, "restarted");
   return { id };
 }
 export class PresentBusy extends DisplayError {
@@ -208,7 +217,7 @@ async function own(who: Presenter, presentId: string, now: number) {
   requirePresenter(who);
   const row = z.uuid().safeParse(presentId).success ? await presentationById(presentId, now) : null;
   const display = row && row.user_id === who.user.id ? await displayRow(row.display_id) : null;
-  if (!row || !display || !(await displaysOn())) throw ended();
+  if (!row || !display || !(await displaysOn())) throw ended(endReason(presentId, who.user.id));
   return { row, display };
 }
 export type RemoteState = Present & { display: string; pageId: string; startedAt: number };
@@ -231,7 +240,7 @@ export async function remoteMove(who: Presenter, presentId: string, body: unknow
 }
 export async function stopPresenting(who: Presenter, presentId: string, now = Date.now()) {
   const { row, display } = await own(who, presentId, now);
-  await endPresentations(display.id, row.id);
+  await endPresentations(display.id, row.id, "stopped");
   return { ok: true };
 }
 // The slide as the display draws it, its pictures under the remote's own

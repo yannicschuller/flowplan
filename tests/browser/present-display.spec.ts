@@ -205,7 +205,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await theirs.screenshot({ path: info.outputPath("take-over.png") });
   await theirs.getByRole("button", { name: "Take over" }).click();
   await expect(theirs.locator(".present-remote-current").getByText("Where we stand")).toBeVisible();
-  await expect(page.getByText("The presentation on the display has ended.")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("Somebody else is presenting on the display now.")).toBeVisible({ timeout: 40_000 });
   expect((await display.get("state")).present.by).toBe("Eli Next");
   await theirs.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(theirs.locator(".present-remote")).toHaveCount(0);
@@ -267,13 +267,17 @@ test("one's own presentation on another display ends only after a question, and 
   // At once, not after two minutes; the first remote says so, as an end.
   expect(await shownOn(first)).toBeNull();
   expect((await shownOn(second)).by).toBe("Dana Twice");
-  await expect(page.locator(".present-remote-ended")).toContainText("The presentation on the display has ended.", { timeout: 40_000 });
+  await expect(page.locator(".present-remote-ended")).toContainText("This presentation has ended because you started a new one.", { timeout: 40_000 });
   await expect(page.locator(".load-failed, .present-remote-offline")).toHaveCount(0);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".present-remote, .present-bar")).toHaveCount(0);
 
+  // Stopped on one device, the other says so: nobody else is suspected (#2081).
+  await page.goto(`${origin}/remote/${(await shownOn(second)).id}`);
+  await expect(page.locator(".present-remote-where")).toContainText(second.name);
   await other.getByRole("button", { name: "Stop", exact: true }).click();
   await expect.poll(async () => await shownOn(second)).toBeNull();
+  await expect(page.locator(".present-remote-ended")).toContainText("You ended this presentation on another device or in another window.", { timeout: 40_000 });
   await first.remove();
   await second.remove();
   await context.close();

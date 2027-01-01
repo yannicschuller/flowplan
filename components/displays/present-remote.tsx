@@ -16,7 +16,7 @@ import { useT } from "../i18n";
 import { LoadState } from "../load-state";
 import { useToolbarKeys } from "../toolbar-keys";
 import { api, ApiError, Modal, reportError } from "../ui";
-import { ALIVE_MS, isEnded } from "./present-alive";
+import { ALIVE_MS, endedText, isEnded } from "./present-alive";
 import { Blocks } from "./render-blocks";
 import { keepPresentation } from "./show-on-display";
 import "@/app/present-remote.css";
@@ -37,6 +37,8 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
   const [info, setInfo] = useState<RemoteState | null>(null),
     [index, setIndex] = useState(0),
     [ended, setEnded] = useState(false),
+    // The answer that said so, with what happened.
+    [last, setLast] = useState<unknown>(null),
     // What the last request said while it failed.
     [failed, setFailed] = useState<unknown>(null),
     [slides, setSlides] = useState<Record<number, RemoteSlide>>({}),
@@ -47,9 +49,10 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
     [now, setNow] = useState(0);
   const live = useRef({ index: 0, count: 1, pointer: null as Point | null, zoom, moved: 0, ended: false });
   live.current.count = info?.count ?? 1;
-  const finish = useCallback(() => {
+  const finish = useCallback((e: unknown) => {
     live.current.ended = true;
     keepPresentation(null);
+    setLast(e);
     setEnded(true);
   }, []);
 
@@ -66,7 +69,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
         setIndex(next.index);
       }
     } catch (e) {
-      if (isEnded(e)) finish();
+      if (isEnded(e)) finish(e);
       else setFailed(e);
     }
   }, [base, finish]);
@@ -167,7 +170,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
         await new Promise((done) => setTimeout(done, Math.max(0, MOVE_MS - (Date.now() - started))));
       } while (s.again && !live.current.ended);
     } catch (e) {
-      if (isEnded(e)) finish();
+      if (isEnded(e)) finish(e);
       else setFailed(e);
     } finally {
       s.busy = false;
@@ -266,7 +269,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
   if (ended)
     return (
       <div className="present-remote present-remote-ended">
-        <p role="status">{t("Die Präsentation auf dem Bildschirm ist beendet. Vielleicht präsentiert dort jetzt jemand anderes.", "The presentation on the display has ended. Maybe somebody else presents there now.")}</p>
+        <p role="status">{endedText(last, t)}</p>
         <button type="button" className="button primary" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
