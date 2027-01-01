@@ -4772,12 +4772,12 @@ const pages: Scene[] = [
         },
       );
       // Five more accounts, in this page only.
+      const names = ["Mia Hoffmann", "Robin Weber", "Ada Brandt", "Jonas Keller", "Lena Vogt"];
       await page.route(
         (url) => url.pathname === "/api/admin",
         async (route) => {
           const res = await route.fetch();
           const json = await res.json();
-          const names = ["Mia Hoffmann", "Robin Weber", "Ada Brandt", "Jonas Keller", "Lena Vogt"];
           const more = (json.users || []).slice(0, 1).flatMap((user: object) =>
             names.map((name, i) => ({ ...user, id: `00000000-0000-4000-8000-00000000000${i}`, name, email: `${name.split(" ")[0].toLowerCase()}@example.test`, is_admin: 0, isAdmin: false })),
           );
@@ -4785,8 +4785,8 @@ const pages: Scene[] = [
         },
       );
       await ctx.open("#settings/instance/users");
-      const boxes = page.locator(".admin-user-table tbody input[type=checkbox]");
-      for (let i = 0; i < 5; i++) await boxes.nth(i).check();
+      // By name: who is there at the moment moves up in the list.
+      for (const name of names) await page.getByRole("checkbox", { name: `Select ${name}` }).check();
       await button(page, "End sessions").first().click();
       await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "End sessions" }).click();
       await page.locator(".admin-bulk").getByText("3 of 5", { exact: true }).waitFor();
