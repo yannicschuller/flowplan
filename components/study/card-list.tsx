@@ -27,6 +27,7 @@ import { safeCollisionPadding } from "../safe-area";
 import { inBatches } from "@/lib/batches";
 import { FLAGS, FLAG_NAMES, MAX_CARD_ACTION } from "@/lib/study-actions";
 import { UploadBar } from "../upload-bar";
+import { useToolbarKeys } from "../toolbar-keys";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { CardInfoDialog, DueDateDialog, dueText, useStateNames } from "./card-dialogs";
 import { studyZoneNow, type StudyOverview } from "./focus-core";
@@ -99,6 +100,7 @@ export default function StudyCardList({
   const t = useT();
   const sheetMenus = useMedia(SHEET_MEDIA);
   const states = useStateNames();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [listing, setListing] = useState<Listing | null>(null),
     [error, setError] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
@@ -377,7 +379,7 @@ export default function StudyCardList({
         </p>
       )}
       {chosen.length > 0 && (
-        <div className="study-list-bulk" role="toolbar" aria-label={t("Ausgewählte Karten", "Selected cards")}>
+        <div ref={toolbarKeys} className="study-list-bulk" role="toolbar" aria-label={t("Ausgewählte Karten", "Selected cards")}>
           <span className="study-list-count">{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</span>
           <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "suspend" })}>
             {t("Aussetzen", "Suspend")}

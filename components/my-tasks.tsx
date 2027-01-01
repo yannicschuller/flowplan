@@ -245,6 +245,7 @@ import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
 import { quickReminder, isTaskReminder, recordReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
 import type { PageReminder } from "@/lib/page-reminders";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { useToolbarKeys } from "./toolbar-keys";
 import { prefetchedOr } from "@/lib/tab-prefetch";
 
 type Task = {
@@ -453,6 +454,7 @@ export function MyTasks({
 }) {
   const t = useT();
   const locale = useLocale();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // Dates and times in the page's language tag ("English" is "en-GB": 24
   // hours, "13 Dec"), never the bare "en" (Intl reads it as US English,
   // #1117); `clock` renders the chips again when the clock changes.
@@ -3361,7 +3363,7 @@ export function MyTasks({
       )}
       {/* Last, so that it stays at the bottom edge while the list scrolls (#1772). */}
       {selected.size > 0 && (
-        <div className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
+        <div ref={toolbarKeys} className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
           <span className="my-tasks-bulk-count" role="status">
             {t(`${selected.size} ausgewählt`, `${selected.size} selected`)}
           </span>

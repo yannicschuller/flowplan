@@ -463,6 +463,7 @@ import { usingKeyboard } from "./input-modality";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { useToolbarKeys } from "./toolbar-keys";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
@@ -806,6 +807,7 @@ function DatabaseViewBody({
   const { data, queue: moves } = useMoveQueue<DatabaseData, RowMove & { clearSorts?: boolean }>(loaded, page);
   const tagOptions = useTagOptions();
   const keyHints = useKeyboardHints();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const stickyHead = useStickyTableHead();
   // Group headers and the footer stay in view while it scrolls sideways (#718).
   const scrollWidth = useTableScrollWidth();
@@ -6639,6 +6641,7 @@ function DatabaseViewBody({
       </CompactHead>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
+          ref={toolbarKeys}
           className="bulk-toolbar"
           role="toolbar"
           aria-label={t("Ausgewählte Einträge", "Selected records")}

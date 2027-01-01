@@ -39,6 +39,7 @@ import { useRegisterPhoneNew } from "./phone-new-action";
 import { Modal, api } from "./ui";
 import { RecordMenu, useRecordMenu, type RecordMenuActions, type RecordMenuEntry } from "./record-menu";
 import { ScrollFade } from "./scroll-fade";
+import { useToolbarKeys } from "./toolbar-keys";
 import { ContextMenuSheet } from "./context-menu-sheet";
 import { addBackCloser } from "@/lib/app-back";
 import { haptic } from "@/lib/haptics";
@@ -721,6 +722,7 @@ export function PhoneTools({
   const bar = useRef<HTMLDivElement>(null),
     mark = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(bar, mark);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const chipRow = useRef<HTMLDivElement>(null);
   const pressChip = useLongPress((id) => onViewMenu?.(id));
   // The current view's chip in sight.
@@ -770,7 +772,7 @@ export function PhoneTools({
           )}
         </div>
       </ScrollFade>
-      <div className="phone-tool-bar" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
+      <div ref={toolbarKeys} className="phone-tool-bar" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
       <div className="phone-tool-row">
         {!without.includes("search") && tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
         {tool("filter", <Funnel size={17} />, t("Filter", "Filter||noun"), active.filter)}
@@ -1034,13 +1036,14 @@ export function PhoneSelectBar({
   onClear: () => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [open, setOpen] = useState<BulkField | null>(null);
   const [value, setValue] = useState<unknown>(undefined);
   const icons = { status: <CheckCircle size={18} />, person: <User size={18} />, date: <CalendarBlank size={18} /> };
   const labels = { status: t("Status", "Status"), person: t("Person", "Person"), date: t("Datum", "Date") };
   return (
     <>
-      <div className="phone-select-bar" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
+      <div ref={toolbarKeys} className="phone-select-bar" role="toolbar" aria-label={t("Ausgewählte Einträge", "Selected records")}>
         <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} onClick={onClear}>
           <X size={18} />
         </button>
