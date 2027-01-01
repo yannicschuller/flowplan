@@ -27,6 +27,7 @@ import { shortcutLetter } from "@/lib/keymap";
 import { contentToRuns, runsToContent } from "./rich-text-editor";
 import { keepPicture, pictureSrc } from "./form-rich-images";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useSendAsTyped } from "./use-send-as-typed";
 
 // A picture of the answer: a block with its ref (never an outside
@@ -124,6 +125,7 @@ export default function FormRichAnswerEditor({
   describedBy?: string;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const keyHints = useKeyboardHints();
   const saved = useRef(value);
   const live = useRef({ onChange, pictures, upload });
@@ -306,7 +308,7 @@ export default function FormRichAnswerEditor({
   const chain = () => editor!.chain().focus();
   return (
     <div className={`form-rich-answer${disabled ? " disabled" : ""}`}>
-      <div className="form-rich-toolbar" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
+      <div ref={toolbarKeys} className="form-rich-toolbar" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
         {button("bold", t("Fett", "Bold"), <TextB />, () => chain().toggleBold().run(), "Mod+B")}
         {button("italic", t("Kursiv", "Italic"), <TextItalic />, () => chain().toggleItalic().run(), "Mod+I")}
         {button("bulletList", t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain().toggleBulletList().run())}

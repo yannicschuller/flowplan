@@ -54,6 +54,7 @@ import { LoadState } from "./load-state";
 import { useNotSaved } from "./not-saved";
 import { api, download, needsConnection } from "./ui";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import * as e2ee from "@/lib/e2ee";
 import { documentMarkdown, type JsonNode } from "@/lib/e2ee-markdown";
 import { exportName } from "@/lib/export-name";
@@ -158,6 +159,7 @@ export default function EncryptedEditor({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // The callbacks change with every render of the page; the sync keeps
   // the latest without reconnecting.
   const report = useRef({ onStatus, onError });
@@ -501,7 +503,7 @@ export default function EncryptedEditor({
   const chain = () => editor!.chain().focus();
   return (
     <div className="e2ee-document">
-      <div className="e2ee-toolbar" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
+      <div ref={toolbarKeys} className="e2ee-toolbar" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
         <span className="e2ee-badge" title={t("Ende-zu-Ende-verschlüsselt: Der Server sieht nur Chiffretext.", "End-to-end encrypted: the server only sees ciphertext.")}>
           <LockKey size={14} weight="fill" />
           {t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}

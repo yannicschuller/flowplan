@@ -913,7 +913,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
     try {
       const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(before ? { before: String(before) } : {}) });
       const answer = await api<EventPage>(`${URL}?${query}`);
-      setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
+      setPage(before ? { events: [...shown.events, ...answer.events], more: answer.more } : answer);
     } catch (e) {
       onError((e as Error).message);
     } finally {

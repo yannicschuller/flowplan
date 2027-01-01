@@ -803,6 +803,13 @@ test("formatted comments support keyboard mentions, links, lists and rich edits 
       .getByRole("button", { name: "Kommentar: Fett", exact: true })
       .click();
     await expect(input.locator("strong")).toHaveText("Important");
+    // The bar is one Tab stop, its buttons follow with the arrow keys.
+    const bar = composer.getByRole("toolbar");
+    await bar.getByRole("button", { name: "Kommentar: Fett", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "Kommentar: Kursiv", exact: true })).toBeFocused();
+    await expect(bar.locator("button[tabindex='0']")).toHaveCount(1);
+    await input.focus();
     await input.press("ControlOrMeta+z");
     await expect(input.locator("strong")).toHaveCount(0);
     await input.press("ControlOrMeta+Shift+z");

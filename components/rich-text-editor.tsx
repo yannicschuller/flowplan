@@ -24,7 +24,7 @@
 // (`onPlaceholder`), `handle` inserts the one picked; typing a whole
 // "{{…}}" makes a placeholder as well. Clicking a chip or a formula turns
 // it back into text to change it.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { PlainTextCopy } from "@/lib/block-plain-text";
 import { NativeUndo } from "@/lib/native-undo";
@@ -43,6 +43,7 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { htmlRuns, mergeRuns, parseInline, safeHref, serializeInline, type HtmlNode, type InlineOptions, type InlineRun } from "@/lib/inline-markdown";
 import { isTextColorId, textColorList, type TextColorId } from "@/lib/text-colors";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useSendAsTyped } from "./use-send-as-typed";
 
 // A document of exactly one paragraph.
@@ -363,6 +364,18 @@ export default function RichTextEditor({
   const missed = useRef<string | null>(null);
   const [bar, setBar] = useState<{ x: number; y: number; below?: boolean } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
+  const barElement = useCallback(
+    (el: HTMLDivElement | null) => {
+      barRef.current = el;
+      const off = toolbarKeys(el);
+      return () => {
+        barRef.current = null;
+        off?.();
+      };
+    },
+    [toolbarKeys],
+  );
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
   const [colors, setColors] = useState(false);
@@ -756,7 +769,7 @@ export default function RichTextEditor({
       <EditorContent editor={editor} />
       {editor && !disabled && (bar || link !== null) && (
         <div
-          ref={barRef}
+          ref={barElement}
           className={`text-menu selection rich-text-bar${bar?.below ? " below" : ""}`}
           role="toolbar"
           aria-label={t("Formatieren", "Format")}
