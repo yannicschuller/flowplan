@@ -48,7 +48,7 @@ import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscri
 import { devicePeers, isStarting, screensShared, type CallSession, type Notice, type SessionView } from "./call-session";
 import { CallSettings, type CallSettingsSection } from "./call-settings";
 import { mediaSupported, playOn, screenSupported } from "./media";
-import { BreakoutBar, Broadcasts, ConsentGate, MediaPlanHint, noticeText, RecordingNotice } from "./call-extras";
+import { BreakoutBar, Broadcasts, ConsentGate, MediaPlanHint, noticeText, RecordingNotice, useNoticeRole } from "./call-extras";
 import { CallView } from "./call-stage";
 import { CallNetworkNotice, CallViewActions, useCallFullView, useCallKeys } from "./call-view-controls";
 import { CallPip } from "./call-pip";
@@ -261,7 +261,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
         </div>
         {joined && view && (
           <div className="call-controls-area">
-            <CallNotice notice={notice ?? null} />
+            <CallNotice notice={notice ?? null} covered={!!settings} />
             <CallNetworkNotice view={view} session={session} />
             <Floating view={view} />
             <Controls
@@ -350,8 +350,10 @@ function DeviceChoiceGate({ view, session }: { view: SessionView; session: CallS
 
 // A notice of the session over the controls (they never move): a device that
 // would not start stays until closed, any other notice goes after 8 s.
-function CallNotice({ notice }: { notice: Notice | null }) {
+// `covered`: the settings are open over it, and say it themselves.
+function CallNotice({ notice, covered }: { notice: Notice | null; covered: boolean }) {
   const t = useT();
+  const role = useNoticeRole(covered ? null : notice);
   const [closed, setClosed] = useState(0);
   const [, setTick] = useState(0);
   const sticky = !!notice?.text.startsWith("media:") || notice?.text === "effect:unavailable";
@@ -364,8 +366,8 @@ function CallNotice({ notice }: { notice: Notice | null }) {
   }, [notice, sticky]);
   if (!notice || notice.at <= closed || (!sticky && Date.now() - notice.at >= 8000)) return null;
   return (
-    <div className="call-notice" role="alert">
-      <p>{noticeText(t, notice.text)}</p>
+    <div className="call-notice" role={role}>
+      <p key={notice.at}>{noticeText(t, notice.text)}</p>
       <button type="button" className="icon-button" aria-label={t("Hinweis schließen", "Close the notice")} title={t("Schließen", "Close")} onClick={() => setClosed(notice.at)}>
         <X size={14} />
       </button>

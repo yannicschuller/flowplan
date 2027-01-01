@@ -409,14 +409,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     view = { ...view, ...change };
     for (const listener of [...listeners]) listener();
   };
-  const fail = (error: unknown) => {
-    if (error instanceof MediaFailure && !error.message) return;
-    notice = { text: (error as Error)?.message || String(error), at: Date.now() };
-    for (const listener of [...listeners]) listener();
-  };
+  // Through `set`: the screen draws again only for a new view.
   const say = (text: string) => {
     notice = { text, at: Date.now() };
-    for (const listener of [...listeners]) listener();
+    set({});
+  };
+  const fail = (error: unknown) => {
+    if (error instanceof MediaFailure && !error.message) return;
+    say((error as Error)?.message || String(error));
   };
   // Pointers on a shared screen: a person's latest point, and the dots of
   // their marks (a stroke) – points fading after POINTER_MS, strokes after

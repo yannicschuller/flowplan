@@ -7,7 +7,7 @@
 // administrators – or, where the instance has one but this call runs peer
 // to peer because who started it has no plan with it (lib/calls/route.ts),
 // with the plan hint (MediaPlanHint). No inline styles (app/calls.css).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour, Stop, Trash, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
@@ -16,7 +16,7 @@ import { useAnnounced } from "../focus-after";
 import { useT } from "../i18n";
 import { NumberInput } from "../number-field";
 import { Select } from "../select";
-import type { CallSession, SessionView } from "./call-session";
+import type { CallSession, Notice, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
 type T = ReturnType<typeof useT>;
@@ -78,6 +78,15 @@ export function noticeText(t: T, text: string) {
   if (text === "device:mic-gone") return t("Dein Mikrofon ist nicht mehr da. Du bist jetzt stumm.", "Your microphone is gone. You are muted now.");
   if (text === "device:cam-gone") return t("Deine Kamera ist nicht mehr da. Sie ist jetzt aus.", "Your camera is gone. It is off now.");
   return mediaNoticeText(t, text) ?? text;
+}
+
+// A notice is said once, where it shows first: the settings over the call
+// show it as well, and the panel is drawn anew after the small bar.
+const noticed = new WeakSet<Notice>();
+export function useNoticeRole(notice: Notice | null) {
+  const role = useMemo(() => (notice && !noticed.has(notice) ? "alert" : undefined), [notice]);
+  useEffect(() => void (notice && noticed.add(notice)), [notice]);
+  return role;
 }
 
 // The recording's notice, for everyone while it is asked for or runs.

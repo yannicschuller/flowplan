@@ -440,6 +440,18 @@ test("an unplugged microphone: the default one takes over, said once, and never 
   await session.leave();
 });
 
+test("a microphone that does not start is said at once, without waiting for another change", async () => {
+  const { session, view } = await inCall();
+  const before = view();
+  const shown: unknown[] = [];
+  const off = session.subscribe(() => view() !== before && shown.push(session.notice()?.text));
+  missing = new Set(["audio"]);
+  await session.toggleMic();
+  assert.equal(shown.at(-1), "media:microphone:missing", "the screen draws only what is a new view");
+  off();
+  await session.leave();
+});
+
 test("an unplugged camera goes off and says so; no other camera switches itself on", async () => {
   const { session, view } = await inCall({ mic: false, cam: true });
   assert.equal(view().cam, true);
