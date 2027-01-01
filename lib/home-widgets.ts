@@ -36,7 +36,7 @@ import { datedTasks, editableIn, tickOf } from "./calendar-tasks";
 import { deviceCalendarColors } from "./device-calendar-records";
 import { icalEvents, icalSources, type IcalSource } from "./ical-calendars";
 import { hiddenRowIds } from "./row-access";
-import { htmlText } from "./search-index";
+import { excerptText } from "./search-index";
 import { dueMinutes, sortTasks, type OrderedTask } from "./task-order";
 import { myTaskLists } from "./task-badges";
 import { widgetTaskFilters } from "./home-task-filters";
@@ -288,7 +288,7 @@ const journal: Builder<"journal"> = async (ctx, scope, config) => {
   let excerpt = "";
   if (entry && !entry.locked && !entry.encrypted) {
     const today = await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journalId, ctx.today);
-    if (today && await pageRole(ctx.user, today)) excerpt = clip(htmlText(await withRecordValues(ctx.user, await labelsFor(ctx.user, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", today.id))?.html || ""))), 280);
+    if (today && await pageRole(ctx.user, today)) excerpt = clip(excerptText(await withRecordValues(ctx.user, await labelsFor(ctx.user, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", today.id))?.html || ""))), 280);
   }
   return { journal: entry ? { ...entry, excerpt } : null };
 };
@@ -472,7 +472,7 @@ const instance: Builder<"instance"> = async (ctx) => await widgetData(ctx, "inci
 // their numbers, never anyone else's.
 const myActivity: Builder<"myActivity"> = async (ctx, scope, config) => await myActivityData(scope.user, scope.workspaceId, ctx.today, ctx.zone, config.period);
 
-// "Fällige Karten": what is left today per deck (lib/study-stats.ts, the
+// "Karten für heute": what is left today per deck (lib/study-stats.ts, the
 // same counts as #study), the person's own; at most 8 decks.
 const study: Builder<"study"> = async (ctx, scope, config) => {
   const { studyDue } = await import("./study-stats");

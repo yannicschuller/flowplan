@@ -16,9 +16,9 @@ Ein [Flowlet](/flowlets) läuft nur in Flowplan. Auf veröffentlichten Seiten, i
 
 :::
 
-Das Standbild zeigt, was **du** gerade siehst – auch Datensätze, die andere nicht sehen dürfen. Es erscheint für alle, die die Seite veröffentlicht oder über einen Link öffnen, und in jedem Export. Es ändert sich nicht von selbst: Nimm es neu auf, wenn sich die Daten geändert haben, oder entferne es im selben Dialog mit **Standbild entfernen**.
+Das Standbild zeigt, was **du** gerade siehst – auch Einträge, die andere nicht sehen dürfen. Es erscheint für alle, die die Seite veröffentlicht oder über einen Link öffnen, und in jedem Export. Es ändert sich nicht von selbst: Nimm es neu auf, wenn sich die Daten geändert haben, oder entferne es im selben Dialog mit **Standbild entfernen**.
 
-Aufnehmen und entfernen können Personen, die die Seite bearbeiten dürfen, in Dokumenten, Journalen und Datensätzen. Der Knopf erscheint, wenn das Flowlet die Berechtigung `snapshot` hat und freigegeben ist. In verschlüsselten Bereichen gibt es keine Standbilder.
+Aufnehmen und entfernen können Personen, die die Seite bearbeiten dürfen, in Dokumenten, Journalen und Einträgen. Der Knopf erscheint, wenn das Flowlet die Berechtigung `snapshot` hat und freigegeben ist. In verschlüsselten Bereichen gibt es keine Standbilder.
 
 Der Zustand des Blocks, seine Datenquellen und sein Suchtext verlassen Flowplan auf veröffentlichten Seiten und Links nie. Bearbeitet jemand die Seite über einen Link, bleiben sie für die Mitglieder erhalten. Ist das Flowlet ausgeschaltet oder gesperrt, erscheint wieder nur sein Name.
 

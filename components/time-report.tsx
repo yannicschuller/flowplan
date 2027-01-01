@@ -12,6 +12,7 @@ import { defaultChart, type ChartPoint } from "@/lib/database-chart";
 import { formatDuration, hours } from "@/lib/durations";
 import type { BillingState, ReportGroup, TimeReportData } from "@/lib/time-reports";
 import { confirmAsk } from "./confirm-dialog";
+import { focusSoon } from "./focus-after";
 
 type Filters = {
   period: "this-week" | "this-month" | "last-month" | "custom";
@@ -85,6 +86,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     n === null || !report ? "–" : new Intl.NumberFormat(LOCALE_TAG, { style: "currency", currency: report.currency }).format(n);
   const decimal = (seconds: number) => hours(seconds).toLocaleString(LOCALE_TAG);
   const date = (ms: number) => new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const entryName = (e: TimeReportData["entries"][number]) => [e.restricted ? t("Eintrag ohne Zugriff", "Record without access") : e.title, e.person, date(e.start)].join(", ");
   const groupLabel = (key: string, label: string) =>
     report?.group === "week"
       ? t(`Woche ab ${date(new Date(`${key}T12:00:00`).getTime())}`, `Week of ${date(new Date(`${key}T12:00:00`).getTime())}`)
@@ -277,7 +279,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             <div>
               <span>{t("Gesamt", "Total")}</span>
               <strong>{t(`${decimal(report.total.seconds)} Std.`, `${decimal(report.total.seconds)} h`)}</strong>
-              <small>{t(`${report.total.entries} Zeiteinträge`, `${report.total.entries} time entries`)}</small>
+              <small>{report.total.entries === 1 ? t("1 Zeiteintrag", "1 time entry") : t(`${report.total.entries} Zeiteinträge`, `${report.total.entries} time entries`)}</small>
             </div>
             <div>
               <span>{t("Offen", "Open||status")}</span>
@@ -315,7 +317,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 disabled={busy}
                 onClick={async () => {
                   if (await confirmAsk(t("Alle offenen Einträge dieser Auswahl als abgerechnet markieren?", "Mark all open entries of this selection as billed?"), t("Als abgerechnet markieren", "Mark as billed")))
-                    void billing("billed");
+                    void billing("billed").then(() => focusSoon(() => printable.current?.querySelector(".time-report-actions button"), document.body));
                 }}
               >
                 <CheckCircle aria-hidden /> {t("Als abgerechnet markieren", "Mark as billed")}
@@ -391,7 +393,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 </table>
               </div>
               <details className="time-report-entries" open={showEntries} onToggle={(e) => setShowEntries((e.target as HTMLDetailsElement).open)}>
-                <summary>{t(`Zeiteinträge (${report.total.entries})`, `Time entries (${report.total.entries})`)}</summary>
+                <summary className="fold-summary">{t(`Zeiteinträge (${report.total.entries})`, `Time entries (${report.total.entries})`)}</summary>
                 {report.truncated && <p className="muted">{t("Die ersten 1000 Einträge; der Export enthält alle.", "The first 1000 entries; the export contains all.")}</p>}
                 <div className="time-report-scroll">
                   <table className="time-report-table">
@@ -426,7 +428,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                               <>
                                 <span className="time-report-print-only">{statusLabel(e.billing)}</span>
                                 <Select
-                                  aria-label={t("Abrechnungsstatus", "Billing status")}
+                                  aria-label={t(`Abrechnungsstatus: ${entryName(e)}`, `Billing status: ${entryName(e)}`)}
                                   value={e.billing}
                                   disabled={busy}
                                   onChange={(event) => void billing(event.target.value as BillingState, [e.id])}
@@ -451,7 +453,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
           )}
           {report.showAmounts && (
             <details className="time-report-rates print-hidden">
-              <summary>{t("Stundensätze", "Hourly rates")}</summary>
+              <summary className="fold-summary">{t("Stundensätze", "Hourly rates")}</summary>
               <p className="muted">
                 {report.canEditRates
                   ? t("Ein Satz für das Projekt geht dem Satz der Person vor. Leer lassen, um ihn zu entfernen.", "A project's rate takes precedence over the person's. Leave empty to remove it.")

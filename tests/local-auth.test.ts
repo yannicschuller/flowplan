@@ -137,7 +137,7 @@ test("signing in with e-mail and password; failed attempts are limited", async (
   // A disabled account cannot sign in.
   const uid = (await one<{ user_id: string }>("SELECT user_id FROM local_accounts WHERE email='ana@example.test'"))!.user_id;
   await run("UPDATE users SET disabled=1 WHERE id=?", uid);
-  await assert.rejects(auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "10.0.3.1", "de"), /deaktiviert/);
+  await assert.rejects(auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "10.0.3.1", "de"), /gesperrt/);
   await run("UPDATE users SET disabled=0 WHERE id=?", uid);
 });
 

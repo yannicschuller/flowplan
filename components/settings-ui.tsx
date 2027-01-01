@@ -10,8 +10,10 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { DONE_MS, type ConfirmState } from "@/lib/confirmation";
+import { LoadState } from "./load-state";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import type { SettingsLevel } from "@/lib/settings-level";
 import { LevelDot, LevelHidden, LevelScope, useLevelGate } from "./settings-level";
 import { useLeaveGuard } from "./use-leave-guard";
@@ -147,7 +149,8 @@ export function SwitchRow({
   );
 }
 
-// A number with its unit; empty means "not set" (null).
+// A number with its unit, for a draft with a save button; empty means "not
+// set" (null), a required one left empty keeps its value.
 export function NumberField({
   value,
   onChange,
@@ -172,23 +175,7 @@ export function NumberField({
   const own = useId();
   return (
     <span className="number-field">
-      <input
-        id={id || own}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        required={required}
-        aria-label={label}
-        placeholder={placeholder}
-        value={value ?? ""}
-        onChange={(e) => {
-          const raw = e.target.value.trim();
-          if (raw === "") return onChange(null);
-          const n = Math.round(Number(raw));
-          if (Number.isFinite(n)) onChange(Math.min(max ?? n, Math.max(min, n)));
-        }}
-      />
+      <NumberInput id={id || own} min={min} max={max} required={required} aria-label={label} placeholder={placeholder} value={value} empty={!required} live onValue={onChange} />
       {unit && <span aria-hidden>{unit}</span>}
     </span>
   );
@@ -340,6 +327,19 @@ export function SaveState({ status, errorOnly }: { status: SaveStatus; errorOnly
   );
 }
 
+// Inside a group of settings until its content is there: loading, or what
+// failed with "Erneut versuchen" (`error` from components/use-load.ts).
+export function GroupLoading({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <LoadState size="sm" error={error} onRetry={onRetry}>
+      <p className="setting-note settings-loading" role="status">
+        {t("Wird geladen …", "Loading …")}
+      </p>
+    </LoadState>
+  );
+}
+
 // Nothing there yet: an icon, one sentence and, if it helps, the action.
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
@@ -355,17 +355,19 @@ export function EmptyState({ icon, title, children, action }: { icon?: ReactNode
 }
 
 // A table on wide screens, a list of cards on phones: the `primary` column
-// is the card's title, the others follow with their header as label.
+// is the card's title, the others follow with their header as label. One
+// without a header holds buttons, at the end of the row.
 export type Column<T> = { key: string; header: string; render: (row: T) => ReactNode; align?: "end"; primary?: boolean; hideOnPhone?: boolean };
 export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { label: string; columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; empty?: ReactNode }) {
   const t = useT();
   if (!rows.length && empty) return <>{empty}</>;
+  const atEnd = (c: Column<T>) => c.align === "end" || !c.header;
   return (
     <table className="responsive-table" aria-label={label}>
       <thead>
         <tr>
           {columns.map((c) => (
-            <th key={c.key} scope="col" className={c.align === "end" ? "end" : undefined}>
+            <th key={c.key} scope="col" className={atEnd(c) ? "end" : undefined}>
               {c.header || <span className="sr-only">{t("Aktionen", "Actions")}</span>}
             </th>
           ))}
@@ -375,7 +377,7 @@ export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { la
         {rows.map((row) => (
           <tr key={rowKey(row)}>
             {columns.map((c) => (
-              <td key={c.key} data-label={c.primary ? undefined : c.header} className={[c.primary ? "primary" : "", c.align === "end" ? "end" : "", c.hideOnPhone ? "hide-phone" : ""].filter(Boolean).join(" ") || undefined}>
+              <td key={c.key} data-label={c.primary ? undefined : c.header} className={[c.primary ? "primary" : "", atEnd(c) ? "end" : "", c.hideOnPhone ? "hide-phone" : ""].filter(Boolean).join(" ") || undefined}>
                 {c.render(row)}
               </td>
             ))}

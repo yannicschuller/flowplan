@@ -100,7 +100,7 @@ test("inputs are checked against the manifest", async () => {
   await fails(() => add(editor, { inputs: { title: "x", n: "3" } }), 400, /Typ number/);
   await fails(() => add(editor, { inputs: { title: "x", status: "Done" } }), 400, /Unbekannter Wert/);
   for (const action of ["nope", "constructor", "__proto__", "toString"]) await fails(() => add(editor, { action }), 404);
-  await fails(() => runFlowletAction(editor, { ...base, action: "finish" }), 400, /Datensatz fehlt/);
+  await fails(() => runFlowletAction(editor, { ...base, action: "finish" }), 400, /Eintrag fehlt/);
   // A property the action writes is not mapped.
   await fails(() => add(editor, { binding: { database: db, properties: { title: "title" } } }), 400);
   // A type that does not fit.

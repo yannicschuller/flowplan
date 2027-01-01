@@ -141,6 +141,8 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       /space-color-purple/,
     );
     await expect(areaRow.locator(".space-name")).toHaveAttribute("title", name);
+    // With a mouse the name has the whole row until the row's tools come.
+    await areaRow.locator(".nav-section-title").hover();
     const labelBox = await areaRow.locator(".space-name").boundingBox();
     const menuBox = await areaRow
       .getByRole("button", { name: `Bereich ${name} verwalten`, exact: true })

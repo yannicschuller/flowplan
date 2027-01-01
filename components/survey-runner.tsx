@@ -2,10 +2,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
-import { FormFiles } from "./form-questions";
+import { Select } from "./select";
+import { choiceKeys, tabStop } from "./choice-keys";
+import { useAfterMove } from "./focus-after";
+import { describedBy, FormFiles, QuestionLegend } from "./form-questions";
 import { NumberTextInput } from "./number-text-input";
 import { FormText } from "./inline-text";
-import { DraftControls, FormThanks, useFocusFirstError, type Draft } from "./form-flow";
+import { DraftControls, FormThanks, PageHeading, useFocusFirstError, usePageHeading, type Draft } from "./form-flow";
 import { logicPages } from "@/lib/form-logic";
 import { isQuestion, questionFields, range, surveyLogic, surveyLogicItems, validateSurvey, type Survey, type SurveyItem, type SurveyQuestion } from "@/lib/survey";
 import { surveyRequired } from "@/lib/form-settings";
@@ -91,6 +94,7 @@ export function SurveyRunner({
   const at = Math.max(0, pages.findIndex((p) => p.key === pageKey));
   const current = pages[at];
   const last = at === pages.length - 1;
+  const pageHeading = usePageHeading(pageKey);
   const set = (field: string, value: unknown) => {
     setValues((v) => ({ ...v, [field]: value }));
     setErrors((e) => ({ ...e, [field]: "" }));
@@ -113,7 +117,6 @@ export function SurveyRunner({
     if (!check()) return;
     if (!last) {
       setPageKey(pages[at + 1].key);
-      window.scrollTo?.({ top: 0, behavior: "smooth" });
       return;
     }
     setBusy(true);
@@ -162,9 +165,11 @@ export function SurveyRunner({
               <span style={{ width: `${progress}%` }} />
             </div>
           )}
-          {current?.title && <h2 className="survey-page-title">{current.title}</h2>}
+          <PageHeading ref={pageHeading} title={current?.title} at={at} count={pages.length} />
           <form
             ref={invalid.root}
+            method="post"
+            action="/api/auth/no-script"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -172,7 +177,7 @@ export function SurveyRunner({
             }}
           >
             {(current?.items || []).map((item) => (
-              <Item key={item.id} item={item} fields={fields} values={values} errors={errors} seed={seed} disabled={busy} onChange={set} />
+              <Item key={item.id} own={titled} item={item} fields={fields} values={values} errors={errors} seed={seed} disabled={busy} onChange={set} />
             ))}
             {error && (
               <p className="error" role="alert">
@@ -222,8 +227,11 @@ function Item({
   errors,
   seed,
   disabled,
+  own,
   onChange,
 }: {
+  // The public page: visitors answer about themselves.
+  own: boolean;
   item: SurveyItem;
   fields: Field[];
   values: Record<string, unknown>;
@@ -245,14 +253,13 @@ function Item({
   const errorIds = item.type === "matrix" ? item.rows.map((r) => r.field) : [item.field];
   const message = errorIds.map((id) => errors[id]).find(Boolean);
   const id = `q-${item.id}`;
+  const limits = item.type === "multiple" && !!(item.minChoices || item.maxChoices);
+  const described = describedBy(item.description && `${id}-text`, limits && `${id}-limits`, message && `${id}-error`);
   return (
-    <fieldset className="survey-question" aria-describedby={message ? `${id}-error` : undefined} aria-invalid={!!message}>
-      <legend>
-        {title}
-        {item.required && <span className="survey-required" aria-hidden> *</span>}
-      </legend>
-      {item.description && <p className="question-description"><FormText value={item.description} /></p>}
-      <Answer q={item} field={field} values={values} seed={seed} disabled={disabled} onChange={onChange} label={title} />
+    <fieldset className="survey-question" aria-describedby={described} aria-invalid={!!message}>
+      <QuestionLegend title={title} required={!!item.required} />
+      {item.description && <p className="question-description" id={`${id}-text`}><FormText value={item.description} /></p>}
+      <Answer q={item} field={field} values={values} seed={seed} disabled={disabled} own={own} onChange={onChange} label={title} describedBy={described} limitsId={`${id}-limits`} />
       {message && (
         <p className="error field-error" id={`${id}-error`} role="alert">
           {message}
@@ -268,9 +275,15 @@ function Answer({
   values,
   seed,
   disabled,
+  own,
   label,
+  describedBy: described,
+  limitsId,
   onChange,
 }: {
+  own: boolean;
+  describedBy?: string;
+  limitsId: string;
   q: SurveyQuestion;
   field?: Field;
   values: Record<string, unknown>;
@@ -280,6 +293,7 @@ function Answer({
   onChange: (field: string, value: unknown) => void;
 }) {
   const t = useT();
+  const moved = useAfterMove();
   const value = values[q.field];
   const set = (v: unknown) => onChange(q.field, v);
   const options = q.randomize ? shuffled(field?.options || [], `${seed}${q.id}`) : field?.options || [];
@@ -288,7 +302,7 @@ function Answer({
   const r = range(q);
   switch (q.type) {
     case "long":
-      return <textarea aria-label={label} rows={5} maxLength={10000} placeholder={q.placeholder} disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value)} />;
+      return <textarea aria-label={label} aria-describedby={described} rows={5} maxLength={10000} placeholder={q.placeholder} disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value)} />;
     case "short":
     case "email":
     case "phone":
@@ -298,6 +312,8 @@ function Answer({
       return (
         <input
           aria-label={label}
+          aria-describedby={described}
+          autoComplete={own ? { email: "email", phone: "tel" }[q.type as string] : undefined}
           type={{ short: "text", email: "email", phone: "tel", url: "url", date: "date", time: "time" }[q.type]}
           placeholder={q.placeholder || (q.type === "url" ? "https://" : "")}
           disabled={disabled}
@@ -308,7 +324,7 @@ function Answer({
     // Typed as text, as in the app: a number field dropped or misread
     // "1.234,56" without a word (lib/number-input.ts).
     case "number":
-      return <NumberTextInput aria-label={label} placeholder={q.placeholder || undefined} disabled={disabled} value={value} onValue={set} onUnreadable={set} />;
+      return <NumberTextInput aria-label={label} aria-describedby={described} placeholder={q.placeholder || undefined} disabled={disabled} value={value} onValue={set} onUnreadable={set} />;
     case "single":
     case "yesno":
       return (
@@ -331,7 +347,7 @@ function Answer({
     case "dropdown":
       return (
         <div className="survey-dropdown">
-          <select aria-label={label} disabled={disabled} value={otherOn ? "@other" : typeof value === "string" ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
+          <Select aria-label={label} aria-describedby={described} disabled={disabled} value={otherOn ? "@other" : typeof value === "string" ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
             <option value="">{t("Bitte wählen …", "Please choose …")}</option>
             {options.map((o) => (
               <option key={o} value={o}>
@@ -339,7 +355,7 @@ function Answer({
               </option>
             ))}
             {q.other && <option value="@other">{t("Andere …", "Other …")}</option>}
-          </select>
+          </Select>
           {otherOn && <input aria-label={t(`${label}: andere Antwort`, `${label}: other answer`)} maxLength={300} disabled={disabled} value={otherValue} onChange={(e) => set(e.target.value)} />}
         </div>
       );
@@ -377,7 +393,7 @@ function Answer({
             </label>
           )}
           {(q.minChoices || q.maxChoices) && (
-            <small className="muted">
+            <small className="muted" id={limitsId}>
               {q.minChoices && q.maxChoices
                 ? t(`${q.minChoices} bis ${q.maxChoices} auswählen`, `Choose ${q.minChoices} to ${q.maxChoices}`)
                 : q.maxChoices
@@ -390,13 +406,14 @@ function Answer({
     }
     case "rating":
       return (
-        <div className="survey-stars" role="radiogroup" aria-label={label}>
-          {Array.from({ length: r.max! }, (_, i) => i + 1).map((n) => (
+        <div className="survey-stars" role="radiogroup" aria-label={label} onKeyDown={choiceKeys}>
+          {Array.from({ length: r.max! }, (_, i) => i + 1).map((n, i, all) => (
             <button
               key={n}
               type="button"
               role="radio"
               aria-checked={value === n}
+              tabIndex={tabStop(i, all.indexOf(value as number))}
               aria-label={t(`${n} von ${r.max} Sternen`, `${n} of ${r.max} stars`)}
               className={typeof value === "number" && n <= value ? "on" : ""}
               disabled={disabled}
@@ -412,13 +429,14 @@ function Answer({
       const numbers = Array.from({ length: r.max! - r.min! + 1 }, (_, i) => r.min! + i);
       return (
         <div className="survey-scale-wrap">
-          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties}>
-            {numbers.map((n) => (
+          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties} onKeyDown={choiceKeys}>
+            {numbers.map((n, i) => (
               <button
                 key={n}
                 type="button"
                 role="radio"
                 aria-checked={value === n}
+                tabIndex={tabStop(i, numbers.indexOf(value as number))}
                 aria-label={`${label}: ${n}`}
                 data-band={q.type === "nps" ? (n <= 6 ? "low" : n <= 8 ? "mid" : "high") : undefined}
                 className={value === n ? "active" : ""}
@@ -445,6 +463,18 @@ function Answer({
           <input
             type="range"
             aria-label={label}
+            aria-describedby={described}
+            // Not answered yet: the thumb in the middle is paler, and a click
+            // on it, Enter or Space takes the value it stands on (a range
+            // input reports only changes).
+            aria-valuetext={current === null ? t("noch keine Antwort", "no answer yet") : undefined}
+            data-empty={current === null || undefined}
+            onClick={(e) => current === null && set(Number(e.currentTarget.value))}
+            onKeyDown={(e) => {
+              if (current !== null || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              set(Number(e.currentTarget.value));
+            }}
             min={r.min}
             max={r.max}
             step={r.step}
@@ -464,10 +494,11 @@ function Answer({
     }
     case "ranking": {
       const order = Array.isArray(value) && (value as string[]).length === options.length ? (value as string[]) : options;
-      const move = (i: number, d: number) => {
+      const move = (i: number, d: -1 | 1, pressed: Element) => {
         const next = [...order];
         [next[i], next[i + d]] = [next[i + d], next[i]];
         set(next);
+        moved(pressed, order[i], i + d, order.length);
       };
       return (
         <ol className="survey-ranking" aria-label={label}>
@@ -475,10 +506,10 @@ function Answer({
             <li key={o}>
               <span className="survey-rank">{i + 1}</span>
               <span>{o}</span>
-              <button type="button" className="icon-button" aria-label={t(`${o} nach oben`, `${o} up`)} disabled={disabled || i === 0} onClick={() => move(i, -1)}>
+              <button type="button" className="icon-button" aria-label={t(`${o} nach oben`, `${o} up`)} disabled={disabled || i === 0} onClick={(e) => move(i, -1, e.currentTarget)}>
                 <ArrowUp />
               </button>
-              <button type="button" className="icon-button" aria-label={t(`${o} nach unten`, `${o} down`)} disabled={disabled || i === order.length - 1} onClick={() => move(i, 1)}>
+              <button type="button" className="icon-button" aria-label={t(`${o} nach unten`, `${o} down`)} disabled={disabled || i === order.length - 1} onClick={(e) => move(i, 1, e.currentTarget)}>
                 <ArrowDown />
               </button>
             </li>

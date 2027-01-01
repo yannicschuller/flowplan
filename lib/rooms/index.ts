@@ -4,4 +4,3 @@
 // admin, notify, round.
 export { roomState, roomPlan, roomAction, type RoomAction } from "./state";
 export { onRoomChange } from "./store";
-export type { Room, RoomBooking, RoomPlanEntry, RoomStatus } from "./types";

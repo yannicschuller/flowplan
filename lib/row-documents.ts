@@ -47,7 +47,7 @@ export async function requireRow(
     rowId,
     pageId,
   );
-  if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (!row) throw new HttpError(404, "Eintrag nicht gefunden.");
   await assertRowAccess(user, page, row, write);
   return { page, row };
 }
@@ -266,7 +266,7 @@ export async function selectedRowTemplate(
       ));
   if (templateId && !template && optional) return selectedRowTemplate(pageId, undefined);
   if (templateId && !template)
-    throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
+    throw new HttpError(404, "Eintragsvorlage nicht gefunden.");
   return template;
 }
 // A stored template's cells without the properties hidden from a reader
@@ -326,7 +326,7 @@ export async function saveRowTemplate(
   // template and automations keep pointing at it).
   if (replaceId) {
     const old = await selectedRowTemplate(pageId, replaceId);
-    if (!old) throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
+    if (!old) throw new HttpError(404, "Eintragsvorlage nicht gefunden.");
     // Values of the old template this person may not change stay as they were.
     const previous = JSON.parse(old.cells) as Record<string, unknown>;
     for (const key of unwritable) if (key in previous) stored[key] = previous[key];

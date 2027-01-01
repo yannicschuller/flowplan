@@ -2,7 +2,8 @@
 // More buttons in the board's style bar: group, ungroup (one level or all
 // levels at once, #985), italic and underline, a heading line (#1084),
 // bullet and numbered lists, "Mehr" (sizes, an emoji or symbol, the
-// typeface and a sticky note's cover, #1084, text-style-tools.tsx), a link
+// typeface, a sticky note's cover, #1084, text-style-tools.tsx, and the
+// element's size, #2026), a link
 // (web address or an element of this board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
 // and saving it as a template.
 // While a text is being edited, headings, lists and links go into the text
@@ -32,10 +33,12 @@ import { boardFont, stickyCover, type BoardFont } from "@/lib/whiteboard-text-st
 import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
 import { frameSequence } from "@/lib/whiteboard-frames";
+import { elementEntries } from "@/lib/whiteboard-element-menu";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { FOCUSABLE } from "../dialog-focus";
 import { useMenuKeys } from "../menu-keys";
+import { BarMenu, useBoardSheet } from "./board-sheet";
 
 type Props = {
   selected: WhiteboardItem[];
@@ -57,6 +60,8 @@ type Props = {
   onCrop: (id: string) => void;
   onExport: () => void;
   onSaveTemplate: () => void;
+  // "Größe …" (element-menu.tsx).
+  onSize: (id: string) => void;
 };
 // The menus of the style bar's buttons (arrange, link, tags) open in view:
 // below the bar, or above it where there is more room (the bar can sit low
@@ -105,7 +110,10 @@ export function fitBarMenu(menu: HTMLElement | null) {
 // A popover of the bar (a field, choices): it takes the focus when it opens –
 // while a text is being edited, the caret stays there (`takeFocus`) –, Escape
 // closes it and goes back to its button, and its keys are not the board's.
-export function useBarPopover(open: boolean, close: () => void, takeFocus = true) {
+// On phones it is a sheet, which looks after all that itself (BarMenu).
+export function useBarPopover(shown: boolean, close: () => void, takeFocus = true) {
+  const sheet = useBoardSheet();
+  const open = shown && !sheet;
   const trigger = useRef<HTMLButtonElement>(null);
   const keys = useMenuKeys<HTMLElement>({ open, close, trigger, autoFocus: false, dismissOnOutside: false });
   const panel = keys.ref;
@@ -137,6 +145,11 @@ const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 export function ItemTools(props: Props) {
   const keyHints = useKeyboardHints();
   const t = useT();
+  // These keys are for the text while it is written.
+  const typingKey = (label: string, combo: string) => {
+    const keys = keyHints.keys(combo);
+    return keys ? t(`${label} (beim Schreiben: ${keys})`, `${label} (while typing: ${keys})`) : label;
+  };
   const { selected, items } = props;
   const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
   const shut = () => setOpen(null);
@@ -173,7 +186,7 @@ export function ItemTools(props: Props) {
         </button>
       )}
       {props.canUngroup && (
-        <button aria-label={t("Gruppierung aufheben", "Ungroup")} title={t("Gruppierung aufheben (Umschalt+Strg/⌘+G)", "Ungroup (Shift+Ctrl/⌘+G)")} onClick={props.onUngroup}>
+        <button aria-label={t("Gruppierung aufheben", "Ungroup")} title={t("Gruppierung aufheben", "Ungroup") + keyHints.suffix("Mod+Shift+G")} onClick={props.onUngroup}>
           <SelectionAll size={16} />
         </button>
       )}
@@ -193,7 +206,7 @@ export function ItemTools(props: Props) {
             className={first.italic ? "active" : ""}
             aria-pressed={!!first.italic}
             aria-label={t("Kursiv", "Italic")}
-            title={t("Kursiv (beim Schreiben: Strg/⌘+I)", "Italic (while typing: Ctrl/⌘+I)")}
+            title={typingKey(t("Kursiv", "Italic"), "Mod+I")}
             onClick={() => props.set({ italic: !first.italic })}
           >
             <TextItalic size={16} />
@@ -203,7 +216,7 @@ export function ItemTools(props: Props) {
             className={first.underline ? "active" : ""}
             aria-pressed={!!first.underline}
             aria-label={t("Unterstrichen", "Underline")}
-            title={t("Unterstrichen (beim Schreiben: Strg/⌘+U)", "Underline (while typing: Ctrl/⌘+U)")}
+            title={typingKey(t("Unterstrichen", "Underline"), "Mod+U")}
             onClick={() => props.set({ underline: !first.underline })}
           >
             <TextUnderline size={16} />
@@ -260,7 +273,7 @@ export function ItemTools(props: Props) {
             <LinkSimple size={16} />
           </button>
           {open === "link" && (
-            <span {...linkPopover.panel} className="wb-arrange-menu wb-link-menu" role="dialog" aria-label={t("Link", "Link")}>
+            <BarMenu panel={linkPopover.panel} className="wb-link-menu" label={t("Link", "Link")} keepFocus={props.editingText} onClose={shut}>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -300,7 +313,7 @@ export function ItemTools(props: Props) {
                   {t("Link entfernen", "Remove link")}
                 </button>
               )}
-            </span>
+            </BarMenu>
           )}
         </span>
       )}
@@ -310,7 +323,7 @@ export function ItemTools(props: Props) {
             <Tag size={16} />
           </button>
           {open === "tags" && (
-            <span {...tagsPopover.panel} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Tags", "Tags")}>
+            <BarMenu panel={tagsPopover.panel} className="wb-tags-menu" label={t("Tags", "Tags")} onClose={shut}>
               {tags.length > 0 && (
                 <span className="wb-tags-edit">
                   {tags.map((x) => {
@@ -359,7 +372,7 @@ export function ItemTools(props: Props) {
                   ))}
                 </span>
               )}
-            </span>
+            </BarMenu>
           )}
         </span>
       )}
@@ -381,7 +394,8 @@ export function ItemTools(props: Props) {
   );
 }
 
-// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover.
+// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover,
+// the element's size (#2026).
 // Every choice closes it, as a menu does: left open, it stayed over the
 // board – over the text being written – after a size or a typeface.
 function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["panel"]; close: () => void }) {
@@ -405,7 +419,7 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
   const cover = single?.type === "sticky" && !single.locked ? single : null;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <span {...props.panel} className="wb-arrange-menu wb-more-menu" role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
+    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr Textformate", "More text formats")} keepFocus={props.editingText} onClose={props.close}>
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (
@@ -488,6 +502,18 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
           )}
         </>
       )}
-    </span>
+      {single && elementEntries(single).includes("size") && (
+        <button
+          {...keep}
+          className="wb-element-entry"
+          onClick={() => {
+            props.close();
+            props.onSize(single.id);
+          }}
+        >
+          {t("Größe …", "Size …")}
+        </button>
+      )}
+    </BarMenu>
   );
 }

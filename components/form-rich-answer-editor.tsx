@@ -22,10 +22,12 @@ import { Code, ImageSquare, LinkSimple, ListBullets, ListNumbers, TextB, TextIta
 import { parseInline, safeHref, serializeInline } from "@/lib/inline-markdown";
 import { FORM_IMAGES_PER_QUESTION, isFormImageMime, parseRichAnswer, serializeRichAnswer, type RichBlock } from "@/lib/form-rich-text";
 import { FORM_FILE_BYTES } from "@/lib/form-settings";
-import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { shortcutLetter } from "@/lib/keymap";
 import { contentToRuns, runsToContent } from "./rich-text-editor";
 import { keepPicture, pictureSrc } from "./form-rich-images";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useSendAsTyped } from "./use-send-as-typed";
 
 // A picture of the answer: a block with its ref (never an outside
@@ -123,8 +125,8 @@ export default function FormRichAnswerEditor({
   describedBy?: string;
 }) {
   const t = useT();
-  const mac = typeof navigator !== "undefined" && isMacPlatform();
-  const key = (combo: string) => formatCombo(combo, mac);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
+  const keyHints = useKeyboardHints();
   const saved = useRef(value);
   const live = useRef({ onChange, pictures, upload });
   live.current = { onChange, pictures, upload };
@@ -288,12 +290,13 @@ export default function FormRichAnswerEditor({
     setLink(null);
   };
 
-  const button = (name: string, title: string, icon: React.ReactNode, run: () => void, active = !!editor?.isActive(name)) => (
+  const button = (name: string, label: string, icon: React.ReactNode, run: () => void, combo = "", active = !!editor?.isActive(name)) => (
     <button
       type="button"
       aria-pressed={active}
-      aria-label={title}
-      title={title}
+      aria-label={label}
+      aria-keyshortcuts={combo ? keyHints.aria(combo) : undefined}
+      title={label + keyHints.suffix(combo)}
       className={active ? "active" : ""}
       disabled={disabled || !editor}
       onMouseDown={(e) => e.preventDefault()}
@@ -305,16 +308,16 @@ export default function FormRichAnswerEditor({
   const chain = () => editor!.chain().focus();
   return (
     <div className={`form-rich-answer${disabled ? " disabled" : ""}`}>
-      <div className="form-rich-toolbar" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
-        {button("bold", `${t("Fett", "Bold")} (${key("Mod-B")})`, <TextB />, () => chain().toggleBold().run())}
-        {button("italic", `${t("Kursiv", "Italic")} (${key("Mod-I")})`, <TextItalic />, () => chain().toggleItalic().run())}
+      <div ref={toolbarKeys} className="form-rich-toolbar" role="toolbar" aria-label={t(`${label}: Formatieren`, `${label}: format`)}>
+        {button("bold", t("Fett", "Bold"), <TextB />, () => chain().toggleBold().run(), "Mod+B")}
+        {button("italic", t("Kursiv", "Italic"), <TextItalic />, () => chain().toggleItalic().run(), "Mod+I")}
         {button("bulletList", t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain().toggleBulletList().run())}
         {button("orderedList", t("Nummerierte Liste", "Numbered list"), <ListNumbers />, () => chain().toggleOrderedList().run())}
-        {button("link", `${t("Link", "Link")} (${key("Mod-K")})`, <LinkSimple />, () => editor && openLink(editor), !!editor?.isActive("link") || link !== null)}
-        {button("code", `${t("Code", "Code")} (${key("Mod-E")})`, <Code />, () => chain().toggleCode().run())}
+        {button("link", t("Link", "Link"), <LinkSimple />, () => editor && openLink(editor), "Mod+K", !!editor?.isActive("link") || link !== null)}
+        {button("code", t("Code", "Code"), <Code />, () => chain().toggleCode().run(), "Mod+E")}
         {pictures && (
           <>
-            {button("formImage", t("Bild einfügen", "Insert picture"), <ImageSquare />, () => picker.current?.click(), false)}
+            {button("formImage", t("Bild einfügen", "Insert picture"), <ImageSquare />, () => picker.current?.click(), "", false)}
             <input
               ref={picker}
               type="file"

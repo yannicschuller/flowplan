@@ -19,7 +19,7 @@
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { one, run } from "./db";
-import { MAIL_VAULT_FORMAT, MAIL_VAULT_MAX_BYTES, MAIL_VAULT_MAX_DEVICES, MAIL_VAULT_MAX_PRF, type StoredVault, type VaultBody } from "./mail-vault";
+import { MAIL_VAULT_FORMAT, MAIL_VAULT_MAX_BYTES, MAIL_VAULT_MAX_DEVICES, MAIL_VAULT_MAX_PRF, type StoredVault } from "./mail-vault";
 import { setMailIcons } from "./mail-icons";
 import type { Identity } from "./types";
 
@@ -186,11 +186,3 @@ export async function deleteMailVault(user: Pick<Identity, "id">) {
   await run("DELETE FROM mail_fetch WHERE user_id=?", user.id);
   return { deleted: Number((await run("DELETE FROM mail_vault WHERE user_id=?", user.id)).changes) > 0 };
 }
-
-// For the administration and the person's own overview: whether there is a
-// vault and how large – never its contents.
-export async function mailVaultSize(userId: string): Promise<number | null> {
-  const row = await one<{ size: number }>("SELECT size FROM mail_vault WHERE user_id=?", userId);
-  return row ? Number(row.size) : null;
-}
-export type { VaultBody };

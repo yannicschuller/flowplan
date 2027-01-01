@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { PublicBrand } from "@/components/public-brand";
 import { currentUser } from "@/lib/auth";
+import { brandedTitle } from "@/lib/branding";
 import { serverT } from "@/lib/i18n-server";
 import { apiDocsAllowed } from "@/lib/instance-disclosure";
 import { openApiDocument } from "@/lib/openapi";
+import { brandHead } from "@/lib/publication-meta";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +18,7 @@ type Schemas = Record<string, Json>;
 export async function generateMetadata() {
   const t = await serverT();
   return {
-    title: t("API-Dokumentation · Flowplan", "API documentation · Flowplan"),
+    title: await brandedTitle(t("API-Dokumentation", "API documentation")),
     description: t("Die HTTP-API dieser Flowplan-Instanz: Endpunkte, Parameter und Antworten.", "The HTTP API of this Flowplan instance: endpoints, parameters and answers."),
     robots: { index: false, follow: false },
   };
@@ -118,9 +121,7 @@ export default async function ApiDocs() {
   if (!apiDocsAllowed(user))
     return (
       <main className="public-page api-docs">
-        <a href="/" className="public-brand">
-          flowplan
-        </a>
+        <PublicBrand brand={await brandHead()} />
         <h1>{t("API-Dokumentation", "API documentation")}</h1>
         <p>{t("Melde dich an, um die API-Dokumentation dieser Instanz zu lesen.", "Sign in to read the API documentation of this instance.")}</p>
         <p>
@@ -153,9 +154,7 @@ export default async function ApiDocs() {
   return (
     <main className="public-page api-docs">
       <style>{css}</style>
-      <a href="/" className="public-brand">
-        flowplan <span className="muted">/ API</span>
-      </a>
+      <PublicBrand brand={await brandHead()} place="API" />
       <h1>{String(info.title)}</h1>
       <p className="muted">
         {t("Version", "Version")} {String(info.version)} · <a href="/api/openapi.json">openapi.json</a> ·{" "}

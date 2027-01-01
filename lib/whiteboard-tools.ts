@@ -208,6 +208,7 @@ export function stackItems(list: (Box & { id: string })[], axis: "x" | "y", gap 
 // ---- Sorting and clustering sticky notes ----
 
 export type ClusterMode = "color" | "author" | "votes" | "grid";
+// `names`: the heading for an author, "" for notes without one.
 export function clusterItems(
   list: WhiteboardItem[],
   mode: ClusterMode,
@@ -239,7 +240,7 @@ export function clusterItems(
   let x = start.x;
   for (const [value, members] of groups) {
     const columns = members.length > 6 ? 2 : 1;
-    if (mode === "author") labels.push({ text: value ? names(value) : "Unbekannt", x, y: start.y });
+    if (mode === "author") labels.push({ text: names(value), x, y: start.y });
     const top = start.y + (mode === "author" ? 40 : 0);
     members.forEach((item, n) =>
       positions.push({ id: item.id, x: x + (n % columns) * cell, y: top + Math.floor(n / columns) * cell }),

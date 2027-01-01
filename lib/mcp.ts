@@ -34,7 +34,6 @@ import { queryDatabaseRows } from "./database-query";
 import { cellText } from "./cell-text";
 import { exportMarkdown } from "./markdown-export";
 import { htmlToMarkdown, type MarkdownContext } from "./markdown";
-import { markdownToHtml } from "./markdown-import";
 import { cleanHtml, htmlState, htmlJson } from "./document-server";
 import { rewriteSchema } from "./document-rewrite";
 import { searchWorkspace, MARK_START, MARK_END } from "./search-index";
@@ -604,7 +603,6 @@ function ownPageHref(href: string): string | null {
   }
 }
 export const mcpMarkdownHref = (href: string, kind: "link" | "image") => (kind === "image" ? ownImageSrc(href) : (ownPageHref(href) ?? href));
-export const mcpMarkdownToHtml = (markdown: string) => markdownToHtml(markdown, mcpMarkdownHref);
 
 // Markdown appended to a stored document as one change, sent like an edit
 // from the editor ("document.sync"), so versions, mentions, tasks, the

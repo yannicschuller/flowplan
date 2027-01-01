@@ -144,7 +144,7 @@ export async function runMarkdownExports(now = Date.now(), busy: { attempts?: nu
     const base = exportFolder({ id: pageId, title });
     let name = `${base}-${stamp}.zip`;
     try {
-      if (!user) throw new Error("Das Konto, das den Export eingerichtet hat, gibt es nicht mehr oder es ist deaktiviert.");
+      if (!user) throw new Error("Das Konto, das den Export eingerichtet hat, gibt es nicht mehr oder es ist gesperrt.");
       const encrypted = encryptionEnabled();
       if (encrypted) name += ".enc";
       // Work of the instance: no owner in the worker queue (lib/worker-pool.ts,

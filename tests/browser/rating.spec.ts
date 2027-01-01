@@ -73,10 +73,25 @@ test("number properties show and collect star ratings", async ({
     "aria-checked",
     "true",
   );
+  // The arrow keys only move, Enter saves; 0 takes the rating away (#2024).
+  await stars.getByRole("radio", { name: "4 Sterne" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(stars.getByRole("radio", { name: "3 Sterne" })).toBeFocused();
+  expect((await read()).rows[0].cells.score).toBe(4);
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await read()).rows[0].cells.score).toBe(3);
+  await page.keyboard.press("0");
+  await expect.poll(async () => (await read()).rows[0].cells.score ?? "").toBe("");
+  await stars.getByRole("radio", { name: "4 Sterne" }).click();
+  await expect.poll(async () => (await read()).rows[0].cells.score).toBe(4);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
-  await expect(
-    page.locator(".data-table").getByRole("img", { name: "4 von 5 Sternen" }),
-  ).toBeVisible();
+  const shown = page.locator(".data-table").getByRole("img", { name: "4 von 5 Sternen" });
+  await expect(shown).toBeVisible();
+  // In the table's cell the keyboard starts at the star that is set.
+  await shown.click();
+  await expect(page.locator(".data-table").getByRole("radio", { name: "4 Sterne" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(shown).toBeVisible();
   await page.screenshot({
     path: `test-results/rating-verification/${testInfo.project.name}-table.png`,
   });

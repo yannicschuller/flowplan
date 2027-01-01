@@ -50,10 +50,9 @@ import type { Identity, Page } from "./types";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { maxUploadMbFor } from "./user-limits";
 
-export { allowedPexelsUrl, PEXELS_API, PEXELS_IMAGES, photoPath, pictureUrl } from "./image-provider-pexels";
+export { allowedPexelsUrl } from "./image-provider-pexels";
 export type { ProviderId } from "./image-provider";
 const providers: Record<ProviderId, ImageProvider> = { pexels, pixabay, openverse };
-export const providerOf = (id: ProviderId) => providers[id];
 
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
 const THUMB_MAX_BYTES = 1024 * 1024;
@@ -66,7 +65,6 @@ const COVER_ACCEPT = "image/jpeg,image/png,image/webp,*/*;q=0.1";
 
 /* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts, tests/image-providers-mock.ts) ---------- */
 
-export type PexelsAnswer = LibraryAnswer;
 export type PexelsFetch = LibraryFetch;
 export type { LibraryAnswer, LibraryFetch } from "./image-provider";
 const viaSafeFetch: LibraryFetch = async (url, options) => {
@@ -161,10 +159,6 @@ export async function activeProvider(settings?: InstanceSettings): Promise<{ pro
   }
   const { key } = await providerKey("pexels");
   return key ? { provider: "pexels", key } : { provider: "openverse", key: "" };
-}
-export async function imageLibraryEnabled() {
-  const settings = await instanceSettings();
-  return settings.imageLibrary && !!(await activeProvider(settings));
 }
 // The provider for a request, or 404 as if the routes did not exist.
 async function requireLibrary() {

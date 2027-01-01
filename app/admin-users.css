@@ -123,11 +123,13 @@
 }
 .ux-table :is(th, td).check {
   width: 40px;
-  padding-inline: 18px 4px;
+  padding-inline: var(--card-inset) 4px;
 }
 .ux-table input[type="checkbox"] {
   width: 16px;
   height: 16px;
+  /* On phones in the middle of its 44 px, so at the card's content edge. */
+  margin: 0;
   vertical-align: middle;
 }
 /* Checkbox and person stay while the table scrolls sideways. */
@@ -316,7 +318,6 @@
   text-align: end;
 }
 .ux-num {
-  padding-inline-end: 20px !important;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -391,7 +392,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 10px 18px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
@@ -563,7 +564,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 0 !important;
+    padding: 0;
     font-size: var(--text-sm);
   }
   .ux-card-icon {
@@ -588,7 +589,7 @@
   }
   .ux-pager {
     justify-content: center;
-    padding: 12px 16px;
+    padding: 12px var(--card-inset);
   }
   .ux-pager-count {
     flex: 1 1 100%;
@@ -1006,17 +1007,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  padding: 10px 22px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
   font-size: var(--text-md);
 }
 .admin-unconfirmed-bar > span {
   flex: 1 1 320px;
-}
-@media (max-width: 720px) {
-  .admin-unconfirmed-bar {
-    padding-inline: 16px;
-  }
 }
 /* "Löschung am …" with "Abbrechen", in the table and the panel. */
 .admin-unconfirmed-mark {

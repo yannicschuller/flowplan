@@ -107,7 +107,7 @@ E-mail to addresses from placeholders and the hosts of HTTP requests have rules 
 
 ## Runs and versions
 
-The **Runs** tab lists every run with status, duration and version; filter by failed, waiting, open and tests, search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). **Retry from the failed node** and **Cancel** are there.
+The **Runs** tab lists the latest 100 runs with status, duration and version; find older ones with the filters (failed, waiting, open, tests) and the search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). **Retry from the failed node** and **Cancel** are there.
 
 Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.
 
@@ -130,7 +130,7 @@ The trigger decides who may press it: by default the **editors of the workflow**
 
 ## Button property in databases {since=0.18.0}
 
-A property of the type **Button** starts an automation by hand, for exactly one record. For example, to check records first and approve them later:
+A property of the type **Button** starts an automation by hand, for exactly one record. For example, check records first and approve them later:
 
 ::: steps
 
@@ -141,7 +141,7 @@ A property of the type **Button** starts an automation by hand, for exactly one 
 
 :::
 
-The button is in tables, on cards, in lists and in the record. Afterwards Flowplan says whether something ran or the conditions did not apply. One button can start several [rules](/projects-and-tickets#automations) and workflows (trigger **Button pressed**).
+The button is in tables, on cards, in lists and in the record. Flowplan then says whether something ran. One button can start several [rules](/projects-and-tickets#automations) and workflows (trigger **Button pressed**).
 
 **Who may press it**: whoever may edit the record. Under **Visibility → Press** in the property's settings you narrow that down to owners or groups. Every press is in the record's activity. Offline the button is disabled.
 

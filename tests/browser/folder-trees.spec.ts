@@ -156,12 +156,15 @@ test("a folder and a selection come as a ZIP; phones offer no folder picker", as
   await page.goto(`/#page=${root}`);
   await expect(list(page).getByRole("listitem")).toHaveCount(4);
   if (testInfo.project.name === "mobile") await expect(page.getByRole("button", { name: "Ordner hochladen …" })).toHaveCount(0);
+  // On a computer every button stands in one line; the rarer ones are behind "…" (#2063).
+  else await expect.poll(async () => (await page.locator(".folder-actions").boundingBox())!.height).toBeLessThan(44);
   expect(await fits(page)).toBe(true);
   const saved = async (click: () => Promise<void>) => {
     const [download] = await Promise.all([page.waitForEvent("download"), click()]);
     return { name: download.suggestedFilename(), entries: zipNames(readFileSync(await download.path())) };
   };
-  const whole = await saved(() => page.getByRole("button", { name: "Ordner als ZIP herunterladen" }).click());
+  await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
+  const whole = await saved(() => page.getByRole("menuitem", { name: "Ordner als ZIP herunterladen" }).click());
   expect(whole.name).toBe(`${title}.zip`);
   expect(whole.entries).toEqual(["a.txt", "b.txt", "c.txt", "Unten/", "Unten/tief.txt"]);
   await page.getByRole("checkbox", { name: "a.txt auswählen" }).check({ force: true });

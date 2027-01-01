@@ -95,6 +95,7 @@ div.page-list-block:empty {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  margin: 0;
   color: var(--muted);
 }
 .page-list-settings label.page-list-check {
@@ -102,6 +103,9 @@ div.page-list-block:empty {
   align-items: center;
   gap: 6px;
   align-self: flex-end;
+}
+.page-list-settings :is(input, .fp-select) {
+  color: var(--text);
 }
 .page-list-settings input[type="text"] {
   width: 160px;
@@ -170,4 +174,26 @@ span[data-status-badge] {
     gap: 16px;
     width: 240px;
   }
+}
+/* The same on phones, in a sheet. */
+.status-sheet-fields {
+  display: grid;
+  gap: var(--space-4);
+}
+.status-sheet-fields > input {
+  min-height: var(--control-touch);
+}
+.status-sheet-fields > .status-popover-colors {
+  gap: var(--space-3);
+}
+.status-sheet-fields .option-swatch {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+.status-sheet > .modal-foot {
+  justify-content: space-between;
+}
+.status-sheet > .modal-foot > .icon-button {
+  width: var(--control-touch);
+  height: var(--control-touch);
 }

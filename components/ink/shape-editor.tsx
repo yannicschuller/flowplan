@@ -3,16 +3,19 @@
 // corners and ends, rotating (snaps to 15°) and resizing (squares and
 // circles within 8 %), moving by its body, ends and corners pulled onto
 // other shapes' corners. A bar below it changes colour, fill, dashes and
-// arrow heads, turns it back into freehand, duplicates or deletes it.
+// arrow heads, turns it back into freehand, duplicates or deletes it, and has
+// its size as numbers (ink-size-menu.tsx).
 //
 // While a handle is dragged nothing re-renders: the shape and handles are
 // repainted from a ref once per frame; the change is one undo step at the end.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowRight, ArrowsLeftRight, CopySimple, LineSegment, PaintBucket, Scribble, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
+import { fadeAtEnd } from "../scroll-fade";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { pageAnchors, toFreehand, withShape } from "@/lib/ink/geometry";
 import type { InkItem, InkStroke } from "@/lib/ink/model";
+import { colorName } from "@/lib/color-names";
 import { PEN_COLORS } from "@/lib/ink/presets";
 import { measure, type RulerUnit } from "@/lib/ink/ruler";
 import {
@@ -26,6 +29,10 @@ import {
   type InkShapeDash,
   type XY,
 } from "@/lib/ink/shapes";
+import { resizeInk } from "@/lib/ink/size";
+import { InkSizeMenu } from "./ink-size-menu";
+import { InkPopover } from "./ink-style-picker";
+import { MenuAvoid } from "./menu-placement";
 import type { InkEditor } from "./use-ink-editor";
 
 type Drag = { id: string; pointer: number; from: XY; base: InkShape; shape: InkShape };
@@ -68,7 +75,6 @@ export function ShapeEditor({
   const stem = useRef<SVGLineElement>(null);
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
-  const [fillOpen, setFillOpen] = useState(false);
   const px = (n: number) => n / (scale || 1);
   const reach = px(34);
   const shape = item.shape;
@@ -124,7 +130,6 @@ export function ShapeEditor({
       (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       const rect = svg.current!.getBoundingClientRect();
       drag.current = { id, pointer: e.pointerId, from: clientToPage(e.clientX, e.clientY, rect, size), base: shape, shape };
-      setFillOpen(false);
       if (bar.current) bar.current.style.visibility = "hidden";
       onHide(item.id);
       live.current?.setAttribute("visibility", "visible");
@@ -180,6 +185,18 @@ export function ShapeEditor({
   const ys = handles.filter((h) => h.kind !== "rotate").map((h) => h.y);
   const bounds = { ...outlineBox, y: Math.min(outlineBox.y, ...ys), h: Math.max(outlineBox.y + outlineBox.h, ...ys) - Math.min(outlineBox.y, ...ys) };
   const percent = (v: number, of: number) => `${(v / (of || 1)) * 100}%`;
+  // Its menus open where they leave the shape in view.
+  const avoid = useCallback(() => {
+    const r = svg.current?.getBoundingClientRect();
+    if (!r) return null;
+    const k = r.width / (size.width || 1);
+    return { left: r.left + bounds.x * k, top: r.top + bounds.y * k, right: r.left + (bounds.x + bounds.w) * k, bottom: r.top + (bounds.y + bounds.h) * k };
+  }, [bounds.x, bounds.y, bounds.w, bounds.h, size.width]);
+  // For its place in the middle of the shape, as far as the sheet has room.
+  useLayoutEffect(() => {
+    const el = bar.current;
+    el?.style.setProperty("--bar-half", `${el.offsetWidth / 2}px`);
+  });
   const below = bounds.y + bounds.h + px(70) < size.height;
   const closed = shape.kind !== "line";
   const dashes: [InkShapeDash | undefined, string][] = [
@@ -235,74 +252,79 @@ export function ShapeEditor({
         role="toolbar"
         aria-label={t("Form bearbeiten", "Edit shape")}
         style={{
-          left: percent(bounds.x + bounds.w / 2, size.width),
+          left: `clamp(4px, calc(${percent(bounds.x + bounds.w / 2, size.width)} - var(--bar-half, 0px)), calc(100% - 4px - 2 * var(--bar-half, 0px)))`,
           top: below ? `calc(${percent(bounds.y + bounds.h, size.height)} + 26px)` : `calc(${percent(bounds.y, size.height)} - ${reach * scale + 56}px)`,
         }}
-        onPointerDown={(e) => e.stopPropagation()}
+        // Not what comes from a sheet or dialog opened here (ink-selection-bar.tsx).
+        onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
       >
-        {PEN_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`ink-swatch${item.color === c ? " active" : ""}`}
-            style={{ "--swatch": c } as React.CSSProperties}
-            aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
-            aria-pressed={item.color === c}
-            onClick={() => update((s) => s, { color: c })}
-          />
-        ))}
-        {closed && (
-          <span className="ink-shape-fill-anchor">
-            <button type="button" aria-label={t("Füllung", "Fill")} title={t("Füllung", "Fill")} aria-expanded={fillOpen} onClick={() => setFillOpen((o) => !o)}>
-              <PaintBucket size={17} weight={shape.fill ? "fill" : "regular"} color={shape.fill && shape.fill !== "#1f1f1f" ? shape.fill : undefined} />
-            </button>
-            {fillOpen && (
-              <span className="ink-selection-bar ink-shape-fills" role="group" aria-label={t("Füllung", "Fill")}>
-                <button type="button" className={`ink-swatch ink-swatch-none${!shape.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} onClick={() => style({ fill: undefined })} />
-                {PEN_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`ink-swatch${shape.fill === c ? " active" : ""}`}
-                    style={{ "--swatch": c } as React.CSSProperties}
-                    aria-label={t(`Füllung ${c}`, `Fill ${c}`)}
-                    onClick={() => style({ fill: c })}
-                  />
-                ))}
-              </span>
+        <MenuAvoid.Provider value={avoid}>
+          <div className="ink-bar-scroll" ref={fadeAtEnd}>
+            {PEN_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`ink-swatch${item.color === c ? " active" : ""}`}
+                style={{ "--swatch": c } as React.CSSProperties}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
+                aria-pressed={item.color === c}
+                onClick={() => update((s) => s, { color: c })}
+              />
+            ))}
+            {closed && (
+              <InkPopover
+                label={t("Füllung", "Fill")}
+                button={<PaintBucket size={17} weight={shape.fill ? "fill" : "regular"} color={shape.fill && shape.fill !== "#1f1f1f" ? shape.fill : undefined} />}
+              >
+                <div className="ink-selection-colors" role="group" aria-label={t("Füllung", "Fill")}>
+                  <button type="button" className={`ink-swatch ink-swatch-none${!shape.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} aria-pressed={!shape.fill} onClick={() => style({ fill: undefined })} />
+                  {PEN_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`ink-swatch${shape.fill === c ? " active" : ""}`}
+                      style={{ "--swatch": c } as React.CSSProperties}
+                      aria-label={t(`Füllung ${colorName(c, t)}`, `Fill ${colorName(c, t)}`)}
+                      aria-pressed={shape.fill === c}
+                      onClick={() => style({ fill: c })}
+                    />
+                  ))}
+                </div>
+              </InkPopover>
             )}
-          </span>
-        )}
-        <button type="button" aria-label={t(`Linie: ${nextDash[1]}`, `Line: ${nextDash[1]}`)} title={dashes[dashIndex][1]} onClick={() => style({ dash: nextDash[0] })}>
-          <DashIcon dash={shape.dash} />
-        </button>
-        {shape.kind === "line" && (
-          <button
-            type="button"
-            aria-label={t("Pfeilspitzen", "Arrow heads")}
-            title={!shape.arrow ? t("Ohne Pfeil", "No arrow") : shape.arrow === "end" ? t("Pfeil", "Arrow") : t("Doppelpfeil", "Double arrow")}
-            onClick={() => style({ arrow: !shape.arrow ? "end" : shape.arrow === "end" ? "both" : undefined })}
-          >
-            {!shape.arrow ? <LineSegment size={17} /> : shape.arrow === "end" ? <ArrowRight size={17} /> : <ArrowsLeftRight size={17} />}
+            <button type="button" aria-label={t(`Linie: ${nextDash[1]}`, `Line: ${nextDash[1]}`)} title={dashes[dashIndex][1]} onClick={() => style({ dash: nextDash[0] })}>
+              <DashIcon dash={shape.dash} />
+            </button>
+            {shape.kind === "line" && (
+              <button
+                type="button"
+                aria-label={t("Pfeilspitzen", "Arrow heads")}
+                title={!shape.arrow ? t("Ohne Pfeil", "No arrow") : shape.arrow === "end" ? t("Pfeil", "Arrow") : t("Doppelpfeil", "Double arrow")}
+                onClick={() => style({ arrow: !shape.arrow ? "end" : shape.arrow === "end" ? "both" : undefined })}
+              >
+                {!shape.arrow ? <LineSegment size={17} /> : shape.arrow === "end" ? <ArrowRight size={17} /> : <ArrowsLeftRight size={17} />}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={t("In Freihand umwandeln", "Convert to freehand")}
+              title={t("In Freihand umwandeln", "Convert to freehand")}
+              onClick={() => {
+                editor.change(page, (list) => list.map((i) => (i.id === item.id && i.type === "pen" ? toFreehand(i) : i)));
+                editor.setSelection(null);
+              }}
+            >
+              <Scribble size={17} />
+            </button>
+            <button type="button" aria-label={t("Duplizieren", "Duplicate")} title={t("Duplizieren", "Duplicate")} onClick={() => editor.duplicateSelection()}>
+              <CopySimple size={17} />
+            </button>
+          </div>
+          <InkSizeMenu items={[item]} onSave={(to) => editor.change(page, (list) => resizeInk(list, new Set([item.id]), to))} />
+          <button type="button" className="ink-bar-delete" aria-label={t("Form löschen", "Delete shape")} title={t("Form löschen", "Delete shape")} onClick={() => editor.deleteSelection()}>
+            <Trash size={17} />
           </button>
-        )}
-        <button
-          type="button"
-          aria-label={t("In Freihand umwandeln", "Convert to freehand")}
-          title={t("In Freihand umwandeln", "Convert to freehand")}
-          onClick={() => {
-            editor.change(page, (list) => list.map((i) => (i.id === item.id && i.type === "pen" ? toFreehand(i) : i)));
-            editor.setSelection(null);
-          }}
-        >
-          <Scribble size={17} />
-        </button>
-        <button type="button" aria-label={t("Duplizieren", "Duplicate")} title={t("Duplizieren", "Duplicate")} onClick={() => editor.duplicateSelection()}>
-          <CopySimple size={17} />
-        </button>
-        <button type="button" aria-label={t("Form löschen", "Delete shape")} title={t("Form löschen", "Delete shape")} onClick={() => editor.deleteSelection()}>
-          <Trash size={17} />
-        </button>
+        </MenuAvoid.Provider>
       </div>
     </>
   );

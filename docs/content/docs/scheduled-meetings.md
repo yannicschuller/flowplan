@@ -43,11 +43,11 @@ Am schnellsten planst du es [aus „Alle Kalender“](/device-calendars#ein-meet
 
 Organisatorin oder Organisator und alle, die den Bereich des Meetings bearbeiten dürfen, ändern und sagen ab (ohne Bereich: Eigentümer und Bearbeiter des Arbeitsbereichs). Eine neue Zeit, ein neuer Titel oder eine neue Agenda gehen als Änderung derselben Einladung hinaus – Kalender-Apps ersetzen den Termin, statt einen zweiten anzulegen; bei einer neuen Zeit fragt Flowplan alle noch einmal nach ihrer Antwort. Wer von der Liste genommen wird, bekommt eine Absage.
 
-**Absagen** schickt allen eine Absage und löscht das Meeting mit allen eingeladenen Adressen; die Protokollseiten bleiben. In einer Serie sagt **Nächsten Termin absagen** nur diesen einen Termin ab.
+**Meeting absagen** schickt allen eine Absage und löscht das Meeting mit allen eingeladenen Adressen; die Protokollseiten bleiben. In einer Serie sagt **Nächsten Termin absagen** nur diesen einen Termin ab.
 
 ## Das Meeting im Überblick {since=0.14.0}
 
-Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stand (**Geplant**, **Läuft gerade**, **Termin wird abgestimmt**) und den beiden wichtigsten Knöpfen **Beitreten** und **Protokoll**. Darunter folgen Gruppen: deine Antwort, die Agenda, **Teilnehmende** mit ihren Rollen und Antworten, der **Gastlink** und **Aufgaben übernehmen**. **Bearbeiten** und **Absagen** stehen in einer Leiste, die beim Scrollen unten bleibt. Auf dem Handy passt alles in die Breite; die Knöpfe teilen sich die Zeile. {since=0.14.0}
+Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stand (**Geplant**, **Läuft gerade**, **Termin wird abgestimmt**) und den beiden wichtigsten Knöpfen **Beitreten** und **Protokoll**. Darunter folgen Gruppen: deine Antwort, die Agenda, **Teilnehmende** mit ihren Rollen und Antworten, der **Gastlink** und **Aufgaben übernehmen**. **Bearbeiten** und **Meeting absagen** stehen in einer Leiste, die beim Scrollen unten bleibt. Auf dem Handy passt alles in die Breite; die Knöpfe teilen sich die Zeile. {since=0.14.0}
 
 ## Zusagen, absagen, beitreten {since=0.14.0}
 

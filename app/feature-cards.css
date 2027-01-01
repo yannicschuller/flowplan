@@ -4,7 +4,7 @@
 .feature-groups {
   display: grid;
   gap: 18px;
-  padding: 14px 16px 16px;
+  padding: 14px var(--card-inset) 16px;
 }
 .feature-group > header {
   margin-bottom: 8px;
@@ -231,12 +231,6 @@
 .feature-card-media.icon {
   aspect-ratio: auto;
   min-height: 64px;
-}
-/* A member's view of the workspace's switches. */
-.feature-cards-note {
-  margin: 0 16px;
-  color: var(--secondary);
-  font-size: var(--text-sm);
 }
 /* "Whiteboards sind für dich ausgeblendet – Einschalten" on a page. */
 .hidden-feature-hint {

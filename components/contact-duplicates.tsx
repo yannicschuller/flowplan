@@ -70,7 +70,7 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
       <div className="contact-duplicate-rows" role="group" aria-label={t("Werte wählen", "Choose values")}>
         <div className="contact-duplicate-row contact-duplicate-head">
           <span className="contact-duplicate-label">{t("Behalten", "Keep")}</span>
-          <div className="contact-duplicate-options">
+          <div className="contact-duplicate-options" role="radiogroup" aria-label={t("Behalten", "Keep")}>
             {group.records.map((r) => (
               <label key={r.id} className={`contact-duplicate-option${keep === r.id ? " chosen" : ""}`}>
                 <input type="radio" name={`keep-${key(group)}`} checked={keep === r.id} disabled={!editable || busy} onChange={() => setKeep(r.id)} />
@@ -91,7 +91,7 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
           return (
             <div key={f.id} className="contact-duplicate-row">
               <span className="contact-duplicate-label">{f.name}</span>
-              <div className="contact-duplicate-options">
+              <div className="contact-duplicate-options" {...(differs(f) && !f.list ? { role: "radiogroup", "aria-label": f.name } : {})}>
                 {!differs(f) ? (
                   // The same everywhere: once, across the records.
                   <span className="contact-duplicate-same">{shownValue(group.records[0])}</span>

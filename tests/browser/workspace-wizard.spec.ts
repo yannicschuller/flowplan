@@ -49,8 +49,8 @@ test("a name and Enter create the workspace right away, as before", async ({ pag
   await signIn(page);
   const dialog = await openWizard(page, phone);
   const name = `Schnell ${info.project.name} ${Date.now()}`;
-  await dialog.getByLabel("Name", { exact: true }).fill(name);
-  await dialog.getByLabel("Name", { exact: true }).press("Enter");
+  await dialog.getByLabel("Name des Arbeitsbereichs").fill(name);
+  await dialog.getByLabel("Name des Arbeitsbereichs").press("Enter");
   await expect(dialog).toBeHidden();
   if (!phone) await expect(page.locator("aside.sidebar .workspace-switch")).toContainText(name);
   const { boot } = await bootOf(page, name);
@@ -69,7 +69,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     const name = `Team ${theme} ${Date.now()}`;
     // Step 1: the name, then "Weiter einrichten".
     await expect(currentStep(dialog)).toContainText("Name");
-    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByLabel("Name des Arbeitsbereichs").fill(name);
     await shot(page, "1-name", "desktop", theme);
     await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
     // Step 2: the purpose – the heading takes the focus, the step bar follows.
@@ -102,7 +102,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
     // Step 5: a colour.
     await expect(currentStep(dialog)).toContainText("Aussehen");
-    await dialog.getByRole("radio", { name: "#be123c" }).click();
+    await dialog.getByRole("radio", { name: "Rot", exact: true }).click();
     await shot(page, "5-look", "desktop", theme);
     // The step bar: earlier steps stay reachable.
     await dialog.getByRole("navigation", { name: "Schritte" }).getByRole("button", { name: /Zweck/ }).click();
@@ -138,13 +138,13 @@ test("Escape asks before discarding what was set", async ({ page }, info) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   const again = await openWizard(page, false);
-  await again.getByLabel("Name", { exact: true }).fill("Halb fertig");
+  await again.getByLabel("Name des Arbeitsbereichs").fill("Halb fertig");
   await page.keyboard.press("Escape");
   const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog").filter({ hasText: "verwerfen" })).last();
   await expect(confirm).toContainText("verwerfen");
   await confirm.getByRole("button", { name: "Abbrechen" }).click();
   await expect(again).toBeVisible();
-  await expect(again.getByLabel("Name", { exact: true })).toHaveValue("Halb fertig");
+  await expect(again.getByLabel("Name des Arbeitsbereichs")).toHaveValue("Halb fertig");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Verwerfen" }).click();
   await expect(again).toBeHidden();
@@ -163,7 +163,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     expect(Math.round((await dialog.boundingBox())!.height)).toBeGreaterThanOrEqual(viewport.height - 1);
     await expect(dialog.locator(".wizard-preview")).toBeHidden();
     const name = `Telefon ${theme} ${Date.now()}`;
-    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByLabel("Name des Arbeitsbereichs").fill(name);
     await shot(page, "1-name", "phone", theme);
     await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
     await expect(currentStep(dialog)).toContainText("Zweck");

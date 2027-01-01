@@ -11,7 +11,7 @@ import { api } from "../../ui";
 import { confirmDanger } from "../../confirm-dialog";
 import { EmptyState, ResponsiveTable, SaveState, SettingGroup, confirmOf, SettingRow, StatusBadge, useSaveButton, type Column } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { dateTime, num } from "./monitoring-format";
 import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
@@ -22,7 +22,7 @@ export default function MailSection() {
   const [to, setTo] = useState("");
   const [status, run] = useSaveButton();
   const [note, setNote] = useState("");
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const mail = data.mail;
   const guide = docs("configuration-integrations", "e-mail-smtp");
   const items: StatusItem[] = [
@@ -150,7 +150,7 @@ export default function MailSection() {
   );
 }
 
-type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string }) => Promise<boolean>;
+type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string; to?: string }) => Promise<boolean>;
 
 // Given-up e-mails (#1208): the open ones count as an incident until they are
 // resolved, sent again or discarded; resolved ones stay in the history.
@@ -161,13 +161,13 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const act: Act = async (body) => {
     if (body.action === "mail.discard") {
       const question = body.id
-        ? t("Diese E-Mail verwerfen? Sie wird nicht mehr gesendet.", "Discard this e-mail? It will not be sent.")
+        ? t(`Die E-Mail an ${body.to} verwerfen? Sie wird nicht mehr gesendet.`, `Discard the e-mail to ${body.to}? It will not be sent.`)
         : t(`Alle ${failures.openTotal} offenen aufgegebenen E-Mails verwerfen? Sie werden nicht mehr gesendet.`, `Discard all ${failures.openTotal} open given-up e-mails? They will not be sent.`);
       if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return false;
     }
     setBusy(true);
     try {
-      await api("/api/admin/operations", body);
+      await api("/api/admin/operations", { action: body.action, id: body.id });
       await load();
       return true;
     } catch (e) {
@@ -180,15 +180,15 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const open = failures.openTotal;
   const buttons = (f: MailFailure) => (
     <span className="admin-text-actions">
-      <ConfirmButton className="text-button" disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
+      <ConfirmButton className="text-button" aria-label={`${t("Erneut senden", "Send again")}: ${f.recipient}`} disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
         {t("Erneut senden", "Send again")}
       </ConfirmButton>
       {!f.resolvedAt && (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
+        <button type="button" className="text-button" aria-label={`${t("Erledigt", "Resolved")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
           {t("Erledigt", "Resolved")}
         </button>
       )}
-      <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id })}>
+      <button type="button" className="text-button danger" aria-label={`${t("Verwerfen", "Discard")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id, to: f.recipient })}>
         {t("Verwerfen", "Discard")}
       </button>
     </span>
@@ -243,7 +243,7 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       )}
       {failures.resolvedTotal > 0 && (
         <details className="setting-row wide admin-details">
-          <summary>{t(`Erledigt (${num(failures.resolvedTotal)})`, `Resolved (${num(failures.resolvedTotal)})`)}</summary>
+          <summary className="fold-summary">{t(`Erledigt (${num(failures.resolvedTotal)})`, `Resolved (${num(failures.resolvedTotal)})`)}</summary>
           <ResponsiveTable
             label={t("Erledigte aufgegebene E-Mails", "Resolved given-up e-mails")}
             rows={failures.resolved}

@@ -254,7 +254,7 @@ test("tabs: an icon and a text colour for a tab (#1954)", async ({ page, browser
   await page.getByRole("menuitem", { name: "Symbol hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Symbol des Tabs" });
   await press(dialog.getByRole("tab", { name: "Symbole" }));
-  await press(dialog.getByRole("option", { name: "Symbol Star", exact: true }));
+  await press(dialog.getByRole("option", { name: "Symbol Stern", exact: true }));
   await expect(dialog).toHaveCount(0);
   await expect(first.locator(".tabs-tab-icon svg")).toBeVisible();
   await expect.poll(html, { timeout: 15000 }).toMatch(/<h4(?=[^>]*data-block-color="red")(?=[^>]*data-tab-icon="icon:Star:#[0-9a-f]{6}")[^>]*>Erster/);

@@ -187,7 +187,7 @@ export function StudyAnkiImport({
     typed: t("Antwort eintippen", "Type the answer"),
     cloze: t("Lückentext", "Cloze"),
     occlusion: t("Bildverdeckung", "Image occlusion"),
-    custom: t("eigener Notiztyp", "own note type"),
+    custom: t("eigener Notiztyp", "custom note type"),
   };
   // Counts with their singular ("1 Notiz", not "1 Notizen").
   const notes = (n: number) => (n === 1 ? t("1 Notiz", "1 note") : t(`${n} Notizen`, `${n} notes`));

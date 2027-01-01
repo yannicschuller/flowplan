@@ -70,7 +70,7 @@ Die App für iPhone und iPad hält die Offline-Kopie selbst – für jede Instan
 - **Ohne Verbindung** – beim Start oder wenn die Instanz nicht erreichbar ist – öffnet die App die gespeicherte Kopie: dieselbe Seite, auf der du warst, mit dem [Offline-Symbol](#ohne-verbindung-arbeiten) in der oberen Leiste. {since=0.9.7} Seiten, Datenbanken, Einträge, Kalender, Dashboards und der Editor laufen aus der Kopie. Den Bildschirm „Flowplan ist nicht erreichbar“ zeigt die App nur noch, wenn es für das Profil keine Kopie gibt.
 - **Offline ändern:** Text in Dokumenten und Änderungen an Einträgen werden wie im Browser auf dem Gerät gesammelt und abgeglichen, sobald die Instanz wieder antwortet. Danach wechselt die App von selbst zur aktuellen Seite – erst, wenn du gerade nicht tippst.
 - **Aktuell halten:** wie im Browser, solange die App offen ist, und zusätzlich jedes Mal, wenn sie in den Vordergrund kommt; nur Geändertes wird geladen.
-- **Speicherort:** im Container der App, verschlüsselt bis zum ersten Entsperren nach einem Neustart und nicht in Backups. Die Kopie gehört zum Profil: **Abmelden** in Flowplan und **Abmelden und Profil entfernen** in den Einstellungen der App löschen sie; ein anderes Profil sieht sie nie.
+- **Speicherort:** im Container der App, verschlüsselt bis zum ersten Entsperren nach einem Neustart und nicht in Sicherungen. Die Kopie gehört zum Profil: **Abmelden** in Flowplan und **Abmelden und Profil entfernen** in den Einstellungen der App löschen sie; ein anderes Profil sieht sie nie.
 - **Grenzen:** Dateien über 25 MB, der PDF-Viewer und die Texterkennung (OCR) brauchen in der App eine Verbindung; pro Profil höchstens 2 GB, und die App lässt immer 300 MB frei. Die Kopie braucht einen Flowplan-Server mit dieser Offline-Unterstützung (ab 0.7.0); mit älteren Servern zeigt die App ohne Verbindung ihren Bildschirm „Flowplan ist nicht erreichbar“ wie bisher.
 
 ## Als App installieren
@@ -110,7 +110,7 @@ Für einen Eingang („Inbox“), etwa nach PARA: **Schnell erfassen** auf der S
 
 **Text verbessern** (mit dem KI-Symbol) unter den Feldern lässt den [Schreibassistenten](/ai-writing#schreibassistent) Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt **Übernehmen** in die Felder; gespeichert wird erst mit **Erfassen**. Kürzel wie `#tag` oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder [auf dem Gerät](/ai#ki-auf-dem-geraet-apple).
 
-**Vorlage** wählt eine [Datensatzvorlage](/templates#datensatzvorlagen) der Datenbank. **+ Eigenschaft** setzt Eigenschaften des neuen Eintrags, wie in der [Desktop-App](/desktop-capture#jede-eigenschaft-setzen). Eine andere Datenbank verwirft die Werte. {since=0.17.1}
+**Vorlage** wählt eine [Eintragsvorlage](/templates#eintragsvorlagen) der Datenbank. **+ Eigenschaft** setzt Eigenschaften des neuen Eintrags, wie in der [Desktop-App](/desktop-capture#jede-eigenschaft-setzen). Eine andere Datenbank verwirft die Werte. {since=0.17.1}
 
 **In vorhandenen Eintrag …** sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: **Als Aufgabe** in die Aufgabenliste (und in **Meine Aufgaben**), sonst als Absatz. Kürzel wirken wie [in einer Seite](/desktop-capture#kuerzel-im-text). {since=0.17.1}
 
@@ -124,7 +124,7 @@ In deinem Eingang zum Erfassen zeigt **Sortieren** einen Eintrag nach dem andere
 
 ### Lesezeichen
 
-Lesezeichen landen in der Datenbank **Lesezeichen** des gewählten Bereichs; sie entsteht beim ersten Mal von selbst, mit Link, Website, Ordner, Notiz, Datum und „Gelesen“ sowie den Ansichten Alle, Karten und Ungelesen. Der mitgenommene Artikeltext steht im Eintrag. **Lesezeichen-Datei wählen** importiert die HTML-Datei, die Chrome, Edge, Firefox und Safari beim Exportieren der Lesezeichen erzeugen – samt Ordnern und Datum; Links, die schon da sind, werden übersprungen. Tote Links findet [Links prüfen](/archive-and-upkeep#links-pruefen).
+Lesezeichen landen in der Datenbank **Lesezeichen** des gewählten Bereichs; sie entsteht beim ersten Mal von selbst in deiner Sprache, mit Link, Website, Ordner, Notiz, Datum und „Gelesen“ sowie den Ansichten Alle, Karten und Ungelesen. Der mitgenommene Artikeltext steht im Eintrag. **Lesezeichen-Datei wählen** importiert die HTML-Datei, die Chrome, Edge, Firefox und Safari beim Exportieren der Lesezeichen erzeugen – samt Ordnern und Datum; vorhandene Links werden übersprungen. Tote Links findet [Links prüfen](/archive-and-upkeep#links-pruefen).
 
 ## Hell und dunkel
 

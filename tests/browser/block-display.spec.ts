@@ -141,7 +141,7 @@ test("a PDF at full width: its pages with paging, compact and back", async ({ pa
   const inline = editor.locator(".pdf-inline");
   await expect(inline).toBeVisible({ timeout: 20_000 });
   await expect(inline).toContainText("Praesentation.pdf");
-  await expect(inline.locator(".pdf-inline-size")).toHaveText(/\d+(,\d)? (B|KB)/, { timeout: 15_000 });
+  await expect(inline.locator(".pdf-inline-size")).toHaveText(/\d+(,\d)?\s(B|KB)/, { timeout: 15_000 });
   await expect(inline.locator(".pdf-inline-count")).toHaveText("1 von 3", { timeout: 15_000 });
   await expect(inline).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
   // At the content's width (within a few pixels of the paragraph's).

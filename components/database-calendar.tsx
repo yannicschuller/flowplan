@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -26,6 +27,7 @@ import {
 import { Modal } from "./ui";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { nextHourSlot, type HourSlot } from "@/lib/menu-keys";
 import { dragCursor, usePointerDrag } from "./pointer-drag";
 import { CalendarSubscribe } from "./calendar-subscribe";
 import { CalendarOverview } from "./calendar-overview";
@@ -68,8 +70,12 @@ import { formatFieldDate } from "@/lib/field-format";
 import { useClockVersion } from "@/lib/use-clock";
 import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
+import { datesChanged } from "@/lib/row-patch";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
+import { announce } from "@/lib/announce";
+import { opensKeyboard } from "./dialog-focus";
+import { firstField, focusSoon } from "./focus-after";
 
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
@@ -156,6 +162,8 @@ export default function DatabaseCalendar({
       start: string;
       end: string;
       zone: string;
+      // The dates were changed meanwhile, and the dialog has said so.
+      warned?: boolean;
     } | null>(null),
     [optionsOpen, setOptionsOpen] = useState(false),
     [zoneOpen, setZoneOpen] = useState(false);
@@ -292,6 +300,9 @@ export default function DatabaseCalendar({
     dragging = useRef<Drag | null>(null),
     suppressed = useRef(false),
     scroller = useRef<HTMLDivElement>(null);
+  // The hour Tab reaches in the week and day views: one stop, the arrow keys
+  // move from there.
+  const [hourAt, setHourAt] = useState<{ date: string; hour: number } | null>(null);
   const title = (row: Row) =>
     (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   // While an entry is dragged the cursor is the closed hand everywhere, and
@@ -368,6 +379,15 @@ export default function DatabaseCalendar({
     close = false,
   ) {
     if (pending.current || !movable(row, scheduleEdge(change.operation))) return;
+    // Somebody else moved the record while its dialog was open: said once,
+    // with the dates as they are now. Saved again, the draft counts.
+    const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
+    if (now && datesChanged(now.cells, row.cells, [start, end])) {
+      const dates = [start, end].flatMap((f) => (f && now.cells[f.id] ? [formatFieldDate(now.cells[f.id], f, zone)] : [])).join(" – ") || t("ohne Datum", "without a date");
+      setDraft((d) => d && { ...d, row: now, warned: true });
+      setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -382,6 +402,8 @@ export default function DatabaseCalendar({
       });
       if (close) setDraft(null);
     } catch (e) {
+      // The server noticed it first: that was the warning.
+      if (close && (e as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError(serverMessage((e as Error).message));
     } finally {
       pending.current = false;
@@ -714,12 +736,30 @@ export default function DatabaseCalendar({
       day: "numeric",
       month: "long",
     });
+  // How many hours of each day can be chosen: 0 where nothing can be made.
+  const hoursOf = days.map((day) => (canEdit || planOn(day.date) ? Math.ceil(day.minutes / 60) : 0));
+  const hourStop = (() => {
+    const at = (date?: string) => days.findIndex((day, i) => day.date === date && hoursOf[i] > 0);
+    const known = at(hourAt?.date),
+      day = [known, at(today)].find((i) => i >= 0) ?? hoursOf.findIndex(Boolean);
+    // Eight o'clock, where the view starts, until another one was chosen.
+    return { day, hour: Math.min(known >= 0 ? hourAt!.hour : 8, (hoursOf[day] ?? 1) - 1) };
+  })();
+  const moveHour = (e: ReactKeyboardEvent<HTMLElement>, at: HourSlot) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const next = nextHourSlot(e.key, at, hoursOf);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    scroller.current?.querySelector<HTMLElement>(`.calendar-hours-day[data-day="${days[next.day].date}"] [data-hour="${next.hour}"]`)?.focus();
+  };
+  const newOn = (day: string) => t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`);
   // What adds something to a day: a record, or a meeting in "Alle Kalender".
   const addTo = (day: string) =>
     planOn(day)
       ? { label: t(`Meeting am ${dayLabel(day)} planen`, `Plan a meeting on ${dayLabel(day)}`), run: () => plan!(day) }
       : canEdit
-        ? { label: t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`), run: () => void onCreate({ [start!.id]: day }) }
+        ? { label: newOn(day), run: () => void onCreate({ [start!.id]: day }) }
         : undefined;
   function navigate(delta: number) {
     const date = Temporal.PlainDate.from(anchor).add(
@@ -727,7 +767,14 @@ export default function DatabaseCalendar({
         ? { months: delta }
         : { days: delta * (config.mode === "week" ? 7 : 1) },
     );
-    if (date.year >= 1 && date.year <= 9999) setAnchor(date.toString());
+    if (date.year >= 1 && date.year <= 9999) show(date.toString());
+  }
+  // The arrows and "Heute": the period is said as well, as nothing but the
+  // grid changes (within a month not even its heading).
+  function show(date: string) {
+    setAnchor(date);
+    const month = Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, { month: "long", year: "numeric" });
+    announce(config.mode === "month" ? month : config.mode === "week" ? `${t("Kalenderwoche", "Calendar week")} ${weekOf(date)}, ${month}` : dayLabel(date));
   }
   const undated = rows.filter((r) => !ranges.get(r.id));
   const unscheduleTarget =
@@ -743,19 +790,21 @@ export default function DatabaseCalendar({
           <button
             className="icon-button"
             aria-label={t("Vorheriger Zeitraum", "Previous period")}
+            title={t("Vorheriger Zeitraum", "Previous period")}
             onClick={() => navigate(-1)}
           >
             <CaretLeft />
           </button>
           <button
             className="button compact"
-            onClick={() => setAnchor(dateInZone(zone))}
+            onClick={() => show(dateInZone(zone))}
           >
             {t("Heute", "Today")}
           </button>
           <button
             className="icon-button"
             aria-label={t("Nächster Zeitraum", "Next period")}
+            title={t("Nächster Zeitraum", "Next period")}
             onClick={() => navigate(1)}
           >
             <CaretRight />
@@ -886,7 +935,17 @@ export default function DatabaseCalendar({
           className="calendar-zone"
           onSubmit={(e) => {
             e.preventDefault();
-            void configure({ ...config, timeZone: zoneDraft });
+            // The button is disabled once the zone is saved, and the row gone
+            // when it is the device's own again.
+            const form = e.currentTarget;
+            const area = form.parentElement;
+            void configure({ ...config, timeZone: zoneDraft }).then(() =>
+              focusSoon(() => {
+                if (!form.isConnected) return area?.querySelector(".calendar-zone-toggle");
+                const field = firstField(form);
+                return field && !opensKeyboard(field) ? field : null;
+              }, document.body),
+            );
           }}
         >
           <label>
@@ -913,7 +972,7 @@ export default function DatabaseCalendar({
             ))}
           </datalist>
           <button
-            className="button compact"
+            className="button"
             disabled={busy || zoneDraft === zone}
           >
             {t("Übernehmen", "Apply")}
@@ -931,8 +990,8 @@ export default function DatabaseCalendar({
       {!start || invalidEnd ? (
         <p className="timeline-notice">
           {t(
-            "In den Ansichtsoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
-            "Choose valid, different date fields for start and end in the view options.",
+            "In den Kalenderoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
+            "Choose valid, different date fields for start and end in the calendar options.",
           )}
         </p>
       ) : (
@@ -941,7 +1000,7 @@ export default function DatabaseCalendar({
             <p className="timeline-notice">
               {t(
                 `Die Formel „${start.name}“ bestimmt die Daten: Einträge lassen sich hier nicht verschieben.`,
-                `The formula “${start.name}” sets the dates: entries can't be moved here.`,
+                `The formula “${start.name}” sets the dates: records can't be moved here.`,
               )}
             </p>
           )}
@@ -985,20 +1044,28 @@ export default function DatabaseCalendar({
                           : undefined
                       }
                     >
-                      <button
-                        className={day.date === today ? "today calendar-today" : ""}
-                        aria-current={day.date === today ? "date" : undefined}
-                        aria-pressed={
-                          compact ? day.date === shownDay?.date : undefined
-                        }
-                        onClick={() =>
-                          compact
-                            ? setAnchor(day.date)
-                            : canEdit && onCreate({ [start.id]: day.date })
-                        }
-                      >
-                        {Number(day.date.slice(-2))}
-                      </button>
+                      {compact || canEdit ? (
+                        <button
+                          className={day.date === today ? "today calendar-today" : ""}
+                          aria-current={day.date === today ? "date" : undefined}
+                          aria-pressed={
+                            compact ? day.date === shownDay?.date : undefined
+                          }
+                          aria-label={compact ? undefined : newOn(day.date)}
+                          title={compact ? undefined : newOn(day.date)}
+                          onClick={() =>
+                            compact
+                              ? setAnchor(day.date)
+                              : onCreate({ [start.id]: day.date })
+                          }
+                        >
+                          {Number(day.date.slice(-2))}
+                        </button>
+                      ) : (
+                        <span className={`calendar-day-number${day.date === today ? " today calendar-today" : ""}`} aria-current={day.date === today ? "date" : undefined}>
+                          {Number(day.date.slice(-2))}
+                        </span>
+                      )}
                       {!compact && planOn(day.date) && (
                         <button type="button" className="calendar-add" aria-label={addTo(day.date)!.label} title={addTo(day.date)!.label} onClick={addTo(day.date)!.run}>
                           <Plus size={16} aria-hidden />
@@ -1060,7 +1127,7 @@ export default function DatabaseCalendar({
           ) : (
             <>
               {!overview && <details className="calendar-help">
-                <summary>{t("Kalenderhilfe", "Calendar help")}</summary>
+                <summary className="fold-summary">{t("Kalenderhilfe", "Calendar help")}</summary>
                 <p className="timeline-help">
                   {t("Ziehen verschiebt Termine in 15-Minuten-Schritten, Randgriffe ändern Beginn und Ende. Alt + ↑/↓ verschiebt per Tastatur, Alt + ←/→ um einen Tag; zusätzlich Umschalt ändert das Ende. Ohne Enddatum wird eine Stunde angezeigt. Zeitumstellungen erscheinen mit ihrer tatsächlichen Tageslänge.", "Dragging moves events in 15-minute steps, the edge handles change start and end. Alt + ↑/↓ moves with the keyboard, Alt + ←/→ by one day; adding Shift changes the end. Without an end date one hour is shown. Clock changes appear with their real day length.")}
                 </p>
@@ -1080,7 +1147,7 @@ export default function DatabaseCalendar({
                     } as CSSProperties
                   }
                 >
-                  {days.map((day) => (
+                  {days.map((day, dayIndex) => (
                     <div key={day.date} className="calendar-hours-column">
                       <header
                         className={`calendar-hours-heading${day.date === today ? " calendar-today" : ""}`}
@@ -1096,7 +1163,8 @@ export default function DatabaseCalendar({
                             },
                           )}
                         </strong>
-                        <span>{day.minutes / 60} {t("Stunden", "Hours")}</span>
+                        {/* Only the days on which the clocks change are longer or shorter. */}
+                        {day.minutes !== 1440 && <span>{t(`${day.minutes / 60} Stunden`, `${day.minutes / 60} hours`)}</span>}
                         <div
                           className={`calendar-all-day ${touchTarget === day.date ? "touch-target" : ""}`}
                           data-day={day.date}
@@ -1137,13 +1205,20 @@ export default function DatabaseCalendar({
                               ),
                               label = at.toZonedDateTimeISO(zone),
                               // "8 AM", not "8:00 AM": events start 40px in.
-                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, "");
+                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, ""),
+                              // The hour that comes twice when the clocks go back says which one it is.
+                              twice = [-1, 1].some((step) => at.add({ hours: step }).toZonedDateTimeISO(zone).hour === label.hour),
+                              hourName = twice ? `${text} (UTC${label.offset})` : text;
                             return (
                               <button
                                 key={i}
                                 className="calendar-hour"
+                                data-hour={i}
+                                tabIndex={dayIndex === hourStop.day && i === hourStop.hour ? 0 : -1}
+                                onFocus={() => setHourAt({ date: day.date, hour: i })}
+                                onKeyDown={(e) => moveHour(e, { day: dayIndex, hour: i })}
                                 style={{ top: i * 60 * PX }}
-                                aria-label={plan ? t(`Meeting am ${day.date} um ${text} planen`, `Plan a meeting on ${day.date} at ${text}`) : t(`Termin am ${day.date} um ${text} UTC${label.offset} erstellen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
+                                aria-label={plan ? t(`Meeting am ${dayLabel(day.date)} um ${hourName} planen`, `Plan a meeting on ${dayLabel(day.date)} at ${hourName}`) : t(`Termin am ${dayLabel(day.date)} um ${hourName} erstellen`, `Create event on ${dayLabel(day.date)} at ${hourName}`)}
                                 title={planOn(day.date) ? t("Doppelklick: Meeting planen", "Double-click to plan a meeting") : undefined}
                                 disabled={(!canEdit && !planOn(day.date)) || busy}
                                 // "Alle Kalender" (#1901): a double-click plans
@@ -1463,7 +1538,7 @@ export default function DatabaseCalendar({
               </label>
             ) : (
               <p>
-                {t("Für einen Zeitraum in den Ansichtsoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the view options.")}
+                {t("Für einen Zeitraum in den Kalenderoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the calendar options.")}
               </p>
             )}
             <p className="muted">

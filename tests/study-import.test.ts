@@ -3,7 +3,7 @@
 // properties, errors per line, duplicates and limits.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_IMPORT_CARDS, MAX_IMPORT_VALUE, detectDelimiters, looksLikeHeader, planImport, splitRows, splitTags, suggestMapping } from "../lib/study-import";
+import { IMPORT_BATCH, MAX_IMPORT_CARDS, MAX_IMPORT_VALUE, cardsLeft, detectDelimiters, importCards, looksLikeHeader, planImport, splitRows, splitTags, suggestMapping } from "../lib/study-import";
 import { studySettingsSchema } from "../lib/study-schema";
 import type { Field } from "../lib/types";
 
@@ -91,4 +91,25 @@ test("planImport: at most MAX_IMPORT_CARDS records, one error for the rest", () 
   assert.equal(plan.records.length, MAX_IMPORT_CARDS);
   assert.equal(plan.errors.length, 1);
   assert.equal(plan.errors[0].line, MAX_IMPORT_CARDS + 1);
+});
+
+test("importCards: trying again after a failed batch adds only the cards that are missing", async () => {
+  const records = Array.from({ length: IMPORT_BATCH * 2 + 5 }, (_, i) => ({ title: `w${i}`, back: `b${i}` }));
+  const deck: unknown[] = [];
+  const imported = new Set<string>();
+  const seen: number[] = [];
+  let calls = 0;
+  const send = async (batch: Record<string, unknown>[]) => {
+    if (++calls === 2) throw new Error("offline");
+    deck.push(...batch);
+  };
+  await assert.rejects(importCards(records, imported, send, (done) => seen.push(done)), /offline/);
+  assert.equal(deck.length, IMPORT_BATCH);
+  assert.equal(cardsLeft(records, imported).length, IMPORT_BATCH + 5);
+  // The next try, one of the missing cards corrected in between.
+  const corrected = records.map((r, i) => (i === IMPORT_BATCH + 1 ? { ...r, back: "neu" } : r));
+  await importCards(corrected, imported, send, (done) => seen.push(done));
+  assert.deepEqual(deck, corrected);
+  assert.deepEqual(seen, [IMPORT_BATCH, IMPORT_BATCH * 2, IMPORT_BATCH * 2 + 5]);
+  assert.equal(cardsLeft(corrected, imported).length, 0);
 });

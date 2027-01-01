@@ -215,7 +215,23 @@ test("weekly repeating entries show occurrences that open the original record", 
   expect(page.url()).toContain(`row=${row.id}`);
   // Skipping one occurrence removes it from the calendar.
   await entry.getByRole("button", { name: /^Wiederholung: .+, ändern$/ }).click();
-  await page.getByLabel("Termin auslassen am").fill(`${month}-17`);
+  const skip = page.getByLabel("Termin auslassen am");
+  if (testInfo.project.name === "desktop") {
+    // Typed, the date counts once it is complete: after the 2 of 2050 the
+    // field already reports the year 2. (10 October reads alike in every
+    // order of day and month.)
+    await skip.focus();
+    await page.keyboard.type("10102050");
+    expect((await read()).rows[0].recurrence).not.toContain("0002-10-10");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => (await read()).rows[0].recurrence)
+      .toContain("2050-10-10");
+    expect((await read()).rows[0].recurrence).not.toContain("0002-10-10");
+    // The record knows it too, before the next one is left out.
+    await expect(page.getByRole("button", { name: "2050-10-10 wieder einplanen" })).toBeVisible();
+  }
+  await skip.fill(`${month}-17`);
   await expect
     .poll(async () => (await read()).rows[0].recurrence)
     .toContain(`${month}-17`);

@@ -13,6 +13,7 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { CallState } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { api, reportError } from "../ui";
+import { useBackLayer } from "../use-back-layer";
 import { activeCall, callKey, joinCall, serverActiveCall, showCall, subscribeActiveCall } from "../calls/call-store";
 import { ChatComposer } from "./chat-composer";
 import { enterVoiceRoom } from "./voice-room";
@@ -146,7 +147,7 @@ export function CallBanner({ ctx, kind, channelId, call }: { ctx: ChatContext; k
 
 // A channel's call: a small card below the header's call button with the
 // announcement – who it names (@…) is rung. Enter starts, Escape or a click
-// outside closes it; focus goes back to the call button.
+// outside closes it, back does too; focus goes back to the call button.
 export function CallAnnounce({
   ctx,
   id,
@@ -173,6 +174,7 @@ export function CallAnnounce({
     close.current();
     if (restore) button?.focus();
   };
+  useBackLayer(true, () => dismiss(true));
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const target = e.target as Element | null;

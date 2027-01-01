@@ -123,15 +123,6 @@
   box-shadow: 0 0 0 2px rgb(0 0 0 / 35%);
   pointer-events: none;
 }
-.call-pointer.mark {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border: 0;
-  background: var(--call-pointer-color);
-  box-shadow: none;
-  opacity: 0.85;
-}
 .call-pointer[data-avatar-tint="1"] {
   --call-pointer-color: var(--avatar-tint-1);
 }
@@ -152,29 +143,8 @@
   font-size: var(--text-xs);
   white-space: nowrap;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .call-pointer.mark {
-    animation: call-fade 2.5s linear forwards;
-  }
-}
-@keyframes call-fade {
-  to {
-    opacity: 0;
-  }
-}
 
-/* The people of the call. */
-.call-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.call-tiles.many {
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-}
+/* A person of the call. */
 .call-tile {
   position: relative;
   display: flex;
@@ -236,22 +206,7 @@
   color: var(--warn);
 }
 
-/* Raised hands and who was let speak. */
-.call-hands {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  list-style: none;
-}
-.call-hands li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+/* Who was let in with a guest link (components/calls/call-guests.tsx). */
 .call-hands-name {
   flex: 1;
   min-width: 0;
@@ -509,14 +464,14 @@
   cursor: pointer;
 }
 .call-effect-own label.button:focus-within {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .call-effect-own label.button.disabled {
   cursor: default;
   opacity: 0.5;
 }
-.call-device select {
+.call-device .fp-select {
   min-width: 0;
   max-width: 100%;
   padding: 6px 8px;
@@ -612,12 +567,6 @@
 }
 
 /* The media server's features (#954, components/calls/call-extras.tsx). */
-.call-tiles.large {
-  grid-template-columns: 1fr;
-}
-.call-tiles.large .call-tile {
-  aspect-ratio: 16 / 9;
-}
 /* Only while the person speaks (not whoever stays large afterwards). */
 .call-tile {
   transition: box-shadow var(--motion-fast, 120ms) ease, border-color var(--motion-fast, 120ms) ease;
@@ -738,7 +687,7 @@
 .call-tool input[type="text"],
 .call-tool input[type="number"],
 .call-questions input[type="text"],
-.call-people select {
+.call-people .fp-select {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -848,19 +797,6 @@
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
   user-select: all;
-}
-.call-waiting {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.call-waiting-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
 
 /* The call screen's parts: what scrolls (the stage, then the tabs) and the
@@ -987,6 +923,7 @@
 .call-menu-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
   padding: 8px 10px;
@@ -1165,6 +1102,8 @@
   padding: 9px 6px 8px;
   border: 0;
   border-bottom: 2px solid transparent;
+  /* The line of the chosen tab is straight. */
+  border-radius: 0;
   background: none;
   color: var(--muted);
   font: inherit;

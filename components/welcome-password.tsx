@@ -7,7 +7,7 @@ import { SpinnerGap } from "@phosphor-icons/react";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
 import { useT } from "./i18n";
 import { AppProfilesLink } from "./app-profiles-link";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 
 export default function WelcomePassword({ token, account, ...frame }: AuthFrame & { token: string; account: { name: string; email: string } | null }) {
   const t = useT();
@@ -80,15 +80,8 @@ export default function WelcomePassword({ token, account, ...frame }: AuthFrame 
         )}
         {/* For password managers: the account the password belongs to. */}
         <input type="email" name="email" autoComplete="username" value={account.email} readOnly hidden />
-        <label>
-          {t("Passwort", "Password")}
-          <PasswordInput name="password" autoComplete="new-password" required minLength={10} maxLength={200} />
-          <small>{t("Mindestens 10 Zeichen.", "At least 10 characters.")}</small>
-        </label>
-        <label>
-          {t("Passwort wiederholen", "Repeat password")}
-          <PasswordInput name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} />
-        </label>
+        <PasswordField label={t("Passwort", "Password")} hint={t("Mindestens 10 Zeichen.", "At least 10 characters.")} name="password" autoComplete="new-password" required minLength={10} maxLength={200} />
+        <PasswordField label={t("Passwort wiederholen", "Repeat password")} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} />
         <button className="button primary wide" disabled={busy}>
           {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
           {t("Passwort festlegen und anmelden", "Set password and sign in")}

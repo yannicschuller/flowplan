@@ -58,6 +58,8 @@ test("table of contents, sub-pages, recently updated and a status badge from the
   await insert("vier", "status", "Status-Badge");
   const popover = page.getByRole("dialog", { name: "Status bearbeiten" });
   await expect(popover).toBeVisible();
+  // On phones a sheet, below the badge on computers.
+  await expect(popover).toHaveClass(info.project.name === "mobile" ? /modal-sheet/ : /status-popover/);
   await popover.getByLabel("Text", { exact: true }).fill(`Fertig`);
   await popover.getByRole("radio", { name: "Grün" }).click();
   await popover.getByRole("button", { name: "Fertig", exact: true }).click();

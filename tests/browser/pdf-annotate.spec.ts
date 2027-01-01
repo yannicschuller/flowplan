@@ -227,11 +227,23 @@ test("holding the pen snaps a line; the lasso moves and recolours it; ⌘S saves
   // bar and handles (components/ink/shape-editor.tsx), not the selection bar.
   const bar = page.getByRole("toolbar", { name: "Form bearbeiten" });
   await expect(bar).toBeVisible();
+  // Its size as numbers (#2026): the dialog is above the viewer.
+  await bar.getByRole("button", { name: "Mehr", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Größe …" }).click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await expect(size.getByRole("spinbutton")).toHaveCount(2);
+  await size.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(size).toHaveCount(0);
+  // The keys are the line's again, in the viewer too.
+  await expect(page.locator(".pdf-viewer-pages-area")).toBeFocused();
+  const drawn = (await strokes(page, 1).getAttribute("d"))!;
+  await page.keyboard.press("ArrowDown");
+  await expect(strokes(page, 1)).not.toHaveAttribute("d", drawn);
   await page.mouse.move(start.x + 150, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 150, start.y + 100, { steps: 6 });
   await page.mouse.up();
-  await bar.getByRole("button", { name: "Farbe #e03131" }).click();
+  await bar.getByRole("button", { name: "Farbe Rot", exact: true }).click();
   await page.keyboard.press("Control+s");
   await expect(tools.getByRole("status")).toHaveText("Gespeichert");
   stored = await (await page.request.get(`${url}/ink`)).json();
@@ -281,15 +293,21 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   const tools = page.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
   const cdp = await page.context().newCDPSession(page);
   const wrap = page.locator('.pdf-page-wrap[data-page="1"]');
-  const zoom = viewer.locator(".pdf-viewer-zoom");
   let box = (await wrap.boundingBox())!;
+  // Phones have the zoom and its buttons behind "…": there the page's width tells.
+  const phone = info.project.name === "mobile";
+  const fit = box.width;
+  const zoomIs = async (percent: number) => {
+    if (!phone) await expect(viewer.locator(".pdf-viewer-zoom")).toHaveText(`${percent} %`);
+    await expect.poll(async () => Math.round(((await wrap.boundingBox())!.width / fit) * 100)).toBe(percent);
+  };
   const stroke = (b: { x: number; y: number; width: number }) => ({ x: b.x + b.width * 0.2, y: b.y + b.width * 0.25 });
   const s = stroke(box);
   await pen(cdp, path(s, { x: s.x + box.width * 0.4, y: s.y + 20 }));
   await expect(strokes(page, 1)).toHaveCount(1);
   // Pen-only drawing is on now: fingers do not draw, they zoom.
   await page.waitForTimeout(700);
-  await expect(zoom).toHaveText("100 %");
+  await zoomIs(100);
   // Where the ink lies on the page, as fractions of it.
   const inkOnPage = async () => {
     const page1 = (await wrap.boundingBox())!;
@@ -310,8 +328,7 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   expect(widths[4] / box.width).toBeLessThan(1.3);
   for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeGreaterThan(widths[i - 1]);
   // At the end: 150 %, not rounded to a quarter step, the spot under the fingers stays.
-  await expect(zoom).toHaveText("150 %");
-  await expect.poll(async () => Math.round((await wrap.boundingBox())!.width / box.width * 100)).toBe(150);
+  await zoomIs(150);
   box = (await wrap.boundingBox())!;
   expect(Math.abs(box.y + spot.y * box.height - centre.y)).toBeLessThan(4);
   // Sideways the page stays under the fingers where it can scroll there; still narrower than the window it is centred.
@@ -327,10 +344,16 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   expect(Math.abs(after.w - before.w)).toBeLessThan(0.005);
   // A small pinch zooms a little (no 25 % steps, no jump to 300 %).
   await pinch(cdp, centre, 150, 130);
-  await expect(zoom).toHaveText("130 %");
+  await zoomIs(130);
   // The buttons step on from there.
-  await viewer.getByRole("button", { name: "Vergrößern" }).click();
-  await expect(zoom).toHaveText("150 %");
+  if (phone) {
+    await viewer.getByRole("button", { name: "Weitere Aktionen" }).click();
+    const more = page.getByRole("dialog", { name: "Weitere Aktionen" });
+    await more.getByRole("menuitem", { name: "Vergrößern" }).click();
+    await more.getByRole("button", { name: "Schließen" }).click();
+    await expect(more).toHaveCount(0);
+  } else await viewer.getByRole("button", { name: "Vergrößern" }).click();
+  await zoomIs(150);
   // The pen still writes where it touches the zoomed page.
   box = (await wrap.boundingBox())!;
   const p2 = { x: box.x + box.width * 0.3, y: Math.min(box.y + box.height * 0.5, page.viewportSize()!.height - 120) };
@@ -346,7 +369,7 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   await page.waitForTimeout(700);
   box = (await wrap.boundingBox())!;
   await pinch(cdp, { x: box.x + Math.min(box.width * 0.5, 180), y: Math.min(box.y + box.height * 0.5, page.viewportSize()!.height - 160) }, 160, 120);
-  await expect(zoom).toHaveText("113 %");
+  await zoomIs(113);
   await expect(strokes(page, 1)).toHaveCount(2);
   await expect(tools).toBeVisible();
   expect(errors).toEqual([]);
@@ -370,7 +393,7 @@ test("screenshots: iPad and desktop", async ({ page }, info) => {
     await tools.getByRole("radio", { name: "Textmarker" }).click();
     await pen(cdp, path({ x: box.x + 64, y: box.y + 82 }, { x: box.x + 200, y: box.y + 82 }, 6).map((p) => ({ ...p, y: box.y + 84 })));
     await tools.getByRole("radio", { name: "Stift", exact: true }).click();
-    await tools.getByRole("radio", { name: "Farbe #1c5fd6" }).click();
+    await tools.getByRole("radio", { name: "Farbe Blau", exact: true }).click();
     await pen(cdp, path({ x: box.x + 80, y: box.y + 180 }, { x: box.x + 380, y: box.y + 220 }, 24));
     await pen(cdp, path({ x: box.x + 100, y: box.y + 260 }, { x: box.x + 300, y: box.y + 240 }, 24));
     await tools.getByRole("radio", { name: "Text", exact: true }).click();

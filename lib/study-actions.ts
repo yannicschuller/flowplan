@@ -15,7 +15,6 @@ import { keepLoggedDue } from "./fsrs/balance";
 
 // Flags: a colour each, as in Anki (red, orange, green, blue); 0 is none.
 export const FLAGS = [1, 2, 3, 4] as const;
-export type Flag = 0 | (typeof FLAGS)[number];
 export const FLAG_NAMES: Record<(typeof FLAGS)[number], { de: string; en: string }> = {
   1: { de: "Rot", en: "Red" },
   2: { de: "Orange", en: "Orange" },

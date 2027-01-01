@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Books, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
+import { FileButton } from "./file-button";
 import { useLocale, useT } from "./i18n";
 import { textLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -110,7 +111,7 @@ export function CitationDialog({
           <input
             autoFocus
             value={query}
-            placeholder={t("Suchen oder DOI einfügen (z. B. 10.1000/xyz123) …", "Search or paste a DOI (e.g. 10.1000/xyz123) …")}
+            placeholder={t("Suchen oder DOI einfügen …", "Search or paste a DOI …")}
             aria-label={t("Literatur suchen oder DOI", "Search sources or DOI")}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -166,21 +167,15 @@ export function CitationDialog({
               onChange={(e) => setBibtex(e.target.value)}
             />
             <div className="modal-actions">
-              <label className="button file-label">
+              <FileButton
+                accept=".bib,.bibtex,.json,application/json,application/x-bibtex,text/plain"
+                onFiles={async ([file]) => {
+                  if (file.size > 5 * 1024 * 1024) return onError(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
+                  await importText(await file.text());
+                }}
+              >
                 <UploadSimple /> {t("Datei wählen (.bib, .json)", "Choose file (.bib, .json)")}
-                <input
-                  type="file"
-                  hidden
-                  accept=".bib,.bibtex,.json,application/json,application/x-bibtex,text/plain"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    if (file.size > 5 * 1024 * 1024) return onError(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
-                    await importText(await file.text());
-                  }}
-                />
-              </label>
+              </FileButton>
               <button className="button primary" disabled={busy || !bibtex.trim()} onClick={() => void importText(bibtex)}>
                 {t("Importieren", "Import")}
               </button>

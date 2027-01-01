@@ -15,6 +15,7 @@ import { useT } from "../../i18n";
 import { showUndo } from "../../toast";
 import { api } from "../../ui";
 import { EmptyState, StatusBadge, Switch } from "../../settings-ui";
+import { useAdmin } from "../admin-context";
 import { dateTime } from "./monitoring-format";
 
 type T = (de: string, en: string) => string;
@@ -73,12 +74,17 @@ const THRESHOLD_NAMES: Record<keyof Thresholds, [string, string]> = {
 
 export function Recommendations({ data, onChange }: { data: Recommendations; onChange: () => void }) {
   const t = useT();
+  const { onError } = useAdmin();
   const [busy, setBusy] = useState(false);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
       await api("/api/admin/monitoring", body);
       onChange();
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -112,14 +118,14 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                   </a>
                 </p>
                 <div className="mon-advice-actions">
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.hide", id: r.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Ausblenden", "Hide")}: ${t(r.title[0], r.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.hide", id: r.id })}>
                     {t("Ausblenden", "Hide")}
                   </button>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.snooze", id: r.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}: ${t(r.title[0], r.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.snooze", id: r.id })}>
                     {t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}
                   </button>
                   {r.debug && (
-                    <CopyButton className="button compact" value={() => JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2)}>
+                    <CopyButton className="button compact" aria-label={`${t("Debug-Daten kopieren", "Copy debug data")}: ${t(r.title[0], r.title[1])}`} value={() => JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2)}>
                       {t("Debug-Daten kopieren", "Copy debug data")}
                     </CopyButton>
                   )}
@@ -130,7 +136,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
         )}
         {data.quiet.length > 0 && (
           <details className="mon-advice-quiet">
-            <summary>{t(`${data.quiet.length} ausgeblendet`, `${data.quiet.length} hidden`)}</summary>
+            <summary className="fold-summary">{t(`${data.quiet.length} ausgeblendet`, `${data.quiet.length} hidden`)}</summary>
             <ul>
               {data.quiet.map((q) => (
                 <li key={q.id}>
@@ -138,7 +144,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                     {t(q.title[0], q.title[1])}
                     {q.until && <small className="muted"> · {t(`bis ${dateTime(q.until)}`, `until ${dateTime(q.until)}`)}</small>}
                   </span>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.restore", id: q.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Wieder anzeigen", "Show again")}: ${t(q.title[0], q.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.restore", id: q.id })}>
                     {t("Wieder anzeigen", "Show again")}
                   </button>
                 </li>
@@ -152,7 +158,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
   );
 }
 
-function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: Record<string, unknown>) => Promise<void>; t: T }) {
+function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: Record<string, unknown>) => Promise<boolean>; t: T }) {
   const saving = useConfirm();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [off, setOff] = useState<RecommendationId[]>(data.off);
@@ -161,7 +167,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
   const dirty = Object.keys(draft).length > 0 || JSON.stringify([...off].sort()) !== JSON.stringify([...data.off].sort());
   return (
     <details className="mon-advice-settings">
-      <summary>{t("Schwellen und Regeln", "Thresholds and rules")}</summary>
+      <summary className="fold-summary">{t("Schwellen und Regeln", "Thresholds and rules")}</summary>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -171,7 +177,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
               .filter(([, v]) => Number.isFinite(v)),
           );
           await saving.run(async () => {
-            await send({ action: "recommendations.settings", thresholds, off });
+            if (!(await send({ action: "recommendations.settings", thresholds, off }))) return false;
             setDraft({});
             return true;
           });
@@ -221,8 +227,8 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
             disabled={busy}
             onClick={async () => {
               const before = { thresholds: data.thresholds, off: data.off };
+              if (!(await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] }))) return;
               setDraft({});
-              await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] });
               showUndo(t("Standardwerte eingesetzt.", "Defaults applied."), () => send({ action: "recommendations.settings", ...before }));
             }}
           >

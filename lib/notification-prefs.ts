@@ -13,7 +13,7 @@ import {
   type NotificationKind,
   type NotificationPrefs,
 } from "./notification-kinds";
-export { notificationKinds, type NotificationKind, type NotificationPrefs };
+export { notificationKinds, type NotificationPrefs };
 
 const kindIds = Object.keys(notificationKinds) as [
   NotificationKind,

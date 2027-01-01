@@ -17,8 +17,6 @@ export const OFFLINE_OFFER_KEY = "flowplan-offline-offer";
 // "Später": asked again after this long.
 export const LATER_MS = 7 * 86_400_000;
 
-export type OfflineOfferAnswer = "enabled" | "never" | `later:${number}`;
-
 export function parseOfferAnswer(value: string | null | undefined): { kind: "enabled" | "never" } | { kind: "later"; at: number } | null {
   if (value === "enabled" || value === "never") return { kind: value };
   const later = /^later:(\d{1,16})$/.exec(value || "");

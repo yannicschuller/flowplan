@@ -30,7 +30,7 @@
 ["openapi-und-sdks","openapi-and-sdks","openapi","",""],
 ["clients","clients","openapi","clients","clients"],
 ["tags-und-eigenschaften-per-api","tags-and-properties-via-the-api","openapi","tags-und-eigenschaften-per-api","tags-and-properties-via-the-api"],
-["datensatz-versionen","record-versions","openapi","datensatz-versionen","record-versions"],
+["datensatz-versionen","record-versions","openapi","versionen-des-eintrags","record-versions"],
 ["sammlungen-per-api","collections-via-the-api","openapi","sammlungen-per-api","collections-via-the-api"]],"configuration":[
 ["s3-und-datenbanksicherung","s3-and-database-backup","configuration-storage","s3-und-datenbanksicherung","s3-and-database-backup"],
 ["datenbank-und-cluster","database-and-cluster","configuration-storage","datenbank-und-cluster","database-and-cluster"],
@@ -127,7 +127,7 @@
 ["audio-aufnehmen","recording-audio","notebook-tools","audio-aufnehmen","recording-audio"]],"offline-and-apps":[
 ["desktop-app-fuer-macos-windows-und-linux","desktop-app-for-macos-windows-and-linux","desktop-app","",""],
 ["mehrere-instanzen-profile","several-instances-profiles","desktop-app","mehrere-instanzen-profile","several-instances-profiles"],
-["mitteilungen-in-der-desktop-app","notifications-in-the-desktop-app","desktop-app","mitteilungen-in-der-desktop-app","notifications-in-the-desktop-app"],
+["mitteilungen-in-der-desktop-app","notifications-in-the-desktop-app","desktop-app","benachrichtigungen-in-der-desktop-app","notifications-in-the-desktop-app"],
 ["mehr-aus-der-desktop-app","more-from-the-desktop-app","desktop-app","mehr-aus-der-desktop-app","more-from-the-desktop-app"],
 ["apps-fuer-iphone-ipad-und-android","apps-for-iphone-ipad-and-android","mobile-apps","",""],
 ["android-app-installieren-und-aktualisieren","installing-and-updating-the-android-app","mobile-apps","android-app-installieren-und-aktualisieren","installing-and-updating-the-android-app"],
@@ -276,4 +276,13 @@
 ["was-der-server-sieht-und-was-nicht","what-the-server-sees-and-what-not","mail-privacy","was-der-server-sieht-und-was-nicht","what-the-server-sees-and-what-not"],
 ["ki-fuer-mail","ai-for-mail","mail-privacy","ki-fuer-mail","ai-for-mail"],
 ["anmeldung-mit-microsoft-gmail-mit-app-passwort","signing-in-with-microsoft-gmail-with-an-app-password","mail-privacy","anmeldung-mit-microsoft-gmail-mit-app-passwort","signing-in-with-microsoft-gmail-with-an-app-password"],
-["grenzen-des-relays","limits-of-the-relay","mail-privacy","grenzen-des-relays","limits-of-the-relay"]]}
+["grenzen-des-relays","limits-of-the-relay","mail-privacy","grenzen-des-relays","limits-of-the-relay"]],"templates":[
+["datensatzvorlagen","record-templates","templates","eintragsvorlagen","record-templates"]],"crm":[
+["mails-am-datensatz","mails-with-a-record","crm","mails-am-eintrag","mails-with-a-record"],
+["verlauf-am-datensatz","history-on-a-record","crm","verlauf-am-eintrag","history-on-a-record"]],"mcp-tools":[
+["aktivitaet-eines-datensatzes","activity-of-a-record","mcp-tools","aktivitaet-eines-eintrags","activity-of-a-record"]],"openapi":[
+["werte-von-datensaetzen-pruefen","checking-record-values","openapi","werte-von-eintraegen-pruefen","checking-record-values"],
+["datensatz-versionen","record-versions","openapi","versionen-des-eintrags","record-versions"]],"desktop-app":[
+["mitteilungen-in-der-desktop-app","notifications-in-the-desktop-app","desktop-app","benachrichtigungen-in-der-desktop-app","notifications-in-the-desktop-app"]],"settings":[
+["symbole-unten-in-der-seitenleiste","symbols-at-the-bottom-of-the-sidebar","settings","symbole-unten-in-der-seitenleiste","icons-at-the-bottom-of-the-sidebar"]],"team-appointments":[
+["teamseite-anlegen","creating-a-team-page","team-appointments","teamseite-erstellen","creating-a-team-page"]]}

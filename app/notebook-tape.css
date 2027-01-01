@@ -150,7 +150,8 @@
 
 /* "Lernkarten aus Klebeband" */
 .tape-cards-dialog form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .tape-cards-dialog label:not(.checkbox-label) {

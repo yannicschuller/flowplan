@@ -66,8 +66,6 @@ export const ACTION_LIMITS = {
   records: 30,
 } as const;
 
-export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record", "create_database", "schedule_meeting"] as const;
-
 const ref = z.string().trim().min(1).max(100);
 const cellsSchema = z.record(z.string().max(200), z.unknown());
 export const actionSchema = z.discriminatedUnion("tool", [

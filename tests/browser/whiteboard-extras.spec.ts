@@ -1,5 +1,5 @@
 import { boardDraw, boardInsert, boardModeration } from "./whiteboard-ui";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -15,6 +15,19 @@ async function setup(page: Page, title: string) {
   };
   const board = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "whiteboard" });
   return { boot, command, board };
+}
+// Another member of the workspace, in a browser of their own.
+async function secondPerson(page: Page, browser: Browser, workspaceId: string, name: string) {
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, name, `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspaceId, uid, "editor");
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
+  db.close();
+  const context = await browser.newContext({ viewport: page.viewportSize() });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  return context;
 }
 
 test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and record cards", async ({ page }, info) => {
@@ -108,7 +121,7 @@ test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and reco
   const media = page.getByRole("dialog", { name: "Bilder und Symbole" });
   await media.getByRole("tab", { name: "Symbole" }).click();
   await media.getByLabel("Symbole suchen").fill("rakete");
-  await media.getByRole("button", { name: "Symbol Rocket" }).click();
+  await media.getByRole("button", { name: "Symbol Rakete" }).click();
   await expect(wb.locator(".wb-icon-glyph svg")).toHaveCount(1);
 
   // A database record as a live card.
@@ -128,15 +141,7 @@ test("laser pointer and follow me reach the other person", async ({ page, browse
   test.skip(info.project.name === "mobile", "Mouse cursors");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the isolated test data directory");
   const { boot, board } = await setup(page, `Laser ${Date.now()}`);
-  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
-  const uid = randomUUID(),
-    token = randomBytes(32).toString("hex");
-  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Lea Laser", `${uid}@test.invalid`, Date.now());
-  db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
-  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
-  db.close();
-  const context = await browser.newContext({ viewport: page.viewportSize() });
-  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  const context = await secondPerson(page, browser, boot.workspace.id, "Lea Laser");
   const other = await context.newPage();
   await page.goto(`/#page=${board.id}`);
   await other.goto(`${origin}/#page=${board.id}`);
@@ -164,4 +169,35 @@ test("laser pointer and follow me reach the other person", async ({ page, browse
   await other.locator(".wb-presenting").getByRole("button", { name: "Beenden" }).click();
   await expect(page.locator(".wb-presenting")).toHaveCount(0);
   await context.close();
+});
+
+test("grouping by person names who wrote a note, also when they have left the board", async ({ page, browser }, info) => {
+  test.skip(info.project.name === "mobile", "Double click and Ctrl+A");
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the isolated test data directory");
+  const { boot, board } = await setup(page, `Workshop ${Date.now()}`);
+  const context = await secondPerson(page, browser, boot.workspace.id, "Nora Notiz");
+  const other = await context.newPage();
+  await page.goto(`/#page=${board.id}`);
+  await other.goto(`${origin}/#page=${board.id}`);
+  const canvas = (p: Page) => p.locator("svg.wb-canvas");
+  const add = async (p: Page, text: string, x: number) => {
+    const box = (await canvas(p).boundingBox())!;
+    await canvas(p).dblclick({ position: { x: box.width / 2 + x, y: box.height / 2 } });
+    await p.keyboard.type(text);
+    await p.keyboard.press("Escape");
+  };
+  await expect(canvas(page)).toBeVisible();
+  await expect(canvas(other)).toBeVisible();
+  await add(other, "Von Nora", -220);
+  await expect(canvas(page).locator(".wb-sticky", { hasText: "Von Nora" })).toBeVisible({ timeout: 15_000 });
+  await context.close();
+  await add(page, "Von mir", 220);
+  const heading = (name: string) => canvas(page).getByText(name, { exact: true });
+  await expect(heading("Nora Notiz")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Anordnen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Nach Person gruppieren" }).click();
+  await expect(heading("Nora Notiz").first()).toBeVisible();
+  await expect(heading(boot.user.name).first()).toBeVisible();
+  await expect(heading("Unbekannt")).toHaveCount(0);
 });

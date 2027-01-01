@@ -19,6 +19,9 @@ export type Press = (action: "book" | "checkin" | "extend" | "end", body: Record
 // `sure`: "End" was pressed once; `busy`: a request is on its way.
 export type RoomMode = { busy: boolean; sure: boolean; lost: boolean };
 
+// A QR code with what it opens beside it.
+const codeBeside = (url: string, ...text: Parameters<typeof h>[2][]) => h("div", "guest-codes", h("div", "code-card", qrCode(url) as HTMLElement | null), h("div", "share-how", ...text));
+
 export const roomKey = (state: State, mode: RoomMode, now: number) => JSON.stringify([state.room, state.call, state.share, state.features, state.lang, state.hour12, state.display.kind, mode, Math.floor(now / 60_000)]);
 
 export function roomView(state: State, mode: RoomMode, now: number, press: Press, askEnd: () => void, enter: (booking: string) => void, notes: Notes | null = null): View {
@@ -68,9 +71,10 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       "later",
       h("div", "label", next.length ? say("next") : say("nothingNext")),
       ...next.slice(0, share ? (room.guestQr.length ? 2 : 3) : door ? 3 : 6).map((b) => h("div", "entry", h("div", "when", `${time(b.start)} – ${time(b.end)}`), h("div", "title", heading(b)), !b.private && b.organizer && h("div", "organizer", b.organizer))),
-      share && h("div", "guest-codes", h("div", "code-card", qrCode(share.url) as HTMLElement | null), h("div", "share-how", h("div", "title", say("shareTitle")), h("div", "text", say("shareHow", shareAddress(share))), h("div", "share-code", shareCode(share)))),
+      share && codeBeside(share.url, h("div", "title", say("shareTitle")), h("div", "text", say("shareHow", shareAddress(share))), h("div", "share-code", shareCode(share))),
       // At the door nobody needs the guests' Wi-Fi yet.
-      !door && room.guestQr.length > 0 && h("div", "guest-codes", ...room.guestQr.slice(0, share ? 1 : 2).map((item) => qrCard(item))),
+      // With the screen's code above there is room for one, its text beside it.
+      !door && room.guestQr.length > 0 && (share ? codeBeside(room.guestQr[0].qr, h("div", "title", room.guestQr[0].title), room.guestQr[0].text && h("div", "text", room.guestQr[0].text)) : h("div", "guest-codes", ...room.guestQr.slice(0, 2).map((item) => qrCard(item)))),
     ),
   );
   return written ? { el, layout: written.layout, page: written.page } : { el };

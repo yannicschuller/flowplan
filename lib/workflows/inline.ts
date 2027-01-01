@@ -16,15 +16,13 @@ import { standingRights, stripCells } from "../field-access";
 import { databaseSettings } from "../database-settings";
 import { doneRule, type Automation } from "../database-settings-schema";
 import type { Field, Identity, Page, Row } from "../types";
-import { userLocale } from "../user-locale";
 import { recordStatusChange } from "../automations";
 import { nodeSpec, RECORD_TRIGGERS, skipPort } from "./catalog";
 import { nodeMap, outgoing, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { automationToGraph } from "./legacy";
 import { NODE_IMPLS } from "./nodes";
-import { personValue, recordValue } from "./nodes/data";
 import { applyTemplateOnce } from "./nodes/records";
-import { triggerMatches, triggerOutput } from "./nodes/triggers";
+import { triggerMatches } from "./nodes/triggers";
 import type { InlineBatch, NodeRun } from "./nodes/types";
 import { currentRun } from "./context";
 import { recordEventKinds } from "./hooks";
@@ -376,5 +374,3 @@ export async function walkInline(input: {
   return { ran, queued, stopped, failure };
 }
 export { flush as flushInline, batchFor as inlineBatch };
-export const runnerLocale = async (userId: string | null | undefined) => (userId ? await userLocale(userId) : "de");
-export { personValue, recordValue, triggerOutput };

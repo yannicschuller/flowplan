@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import AccountLink from "@/components/account-link";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Konto reaktivieren · Flowplan", "Reactivate account · Flowplan"),
+    title: await brandedTitle((await serverT())("Konto reaktivieren", "Reactivate account")),
     referrer: "no-referrer",
   };
 }

@@ -55,6 +55,7 @@ export default function NotificationsSection() {
             {boot.notificationPrefs && (
               <NotificationSettings
                 prefs={boot.notificationPrefs}
+                mail={!!boot.instance?.mail}
                 messenger={chatApps}
                 admin={!!boot.user.isAdmin}
                 threshold={boot.incidentThreshold}

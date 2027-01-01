@@ -5,11 +5,14 @@
 // the cell last clicked or edited (lib/whiteboard-tables.ts).
 import { useState } from "react";
 import { PaintBucket } from "@phosphor-icons/react";
+import { focusKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { Select } from "../select";
+import { colorName } from "@/lib/color-names";
 import { fillColors, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { cellFill, setFill, tableOwnColors, tableShape } from "@/lib/whiteboard-tables";
 import { useBarPopover } from "./item-tools";
+import { BarMenu } from "./board-sheet";
 import { BoardColorPicker } from "./board-color-picker";
 
 type Cell = { r: number; c: number };
@@ -103,7 +106,7 @@ export function TableTools({
           <PaintBucket size={16} />
         </button>
         {open && (
-          <span {...popover.panel} className="wb-arrange-menu wb-table-colors" role="dialog" aria-label={t("Tabellenfarben", "Table colours")}>
+          <BarMenu panel={popover.panel} className="wb-table-colors" label={t("Tabellenfarben", "Table colours")} onClose={() => setOpen(false)}>
             <small>{t("Färben", "Colour")}</small>
             <Select aria-label={t("Zeile oder Spalte", "Row or column")} value={`${kind}:${index}`} onChange={(e) => setTarget(e.target.value as Target)}>
               <optgroup label={t("Zeilen", "Rows")}>
@@ -121,8 +124,8 @@ export function TableTools({
                 ))}
               </optgroup>
             </Select>
-            <span className="wb-table-swatches" role="radiogroup" aria-label={t("Hintergrundfarbe", "Background colour")}>
-              {fillColors.map((c) => {
+            <span className="wb-table-swatches" role="radiogroup" aria-label={t("Hintergrundfarbe", "Background colour")} onKeyDown={focusKeys}>
+              {fillColors.map((c, i) => {
                 const none = c === "transparent";
                 const active = none ? !current : current === c.toLowerCase();
                 return (
@@ -130,16 +133,17 @@ export function TableTools({
                     key={c}
                     role="radio"
                     aria-checked={active}
+                    tabIndex={tabStop(i, fillColors.findIndex((x) => (x === "transparent" ? !current : current === x.toLowerCase())))}
                     className={`wb-swatch${active ? " active" : ""}${none ? " none" : ""}`}
                     style={{ background: c }}
-                    aria-label={none ? t("Keine Farbe", "No colour") : t(`Hintergrund ${c}`, `Background ${c}`)}
+                    aria-label={none ? t("Keine Farbe", "No colour") : t(`Hintergrund ${colorName(c, t)}`, `Background ${colorName(c, t)}`)}
                     onClick={() => paint(none ? "" : c)}
                   />
                 );
               })}
               <BoardColorPicker inline label={t("Eigene Hintergrundfarbe", "Custom background colour")} value={current ?? undefined} presets={fillColors} onPick={(c) => paint(c)} />
             </span>
-          </span>
+          </BarMenu>
         )}
       </span>
     </>

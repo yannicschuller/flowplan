@@ -32,7 +32,7 @@ if (typeof window !== "undefined") window.addEventListener("online", () => (back
 
 // Tries again once the connection is back. `error`: what the last try said,
 // so a view that keeps this message mounted is asked again as well.
-function useRetryBackOnline(onRetry: () => void, error?: unknown) {
+export function useRetryBackOnline(onRetry: () => void, error?: unknown) {
   const retry = useRef(onRetry);
   retry.current = onRetry;
   useEffect(() => {

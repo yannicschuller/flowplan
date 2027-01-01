@@ -1,4 +1,7 @@
 // Requests of the booking pages (#1655): no session, errors as sentences.
+import { tr } from "@/lib/locale-tag";
+import { serverAsk } from "@/lib/server-fetch";
+
 export class AskError extends Error {
   constructor(
     message: string,
@@ -8,8 +11,11 @@ export class AskError extends Error {
   }
 }
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(`/api/book/${path}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new AskError(data.error || `HTTP ${r.status}`, r.status);
-  return data;
+  try {
+    return (await serverAsk<object>(tr, `/api/book/${path}`, body)) as T;
+  } catch (e) {
+    const { message, status } = e as Error & { status?: number };
+    // 0: no answer at all.
+    throw new AskError(message, status ?? 0);
+  }
 }

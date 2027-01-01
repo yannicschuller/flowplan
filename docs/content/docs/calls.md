@@ -94,7 +94,7 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 - **Sprecher oder Galerie:** In der **Sprecheransicht** ist groß, wer gerade spricht, alle anderen stehen darunter so breit, wie die Spalte es zulässt. Einen grünen Rahmen hat nur, wer gerade spricht; der Name bleibt auf einer Zeile, Stummschalten und Verbindung stehen als kleine Symbole daneben. {since=0.14.1} Die **Galerieansicht** zeigt alle gleich groß im Raster. Umschalten kannst du oben im Anruf; die Wahl merkt sich der Browser.
 - **Anheften:** Fährst du über eine Kachel, heftet **Für dich anheften** sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.
 - **Für alle hervorheben:** Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht **Für alle hervorgehoben**, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.
-- **Geteilter Bildschirm:** Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder **Vollbild** an der Kachel zeigt sie im Vollbild. Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.
+- **Geteilter Bildschirm:** Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder **Vollbild** an der Kachel zeigt sie im Vollbild. **Vergrößern** und **Verkleinern** an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.
 - **Groß anzeigen:** Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht **Vollbild** (<kbd>F</kbd>) in den Vollbildmodus des Browsers; ++Esc++ führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.
 - **Bild im Bild:** Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter **Mehr → Geräte und Einstellungen → Allgemein** schaltest du **Bild im Bild, wenn du den Tab wechselst** ab; das Symbol oben im Anruf öffnet es jederzeit.
 - **Verbindung:** Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann **Nur Ton** vor: Video wird weder gesendet noch empfangen, der Ton bleibt. **Video wieder an** schaltet zurück; **Nur Ton** gibt es auch unter **Mehr**. {since=0.14.1}
@@ -105,6 +105,7 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 | ++⌘ E++ | Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code |
 | <kbd>Leertaste</kbd> halten | Sprechen, solange du stumm bist; loslassen schaltet wieder stumm |
 | <kbd>F</kbd> | Vollbild in **Groß anzeigen** |
+| <kbd>Esc</kbd> | Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0} |
 
 Auf Windows und Linux steht <kbd>Strg</kbd> für <kbd>⌘</kbd>. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt.
 
@@ -138,7 +139,7 @@ Gut zu wissen:
 ## Anrufe in den Apps
 
 - **iPhone, iPad und Android:** Die [App](/mobile-apps#anrufe-in-der-app) führt Anrufe selbst – im Hintergrund bei gesperrtem Bildschirm wie ein Telefonanruf, mit Bild im Bild und Bluetooth; eingehende Anrufe klingeln auch bei geschlossener App und hören auf allen Geräten auf, sobald du auf einem annimmst oder ablehnst; Bildschirm teilen auch auf iPhone und iPad.
-- **Desktop-App:** Anrufe laufen im Fenster wie im Browser. Für **Bildschirm teilen** fragt die App, welchen Bildschirm oder welches Fenster sie zeigen soll; eingehende Anrufe erscheinen als Mitteilung mit **Annehmen** und **Ablehnen**, solange das Fenster nicht vorn ist ([Desktop-App](/desktop-app#anrufe-in-der-desktop-app)).
+- **Desktop-App:** Anrufe laufen im Fenster wie im Browser. Für **Bildschirm teilen** fragt die App, welchen Bildschirm oder welches Fenster sie zeigen soll; eingehende Anrufe erscheinen als Benachrichtigung mit **Annehmen** und **Ablehnen**, solange das Fenster nicht vorn ist ([Desktop-App](/desktop-app#anrufe-in-der-desktop-app)).
 - **Stummschalten in der Desktop-App:** Unter **Einstellungen → Allgemein → Anrufe** legst du ein Tastenkürzel fürs Mikrofon fest, das während eines Anrufs auch wirkt, wenn eine andere App vorn ist.
 
 ## Mit Medienserver {since=0.14.0}

@@ -151,7 +151,7 @@ async function source(token: string, pageId?: string, rowId?: string) {
         page.id,
       ))
     : undefined;
-  if (rowId && !row) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (rowId && !row) throw new HttpError(404, "Eintrag nicht gefunden.");
   const doc = row
     ? (await ensureRowDocument(row))
     : (await one<{ html: string; state: Uint8Array | null; generation: string }>(

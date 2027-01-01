@@ -97,6 +97,9 @@ test("timeline dependencies draw arrows, flag conflicts and move successors", as
       exact: true,
     }),
   ).toBeVisible();
+  // The points at the bars' ends are for a pointer: no Tab stop that does
+  // nothing (the record's dialog sets its dependencies).
+  await expect(page.locator(".timeline-link-handle").first()).toHaveAttribute("tabindex", "-1");
   await page.screenshot({
     path: `test-results/timeline-dependencies-verification/${testInfo.project.name}-conflict.png`,
   });

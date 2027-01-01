@@ -49,15 +49,29 @@
   margin-bottom: 0;
   align-items: center;
   gap: 6px;
+  /* The field's frame goes around the magnifier too. */
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--secondary);
+}
+.media-picker-query:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .media-picker-query input {
   flex: 1;
   min-width: 0;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
+/* 4 px of room for the focus ring, which the list would cut off. */
 .media-picker-grid {
   list-style: none;
-  margin: 0;
+  margin: 0 -4px;
   padding: 4px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
@@ -72,6 +86,8 @@
 .media-picker-pick {
   display: flex;
   flex-direction: column;
+  /* As wide as the tile (a button centres its parts): names end in "…". */
+  align-items: stretch;
   gap: 3px;
   width: 100%;
   min-width: 0;
@@ -170,6 +186,8 @@
 }
 .media-duplicate-file {
   display: grid;
+  /* Lines as high as their text beside a file with one more. */
+  align-content: start;
   gap: 3px;
   min-width: 0;
 }
@@ -177,6 +195,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 0;
   font-size: var(--text-sm);
 }
 .media-duplicate-annotated {
@@ -198,11 +217,21 @@
   align-items: center;
   gap: 8px;
 }
+/* "Zusammenführen geht nicht:" and its reasons, all in one size. */
+.media-duplicate-actions > .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
 .media-duplicate-blockers {
   margin: 0;
   padding-left: 18px;
   font-size: var(--text-sm);
   color: var(--secondary);
+}
+.media-duplicate-blockers .text-button {
+  font-size: inherit;
 }
 
 /* The target of "Als Eintrag in Datenbank" / "In Seite einfügen". */
@@ -211,6 +240,6 @@
   gap: 10px;
   min-width: 0;
 }
-.media-target select {
+.media-target .fp-select {
   max-width: 100%;
 }

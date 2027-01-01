@@ -24,7 +24,6 @@ const COMMANDS = {
   "scheduling.freebusy": setFreeBusyOff,
 } as const;
 export type SchedulingAction = keyof typeof COMMANDS;
-export const SCHEDULING_ACTIONS = Object.keys(COMMANDS) as SchedulingAction[];
 export const isSchedulingAction = (action: string): action is SchedulingAction => Object.hasOwn(COMMANDS, action);
 // Changes that send mail: the queue is flushed once the command committed.
 export const MAILING_ACTIONS: readonly SchedulingAction[] = ["scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.decide"];

@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowsClockwise, CheckSquare, FunnelSimple, GearSix } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "./i18n";
 import { api, PageIcon } from "./ui";
+import { LoadState } from "./load-state";
 import { Select } from "./select";
 import { GroupEditor, type FilterBoot } from "./collection-editor";
 import { typeName } from "./collection-view";
@@ -419,15 +420,18 @@ function TaskList({ tasks, ticked, onTick, t }: { tasks: QueryTask[]; ticked: Re
 
 function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string; config: QueryBlockConfig; onChange: (c: QueryBlockConfig) => void; onDone: () => void; t: T }) {
   const [options, setOptions] = useState<Options | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
+    setFailed(null);
     void api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`)
       .then((o) => alive && setOptions(o))
-      .catch(() => {});
+      .catch((e) => alive && setFailed(e));
     return () => {
       alive = false;
     };
-  }, [pageId]);
+  }, [pageId, attempt]);
   const set = (patch: Partial<QueryBlockConfig>) => onChange({ ...config, ...patch });
   const setTasks = (patch: Partial<QueryTaskFilter>) => onChange({ ...config, tasks: { ...config.tasks, ...patch } });
   const switchMode = (mode: "items" | "tasks") => {
@@ -439,7 +443,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
     <div className="query-settings" role="group" aria-label={t("Einstellungen der Abfrage", "Query settings")}>
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Zeigt", "Shows")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           <button type="button" aria-pressed={config.mode === "items"} onClick={() => switchMode("items")}>
             {t("Seiten und Einträge", "Pages and records")}
           </button>
@@ -452,6 +456,12 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
         <span className="query-settings-label">{t("Überschrift", "Heading")}</span>
         <HeadingInput value={config.title} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(title) => set({ title })} />
       </label>
+      {/* What there is to choose from: tags, properties, spaces, collections. */}
+      {!options && (
+        <LoadState size="sm" error={failed} onRetry={() => setAttempt((n) => n + 1)}>
+          {null}
+        </LoadState>
+      )}
       {config.mode === "items" ? <ItemSettings config={config} options={options} set={set} t={t} /> : <TaskSettings config={config} options={options} setTasks={setTasks} t={t} />}
       <div className="query-settings-row">
         <label className="query-settings-field">
@@ -550,7 +560,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
     <>
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Quelle", "Source")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           <button type="button" aria-pressed={config.source === "filter"} onClick={() => set({ source: "filter" })}>
             {t("Filter", "Filters")}
           </button>
@@ -562,7 +572,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       {config.source === "collection" ? (
         <label className="query-settings-row">
           <span className="query-settings-label">{t("Sammlung", "Collection")}</span>
-          <Select value={config.collection} onChange={(e) => set({ collection: e.target.value })}>
+          <Select value={config.collection} disabled={!options} onChange={(e) => set({ collection: e.target.value })}>
             <option value="">{options && !options.collections.length ? t("Noch keine Sammlungen", "No collections yet") : t("Sammlung wählen …", "Choose a collection …")}</option>
             {(options?.collections ?? []).map((c) => (
               <option key={c.id} value={c.id}>
@@ -583,7 +593,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
                 value={text}
                 maxLength={1000}
                 spellCheck={false}
-                placeholder={'#Projekt -#Erledigt updated:-7d'}
+                placeholder={t("#Projekt -#Erledigt updated:-7d", "#Project -#Done updated:-7d")}
                 onChange={(e) => {
                   setText(e.target.value);
                   set({ query: e.target.value });
@@ -605,7 +615,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       )}
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Darstellung", "Display")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           {(
             [
               ["list", t("Liste", "List")],

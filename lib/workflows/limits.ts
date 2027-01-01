@@ -107,4 +107,3 @@ export async function workflowLimits(options: { cached?: boolean } = {}): Promis
 }
 // A workflow's own lower value, never a higher one.
 export const lower = (instance: number, own: number | undefined) => (own && own < instance ? own : instance);
-export const LIMIT_RANGES = LIMITS;

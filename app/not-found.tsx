@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { BrandMark } from "@/components/brand-mark";
+import { PublicBrandName } from "@/components/public-brand";
+import { brandedTitle } from "@/lib/branding";
 import { serverT } from "@/lib/i18n-server";
+import { brandHead } from "@/lib/publication-meta";
 import { currentUser } from "@/lib/auth";
 import { HistoryBackLink } from "@/components/history-back-link";
 import { ThemeOnMount } from "@/components/theme-on-mount";
@@ -9,7 +12,7 @@ import { ThemeOnMount } from "@/components/theme-on-mount";
 // published page that is no longer public.
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Seite nicht gefunden · Flowplan", "Page not found · Flowplan"),
+    title: await brandedTitle((await serverT())("Seite nicht gefunden", "Page not found")),
     robots: { index: false, follow: false },
   };
 }
@@ -26,12 +29,12 @@ async function signedIn() {
 
 export default async function NotFound() {
   const t = await serverT();
-  const user = await signedIn();
+  const [user, brand] = await Promise.all([signedIn(), brandHead()]);
   return (
     <main className="not-found">
       <ThemeOnMount />
       <a className="not-found-brand" href="/">
-        <BrandMark size={22} /> flowplan
+        {!brand.logo && <BrandMark size={22} />} <PublicBrandName brand={brand} />
       </a>
       <section className="not-found-body" aria-labelledby="not-found-title">
         <p className="not-found-code" aria-hidden="true">

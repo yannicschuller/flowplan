@@ -62,8 +62,10 @@ export default function OverviewTab() {
           {!d.collecting.enabled && (
             <p className="mon-note">
               <Info size={16} aria-hidden />
-              {t("Die Nutzungsstatistik ist ausgeschaltet – Anfragen, aktive Personen und KI-Tokens werden nicht gezählt.", "Usage statistics are switched off – requests, active people and AI tokens are not counted.")}{" "}
-              <a href="#settings/instance/monitoring/metrics">{t("Statistik", "Statistics")}</a>
+              <span>
+                {t("Die Nutzungsstatistik ist ausgeschaltet – Anfragen, aktive Personen und KI-Tokens werden nicht gezählt.", "Usage statistics are switched off – requests, active people and AI tokens are not counted.")}{" "}
+                <a href="#settings/instance/monitoring/metrics">{t("Statistik", "Statistics")}</a>
+              </span>
             </p>
           )}
           <SecondInstanceWarning s={d.system} />

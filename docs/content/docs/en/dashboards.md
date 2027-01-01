@@ -10,7 +10,7 @@ A page made of tiles: metrics, charts and views of your databases, tasks due, yo
 
 ::: steps
 
-1. **New page → Dashboard**, or `> New dashboard` in the quick search. Like any page, the dashboard sits in a space of the page tree and can have subpages.
+1. **New page → Dashboard**, or `> New dashboard` in the quick search. Like any page, the dashboard sits in a space of the page tree and can have sub-pages.
 2. A new dashboard is empty: **Add the first tile** switches to edit mode and opens the settings of the first tile.
 3. Choose the **Type**, an optional **Title** and the **Size**, then the source and what the tile shows (below). **Add** places the tile; further tiles come with **Add tile**.
 
@@ -56,7 +56,7 @@ The settings of a tile offer only what you may read yourself: the databases and 
 | **Journal streak** | The **Journal**. A day counts once something is written or tracked in it. |
 | **Recently changed** | The **Number of pages** (1 to 20, six by default). The dashboard itself and pages you may not read are left out. |
 | **Text** | The **Text (Markdown)**. |
-| **Page links** {since=0.17.0} | The **pages** and, per link, an **own name**, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link. |
+| **Page links** {since=0.17.0} | The **pages** and, per link, a **custom name**, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link. |
 
 ### Appearance of a metric {since=0.17.0}
 

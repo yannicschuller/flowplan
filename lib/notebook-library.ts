@@ -34,7 +34,7 @@ import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { imageInfo, jpegInfo } from "./image-decode";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { itemBounds, transformItems, unionBox } from "./ink/geometry";
-import { cleanItem, INK_LIMITS, type InkItem } from "./ink/model";
+import { cleanItem, type InkItem } from "./ink/model";
 import { withoutRec } from "./ink/audio-sync";
 import { cleanPaperImage, PAPER_FITS, type PaperFit, type PaperImage } from "./notebook-paper";
 import type { Identity, Page } from "./types";
@@ -447,5 +447,3 @@ export async function imageDataUrls(fileIds: string[], allowed: Set<string>, bud
   }
   return out;
 }
-
-export { INK_LIMITS };

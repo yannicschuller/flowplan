@@ -23,9 +23,13 @@ export type QueuedChange = { key?: string } & (
       base: Record<string, unknown>;
       // All of the record's values when the change was made (#1412): a
       // record deleted elsewhere comes back whole ("Als neuen Eintrag
-      // anlegen"). Changes queued before have none.
+      // erstellen"). Changes queued before have none.
       snapshot?: Record<string, unknown>;
       at: number;
+      // The server has it: the record's version after it. Shown until the
+      // views have that version, else the value from before would come back
+      // for a moment, and a change made then would be made on it.
+      sent?: number;
     }
   | {
       id: string;
@@ -43,6 +47,8 @@ export type QueuedChange = { key?: string } & (
       pageId: string;
       rowId: string;
       at: number;
+      // Deleted on the server; leaves the queue once the views know.
+      sent?: boolean;
     }
   // Quick capture: title and text go into a new record once online.
   | {
@@ -127,7 +133,7 @@ const FILLED_IN = new Set(["formula", "rollup", "created_at", "updated_at", "cre
 // Values that stand on their own; links to records, files, people and
 // sprints may be gone by now.
 const PLAIN = new Set(["text", "number", "select", "multiselect", "checkbox", "date", "url", "email", "phone", "checklist", "aliases"]);
-// The values of a record deleted elsewhere that "Als neuen Eintrag anlegen"
+// The values of a record deleted elsewhere that "Als neuen Eintrag erstellen"
 // recreates (#1412): the record as it was on this device – the change's
 // snapshot or, for a change queued without one, the offline copy's record
 // (`copy`) – with the offline change on top. Only properties that exist and
@@ -195,13 +201,15 @@ export function applyQueue(
     else if (change.kind === "capture" || change.kind === "title" || change.kind === "page" || change.kind === "upload") continue;
     else
       result = result.map((r) =>
-        r.id === change.rowId
+        r.id === change.rowId && !(change.sent !== undefined && r.version >= change.sent)
           ? { ...r, cells: { ...r.cells, ...change.cells } }
           : r,
       );
   }
   return result;
 }
+// On the server already, in the queue only until the views have it.
+export const isSent = (change: QueuedChange) => "sent" in change && change.sent !== undefined && change.sent !== false;
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(
   change: Extract<QueuedChange, { kind: "update" }>,

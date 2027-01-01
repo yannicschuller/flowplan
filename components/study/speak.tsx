@@ -124,8 +124,7 @@ export function SideTools({
       {canSpeak && text && (
         <button
           type="button"
-          className="icon-button"
-          aria-pressed={speaking}
+          className={`icon-button${speaking ? " speaking" : ""}`}
           aria-label={speaking ? t("Vorlesen beenden", "Stop reading aloud") : t(`${label} vorlesen`, `Read ${label} aloud`)}
           title={speaking ? t("Vorlesen beenden", "Stop reading aloud") : t(`${label} vorlesen`, `Read ${label} aloud`)}
           onClick={() => (speaking ? stopSpeaking() : speak(text, lang))}

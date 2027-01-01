@@ -78,12 +78,12 @@ export async function scheduleRow(
       rid,
       pageId,
     );
-  if (!row) throw new HttpError(404, "Datensatz fehlt.");
+  if (!row) throw new HttpError(404, "Eintrag fehlt.");
   await assertRowAccess(user, page, row, true);
   if (input.rowVersion !== row.version)
     throw new HttpError(
       409,
-      "Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.",
+      "Eintrag wurde inzwischen geändert. Dein Entwurf bleibt erhalten.",
     );
   await requireVisible(user, page, db.fields, datesOf(db.fields, view));
   const cells = JSON.parse(row.cells),
@@ -101,7 +101,7 @@ export async function scheduleRow(
   assertNoNewTimes(db.fields, patch, cells);
   await assertFieldsWritable(user, page, db.fields, changedKeys(cells, patch));
   const nextCells = JSON.stringify({ ...cells, ...patch });
-  if (nextCells.length > 200000) throw new HttpError(413, "Datensatz zu groß.");
+  if (nextCells.length > 200000) throw new HttpError(413, "Eintrag zu groß.");
   // What waits for the record follows it under the view's shift mode
   // (#395, lib/timeline-plan.ts): only as far as a link needs ("overlap"),
   // or by as many days as the linked end of the record moved ("keep", the
@@ -181,7 +181,7 @@ export async function linkTimeline(
   );
   const source = rows.find((r) => r.id === from),
     target = rows.find((r) => r.id === to);
-  if (!source || !target) throw new HttpError(404, "Datensatz fehlt.");
+  if (!source || !target) throw new HttpError(404, "Eintrag fehlt.");
   await assertRowAccess(user, page, source, false);
   await assertRowAccess(user, page, target, true);
   const parsed = rows.map((r) => ({ id: r.id, cells: JSON.parse(r.cells) as Record<string, unknown> }));
@@ -223,7 +223,7 @@ export async function unlinkTimeline(user: Identity, pageId: string, input: Reco
     to,
     pageId,
   );
-  if (!target) throw new HttpError(404, "Datensatz fehlt.");
+  if (!target) throw new HttpError(404, "Eintrag fehlt.");
   await assertRowAccess(user, page, target, true);
   const cells = JSON.parse(target.cells) as Record<string, unknown>;
   const current = Array.isArray(cells[field.id]) ? (cells[field.id] as unknown[]) : [];
@@ -283,9 +283,9 @@ export async function restoreTimeline(user: Identity, pageId: string, input: Rec
       entry.rowId,
       pageId,
     );
-    if (!row) throw new HttpError(404, "Datensatz fehlt.");
+    if (!row) throw new HttpError(404, "Eintrag fehlt.");
     if (row.version !== entry.rowVersion)
-      throw new HttpError(409, "Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
+      throw new HttpError(409, "Eintrag wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
     rows.push({ row, entry });
   }
   await assertRowsWritable(user, page, rows.map((r) => r.row.id));

@@ -36,7 +36,7 @@ async function signIn(page: Page) {
 }
 async function openWizard(page: Page) {
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Importieren" });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -211,7 +211,7 @@ test("a second import shows the one that runs, and can cancel it (#1819)", async
   await expect(dialog.getByText("Wird verarbeitet … 42 %")).toBeVisible({ timeout: 15_000 });
   await noSidewaysScroll(page);
   await dialog.getByRole("button", { name: "Import abbrechen", exact: true }).click();
-  await expect(dialog.getByText("wurde abgebrochen, es wurde nichts angelegt", { exact: false })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText("wurde abgebrochen, es wurde nichts erstellt", { exact: false })).toBeVisible({ timeout: 15_000 });
   await expect(dialog.getByRole("button", { name: "Noch einmal prüfen", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

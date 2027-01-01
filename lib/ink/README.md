@@ -17,6 +17,7 @@ block of documents (`components/ink/draw-block*.tsx`,
 | `lib/ink/shape-recognize.ts` | Recognising a hand-drawn stroke (`recognizeShape`), the shape tool's drag (`dragShape`), resizing while the pen rests (`followPen`) |
 | `lib/ink/ruler.ts` | Ruler, set square (protractor) and compass: edges, straightening along them, scale ticks in cm/in, angle snapping, angles between lines, arcs |
 | `lib/ink/selection.ts` | The lasso's selection over every item type: tap to pick (`itemAt`, also the shape tool's pick with `isShape`), affine move/scale/turn (corners, 15° snap, pinch; shapes through `affineShape`, turning into their box's rotation), front/back, width steps, text next to it, pastes kept on the page |
+| `lib/ink/size.ts` | "Größe …" of what is selected (`components/ink/ink-size-menu.tsx`): its width, height and rotation as numbers, stored as after dragging the handles, without their snapping |
 | `lib/ink/clipboard.ts` | The ink clipboard of the tab, shared by all editors (sheet → sheet, notebook → drawing block) |
 | `lib/ink/history.ts` | Undo/redo of whole states |
 | `lib/ink/presets.ts` | Tools, colours, widths and the free width ranges, the 3 favourite pens of earlier versions, text style, recent own colours, Pencil double-tap setting, snap setting (per device, `localStorage`) |

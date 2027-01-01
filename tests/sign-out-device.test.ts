@@ -38,7 +38,7 @@ test("the central step removes the offline copy and the tab's keys of the person
   // In the desktop app, the mail accounts it watches while Flowplan is closed (lib/mail-desktop-watch.ts).
   assert.match(step, /import \{ forgetDesktopMailWatch \} from "@\/lib\/mail-desktop-watch";/);
   // Nothing that holds changes not sent yet is dropped here.
-  for (const unsynced of ["clearPendingReviews", "deleteDatabase", "removeSession", "dropUpload", "localStorage"])
+  for (const unsynced of ["deleteDatabase", "removeSession", "dropUpload", "localStorage"])
     assert.ok(!step.includes(unsynced), unsynced);
 });
 

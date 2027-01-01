@@ -45,13 +45,16 @@ test("suggest changes, then accept and reject them", async ({ page }, info) => {
     .poll(async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).html, { timeout: 10_000 })
     .toContain('data-suggestion="delete"');
   // Reject the insertion, accept the deletion... then accept all left.
-  await bar.locator(".suggestion-item.insert").getByRole("button", { name: "Ablehnen" }).click();
+  await bar.locator(".suggestion-item.insert").getByRole("button", { name: "Ablehnen: Dienstag" }).click();
   await expect(editor.locator(".suggestion-insert")).toHaveCount(0);
+  // The same button of the suggestion that is left has the focus (#2025).
+  await expect(bar.getByRole("button", { name: "Ablehnen: Montag" })).toBeFocused();
   await expect(editor).toContainText("am Montag.");
   // The deletion is still open: accepting it removes the old day.
   await bar.getByRole("button", { name: "Alle annehmen" }).click();
   await expect(editor).toContainText("Das Treffen ist am .");
   await expect(bar).toHaveCount(0);
+  if (info.project.name === "desktop") await expect(editor).toBeFocused();
   expect(errors).toEqual([]);
 });
 

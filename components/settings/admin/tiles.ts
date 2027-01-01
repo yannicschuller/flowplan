@@ -31,7 +31,7 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
       line: join(
         u.total === 1 ? t("1 Konto", "1 account") : t(`${u.total} Konten`, `${u.total} accounts`),
         u.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${u.sessions} aktive Sitzungen`, `${u.sessions} active sessions`),
-        u.disabled > 0 && t(`${u.disabled} deaktiviert`, `${u.disabled} disabled`),
+        u.disabled > 0 && t(`${u.disabled} gesperrt`, `${u.disabled} blocked`),
       ),
       tone: u.localLogin && u.allowSignup ? "info" : undefined,
       badge: u.localLogin && u.allowSignup ? t("Registrierung offen", "Sign-up open") : undefined,

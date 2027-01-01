@@ -33,7 +33,7 @@ test("nothing goes away without a word", async ({ page }, info) => {
 
   // A record made elsewhere than the filter wants.
   const toast = page.locator(".toast");
-  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(toast).toContainText("passt nicht zum Filter", { timeout: 20_000 });
   await toast.getByRole("button", { name: "Öffnen" }).click();

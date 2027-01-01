@@ -33,6 +33,7 @@ import {
 } from "@/lib/whiteboard-diagram-import";
 import { startFrame } from "@/lib/whiteboard-prototype";
 import type { BoardApi, DiagramPanel } from "./board-context";
+import { BarMenu, useBoardSheet } from "./board-sheet";
 import { ShapeLibrary } from "./shape-library";
 import { PrototypeLinkSelect, PrototypePlayer } from "./prototype-player";
 import { TimelineEditor } from "./timeline-item";
@@ -308,9 +309,10 @@ export function runAutoLayout(board: BoardApi, direction: LayoutDirection, t: T)
 export function DiagramStyleControls({ board, selected }: { board: BoardApi; selected: WhiteboardItem[] }) {
   const t = useT();
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const sheet = useBoardSheet();
   // Arrow keys, Home, End and Escape as in the page menu (#770).
   const layoutButton = useRef<HTMLButtonElement>(null);
-  const layoutMenu = useMenuKeys<HTMLSpanElement>({ open: layoutOpen, close: () => setLayoutOpen(false), trigger: layoutButton });
+  const layoutMenu = useMenuKeys<HTMLSpanElement>({ open: layoutOpen && !sheet, close: () => setLayoutOpen(false), trigger: layoutButton });
   const set = (props: Partial<WhiteboardItem>, list = selected) => board.transact(() => list.forEach((i) => !i.locked && board.setProps(i.id, props)));
   const connectors = selected.filter((i) => i.type === "connector");
   const onlyConnectors = connectors.length > 0 && connectors.length === selected.length;
@@ -350,14 +352,14 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
               <TreeStructure size={16} /> {t("Automatisch anordnen", "Arrange automatically")}
             </button>
             {layoutOpen && (
-              <span ref={layoutMenu.ref} className="wb-arrange-menu" role="menu" aria-label={t("Automatisch anordnen", "Arrange automatically")} onKeyDown={layoutMenu.onKeyDown}>
+              <BarMenu role="menu" panel={layoutMenu} label={t("Automatisch anordnen", "Arrange automatically")} onClose={() => setLayoutOpen(false)}>
                 <button role="menuitem" onClick={(e) => (refocus(e), setLayoutOpen(false), runAutoLayout(board, "TB", t))}>
                   {t("Von oben nach unten", "Top to bottom")}
                 </button>
                 <button role="menuitem" onClick={(e) => (refocus(e), setLayoutOpen(false), runAutoLayout(board, "LR", t))}>
                   {t("Von links nach rechts", "Left to right")}
                 </button>
-              </span>
+              </BarMenu>
             )}
           </span>
         </>

@@ -120,6 +120,8 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(own.getByText("Noch keine Terminart")).toBeVisible();
     await own.getByRole("button", { name: "Terminart hinzufügen" }).click();
     await dialog.getByLabel("Name", { exact: true }).fill("Kennenlernen");
+    // On phones the fields of a card have one width.
+    if (phone) expect((await dialog.getByLabel("Name", { exact: true }).boundingBox())!.width).toBeCloseTo((await dialog.getByLabel("Beschreibung", { exact: true }).boundingBox())!.width, 0);
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(dialog).toContainText("Gespeichert");
     await own.keyboard.press("Escape");
@@ -145,10 +147,18 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await guest.goto(`${origin}/book/${slug}`);
     await expect(guest.getByRole("heading", { level: 1, name: "Mara Termin" })).toBeVisible();
     await picture(guest, "2-page");
+    // Times that do not load are not "nothing free" (#2027).
+    await guest.route("**/slots?*", (route) => route.abort("connectionreset"));
     await guest.getByRole("link", { name: /Kennenlernen/ }).click();
-    await expect(guest.getByLabel("Zeitzone")).toHaveValue("America/New_York");
     const times = guest.locator(".booking-times");
+    const again = guest.getByRole("button", { name: "Erneut versuchen" });
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await expect(guest.locator("main")).not.toContainText(/nichts frei|Keine freien Zeiten/);
+    await guest.unroute("**/slots?*");
+    await again.click();
+    await expect(again).toHaveCount(0);
     await expect(times.getByRole("button").first()).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByLabel("Zeitzone")).toHaveValue("America/New_York");
     // The calendar with the keyboard: the next free day.
     const grid = guest.getByRole("grid", { name: "Tag wählen" });
     const firstDay = await grid.locator(".booking-day").first().getAttribute("data-date");
@@ -157,15 +167,25 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(guest.locator(".dp-day:focus")).not.toHaveAttribute("data-date", firstDay!);
     await expect(grid.locator(".booking-day").first()).toBeVisible({ timeout: 15_000 });
     await guest.keyboard.press("Enter");
+    // The chosen day is drawn as large as the free ones, with the same gap around it.
+    await expect(grid.locator(".booking-day.selected")).toBeVisible();
+    const drawn = await grid.evaluate((el) => [".booking-day.selected", ".booking-day:not(.selected)"].map((day) => el.querySelector(day)!.clientWidth));
+    expect(drawn[0]).toBe(drawn[1]);
     await picture(guest, "3-times");
+    const chosenDay = times.getByRole("heading");
+    const dayName = (await chosenDay.textContent())!;
     await times.getByRole("button").last().click();
     await guest.getByLabel("Dein Name").fill("Eva Gast");
-    // "Back" returns to the times, and what was typed stays.
+    // "Back" returns to the times of the chosen day, and what was typed stays.
     await guest.goBack();
     await expect(times.getByRole("button").last()).toBeVisible({ timeout: 15_000 });
+    await expect(chosenDay).toHaveText(dayName);
+    await expect(chosenDay).toBeFocused();
     await times.getByRole("button").last().click();
     await expect(guest.getByLabel("Dein Name")).toHaveValue("Eva Gast");
     await guest.getByRole("button", { name: "Andere Zeit wählen" }).click();
+    await expect(chosenDay).toHaveText(dayName, { timeout: 15_000 });
+    await expect(times.locator(":focus"), "back at the times").toHaveCount(1, { timeout: 15_000 });
     await times.getByRole("button").last().click();
     const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
     await guest.getByLabel("Deine E-Mail-Adresse").fill(email);
@@ -204,7 +224,13 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await picture(own, "7-meeting");
 
     // Moving, then cancelling with a reason.
+    // Each part starts at its heading, and gives the focus back (#2025).
+    await guest.getByRole("button", { name: "Absagen", exact: true }).click();
+    await expect(guest.getByRole("heading", { name: "Termin wirklich absagen?" })).toBeFocused();
+    await guest.getByRole("button", { name: "Behalten" }).click();
+    await expect(guest.getByRole("button", { name: "Absagen", exact: true })).toBeFocused();
     await guest.getByRole("button", { name: "Verschieben", exact: true }).click();
+    await expect(guest.getByRole("heading", { name: "Neue Zeit wählen" })).toBeFocused();
     await expect(times.getByRole("button").first()).toBeVisible({ timeout: 15_000 });
     await times.getByRole("button").first().click();
     await guest.getByRole("button", { name: "Auf diese Zeit verschieben" }).click();
@@ -491,7 +517,7 @@ test("a team's page: asked, agreed, booked with nobody named before, handed over
     await own.goto(`${origin}/#settings/appointments`);
     const teams = own.locator("#appointment-teams");
     await teams.getByLabel("Name des Teams").fill(`Beratung ${tag}`);
-    await teams.getByRole("button", { name: "Teamseite anlegen" }).click();
+    await teams.getByRole("button", { name: "Teamseite erstellen" }).click();
     const members = own.locator("#appointment-members");
     await members.getByLabel("Mitglied des Arbeitsbereichs").selectOption({ label: mateName }, { timeout: 30_000 });
     await members.getByRole("button", { name: "Fragen", exact: true }).click();
@@ -542,6 +568,11 @@ test("a team's page: asked, agreed, booked with nobody named before, handed over
     await expect(guest.getByRole("region", { name: "Unser Team" })).toContainText(mateName);
     await noOverflow(guest);
     await picture(guest, "2-public");
+    // And on the appointment itself, while a time is chosen.
+    await guest.getByRole("link", { name: /^Erstberatung/ }).click();
+    await expect(guest.getByRole("region", { name: /^Mit (dabei sind|einer dieser Personen)$/ })).toContainText(mateName, { timeout: 30_000 });
+    await noOverflow(guest);
+    await picture(guest, "3-times");
   } finally {
     await visitor.close();
     await other.close();

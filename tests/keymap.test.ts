@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Identity } from "../lib/types";
 import {
   actionForEvent,
+  activeKeymap,
   actionsUsing,
   allConflicts,
   chordFromEvent,
@@ -20,6 +21,8 @@ import {
   formatChord,
   formatCombo,
   holdsChord,
+  matchAction,
+  matchKey,
   needsModifier,
   normalizeChord,
   normalizeCombo,
@@ -27,7 +30,11 @@ import {
   platformChord,
   platformCombo,
   resolveKeymap,
+  setKeymapOverrides,
+  setSingleKeys,
+  shortcutHint,
   shortcutLetter,
+  singleKeyOff,
   withoutTaken,
   type KeyLike,
 } from "../lib/keymap";
@@ -153,6 +160,40 @@ test("the action of an event; bare keys only outside of text", () => {
   assert.ok(!needsModifier("Alt+F2"));
 });
 
+test("single-key shortcuts switched off: bare characters do nothing, the rest stays (#2033)", async () => {
+  const { recordStepOf } = await import("../lib/record-step");
+  const { callKeyAction } = await import("../lib/calls/shortcuts");
+  const call = { mac: false, typing: false, control: false, full: true };
+  const go = () => [matchKey(key("g"), false, 0, false), matchKey(key("t"), false, 100, false)];
+  assert.deepEqual(go(), [{ action: null, waiting: "G" }, { action: "goTasks", waiting: null }]);
+  assert.equal(singleKeyOff(key("e")), false);
+  setKeymapOverrides({ theme: ["B"], study: ["F8"] });
+  const before = activeKeymap();
+  setSingleKeys(false);
+  assert.notEqual(activeKeymap(), before, "a new snapshot, so shown hints are drawn again");
+  try {
+    for (const bare of [key("e"), key("X", { shiftKey: true }), key("1"), key("#"), key("?", { shiftKey: true }), key("@"), key("я", {}, "KeyZ"), key("+")]) assert.equal(singleKeyOff(bare), true, bare.key);
+    for (const kept of [key(" ", {}, "Space"), key("Enter"), key("Escape"), key("ArrowDown"), key("Delete"), key("Tab"), key("F8"), key("Shift", { shiftKey: true }), key("e", { ctrlKey: true }), key("e", { metaKey: true }), key("å", { altKey: true }, "KeyA")])
+      assert.equal(singleKeyOff(kept), false, kept.key);
+    assert.deepEqual(go(), [{ action: null, waiting: null }, { action: null, waiting: null }]);
+    assert.equal(matchKey(key("?", { shiftKey: true }), false, 0, false).action, null);
+    assert.equal(matchAction(key("b"), false, false), null, "an own one of a single key");
+    assert.equal(matchAction(key("F8"), false, false), "study");
+    assert.equal(matchKey(key("/", { ctrlKey: true }), false, 0, false).action, "shortcuts");
+    assert.equal(shortcutHint("shortcuts", false), "Ctrl + /", "the hint names one that works");
+    assert.equal(recordStepOf(key("j")), null);
+    assert.equal(recordStepOf(key("ArrowDown", { altKey: true })), 1);
+    assert.equal(callKeyAction(key("f"), call), null);
+    assert.equal(callKeyAction(key(" ", {}, "Space"), call), "talk");
+    assert.equal(callKeyAction(key("d", { ctrlKey: true }), call), "mic");
+  } finally {
+    setSingleKeys(true);
+    setKeymapOverrides(null);
+  }
+  assert.equal(recordStepOf(key("j")), 1);
+  assert.equal(shortcutHint("shortcuts", false), "?");
+});
+
 test("shortcuts are stored per person (shortcuts.save)", async () => {
   process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-keymap-"));
   const { run, id } = await import("../lib/db");
@@ -191,6 +232,18 @@ test("shortcuts are stored per person (shortcuts.save)", async () => {
   await assert.rejects(async () => await command(me, { action: "shortcuts.save", set: { search: ["Mod+Alt"] } }), "a chord is no combination");
   await command(me, { action: "shortcuts.save", set: { favoriteDigits: null } });
   assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
+  // The switch for single-key shortcuts beside them: changing or resetting
+  // the combinations leaves it, and the other way round.
+  const singleKeys = async () => (await bootstrap(me, mine)).singleKeys;
+  assert.equal(await singleKeys(), true, "on by default");
+  await command(me, { action: "shortcuts.save", set: { search: ["Mod+Alt+K"] } });
+  assert.deepEqual(await command(me, { action: "shortcuts.save", singleKeys: false }), { bindings: { search: ["Mod+Alt+K"] }, singleKeys: false });
+  await command(me, { action: "shortcuts.save", bindings: {} });
+  assert.equal(await singleKeys(), false);
+  assert.deepEqual((await bootstrap(me, mine)).shortcuts, {});
+  assert.equal((await bootstrap(other, theirs)).singleKeys, true);
+  await command(me, { action: "shortcuts.save", singleKeys: true });
+  assert.equal(await singleKeys(), true);
 });
 
 test("digit chords: written form, defaults, conflicts and takeovers", () => {

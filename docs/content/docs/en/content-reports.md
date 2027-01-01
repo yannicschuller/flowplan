@@ -1,5 +1,5 @@
 ---
-keywords: report content, report, reports, abuse, illegal, copyright, phishing, spam, DSA, Digital Services Act, notice and action, statement of reasons, suspend account
+keywords: report content, report, reports, abuse, illegal, copyright, phishing, spam, DSA, Digital Services Act, notice and action, statement of reasons, block account
 ---
 
 # Reports of public content
@@ -90,21 +90,21 @@ Under **Decide** you may write a **Note**; it goes with the statement of reasons
 | Decision | What happens |
 | --- | --- |
 | **End publication** / **Disable sharing** / **Close form** | The same as the person's own switch: a publication ends completely, with all sub-pages and a custom domain; a share link or a shared record is revoked; a public form is switched off. The address then answers “not found”. |
-| **Suspend account** | In addition, the account that made the content public is suspended: it is signed out and cannot sign in until you unlock it under [Users](/user-management). Your own account cannot be suspended. |
+| **Block account** | In addition, the account that made the content public is blocked: it is signed out and cannot sign in until you unblock it under [Users](/user-management). Your own account cannot be blocked. |
 | **Dismiss** | Nothing changes; the content stays available. |
 
 Flowplan asks before the first two. Each report is decided exactly once – if two admins decide at the same time, the first decision counts. Every decision is in the [activity log](/administration#activity-log) (`report.restricted`, `report.suspended`, `report.dismissed`, with number and note); a suspension also as a security event ([Security](/security-monitoring#security)).
 
 > [!NOTE]
-> Whoever published can publish a page again afterwards or create a new link – Flowplan does not remember blocked content. If that keeps happening, **Suspend account** remains.
+> Whoever published can publish a page again afterwards or create a new link – Flowplan does not remember blocked content. If that keeps happening, **Block account** remains.
 
 ## Automatic notices {since=0.12.4}
 
 After the decision, Flowplan sends on its own, each in the recipient's language:
 
-**To the person who made the content public** – and to the page's owner if that is someone else –, for **End publication** and **Suspend account**, a statement of reasons by e-mail and in the inbox (kind **Security notices**). It says:
+**To the person who made the content public** – and to the page's owner if that is someone else –, for **End publication** and **Block account**, a statement of reasons by e-mail and in the inbox (kind **Security notices**). It says:
 
-- what was restricted, such as “The publication of “Guide” was ended.”, and whether the account was suspended,
+- what was restricted, such as “The publication of “Guide” was ended.”, and whether the account was blocked,
 - the affected address and the reason of the report,
 - that the decision is based on a report – without saying whose – and that a person decided, not an automated process,
 - the administration's note, if there is one,

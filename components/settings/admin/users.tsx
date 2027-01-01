@@ -44,6 +44,7 @@ import { SETTINGS_LEVELS, isSettingsLevel } from "@/lib/settings-level";
 import { useLevelName } from "../../settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { moduleLabels } from "@/lib/feature-block-texts";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
@@ -57,7 +58,8 @@ import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
 import { NAME_MAX, useNameLockText } from "../../member-rename";
-import { AdminLoading } from "../shell";
+import { fadeAtEnd } from "../../scroll-fade";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
@@ -106,11 +108,11 @@ const dateText = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toLocaleDat
 // Bytes as KB, MB or GB; a limit in MB likewise.
 const sizeText = (bytes: number) =>
   bytes >= 1024 ** 3
-    ? `${(bytes / 1024 ** 3).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} GB`
+    ? `${(bytes / 1024 ** 3).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })}\u00a0GB`
     : bytes > 0 && bytes < 1024 * 1024
-      ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(LOCALE_TAG)} KB`
+      ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(LOCALE_TAG)}\u00a0KB`
       : bytes === 0
-        ? "0 KB"
+        ? "0\u00a0KB"
         : mbText(bytes);
 const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
@@ -163,7 +165,7 @@ export default function UsersSection() {
     setFilter("all");
     setPage(1);
   }, [found]);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
   const liveNow = live.now || now;
@@ -291,7 +293,7 @@ export default function UsersSection() {
   if (disabled)
     items.push({
       tone: "error",
-      label: t(`${disabled} deaktiviert`, `${disabled} disabled`),
+      label: t(`${disabled} gesperrt`, `${disabled} blocked`),
     });
   if (data.localLogin)
     items.push(
@@ -351,7 +353,7 @@ export default function UsersSection() {
           </div>
           {/* Buttons, not a select: one tap on phones, and the system picker
               of some phones did not pass the choice on. */}
-          <div className="admin-user-filters" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
+          <div ref={fadeAtEnd} className="admin-user-filters" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
             {(
               [
                 ["all", t("Alle", "All"), data.users.length],
@@ -359,7 +361,7 @@ export default function UsersSection() {
                 ["today", t("Heute aktiv", "Active today"), usage.today],
                 ["active", t(`Aktiv (${INACTIVE_DAYS} Tage)`, `Active (${INACTIVE_DAYS} days)`), count("active")],
                 ["inactive", t("Inaktiv", "Inactive"), inactive],
-                ["disabled", t("Deaktiviert", "Disabled"), disabled],
+                ["disabled", t("Gesperrt", "Blocked"), disabled],
                 ["admins", t("Admins", "Admins"), count("admins")],
                 ["unconfirmed", t("E-Mail unbestätigt", "E-mail unconfirmed"), count("unconfirmed")],
               ] as [Filter, string, number][]
@@ -887,7 +889,7 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
           </p>
         )}
         {!plan ? (
-          !error && <p className="muted">{t("Lädt …", "Loading …")}</p>
+          !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : (
           <ul>
             <li>
@@ -944,7 +946,7 @@ function StateBadge({ state }: { state: State }) {
   const tone: Tone = state.dormant ? "warn" : state.key === "disabled" ? "error" : state.key === "inactive" ? "off" : "ok";
   return (
     <StatusBadge tone={tone}>
-      {state.dormant ? t("Ruht (inaktiv)", "Dormant (inactive)") : state.key === "disabled" ? t("Gesperrt", "Locked") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
+      {state.dormant ? t("Ruht (inaktiv)", "Dormant (inactive)") : state.key === "disabled" ? t("Gesperrt", "Blocked") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
     </StatusBadge>
   );
 }
@@ -1025,7 +1027,7 @@ function UserRow({
     own = usage?.workspaces ?? 0;
   const wsTitle =
     (all === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${all} Arbeitsbereiche`, `${all} workspaces`)) +
-    (own ? ` · ${own === 1 ? t("1 eigener", "1 own") : t(`${own} eigene`, `${own} own`)}` : "");
+    (own ? ` · ${own === 1 ? t("1 eigener", "1 owned") : t(`${own} eigene`, `${own} owned`)}` : "");
   return (
     <tr
       className={`user-row ux-row${u.disabled ? " is-disabled" : ""}${selected ? " is-selected" : ""}${opened ? " is-open" : ""}`}
@@ -1211,7 +1213,7 @@ function UserDrawer({
   onConfirm: () => void;
 }) {
   const t = useT();
-  const { act, mutate, load } = useAdminData("base", "people");
+  const { act, mutate, load, onError } = useAdminData("base", "people");
   const local = data.localAccounts?.[u.id];
   const identities = (data.identities || []).filter((i) => i.user_id === u.id);
   const ssoGroups = data.ssoGroups?.find((r) => r.userId === u.id);
@@ -1231,12 +1233,14 @@ function UserDrawer({
   const [newEmail, setNewEmail] = useState<string | null>(null),
     [emailError, setEmailError] = useState(""),
     [emailBusy, setEmailBusy] = useState(false);
+  useInlineForm(newEmail !== null);
   // "Namen ändern …" (#975): locked where the name comes from SCIM, LDAP or SSO.
   const nameLock = data.managedNames?.[u.id] ?? null;
   const lockText = useNameLockText();
   const [newName, setNewName] = useState<string | null>(null),
     [nameError, setNameError] = useState(""),
     [nameBusy, setNameBusy] = useState(false);
+  useInlineForm(newName !== null);
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<{
     removed: { name: string }[];
@@ -1299,7 +1303,7 @@ function UserDrawer({
     const sum = explainStorage(source, t, groupName, LOCALE_TAG);
     if (sum) return t(`${sum} (Standard: ${fallback})`, `${sum} (default: ${fallback})`);
     if (source?.from === "user" && source.ignoredAddons?.length)
-      return t(`Eigener Wert – Add-ons der Gruppen werden nicht dazugezählt (Standard: ${fallback})`, `Own value – group add-ons are not added (default: ${fallback})`);
+      return t(`Eigener Wert – Add-ons der Gruppen werden nicht dazugezählt (Standard: ${fallback})`, `The person's own value – group add-ons are not added (default: ${fallback})`);
     if (source?.from === "group" && usage) {
       const text = fieldText(field, usage.effective[field]);
       return t(`Aus Gruppe ${groupName(source.group)}: ${text} (Standard: ${fallback})`, `From group ${groupName(source.group)}: ${text} (default: ${fallback})`);
@@ -1394,7 +1398,7 @@ function UserDrawer({
           <dd>
             {memberOf.length || usage?.memberOf?.length || 0}
             {memberOf.length > 0 && <span className="muted"> · {memberOf.join(", ")}</span>}
-            {!!usage?.workspaces && <small className="ux-fact-note">{usage.workspaces === 1 ? t("davon 1 eigener", "1 of them own") : t(`davon ${usage.workspaces} eigene`, `${usage.workspaces} of them own`)}</small>}
+            {!!usage?.workspaces && <small className="ux-fact-note">{usage.workspaces === 1 ? t("davon 1 eigener", "1 of them owned") : t(`davon ${usage.workspaces} eigene`, `${usage.workspaces} of them owned`)}</small>}
           </dd>
         </div>
         <div>
@@ -1425,7 +1429,7 @@ function UserDrawer({
           {storageSource && (storageSource.from !== "default" || storageSource.addons?.length) && (
             <small className="limit-source">
               {explainStorage(storageSource, t, groupName, LOCALE_TAG) ??
-                (storageSource.from === "group" ? t(`aus Gruppe ${groupName(storageSource.group)}`, `from group ${groupName(storageSource.group)}`) : t("eigene Grenze", "own limit"))}
+                (storageSource.from === "group" ? t(`aus Gruppe ${groupName(storageSource.group)}`, `from group ${groupName(storageSource.group)}`) : t("eigene Grenze", "custom limit"))}
             </small>
           )}
         </section>
@@ -1686,10 +1690,10 @@ function UserDrawer({
             <CaretRight size={12} aria-hidden className="ux-more-caret ux-flip" />
             {t(`Weitere: ${more}`, `More: ${more}`)}
           </summary>
-          <PanelRow label={t("Eigene Arbeitsbereiche", "Own workspaces")} htmlFor={`limit-workspaces-${u.id}`} hint={inheritedHint("workspaces", defaults.workspaces) ?? t(`Standard: ${defaults.workspaces}`, `Default: ${defaults.workspaces}`)}>
+          <PanelRow label={t("Eigene Arbeitsbereiche", "Owned workspaces")} htmlFor={`limit-workspaces-${u.id}`} hint={inheritedHint("workspaces", defaults.workspaces) ?? t(`Standard: ${defaults.workspaces}`, `Default: ${defaults.workspaces}`)}>
             <NumberField
               id={`limit-workspaces-${u.id}`}
-              label={t(`Eigene Arbeitsbereiche für ${u.name}`, `Own workspaces for ${u.name}`)}
+              label={t(`Eigene Arbeitsbereiche für ${u.name}`, `Owned workspaces for ${u.name}`)}
               value={limits.workspaces}
               max={10000}
               placeholder={defaults.workspaces}
@@ -1857,7 +1861,7 @@ function UserDrawer({
           </PanelRow>
           {ai && (
             <PanelRow label={t("KI-Funktionen", "AI features")} hint={t("Nur ausgewählte Personen dürfen KI nutzen (Einstellungen → Instanz → KI).", "Only selected people may use AI (Settings → Instance → AI).")}>
-              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} />
+              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} onError={onError} />
             </PanelRow>
           )}
           {local?.totp && (
@@ -1968,10 +1972,15 @@ function UserDrawer({
               </li>
               {plan.removed.length > 0 && (
                 <li>
-                  {t(
-                    "Diese Arbeitsbereiche hatten nur diese Person als Mitglied und werden mit allen Inhalten gelöscht:",
-                    "These workspaces had only this person as a member and are deleted with all content:",
-                  )}{" "}
+                  {plan.removed.length === 1
+                    ? t(
+                        "Dieser Arbeitsbereich hatte nur diese Person als Mitglied und wird mit allen Inhalten gelöscht:",
+                        "This workspace had only this person as a member and is deleted with all content:",
+                      )
+                    : t(
+                        "Diese Arbeitsbereiche hatten nur diese Person als Mitglied und werden mit allen Inhalten gelöscht:",
+                        "These workspaces had only this person as a member and are deleted with all content:",
+                      )}{" "}
                   <strong>{plan.removed.map((w) => w.name).join(", ")}</strong>
                 </li>
               )}
@@ -1981,11 +1990,11 @@ function UserDrawer({
               {plan.kept.map((w) => (
                 <li key={w.name}>
                   {w.disabled === 1
-                    ? t(`„${w.name}“ bleibt erhalten – 1 deaktiviertes Mitglied.`, `“${w.name}” is kept – 1 deactivated member.`)
-                    : t(`„${w.name}“ bleibt erhalten – ${w.disabled} deaktivierte Mitglieder.`, `“${w.name}” is kept – ${w.disabled} deactivated members.`)}
+                    ? t(`„${w.name}“ bleibt erhalten – 1 gesperrtes Mitglied.`, `“${w.name}” is kept – 1 blocked member.`)
+                    : t(`„${w.name}“ bleibt erhalten – ${w.disabled} gesperrte Mitglieder.`, `“${w.name}” is kept – ${w.disabled} blocked members.`)}
                 </li>
               ))}
-              {plan.privateSpaces > 0 && <li>{t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
+              {plan.privateSpaces > 0 && <li>{plan.privateSpaces === 1 ? t("1 privater Bereich wird gelöscht.", "1 private space is deleted.") : t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
               <li>
                 {t(
                   "Beiträge in gemeinsamen Arbeitsbereichen (Seiten, Einträge, Kommentare, Dateien) bleiben und erscheinen als „Gelöschtes Konto“.",
@@ -2066,8 +2075,8 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
   const items = s
     ? [
         line(s.workspaces, t("1 Arbeitsbereich (die höhere Rolle bleibt)", "1 workspace (the higher role stays)"), (k) => t(`${k} Arbeitsbereiche (die höhere Rolle bleibt)`, `${k} workspaces (the higher role stays)`)),
-        line(s.ownedPages, t("1 eigene Seite", "1 own page"), (k) => t(`${k} eigene Seiten`, `${k} own pages`)),
-        line(s.ownedSpaces, t("1 eigener Bereich", "1 own space"), (k) => t(`${k} eigene Bereiche`, `${k} own spaces`)),
+        line(s.ownedPages, t("1 eigene Seite", "1 page of their own"), (k) => t(`${k} eigene Seiten`, `${k} pages of their own`)),
+        line(s.ownedSpaces, t("1 eigener Bereich", "1 space of their own"), (k) => t(`${k} eigene Bereiche`, `${k} spaces of their own`)),
         line(s.groups, t("1 Gruppe", "1 group"), (k) => t(`${k} Gruppen`, `${k} groups`)),
         line(s.comments, t("1 Kommentar", "1 comment"), (k) => t(`${k} Kommentare`, `${k} comments`)),
         line(s.records, t("1 Eintrag mit dieser Person (Personen-Eigenschaft)", "1 record naming this person (person property)"), (k) => t(`${k} Einträge mit dieser Person (Personen-Eigenschaft)`, `${k} records naming this person (person property)`)),
@@ -2121,7 +2130,7 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
               </div>
             </div>
             {!preview ? (
-              <p className="muted">{t("Lädt …", "Loading …")}</p>
+              <p className="muted">{t("Wird geladen …", "Loading …")}</p>
             ) : (
               <>
                 <p>{t(`Zu ${target!.name} wechselt:`, `Moving to ${target!.name}:`)}</p>

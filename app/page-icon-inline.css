@@ -28,7 +28,7 @@
   border-radius: var(--radius-sm);
 }
 @media (hover: hover) {
-  .document-header.icon-inline .large-page-icon:hover {
+  .document-header.icon-inline button.large-page-icon:hover {
     background: var(--hover);
   }
 }
@@ -100,7 +100,7 @@
     --page-title-size: 24pt;
   }
   @media (hover: hover) {
-    .document-header.icon-inline .large-page-icon:hover {
+    .document-header.icon-inline button.large-page-icon:hover {
       background: none;
     }
   }

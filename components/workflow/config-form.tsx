@@ -32,6 +32,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import type { DatabaseInfo } from "./use-databases";
 import { useLocale } from "../i18n";
+import { NumberInput } from "../number-field";
 import { DatabaseOptions, useDatabaseGroups } from "../database-picker";
 
 type Schema = {
@@ -140,8 +141,8 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "channels.messenger": ["Chat-App", "Chat app"],
   "depth.children": ["Nur direkt darunter", "Directly below only"],
   "depth.all": ["Alles darunter", "Everything below"],
-  "join.and": ["Alle Bedingungen", "All conditions"],
-  "join.or": ["Eine der Bedingungen", "Any condition"],
+  "join.and": ["Alle Bedingungen (UND)", "All conditions (AND)"],
+  "join.or": ["Mindestens eine (ODER)", "Any condition (OR)"],
   "mode.sequential": ["Nacheinander", "One after the other"],
   "mode.parallel": ["Parallel (bis 5)", "In parallel (up to 5)"],
   "mode.duration": ["Eine Dauer", "For a duration"],
@@ -175,7 +176,7 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "senders.not_failed": ["Alle außer durchgefallenen", "All but failed ones"],
   "senders.any": ["Alle erlaubten Absender", "All allowed senders"],
   "target.page": ["In eine Seite", "Into a page"],
-  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the own task page (My tasks)"],
+  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the personal task page (My tasks)"],
   "day.today": ["Heute", "Today"],
   "day.yesterday": ["Gestern", "Yesterday"],
   "day.date": ["Ein bestimmtes Datum", "A given date"],
@@ -487,16 +488,17 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
   if (type === "integer" || type === "number")
     return (
       <Labeled id={id} label={label}>
-        <input
+        <NumberInput
           id={id}
-          type="number"
           className="wf-number"
           min={schema.minimum}
           max={schema.maximum}
-          value={value === undefined || value === null ? "" : String(value)}
+          whole={type === "integer"}
+          value={typeof value === "number" ? value : null}
           placeholder={schema.default !== undefined ? String(schema.default) : ""}
           disabled={ctx.disabled}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+          empty
+          onValue={(n) => onChange(n ?? undefined)}
         />
       </Labeled>
     );
@@ -737,17 +739,7 @@ function ComparedWith<C extends Comparison>({ label, value: c, field, ctx, onCha
           ))}
         </Select>
         {counted && (
-          <input
-            type="number"
-            className="wf-number"
-            aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`}
-            min={1}
-            max={36600}
-            step={1}
-            value={c.days ?? ""}
-            disabled={ctx.disabled}
-            onChange={(e) => onChange({ ...c, days: e.target.value ? Math.min(36600, Math.max(1, Math.round(Number(e.target.value)))) : undefined })}
-          />
+          <NumberInput className="wf-number" aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`} min={1} max={36600} value={c.days} disabled={ctx.disabled} empty onValue={(days) => onChange({ ...c, days: days ?? undefined })} />
         )}
       </>
     );
@@ -827,7 +819,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
     <div className={`wf-cond-group depth-${depth}`}>
       {(g.rules.length > 1 || depth > 0) && (
         <div className="wf-inline">
-          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
+          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung der Bedingungen", "How conditions combine")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
             <option value="and">{enumLabel("join", "and", t)}</option>
             <option value="or">{enumLabel("join", "or", t)}</option>
           </Select>
@@ -969,16 +961,19 @@ function Recipients({ label, value, ctx, fields, onChange, t, addresses = false,
     <fieldset className="wf-group">
       <legend>{label}</legend>
       <ul className="wf-chips">
-        {value.map((r) => (
-          <li key={r}>
-            <span>{options.find((o) => o[0] === r)?.[1] || recipientName(r, ctx.ws, dctx, t)}</span>
-            {!ctx.disabled && (
-              <button type="button" className="icon-button" aria-label={t("Entfernen", "Remove")} onClick={() => onChange(value.filter((x) => x !== r))}>
-                <Trash />
-              </button>
-            )}
-          </li>
-        ))}
+        {value.map((r) => {
+          const name = options.find((o) => o[0] === r)?.[1] || recipientName(r, ctx.ws, dctx, t);
+          return (
+            <li key={r}>
+              <span>{name}</span>
+              {!ctx.disabled && (
+                <button type="button" className="icon-button" aria-label={t(`${name} entfernen`, `Remove ${name}`)} onClick={() => onChange(value.filter((x) => x !== r))}>
+                  <Trash />
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {adding && (
         <Select aria-label={single ? t("Person wählen", "Choose a person") : t("Empfänger hinzufügen", "Add a recipient")} value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
@@ -1056,7 +1051,7 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
       </label>
       {value && (
         <div className="wf-inline">
-          <input id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} type="number" className="wf-number" min={1} value={value.amount} disabled={disabled} onChange={(e) => onChange({ ...value, amount: Math.max(1, Number(e.target.value) || 1) })} />
+          <NumberInput id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} className="wf-number" min={1} value={value.amount} disabled={disabled} onValue={(amount) => onChange({ ...value, amount })} />
           <Select aria-label={t("Frist: Einheit", "Deadline: unit")} value={value.unit} disabled={disabled} onChange={(e) => onChange({ ...value, unit: e.target.value as Deadline["unit"] })}>
             {["minutes", "hours", "days"].map((u) => <option key={u} value={u}>{enumLabel("unit", u, t)}</option>)}
           </Select>
@@ -1195,17 +1190,36 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const hostChanged = !!credential && (credential.host !== host.trim().toLowerCase() || credential.kind !== kind);
   const secret = kind === "bearer" ? { token: a } : kind === "basic" ? { username: a, password: b } : { name: a, value: b };
   const filled = kind === "bearer" ? !!a : kind === "basic" ? !!(a || b) : !!(a && b);
-  const save = async () => {
+  const run = async (command: () => Promise<string | null>) => {
     setError(null);
+    setBusy(true);
     try {
-      const r = await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled ? { secret } : {}) });
-      onSaved(r.id);
+      onSaved(await command());
     } catch (e) {
       setError((e as Error).message);
+      setBusy(false);
     }
+  };
+  const save = () =>
+    run(async () => (await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled ? { secret } : {}) })).id);
+  const remove = async () => {
+    if (!credential) return;
+    const names = usedBy.join(", ");
+    const question = usedBy.length
+      ? t(
+          `Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht. Verwendet in: ${names}.`,
+          `Remove the credential “${credential.name}”? The secret is deleted permanently. Used in: ${names}.`,
+        )
+      : t(`Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht.`, `Remove the credential “${credential.name}”? The secret is deleted permanently.`);
+    if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
+    await run(async () => {
+      await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
+      return null;
+    });
   };
   return (
     <Modal sheet open onClose={onClose} title={credential ? t("Zugangsdaten ändern", "Change the credential") : t("Neue Zugangsdaten", "New credential")}>
@@ -1220,7 +1234,7 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
           <Select id={ids.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="bearer">{t("Bearer-Token", "Bearer token")}</option>
             <option value="basic">{t("Benutzer und Passwort (Basic)", "User and password (Basic)")}</option>
-            <option value="header">{t("Eigener Header", "Own header")}</option>
+            <option value="header">{t("Eigener Header", "Custom header")}</option>
             <option value="query">{t("Query-Parameter", "Query parameter")}</option>
           </Select>
         </div>
@@ -1238,34 +1252,15 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
             <input id={ids.b} type="password" value={b} autoComplete="new-password" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setB(e.target.value)} />
           </div>
         )}
-        {error && <p className="wf-step-error">{error}</p>}
+        {error && <p className="wf-step-error" role="alert">{error}</p>}
         <div className="modal-actions">
           {credential && (
-            <button
-              type="button"
-              className="button danger"
-              onClick={async () => {
-                const names = usedBy.join(", ");
-                const question = usedBy.length
-                  ? t(
-                      `Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht. Verwendet in: ${names}.`,
-                      `Remove the credential “${credential.name}”? The secret is deleted permanently. Used in: ${names}.`,
-                    )
-                  : t(`Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht.`, `Remove the credential “${credential.name}”? The secret is deleted permanently.`);
-                if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
-                try {
-                  await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
-                  onSaved(null);
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
+            <button type="button" className="button danger" disabled={busy} onClick={remove}>
               {t("Entfernen", "Remove")}
             </button>
           )}
           <button type="button" className="button" onClick={onClose}>{t("Abbrechen", "Cancel")}</button>
-          <button type="button" className="button primary" disabled={!name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
+          <button type="button" className="button primary" disabled={busy || !name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
             {t("Speichern", "Save")}
           </button>
         </div>

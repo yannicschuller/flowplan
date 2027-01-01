@@ -1,11 +1,11 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 // The password of a protected share link (lib/share-access.ts). The right
 // one sets a cookie for this link; the page then loads with its content.
 import { useState, type FormEvent } from "react";
 import { LockKey, SpinnerGap } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 
 export function SharePasswordForm({ token, base = "share" }: { token: string; base?: "share" | "collect" }) {
   const t = useT();
@@ -17,13 +17,7 @@ export function SharePasswordForm({ token, base = "share" }: { token: string; ba
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/${base}/${encodeURIComponent(token)}/unlock`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(serverMessage(data.error) || response.statusText);
+      await serverJson(t, `/api/${base}/${encodeURIComponent(token)}/unlock`, jsonPost({ password }));
       location.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -37,10 +31,7 @@ export function SharePasswordForm({ token, base = "share" }: { token: string; ba
           {error}
         </p>
       )}
-      <label>
-        {t("Passwort", "Password")}
-        <PasswordInput name="password" autoComplete="off" required maxLength={200} autoFocus />
-      </label>
+      <PasswordField label={t("Passwort", "Password")} name="password" autoComplete="off" required maxLength={200} autoFocus />
       <button className="button primary" disabled={busy}>
         {busy ? <SpinnerGap className="spin" /> : <LockKey size={17} />}
         {t("Öffnen", "Open")}

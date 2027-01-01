@@ -78,8 +78,10 @@ export function CommsCard() {
             {!s.collecting.enabled && (
               <p className="mon-note">
                 <Info size={16} aria-hidden />
-                {t("Die Nutzungsstatistik ist ausgeschaltet – Anrufe und Nachrichten werden nicht gezählt. Die Zahlen von jetzt oben gelten trotzdem.", "Usage statistics are switched off – calls and messages are not counted. The numbers of now above still apply.")}{" "}
-                <a href="#settings/instance/monitoring/metrics">{t("Statistik", "Statistics")}</a>
+                <span>
+                  {t("Die Nutzungsstatistik ist ausgeschaltet – Anrufe und Nachrichten werden nicht gezählt. Die Zahlen von jetzt oben gelten trotzdem.", "Usage statistics are switched off – calls and messages are not counted. The numbers of now above still apply.")}{" "}
+                  <a href="#settings/instance/monitoring/metrics">{t("Statistik", "Statistics")}</a>
+                </span>
               </p>
             )}
             <History s={s} range={range} />

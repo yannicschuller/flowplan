@@ -86,10 +86,11 @@ export function MarkdownExportSettings({
     api<{ pages: Choice[] }>("/api/admin/export-pages")
       .then((r) => setChoices(r.pages))
       .catch((e) => onError((e as Error).message));
-  const shown = useMemo(() => {
+  const found = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(LOCALE_TAG);
-    return (choices || []).filter((c) => !needle || `${c.title} ${c.workspace} ${c.parent}`.toLocaleLowerCase(LOCALE_TAG).includes(needle)).slice(0, 200);
+    return (choices || []).filter((c) => !needle || `${c.title} ${c.workspace} ${c.parent}`.toLocaleLowerCase(LOCALE_TAG).includes(needle));
   }, [choices, query]);
+  const shown = found.slice(0, 200);
   const git = status.git;
   return (
     <div className="markdown-export-settings">
@@ -193,6 +194,11 @@ export function MarkdownExportSettings({
                 </label>
               ))}
             </div>
+            {found.length > shown.length && (
+              <small className="muted" role="status">
+                {t(`${shown.length} von ${found.length} gezeigt. Weitere findest du über die Suche.`, `${shown.length} of ${found.length} shown. Use the search to find more.`)}
+              </small>
+            )}
             <div className="modal-actions">
               {chosen.length > 50 && <small className="error">{t("Höchstens 50 Seiten.", "At most 50 pages.")}</small>}
               <button type="button" className="button" onClick={() => setChoices(null)}>

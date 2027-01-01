@@ -312,7 +312,7 @@ test("stale source, view, row and document versions fail without overwriting dra
         version: 1,
         cells: { title: "Stale" },
       }),
-    /Datensatz wurde geändert/,
+    /Eintrag wurde geändert/,
   );
   const before = await stored(host),
     doc = new Y.Doc();

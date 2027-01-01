@@ -64,6 +64,23 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   await expect(setup.getByRole("combobox", { name: "Rückseite", exact: true })).toHaveValue("field:answer");
   await expect(setup).toContainText("3 Einträge → 3 Karten");
   await setup.getByRole("tab", { name: "Tageslimits", exact: true }).click();
+  // A number stays as it is typed: the 8 of 85 is below the minimum, and an
+  // empty field takes the value it had once it is left.
+  const rate = setup.getByLabel("Behaltensrate (%)");
+  await rate.press("ControlOrMeta+a");
+  await rate.pressSequentially("85");
+  await expect(rate).toHaveValue("85");
+  // Escape while it is being typed asks before the change is gone.
+  await rate.press("Escape");
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(rate).toHaveValue("85");
+  await rate.fill("90");
+  await setup.getByLabel("Neue Karten pro Tag").fill("");
+  await expect(setup.getByLabel("Neue Karten pro Tag")).toHaveValue("");
+  await rate.focus();
+  await expect(setup.getByLabel("Neue Karten pro Tag")).not.toHaveValue("");
   await setup.getByLabel("Neue Karten pro Tag").fill("2");
   await setup.getByRole("button", { name: "Speichern" }).click();
   await expect(setup).toBeHidden();
@@ -85,6 +102,9 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   if (mobile) await swipe(page, 0, -300);
   else await page.keyboard.press("4");
   await expect(focus.getByRole("region", { name: /^Karte 2 von/ })).toContainText("perro");
+  // The next card is said and has the focus (#2025).
+  await expect(focus.locator(".sr-only[aria-live]", { hasText: "Frage: perro" })).toHaveCount(1);
+  if (!mobile) await expect(focus.getByRole("region", { name: /^Karte 2 von/ })).toBeFocused();
   await expect(focus.locator(".study-focus-count.new b")).toHaveText("1");
   // Undo: the first card again, unrated; the new count back to two.
   if (mobile) await focus.getByRole("button", { name: "Letzte Wertung rückgängig" }).click();
@@ -132,8 +152,40 @@ test("the template “Lernkarten-Datenbank” is a deck at once", async ({ page 
   const focus = page.getByRole("dialog", { name: /^Lernen: / });
   await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
   await expect(focus.locator(".study-ratings button")).toHaveCount(4);
+  // "Vorlesen" stands in the middle of the first line beside it, at both sides' text sizes.
+  const beside = await focus.locator(".study-speak + .study-text").evaluateAll((texts) =>
+    texts.map((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const line = range.getClientRects()[0];
+      const button = text.previousElementSibling!.querySelector("button")!.getBoundingClientRect();
+      return Math.abs(line.top + line.height / 2 - (button.top + button.height / 2));
+    }),
+  );
+  expect(beside.length).toBeGreaterThan(0);
+  expect(Math.max(...beside)).toBeLessThan(2);
   await page.keyboard.press("Escape");
   await expect(focus).toBeHidden();
+});
+
+test("custom study: its buttons stay in view, and a practice session's words fit the ratings", async ({ page }, info) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 });
+  const { boot, command } = await signedIn(page);
+  const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Üben ${info.project.name} ${Date.now()}`, kind: "database", starterTemplate: "flashcards" });
+  await page.goto(`/#page=${created.id}`);
+  await page.getByRole("button", { name: "Benutzerdefiniert lernen" }).click();
+  const custom = page.getByRole("dialog", { name: "Benutzerdefiniert lernen" });
+  const start = custom.getByRole("button", { name: "Sitzung starten" });
+  // Longer than the window, and the buttons are there all the same.
+  await expect.poll(() => custom.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await custom.getByRole("radio", { name: /^Neue Karten vorschauen/ }).check();
+  await start.click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
+  await expect(focus.locator(".study-rate-interval").first()).toHaveText("gleich wieder");
+  const over = await focus.locator(".study-rate").evaluateAll((buttons) => buttons.map((b) => b.scrollWidth - b.clientWidth));
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
 });
 
 test("a reader studies with their own state but cannot set up the cards", async ({ page, browser }, info) => {

@@ -50,7 +50,7 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
   return (
     <Modal open onClose={onClose} title={t("Auf Bildschirm zeigen", "Show on a display")} className="present-dialog">
       {!displays ? (
-        <p role="status">{t("Lädt …", "Loading …")}</p>
+        <p role="status">{t("Wird geladen …", "Loading …")}</p>
       ) : !displays.length ? (
         <p>{t("Gerade ist kein Display an, auf dem du präsentieren darfst. Schalte deines ein und versuch es noch einmal.", "No display you may present on is on right now. Switch yours on and try again.")}</p>
       ) : (

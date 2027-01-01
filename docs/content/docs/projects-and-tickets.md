@@ -7,7 +7,7 @@ new: wann-ist-ein-eintrag-faellig 2026-11-13
 
 Werkzeuge für Teams, die mit Tickets arbeiten – alle optional: Eine Datenbank verhält sich wie bisher, bis du eines davon einrichtest.
 
-Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Datensatzvorlagen, **Zeiten auswerten**, unter **Regeln** **Automationen**, **Statusregeln und Erledigt** und **SLA (Fristen)**, unter **Verbindungen** **Git-Anbindung**. {since=0.18.0}
+Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Eintragsvorlagen, **Zeiten auswerten**, unter **Regeln** **Automationen**, **Statusregeln und Erledigt** und **SLA (Fristen)**, unter **Verbindungen** **Git-Anbindung**. {since=0.18.0}
 
 **Mehr zum Thema:** [Git und Issues](/git-and-issues)
 
@@ -69,13 +69,13 @@ Die Regeln gelten überall: in Tabelle und Board, bei Sammeländerungen, für G�
 - **Dann**: Eigenschaften setzen, benachrichtigen, eine **Vorlage anwenden** oder eine [Aufgabe erstellen](#aufgaben-erstellen).
   - Werte für Eigenschaften können fest sein oder *heute*, *jetzt*, *die auslösende Person* oder *der Ersteller* lauten.
   - Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.
-  - **Vorlage anwenden** setzt eine [Datensatzvorlage](/templates#datensatzvorlagen) auf den auslösenden Eintrag – mit ausgefüllten [Platzhaltern](/templates#platzhalter). Wahlweise **nur wenn der Inhalt leer ist** oder **unten anhängen**. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an, auch bei späterem Statuswechsel.
+  - **Vorlage anwenden** setzt eine [Eintragsvorlage](/templates#eintragsvorlagen) auf den auslösenden Eintrag – mit ausgefüllten [Platzhaltern](/templates#platzhalter). Wahlweise **nur wenn der Inhalt leer ist** oder **unten anhängen**. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an, auch bei späterem Statuswechsel.
 
 Vorschläge legen die üblichen Regeln mit einem Klick an:
 - „Wenn Status → Erledigt, Datum setzen“,
 - „Wenn die Fälligkeit überschritten ist, benachrichtigen“,
 - „Neue Formular-Einträge zuweisen“,
-- „Wenn Status → Genehmigt, Vorlage anwenden“ (wenn die Datenbank Datensatzvorlagen hat).
+- „Wenn Status → Genehmigt, Vorlage anwenden“ (wenn die Datenbank Eintragsvorlagen hat).
 
 Beispiel: *Wenn* Status sich auf „Genehmigt“ ändert, *nur wenn* Firma nicht leer ist, *dann* Vorlage „Kickoff“ anwenden. Angewendete Vorlagen stehen im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) (`row.template.applied`).
 
@@ -90,7 +90,7 @@ Regeln lassen sich einzeln ausschalten.
 - **ins Dokument des Eintrags**: eine Aufgabe mit Person und Fälligkeit am Ende des Eintragstexts oder unter einer Überschrift, die du angibst (fehlt sie, entsteht sie am Ende). Sie erscheint in [Meine Aufgaben](/tasks-in-documents#aufgaben-mit-person-und-datum) wie jede Aufgabe.
 - **als Eintrag in einer Datenbank**: ein neuer Eintrag in einer Aufgaben-Datenbank deines Arbeitsbereichs. Du wählst, in welche Personen- und Datumseigenschaft Person und Fälligkeit kommen, kannst Auswahl-Eigenschaften wie Priorität oder Status vorbelegen und – wenn die Aufgaben-Datenbank eine Relation zu dieser Datenbank hat – den neuen Eintrag mit dem auslösenden verknüpfen. Hat die Aufgaben-Datenbank einen Status oder ein Erledigt-Häkchen, steht der Eintrag auch in Meine Aufgaben.
 
-Der **Text** nimmt [Platzhalter](/templates#platzhalter) wie bei Datensatzvorlagen: „Nachfassen: {{Titel}} ({{Status}})“ wird mit den Werten des Eintrags ausgefüllt. **Person** ist niemand, die Person in einer Personen-Eigenschaft des Eintrags, die auslösende Person, der Ersteller des Eintrags oder ein bestimmtes Mitglied. **Fällig** zählt Tage ab dem Auslösen („+3“); leer heißt ohne Fälligkeit.
+Der **Text** nimmt [Platzhalter](/templates#platzhalter) wie bei Eintragsvorlagen: „Nachfassen: {{Titel}} ({{Status}})“ wird mit den Werten des Eintrags ausgefüllt. **Person** ist niemand, die Person in einer Personen-Eigenschaft des Eintrags, die auslösende Person, der Ersteller des Eintrags oder ein bestimmtes Mitglied. **Fällig** zählt Tage ab dem Auslösen („+3“); leer heißt ohne Fälligkeit.
 
 Der Knopf **{}** neben **Aufgabe** und **Unter der Überschrift** – oder `{{` getippt – listet die Eigenschaften und eingebauten Platzhalter zum Einfügen; auch die Überschrift nimmt Platzhalter. {since=0.11.1}
 
@@ -113,9 +113,9 @@ Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als 
 Mit dem Auslöser **es so weit ist (Zeitplan)** legt eine Regel regelmäßig einen neuen Eintrag an, etwa für Wochenberichte, Monatsabschlüsse oder Wartungen:
 
 - **Wann**: täglich bzw. alle N Tage, wöchentlich bzw. alle N Wochen an einem Wochentag oder monatlich bzw. alle N Monate an einem Tag (der 31. wird in kürzeren Monaten zum letzten Tag), jeweils zu einer Uhrzeit in deiner Zeitzone. Beispiele: „Jeden Montag 09:00“, „Monatlich am 1.“, „Alle 3 Tage“.
-- **Dann**: **Datensatz erstellen** aus einer Datensatzvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder **Aufgabe erstellen** als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.
+- **Dann**: **Eintrag erstellen** aus einer Eintragsvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder **Aufgabe erstellen** als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.
 
-Der Vorschlag „Jeden Montag 09:00 einen Datensatz anlegen“ richtet das mit der Standardvorlage ein.
+Der Vorschlag „Jeden Montag 09:00 einen Eintrag anlegen“ richtet das mit der Standardvorlage ein.
 
 > [!NOTE]
 > Eine geplante Regel läuft einmal je Termin, auch nach einem Neustart. Von Terminen, an denen der Server nicht lief, holt sie nur den letzten nach; Termine vor dem Speichern zählen nicht. Sie handelt im Namen der Person, die sie zuletzt geändert hat (Ein- und Ausschalten zählt nicht), und ruht, wenn diese kein Bearbeitungsrecht mehr hat oder die Datenbank gesperrt ist.
@@ -174,9 +174,9 @@ Der Zeitbericht fasst die Zeiteinträge einer Datenbank oder des ganzen Arbeitsb
 - **Export**: **CSV** (Komma, Dezimalpunkt), **CSV für Excel** mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Formelartige Zellen beginnen mit einem Apostroph.
 - **Drucken** gibt Summen, Diagramm und Tabelle aus (auch als PDF); aufgeklappte Zeiteinträge kommen mit.
 
-**Wer was sieht**: Jede Person sieht ihre eigenen Zeiteinträge und die Einträge anderer an Datensätzen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft für jemanden [verborgen](/properties-and-formulas#sichtbarkeit-von-eigenschaften), sieht er dort nur seine eigenen Zeiten. Eigene Zeiten an einem Datensatz, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.
+**Wer was sieht**: Jede Person sieht ihre eigenen Zeiteinträge und die anderer bei allen Einträgen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft für jemanden [verborgen](/properties-and-formulas#sichtbarkeit-von-eigenschaften), sieht er dort nur seine eigenen Zeiten. Eigene Zeiten bei einem Eintrag, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.
 
-**Abrechnungsstatus**: Jeder Zeiteintrag ist **offen**, **abgerechnet** oder **nicht abrechenbar**. Den Status ändert, wer den Datensatz und die Zeiterfassungs-Eigenschaft bearbeiten darf – einzeln in der Liste der Zeiteinträge oder mit **Als abgerechnet markieren** für alle offenen Einträge der aktuellen Auswahl. Nicht abrechenbare Einträge und laufende Timer bleiben. Jede Änderung steht im Aktivitätsprotokoll (`time.billing`).
+**Abrechnungsstatus**: Jeder Zeiteintrag ist **offen**, **abgerechnet** oder **nicht abrechenbar**. Den Status ändert, wer den Eintrag und die Zeiterfassungs-Eigenschaft bearbeiten darf – einzeln in der Liste der Zeiteinträge oder mit **Als abgerechnet markieren** für alle offenen Einträge der aktuellen Auswahl. Nicht abrechenbare Einträge und laufende Timer bleiben. Jede Änderung steht im Aktivitätsprotokoll (`time.billing`).
 
 **Stundensätze** (optional): Eigentümer des Arbeitsbereichs legen unter **Stundensätze** einen Satz je Person und/oder je Projekt fest, dazu die Währung (z. B. EUR, CHF). Ein Projektsatz geht dem Satz der Person vor. Beträge sehen Mitglieder mit Bearbeitungsrechten; Lesende und Gäste nur Stunden.
 

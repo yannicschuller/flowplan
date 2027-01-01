@@ -95,8 +95,8 @@ test("workspace as library: every space a shelf, My tasks and journal hidden; of
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => navigationOf(page)).toEqual({ library: true, hidden: ["tasks", "journal"] });
     await expect(card.getByRole("switch", { name: "Arbeitsbereich als Bibliothek" })).toBeChecked();
-    await expect(card.getByRole("switch", { name: "Meine Aufgaben" })).toBeChecked();
-    await expect(card.getByRole("switch", { name: "Lernen" })).not.toBeChecked();
+    await expect(card.getByRole("switch", { name: "Meine Aufgaben ausblenden", exact: true })).toBeChecked();
+    await expect(card.getByRole("switch", { name: "Lernen ausblenden", exact: true })).not.toBeChecked();
     await card.scrollIntoViewIfNeeded();
     await shot(page, "settings", mobile);
 
@@ -124,7 +124,7 @@ test("workspace as library: every space a shelf, My tasks and journal hidden; of
     await expect(card).toBeVisible({ timeout: 30_000 });
     await card.getByRole("switch", { name: "Arbeitsbereich als Bibliothek" }).click();
     await expect.poll(() => navigationOf(page)).toEqual({ library: false, hidden: ["tasks", "journal"] });
-    await card.getByRole("switch", { name: "Meine Aufgaben" }).click();
+    await card.getByRole("switch", { name: "Meine Aufgaben ausblenden", exact: true }).click();
     await expect.poll(() => navigationOf(page)).toEqual({ library: false, hidden: ["journal"] });
     await page.goto("/#home");
     await openNavigation(page, mobile);

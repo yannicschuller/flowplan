@@ -6,7 +6,7 @@ keywords: e-mail, mail to flowplan, mailgun, postmark, imap, inbound, service de
 
 Workspace owners create addresses with **Create address** under **Settings → General → Inbound e-mail** that file incoming e-mail in Flowplan:
 
-- **Target page**: every e-mail becomes a new subpage. The subject is the title, the text (cleaned HTML or plain text) the content, with sender and date above it. Attachments become files of the new page; embedded images (`cid:`) appear in place, all other attachments as a list below.
+- **Target page**: every e-mail becomes a new subpage. The subject is the title, the text (cleaned HTML or plain text) the content, with sender and date above it. {since=0.18.0} What Flowplan adds is in the language of the person who created the address, the date in their time zone and clock format. Attachments become files of the new page; embedded images (`cid:`) appear in place, all other attachments as a list below.
 - **Target database**: every e-mail becomes a record. The subject is the title, the text the record's content, the sender address goes into the first e-mail property (if there is one), the e-mail's date is the creation date, and attachments go into the first files property (otherwise as a list into the content).
 - **Allowed senders**: addresses (`ada@example.org`) or domains (`example.org`, exactly that domain). E-mails from other senders are not stored but noted in the audit log.
 - **Signing key** (optional): see below.

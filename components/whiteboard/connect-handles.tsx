@@ -13,6 +13,7 @@ import { shapePath, sideVector } from "@/lib/whiteboard-geometry";
 import { libraryShapes } from "@/lib/whiteboard-shapes-library";
 import { rotationOf, turnedSide } from "@/lib/whiteboard-turned";
 import { sideMidpoint, type ConnectChoice } from "@/lib/whiteboard-connect";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { LibraryPreview } from "./library-shape";
 
 // How far out of the shape the handles sit, and the radius of their hit
@@ -31,6 +32,11 @@ export function ConnectHandles({
   onDown: (e: ReactPointerEvent, side: AnchorSide) => void;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
+  const alt = keyHints.mac ? "⌥" : "Alt";
+  const title =
+    t("Verbundene Form hinzufügen (klicken) oder Verbinder ziehen", "Add a connected shape (click) or drag a connector") +
+    (keyHints.visible ? t(` – auch mit ${alt} + Pfeiltaste`, ` – also with ${alt} + arrow key`) : "");
   // Around a turned element they turn with it (#1988); each one stands for
   // the side it points to then.
   const rotation = rotationOf(item);
@@ -49,12 +55,7 @@ export function ConnectHandles({
             transform={`translate(${x} ${y}) scale(${1 / zoom}) rotate(${ANGLE[side]})`}
             onPointerDown={(e) => onDown(e, toward)}
           >
-            <title>
-              {t(
-                "Verbundene Form hinzufügen (klicken) oder Verbinder ziehen – auch mit ⌥ + Pfeiltaste",
-                "Add a connected shape (click) or drag a connector – also with ⌥ + arrow key",
-              )}
-            </title>
+            <title>{title}</title>
             <circle className="wb-connect-hit" r={HANDLE_HIT} />
             <path className="wb-connect-arrow" d="M -4 -7 L 6 0 L -4 7 Z" />
           </g>

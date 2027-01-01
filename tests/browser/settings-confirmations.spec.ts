@@ -121,7 +121,7 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   const name = `Trello ${info.project.name} ${Date.now()}`;
   const board = { name, lists: [{ id: "l1", name: "Ideen" }], cards: [{ id: "c1", name: "Erste Karte", idList: "l1", labels: [] }] };
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();

@@ -67,7 +67,7 @@ export async function buttonWorkflowNames(user: Identity, page: Page, fields: Fi
 
 export async function pressButton(user: Identity, page: Page, rowId: string, fieldId: string): Promise<PressResult> {
   const row = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
-  if (!row) throw new HttpError(404, "Datensatz fehlt.");
+  if (!row) throw new HttpError(404, "Eintrag fehlt.");
   await assertRowAccess(user, page, row, true);
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
   const field = fields.find((f) => f.id === fieldId);

@@ -1,6 +1,8 @@
 "use client";
+import { singleKeyOff } from "@/lib/keymap";
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
+import { focusKeys, tabStop } from "./choice-keys";
 import { Select } from "./select";
 import { useState, useEffect, useRef, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { isEmptyValue } from "@/lib/empty-value";
@@ -170,7 +172,12 @@ function CellInputBody({
   relationCreate,
   relationFilter,
   keep = false,
+  describedBy,
+  autoComplete,
 }: {
+  // Forms: the explanation of the question, and what the browser may fill in.
+  describedBy?: string;
+  autoComplete?: string;
   // A required property's value that may not become empty (CellInput).
   keep?: boolean;
   // Select and multi-select values with the search (#423,
@@ -292,17 +299,32 @@ function CellInputBody({
     const max = ratingMax(f),
       current = typeof value === "number" ? value : 0;
     return (
-      <span className="rating-input" role="radiogroup" aria-label={f.name}>
+      <span
+        className="rating-input"
+        role="radiogroup"
+        aria-label={f.name}
+        // Choosing saves: the arrow keys only move, Enter or Space chooses,
+        // 0 or Delete clears.
+        onKeyDown={(e) => {
+          if (!["0", "Delete", "Backspace"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || singleKeyOff(e)) return focusKeys(e);
+          e.preventDefault();
+          e.stopPropagation();
+          if (current && !disabled) void onChange(null);
+        }}
+      >
         {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
           <button
             key={n}
             type="button"
             role="radio"
             aria-checked={current === n}
+            // An imported 3.5, or 7 of what are 5 stars by now, has a Tab stop too.
+            tabIndex={tabStop(n - 1, Math.min(max, Math.round(current)) - 1)}
             aria-label={n === 1 ? t("1 Stern", "1 star") : t(`${n} Sterne`, `${n} stars`)}
             className={n <= current ? "on" : ""}
             disabled={disabled}
             // Choosing the current rating again clears it.
+            title={current === n && !disabled ? t("Noch einmal klicken entfernt die Bewertung", "Click again to remove the rating") : undefined}
             onClick={() => void onChange(current === n ? null : n)}
           >
             ★
@@ -500,6 +522,8 @@ function CellInputBody({
   const input = (
     <input
       aria-label={unit ? `${f.name} (${unit})` : f.name}
+      aria-describedby={describedBy}
+      autoComplete={autoComplete}
       onPaste={
         unit
           ? (e) => {

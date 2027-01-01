@@ -40,12 +40,12 @@
 }
 .serial-mail-chip:focus-visible {
   color: var(--text);
-  border-color: var(--accent);
+  border-color: var(--blue);
 }
 @media (hover: hover) {
   .serial-mail-chip:hover {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--blue);
   }
 }
 .serial-mail-note {

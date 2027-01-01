@@ -32,7 +32,7 @@ What the administrators switched off stays off. Everything is created in one go:
 The workspace menu lists your workspaces in the order you choose – the same on all your devices and in the apps; nobody else's order changes. New workspaces go to the end.
 
 - **Drag** a workspace in the menu to its place, or move the focused entry with <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>⌥</kbd> <kbd>↓</kbd> (<kbd>Alt</kbd> on Windows and Linux).
-- **On phones and tablets**, tap **Arrange** in the menu: each workspace gets a handle to drag it by; **Done** ends it.
+- **On phones and tablets**, tap **Arrange** in the menu: each workspace gets a handle to drag; **Done** ends it. The arrows beside it move it up or down. {since=0.18.0}
 - **Keyboard**: <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>1</kbd> … <kbd>9</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> on Windows and Linux) open the 1st … 9th workspace of this order. Hold <kbd>⌘</kbd> <kbd>⇧</kbd> for a moment to see the numbers next to the current workspace and in the open menu ([Keyboard shortcuts](/keyboard-shortcuts#switch-workspaces)).
 
 ## Workspace, space or sub-page?
@@ -48,7 +48,7 @@ Say you build websites for clients A, B and C. Where does each one go?
   - **tags and page properties** – they can apply to [one space only](/page-tags#scope-workspace-or-space).
 - **Sub-pages** in one space when none of this differs. Single pages can still be shared on their own, and you can [focus a branch](/pages-and-spaces#focus-a-branch-in-the-sidebar) in the sidebar.
 
-For clients A, B and C you work on alone: one workspace, one private space "Clients" with a page for each client and the briefs, notes and a tasks database below it. If client B is to read along, or A's pages should go into a Git repository of their own, give that client a space of its own. Pages can be moved into another space later (**Move** in the page menu), so starting simple costs nothing.
+For clients A, B and C you work on alone: one workspace, one private space "Clients" with a page for each client and the briefs, notes and a tasks database below it. If client B is to read along, or A's pages should go into a Git repository of their own, give that client a space of its own. Pages can be moved into another space later (**Move …** in the page menu), so starting simple costs nothing.
 
 ## Roles
 

@@ -6,15 +6,17 @@
 // minutes page (a series' occurrence gets its own when opened); action
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { loadView } from "../load-view";
 import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
+import { useLoad } from "../use-load";
 import { ListSkeleton } from "../skeleton";
 import { confirmAsk, confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -69,25 +71,22 @@ function dayLabel(t: ReturnType<typeof useT>, ms: number, now: number) {
 export default function MeetingScreen({ ctx, selected, databases, navigate, openPage }: MeetingScreenProps) {
   const t = useT();
   const hidden = useHiddenModules();
-  const [items, setItems] = useState<MeetingListItem[] | null>(null);
-  const [failed, setFailed] = useState<unknown>(null);
   const mayPlan = useContext(MayPlanMeetings);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
   const rooms = useRooms(ctx.workspaceId);
   const [roomsOpen, setRoomsOpen] = useState(false);
-  const load = useCallback(async () => {
-    try {
+  const {
+    data: items,
+    error: failed,
+    reload: load,
+  } = useLoad(
+    async () => {
       const from = Date.now() - DAY_MS;
       const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
-      setItems((await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings);
-      setFailed(null);
-    } catch (e) {
-      setFailed(e);
-    }
-  }, [ctx.workspaceId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+      return (await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings;
+    },
+    { key: ctx.workspaceId },
+  );
   // A meeting's call started or ended (#1126): the list asks again, so a
   // meeting whose call runs past its end stays with "Beitreten" – and goes
   // once the call is over. A moment later: several changes come together.
@@ -154,7 +153,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   };
   const subtitle =
     items === null
-      ? t("Lädt …", "Loading …")
+      ? t("Wird geladen …", "Loading …")
       : upcoming.length
         ? upcoming.length === 1
           ? t(`1 Termin in den nächsten ${WEEKS} Wochen`, `1 meeting in the next ${WEEKS} weeks`)
@@ -215,13 +214,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           {/* The list loads: the same rows as the screen's placeholder
               (components/page-skeleton.tsx MeetingsLoading). */}
           {items === null && !selected && (
-            <LoadState
-              error={failed}
-              onRetry={() => {
-                setFailed(null);
-                void load();
-              }}
-            >
+            <LoadState error={failed} onRetry={() => void load()}>
               <ListSkeleton rows={4} />
             </LoadState>
           )}
@@ -242,23 +235,13 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             </nav>
           )}
           {selected && (
+            // On phones the top bar's arrow leads back to the list (components/list-back.ts).
             <div className="meeting-detail">
-              <a
-                className="button compact meetings-back"
-                href={meetingHash()}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(meetingHash());
-                }}
-              >
-                <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
-              </a>
               <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
             </div>
           )}
         </div>
       )}
-      {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
       {roomsOpen && <RoomsDay workspaceId={ctx.workspaceId} onClose={() => setRoomsOpen(false)} />}
       {creating && (
         <MeetingWizard
@@ -308,11 +291,16 @@ function MeetingDetailView({
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const request = ++asked.current;
     try {
-      setM(await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
+      const next = await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`);
+      if (request !== asked.current) return;
+      setM(next);
       setFailed(null);
     } catch (e) {
+      if (request !== asked.current) return;
       setFailed(e);
       // Cancelled, or no longer open to this person. Anything else is a
       // refresh that failed: the meeting stays, with what is being edited.
@@ -352,14 +340,13 @@ function MeetingDetailView({
   if (!m)
     return (
       <LoadState
-        size="sm"
         error={failed}
         onRetry={() => {
           setFailed(null);
           void load();
         }}
       >
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <ListSkeleton rows={4} />
       </LoadState>
     );
   const when = m.next ?? m.startsAt;
@@ -373,6 +360,7 @@ function MeetingDetailView({
   // Times are read where one is; the meeting's own zone is named when it is
   // another one.
   const zone = browserZone();
+  const slotTime = (at: number) => formatWhen(at, m.duration, zone, LOCALE_TAG);
   // A guest link belongs to the call.
   const guestsShown = m.guestLinks && (!place || !!m.callRunning || !!m.guest);
   const series = !!m.rule;
@@ -403,11 +391,13 @@ function MeetingDetailView({
             {m.status !== "poll" && (
               <p className="mv-when">
                 <CalendarBlank size={16} aria-hidden />
-                <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
-                <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                <span className="mv-when-text">
+                  <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+                  <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                </span>
               </p>
             )}
-            {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={() => void load()} />}
+            {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={load} />}
           </div>
           {((callsShown && m.status === "scheduled") || m.pageId) && (
             <div className="mv-top-actions">
@@ -491,19 +481,19 @@ function MeetingDetailView({
         {m.poll && (
           <SettingsGroup title={t("Terminabstimmung", "Finding a time")}>
             {m.poll.map((s) => (
-              <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, zone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
+              <SettingsRow key={s.id} label={slotTime(s.startsAt)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
                 {m.me.attendee && (
-                  <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
+                  <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
                     <option value="" disabled>
                       –
                     </option>
                     <option value="yes">{t("Ja", "Yes")}</option>
                     <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                     <option value="no">{t("Nein", "No")}</option>
-                  </select>
+                  </Select>
                 )}
                 {m.me.moderator && (
-                  <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
+                  <button type="button" className="button compact" aria-label={t(`Diese Zeit nehmen: ${slotTime(s.startsAt)}`, `Take this time: ${slotTime(s.startsAt)}`)} onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
                     {t("Diese Zeit nehmen", "Take this time")}
                   </button>
                 )}
@@ -585,6 +575,7 @@ function MeetingDetailView({
                           <button
                             type="button"
                             className="button compact"
+                            aria-label={t(`Entfernen: ${g.name}`, `Remove: ${g.name}`)}
                             onClick={async () => {
                               if (await confirmAsk(t(`${g.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${g.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))) void guest(g.id, false);
                             }}
@@ -662,13 +653,13 @@ function MeetingDetailView({
           <SettingsGroup title={t("Aufgaben übernehmen", "Take over action items")}>
             <SettingsRow label={t("In die Datenbank", "Into the database")} hint={t("Offene Aufgaben der Protokollseite werden Einträge der gewählten Datenbank – jede einmal.", "Open tasks of the minutes page become records of the chosen database – each once.")} wide>
               <div className="mv-actions-row">
-                <select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
+                <Select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
                   {databases.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.title}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className="button compact"
@@ -677,11 +668,19 @@ function MeetingDetailView({
                     let pageId = m.pageId!;
                     if (series) {
                       const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
-                      if (opened?.pageId) pageId = opened.pageId as string;
+                      if (!opened) return;
+                      if (opened.pageId) pageId = opened.pageId as string;
                     }
                     const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId, databaseId: database });
-                    const n = ((result?.created as unknown[]) ?? []).length;
-                    showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
+                    if (!result) return;
+                    const n = ((result.created as unknown[]) ?? []).length;
+                    showToast({
+                      text: !n
+                        ? t("Keine neuen offenen Aufgaben.", "No new open tasks.")
+                        : n === 1
+                          ? t("1 Aufgabe übernommen.", "1 action item taken over.")
+                          : t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`),
+                    });
                   }}
                 >
                   {t("Übernehmen", "Take over")}
@@ -718,7 +717,7 @@ function MeetingDetailView({
                 if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate("#meetings");
               }}
             >
-              {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
+              {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Meeting absagen", "Cancel meeting")}
             </button>
           </footer>
         )}

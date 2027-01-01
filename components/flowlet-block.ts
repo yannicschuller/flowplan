@@ -100,13 +100,13 @@ export function grantLabel(grant: string, t: (de: string, en: string) => string 
   if (isNetworkGrant(grant)) return t(`Anfragen an ${networkOrigin(grant)}`, `Requests to ${networkOrigin(grant)}`);
   switch (grant) {
     case "records.read":
-      return t("Datensätze der verknüpften Datenbanken lesen", "Read records of the bound databases");
+      return t("Einträge der verknüpften Datenbanken lesen", "Read records of the bound databases");
     case "records.subscribe":
-      return t("Änderungen dieser Datensätze verfolgen", "Follow changes of these records");
+      return t("Änderungen dieser Einträge verfolgen", "Follow changes of these records");
     case "records.update":
-      return t("Datensätze ändern", "Change records");
+      return t("Einträge ändern", "Change records");
     case "records.create":
-      return t("Datensätze erstellen", "Create records");
+      return t("Einträge erstellen", "Create records");
     case "page.read":
       return t("Den Titel der Seite lesen", "Read the page's title");
     case "user.self":
@@ -421,7 +421,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             const viewLabel = el("label", "flowlet-binding-row");
             viewLabel.append(el("span", undefined, tr("Ansicht (Filter und Sortierung)", "View (filter and sort)")));
             const viewSelect = el("select");
-            viewSelect.append(new Option(tr("Alle Datensätze", "All records"), ""));
+            viewSelect.append(new Option(tr("Alle Einträge", "All records"), ""));
             for (const v of views) viewSelect.append(new Option(v.name, v.id));
             viewSelect.value = draft[key]?.view || "";
             viewSelect.addEventListener("change", () => {

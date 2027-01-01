@@ -1,16 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { showsPhoneTools } from "./database-controls";
 
 // A date property with "Mit Uhrzeit" switched off (#327): table cells and
 // forms offer no "+ Uhrzeit", a record that already has a time keeps it
 // and can lose it, and the setting counts the records with a time.
 test.use({ timezoneId: "UTC" });
 
-// A click beside a cell's editor saves and closes it: into the view's
-// search, or with the phone tools (search in a sheet, #1013) on the page's
-// title.
+// A click beside a cell's editor saves and closes it: into the view's search.
 async function clickBeside(page: Page) {
-  if (await showsPhoneTools(page)) return page.locator("textarea.page-title").first().click();
   const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
   if (!(await field.isVisible()))
     await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
@@ -74,32 +70,54 @@ test("date property without time: cells and forms offer no time, existing times 
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await read()).database.fields[1].noTime).toBe(true);
 
-  // An all-day record: the date field without "+ Uhrzeit" – in the
-  // cell's popover (#607).
   const allDayRow = page.locator(`tr[data-row-id="${allDay.id}"]`);
-  const editor = page.getByRole("dialog", { name: "Fällig", exact: true });
-  await allDayRow.locator("td").nth(2).click();
-  await expect(editor.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
-  await expect(editor.getByRole("button", { name: "Datum entfernen: Fällig", exact: true })).toBeVisible();
-  await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath(`cell-${info.project.name}.png`) });
-  await clickBeside(page);
-
-  // The record with a time: it is still shown and can be removed – then
-  // there is no way back to a time.
   const timedRow = page.locator(`tr[data-row-id="${timed.id}"]`);
   await expect(timedRow.locator(".date-cell").first()).toContainText("14:05");
-  await timedRow.locator("td").nth(2).click();
-  await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveValue("14:05");
-  await editor.getByRole("button", { name: "Uhrzeit entfernen: Fällig", exact: true }).click();
-  await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveCount(0);
-  await clickBeside(page);
-  await expect.poll(async () => (await cells(timed.id)).due).toBe("2026-09-04");
-  await expect(timedRow.locator(".date-cell").first()).not.toContainText("14:05");
-  await timedRow.locator("td").nth(2).click();
-  await expect(editor.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
-  await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
-  await clickBeside(page);
+  if (info.project.name === "mobile") {
+    // Phones: the date sheet (#2063). Its switch "Uhrzeit" is only there to
+    // take a time away.
+    const sheet = page.getByRole("dialog", { name: "Fällig ändern", exact: true });
+    const time = sheet.getByRole("switch", { name: "Uhrzeit", exact: true });
+    const done = sheet.getByRole("button", { name: "Fertig", exact: true });
+    await allDayRow.locator("td").nth(2).click();
+    await expect(done).toBeVisible();
+    await expect(time).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`cell-${info.project.name}.png`) });
+    await done.click();
+    await expect(sheet).toHaveCount(0);
+    await timedRow.locator("td").nth(2).click();
+    await expect(time).toBeChecked();
+    await time.click();
+    await expect(time).toHaveCount(0);
+    await expect.poll(async () => (await cells(timed.id)).due).toBe("2026-09-04");
+    await done.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(timedRow.locator(".date-cell").first()).not.toContainText("14:05");
+  } else {
+    // An all-day record: the date field without "+ Uhrzeit" – in the
+    // cell's popover (#607).
+    const editor = page.getByRole("dialog", { name: "Fällig", exact: true });
+    await allDayRow.locator("td").nth(2).click();
+    await expect(editor.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
+    await expect(editor.getByRole("button", { name: "Datum entfernen: Fällig", exact: true })).toBeVisible();
+    await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`cell-${info.project.name}.png`) });
+    await clickBeside(page);
+
+    // The record with a time: it is still shown and can be removed – then
+    // there is no way back to a time.
+    await timedRow.locator("td").nth(2).click();
+    await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveValue("14:05");
+    await editor.getByRole("button", { name: "Uhrzeit entfernen: Fällig", exact: true }).click();
+    await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveCount(0);
+    await clickBeside(page);
+    await expect.poll(async () => (await cells(timed.id)).due).toBe("2026-09-04");
+    await expect(timedRow.locator(".date-cell").first()).not.toContainText("14:05");
+    await timedRow.locator("td").nth(2).click();
+    await expect(editor.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
+    await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
+    await clickBeside(page);
+  }
 
   // The server refuses a new time with a readable message.
   const refused = await post({ action: "row.update", pageId: db.id, rowId: allDay.id, version: (await read()).rows.find((r: { id: string }) => r.id === allDay.id).version, cells: { due: "2026-09-05T09:00:00Z" } });

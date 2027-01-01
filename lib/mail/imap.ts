@@ -24,8 +24,7 @@ import {
 import { xoauth2 } from "./oauth";
 import { type ByteStream, concatBytes, StreamReader, utf8 } from "./transport";
 
-export { decodeUtf7, encodeUtf7 } from "./imap-parser";
-export type { BodyPart, Envelope, EnvelopeAddress } from "./imap-parser";
+export type { BodyPart, Envelope } from "./imap-parser";
 
 export class ImapError extends Error {
   constructor(

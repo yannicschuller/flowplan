@@ -114,6 +114,22 @@ test("the sidebar's head fits the sidebar at every width, with and without the d
   await page.mouse.move(40, grip.y + 300, { steps: 4 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute("aria-valuenow", "200");
+  // Below the head: the words of "Neue Seite" and the search in full, a
+  // space's title on one line, the tools at the foot inside the sidebar.
+  const narrowest = await page.evaluate(() => {
+    const aside = document.querySelector("aside.sidebar")!;
+    const cut = [...aside.querySelectorAll<HTMLElement>(".sidebar-new .ui-button-label, .sidebar-search-placeholder")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.className);
+    const title = aside.querySelector(".nav-section-title")!;
+    const parts = [...title.children].filter((el) => el.getBoundingClientRect().height).map((el) => el.getBoundingClientRect());
+    const tools = [...aside.querySelectorAll(".sidebar-tools > button")].map((el) => el.getBoundingClientRect());
+    return {
+      cut,
+      rows: Math.max(...parts.map((r) => r.top)) < Math.min(...parts.map((r) => r.bottom)) ? 1 : 2,
+      out: tools.filter((r) => r.left < aside.getBoundingClientRect().left || r.right > aside.getBoundingClientRect().right).length,
+      thin: tools.filter((r) => r.width < 24).length,
+    };
+  });
+  expect(narrowest).toEqual({ cut: [], rows: 1, out: 0, thin: 0 });
 
   for (const inset of [false, true]) {
     await page.evaluate((on) => {

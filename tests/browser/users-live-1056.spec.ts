@@ -51,9 +51,11 @@ test("users: Live, Heute aktiv and Aktiv (30 Tage), DAU / WAU / MAU, a green dot
     await page.goto(`${origin}/#settings/instance/users`);
     const filters = page.locator(".admin-user-filters");
     await expect(filters).toBeVisible({ timeout: 30_000 });
-    for (const name of [/^Live\s*\d+$/, /^Heute aktiv\s*\d+$/, /^Aktiv \(30 Tage\)\s*\d+$/, /^Inaktiv\s*\d+$/, /^Deaktiviert\s*\d+$/, /^Admins\s*\d+$/, /^E-Mail unbestätigt\s*\d+$/])
+    for (const name of [/^Live\s*\d+$/, /^Heute aktiv\s*\d+$/, /^Aktiv \(30 Tage\)\s*\d+$/, /^Inaktiv\s*\d+$/, /^Gesperrt\s*\d+$/, /^Admins\s*\d+$/, /^E-Mail unbestätigt\s*\d+$/])
       await expect(filters.getByRole("button", { name })).toBeVisible();
     await expect(filters).not.toContainText("Gerade da");
+    // A mouse hardly scrolls a row sideways: every filter is in sight (#2060).
+    expect(await filters.evaluate((row) => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(1);
     const status = page.locator(".admin-status-badges");
     await expect(status).toContainText(/DAU \d+ · WAU \d+ · MAU \d+/);
     await expect(status.getByText(/DAU/)).toHaveAttribute("title", /24 Std\. \/ 7 \/ 30 Tagen/);

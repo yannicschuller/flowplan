@@ -111,7 +111,7 @@ test("A document task: set, change and remove its repeat; the add bar's chip", a
   const added = row(page, `Müll rausbringen ${stamp}`);
   await expect(added).toBeVisible({ timeout: 30_000 });
   await expect(added.locator(".my-task-text")).not.toContainText("jeden Montag");
-  await expect(added.locator(".my-task-repeat")).toHaveAttribute("aria-label", "Jeden Mo");
+  await expect(added.locator(".my-task-repeat")).toHaveAttribute("aria-label", "Jeden Montag");
   expect(errors).toEqual([]);
 });
 
@@ -201,6 +201,16 @@ test("Phones: 'Wiederholen …' from the long press opens a bottom sheet", async
   await menu(page).getByRole("menuitem", { name: "Wiederholen …" }).tap();
   const dialog = page.getByRole("dialog", { name: /^Wiederholen/ });
   await expect(dialog).toBeVisible();
+  // The weekdays: seven equal targets for a finger in one row; one week is "Woche" (#2060).
+  await dialog.getByRole("combobox", { name: "Wiederholen" }).selectOption("weekly");
+  await expect(dialog.locator(".my-task-repeat-every")).toHaveText(/^alle\s*Woche$/);
+  const days = await dialog.getByRole("group", { name: "Wochentage" }).getByRole("button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width, height: r.height })));
+  expect(days).toHaveLength(7);
+  expect(new Set(days.map((d) => d.top)).size).toBe(1);
+  for (const d of days) {
+    expect(d.height).toBeGreaterThanOrEqual(44);
+    expect(d.width).toBeGreaterThanOrEqual(42);
+  }
   await dialog.getByRole("combobox", { name: "Wiederholen" }).selectOption("monthly");
   await expect(dialog.locator(".my-task-repeat-summary")).toContainText("Monatlich am 14.");
   // A sheet at the bottom, the whole width; nothing wider than the screen.

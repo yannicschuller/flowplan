@@ -16,6 +16,13 @@
     if (className) node.className = className;
     return node;
   }
+  // A stored day ("2026-03-13") as the reader writes dates; the SDK keeps their
+  // language in the page's lang.
+  function day(value) {
+    var date = new Date(String(value).slice(0, 10) + "T00:00:00Z");
+    if (isNaN(date)) return String(value);
+    return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+  }
   function canWrite(grant) {
     return info && !info.readOnly && info.grants.indexOf(grant) >= 0;
   }
@@ -58,7 +65,7 @@
           });
         });
         item.append(check, el("span", record.values.title || "Untitled"));
-        if (record.values.due) item.append(el("small", String(record.values.due).slice(0, 10)));
+        if (record.values.due) item.append(el("small", day(record.values.due)));
         list.append(item);
       });
     root.append(list);
@@ -97,7 +104,7 @@
         {
           type: "list",
           items: shown.map(function (r) {
-            var due = r.values.due ? " (" + String(r.values.due).slice(0, 10) + ")" : "";
+            var due = r.values.due ? " (" + day(r.values.due) + ")" : "";
             return { text: String(r.values.title || "Untitled").slice(0, 400) + due, checked: !!r.values.done };
           }),
         },
@@ -107,6 +114,7 @@
 
   flowlet.ready.then(function (init) {
     info = init;
+    document.body.classList.toggle("in-card", ["home", "dashboard"].indexOf(init.context.surface) >= 0);
     showDone = !!(init.data && init.data.showDone);
     flowlet.on("data", function (data) {
       showDone = !!(data && data.showDone);

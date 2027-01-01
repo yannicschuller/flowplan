@@ -70,7 +70,7 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
       if (view.readOnly || view.book.index(s) < 0) return;
       insert(view, s, a, columns);
       view.go(s, a);
-      if (rows < total) showNotice(t(`Eingefügt sind die ersten ${count(rows)} von ${count(total)} Datensätzen.`, `The first ${count(rows)} of ${count(total)} records were inserted.`));
+      if (rows < total) showNotice(t(`Eingefügt sind die ersten ${count(rows)} von ${count(total)} Einträgen.`, `The first ${count(rows)} of ${count(total)} records were inserted.`));
       close();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
@@ -118,7 +118,7 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
         )}
         <p className="sheet-panel-text">
           {t(
-            `Die Datensätze stehen dann ab der gewählten Zelle in der Tabelle, höchstens ${MOST_ROWS.toLocaleString(LOCALE_TAG)}. Spätere Änderungen in der Datenbank kommen nicht nach. Alle, die diese Datei öffnen dürfen, sehen die Werte.`,
+            `Die Einträge stehen dann ab der gewählten Zelle in der Tabelle, höchstens ${MOST_ROWS.toLocaleString(LOCALE_TAG)}. Spätere Änderungen in der Datenbank kommen nicht nach. Alle, die diese Datei öffnen dürfen, sehen die Werte.`,
             `The records are then in the sheet from the chosen cell on, ${MOST_ROWS.toLocaleString(LOCALE_TAG)} at most. Later changes in the database do not follow. Everyone who may open this file sees the values.`,
           )}
         </p>

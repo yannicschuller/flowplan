@@ -3,7 +3,9 @@
 // <answer>" for questions, text blocks and page breaks (forms and surveys),
 // and what happens after sending (redirect, confirmation e-mail, team
 // notification).
+import { useId } from "react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { validRedirect, type Condition, type ConditionOp } from "@/lib/form-logic";
 import type { FormConfig } from "@/lib/form-settings";
@@ -136,6 +138,7 @@ export function FormFollowUpSettings({
 }) {
   const t = useT();
   const badRedirect = !validRedirect(value.redirectUrl.trim());
+  const redirectNote = useId();
   const placeholderHint = t(
     "Platzhalter: {Name der Frage} setzt die Antwort auf diese Frage ein – im Dankeschön-Text, in der Weiterleitung und in der E-Mail.",
     "Placeholders: {Name of the question} inserts the answer to that question – in the thank-you text, the redirect and the e-mail.",
@@ -153,11 +156,12 @@ export function FormFollowUpSettings({
             value={value.redirectUrl}
             maxLength={500}
             aria-invalid={badRedirect}
+            aria-describedby={badRedirect ? redirectNote : undefined}
             onChange={(e) => onChange({ redirectUrl: e.target.value.trim() })}
           />
         </label>
         {badRedirect && (
-          <p className="error small">
+          <p className="error small" id={redirectNote} role="alert">
             {t(
               "Bitte eine Adresse mit https:// angeben. Platzhalter sind erst nach dem Domainnamen erlaubt.",
               "Please enter an address starting with https://. Placeholders are only allowed after the domain name.",
@@ -175,13 +179,7 @@ export function FormFollowUpSettings({
         {value.redirectUrl && !portal && (
           <label>
             {t("Weiterleiten nach (Sekunden)", "Redirect after (seconds)")}
-            <input
-              type="number"
-              min={0}
-              max={60}
-              value={value.redirectDelay}
-              onChange={(e) => onChange({ redirectDelay: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })}
-            />
+            <NumberInput min={0} max={60} value={value.redirectDelay} live onValue={(redirectDelay) => onChange({ redirectDelay })} />
           </label>
         )}
         <p className="muted small">{placeholderHint}</p>

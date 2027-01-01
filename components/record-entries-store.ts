@@ -9,12 +9,13 @@ import { api } from "./ui";
 import type { RecordEntry } from "@/lib/record-entries";
 import type { RecordHistory } from "@/lib/record-history";
 
-type Slot = { data: RecordHistory | null; failed: boolean; key: string | null; listeners: Set<() => void> };
+// `failed`: why the last read did not come (null: it did, or none ended yet).
+type Slot = { data: RecordHistory | null; failed: unknown; run: number; key: string | null; listeners: Set<() => void> };
 const slots = new Map<string, Slot>();
 const slotOf = (rowId: string) => {
   let slot = slots.get(rowId);
   if (!slot) {
-    slot = { data: null, failed: false, key: null, listeners: new Set() };
+    slot = { data: null, failed: null, run: 0, key: null, listeners: new Set() };
     slots.set(rowId, slot);
   }
   return slot;
@@ -25,11 +26,15 @@ const emit = (slot: Slot) => {
 
 export async function loadRecordHistory(pageId: string, rowId: string) {
   const slot = slotOf(rowId);
+  const run = ++slot.run;
   try {
-    slot.data = await api<RecordHistory>(`/api/record-history?page=${pageId}&row=${rowId}`);
-    slot.failed = false;
-  } catch {
-    slot.failed = true;
+    const data = await api<RecordHistory>(`/api/record-history?page=${pageId}&row=${rowId}`);
+    if (run !== slot.run) return;
+    slot.data = data;
+    slot.failed = null;
+  } catch (error) {
+    if (run !== slot.run) return;
+    slot.failed = error;
   }
   emit(slot);
 }
@@ -58,7 +63,7 @@ export function useRecordHistory(pageId: string, rowId: string, refreshKey: stri
     };
   };
   const data = useSyncExternalStore(subscribe, () => slot.data, () => null);
-  const failed = useSyncExternalStore(subscribe, () => slot.failed, () => false);
+  const failed = useSyncExternalStore(subscribe, () => slot.failed, () => null);
   useEffect(() => {
     // Read once per record version (both sections ask; one request).
     const key = `${pageId}:${refreshKey}`;

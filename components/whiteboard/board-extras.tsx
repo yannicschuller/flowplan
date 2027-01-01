@@ -120,6 +120,7 @@ export type BoardApi = {
   insertDrafts: (drafts: Draft[]) => WhiteboardItem[];
   upload: (file: File) => Promise<{ url: string }>;
   onError: (message: string) => void;
+  openSize: (id: string) => void;
   dock: boolean;
   templatesOpen: boolean;
   setTemplatesOpen: (open: boolean) => void;
@@ -237,19 +238,39 @@ export function useBoardExtras(api: BoardApi) {
   }, [flashed]);
   const linkTo = useCallback((itemId: string) => elementLink(location.origin, ref.current.pageId, itemId), []);
 
-  // ---- pointer on links and buttons inside elements ----
+  // ---- links and buttons inside elements: pressed, or by keyboard ----
+  const pressable = (target: EventTarget) =>
+    (target as Element | null)?.closest?.("[data-wb-href], [data-wb-item], [data-wb-embed], [data-wb-pdf], [data-wb-play]");
   function onPointerDownCapture(e: React.PointerEvent): boolean {
     if (flowletPress(e)) return true;
     if (e.button !== 0) return false;
-    const el = (e.target as Element | null)?.closest?.("[data-wb-href], [data-wb-item], [data-wb-embed], [data-wb-pdf], [data-wb-play]");
+    const el = pressable(e.target);
     if (!el) return false;
     e.stopPropagation();
+    pressed(el, e);
+    return true;
+  }
+  // A click without a pointer (Enter, Space, a screen reader): the press
+  // above never came.
+  function onClick(e: React.MouseEvent) {
+    const el = e.detail === 0 ? pressable(e.target) : null;
+    // "Use" of a Flowlet has its own click.
+    if (!el || el.getAttribute("data-wb-embed") === "flowlet") return;
+    const owner = el.closest("[data-item]");
+    pressed(el, e);
+    // What had the focus is gone (loaded, closed) or no longer in view.
+    requestAnimationFrame(() => {
+      if (!el.isConnected) (owner?.querySelector<HTMLElement>("[data-wb-embed]") ?? ref.current.container.current)?.focus({ preventScroll: true });
+      else if (el.hasAttribute("data-wb-item")) ref.current.container.current?.focus({ preventScroll: true });
+    });
+  }
+  function pressed(el: Element, e: React.SyntheticEvent) {
     // The play button of a video in a table cell (#455).
     const play = el.getAttribute("data-wb-play");
     if (play) {
       e.preventDefault();
       links.play(play);
-      return true;
+      return;
     }
     const owner = el.closest("[data-item]")?.getAttribute("data-item") || "";
     const href = el.getAttribute("data-wb-href");
@@ -261,7 +282,7 @@ export function useBoardExtras(api: BoardApi) {
         e.preventDefault();
         jump(target.itemId);
       }
-      return true;
+      return;
     }
     e.preventDefault();
     const item = el.getAttribute("data-wb-item");
@@ -282,7 +303,6 @@ export function useBoardExtras(api: BoardApi) {
       // Viewers page through on their own: the viewer opens.
       openPdf(target.src || "", target.text || "PDF");
     }
-    return true;
   }
   // A double click on a PDF opens the viewer; on a grouped element it
   // enters the group.
@@ -393,7 +413,11 @@ export function useBoardExtras(api: BoardApi) {
     setHit((h) => (Math.min(h, matches.length - 1) + delta + matches.length) % matches.length);
   };
   const tags = useMemo(() => boardTags(items), [items]);
-  const closeSearch = () => {
+  // `select`: closed by keyboard, the match shown is selected, so Enter
+  // opens it.
+  const closeSearch = (select = false) => {
+    const found = select && current ? ref.current.byId.get(current.id) : undefined;
+    if (found) ref.current.setSelection(new Set(selectionUnit(found, items, null)));
     setSearchOpen(false);
     setTag("");
     lastFlown.current = "";
@@ -716,7 +740,6 @@ export function useBoardExtras(api: BoardApi) {
         <Minimap
           items={items}
           byId={byId}
-          view={api.view}
           viewport={viewport}
           small={api.dock}
           onCenter={(p, animate) => {
@@ -866,6 +889,7 @@ export function useBoardExtras(api: BoardApi) {
         setGalleryTab("save");
         api.setTemplatesOpen(true);
       }}
+      onSize={api.openSize}
     />
   );
   const viewActions: ExtraAction[] = [
@@ -959,12 +983,15 @@ export function useBoardExtras(api: BoardApi) {
     onEditorKey,
     holdsEditing: textStyle.holds,
     onPointerDownCapture,
+    onClick,
     onDoubleClickItem,
     onMove,
     onUp,
     unitFor: (item: WhiteboardItem) => selectionUnit(item, items, entered),
     expand: (ids: Iterable<string>) => expandSelection(ids, items, entered),
     resetGroup: () => setEntered(null),
+    // Selected alone by keyboard: inside the innermost group it belongs to.
+    enterGroup: (item: WhiteboardItem) => setEntered(groupPath(item).at(-1) ?? null),
     // Lines of mind maps are drawn, never copied (the copies' tree:
     // mindRemapCopies once they have their ids).
     remapForCopy: <T extends WhiteboardItem>(list: T[]) => remapGroups(list.filter((i) => !isMindLine(i)), () => crypto.randomUUID()),

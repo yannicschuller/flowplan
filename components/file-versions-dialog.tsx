@@ -113,7 +113,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
       onClose={onClose}
       title={t("Versionen", "Versions")}
       subtitle={name}
-      actions={
+      footer={
         <Button variant="primary" icon={<UploadSimple aria-hidden />} disabled={!data?.canChange || !!busy} onClick={onUpload}>
           {t("Neue Version hochladen …", "Upload new version …")}
         </Button>
@@ -177,7 +177,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
               })}
             </ol>
             <p className="muted file-versions-note">
-              {versionLimitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
+              {versionLimitsText(data.limits, t)} {t("Wiederherstellen erstellt eine neue Version, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
             </p>
           </>
         )}
@@ -262,7 +262,7 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
       onClose={cancel}
       title={t("Neue Version hochladen", "Upload new version")}
       subtitle={info?.name ?? file.name}
-      actions={
+      footer={
         <>
           <Button onClick={cancel}>{state === "failed" ? t("Schließen", "Close") : t("Abbrechen", "Cancel")}</Button>
           {state === "ask" && (
@@ -380,7 +380,7 @@ export function SameNamesDialog({ files, limits, onAnswer, onClose }: { files: S
       onClose={onClose}
       title={several ? t(`${files.length} Dateien gibt es hier schon`, `${files.length} files already exist here`) : t("Die Datei gibt es hier schon", "The file already exists here")}
       subtitle={several ? undefined : files[0].name}
-      actions={
+      footer={
         <>
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button variant="primary" onClick={() => onAnswer(choices)}>

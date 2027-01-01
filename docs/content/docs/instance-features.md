@@ -52,7 +52,7 @@ Für Anrufe mit mehr als zwölf Personen, Aufzeichnungen und Webinare braucht di
 
 ## Mit dem Assistenten {since=0.13.0}
 
-**Assistent öffnen** über der Liste fragt, wofür die Instanz da ist, wer sich registrieren kann und wie viele sie nutzen, und schlägt eine Auswahl vor – mit **Für alle abschalten** gilt sie hier, mit **Nur für neue Konten ausblenden** bei den Funktionen für neue Konten. Dazu kommen Schutz-Einstellungen zum Anhaken; geändert wird erst mit **Übernehmen** ([Funktionen auswählen](/feature-assistant#fuer-die-ganze-instanz)).
+**Assistent öffnen …** über der Liste fragt, wofür die Instanz da ist, wer sich registrieren kann und wie viele sie nutzen, und schlägt eine Auswahl vor – mit **Für alle abschalten** gilt sie hier, mit **Nur für neue Konten ausblenden** bei den Funktionen für neue Konten. Dazu kommen Schutz-Einstellungen zum Anhaken; geändert wird erst mit **Übernehmen** ([Funktionen auswählen](/feature-assistant#fuer-die-ganze-instanz)).
 
 ## Kommentare ausschalten {since=0.12.4}
 

@@ -28,8 +28,6 @@ export type MailPlace = {
 
 const ACCOUNT_ID = /^[a-z0-9]{1,32}$/;
 
-export const isMailFragment = (fragment: string) => /^mail(\/|$)/.test(fragment.replace(/^#/, ""));
-
 export function parseMailHash(fragment: string): MailPlace | null {
   const raw = fragment.replace(/^#/, "");
   if (raw === "mail") return { account: UNIFIED, folder: INBOX, uid: null, messageAccount: null };

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Datenbank-Tabellen lassen sich ganz mit der Tastatur bedienen: Die Pfeiltasten bewegen dich von Zelle zu Zelle, Enter oder F2 bearbeitet, die Leertaste hakt ab, und danach steht der Fokus wieder auf der Zelle. Screenreader nennen die sortierte Spalte.",
+  "en": "Database tables can be used entirely with the keyboard: the arrow keys move from cell to cell, Enter or F2 edits, Space ticks a checkbox, and afterwards the focus is back on the cell. Screen readers announce the sorted column.",
+  "fr": "Les tableaux des bases de données s’utilisent entièrement au clavier : les flèches vont de cellule en cellule, Entrée ou F2 modifie, Espace coche une case, puis le focus revient sur la cellule. Les lecteurs d’écran annoncent la colonne triée.",
+  "zh": "数据库表格现在可以完全用键盘操作：方向键在单元格之间移动，Enter 或 F2 进行编辑，空格键勾选复选框，之后焦点会回到该单元格。屏幕阅读器会读出排序所依据的列。",
+  "issues": [
+    2033
+  ]
+}

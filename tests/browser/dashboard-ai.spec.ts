@@ -90,6 +90,8 @@ test("a dashboard from a description: proposal, follow-up, apply", async ({ page
     await expect(dialog.locator(".dashboard-ai-preview li")).toHaveCount(3, { timeout: 20_000 });
     await expect(dialog.locator(".dashboard-ai-preview li").nth(1)).toContainText("Donut");
     expect(mock.prompts.at(-1)).toContain("<current>");
+    // In view without scrolling, however long the proposal is.
+    await expect(dialog.getByRole("button", { name: "Übernehmen" })).toBeInViewport({ ratio: 1 });
     await dialog.getByRole("button", { name: "Übernehmen" }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator(".dashboard-tile")).toHaveCount(3, { timeout: 15_000 });

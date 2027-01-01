@@ -74,7 +74,7 @@ a .vocabulary-mark {
   text-align: start;
 }
 .vocabulary-preview:focus { outline: none; }
-.vocabulary-preview:focus-visible { border-color: var(--focus-border); }
+.vocabulary-preview:focus-visible { outline: 2px solid var(--blue); }
 .vocabulary-preview-body {
   display: grid;
   gap: 8px;
@@ -245,7 +245,8 @@ a .vocabulary-mark {
 /* ---- Adding a term ---- */
 .modal.vocabulary-add { width: min(460px, calc(100% - 32px)); }
 .vocabulary-add-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 .vocabulary-add-form p { margin: 0; }

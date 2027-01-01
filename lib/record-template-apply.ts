@@ -345,7 +345,7 @@ export const applyCommandSchema = z.object({
 });
 export async function templateForApply(pageId: string, templateId: string) {
   const template = await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", templateId, pageId);
-  if (!template) throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
+  if (!template) throw new HttpError(404, "Eintragsvorlage nicht gefunden.");
   return template;
 }
 export async function prepareManualApply(user: Identity, pageId: string, body: unknown) {

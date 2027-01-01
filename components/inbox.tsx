@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/clock";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import {
@@ -37,6 +37,7 @@ import {
 } from "@phosphor-icons/react";
 import { api, Avatar } from "./ui";
 import { confirmDanger } from "./confirm-dialog";
+import { choiceKeys } from "./choice-keys";
 import { EmptyState } from "./ui-kit";
 import { safeCollisionPadding } from "./safe-area";
 import { useT } from "./i18n";
@@ -48,6 +49,7 @@ import { notificationCategories, type NotificationCategory } from "@/lib/notific
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { useNextRow } from "./focus-after";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
@@ -149,11 +151,16 @@ export function Inbox(props: InboxProps) {
         ? list.filter((n) => !ids.has(n.id))
         : list.map((n) => (ids.has(n.id) ? { ...n, read_at: op === "read" ? n.read_at || new Date().toISOString() : null } : n)),
     );
+  // The button that removed a row goes with it: on to the next one.
+  const root = useRef<HTMLDivElement>(null);
+  const leave = useNextRow(() => root.current?.querySelectorAll("button.notification-row, .notification-open"));
   // One or several at once: one command (notification.bulk).
   const change = (list: Item[], op: "read" | "unread" | "delete") => {
     const target = op === "read" ? list.filter((i) => i.unread) : op === "unread" ? list.filter((i) => !i.unread) : list;
     if (!target.length) return;
     const ids = target.map((i) => i.n.id);
+    if (op === "delete" || filter === "unread")
+      leave(root.current?.querySelector(list.length > 1 ? `[data-cluster="${list[0].n.id}"]` : `[data-notification="${ids[0]}"]`));
     patchOlder(new Set(ids), op);
     void props.act(
       ids.length === 1 && op !== "delete"
@@ -228,8 +235,10 @@ export function Inbox(props: InboxProps) {
     const workspace = added ? props.workspaces.find((w) => w.id === added) : undefined;
     // Someone asks for access for a person (#528): decided right here.
     const request = i.line.subtype === "share_request" && i.n.page_id ? notificationParams(i.n).email : undefined;
-    const decide = (decision: "approve" | "decline") =>
+    const decide = (decision: "approve" | "decline") => {
+      leave(root.current?.querySelector(`[data-notification="${i.n.id}"]`));
       void props.act({ action: "share.request.decide", pageId: i.n.page_id, email: request, decision }).then((done) => done && patchOlder(new Set([i.n.id]), "delete"));
+    };
     const face = (
       <span className="inbox-face" data-category={i.line.category} data-severity={i.line.severity}>
         {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={17} weight="bold" aria-hidden />}
@@ -262,7 +271,8 @@ export function Inbox(props: InboxProps) {
           ) : (
             <strong>{i.line.title}</strong>
           )}
-          {i.line.place && <span className="inbox-place"> · {i.line.place}</span>}
+          {/* The dot stays with the title: a wrapped line never starts with it. */}
+          {i.line.place && <span className="inbox-place">{"\u00a0"}· {i.line.place}</span>}
         </span>
         {(i.line.detail || severity) && (
           <span className="inbox-detail">
@@ -375,18 +385,18 @@ export function Inbox(props: InboxProps) {
     );
   };
 
-  // Similar ones of a day and group as one row that opens.
-  const cluster = (list: Item[]) => {
+  // Similar ones of a day and group as one row that opens. `key` is what they
+  // have in common, so it stays open when one arrives or goes.
+  const cluster = (key: string, list: Item[]) => {
     const first = list[0];
-    const key = `${first.n.id}:${list.length}`;
-    const isOpen = expanded.has(first.n.id);
+    const isOpen = expanded.has(key);
     const unread = list.filter((i) => i.unread).length;
     const Glyph = iconOf(first.line);
     const toggle = () =>
       setExpanded((s) => {
         const next = new Set(s);
-        if (next.has(first.n.id)) next.delete(first.n.id);
-        else next.add(first.n.id);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
         return next;
       });
     const title =
@@ -397,7 +407,7 @@ export function Inbox(props: InboxProps) {
           : `${list.length}× ${first.line.title}`;
     return (
       <Fragment key={key}>
-        <li className={`notification-item inbox-cluster${unread ? " unread" : ""}`}>
+        <li className={`notification-item inbox-cluster${unread ? " unread" : ""}`} data-cluster={first.n.id}>
           <button type="button" className="notification-row" aria-expanded={isOpen} onClick={toggle}>
             <span className="inbox-dot" aria-hidden="true" />
             {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
@@ -410,7 +420,7 @@ export function Inbox(props: InboxProps) {
             <span className="inbox-text">
               <span className="inbox-line">
                 <strong>{title}</strong>
-                {first.line.place && <span className="inbox-place"> · {first.line.place}</span>}
+                {first.line.place && <span className="inbox-place">{"\u00a0"}· {first.line.place}</span>}
               </span>
               <span className="inbox-detail">
                 {first.line.severity && (
@@ -439,7 +449,7 @@ export function Inbox(props: InboxProps) {
             </button>
           </span>
           {/* By touch the same ⋯ menu as a single one (#1594). */}
-          {moreMenu(`cluster:${first.n.id}`, title, (
+          {moreMenu(`cluster:${key}`, title, (
             <>
               <Dropdown.Item className="dropdown-item" onSelect={toggle}>
                 {isOpen ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />} {isOpen ? t("Einklappen", "Collapse") : t("Aufklappen", "Expand")}
@@ -465,7 +475,7 @@ export function Inbox(props: InboxProps) {
   const unreadTotal = Math.max(props.unread, items.filter((i) => i.unread).length);
 
   return (
-    <div className="inbox">
+    <div className="inbox" ref={root}>
       {props.onRefresh && <PullToRefresh onRefresh={props.onRefresh} />}
       <header className="inbox-header">
         <div>
@@ -473,11 +483,11 @@ export function Inbox(props: InboxProps) {
           <p>{unreadTotal ? t(`${unreadTotal} ungelesen`, `${unreadTotal} unread`) : t("Alles gelesen", "All caught up")}</p>
         </div>
         <div className="inbox-toolbar">
-          <div className="inbox-filter" role="radiogroup" aria-label={t("Benachrichtigungen filtern", "Filter notifications")}>
-            <button type="button" role="radio" aria-checked={filter === "all"} onClick={() => setFilter("all")}>
+          <div className="inbox-filter" role="radiogroup" aria-label={t("Benachrichtigungen filtern", "Filter notifications")} onKeyDown={choiceKeys}>
+            <button type="button" role="radio" aria-checked={filter === "all"} tabIndex={filter === "all" ? 0 : -1} onClick={() => setFilter("all")}>
               {t("Alle", "All")}
             </button>
-            <button type="button" role="radio" aria-checked={filter === "unread"} onClick={() => setFilter("unread")}>
+            <button type="button" role="radio" aria-checked={filter === "unread"} tabIndex={filter === "unread" ? 0 : -1} onClick={() => setFilter("unread")}>
               {t("Ungelesen", "Unread")} <span className="inbox-count">{unreadTotal}</span>
             </button>
           </div>
@@ -514,7 +524,7 @@ export function Inbox(props: InboxProps) {
                   {categoryLabel(category, t)}
                 </h3>
                 <ul aria-labelledby={`inbox-day-${day} inbox-${day}-${category}`}>
-                  {clusters.map((c) => (c.length > 1 ? cluster(c) : row(c[0])))}
+                  {clusters.map((c) => (c.length > 1 ? cluster(`${day}:${category}:${similarKey(c[0].n, c[0].line)}`, c) : row(c[0])))}
                 </ul>
               </div>
             );
@@ -534,7 +544,7 @@ export function Inbox(props: InboxProps) {
       {more && !!items.length && (
         <div className="inbox-load">
           <button type="button" className="button" onClick={() => void loadMore()} disabled={loading} aria-busy={loading}>
-            {loading ? t("Lädt …", "Loading …") : t("Ältere laden", "Load older")}
+            {loading ? t("Wird geladen …", "Loading …") : t("Ältere laden", "Load older")}
           </button>
           {error && <p className="muted" role="status">{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</p>}
         </div>

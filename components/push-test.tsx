@@ -114,7 +114,7 @@ function noteText(t: Translate, target: PushTestTarget) {
   if (target.note === "relay-registration")
     notes.push(t("Das Relay hat die Registrierung abgelehnt; über Expo gesendet. Öffne die App einmal, damit sie sich neu beim Relay anmeldet.", "The relay refused the registration; sent through Expo. Open the app once so it registers with the relay again."));
   if (target.focus)
-    notes.push(t("Auf diesem Gerät ist ein Fokus aktiv – das System kann die Mitteilung still zustellen oder zurückhalten.", "A Focus is on for this device – the system may deliver the notification quietly or hold it back."));
+    notes.push(t("Auf diesem Gerät ist ein Fokus aktiv – das System kann die Benachrichtigung still zustellen oder zurückhalten.", "A Focus is on for this device – the system may deliver the notification quietly or hold it back."));
   return notes;
 }
 

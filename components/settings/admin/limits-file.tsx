@@ -6,6 +6,7 @@
 import { confirmAsk } from "../../confirm-dialog";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
+import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
 import { SettingGroup } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -16,6 +17,14 @@ import { counted } from "@/lib/counted";
 
 type T = ReturnType<typeof useT>;
 const num = (n: number) => n.toLocaleString(LOCALE_TAG);
+
+// The check's own sentences, the settings file's as well (./settings-file.tsx).
+export const fileText = {
+  ask: (t: T, n: number) => (n === 1 ? t("1 Änderung jetzt übernehmen?", "Apply 1 change now?") : t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`)),
+  errors: (t: T, n: number) => (n === 1 ? t("Die Datei enthält 1 Fehler – nichts wird geändert:", "The file has 1 error – nothing will be changed:") : t(`Die Datei enthält ${n} Fehler – nichts wird geändert:`, `The file has ${n} errors – nothing will be changed:`)),
+  changes: (t: T, n: number) => (n === 1 ? t("1 Änderung:", "1 change:") : t(`${n} Änderungen:`, `${n} changes:`)),
+  applied: (t: T, n: number) => (n === 1 ? t("1 Änderung übernommen.", "1 change applied.") : t(`${n} Änderungen übernommen.`, `${n} changes applied.`)),
+};
 
 function periodWord(t: T, period: QuotaSide["period"]) {
   return period === "day" ? t("am Tag", "a day") : period === "week" ? t("in der Woche", "a week") : period === "year" ? t("im Jahr", "a year") : t("im Monat", "a month");
@@ -44,7 +53,7 @@ export function changeText(t: T, c: LimitsChange): string {
     case "setting": {
       if (c.field === "defaultUserStorageMb") return t(`Standard: Speicher je Person ${mb(c.before)} → ${mb(c.after)}`, `Default: storage per person ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "maxUploadMb") return t(`Standard: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Default: largest file ${mb(c.before)} → ${mb(c.after)}`);
-      if (c.field === "defaultUserWorkspaces") return t(`Standard: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Default: own workspaces ${count(c.before)} → ${count(c.after)}`);
+      if (c.field === "defaultUserWorkspaces") return t(`Standard: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Default: owned workspaces ${count(c.before)} → ${count(c.after)}`);
       if (c.field === "unit") return t(`KI-Kontingente: Einheit ${unit(c.before)} → ${unit(c.after)}`, `AI quotas: unit ${unit(c.before)} → ${unit(c.after)}`);
       const link = (v: V) => (v ? String(v) : t("kein Link", "no link"));
       return t(`Link für mehr Speicher oder KI: ${link(c.before)} → ${link(c.after)}`, `Link for more storage or AI: ${link(c.before)} → ${link(c.after)}`);
@@ -52,7 +61,7 @@ export function changeText(t: T, c: LimitsChange): string {
     case "limits": {
       if (c.field === "storageMb") return t(`Gruppe ${c.name}: Speicher ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: storage ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "uploadMb") return t(`Gruppe ${c.name}: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: largest file ${mb(c.before)} → ${mb(c.after)}`);
-      if (c.field === "workspaces") return t(`Gruppe ${c.name}: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: own workspaces ${count(c.before)} → ${count(c.after)}`);
+      if (c.field === "workspaces") return t(`Gruppe ${c.name}: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: owned workspaces ${count(c.before)} → ${count(c.after)}`);
       if (c.field === "transcriptionMinutes") return t(`Gruppe ${c.name}: Transkriptionsminuten im Monat ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: transcription minutes a month ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "recordingMaxMinutes") return t(`Gruppe ${c.name}: längste Aufnahme ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: longest recording ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "liveTranscription") return t(`Gruppe ${c.name}: Live-Transkription ${onOff(c.before)} → ${onOff(c.after)}`, `Group ${c.name}: live transcription ${onOff(c.before)} → ${onOff(c.after)}`);
@@ -182,7 +191,7 @@ export function LimitsFile() {
   const apply = async () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
+    if (!(await confirmAsk(fileText.ask(t, n), t("Übernehmen", "Apply")))) return;
     void busyRun(async () => {
       const result = (await mutate({ action: "admin.limitsImport", file: text, dryRun: false })) as LimitsImportResult;
       setApplied(result);
@@ -206,25 +215,19 @@ export function LimitsFile() {
             <DownloadSimple size={16} aria-hidden />
             {t("Exportieren", "Export")}
           </button>
-          <label className={`button file-label${busy ? " disabled" : ""}`}>
+          <FileButton
+            accept=".json,application/json"
+            inputLabel={t("Datei mit Grenzen öffnen", "Open a file with limits")}
+            disabled={busy}
+            onFiles={async ([file]) => {
+              setText(await file.text());
+              setChecked(null);
+              setApplied(null);
+            }}
+          >
             <UploadSimple size={16} aria-hidden />
             {t("Datei öffnen", "Open file")}
-            <input
-              type="file"
-              accept=".json,application/json"
-              hidden
-              aria-label={t("Datei mit Grenzen öffnen", "Open a file with limits")}
-              disabled={busy}
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (!file) return;
-                setText(await file.text());
-                setChecked(null);
-                setApplied(null);
-              }}
-            />
-          </label>
+          </FileButton>
         </div>
         <label className="limits-file-label">
           {t("Datei (JSON)", "File (JSON)")}
@@ -254,7 +257,7 @@ export function LimitsFile() {
             {!current.ok ? (
               <>
                 <p className="limits-file-head" data-tone="error">
-                  {t(`Die Datei enthält ${current.errorCount} Fehler – nichts wird geändert:`, `The file has ${current.errorCount} error(s) – nothing will be changed:`)}
+                  {fileText.errors(t, current.errorCount)}
                 </p>
                 <ul className="limits-file-list">
                   {current.errors.map((e, i) => (
@@ -264,7 +267,7 @@ export function LimitsFile() {
               </>
             ) : current.changes.length ? (
               <>
-                <p className="limits-file-head">{t(`${current.changes.length} Änderungen:`, `${current.changes.length} changes:`)}</p>
+                <p className="limits-file-head">{fileText.changes(t, current.changes.length)}</p>
                 <ul className="limits-file-list">
                   {current.changes.map((c, i) => (
                     <li key={i}>{changeText(t, c)}</li>
@@ -285,7 +288,7 @@ export function LimitsFile() {
         )}
         {applied && (
           <p className="limits-file-head" role="status" data-tone="ok">
-            {applied.applied ? t(`${applied.changes.length} Änderungen übernommen.`, `${applied.changes.length} changes applied.`) : t("Keine Änderungen.", "No changes.")}
+            {applied.applied ? fileText.applied(t, applied.changes.length) : t("Keine Änderungen.", "No changes.")}
           </p>
         )}
       </div>

@@ -35,6 +35,7 @@ import {
   TreeStructure,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
+import { fadeAtEnd } from "../../scroll-fade";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
@@ -44,7 +45,6 @@ import { InsertMenu } from "./insert-menu";
 import { linkAround } from "./link";
 import { Item, keepCaret, Menu, type Run } from "./menu";
 import type { DocView } from "./view";
-import { shortcutLabel } from "./keys";
 import { PageDialog } from "./page-dialog";
 import { pictureFor } from "./picture";
 
@@ -77,16 +77,14 @@ export function Toolbar({
 }) {
   const t = useT();
   const [paging, setPaging] = useState(false);
-  const ctrl = t("Strg", "Ctrl");
-  const keyed = (name: string, key: string) => shortcutLabel(name, key, ctrl);
   const off = (id: Id) => !view || !!commands[id]?.disabled;
-  const tool = (id: Id, label: string, icon: ReactNode, toggle = false) => (
-    <IconButton key={id} icon={icon} label={label} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => execute(v, id))} />
+  const tool = (id: Id, label: string, icon: ReactNode, toggle = false, shortcut?: string) => (
+    <IconButton key={id} icon={icon} label={label} shortcut={shortcut} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => execute(v, id))} />
   );
   const end = (
     <div className="office-doc-group office-doc-tools-end">
       <IconButton icon={<TreeStructure />} label={t("Gliederung", "Outline")} disabled={!view} pressed={outline.open} onClick={outline.toggle} />
-      <IconButton icon={<MagnifyingGlass />} label={keyed(readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace"), "F")} disabled={!view} onClick={find} />
+      <IconButton icon={<MagnifyingGlass />} label={readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace")} shortcut="Mod+F" disabled={!view} onClick={find} />
       <span className="office-doc-review-toggle" data-count={review.total || undefined}>
         <IconButton icon={<Chats />} label={t("Kommentare und Änderungen", "Comments and changes")} disabled={!view} pressed={review.open} onClick={review.toggle} />
         {review.total > 0 && <span className="office-doc-badge" aria-hidden>{review.total > 99 ? "99+" : review.total}</span>}
@@ -102,19 +100,19 @@ export function Toolbar({
   const suggesting = commands["document-mode"]?.value === "suggesting";
   return (
     <div className="office-doc-tools" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-      <div className="office-doc-tools-scroll">
+      <div className="office-doc-tools-scroll" ref={fadeAtEnd}>
         <div className="office-doc-group">
-          {tool("undo", keyed(t("Rückgängig", "Undo"), "Z"), <ArrowCounterClockwise />)}
-          {tool("redo", keyed(t("Wiederholen", "Redo"), t("Umschalt+Z", "Shift+Z")), <ArrowClockwise />)}
+          {tool("undo", t("Rückgängig", "Undo"), <ArrowCounterClockwise />, false, "Mod+Z")}
+          {tool("redo", t("Wiederholen", "Redo"), <ArrowClockwise />, false, "Mod+Shift+Z")}
         </div>
         <div className="office-doc-group">
           <StyleSelect view={view} value={commands["linked-style"]?.value} disabled={off("linked-style")} run={run} />
           <FontSelects view={view} commands={commands} disabled={off("font-family")} run={run} />
         </div>
         <div className="office-doc-group">
-          {tool("bold", keyed(t("Fett", "Bold"), "B"), <TextB />, true)}
-          {tool("italic", keyed(t("Kursiv", "Italic"), "I"), <TextItalic />, true)}
-          {tool("underline", keyed(t("Unterstrichen", "Underline"), "U"), <TextUnderline />, true)}
+          {tool("bold", t("Fett", "Bold"), <TextB />, true, "Mod+B")}
+          {tool("italic", t("Kursiv", "Italic"), <TextItalic />, true, "Mod+I")}
+          {tool("underline", t("Unterstrichen", "Underline"), <TextUnderline />, true, "Mod+U")}
           {tool("strikethrough", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, true)}
           <Colors id="text-color" label={t("Textfarbe", "Text colour")} none={t("Automatisch", "Automatic")} colors={TEXT_COLORS} icon={<TextAUnderline />} value={commands["text-color"]?.value} disabled={off("text-color")} run={run} />
           <Colors id="highlight-color" label={t("Hervorheben", "Highlight")} none={t("Keine Farbe", "No colour")} colors={HIGHLIGHTS} icon={<HighlighterCircle />} value={commands["highlight-color"]?.value} disabled={off("highlight-color")} run={run} />
@@ -129,10 +127,10 @@ export function Toolbar({
           <Spacing value={Number(commands["line-height"]?.value)} disabled={off("line-height")} run={run} />
         </div>
         <div className="office-doc-group">
-          <Link view={view} href={commands.link?.value} disabled={off("link")} run={run} asked={asked?.what === "link" ? asked.at : 0} label={keyed(t("Link", "Link"), "K")} />
+          <Link view={view} href={commands.link?.value} disabled={off("link")} run={run} asked={asked?.what === "link" ? asked.at : 0} />
           <Picture view={view} disabled={off("image")} run={run} />
           <Tables commands={commands} disabled={off("table-insert") && off("table-delete")} run={run} />
-          <InsertMenu view={view} run={run} breakLabel={keyed(t("Seitenumbruch", "Page break"), "↵")} />
+          <InsertMenu view={view} run={run} />
           <IconButton icon={<Ruler />} label={t("Seite einrichten", "Page setup")} disabled={!view} onMouseDown={keepCaret} onClick={() => setPaging(true)} />
         </div>
         <div className="office-doc-group">
@@ -268,7 +266,7 @@ function Spacing({ value, disabled, run }: { value: number; disabled: boolean; r
   );
 }
 
-function Link({ view, href, disabled, run, asked, label }: { view: DocView | null; href: unknown; disabled: boolean; run: Run; asked: number; label: string }) {
+function Link({ view, href, disabled, run, asked }: { view: DocView | null; href: unknown; disabled: boolean; run: Run; asked: number }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -310,7 +308,7 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
     });
   };
   return (
-    <Menu label={label} icon={<LinkSimple />} disabled={disabled} active={!!before} wide open={open} onOpenChange={show}>
+    <Menu label={t("Link", "Link")} shortcut="Mod+K" icon={<LinkSimple />} disabled={disabled} active={!!before} wide open={open} onOpenChange={show}>
       <form
         className="office-doc-link"
         // Typing here is not the menu's quick search.

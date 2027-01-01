@@ -1,8 +1,9 @@
 "use client";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, api } from "./ui";
+import { focusOn } from "./focus-after";
 import type { BlockKind, TextChange } from "@/lib/text-diff";
 import type { DatabaseChanges, DocumentChanges } from "@/lib/version-history";
 
@@ -35,27 +36,50 @@ export function VersionChanges({
     [against, setAgainst] = useState(""),
     [reload, setReload] = useState(0),
     [restored, setRestored] = useState(0);
+  // After one paragraph the comparison stays until the new one is there, and
+  // the next "Restore" has the focus (after the last one, the comparison).
+  const comparison = `${pageId}/${rowId || ""}/${snapshotId}/${against}`;
+  const compared = useRef("");
+  const pressed = useRef<{ dialog: Element | null; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const last = pressed.current;
+    pressed.current = null;
+    if (!last || !result) return;
+    const buttons = last.dialog?.querySelectorAll<HTMLElement>(".diff-restore");
+    const next = buttons?.length ? buttons[Math.min(last.at, buttons.length - 1)] : last.dialog?.querySelector<HTMLElement>(".version-diff");
+    if (next) focusOn(next);
+  }, [result]);
   useEffect(() => {
     let active = true;
-    setResult(null);
+    if (compared.current !== comparison) setResult(null);
+    compared.current = comparison;
     setError("");
     const base = rowId
       ? `/api/pages/${pageId}/rows/${rowId}/snapshots/${snapshotId}/changes`
       : `/api/pages/${pageId}/snapshots/${snapshotId}/changes`;
     api<Result>(`${base}${against ? `?against=${against}` : ""}`)
       .then((r) => active && setResult(r))
-      .catch((e) => active && setError((e as Error).message));
+      .catch((e) => {
+        if (!active) return;
+        pressed.current = null;
+        setError((e as Error).message);
+      });
     return () => {
       active = false;
     };
-  }, [pageId, rowId, snapshotId, against, reload]);
+  }, [pageId, rowId, snapshotId, against, comparison, reload]);
   // One paragraph of the old version back into the document.
-  const restore = async (text: string, after: string | null, replace: string | null) => {
+  const restore = async (text: string, after: string | null, replace: string | null, button: Element) => {
+    // Still on the way: the comparison shown is the one before.
+    if (pressed.current) return;
+    const dialog = button.closest('[role="dialog"]');
+    pressed.current = { dialog, at: [...(dialog?.querySelectorAll(".diff-restore") ?? [])].indexOf(button) };
     try {
       await api("/api/command", { action: "snapshot.restoreBlock", pageId, rowId: rowId || null, snapshotId, text, after, replace });
       setRestored((n) => n + 1);
       setReload((n) => n + 1);
     } catch (e) {
+      pressed.current = null;
       setError((e as Error).message);
     }
   };
@@ -82,7 +106,7 @@ export function VersionChanges({
       {error && <p role="alert">{error}</p>}
       {restored > 0 && (
         <p role="status" className="muted small">
-          {t(`${restored} Absatz/Absätze wiederhergestellt.`, `${restored} paragraph(s) restored.`)}
+          {restored === 1 ? t("1 Absatz wiederhergestellt.", "1 paragraph restored.") : t(`${restored} Absätze wiederhergestellt.`, `${restored} paragraphs restored.`)}
         </p>
       )}
       {!result && !error && <p className="muted">{t("Vergleich wird geladen …", "Loading comparison …")}</p>}
@@ -160,7 +184,7 @@ export function TextChanges({
 }: {
   changes: (TextChange & { kind?: BlockKind })[];
   words?: { added: number; removed: number } | null;
-  onRestore?: (text: string, after: string | null, replace: string | null) => void;
+  onRestore?: (text: string, after: string | null, replace: string | null, button: Element) => void;
 }) {
   const t = useT();
   const blocks = useRef(new Map<number, HTMLParagraphElement>());
@@ -189,9 +213,10 @@ export function TextChanges({
     }
     return null;
   };
+  const short = (text: string) => (text.length > 80 ? `${text.slice(0, 78)}…` : text);
   const restoreButton = (i: number) =>
     onRestore && (changes[i].type === "removed" || changes[i].type === "changed") ? (
-      <button type="button" className="text-button diff-restore" onClick={() => onRestore(oldText(changes[i])!, previous(i), newText(changes[i]))}>
+      <button type="button" className="text-button diff-restore" aria-label={t(`Wiederherstellen: ${short(oldText(changes[i])!)}`, `Restore: ${short(oldText(changes[i])!)}`)} onClick={(e) => onRestore(oldText(changes[i])!, previous(i), newText(changes[i]), e.currentTarget)}>
         {t("Wiederherstellen", "Restore")}
       </button>
     ) : null;

@@ -11,8 +11,10 @@
 // (the `merge` key of `onChange`).
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, Minus, Plus, TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextUnderline } from "@phosphor-icons/react";
+import { focusKeys, tabStop } from "../choice-keys";
 import { useLocale, useT } from "../i18n";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/ink/fonts";
+import { colorName } from "@/lib/color-names";
 import { PEN_COLORS, TEXT_SIZES, WIDTH_RANGES, clampWidth } from "@/lib/ink/presets";
 import { LINE_HEIGHTS, TEXT_ALIGNS, type SharedTextLook, type TextAlign, type TextLookPatch } from "@/lib/ink/text-style";
 import { InkPopover } from "./ink-style-picker";
@@ -45,12 +47,14 @@ export const fontKinds = (t: T): Record<InkFont, string> => ({
 export function FontList({ value, onChange, labelledBy }: { value: InkFont | undefined | null; onChange: (font: InkFont | undefined) => void; labelledBy?: string }) {
   const t = useT();
   const kinds = fontKinds(t);
+  const fonts: (InkFont | undefined)[] = [undefined, ...INK_FONTS];
+  const chosen = value === null ? -1 : fonts.indexOf(value || undefined);
   return (
-    <div className="ink-panel-fonts" role="radiogroup" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t("Schrift", "Font")}>
-      {([undefined, ...INK_FONTS] as (InkFont | undefined)[]).map((font) => {
-        const on = value !== null && (value || undefined) === font;
+    <div className="ink-panel-fonts" role="radiogroup" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t("Schrift", "Font")} onKeyDown={focusKeys}>
+      {fonts.map((font, i) => {
+        const on = i === chosen;
         return (
-          <button key={font || "default"} type="button" role="radio" aria-checked={on} className={on ? "active" : ""} onClick={() => onChange(font)}>
+          <button key={font || "default"} type="button" role="radio" aria-checked={on} tabIndex={tabStop(i, chosen)} className={on ? "active" : ""} onClick={() => onChange(font)}>
             <span className={`ink-panel-font-name font-${font || "default"}`} style={{ fontFamily: inkFontFamily(font) }}>
               {font ? INK_FONT_NAMES[font] : t("Standard", "Default||font")}
             </span>
@@ -235,7 +239,7 @@ function ColorControls({
             type="button"
             className={`ink-swatch${value === c ? " active" : ""}`}
             style={{ "--swatch": c } as React.CSSProperties}
-            aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+            aria-label={own.includes(c) ? t(`Farbe ${c}`, `Colour ${c}`) : t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
           />
@@ -264,12 +268,15 @@ export function TextStyleBar({
   const fontId = useId();
   const sizeId = useId();
   const alignId = useId();
+  // Typing (with the colour): see InkPopover's `floating`.
+  const floating = !!color;
   const AlignIcon = look.align ? ALIGN_ICONS[look.align] : null;
   const fontName = look.font === null ? MIXED : look.font ? INK_FONT_NAMES[look.font] : "Helvetica";
   const sizeShown = look.size === null ? MIXED : `${look.size.toLocaleString(locale, { maximumFractionDigits: 1 })}`;
   return (
     <div className={`ink-text-bar ${className}`} role="group" aria-label={t("Textstil", "Text style")}>
       <InkPopover
+        floating={floating}
         label={t("Schrift", "Font")}
         title={`${t("Schrift", "Font")}: ${fontName}`}
         className="ink-text-font"
@@ -285,13 +292,13 @@ export function TextStyleBar({
         </div>
       </InkPopover>
       <InkPopover
+        floating={floating}
         label={t("Schriftgröße", "Text size")}
         title={`${t("Schriftgröße", "Text size")}: ${look.size === null ? MIXED : `${sizeShown} pt`}`}
         className="ink-text-size"
         button={
           <span className="ink-text-size-label">
-            {sizeShown}
-            <small>pt</small>
+            {sizeShown} <small>pt</small>
           </span>
         }
       >
@@ -304,6 +311,7 @@ export function TextStyleBar({
       <LookToggles look={look} onChange={onChange} />
       <span className="ink-text-sep" aria-hidden="true" />
       <InkPopover
+        floating={floating}
         label={t("Ausrichtung und Zeilenabstand", "Alignment and line spacing")}
         className="ink-text-align"
         button={AlignIcon ? <AlignIcon size={17} /> : <span className="ink-text-mixed">{MIXED}</span>}
@@ -315,6 +323,7 @@ export function TextStyleBar({
       </InkPopover>
       {color && (
         <InkPopover
+          floating={floating}
           label={t("Farbe", "Colour")}
           title={`${t("Farbe", "Colour")}: ${look.color ? look.color.toUpperCase() : MIXED}`}
           className="ink-selection-style"

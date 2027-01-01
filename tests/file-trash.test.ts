@@ -255,7 +255,7 @@ test("files no current content refers to are marked unused; version history does
   assert.equal((await listed(owner)).find((i) => i.id === inDoc)?.unused, true);
   assert.ok(await one("SELECT 1 FROM files WHERE id=? AND deleted_at IS NULL", inDoc));
 
-  // "Delete all unused" – of the current filter, into the trash.
+  // "Move all unused to the trash" – of the current filter, into the trash.
   const before = await mediaLibrary(owner, wid, { usage: "unused", query: "alt" });
   assert.deepEqual(before.items.map((i) => i.name), ["alt.png"]);
   assert.deepEqual(await act(owner, { action: "files.deleteUnused", workspaceId: wid, query: "alt" }), { ok: true, files: 1 });

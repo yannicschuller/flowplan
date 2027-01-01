@@ -12,7 +12,7 @@ Install new versions by hand or automatically – with the right image tag and a
 
 ::: steps
 
-1. **Read the release notes.** What changed is in the [releases on GitHub](https://github.com/yannicschuller/flowplan/releases) and under [What's new](/whats-new). Look out for **breaking changes** in particular: they say what you have to adjust before or after the update.
+1. **Read the release notes.** What changed is in the [releases on GitHub](https://github.com/yannicschuller/flowplan/releases) and under [All releases](/whats-new). Look out for **breaking changes** in particular: they say what you have to adjust before or after the update.
 2. **Back up.** On start, Flowplan brings the database up to date by itself. After that, the only way back is a backup from before – see [Back up first](#back-up-first).
 3. **Pick a moment.** With SQLite, Flowplan is unreachable for the seconds of the restart. Running [calls](/call-effects-and-privacy#when-the-connection-drops) go on meanwhile. {since=0.18.0}
 

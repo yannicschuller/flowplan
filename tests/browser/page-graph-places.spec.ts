@@ -55,6 +55,8 @@ test("the graph shows only the chosen databases, with relations as lines, and re
   await expect(canvas.locator(".graph-edge.relation")).toHaveCount(0);
   // Checking a switch outside the panel closed it on larger screens.
   if (!(await dialog.isVisible())) await chip.click();
+  // In the phone's sheet the select is as high as a finger needs it.
+  if (info.project.name === "mobile") expect((await page.locator(".graph-days .fp-select").boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await dialog.getByRole("checkbox", { name: "Direkt Verlinktes mitzeigen" }).check();
   await expect(dot("Hafen")).toHaveCount(1);
   await expect(canvas.locator(".graph-edge.relation")).toHaveCount(1);

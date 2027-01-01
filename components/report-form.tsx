@@ -56,6 +56,7 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
       {Object.entries(target).map(([key, value]) => value && <input key={key} type="hidden" name={key} value={value} />)}
       <label>
         {t("Grund", "Reason")}
+        {/* The browser's own list, not components/select.tsx: this form also works without scripts. */}
         <select name="reason" required value={reason} onChange={(e) => setReason(e.target.value)}>
           <option value="" disabled>
             {t("Bitte wählen", "Please choose")}

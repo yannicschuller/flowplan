@@ -7,7 +7,7 @@ filter: true
 
 All shortcuts at a glance. On Windows and Linux, <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd> and <kbd>Alt</kbd> for <kbd>⌥</kbd>.
 
-Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts – with a Russian layout, <kbd>⌘</kbd> <kbd>Z</kbd> is the key with “Я”. {since=0.9.8}
+Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts; with a Russian layout, <kbd>⌘</kbd> <kbd>Z</kbd> is the key with “Я”. {since=0.9.8}
 
 ## Everywhere
 
@@ -23,20 +23,22 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>B</kbd> / <kbd>V</kbd> | Show or hide the sidebar / the [document list](/tabs-and-split-view#document-list) {since=0.14.1} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Z</kbd> | Focus mode on or off |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>K</kbd> | Show or hide comments |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | Open or close [Ask AI](/ask-ai) (when the panel is open, focus moves into it; from there the shortcut closes it) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | Open or close [Ask AI](/ask-ai) (an open panel gets focus first) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | Open or close the [split view](/tabs-and-split-view#split-view) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | [Present](/reading-and-presenting#present) the document |
 | <kbd>⌘</kbd> <kbd>P</kbd> | With a page open: [print options](/print-and-pdf#print-and-pdf), then print (<kbd>Enter</kbd>); otherwise the browser's print |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Y</kbd> | [Journal](/journal#from-day-to-day): open today (of the journal used last) |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | [Collapse all sections](/reading-and-presenting#collapsing-sections) (of the open document or record) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | [Collapse all sections](/reading-and-presenting#collapsing-sections) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Expand all sections |
-| <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing – there it moves by words) |
+| <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing, there it moves by words) |
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
 | – | Light or dark theme (no default, your own shortcut possible) |
 | <kbd>Esc</kbd> | Close a dialog, menu or the search |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Take back a deletion, a move or a bulk edit while the notice with **Undo** shows (outside text fields; in the editor it undoes the last input) |
 
 Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kbd> can be changed, see [Your own shortcuts](#your-own-shortcuts).
+
+Tabs, colours, filters and scales are one stop each for <kbd>Tab</kbd>; inside, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> choose. Where a choice saves right away, confirm it with <kbd>Enter</kbd>. {since=0.18.0}
 
 > [!DESKTOP]
 > In the desktop app, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> switches to the next [profile](/desktop-app#several-instances-profiles) once more than one is saved.
@@ -45,7 +47,7 @@ Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kb
 
 ### Go to: key sequences {since=0.14.0}
 
-Two letters one after the other – first <kbd>G</kbd>, then the second – take you to a place. After the <kbd>G</kbd> a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd>, they only work outside text fields, the editor and open menus.
+Two letters one after the other, first <kbd>G</kbd>, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (such as <kbd>?</kbd>), they only work outside text fields, the editor and open menus.
 
 | Shortcut | Effect |
 | --- | --- |
@@ -61,22 +63,21 @@ Two letters one after the other – first <kbd>G</kbd>, then the second – take
 
 ## Your own shortcuts
 
-<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> in the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button, then press the new combination – <kbd>Esc</kbd> cancels. It applies at once, for your account on all devices.
+<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> in the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, press **Change** beside an action, then the new combination (<kbd>Esc</kbd> cancels). It applies at once on all your devices.
 
-The search field at the top filters by action or keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
+The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
-- The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.
-- The arrow resets an action to its default, **×** removes its shortcut altogether, **Reset all** restores every default. Your own shortcuts are marked **Custom**.
-- Combinations without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (like <kbd>?</kbd>) only work outside text fields and the editor.
-- The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.
+- The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default.
+- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.18.0}
+- The shortcuts of the editor, page tree, presentations and split view are fixed.
 
-For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press any digit. {since=0.14.1}
+For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the keys and press a digit. {since=0.14.1}
 
-When changing a shortcut, a letter or digit becomes a [key sequence](#go-to-key-sequences) if you press a second key right away; otherwise it counts on its own. {since=0.14.0}
+While changing, a letter or digit becomes a [key sequence](#go-to-key-sequences) if a second key follows right away. {since=0.14.0}
 
 In the [iPad app](/mobile-capture#ipad-windows-keyboard-and-handoff) with a hardware keyboard, holding <kbd>⌘</kbd> lists the shortcuts with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, your own included.
 
-The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> on a Mac, <kbd>Ctrl</kbd> <kbd>Alt</kbd> elsewhere); the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
+The overview names the keys as your device does; the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
 
 ## In a document
 
@@ -107,10 +108,10 @@ The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> o
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | With a table column selected: move the column left / right |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, also selected blocks or a selected table row or column |
-| <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6} |
+| <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then <kbd>Tab</kbd> leaves the text {since=0.18.0} |
 | ++⌥ F10++ | Open the text menu, with table cells selected their menu {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | With blocks selected: copy / cut the blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them back as blocks, also in another page {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them as blocks, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Line break within the same block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Undo / redo |
@@ -126,7 +127,8 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between pages |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages – also the year and month folders of a [journal](/journal#in-the-sidebar) |
-| <kbd>Enter</kbd> | Open the page |
+| <kbd>Enter</kbd> | Open the page; in **Select pages** select it (<kbd>Space</kbd> too) |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the page up or down {since=0.18.0} |
 | <kbd>⇧</kbd>-click | Select several pages |
 | <kbd>⌘</kbd>-click / middle mouse button | Open in a new [tab](/tabs-and-split-view#tabs) {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-click | Open in the [split view](#split-view) {since=0.9.6} |
@@ -138,7 +140,7 @@ The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces,
 | Shortcut | Effect |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the destinations |
-| <kbd>Enter</kbd> | Move the page there – for a database, choose the record (or none) first |
+| <kbd>Enter</kbd> | Move the page there; for a database, choose the record (or none) first |
 | <kbd>Esc</kbd> | Clear the search, a second time close the dialog |
 
 ## Presentation
@@ -152,7 +154,7 @@ The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces,
 
 ## Flashcards {since=0.10.0}
 
-In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. A shortcut of your own for **Study: open the due cards** is set under [Your own shortcuts](#your-own-shortcuts).
+In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. Set your own shortcut for **Study: open the due cards** under [Your own shortcuts](#your-own-shortcuts).
 
 | Shortcut | Action |
 | --- | --- |
@@ -177,7 +179,7 @@ In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. A sh
 | Hold ++⌘++ (desktop app) | Show the tabs' numbers {since=0.14.0} |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> (tab focused) | Move between tabs; <kbd>Enter</kbd> opens, <kbd>Delete</kbd> closes, ++⌥ ⇧ ←++/++⌥ ⇧ →++ moves |
 
-In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs – Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on.
+In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on.
 
 ## Split view
 
@@ -205,7 +207,7 @@ In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the b
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move the selected device in its rack by one unit (with <kbd>⇧</kbd> by five) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Change the selected device's height by one unit |
-| <kbd>Enter</kbd> | On a rack, device or cable: open its details |
+| <kbd>Enter</kbd> | Open the selected element; [more on the keyboard](/whiteboard-diagrams#board-by-keyboard) {since=0.18.0} |
 
 ## Databases
 
@@ -220,6 +222,10 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>Esc</kbd> | Cancel lifting or dragging; nothing is changed |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
+
+### In a table {since=0.18.0}
+
+The arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move between the cells, <kbd>⌘</kbd> <kbd>Home</kbd>/<kbd>End</kbd> to the first or last record. <kbd>Enter</kbd> or <kbd>F2</kbd> edits the cell, <kbd>Space</kbd> ticks a checkbox.
 
 ### In an open record {since=0.15.0}
 
@@ -258,7 +264,7 @@ In a text property (table cell, record; see [Formatted text](/database-propertie
 
 ## Workflows
 
-On a [workflow's](/workflows) canvas: <kbd>Tab</kbd> between nodes, arrow keys move, <kbd>Enter</kbd> opens the panel, <kbd>A</kbd> appends a node, <kbd>C</kbd> connects, <kbd>Delete</kbd> deletes, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>L</kbd> switches to the list, <kbd>F</kbd> fits the view. The overview is under [Workflows → Keyboard](/workflows#keyboard).
+All keys on a workflow's canvas are listed under [Workflows → Keyboard](/workflows#keyboard).
 
 ## In this documentation
 

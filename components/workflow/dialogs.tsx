@@ -8,7 +8,7 @@ import { useLocale } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
-import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
+import { isTrigger } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
 import { displayContext, nodeSummary, portLabel, typeName, type Issue, type Person, type Workspace, useStableT } from "./model";
 import { Palette } from "./palette";
@@ -66,7 +66,8 @@ export function ActivateDialog({
   flush: () => Promise<void>;
   onClose: () => void;
   onDone: () => void;
-  onPick: (nodeId: string) => void;
+  // Opens the node a problem names (none where there is no editor).
+  onPick?: (nodeId: string) => void;
   onError: (e: unknown, retry?: () => void) => void;
 }) {
   const t = useStableT();
@@ -119,7 +120,7 @@ export function ActivateDialog({
         ) : errors.length ? (
           <>
             <p>{t("Vor dem Aktivieren ist noch etwas zu tun:", "Something needs fixing before activating:")}</p>
-            <IssueList issues={issues} labels={labels} onPick={(id) => (onPick(id), onClose())} />
+            <IssueList issues={issues} labels={labels} onPick={onPick && ((id) => (onPick(id), onClose()))} />
           </>
         ) : (
           <>
@@ -177,7 +178,7 @@ export function ActivateDialog({
             {issues.length > 0 && (
               <>
                 <h3>{t("Hinweise", "Notes||hints")}</h3>
-                <IssueList issues={issues} labels={labels} onPick={(id) => (onPick(id), onClose())} />
+                <IssueList issues={issues} labels={labels} onPick={onPick && ((id) => (onPick(id), onClose()))} />
               </>
             )}
             <div className="wf-field">
@@ -337,7 +338,7 @@ export function TestDialog({
                 <option value="last">{t("Letztes echtes Ereignis", "Last real event")}</option>
                 {pageTrigger && <option value="page">{t("Seite wählen …", "Choose a page …")}</option>}
                 {recordTrigger && <option value="record">{t("Eintrag wählen …", "Choose a record …")}</option>}
-                <option value="custom">{["trigger.manual", "trigger.mail.received", "trigger.schedule"].includes(trigger?.type || "") ? t("Eigene Werte", "Own values") : t("Eigene Werte (JSON)", "Own values (JSON)")}</option>
+                <option value="custom">{["trigger.manual", "trigger.mail.received", "trigger.schedule"].includes(trigger?.type || "") ? t("Eigene Werte", "Custom values") : t("Eigene Werte (JSON)", "Custom values (JSON)")}</option>
               </Select>
             </div>
             {source === "page" && (
@@ -455,8 +456,6 @@ export function AppendDialog({ open, title, triggers, onPick, onClose }: { open:
     </Modal>
   );
 }
-
-export const writesData = (type: string) => !!nodeSpec(type) && (type.startsWith("action.") || type.startsWith("notify."));
 
 // The trigger's own form for "own values" of a test run.
 function CustomValues({ trigger, form, setForm, json, setJson, jsonId, t }: { trigger: WorkflowGraph["nodes"][number]; form: Record<string, string>; setForm: (f: Record<string, string>) => void; json: string; setJson: (v: string) => void; jsonId: string; t: (de: string, en: string) => string }) {

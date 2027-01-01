@@ -9,7 +9,7 @@ Streak, heatmap and tracker history on the journal page, and the review of a wee
 ## Overview on the journal page
 
 - **Streak**: how many days in a row you have written, plus the longest streak, entries and words.
-- **Heatmap**: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry. {since=0.18.0}
+- **Heatmap**: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry. On a phone a tap shows the month as a calendar, where you open the day. With the keyboard, <kbd>↑</kbd>/<kbd>↓</kbd> go from day to day, <kbd>←</kbd>/<kbd>→</kbd> by a week, <kbd>Home</kbd>/<kbd>End</kbd> to the first and last one. {since=0.18.0}
 - **On this day**: entries from a week, a month, half a year and whole years ago.
 - **Last 30 days**: the course of every tracker.
 - **List or calendar**: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.
@@ -37,7 +37,7 @@ The list is grouped by month, and by year as well from the second year on. A cli
 
 **Summarise with AI** in the review has the [AI](/ai-writing#summaries) sum up the week or month shown: highlights and achievements, a chronological overview and what is still open or needs following up – in the interface language. It works from each day's text, the completed and still open tasks, the trackers and places.
 
-- The result appears as a **preview** first; nothing is saved. **Copy**, **Retry** and **Discard** sit below it.
+- The result appears as a **preview** first; nothing is saved. **Copy**, **Try again** and **Discard** sit below it.
 - **Save as page** creates a sub-page of the journal, such as "AI summary October 2026", with a note that it was made with AI. There is one such page per journal and period: ask again for the same period and the review offers **Open** or **Create again and replace**. Replacing changes the page's content; the previous state stays in the version history.
 - A journal with a [PIN](/journal#pin-lock) is closed to the AI, even while it is unlocked. Days closed to the AI ([Close pages and spaces to AI](/ai#close-pages-and-spaces-to-ai)) stay out, with everything that belongs to them.
 - The button is only there when summaries are available to you and the AI may read the journal; otherwise it is greyed out or missing. The AI reads long periods in parts.

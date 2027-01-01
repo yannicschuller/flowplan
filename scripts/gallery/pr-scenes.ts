@@ -4,18 +4,18 @@
 // JSON: { scenes: [ids], files: { file: [ids] }, dropped: [ids] }.
 //
 //   git diff --name-only origin/main... | node --import tsx scripts/gallery/pr-scenes.ts \
-//     [--scenes-before <scenes.ts of the merge base> --scenes-after <scenes.ts of the head>]
+//     [--scenes-before <the scene files of the merge base, one after the other> --scenes-after <… of the head>]
 //
 // Only interface files count: components/**, app/**/*.css and the pages
 // under app/ (not app/api). A file maps to the scenes that name it in
-// `covers` (scripts/gallery/scenes.ts); otherwise to scenes by its name –
+// `covers` (scripts/gallery/scenes.ts, scenes/*.ts); otherwise to scenes by its name –
 // components/chat-panel.tsx or app/chat.css to the scenes "chat-…" – at most
 // PER_FILE of them; a file that matches nothing (app/globals.css, a shared
 // component) to a few central screens.
 //
-// A change to scripts/gallery/scenes.ts itself (with both versions given)
+// A change to the scene files themselves (SCENE_FILES, with both versions given)
 // picks the scenes whose own definition changed or is new – all of them,
-// first – and, for a changed helper function of that file, PER_FILE of the
+// first – and, for a changed helper function of theirs, PER_FILE of the
 // scenes that use it. At most MAX scenes in all, each rendered desktop and
 // phone, light and dark; the rest are listed as "dropped".
 import { readFileSync } from "node:fs";
@@ -25,6 +25,7 @@ export const MAX = 16;
 const PER_FILE = 3;
 export const FALLBACK = ["home", "document", "database-table"];
 export const SCENES_FILE = "scripts/gallery/scenes.ts";
+export const SCENE_FILES = /^scripts\/gallery\/(?:scenes|helpers)(?:\.ts$|\/.+\.ts$)/;
 
 export function isUiFile(file: string) {
   if (/^components\/.+\.(tsx|ts|css)$/.test(file)) return true;
@@ -68,7 +69,7 @@ function idsIn(block: string[], known: Iterable<string>) {
   return [...known].filter((id) => text.includes(`"${id}"`) || prefixes.some((p) => id.startsWith(p)));
 }
 
-// The parts of scenes.ts as written there: each scene of the `Scene[]`
+// The parts of the scene files as written there: each scene of the `Scene[]`
 // arrays (an element starting at two spaces' indent, `  {` … `  },`) by its
 // id, and each top-level helper (function or const outside those arrays) by
 // its name.
@@ -115,7 +116,7 @@ export function parseScenesSource(source: string, known: Iterable<string> = scen
   return { scenes, helpers };
 }
 
-// The scenes whose definition differs between two versions of scenes.ts:
+// The scenes whose definition differs between two versions of the scene files:
 // `direct` (changed or new), and `viaHelpers` (unchanged themselves, but
 // using a helper – directly or through another helper – that changed).
 export function changedScenes(before: string, after: string, known: Iterable<string> = sceneIds) {
@@ -146,7 +147,7 @@ export function scenesFor(changed: string[], sources: { before?: string; after?:
   }
   // Scenes whose own definition changed come first, all of them.
   const first: string[] = [];
-  if (list.includes(SCENES_FILE) && sources.before !== undefined && sources.after !== undefined) {
+  if (list.some((f) => SCENE_FILES.test(f)) && sources.before !== undefined && sources.after !== undefined) {
     const known = new Set(sceneIds);
     const { direct, viaHelpers } = changedScenes(sources.before, sources.after);
     first.push(...direct.filter((id) => known.has(id)));

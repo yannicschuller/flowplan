@@ -201,7 +201,6 @@ export function shapeOutline(shape: InkShape, width = 1.6): XY[] {
 }
 export const shapePoints = (shape: InkShape, width = 1.6, pressure = 0.5) => shapeOutline(shape, width).flatMap((p) => [r2(p.x), r2(p.y), pressure]);
 
-export const isClosedShape = (shape: InkShape) => shape.kind !== "line";
 export function shapeBounds(shape: InkShape, width = 1.6) {
   const pts = shapeOutline(shape, width);
   const xs = pts.map((p) => p.x),

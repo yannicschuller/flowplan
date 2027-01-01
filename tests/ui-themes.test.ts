@@ -201,7 +201,8 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(css, /\[data-ui-active-row="quiet"\] \.sidebar/);
   assert.match(css, /\[data-ui-property-row="hover"\] \.page-properties\.empty \{\s*opacity: 0;/);
   assert.match(view, /const iconTools = useUiSwitches\(\)\.viewTools === "icons" && !quiet;/);
-  assert.match(view, /\{!quiet && \(!iconTools \|\| toolsOpen \|\| viewShaped\) && \(/);
+  // Inside a page on a phone the tools are one row of their own (#2063).
+  assert.match(view, /\{!quiet && !phoneEmbed && \(!iconTools \|\| toolsOpen \|\| viewShaped\) && \(/);
   assert.match(app, /quietTopbar && !recordFull && <TopbarEdited/);
   assert.match(css, /\[data-ui-topbar="quiet"\] \.breadcrumb-workspace/);
   assert.match(app, /ui\.emptyPageStarters && data\.page\.kind === "document"/);
@@ -211,7 +212,7 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(css, /\[data-ui-starters="bottom"\] article/);
   assert.match(app, /\(ui\.documentListButton \|\| docList\) && <button/);
   assert.match(app, /editable && ui\.subpageButton \?/);
-  assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 2);
+  assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 3);
   assert.match(readFileSync("components/page-chrome.tsx", "utf8"), /noIcon && onIcon && \(/);
   // quietTree (#1704): no folder at a space, the arrow over the icon with a mouse only.
   assert.match(app, /\(!ui\.quietTree \|\| hasOwnSpaceIcon\(space\)\) && <SpaceIcon/);

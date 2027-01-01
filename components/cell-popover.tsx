@@ -11,23 +11,18 @@
 // Keys as in the other cell editors: Enter in a field saves and closes,
 // Escape closes without saving, Tab past the last control (Shift+Tab before
 // the first) saves and goes on from the cell. A click elsewhere saves and
-// closes. The focus goes back to the row after Enter and Escape.
+// closes. The focus goes back to the cell after Enter and Escape (#2033).
 //
-// On phones (SHEET_MEDIA, the table a view shows there on request, #1013)
-// the popover is a sheet along the bottom edge with the property's name on
-// top (#1354, app/mobile-ux.css): next to a cell it was a small box at the
-// screen's edge, its calendar's days too close for a finger. It stays put
-// while the table scrolls; the rest (keys, saving, closing) is the same.
+// Not on phones: there a date cell opens the date sheet of a record
+// (components/database-phone-date.tsx, #2063).
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { listPlacement, type ListPlacement } from "./select";
 import { useFollowScroll } from "@/lib/scroll-follow";
-import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { useMedia } from "./use-media";
 import { useBackLayer } from "./use-back-layer";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const shownFocusable = (root: ParentNode) =>
+export const shownFocusable = (root: ParentNode) =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
 
 export function CellPopover({
@@ -49,7 +44,6 @@ export function CellPopover({
   const anchor = useRef<HTMLSpanElement>(null),
     box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<ListPlacement | null>(null);
-  const sheet = useMedia(SHEET_MEDIA);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const closed = useRef(false),
     discarded = useRef(false);
@@ -117,25 +111,19 @@ export function CellPopover({
   });
   // From there it moves with the cell while the page or the table scrolls
   // (#1189).
-  useFollowScroll(box, sheet ? null : place?.scroll);
+  useFollowScroll(box, place?.scroll);
   // The editor's first field takes the focus once the popover is placed.
   const placed = !!place;
   useEffect(() => {
     if (placed) box.current?.querySelector<HTMLElement>("input, button, select")?.focus({ preventScroll: true });
   }, [placed]);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
-  const row = () => anchor.current?.closest<HTMLElement>("tr") ?? null;
   // Back keeps what was typed, as a press elsewhere does.
   useBackLayer(true, () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && box.current?.contains(active)) active.blur();
     close();
   });
-  // Back to the row (it takes ↑/↓ and Enter, components/database-view.tsx).
-  const toRow = () => {
-    const r = row();
-    if (r) requestAnimationFrame(() => r.isConnected && r.focus({ preventScroll: true }));
-  };
   // The control before or after the cell in the page, for Tab.
   const besideCell = (back: boolean) => {
     const cell = anchor.current?.closest("td") ?? anchor.current;
@@ -145,7 +133,7 @@ export function CellPopover({
     return back ? all.filter((el) => !after.includes(el)).at(-1) ?? null : after[0] ?? null;
   };
   const keyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // The table's keys (↑/↓ between rows, Enter opens the record) and the
+    // The table's keys (arrows between the cells, Enter edits one) and the
     // page's shortcuts stay out of the editor.
     e.stopPropagation();
     if (e.nativeEvent.isComposing) return;
@@ -153,15 +141,16 @@ export function CellPopover({
     if (e.key === "Escape") {
       e.preventDefault();
       discarded.current = true;
+      const cell = anchor.current?.closest("td");
       close();
-      toRow();
+      if (cell) requestAnimationFrame(() => document.activeElement === document.body && cell.focus({ preventScroll: true }));
     } else if (e.key === "Enter" && target instanceof HTMLInputElement) {
       e.preventDefault();
       // A date that cannot be read stays open with its message.
       if (box.current?.querySelector('[aria-invalid="true"]')) return;
       // Leaving the editor saves it (its blur); then it closes.
-      const r = row();
-      if (r) r.focus({ preventScroll: true });
+      const cell = anchor.current?.closest("td");
+      if (cell) cell.focus({ preventScroll: true });
       else target.blur();
       close();
     } else if (e.key === "Tab") {
@@ -198,7 +187,7 @@ export function CellPopover({
             role="dialog"
             aria-label={label}
             data-layer=""
-            className={`fp-select-list cell-popover${place.up ? " up" : ""}${place.fixed ? " fixed" : ""}${sheet ? " cell-popover-sheet" : ""}`}
+            className={`fp-select-list cell-popover${place.up ? " up" : ""}${place.fixed ? " fixed" : ""}`}
             onKeyDown={keyDown}
             onBlur={(e) => left(e.relatedTarget as Node | null)}
             // A press on the popover's background keeps the focus in the
@@ -208,11 +197,6 @@ export function CellPopover({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {sheet && (
-              <div className="cell-popover-title" aria-hidden="true">
-                {label}
-              </div>
-            )}
             {children(() => !discarded.current)}
           </div>,
           place.host,

@@ -6,7 +6,8 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { useReportDirty } from "./settings-draft";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { nextGridIndex } from "@/lib/menu-keys";
 import Papa from "papaparse";
 import { DownloadSimple, SlidersHorizontal } from "@phosphor-icons/react";
 import {
@@ -38,9 +39,11 @@ import {
 } from "@/lib/database-chart";
 import { numberFields } from "@/lib/cell-label";
 import { cellText } from "@/lib/cell-text";
+import { recordTitleText } from "@/lib/record-title-text";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
+import { inkOn } from "@/lib/workspace-theme";
 import { Modal, download } from "./ui";
 const paletteOf = (config: ChartConfig) =>
   chartPalettes[config.palette || "default"];
@@ -142,6 +145,24 @@ function AxisTitles({
     </>
   );
 }
+// The values of a chart: one stop for Tab, the arrow keys, Home and End move
+// from there. `keys` are the drawn ones in their order.
+function usePointStop(keys: string[]) {
+  const [at, setAt] = useState<string | null>(null);
+  const stop = at !== null && keys.includes(at) ? at : keys[0];
+  return (key: string) => ({
+    tabIndex: key === stop ? 0 : -1,
+    onFocus: () => setAt(key),
+    move: (e: ReactKeyboardEvent<SVGElement>) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const points = [...(e.currentTarget.ownerSVGElement?.querySelectorAll<SVGElement>(".chart-point") ?? [])];
+      const next = nextGridIndex(e.key, points.indexOf(e.currentTarget), points.length, 1);
+      if (next === null) return;
+      e.preventDefault();
+      points[next].focus();
+    },
+  });
+}
 // Also used outside databases (time reports) with `describe` for the labels.
 export function ChartGraphic({
   points,
@@ -175,19 +196,23 @@ export function ChartGraphic({
   const label = (p: ChartPoint) =>
     describe?.(p) ??
     `${p.label}: ${format(p.value)} · ${p.rows.length === 1 ? t("1 Eintrag", "1 record") : t(`${p.rows.length} Einträge`, `${p.rows.length} records`)}`;
-  const interaction = (p: ChartPoint) => ({
-    role: "button",
-    tabIndex: 0,
-    "aria-label": label(p),
-    onClick: () => onSelect(p.key),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
+  // A donut leaves out what has no part in it.
+  const point = usePointStop(available.filter((p) => config.kind !== "donut" || p.value).map((p) => p.key));
+  const interaction = (p: ChartPoint) => {
+    const { move, ...stop } = point(p.key);
+    return {
+      role: "button",
+      ...stop,
+      "aria-label": label(p),
+      onClick: () => onSelect(p.key),
+      onKeyDown: (e: ReactKeyboardEvent<SVGElement>) => {
+        if (e.key !== "Enter" && e.key !== " ") return move(e);
         e.preventDefault();
         onSelect(p.key);
-      }
-    },
-    className: "chart-point",
-  });
+      },
+      className: "chart-point",
+    };
+  };
   if (!available.length)
     return (
       <p className="muted">
@@ -253,6 +278,7 @@ export function ChartGraphic({
                   y={y(104, (a + b) / 2) + 4}
                   textAnchor="middle"
                   className="chart-segment-label"
+                  style={{ fill: inkOn(colors[i % colors.length]) }}
                 >
                   {short(format(p.value))}
                 </text>
@@ -497,19 +523,23 @@ function SeriesGraphic({
     const n = cell(p, s).rows.length;
     return `${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${n === 1 ? t("1 Eintrag", "1 record") : t(`${n} Einträge`, `${n} records`)}`;
   };
-  const interaction = (p: ChartPoint, s: ChartSeries) => ({
-    role: "button",
-    tabIndex: 0,
-    "aria-label": label(p, s),
-    onClick: () => onSelect(p.key + SEP + s.key),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
+  const point = usePointStop(available.flatMap((p) => series.filter((s) => cell(p, s).value !== null).map((s) => p.key + SEP + s.key)));
+  const interaction = (p: ChartPoint, s: ChartSeries) => {
+    const key = p.key + SEP + s.key;
+    const { move, ...stop } = point(key);
+    return {
+      role: "button",
+      ...stop,
+      "aria-label": label(p, s),
+      onClick: () => onSelect(key),
+      onKeyDown: (e: ReactKeyboardEvent<SVGElement>) => {
+        if (e.key !== "Enter" && e.key !== " ") return move(e);
         e.preventDefault();
-        onSelect(p.key + SEP + s.key);
-      }
-    },
-    className: "chart-point",
-  });
+        onSelect(key);
+      },
+      className: "chart-point",
+    };
+  };
   const color = (i: number) => colors[i % colors.length];
   if (!available.length)
     return (
@@ -1339,7 +1369,7 @@ export default function DatabaseChart({
             </p>
           )}
           <details className="chart-values" open={valuesOpen} onToggle={(e) => setValuesOpen(e.currentTarget.open)}>
-            <summary>{valuesOpen ? t("Werte ausblenden", "Hide values") : t("Werte anzeigen", "Show values")}</summary>
+            <summary className="fold-summary">{valuesOpen ? t("Werte ausblenden", "Hide values") : t("Werte anzeigen", "Show values")}</summary>
             <p className="chart-note muted">
               {t("Datenpunkt oder Gruppe auswählen, um Einträge zu öffnen. Mehrfachzuordnungen zählen in jeder Gruppe. Leere oder nicht numerische Messwerte werden ausgelassen; „–“ bedeutet kein berechenbarer Wert.", "Select a data point or group to open its records. Records in several groups count in each. Empty or non-numeric measures are left out; “–” means no computable value.")}
             </p>
@@ -1446,7 +1476,7 @@ export default function DatabaseChart({
                   onOpenRow(r.id);
                 }}
               >
-                <span>{cellText(r.cells.title) || t("Ohne Titel", "Untitled")}</span>
+                <span>{recordTitleText(r, fields, { fields, members, related, ...names, t }) || t("Ohne Titel", "Untitled")}</span>
                 {config.aggregate !== "count" && (
                   <small>{typeof r.cells[config.yField || ""] === "number" ? number(r.cells[config.yField || ""] as number) : cellText(r.cells[config.yField || ""]) || "–"}</small>
                 )}

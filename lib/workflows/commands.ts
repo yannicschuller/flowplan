@@ -35,25 +35,6 @@ import { contentLocale } from "../content-locale";
 import { exportWorkflow, importCommand } from "./portable";
 import { approvalDetail, decideApproval, hookCommand, listApprovals, listCredentials, listHooks, removeCredential, retryRun, setCredential, workflowResources } from "./actions";
 
-export const WORKFLOW_ACTIONS = [
-  "workflow.sync",
-  "workflow.draft",
-  "workflow.validate",
-  "workflow.activate",
-  "workflow.pause",
-  "workflow.test",
-  "workflow.run",
-  "workflow.run.cancel",
-  "workflow.restore",
-  "workflow.fromRule",
-  "workflow.run.retry",
-  "workflow.approve",
-  "workflow.hook",
-  "workflow.credential.set",
-  "workflow.credential.remove",
-  "workflow.import",
-] as const;
-
 export async function workflowCommand(user: Identity, action: string, b: Record<string, unknown>): Promise<unknown> {
   switch (action) {
     case "workflow.sync":

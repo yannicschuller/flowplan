@@ -472,10 +472,15 @@
   gap: 4px;
   align-items: center;
 }
-.wb-rack-port-main select,
-.wb-rack-connect select {
-  font-size: var(--text-sm);
+.wb-rack-port-main .fp-select,
+.wb-rack-connect .fp-select {
   min-width: 0;
+  font-size: var(--text-sm);
+}
+/* As tall as the port's name beside them. */
+.wb-rack-port-main .fp-select {
+  gap: var(--space-1);
+  padding: 4px 6px;
 }
 .wb-rack-port-extra {
   display: grid;
@@ -655,15 +660,19 @@
 .wb-rack-table tbody tr {
   cursor: pointer;
 }
-.wb-rack-table tbody tr:focus-visible {
+.wb-rack-table tbody tr:has(button:focus-visible) {
   background: var(--hover);
-  outline: none;
 }
 @media (hover: hover) {
   .wb-rack-table tbody tr:hover {
     background: var(--hover);
-    outline: none;
   }
+}
+.wb-rack-table td button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
 }
 .wb-rack-cable-chip {
   display: inline-block;

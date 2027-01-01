@@ -72,6 +72,24 @@ test("guests and members edit a shared page live together", async ({
       timeout: 15000,
     });
     await expect(editor).toContainText("Vom Gast");
+    // The buttons stay where they are while the content is being saved and
+    // once it is: a phone's second line of that text moved them away under
+    // the finger.
+    const live = guest.locator(".shared-live-status"),
+      save = guest.getByRole("button", { name: "Änderungen speichern", exact: true }),
+      gap = async () => Math.round((await save.boundingBox())!.y - (await editor.boundingBox())!.y - (await editor.boundingBox())!.height);
+    await expect(live).toContainText("Inhalt gespeichert");
+    const below = await gap();
+    await guest.route("**/api/share/**", async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+    await editor.click();
+    await guest.keyboard.type("!");
+    await expect(live).toContainText("wird gespeichert");
+    expect(await gap()).toBe(below);
+    await guest.unrouteAll({ behavior: "wait" });
+    await expect(live).toContainText("Inhalt gespeichert");
     // Saving ends editing and keeps the merged content.
     await guest
       .getByRole("button", { name: "Änderungen speichern", exact: true })

@@ -12,6 +12,7 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { HandPointing, X } from "@phosphor-icons/react";
 import { boardFlowlet, boardFlowletBindings, boardFlowletData, boardFlowletLabel, isBoardFlowlet, type FlowletPlacement } from "@/lib/flowlet-surfaces";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { FlowletHost } from "../flowlet-host";
 import { FlowletSelect, newPlacement, type SurfaceBlock } from "../flowlet-picker";
@@ -61,6 +62,7 @@ export function FlowletShape({ item, transform, live }: { item: WhiteboardItem; 
 }
 function LiveFlowlet({ item, placement }: { item: WhiteboardItem; placement: FlowletPlacement }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const board = useBoard()!;
   const on = useSyncExternalStore(subscribe, activeFlowlet, () => null) === item.id;
   const { quiet, transact, setProps } = board;
@@ -79,7 +81,7 @@ function LiveFlowlet({ item, placement }: { item: WhiteboardItem; placement: Flo
       {on && (
         <div className="wb-flowlet-bar">
           <span>{placement.label || "Flowlet"}</span>
-          <button type="button" className="icon-button" aria-label={t("Bedienen beenden", "Stop using")} title={t("Bedienen beenden (Esc)", "Stop using (Esc)")} onClick={() => setActiveFlowlet(null)}>
+          <button type="button" className="icon-button" aria-label={t("Bedienen beenden", "Stop using")} title={t("Bedienen beenden", "Stop using") + keyHints.suffix("Escape")} onClick={() => setActiveFlowlet(null)}>
             <X size={14} />
           </button>
         </div>

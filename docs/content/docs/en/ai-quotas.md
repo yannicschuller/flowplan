@@ -7,7 +7,7 @@ keywords: ai, quota, limit, tokens, cost, budget, usage, groups, exemption, work
 Administrators can limit how much AI is used through the [instance's provider](/ai#providers) – for the whole instance, as a default per person, for roles and groups and for single accounts, per day, week, month and year. Everyone sees how much they have left.
 
 > [!NOTE]
-> **Only the instance's provider counts.** An [own provider](/ai#for-users) with your own key and [on-device AI](/ai#on-device-ai-apple) never count and keep working when a quota is used up.
+> **Only the instance's provider counts.** A person's [own provider](/ai#for-users) with their own key and [on-device AI](/ai#on-device-ai-apple) never count and keep working when a quota is used up.
 
 ## What counts {since=0.11.0}
 
@@ -49,7 +49,7 @@ Which limit applies to a person: their own, else the **highest** of their groups
 
 **At most … for afterwards:** {since=0.11.3} Next to **go on with …**, **at most** limits the continuation per person – in the quotas' unit per day, week, month or year, for example 20,000,000 tokens a month; empty = unlimited as before. Only what ran with the model for afterwards counts. Once that is used up as well, AI is off until a period starts again (“AI off until …”); the instance's limit still applies on top. Which limit applies follows the other rules: the person's own rule, else the most generous of their groups and roles that go on (if one of them leaves the period open, it is open), else the default. When the unit changes, the limit starts empty. In the [export / import](/en/account-limits#export-import) it is `aiAfterTokens` (and `defaultAfterTokens`).
 
-**Right at the person or group:** under **Settings → Instance → Users** every person has, in the section **AI**, their **Quota** – **Inherited** (with what applies now), **Own limits** per day, week, month and year, or **Exempt** – and below it their usage per period with what is left. Groups have the same in the workspace's **Groups & permissions → Manage** dialog (administrators only). These are the same limits as in the table here, no second store. There you also set the [model](#model-per-person-and-group); the **Limits** table shows it in the **Model** column, the **By person** table the model that applies to each person. {since=0.11.0}
+**Right at the person or group:** under **Settings → Instance → Users** every person has, in the section **AI**, their **Quota** – **Inherited** (with what applies now), **Custom limits** per day, week, month and year, or **Exempt** – and below it their usage per period with what is left. Groups have the same in the workspace's **Groups & permissions → Manage** dialog (administrators only). These are the same limits as in the table here, no second store. There you also set the [model](#model-per-person-and-group); the **Limits** table shows it in the **Model** column, the **By person** table the model that applies to each person. {since=0.11.0}
 
 Under **Usage and limits** you see, for the chosen period, the usage of the whole instance, per person (sortable by usage, what is left or name, with the limit and where it comes from), per group and per model. The [AI statistics](/administration#monitoring) show the instance's limit as a line.
 
@@ -68,7 +68,7 @@ Which model applies to a person:
 2. else the **most capable** of their groups and roles – the one with the highest price per million tokens (input and output) by the [price list](/ai-quotas#what-counts); models without a price rank below priced ones, and among equals the name decides,
 3. else the **instance default**.
 
-This holds for every AI feature and is decided on the server. [Workflows](/workflows) use the model of the person they run as (the role **Administrators** does not count there, since workflows never run with administrator rights). An [own provider](/ai#for-users) and [on-device AI](/ai#on-device-ai-apple) choose their own model. If the instance switches to another kind of provider (say from Anthropic to OpenAI), the models set so far no longer apply until you choose them again – the table marks them **other provider – does not apply**. Every change is in the log under **Monitoring**.
+This holds for every AI feature and is decided on the server. [Workflows](/workflows) use the model of the person they run as (the role **Administrators** does not count there, since workflows never run with administrator rights). A person's [own provider](/ai#for-users) and [on-device AI](/ai#on-device-ai-apple) choose their own model. If the instance switches to another kind of provider (say from Anthropic to OpenAI), the models set so far no longer apply until you choose them again – the table marks them **other provider – does not apply**. Every change is in the log under **Monitoring**.
 
 ### Up to … – your choice {since=0.11.6}
 

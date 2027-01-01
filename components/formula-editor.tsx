@@ -74,6 +74,9 @@ export default function FormulaEditor({
   );
   const stored = rewriteFormulaReferences(source, draftFields, "store");
   const tooLong = stored.length > FORMULA_MAX_LENGTH;
+  // Where the error starts.
+  const line = syntax ? source.slice(0, syntax.start).split("\n").length : 0;
+  const column = syntax ? syntax.start - source.lastIndexOf("\n", Math.max(0, syntax.start - 1)) : 0;
   const range = formulaCompletionRange(source, cursor.start, cursor.end);
   const suggestions = formulaSuggestions(
     range.query,
@@ -264,9 +267,7 @@ export default function FormulaEditor({
             {t("Fehler markieren", "Highlight errors")}
           </button>
           <small>
-            {t("Zeile", "Line||text")}{" "}{source.slice(0, syntax.start).split("\n").length}, Zeichen{" "}
-            {syntax.start -
-              source.lastIndexOf("\n", Math.max(0, syntax.start - 1))}
+            {t(`Zeile ${line}, Zeichen ${column}`, `Line ${line}, character ${column}`)}
           </small>
         </p>
       ) : (
@@ -293,7 +294,7 @@ export default function FormulaEditor({
           )}
         </div>
         {!row && (
-          <small>{t("Vorschau ohne Datensatz; Eigenschaften sind leer.", "Preview without a record; properties are empty.")}</small>
+          <small>{t("Vorschau ohne Eintrag; Eigenschaften sind leer.", "Preview without a record; properties are empty.")}</small>
         )}
         {rows.length > 100 && (
           <small>{t("Die ersten 100 lesbaren Einträge stehen zur Auswahl.", "The first 100 readable records are available.")}</small>
@@ -320,7 +321,7 @@ export default function FormulaEditor({
         )}
       </section>
       <details className="formula-catalog" open>
-        <summary>{t("Funktionen und Eigenschaften", "Functions and properties")}</summary>
+        <summary className="fold-summary">{t("Funktionen und Eigenschaften", "Functions and properties")}</summary>
         <div className="formula-catalog-filters">
           <input
             type="search"

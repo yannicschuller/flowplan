@@ -48,7 +48,7 @@ export default function SpaceAccess({ spaceId, spaceName, visibility, onError }:
     return (
       <section className="space-access" aria-labelledby={`space-access-${spaceId}`} aria-busy="true">
         {heading}
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       </section>
     );
   const groups = info.groups.filter((g) => g.role);

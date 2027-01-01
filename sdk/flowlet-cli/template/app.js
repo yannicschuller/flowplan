@@ -46,6 +46,7 @@ function addForm() {
 }
 
 flowlet.ready.then((info) => {
+  document.body.classList.toggle("in-card", ["home", "dashboard"].includes(info.context.surface));
   if (!info.bindings.items.bound) {
     app.replaceChildren(element("p", "Choose a database under “Data sources” below.", "fp-muted"));
     return;

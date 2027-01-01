@@ -29,7 +29,7 @@ const ast = (file: string) =>
 
 // Umlauts, or a German word that English UI text does not use.
 const german =
-  /[äöüßÄÖÜ]|\b(und|oder|nicht|kein\w*|Keine?|Bitte|der|die|das|Der|Die|Das|eine?|mit|für|Zeile|Spalte|Seite|Datei|Bild|Neue?[rs]?|Speichern|Abbrechen|Bearbeiten|Zurück|Weiter|Fertig)\b/;
+  /[äöüßÄÖÜ]|\bz\. B\.|\b(und|oder|nicht|kein\w*|Keine?|Bitte|der|die|das|Der|Die|Das|eine?|mit|für|Zeile|Zeichen|Spalte|Projekt|Eintrag|Seite|Datei|Bild|Neue?[rs]?|Speichern|Abbrechen|Bearbeiten|Zurück|Weiter|Fertig)\b/;
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad", "translate", "serverT", "serverMessage", "localizedMessage", "englishMessage"]);
 const translated = (parents: Node[]) =>
   parents.some((p) => {
@@ -53,12 +53,12 @@ test("JSX texts and labels go through t() (no German in the English interface)",
       if (node.type === "JSXText") text = String(node.value).trim();
       else if (node.type === "StringLiteral" && parent?.type === "JSXExpressionContainer" && parents[parents.length - 2]?.type !== "JSXAttribute")
         text = String(node.value);
-      else if (
-        node.type === "StringLiteral" &&
-        parent?.type === "JSXAttribute" &&
-        /^(aria-label|aria-description|title|placeholder|alt|label)$/.test(String((parent.name as { name?: string })?.name))
-      )
-        text = String(node.value);
+      else if (node.type === "StringLiteral") {
+        // title="…" and title={"…"}
+        const attribute = parent?.type === "JSXExpressionContainer" ? parents[parents.length - 2] : parent;
+        if (attribute?.type === "JSXAttribute" && /^(aria-label|aria-description|title|placeholder|alt|label)$/.test(String((attribute.name as { name?: string })?.name)))
+          text = String(node.value);
+      }
       if (!text || !german.test(text) || translated(parents) || ALLOWED.some((a) => a.test(text!))) return;
       found.push(`${file}:${node.loc.start.line}: ${text.slice(0, 80)}`);
     });

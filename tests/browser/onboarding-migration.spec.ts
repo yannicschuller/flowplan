@@ -95,7 +95,7 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   // What for: other starters for projects, and a sample space to try.
   await expect(dialog.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" })).toBeVisible();
   await dialog.getByRole("radio", { name: "Projekte & Tickets" }).check();
-  await dialog.getByText("Gleich Seiten anlegen (optional)").click();
+  await dialog.getByText("Gleich Seiten erstellen (optional)").click();
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: /^Sprint-Board/ }).click();
   await dialog.getByRole("button", { name: "Beispielbereich erstellen" }).click();

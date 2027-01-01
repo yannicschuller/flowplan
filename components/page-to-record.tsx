@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
+import { counted } from "@/lib/counted";
 import { Select } from "./select";
 import { api, Modal } from "./ui";
 
@@ -65,10 +66,16 @@ function PropertyValues({ workspaceId, pageIds, databaseId, staysPage }: { works
     <div className="page-to-record-values" role="note">
       <p>
         <strong>
-          {t(
-            `${values.matched.length} Eigenschaft(en) werden übernommen, ${values.unmatched.length} passen nicht.`,
-            `${values.matched.length} property value(s) come along, ${values.unmatched.length} don't fit.`,
-          )}
+          {[
+            values.matched.length === 1
+              ? t("1 Eigenschaft wird übernommen.", "1 property value comes along.")
+              : values.matched.length > 1 && t(`${values.matched.length} Eigenschaften werden übernommen.`, `${values.matched.length} property values come along.`),
+            values.unmatched.length === 1
+              ? t("1 Eigenschaft passt nicht.", "1 property value doesn't fit.")
+              : values.unmatched.length > 1 && t(`${values.unmatched.length} Eigenschaften passen nicht.`, `${values.unmatched.length} property values don't fit.`),
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </strong>
       </p>
       <ul className="page-to-record-summary">
@@ -226,8 +233,8 @@ export function PageToRecord({
   }, [pageId]);
   const ends = plan
     ? [
-        plan.grants ? t(`${plan.grants} Seitenfreigabe(n) für Personen`, `${plan.grants} page permission(s) for people`) : "",
-        plan.shareLinks ? t(`${plan.shareLinks} Freigabelink(s)`, `${plan.shareLinks} share link(s)`) : "",
+        plan.grants ? counted(t, "pagePermissions", plan.grants) : "",
+        plan.shareLinks ? counted(t, "shareLinks", plan.shareLinks) : "",
         plan.published ? t("die Veröffentlichung im Web", "the publication on the web") : "",
       ].filter(Boolean)
     : [];
@@ -270,16 +277,16 @@ export function PageToRecord({
               : plan.mode === "file"
                 ? plan.file?.shown
                   ? t(
-                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file.name}“ kommt in eine Dateien-Eigenschaft und bleibt oben im Dokument des Eintrags zu sehen, mit Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file.name}” goes into a Files property and still shows at the top of the record's document, with its comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file.name}“ kommt in eine Dateien-Eigenschaft und bleibt oben im Dokument des Eintrags zu sehen, mit Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file.name}” goes into a Files property and still shows at the top of the record's document, with its comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                     )
                   : t(
-                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                     )
                 : t(
-                    `„${plan.title}“ wird ein Eintrag der gewählten Datenbank – mit Inhalt, Dateien, Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                    `“${plan.title}” becomes a record of the chosen database – with its content, files, comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
+                    `„${plan.title}“ wird ein Eintrag der gewählten Datenbank – mit Inhalt, Dateien, Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                    `“${plan.title}” becomes a record of the chosen database – with its content, files, comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                   )}
           </p>
           {refused && (
@@ -302,10 +309,15 @@ export function PageToRecord({
           {plan.workspaceId && target && <PropertyValues workspaceId={plan.workspaceId} pageIds={[pageId]} databaseId={target} staysPage={plan.mode === "subpage"} />}
           {plan.mode !== "subpage" && plan.subpages > 0 && (
             <p className="muted small">
-              {t(
-                `${plan.subpages} Unterseite(n) bleiben Seiten und werden Unterseiten des Eintrags – bei einer Datenbank in einem anderen Bereich rücken sie eine Ebene nach oben.`,
-                `${plan.subpages} sub-page(s) stay pages and become sub-pages of the record – with a database in another space they move up one level.`,
-              )}
+              {plan.subpages === 1
+                ? t(
+                    "1 Unterseite bleibt eine Seite und wird Unterseite des Eintrags – bei einer Datenbank in einem anderen Bereich rückt sie eine Ebene nach oben.",
+                    "1 sub-page stays a page and becomes a sub-page of the record – with a database in another space it moves up one level.",
+                  )
+                : t(
+                    `${plan.subpages} Unterseiten bleiben Seiten und werden Unterseiten des Eintrags – bei einer Datenbank in einem anderen Bereich rücken sie eine Ebene nach oben.`,
+                    `${plan.subpages} sub-pages stay pages and become sub-pages of the record – with a database in another space they move up one level.`,
+                  )}
             </p>
           )}
           {ends.length > 0 && (
@@ -400,9 +412,9 @@ export function PagesToRecords({
     shareLinks = sum("shareLinks"),
     published = plan?.pages.filter((p) => p.published).length ?? 0;
   const ends = [
-    grants ? t(`${grants} Seitenfreigabe(n) für Personen`, `${grants} page permission(s) for people`) : "",
-    shareLinks ? t(`${shareLinks} Freigabelink(s)`, `${shareLinks} share link(s)`) : "",
-    published ? t(`die Veröffentlichung im Web von ${published} Seite(n)`, `the publication on the web of ${published} page(s)`) : "",
+    grants ? counted(t, "pagePermissions", grants) : "",
+    shareLinks ? counted(t, "shareLinks", shareLinks) : "",
+    published === 1 ? t("die Veröffentlichung einer Seite im Web", "the publication of one page on the web") : published ? t(`die Veröffentlichung von ${published} Seiten im Web`, `the publication of ${published} pages on the web`) : "",
   ].filter(Boolean);
   const chosen = plan?.databases.find((d) => d.id === target);
   const refusedTarget = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
@@ -435,26 +447,35 @@ export function PagesToRecords({
           }}
         >
           <p>
-            {t(
-              `${count} Seite(n) kommen in die gewählte Datenbank. Links auf sie zeigen danach auf die Einträge, die Standardvorlage der Datenbank wird übernommen.`,
-              `${count} page(s) go into the chosen database. Links to them then point to the records, and the database's default record template applies.`,
-            )}
+            {count === 1
+              ? t(
+                  "1 Seite kommt in die gewählte Datenbank. Links auf sie zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.",
+                  "1 page goes into the chosen database. Links to it then point to the record, and the database's default record template applies.",
+                )
+              : t(
+                  `${count} Seiten kommen in die gewählte Datenbank. Links auf sie zeigen danach auf die Einträge, die Standardvorlage der Datenbank wird übernommen.`,
+                  `${count} pages go into the chosen database. Links to them then point to the records, and the database's default record template applies.`,
+                )}
           </p>
           <ul className="page-to-record-summary">
             {documents > 0 && (
               <li>
-                {t(
-                  `${documents} Dokument(e) werden Einträge – mit Inhalt, Dateien, Kommentaren und Versionen.`,
-                  `${documents} document(s) become records – with their content, files, comments and versions.`,
-                )}
+                {documents === 1
+                  ? t("1 Dokument wird ein Eintrag – mit Inhalt, Dateien, Kommentaren und Versionen.", "1 document becomes a record – with its content, files, comments and versions.")
+                  : t(
+                      `${documents} Dokumente werden Einträge – mit Inhalt, Dateien, Kommentaren und Versionen.`,
+                      `${documents} documents become records – with their content, files, comments and versions.`,
+                    )}
               </li>
             )}
             {files > 0 && (
               <li>
-                {t(
-                  `${files} Datei-Seite(n) werden Einträge, ihre Datei kommt in eine Dateien-Eigenschaft.`,
-                  `${files} file page(s) become records, their file goes into a Files property.`,
-                )}{" "}
+                {files === 1
+                  ? t("1 Datei-Seite wird ein Eintrag, ihre Datei kommt in eine Dateien-Eigenschaft.", "1 file page becomes a record, its file goes into a Files property.")
+                  : t(
+                      `${files} Datei-Seiten werden Einträge, ihre Dateien kommen in eine Dateien-Eigenschaft.`,
+                      `${files} file pages become records, their files go into a Files property.`,
+                    )}{" "}
                 {shown > 0 &&
                   t(
                     `Bilder, PDFs und andere angezeigte Dateien (${shown}) bleiben zusätzlich oben im Dokument des Eintrags zu sehen.`,
@@ -464,18 +485,28 @@ export function PagesToRecords({
             )}
             {others > 0 && (
               <li>
-                {t(
-                  `${others} Seite(n) anderer Art (Whiteboard, Notizbuch, Journal, Dashboard, Workflow) bleiben Seiten, jede unter einem neuen Eintrag mit ihrem Titel und Symbol.`,
-                  `${others} page(s) of another kind (whiteboard, notebook, journal, dashboard, workflow) stay pages, each below a new record with its title and icon.`,
-                )}
+                {others === 1
+                  ? t(
+                      "1 Seite anderer Art (Whiteboard, Notizbuch, Journal, Dashboard, Workflow) bleibt eine Seite, unter einem neuen Eintrag mit ihrem Titel und Symbol.",
+                      "1 page of another kind (whiteboard, notebook, journal, dashboard, workflow) stays a page, below a new record with its title and icon.",
+                    )
+                  : t(
+                      `${others} Seiten anderer Art (Whiteboard, Notizbuch, Journal, Dashboard, Workflow) bleiben Seiten, jede unter einem neuen Eintrag mit ihrem Titel und Symbol.`,
+                      `${others} pages of another kind (whiteboard, notebook, journal, dashboard, workflow) stay pages, each below a new record with its title and icon.`,
+                    )}
               </li>
             )}
             {subpages > 0 && (
               <li>
-                {t(
-                  `${subpages} Unterseite(n) bleiben Seiten und werden Unterseiten der Einträge – bei einer Datenbank in einem anderen Bereich rücken die Unterseiten von Dokumenten und Datei-Seiten eine Ebene nach oben.`,
-                  `${subpages} sub-page(s) stay pages and become sub-pages of the records – with a database in another space the sub-pages of documents and file pages move up one level.`,
-                )}
+                {subpages === 1
+                  ? t(
+                      "1 Unterseite bleibt eine Seite und wird Unterseite ihres Eintrags – bei einer Datenbank in einem anderen Bereich rückt die Unterseite eines Dokuments oder einer Datei-Seite eine Ebene nach oben.",
+                      "1 sub-page stays a page and becomes a sub-page of its record – with a database in another space the sub-page of a document or file page moves up one level.",
+                    )
+                  : t(
+                      `${subpages} Unterseiten bleiben Seiten und werden Unterseiten der Einträge – bei einer Datenbank in einem anderen Bereich rücken die Unterseiten von Dokumenten und Datei-Seiten eine Ebene nach oben.`,
+                      `${subpages} sub-pages stay pages and become sub-pages of the records – with a database in another space the sub-pages of documents and file pages move up one level.`,
+                    )}
               </li>
             )}
           </ul>
@@ -510,7 +541,7 @@ export function PagesToRecords({
           )}
           {plan.refused.length > 0 && (
             <div className="page-to-record-ends" role="note">
-              <strong>{t(`${plan.refused.length} Seite(n) werden übersprungen:`, `${plan.refused.length} page(s) are skipped:`)}</strong>
+              <strong>{plan.refused.length === 1 ? t("1 Seite wird übersprungen:", "1 page is skipped:") : t(`${plan.refused.length} Seiten werden übersprungen:`, `${plan.refused.length} pages are skipped:`)}</strong>
               <ul className="page-to-record-summary">
                 {plan.refused.map((r) => (
                   <li key={r.id}>
@@ -526,7 +557,7 @@ export function PagesToRecords({
               {t("Abbrechen", "Cancel")}
             </button>
             <button className="button primary" disabled={busy || !target || !count}>
-              {busy ? t("Wird verschoben …", "Moving …") : t(`${count} Seite(n) verschieben`, `Move ${count} page(s)`)}
+              {busy ? t("Wird verschoben …", "Moving …") : count === 1 ? t("1 Seite verschieben", "Move 1 page") : t(`${count} Seiten verschieben`, `Move ${count} pages`)}
             </button>
           </div>
         </form>

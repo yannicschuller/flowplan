@@ -88,7 +88,7 @@ export function TeamList({ data, workspaceId, onOpen, onChanged }: { data: OwnAp
             <input id={`${id}-title`} required maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <button type="submit" className="button" disabled={saving}>
-            <Plus size={16} aria-hidden /> {t("Teamseite anlegen", "Create team page")}
+            <Plus size={16} aria-hidden /> {t("Teamseite erstellen", "Create team page")}
           </button>
         </form>
       )}

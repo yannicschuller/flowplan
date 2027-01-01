@@ -98,7 +98,7 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   // Published with a note.
   await editor.getByRole("button", { name: "Veröffentlichen …" }).click();
   const publish = page.getByRole("dialog", { name: "Version veröffentlichen" });
-  await expect(publish.getByText("Datensätze der verknüpften Datenbanken lesen")).toBeVisible();
+  await expect(publish.getByText("Einträge der verknüpften Datenbanken lesen")).toBeVisible();
   await publish.getByLabel("Was ist neu? (freiwillig)").fill("Erste Fassung");
   await publish.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
   await expect(editorOf(page)).toHaveCount(0);

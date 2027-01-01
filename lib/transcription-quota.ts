@@ -21,7 +21,7 @@
 // request's timeout plus a margin) and is swept.
 import { randomUUID } from "node:crypto";
 import { HttpError } from "./auth";
-import { all, lockFor, one, run, transaction } from "./db";
+import { lockFor, one, run, transaction } from "./db";
 import type { Identity } from "./types";
 import { effectiveUserLimits, MAX_RECORDING_MINUTES } from "./user-limits";
 
@@ -174,11 +174,4 @@ export async function settleTranscription(reservation: TranscriptionReservation,
 // The request failed: nothing counts.
 export async function releaseTranscription(reservation: TranscriptionReservation) {
   await run("DELETE FROM transcription_reservations WHERE id=?", reservation.id);
-}
-
-// For the administration: the seconds of the current month per account.
-export async function transcriptionUsageByUser(now = Date.now()) {
-  return new Map(
-    (await all<{ user_id: string; seconds: number }>("SELECT user_id,seconds FROM transcription_usage WHERE month=?", usageMonth(now))).map((r) => [r.user_id, Number(r.seconds)]),
-  );
 }

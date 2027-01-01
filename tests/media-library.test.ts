@@ -118,6 +118,18 @@ test("the media overview pages through large libraries", async () => {
   );
 });
 
+test("documents are found behind a page full of newer pictures, by the server's own filter", async () => {
+  const p = await page("Viele Bilder");
+  await file(p, "dokfilter-alt.pdf", "application/pdf");
+  await file(p, "dokfilter-alt.csv", "text/csv");
+  for (let i = 0; i < MEDIA_PAGE; i++) await file(p, `dokfilter-${i}.png`, "image/png");
+  await file(p, "dokfilter-film.mp4", "video/mp4");
+  await file(p, "dokfilter-ton.mp3", "audio/mpeg");
+  const found = await mediaLibrary(owner, wid, { kind: "document", query: "dokfilter-" });
+  assert.deepEqual(found.items.map((i) => i.name).sort(), ["dokfilter-alt.csv", "dokfilter-alt.pdf"]);
+  assert.equal(found.total, 2);
+});
+
 test("a file that can't be deleted says why: a locked page, or a page this person can only read (#911)", async () => {
   const locked = await page("Gesperrte Seite mit einem sehr langen Namen, der nicht auf die Karte passt");
   await file(locked, "gesperrt.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

@@ -204,7 +204,7 @@ export async function recordValues(user: Identity, refs: readonly RecordValueRef
 export async function recordProperties(user: Identity, pageId: string, rowId: string, options: RecordValueOptions = {}): Promise<{ record: string; properties: RecordProperty[] }> {
   const database = await readableDatabase(user, pageId);
   const rows = database ? await readableRows(user, database, [rowId]) : [];
-  if (!database || !rows.length) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (!database || !rows.length) throw new HttpError(404, "Eintrag nicht gefunden.");
   const fields = database.fields.filter(suitableProperty);
   const value = await valuesOf(user, database, rows, fields, options);
   const properties = fields.flatMap((field) => {

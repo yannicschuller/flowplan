@@ -24,6 +24,7 @@ From a checkout of the Flowplan repository, `flowlet` is `node sdk/flowlet-cli/b
 - Requests only to origins in `grants` (`network:https://api.example.org`), and only when the administrators allow them.
 - Write text with `textContent`, never `innerHTML`: record values come from other people.
 - Colours from the SDK's variables (`--fp-text`, `--fp-bg`, `--fp-accent`, `--fp-border`, `--fp-muted`), so dark mode and high contrast work. Must fit a phone's width. The height follows by itself.
+- The frame has no padding: `body { padding: 12px }`, and 2px on the home page and dashboards (`info.context.surface` is `home` or `dashboard`), where the card has some already. The template does it.
 
 ## Manifest
 

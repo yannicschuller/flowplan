@@ -79,7 +79,10 @@ test("PDF viewer: internal links jump, external links ask, the contents list jum
   await page.getByRole("alertdialog").getByRole("button", { name: "Abbrechen" }).click();
 
   // The contents: nested, a tap jumps.
-  await viewer.getByRole("button", { name: "Inhalt" }).click();
+  if (info.project.name === "mobile") {
+    await viewer.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Inhalt" }).click();
+  } else await viewer.getByRole("button", { name: "Inhalt" }).click();
   const contents = viewer.getByRole("navigation", { name: "Inhalt" });
   await expect(contents.getByRole("button")).toHaveText(["Kapitel 11", "Abschnitt 1.12", "Kapitel 22", "Anhang3", "Anhang A3"]);
   await viewer.locator(".pdf-viewer-pages-area").evaluate((el) => el.scrollTo({ top: 0 }));
@@ -129,6 +132,14 @@ test("notebook from a PDF: the outline becomes its contents, links jump to the s
   await expect(tab).toHaveAttribute("aria-selected", "true");
   const entries = page.locator(".notebook-outline-list .notebook-outline-open");
   await expect(entries).toHaveCount(5);
+  // Alt and an arrow to the side nest an entry, and do not leave the page.
+  const chapter = page.locator(".notebook-outline-entry", { hasText: "Kapitel 2" });
+  await expect(chapter).toHaveClass(/level-0/);
+  await chapter.locator(".notebook-outline-open").press("Alt+ArrowRight");
+  await expect(chapter).toHaveClass(/level-1/);
+  await chapter.locator(".notebook-outline-open").press("Alt+ArrowLeft");
+  await expect(chapter).toHaveClass(/level-0/);
+  expect(page.url()).toContain(`page=${id}`);
   await entries.filter({ hasText: "Anhang A" }).click();
   await expect(sheets.nth(2)).toBeInViewport({ ratio: 0.3 });
   if (await tab.isVisible()) await page.keyboard.press("Escape");

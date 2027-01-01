@@ -29,6 +29,7 @@
 // anchor inside it takes its containers.
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { following as live } from "./following";
 
 export type ScrollAxis = "x" | "y";
 // One container and axis: its scroll offset when the anchor was measured
@@ -158,10 +159,6 @@ export function sameSnapshot(a: ScrollSnapshot | null | undefined, b: ScrollSnap
   return a.length === b.length && a.every((t, i) => t.source === b[i].source && t.axis === b[i].axis && t.at === b[i].at && t.end === b[i].end);
 }
 
-// `base`: the element's own `translate` (without the following).
-type Live = { tracks: ScrollTrack[]; animations: Animation[]; base: string };
-const live = new WeakMap<Element, Live>();
-
 const sameTracks = (a: ScrollTrack[], b: ScrollTrack[]) =>
   a.length === b.length && a.every((t, i) => t.source === b[i].source && t.axis === b[i].axis && t.end === b[i].end);
 
@@ -223,9 +220,6 @@ export function stopFollowing(el: Element | null | undefined) {
   for (const a of current.animations) a.cancel();
   live.delete(el);
 }
-
-/** Whether `el` follows scrolling (it is then the frame of fixed boxes in it). */
-export const isFollowing = (el: Element | null | undefined) => !!el && live.has(el);
 
 /**
  * What the following moves `el` by now, to measure where it was placed:

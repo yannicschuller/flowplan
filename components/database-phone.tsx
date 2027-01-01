@@ -45,6 +45,7 @@ import { haptic } from "@/lib/haptics";
 import { LONG_PRESS_MS, useLongPress } from "./long-press";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/lib/feed-folds";
+import type { ViewTool } from "@/lib/view-toolbar";
 import {
   PHONE_TABLE_KEY,
   groupFoldKey,
@@ -572,7 +573,88 @@ function useHideOnScroll(ref: React.RefObject<HTMLElement | null>, mark: React.R
   return hidden;
 }
 
-export type PhoneSheet = "search" | "filter" | "sort" | "group" | null;
+export type PhoneSheet = "search" | ViewTool | null;
+
+/**
+ * The sheet of a view's tool: search, filter, sort, group or the properties
+ * shown, each the toolbar's own panel (`children`).
+ */
+export function PhoneToolSheet({
+  sheet,
+  onClose,
+  query,
+  onQuery,
+  onReset,
+  children,
+}: {
+  sheet: Exclude<PhoneSheet, null>;
+  onClose: () => void;
+  query: string;
+  onQuery: (query: string) => void;
+  // "Zurücksetzen" at the foot of the sort and group sheets (the filter
+  // sheet has its own, components/database-toolbar.tsx).
+  onReset?: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const titles: Record<Exclude<PhoneSheet, null>, string> = {
+    search: t("Suchen", "Search"),
+    filter: t("Filter", "Filters"),
+    sort: t("Sortierung", "Sorting"),
+    group: t("Gruppierung", "Grouping"),
+    properties: t("Sichtbare Eigenschaften", "Visible properties"),
+  };
+  return (
+    <Modal sheet open title={titles[sheet]} onClose={onClose} className="phone-tool-sheet">
+      {sheet === "search" ? (
+        <form
+          className="phone-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onClose();
+          }}
+        >
+          <input
+            type="search"
+            autoFocus
+            aria-label={t("Datenbank durchsuchen", "Search database")}
+            placeholder={t("Suchen …", "Search …")}
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            enterKeyHint="search"
+          />
+          {children}
+          <div className="phone-sheet-footer">
+            {query && (
+              <button type="button" className="button" onClick={() => onQuery("")}>
+                {t("Leeren", "Clear")}
+              </button>
+            )}
+            <button type="submit" className="button primary">
+              {t("Fertig", "Done")}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="phone-sheet-body">{children}</div>
+          {sheet !== "filter" && (
+            <div className="phone-sheet-footer">
+              {onReset && (
+                <button type="button" className="button" onClick={onReset}>
+                  {t("Zurücksetzen", "Reset")}
+                </button>
+              )}
+              <button type="button" className="button primary" onClick={onClose}>
+                {t("Fertig", "Done")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
 
 /**
  * The views as chips, then a row with search, filter, sort and group (each
@@ -627,9 +709,8 @@ export function PhoneTools({
   // Left out for views that are no table (#1605).
   table?: boolean;
   onTable?: (table: boolean) => void;
-  // "Zurücksetzen" at the foot of the sort and group sheets (the filter
-  // sheet has its own, components/database-toolbar.tsx).
-  onReset?: { sort?: () => void; group?: () => void };
+  // Empties what the open sheet has set (PhoneToolSheet).
+  onReset?: () => void;
   extra?: ReactNode;
   // The database's ⋯, at the right edge: the row scrolls beside it.
   pinned?: ReactNode;
@@ -646,12 +727,6 @@ export function PhoneTools({
   useEffect(() => {
     chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [current]);
-  const titles: Record<Exclude<PhoneSheet, null>, string> = {
-    search: t("Suchen", "Search"),
-    filter: t("Filter", "Filters"),
-    sort: t("Sortierung", "Sorting"),
-    group: t("Gruppierung", "Grouping"),
-  };
   const tool = (id: Exclude<PhoneSheet, null>, icon: ReactNode, label: string, on: boolean) => (
     <button type="button" className={`phone-tool${on ? " active" : ""}`} aria-haspopup="dialog" aria-expanded={sheet === id} onClick={() => onSheet(id)}>
       {icon}
@@ -740,54 +815,9 @@ export function PhoneTools({
         </ScrollFade>
       )}
       {sheet && (
-        <Modal sheet open title={titles[sheet]} onClose={() => onSheet(null)} className="phone-tool-sheet">
-          {sheet === "search" ? (
-            <form
-              className="phone-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                onSheet(null);
-              }}
-            >
-              <input
-                type="search"
-                autoFocus
-                aria-label={t("Datenbank durchsuchen", "Search database")}
-                placeholder={t("Suchen …", "Search …")}
-                value={query}
-                onChange={(e) => onQuery(e.target.value)}
-                enterKeyHint="search"
-              />
-              {sheetBody("search")}
-              <div className="phone-sheet-footer">
-                {query && (
-                  <button type="button" className="button" onClick={() => onQuery("")}>
-                    {t("Leeren", "Clear")}
-                  </button>
-                )}
-                <button type="submit" className="button primary">
-                  {t("Fertig", "Done")}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <div className="phone-sheet-body">{sheetBody(sheet)}</div>
-              {sheet !== "filter" && (
-                <div className="phone-sheet-footer">
-                  {onReset?.[sheet] && active[sheet] && (
-                    <button type="button" className="button" onClick={onReset[sheet]}>
-                      {t("Zurücksetzen", "Reset")}
-                    </button>
-                  )}
-                  <button type="button" className="button primary" onClick={() => onSheet(null)}>
-                    {t("Fertig", "Done")}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </Modal>
+        <PhoneToolSheet sheet={sheet} onClose={() => onSheet(null)} query={query} onQuery={onQuery} onReset={onReset}>
+          {sheetBody(sheet)}
+        </PhoneToolSheet>
       )}
     </div>
     </>

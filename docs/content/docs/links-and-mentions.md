@@ -16,13 +16,13 @@ Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder ver
 
 Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste ein und aus, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Das gilt für alle Seiten und Geräte. {since=0.15.0} [Filtern, gruppieren, als Block](/ask-ai#rueckverweise-filtern-und-ordnen) {since=0.18.0}
 
-Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.
+Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Symbol des Ziels: ein Emoji, ein Zeichen oder ein eigenes Bild – ohne eigenes Symbol das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Symbol, ändert es sich in allen Links mit. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Symbol hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Symbole mit; Markdown-Exporte enthalten nur den Linktext.
 
 Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter **Einstellungen → Darstellung & Sprache → Symbol bei externen Links** aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt auf allen Geräten und für Seiten, die du veröffentlichst; im Dialog **Teilen** lässt sie sich im Reiter **Web** mit **Pfeil ↗ hinter Links zeigen** für jede Veröffentlichung ändern ([Im Web veröffentlichen](/publishing)). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse.
 
 ### Seitenlinks als Karte {since=0.14.0}
 
-Ein Seitenlink kann statt als Baustein im Text auch als **Karte** über die ganze Breite erscheinen – mit dem Icon und dem Titel der Seite, alle Karten gleich hoch und mit gleichem Abstand, etwa für eine Kapitelübersicht. Klick mit der rechten Maustaste auf den Link und wähl **Als Karte**; **Als Chip** macht ihn wieder klein. Für alle Links eines Absatzes findest du dasselbe im Blockmenü unter **Seitenlink anzeigen**. `/Seitenlink als Karte` fügt einen Link gleich als Karte ein. Die Karte öffnet die Seite wie jeder Link und erscheint auch im Lesemodus und auf veröffentlichten Seiten so; Exporte schreiben sie als normalen Link.
+Ein Seitenlink kann statt als Baustein im Text auch als **Karte** über die ganze Breite erscheinen – mit Symbol und Titel der Seite, alle Karten gleich hoch, etwa für eine Kapitelübersicht. Klick mit der rechten Maustaste auf den Link und wähl **Als Karte**; **Als Chip** macht ihn wieder klein. Für alle Links eines Absatzes findest du dasselbe im Blockmenü unter **Seitenlink anzeigen**. `/Seitenlink als Karte` fügt einen Link gleich als Karte ein. Die Karte öffnet die Seite wie jeder Link und erscheint auch im Lesemodus und auf veröffentlichten Seiten so; Exporte schreiben sie als normalen Link.
 
 ### Erwähnungen in Farbe {since=0.14.2}
 
@@ -42,7 +42,7 @@ Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: [Vokabular](/voc
 
 Tippst du nach `@` ein Datum in Worten, steht es oben in der Liste unter **Datum einfügen**: `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr`, `@in 3 Tagen`, `@24.12.` oder `@2026-12-24` – und auf Englisch `@today`, `@tomorrow`, `@next friday 2pm` oder `@in 3 days`. Ein Wort, das du noch tippst (`@übermo`), bietet sein Datum hinter den Seiten an. <kbd>Enter</kbd> fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.
 
-Ein Klick auf den Baustein (oder <kbd>Enter</kbd>, wenn er markiert ist) öffnet **Datum ändern**: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, **Jetzt** oder **Datum entfernen**. Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. **Journal-Tag öffnen** springt zu diesem Tag deines [Journals](/journal), wenn es dafür einen Eintrag gibt oder der Tag heute ist.
+Ein Klick auf den Baustein (oder <kbd>Enter</kbd>, wenn er markiert ist) öffnet **Datum ändern**: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, **Jetzt** oder **Datum entfernen** (am Handy **Kein Datum**). Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. **Journal-Tag öffnen** springt zu diesem Tag deines [Journals](/journal), wenn es dafür einen Eintrag gibt oder der Tag heute ist.
 
 **Datum oder Journal-Link?** Bei `@heute` stehen beide untereinander: oben wie bisher **Link zum Journal-Tag** – ein Seitenlink auf den heutigen Eintrag, der dort unter **Verlinkt von** erscheint; <kbd>Enter</kbd> fügt ihn ein –, direkt darunter **Datum einfügen** – ein Datum, sonst nichts (<kbd>↓</kbd> und <kbd>Enter</kbd>). Bei allen anderen Daten (`@morgen`, `@gestern`, `@2026-10-27` …) steht das Datum oben. Bestehende Journal-Links bleiben, wie sie sind.
 
@@ -56,7 +56,7 @@ Mit der Tastatur: <kbd>Alt</kbd>+<kbd>↓</kbd> im Datumsfeld öffnet den Kalend
 
 ### Links ins Web setzen {since=0.11.6}
 
-**Link** in der Formatierungsleiste öffnet ein Fenster mit **Text** und **Adresse**. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, <kbd>Esc</kbd> bricht ab.
+**Link** in der Formatierungsleiste öffnet ein Fenster mit **Text** und **Adresse**. Markierter Text steht im Feld Text; ist die Schreibmarke in einem Link, änderst du dessen ganzen Text und seine Adresse. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. {since=0.18.0} Ein fehlendes `https://` oder `mailto:` ergänzt Flowplan. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, <kbd>Esc</kbd> bricht ab.
 
 ### Automatische Links
 
@@ -79,13 +79,13 @@ Kopiert wird die Adresse; in andere Programme eingefügt (Mail, Chat, Word) ersc
 
 **Link einfügen**
 
-Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (++⌘ V++): Er wird zu einem Link wie ein Seitenlink, mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über `@` lassen sich auch Überschriften und Blöcke anderer Seiten suchen: `@Projekt › Ziele` (oder `@Projekt#Ziele`) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.
+Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (++⌘ V++): Er wird zu einem Seitenlink mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über `@` lassen sich auch Überschriften und Blöcke anderer Seiten suchen: `@Projekt › Ziele` (oder `@Projekt#Ziele`) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.
 
 Wird die verlinkte Seite (oder der Eintrag) umbenannt, ändert sich der Seitentitel im Linktext mit; der Teil hinter „›“ bleibt, wie er ist. Beim Darüberfahren zeigt die Vorschau den aktuellen Text des Blocks.
 
 **Link öffnen**
 
-Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit dem Hinweis „Diesen Block gibt es nicht mehr – die Seite ist geöffnet.“
+Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit einem Hinweis.
 
 **Gut zu wissen**
 
@@ -100,7 +100,7 @@ Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt z
 
 - **Immer aktuell:** Der Block zeigt den Inhalt, wie er gerade ist. Ändert jemand die Quelle, folgt die Einbettung nach wenigen Sekunden, ohne Neuladen.
 - **Ein Abschnitt** reicht von seiner Überschrift bis zur nächsten Überschrift derselben oder einer höheren Ebene. Benennst du die Überschrift um, bleibt der Abschnitt eingebettet.
-- **Nur lesbar:** Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf **Öffnen** führt dorthin. Direkt in der Einbettung schreiben geht (noch) nicht.
+- **Nur lesbar:** Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf **Öffnen** führt dorthin.
 - **Rechte:** Jeder sieht den Inhalt mit seinen eigenen Rechten. Wer die Quelle nicht lesen darf, sieht nur **Kein Zugriff** – ohne Titel und Inhalt. Liegt die Quelle im Papierkorb, im Archiv, hinter einer Journal-PIN oder in einem [verschlüsselten Bereich](/encrypted-spaces), steht dort ein Hinweis.
 - **Grenzen:** Einbetten lassen sich Dokumente; gezeigt werden höchstens 300 Blöcke, der Rest steht auf der Seite. Eine Einbettung in einer Einbettung erscheint noch, eine Ebene tiefer nur als Link. Eine Seite, die sich selbst einbettet, zeigt einen Hinweis.
 - **Verlinkt von:** Eine Einbettung zählt als Link auf die Quelle – unter **Verlinkt von** und im Graphen.
@@ -109,9 +109,9 @@ Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt z
 
 ## Graph der Verlinkungen
 
-Das Netz-Symbol unten in der Seitenleiste (oder `> graph` in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.
+Das Netz-Symbol unten in der Seitenleiste (oder `> graph` in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen, sobald ein Link sie verbindet. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.
 
-- Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet Seite oder Eintrag.
+- Ziehen verschiebt, Mausrad, zwei Finger oder die Knöpfe unten links zoomen, ein Klick öffnet Seite oder Eintrag. Mit der Tastatur wandern Pfeiltasten von Punkt zu Punkt, <kbd>+</kbd>/<kbd>−</kbd> zoomen, <kbd>0</kbd> zeigt alles. {since=0.18.0}
 - Überfahren hebt eine Seite und ihre Nachbarn hervor; **Hervorheben** markiert Seiten nach Titel.
 - **Unterseiten verbinden** zeigt zusätzlich die Seitenhierarchie (gestrichelt), **Seiten ohne Verbindung** blendet einzelne Seiten ein oder aus.
 - **Journaltage** steuert die Tage von [Journalen](/journal): **ausblenden**, **je Monat ein Punkt** (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder **einzeln zeigen**.

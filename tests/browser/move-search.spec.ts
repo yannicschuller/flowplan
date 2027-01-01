@@ -29,7 +29,7 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   const openMove = async (id: string) => {
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
-    await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Verschieben …", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
     await expect(dialog).toBeVisible();
     return dialog;
@@ -40,6 +40,11 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   // The search has the focus on desktops; on touch screens no keyboard pops up.
   if (desktop) await expect(search).toBeFocused();
   else await expect(search).not.toBeFocused();
+  // The buttons at the dialog's foot, as far from the list as in every dialog.
+  if (desktop) {
+    const gap = () => dialog.evaluate((el) => el.querySelector(".modal-foot .button")!.getBoundingClientRect().top - el.querySelector("[role=listbox]")!.getBoundingClientRect().bottom);
+    await expect.poll(gap).toBeLessThan(28);
+  }
   // Nothing moved yet: no "Zuletzt benutzt".
   await expect(dialog.getByRole("group", { name: "Zuletzt benutzt" })).toHaveCount(0);
   await search.fill(`uberholt ${tag}`);

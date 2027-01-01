@@ -50,6 +50,8 @@ test("the arrow after web links follows the setting; colour and underline stay; 
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText("Extern", { timeout: 30_000 }); // The first editor of the session.
   const on = await arrow(page);
   expect(on.content).toBe('""');
+  // Never alone on the next line: no box of its own.
+  expect(on.display).toBe("inline");
   expect(on.mask).toContain("svg");
   expect(on.line).toBe("underline");
   await expect(page.locator("html")).not.toHaveClass(/hide-external-link-icon/);

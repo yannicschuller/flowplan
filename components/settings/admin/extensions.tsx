@@ -12,7 +12,7 @@
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
 import { ImageLibrarySettings, usedProvider } from "./image-library";
 import { NextcloudServers } from "./nextcloud-servers";
@@ -23,7 +23,7 @@ export default function ExtensionsSection() {
   const t = useT();
   const docs = useDocs();
   const { data } = useAdminData();
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const s = data.settings;
   return (
     <>
@@ -72,7 +72,7 @@ export default function ExtensionsSection() {
         title={t("Block-Erweiterungen", "Block extensions")}
         description={t(
           "Eigene Blocktypen, die Eigentümer für ihren Arbeitsbereich registrieren. Erweiterungen laufen immer abgeschottet in einem Rahmen.",
-          "Own block types that owners register for their workspace. Extensions always run isolated in a frame.",
+          "Custom block types that owners register for their workspace. Extensions always run isolated in a frame.",
         )}
       >
         <InstanceSwitch
@@ -95,7 +95,7 @@ export default function ExtensionsSection() {
       <SettingGroup
         id="domains"
         title={t("Eigene Domains", "Custom domains")}
-        description={t("Veröffentlichte Seiten unter einer eigenen Domain, etwa docs.example.org.", "Published pages under an own domain, e.g. docs.example.org.")}
+        description={t("Veröffentlichte Seiten unter einer eigenen Domain, etwa docs.example.org.", "Published pages under a custom domain, e.g. docs.example.org.")}
       >
         <InstanceSwitch
           field="customDomains"

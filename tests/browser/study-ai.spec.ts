@@ -202,7 +202,10 @@ test("from a page of a PDF into a deck with document sides", async ({ page }, in
     const viewer = page.getByRole("dialog", { name: "Skript.pdf" });
     await expect(viewer.locator("canvas.pdf-page")).toHaveCount(2);
     await shot(page, "pdf-viewer-cards", info.project.name);
-    await viewer.getByRole("button", { name: "Lernkarten erstellen" }).click();
+    if (info.project.name === "mobile") {
+      await viewer.getByRole("button", { name: "Weitere Aktionen" }).click();
+      await page.getByRole("menuitem", { name: "Lernkarten erstellen" }).click();
+    } else await viewer.getByRole("button", { name: "Lernkarten erstellen" }).click();
     await expect(viewer).toHaveCount(0);
     const dialog = page.getByRole("dialog", { name: "Lernkarten mit KI erstellen" });
     await expect(dialog.getByRole("radio", { name: "PDF oder Datei" })).toBeChecked();

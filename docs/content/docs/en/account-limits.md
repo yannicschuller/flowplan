@@ -8,11 +8,11 @@ How much storage someone gets, how many workspaces they may own and how large a 
 
 **More on this topic:** [Managing users](/user-management) · [AI quotas](/ai-quotas)
 
-You set the default under **Settings → Instance → Limits & retention** ([Limits & retention](/administration#limits-retention)), a person's own values in their side panel under [Users](/user-management#users): **Storage limit** and, under **More**, **Own workspaces** and **Largest file**. How much AI someone may use is set by the [AI quotas](/ai-quotas) – with the same choice of groups.
+You set the default under **Settings → Instance → Limits & retention** ([Limits & retention](/administration#limits-retention)), a person's own values in their side panel under [Users](/user-management#users): **Storage limit** and, under **More**, **Owned workspaces** and **Largest file**. How much AI someone may use is set by the [AI quotas](/ai-quotas) – with the same choice of groups.
 
 ## Limits per group {since=0.11.1}
 
-Under **Limits & retention → Limits per group** you give the members of a group more (or less) than the [default](/administration#limits-retention): **Storage**, **Own workspaces** and **Largest file**. You choose the group under **Add a group** – the same choice as for the [AI quotas](/ai#for-admins):
+Under **Limits & retention → Limits per group** you give the members of a group more (or less) than the [default](/administration#limits-retention): **Storage**, **Owned workspaces** and **Largest file**. You choose the group under **Add a group** – the same choice as for the [AI quotas](/ai#for-admins):
 
 - **Workspace groups**: count for their members whichever workspace the group is in. Groups filled through the [SSO mappings](/sso-oidc) too.
 - **Directory groups (SCIM, LDAP, SSO)**: a group of your identity provider directly by its name – a group provisioned over [SCIM](/scim-and-ldap#user-provisioning-scim), an LDAP group or a group of the SSO sign-in. It needs neither a workspace nor a mapping and also applies to accounts with e-mail and password that the directory lists as members. Under **Directory group by name** you can also enter a group the directory has not sent yet.
@@ -32,7 +32,7 @@ Next to a group's storage you choose **Limit** (as above) or **Additional (add-o
 1. Base: the most generous storage of their groups set to **Limit**, else the instance default,
 2. plus the sum of all add-on groups the person is in.
 
-Example: "Flowplan Plus" with 25 GB (25600 MB) and "Flowplan +50 GB" as an add-on with 50 GB (51200 MB) give 75 GB; the add-on alone gives the default plus 50 GB, two add-ons are added up. If the base is unlimited (0), it stays unlimited. If the person has an **own value**, exactly that applies – add-ons are not added (the side panel under **Users** then says "group add-ons are not added"). An add-on needs at least 1 MB. **Own workspaces** and **Largest file** have no add-on: the most generous value still applies there. Under **Storage & AI** the person then sees, for example, "25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB".
+Example: "Flowplan Plus" with 25 GB (25600 MB) and "Flowplan +50 GB" as an add-on with 50 GB (51200 MB) give 75 GB; the add-on alone gives the default plus 50 GB, two add-ons are added up. If the base is unlimited (0), it stays unlimited. If the person has a **value of their own**, exactly that applies – add-ons are not added (the side panel under **Users** then says "group add-ons are not added"). An add-on needs at least 1 MB. **Owned workspaces** and **Largest file** have no add-on: the most generous value still applies there. Under **Storage & AI** the person then sees, for example, "25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB".
 
 **Link for more storage or AI** (under **Storage and uploads**): an address people see under **Storage & AI** and in the notice at 80 % as the button **More storage or AI?** – for example the page where they get more. A plain link without credentials; empty = no link.
 
@@ -51,7 +51,7 @@ Everyone sees everything in one place under **Settings → Storage & AI** (the f
 
 The page shows:
 
-- **Storage**: used and limit with a bar and where it comes from ("from group Flowplan Plus", with add-ons "25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB"), **By workspace** (when your files lie in several), **Largest upload** and **Own workspaces** ("1 of 3").
+- **Storage**: used and limit with a bar and where it comes from ("from group Flowplan Plus", with add-ons "25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB"), **By workspace** (when your files lie in several), **Largest upload** and **Owned workspaces** ("1 of 3").
 - **AI quota**: per period what is left and when it starts again, and what happens afterwards – "After that, AI goes on with …." or "After that, AI is off – until …". The whole instance's limit only appears when it is nearly reached. Plus **Your AI models** (the instance's model, one set for you or your own provider's). See [AI quotas](/ai-quotas#for-users).
 - **Calls**: whether calls you start run over the media server – only when the instance has one. {since=0.14.0}
 - **More storage or AI?** as a button when the administrators entered a [link](#storage-as-an-add-on).
@@ -111,7 +111,7 @@ Each entry under `plans` is a [directory group](#limits-per-group) named by `gro
 - `transcribeMinutes`, `transcribeMaxMinutes`, `transcribeLive` – the group's [transcription minutes](#transcription-minutes): minutes per calendar month (0 = unlimited), the longest recording in minutes (0 = unlimited; above 120 it is capped at 120 with a note) and live transcription (`true`/`false`, also as the strings `"true"`/`"false"` the billing service writes). `publicMinAgeDays` and `publicDaily` – the [public-sharing](#public-sharing) limits (days of waiting, 0 = none; new public links per day, 0 = unlimited). Add-ons get them only when they give them. {since=0.13.1}
 - `callsMediaServer` – the group's [media server for calls](#media-server-for-calls) (`true`/`false`, also as strings like `transcribeLive`). Add-ons get it only when they give it. {since=0.14.0}
 
-Under `flowplan`: `defaults` (storage per person, largest file, own workspaces), `moreLimitsUrl` (the [link for more storage or AI](#storage-as-an-add-on)), `aiQuota` with `period` (`day`, `week`, `month` – the default –, `year`), `unit` (`tokens` or `cost`; another unit clears the numbers of the other rules), `defaultTokens` or `defaultActions` (like `aiTokens` and `aiActions`) and `defaultAfter` with `defaultAfterTokens` (the default per person) and the whole instance's ceiling: `instanceCapUsd` (cost in USD), `instanceCap` (cost in the prices' currency) or `instanceCapTokens`. `groups` lists further groups with the same fields – also a workspace group as `"workspaceGroup": { "workspace": "…", "group": "…" }`.
+Under `flowplan`: `defaults` (storage per person, largest file, owned workspaces), `moreLimitsUrl` (the [link for more storage or AI](#storage-as-an-add-on)), `aiQuota` with `period` (`day`, `week`, `month` – the default –, `year`), `unit` (`tokens` or `cost`; another unit clears the numbers of the other rules), `defaultTokens` or `defaultActions` (like `aiTokens` and `aiActions`) and `defaultAfter` with `defaultAfterTokens` (the default per person) and the whole instance's ceiling: `instanceCapUsd` (cost in USD), `instanceCap` (cost in the prices' currency) or `instanceCapTokens`. `groups` lists further groups with the same fields – also a workspace group as `"workspaceGroup": { "workspace": "…", "group": "…" }`.
 
 ```json
 {

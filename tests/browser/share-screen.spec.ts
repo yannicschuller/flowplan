@@ -51,6 +51,7 @@ test("code, name, screen; stopped at the display, the page says so", async ({ pa
   await expect(page.getByRole("heading", { name: "Alster" })).toBeVisible();
   const choose = page.getByRole("button", { name: "Bildschirm auswählen" });
   await expect(choose).toBeDisabled();
+  await expect(page.getByLabel("Dein Name")).toBeFocused();
   await page.getByLabel("Dein Name").fill("Ben");
   await choose.click();
   // No media server answers there: said, and tried again with the button;

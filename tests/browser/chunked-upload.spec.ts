@@ -150,7 +150,7 @@ test("a Markdown ZIP above the threshold is imported after going up in parts", a
   );
   expect(archive.length).toBeGreaterThan(MB);
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "notizen.zip", mimeType: "application/zip", buffer: archive });
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();

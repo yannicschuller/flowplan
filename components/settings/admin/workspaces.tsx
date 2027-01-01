@@ -8,7 +8,7 @@ import { MagnifyingGlass, Stack } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { EmptyState, ResponsiveTable, SaveState, useSaveState } from "../../settings-ui";
 import { useAdminData, type AdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, NumberInput, Pager } from "./parts";
 import { mb } from "./format";
 import { counted } from "@/lib/counted";
@@ -29,7 +29,7 @@ export default function WorkspacesSection() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(25);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const rows: Row[] = data.workspaces.map((w) => {
     const usage = data.usage.find((u) => u.id === w.id);
     const effective = usage?.effectiveQuotaMb || 0;
@@ -80,7 +80,7 @@ export default function WorkspacesSection() {
         ]}
         action={<FixLink href="#settings/instance/limits/storage-limits">{t("Standard ändern", "Change default")}</FixLink>}
       >
-        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "An own quota applies instead of the default; empty = default, 0 = unlimited.")}
+        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "A separate quota applies instead of the default; empty = default, 0 = unlimited.")}
       </AdminStatus>
       <section className="admin-list-card" aria-labelledby="admin-workspaces-title">
         <header className="admin-users-head">
@@ -92,7 +92,7 @@ export default function WorkspacesSection() {
             <input
               type="search"
               aria-label={t("Arbeitsbereiche suchen", "Search workspaces")}
-              placeholder={t("Arbeitsbereich oder Besitzer suchen …", "Search workspace or owner …")}
+              placeholder={t("Arbeitsbereich oder Eigentümer suchen …", "Search workspace or owner …")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -115,7 +115,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "owners",
-              header: t("Besitzer", "Owner"),
+              header: t("Eigentümer", "Owner"),
               render: (w) =>
                 w.owners.length ? (
                   <span className="admin-owners">
@@ -127,7 +127,7 @@ export default function WorkspacesSection() {
                     ))}
                   </span>
                 ) : (
-                  <span className="muted">{t("Kein Besitzer", "No owner")}</span>
+                  <span className="muted">{t("Kein Eigentümer", "No owner")}</span>
                 ),
             },
             {
@@ -180,7 +180,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "quota",
-              header: t("Eigenes Kontingent", "Own quota"),
+              header: t("Eigenes Kontingent", "Separate quota"),
               align: "end",
               render: (w) => <Quota row={w} fallback={quota} />,
             },

@@ -19,11 +19,13 @@ export function svg(tag: string, attributes: Record<string, string | number>, ..
 export function clear(el: Element) {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
-// Hides the children that do not fit into their box; how many.
+// Hides the children that do not fit into their box; how many. Measured again
+// (main.ts, a page turned back to), those hidden before count as well.
 export function fit(box: HTMLElement): number {
+  const children = Array.from(box.children) as HTMLElement[];
+  for (const child of children) child.hidden = false;
   const limit = box.clientHeight + 1,
     top = box.getBoundingClientRect().top;
-  const children = Array.from(box.children) as HTMLElement[];
   let hidden = 0;
   children.forEach((child, i) => {
     if (i && child.getBoundingClientRect().bottom - top > limit) hidden++;

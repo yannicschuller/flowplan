@@ -217,7 +217,7 @@ export function FolderTargetDialog({
       onEscapeKeyDown={searchHoldsEscape}
       title={given ? t(`Nach „${title}“ verschieben?`, `Move to “${title}”?`) : mode === "move" ? t("In einen Ordner verschieben", "Move to a folder") : t("In einen Ordner kopieren", "Copy to a folder")}
       subtitle={what(files, t)}
-      actions={
+      footer={
         <>
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}

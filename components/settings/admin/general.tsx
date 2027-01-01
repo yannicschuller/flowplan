@@ -20,7 +20,7 @@ import { useLocale, useT } from "../../i18n";
 import { httpsDocsUrl, usePlainHttpText } from "../../plain-http-note";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, InstanceSelect, InstanceSwitch, InstanceText } from "./parts";
 import { InstanceToolbarLayout } from "./toolbar-layout-default";
 import { StarterContent } from "./starter-content";
@@ -42,7 +42,7 @@ export default function GeneralSection() {
   const { data } = useAdminData();
   // The feature assistant (#838) changed both lists: the cards start anew.
   const [modulesKey, setModulesKey] = useState(0);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const build = data.build;
   const update = data.update;
   // "Jetzt prüfen" only while the check is on and the build has a version.

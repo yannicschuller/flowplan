@@ -65,8 +65,12 @@ test("“Neue Seite” and the search field at the top of the sidebar", async ({
   await expect(title.locator(".space-toggle")).toHaveCSS("text-transform", "uppercase");
   await page.mouse.move(900, 400);
   await expect(title.locator(".nav-section-tools")).toHaveCSS("opacity", "0");
+  // Until then the name has the whole row (200 px cut it to a few letters).
+  const room = async () => (await title.locator(".space-toggle").boundingBox())!.width;
+  const whole = await room();
   await title.hover();
   await expect(title.locator(".nav-section-tools")).toHaveCSS("opacity", "1");
+  expect(await room()).toBeLessThan(whole - 40);
   expect(errors).toEqual([]);
 });
 

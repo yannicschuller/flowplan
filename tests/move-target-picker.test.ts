@@ -42,11 +42,11 @@ function setup(value = "space:s1") {
   const root = createRoot(host);
   const changes: string[] = [],
     confirmed: string[] = [];
-  const render = (v: string) =>
+  const render = (v: string, list = options) =>
     act(() =>
       root.render(
         React.createElement(MoveTargetPicker, {
-          options,
+          options: list,
           value: v,
           workspaceId: "w1",
           onChange: (x: string) => changes.push(x),
@@ -154,5 +154,35 @@ test("a click chooses without confirming; the focus stays in the search", () => 
   assert.equal(down.defaultPrevented, true);
   assert.deepEqual(changes, ["page:db"]);
   assert.deepEqual(confirmed, []);
+  done();
+});
+
+// The options come anew with every page anyone in the workspace creates or
+// changes while the dialog is open.
+test("a page created meanwhile moves neither the list nor the highlight", () => {
+  const { host, key, type, render, done } = setup();
+  const active = () => host.querySelector(".move-target-option.active .move-target-label")?.textContent;
+  const list = host.querySelector(".move-target-list") as unknown as HTMLElement;
+  key("ArrowDown");
+  key("ArrowDown");
+  key("ArrowDown");
+  assert.equal(active(), "Über uns");
+  list.scrollTop = 40;
+  const more = [options[0], { ...options[1], value: "page:new", label: "Neu" }, ...options.slice(1)];
+  render("space:s1", more);
+  assert.equal(active(), "Über uns", "the same row, one place further down");
+  assert.equal(list.scrollTop, 40);
+  // The same while searching, where the best match is highlighted.
+  type("team");
+  key("ArrowDown");
+  key("ArrowDown");
+  assert.equal(active(), "Handbuch");
+  render("space:s1", options);
+  assert.equal(active(), "Handbuch");
+  // Another destination set from outside comes into view.
+  type("");
+  list.scrollTop = 40;
+  render("page:p3", more);
+  assert.equal(list.scrollTop, 0);
   done();
 });

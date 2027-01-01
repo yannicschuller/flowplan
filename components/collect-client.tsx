@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { ArrowClockwise, CheckCircle, SpinnerGap, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
 import { acceptOf, COLLECT_EMAIL_DAYS, COLLECT_TEXTS, COLLECT_TYPE_NAMES, extensionOf, typeOfName, type CollectPage, type CollectSent } from "@/lib/collect-config";
 import { collectApi, CollectError, isOffline, sendFile } from "@/lib/collect-queue";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
 import { FormHoneypot, useFormProof } from "./form-proof";
@@ -58,8 +59,8 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
   );
 
   useEffect(() => {
-    if (page.expiresAt) setUntil(new Date(page.expiresAt).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }));
-  }, [page.expiresAt, locale]);
+    if (page.expiresAt) setUntil(new Date(page.expiresAt).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" }));
+  }, [page.expiresAt]);
   // Back after a reload: what this visit has sent.
   useEffect(() => {
     let kept: string | null = null;
@@ -237,6 +238,11 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
 
   const sent = items.filter((i) => i.state === "sent").length;
   const arrived = sent === 1 ? t("1 Datei ist angekommen", "1 file has arrived") : t(`${sent} Dateien sind angekommen`, `${sent} files have arrived`);
+  // Said as soon as it is known, before the others have arrived.
+  const lost = items.filter((i) => i.state === "refused" || i.state === "failed");
+  const missing = lost.length
+    ? `${lost.length === 1 ? t("Eine Datei ist nicht angekommen", "One file did not arrive") : t(`${lost.length} Dateien sind nicht angekommen`, `${lost.length} files did not arrive`)}: ${lost.map((i) => `${i.name} – ${i.error}`).join(" ")}`
+    : "";
   const problem = error && (
     <p role="alert" className="field-error">
       {error}
@@ -365,7 +371,7 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
             </ul>
           )}
           <p role="status" className="sr-only">
-            {sent > 0 && !sending ? arrived : ""}
+            {[missing, sent > 0 && !sending ? arrived : ""].filter(Boolean).join(" ")}
           </p>
           {sent > 0 && (
             <button type="button" className="button primary collect-finish" disabled={busy || sending} onClick={() => void finish()}>

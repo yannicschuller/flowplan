@@ -15,6 +15,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { focusKeys } from "./choice-keys";
 import { Select } from "./select";
 import { ChipPopover } from "./chip-popover";
 import {
@@ -36,6 +37,8 @@ import {
 } from "@/lib/database-filters";
 import { canGroupField } from "@/lib/database-groups";
 import { filterSentence } from "@/lib/database-phone";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
+import { focusSoon } from "./focus-after";
 import { recordNames } from "@/lib/rollup-records";
 import {
   filterChipLabel,
@@ -45,6 +48,7 @@ import {
   sortChipLabel,
   canHideField,
   viewHiddenFields,
+  viewToolsOf,
 } from "@/lib/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/lib/types";
 import { hasSortByChoice, sortByOf, type SortBy } from "@/lib/sort-by";
@@ -107,14 +111,10 @@ export function DatabaseToolbarChips({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  // Reading (and anyone who may not change the view): Group, Properties
-  // and the view's settings would only open disabled panels – they are left
-  // out instead (#1347); filter, sort and search stay to look at.
-  const groupable = editable && ["table", "list", "board", "gallery"].includes(view.type);
-  // A study view orders its cards by the schedule and studies its filtered
-  // rows whatever is searched: sorting and searching do nothing there.
-  const study = view.type === "study";
-  const propertiesShown = editable && ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+  const tools = viewToolsOf(view.type, editable);
+  const groupable = tools.includes("group"),
+    study = !tools.includes("sort"),
+    propertiesShown = tools.includes("properties");
   const name = (base: string, chip: { label: string; active: boolean }) =>
     chip.active ? `${base} · ${chip.label}` : base;
   return (
@@ -339,7 +339,9 @@ export function FilterChipBody({
   );
   const valid = filterGroupSchema.safeParse(draft).success;
   const clear = () => change({ kind: "group", join: "and", rules: [] });
-  const status = t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
+  const status = partial
+    ? t(`${preview} von ${rows.length} geladenen Einträgen`, `${preview} of ${rows.length} loaded records`)
+    : t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
   const footer = phone && (
     <div className="phone-sheet-footer">
       <span className="phone-sheet-footer-text" role="status">
@@ -396,12 +398,12 @@ export function FilterChipBody({
       {conditions.length > 1 && (
         <Select
           className="chip-join"
-          aria-label={t("Verknüpfung", "Link")}
+          aria-label={t("Verknüpfung der Bedingungen", "How conditions combine")}
           value={draft.join}
           onChange={(e) => change({ ...draft, join: e.target.value as "and" | "or" })}
         >
-          <option value="and">{t("Alle Bedingungen treffen zu (UND)", "All conditions apply (AND)")}</option>
-          <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
+          <option value="and">{t("Alle Bedingungen (UND)", "All conditions (AND)")}</option>
+          <option value="or">{t("Mindestens eine (ODER)", "Any condition (OR)")}</option>
         </Select>
       )}
       {conditions.length === 0 && (
@@ -540,11 +542,14 @@ export function SortChipBody({
   fields,
   editable,
   updateView,
+  phone = false,
 }: {
   view: View;
   fields: Field[];
   editable: boolean;
   updateView: (patch: Partial<View>) => Promise<unknown>;
+  // In the phone's sheet: added like a filter's condition.
+  phone?: boolean;
 }) {
   const t = useT();
   // A button has no value to sort by (#2087).
@@ -624,13 +629,13 @@ export function SortChipBody({
       <div className="chip-panel-actions">
         <button
           type="button"
-          className="button compact"
+          className={phone ? "phone-add-condition" : "button compact"}
           disabled={view.sorts.length >= 20}
           onClick={() =>
             updateView({ sorts: [...view.sorts, { field: unused.id, direction: "asc" }] })
           }
         >
-          <Plus size={14} />
+          <Plus size={phone ? 16 : 14} />
           {t("Sortierung hinzufügen", "Add sorting")}
         </button>
         {view.sorts.length > 0 && (
@@ -664,6 +669,8 @@ export function GroupChipBody({
   const groupField = fields.find((f) => f.id === view.groupBy);
   const subField = fields.find((f) => f.id === view.subGroupBy);
   const pick = (value: string) =>
+    // The same again keeps the folded groups and their order.
+    value !== (view.groupBy || "") &&
     updateView({
       groupBy: value,
       ...(view.subGroupBy === value || !value ? { subGroupBy: undefined, groupLevels: undefined } : {}),
@@ -672,7 +679,7 @@ export function GroupChipBody({
       groupSettings: { ...groupSettings, collapsed: [], order: [] },
     });
   return (
-    <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable}>
+    <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable} onKeyDown={focusKeys}>
       {/* The properties to group by as a list of choices (design review):
           one tap groups; the further options follow below once grouped. */}
       <legend className="sr-only">{t("Gruppieren nach", "Group by")}</legend>
@@ -685,6 +692,12 @@ export function GroupChipBody({
             type="radio"
             name={`group-by-${view.id}`}
             checked={(view.groupBy || "") === f.id}
+            // Saved for everyone: the arrow keys only move, Enter or Space chooses.
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              pick(f.id);
+            }}
             onChange={() => pick(f.id)}
           />
           <span>{f.name}</span>
@@ -773,7 +786,7 @@ export function GroupChipBody({
 }
 
 // Visible properties of the view; order and widths stay in the settings.
-function PropertiesChipBody({
+export function PropertiesChipBody({
   view,
   fields,
   editable,
@@ -907,11 +920,22 @@ export function SearchChip({
   };
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  const opener = useRef<FocusMark>([]);
+  // Folded from inside: the button that opens it again has the focus, or
+  // what asked for a search that goes away as a whole.
+  const foldBack = () => {
+    if (onFold) returnFocus(opener.current, box.current);
+    fold();
+    if (!onFold) focusSoon(() => chip.current);
+  };
   // Focus within the chip (the field or the column choice) keeps it open.
   const inside = (el: EventTarget | null) => el instanceof Node && !!box.current?.contains(el);
   const expanded = open || !!query || !!scope;
   useEffect(() => {
-    if (open) input.current?.focus();
+    if (!open) return;
+    opener.current = markFocus(box.current);
+    input.current?.focus();
   }, [open]);
   useEffect(() => {
     if (!focusRequest) return;
@@ -957,6 +981,7 @@ export function SearchChip({
   if (!expanded && plain)
     return (
       <button
+        ref={chip}
         type="button"
         className="icon-button quiet-tool"
         aria-label={t("Suchen", "Search")}
@@ -968,7 +993,7 @@ export function SearchChip({
     );
   if (!expanded)
     return (
-      <button type="button" className="toolbar-chip" onClick={() => setOpen(true)}>
+      <button ref={chip} type="button" className="toolbar-chip" onClick={() => setOpen(true)}>
         <MagnifyingGlass size={15} />
         <span className="toolbar-chip-text">{t("Suchen", "Search")}</span>
       </button>
@@ -1007,8 +1032,7 @@ export function SearchChip({
               return;
             }
             onSearchIn?.("");
-            fold();
-            input.current?.blur();
+            foldBack();
           }
         }}
       />
@@ -1018,7 +1042,7 @@ export function SearchChip({
         aria-label={t("Suche leeren", "Clear search")}
         onClick={() => {
           onQuery("");
-          fold();
+          foldBack();
         }}
       >
         <X size={13} />

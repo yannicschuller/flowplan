@@ -388,3 +388,37 @@ test("every change is newer than the last one, also within the same millisecond 
   await step({ action: "notebook.outline.add", sheetId: ids[0], title: "Kapitel" });
   assert.deepEqual(stamps, [...new Set(stamps)].sort((a, b) => a - b));
 });
+
+// ---- Keys and screen readers ----
+
+test("arrow keys move and size links and tape, a part of them always on the sheet", () => {
+  const size = { width: 600, height: 800 };
+  const tape = { id: "t", x: 0, y: 100, w: 50, h: 24 };
+  const press = (key: string, more: { shiftKey?: boolean; repeat?: boolean } = {}, min?: number, box = tape) => model.boxByKey(box, size, { key, shiftKey: false, ...more }, min);
+  assert.deepEqual(press("ArrowDown"), { ...tape, y: 101 });
+  assert.deepEqual(press("ArrowLeft"), tape, "the edge of the sheet");
+  assert.deepEqual(press("ArrowDown", { repeat: true }), { ...tape, y: 108 }, "faster while held");
+  assert.equal(press("ArrowRight", {}, undefined, { ...tape, x: 584 })!.x, 584, "never off the sheet");
+  assert.deepEqual(press("ArrowRight", { shiftKey: true }, 6), { ...tape, w: 51 });
+  assert.equal(press("ArrowUp", { shiftKey: true }, 6, { ...tape, h: 6 })!.h, 6);
+  assert.deepEqual(press("ArrowRight", { shiftKey: true }), { ...tape, x: 1 }, "a link with a text has no size");
+  assert.equal(press("Enter"), null);
+});
+
+test("what the keys make goes under what is there already", () => {
+  const box = { x: 100, y: 200, w: 100, h: 20 },
+    size = { height: 400 };
+  assert.deepEqual(model.freeBox(box, [], size), box);
+  assert.deepEqual(model.freeBox(box, [{ x: 300, y: 200, w: 50, h: 20 }], size), box, "beside it is room");
+  assert.equal(model.freeBox(box, [{ x: 90, y: 230, w: 50, h: 20 }, { x: 90, y: 190, w: 50, h: 20 }], size).y, 258, "under both");
+  assert.deepEqual(model.freeBox(box, [{ x: 0, y: 190, w: 600, h: 200 }], size), box, "no room below");
+});
+
+test("a published notebook brings its typed text along, not what was recognised", async () => {
+  const { publicNotebookSheets } = await import("../lib/ink-export");
+  const { pid, ids } = await threeSheets("Öffentlich");
+  const typed = { id: "t1", type: "text" as const, color: "#1f1f1f", size: 14, x: 10, y: 10, text: "Hallo Welt" };
+  await store.writeSurface(pid, ids[0], on(ids[0], pen(1), typed), "nur erkannt", owner.id);
+  const shown = await publicNotebookSheets({ id: pid, title: "Öffentlich" }, "token");
+  assert.deepEqual(shown.map((s) => s.text), ["Hallo Welt", "", ""].concat(Array(shown.length - 3).fill("")));
+});

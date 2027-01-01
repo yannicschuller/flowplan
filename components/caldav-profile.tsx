@@ -20,8 +20,7 @@ type Calendar = { pageId: string; viewId: string; page: string; view: string; wo
 // A filter field once there are more than this many views.
 const FILTER_FROM = 8;
 const key = (c: Pick<Calendar, "pageId" | "viewId">) => `${c.pageId}|${c.viewId}`;
-export { canInstallProfile, installProfile } from "./caldav-profile-install";
-import { canInstallProfile, installProfile } from "./caldav-profile-install";
+import { installProfile } from "./caldav-profile-install";
 
 export function CalDavProfile({ onError }: { onError: (message: string) => void }) {
   const t = useT();
@@ -95,7 +94,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
       ) : (
         <div className="setting-row wide">
           <details className="caldav-profile-details">
-            <summary>
+            <summary className="fold-summary">
               {t("Kalenderansichten wählen", "Choose calendar views")} <span className="muted">({t(`${chosen.size} gewählt`, `${chosen.size} chosen`)})</span>
             </summary>
             <div className="setting-control caldav-profile">

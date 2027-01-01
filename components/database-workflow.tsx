@@ -215,7 +215,7 @@ export function DatabaseWorkflow({
             <div className="workflow-statuses">
               {options.map((o) => (
                 <details key={o}>
-                  <summary>
+                  <summary className="fold-summary">
                     <strong>{o}</strong>
                     <span className="muted">
                       {[

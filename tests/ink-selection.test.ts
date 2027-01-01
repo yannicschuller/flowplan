@@ -12,6 +12,7 @@ import {
   handleAt,
   isTap,
   itemAt,
+  nextPick,
   pinchTransform,
   reorderItems,
   rotation,
@@ -27,6 +28,7 @@ import {
 import { itemBounds, textBox } from "../lib/ink/geometry";
 import { normalRotation, parseInk, serializeInk, type InkItem, type InkStroke, type InkText } from "../lib/ink/model";
 import { mergePage } from "../lib/ink/merge";
+import { wordsOn } from "../lib/ink/words";
 import { inkSvg } from "../lib/ink/svg";
 import { HIGHLIGHTER_WIDTHS, PEN_WIDTHS, TEXT_SIZES } from "../lib/ink/presets";
 
@@ -182,4 +184,22 @@ test("merge: our bring-to-front survives a concurrent save that kept the order",
   // Both reordered: theirs (the saved one) wins as before.
   const theirsOrder = reorderItems(base, new Set(["c"]), "back");
   assert.deepEqual(mergePage(base, ours, theirsOrder).map((i) => i.id), ["c", "a", "b"]);
+});
+
+test("the keys pick text first, from the top, then the handwriting, round and round", () => {
+  const items: InkItem[] = [pen("late", [[0, 0], [10, 0]]), text("low", 0, 300), hl("mark", [[0, 5], [10, 5]]), text("high", 0, 20)];
+  const order = [0, 1, 2, 3].reduce<string[]>((ids) => [...ids, nextPick(items, ids.at(-1) ?? null)!.item.id], []);
+  assert.deepEqual(order, ["high", "low", "late", "mark"]);
+  assert.equal(nextPick(items, "mark")!.item.id, "high");
+  assert.equal(nextPick(items, "high", true)!.item.id, "mark");
+  assert.equal(nextPick(items, null, true)!.item.id, "mark");
+  assert.deepEqual([nextPick(items, "high")!.index, nextPick(items, "high")!.count], [1, 4]);
+  assert.equal(nextPick([], null), null);
+});
+
+test("the words of a sheet are read from the top; what tape covers is not among them", () => {
+  const items: InkItem[] = [text("b", 200, 20, { text: "rechts" }), text("c", 0, 300, { text: "Lösung" }), pen("p", [[0, 0], [10, 0]]), text("a", 0, 20, { text: "links" })];
+  assert.equal(wordsOn(items), "links\nrechts\nLösung");
+  assert.equal(wordsOn(items, [{ x: 0, y: 290, w: 100, h: 40 }]), "links\nrechts");
+  assert.equal(wordsOn([]), "");
 });

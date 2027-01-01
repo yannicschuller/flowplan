@@ -28,7 +28,7 @@ import { line, millis, opaqueId } from "./format";
 import type { Page } from "../../types";
 import type { DisplayBodies, DisplayItemConfig, DisplayItemType, MediaWidth, RenderContext, RenderedContent } from "../types";
 
-export { documentBlocks, nodeBlocks, type DocumentOptions } from "./documents";
+export { documentBlocks, nodeBlocks } from "./documents";
 export { slideDeck, type SlideDeck } from "./slides";
 export { Reader } from "./access";
 export { MEDIA_WIDTHS, type RenderedMedia } from "./picture";

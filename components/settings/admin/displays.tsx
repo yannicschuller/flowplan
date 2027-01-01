@@ -10,7 +10,7 @@ import { useT } from "../../i18n";
 import { EmptyState, SettingGroup } from "../../settings-ui";
 import { showNotice } from "../../ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminLoading, AdminPending } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { DisplayEditor } from "./displays/edit";
 import { DisplayList, useDisplays, usePairing } from "./displays/shared";
@@ -24,7 +24,8 @@ export default function DisplaysSection() {
   const { view, post } = useDisplays(ENDPOINT, onError, admin?.settings.displays);
   const pairing = usePairing({ endpoint: ENDPOINT, post, home: { area: "admin", section: "displays" } });
   const [open, setOpen] = useState<string | null>(null);
-  if (!view || !admin) return <AdminLoading />;
+  if (!admin) return <AdminPending />;
+  if (!view) return <AdminLoading />;
 
   const online = view.displays.filter((d) => d.status === "online").length;
   const away = view.displays.filter((d) => d.status === "offline").length;

@@ -11,6 +11,7 @@ import { onWindowResize } from "./window-resize";
 import { markFocus, returnFocus } from "./dialog-focus";
 import { menuItems } from "./menu-keys";
 import { nextMenuIndex } from "@/lib/menu-keys";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 // The phone's sheet loads when a menu first opens there: the Modal
 // (components/ui.tsx) stays out of the pages that only import this file
@@ -19,12 +20,13 @@ const loadSheet = phoneChunk(() => import("./context-menu-sheet"), SHEET_MEDIA);
 const ContextMenuSheet = lazy(() => loadView(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })), { viewer: true }));
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
-// text at the right (where a postpone option moves a task, #1031).
+// text at the right (where a postpone option moves a task, #1031); `shortcut`:
+// its key there ("E", "Mod+D"), where there is a keyboard.
 // `checkbox`: `checked` switches something on or off (a menuitemcheckbox);
 // `keepOpen`: choosing it leaves the menu open (several boxes in a row).
 // `items` instead of `run`: a second level ("Mehr"), beside its entry at the
 // pointer and a level of its own in the phone's sheet. One level deep.
-export type ContextMenuAction = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; items?: undefined };
+export type ContextMenuAction = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; shortcut?: string; items?: undefined };
 export type ContextMenuLevel = { icon: ReactNode; label: string; items: ContextMenuItem[]; disabled?: boolean };
 export type ContextMenuItem = ContextMenuAction | ContextMenuLevel | "separator";
 
@@ -33,10 +35,17 @@ export type ContextMenuItem = ContextMenuAction | ContextMenuLevel | "separator"
 export const moreItems = (t: (de: string, en: string) => string, items: ContextMenuItem[]): ContextMenuItem[] =>
   items.length > 1 ? [{ icon: <DotsThreeOutline />, label: t("Mehr", "More"), items }] : items;
 
+export function MenuShortcut({ combo }: { combo: string }) {
+  const keys = useKeyboardHints().keys(combo);
+  return keys ? <kbd className="block-menu-shortcut" aria-hidden>{keys}</kbd> : null;
+}
+
 // `onlyOpener`: the focus goes back only to what opened the menu. When the
 // chosen entry took that away, the caller finds the place itself; an older
 // one would look to it as if someone had gone there.
-type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean };
+// `above`: the top of the button that opened it below itself (`y`). Without
+// room there the menu stands above the button instead of over it.
+type ContextMenuProps = { x: number; y: number; above?: number; label: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean };
 
 // A small menu at the pointer (right-click, a long press): on phones the
 // one sheet of dialogs and menus (#1354) – the same items as rows, the
@@ -56,12 +65,13 @@ export function ContextMenu(props: ContextMenuProps) {
 // click elsewhere close it. The focus goes back to where it was, unless the
 // chosen entry or the caller moved it. A second level opens on pointing at
 // its entry, a click, Right or Enter; Left and Escape close it alone.
-function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: ContextMenuProps) {
+function FloatingContextMenu({ x, y, above, label, items, onClose, onlyOpener }: ContextMenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const [level, setLevel] = useState<{ index: number; entry: HTMLElement; focus: boolean } | null>(null);
+  const keyHints = useKeyboardHints();
   const hover = useRef(0);
   useEffect(() => {
     const shut = () => close.current();
@@ -121,6 +131,7 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
   const safe = safeInsets();
   const left = Math.max(8 + safe.left, Math.min(x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 240 - safe.right));
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
+  const at = above !== undefined && top < y && above - height > 8 + safe.top ? { left, bottom: window.innerHeight - above } : { left, top };
   const rows = (list: ContextMenuItem[], first: boolean) =>
     list.map((item, index) =>
       item === "separator" ? (
@@ -154,6 +165,7 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
           type="button"
           role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
           aria-checked={item.checked}
+          aria-keyshortcuts={item.shortcut && keyHints.aria(item.shortcut)}
           disabled={item.disabled}
           className={`dropdown-item${item.danger ? " danger" : ""}`}
           onPointerEnter={first ? (e) => pointAt(e.pointerType, null) : undefined}
@@ -165,6 +177,7 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
           {item.icon}
           <span>{item.label}</span>
           {item.hint && <span className="dropdown-item-hint">{item.hint}</span>}
+          {item.shortcut && <MenuShortcut combo={item.shortcut} />}
         </button>
       ),
     );
@@ -182,7 +195,7 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
   const open = level ? items[level.index] : undefined;
   return (
     <div ref={root} style={{ display: "contents" }}>
-      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} data-layer="" style={{ position: "fixed", left, top }} onKeyDown={onKeyDown}>
+      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} data-layer="" style={{ position: "fixed", ...at }} onKeyDown={onKeyDown}>
         {rows(items, true)}
       </div>
       {level && open && open !== "separator" && open.items && (

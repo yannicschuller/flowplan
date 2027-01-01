@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { menuLevel } from "./page-top-bar";
 
 // Card actions and deck options of flashcards (#811): in the focus mode by
@@ -176,6 +176,15 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   await page.getByRole("button", { name: "Kartenliste", exact: true }).click();
   const list = page.getByRole("dialog", { name: "Kartenliste" });
   await expect(list.locator(".study-list-table tbody tr")).toHaveCount(3);
+  // "Spalten" is as high as the search field, and in the table "…" stands in its row's first line.
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const columns = await box(list.getByRole("button", { name: "Spalten wählen" }));
+  expect(Math.abs(columns.height - (await box(list.getByRole("searchbox"))).height)).toBeLessThanOrEqual(1);
+  if (info.project.name === "desktop") {
+    const line = await box(list.locator(".study-list-front").first()),
+      dots = await box(list.locator(".study-list-actions button").first());
+    expect(Math.abs(line.y + line.height / 2 - (dots.y + dots.height / 2))).toBeLessThanOrEqual(2);
+  }
   await list.getByRole("combobox", { name: "Zeigen" }).selectOption("suspended");
   await expect(list.locator(".study-list-table tbody tr")).toHaveCount(1);
   await expect(list.locator(".study-list-table tbody tr")).toContainText("gato");
@@ -210,8 +219,19 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   await expect(prefs.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await steps.fill("5m 1h");
   await prefs.getByRole("combobox", { name: "Bei einer Lernbremse" }).selectOption("suspend");
+  // A failed save is said in the dialog, which keeps what was entered.
+  let refused = 0;
+  await page.route("**/api/command", (route) => {
+    if (refused || !route.request().postData()?.includes('"study.prefs"')) return route.continue();
+    refused++;
+    return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
+  });
+  await prefs.getByRole("button", { name: "Speichern" }).click();
+  await expect(prefs.getByRole("alert")).toBeVisible();
+  await expect(steps).toHaveValue("5m 1h");
   await prefs.getByRole("button", { name: "Speichern" }).click();
   await expect(prefs).toBeHidden();
+  expect(refused).toBe(1);
   const mine = await command({
     action: "study.queue",
     pageId,

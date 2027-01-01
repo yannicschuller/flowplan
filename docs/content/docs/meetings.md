@@ -4,13 +4,13 @@ keywords: Besprechung, Meeting, Protokoll, Transkript, Aufnahme, Zoom, Teams
 
 # Besprechungen
 
-Tippe **/meet** (oder **/besprechung**) in einem Dokument oder im Dokument eines Datensatzes. Der Block nimmt eine Besprechung auf, schreibt das Transkript mit und fasst sie danach automatisch zusammen.
+Tippe **/meet** (oder **/besprechung**) in einem Dokument oder im Dokument eines Eintrags. Der Block nimmt eine Besprechung auf, schreibt das Transkript mit und fasst sie danach automatisch zusammen.
 
 **Kopf des Blocks**
 
 - **Termin ▾**: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter **Weitere Einträge dieses Tages**. Ein Termin übernimmt Titel, Datum und Teilnehmende.
 - **Titel** (Standard „Neue Besprechung“), **Datum** als Datums-Erwähnung, **Teilnehmende** (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile **Gast „…“ hinzufügen** die Person mit ihrem Namen hinzu.
-- **Ganze Seite** vergrößert den Block. **Einstellungen** (Zahnrad) öffnet ein Menü – auf dem Handy von unten:
+- **Ganze Seite** vergrößert den Block, <kbd>Esc</kbd> verkleinert ihn wieder {since=0.18.0}. **Einstellungen** (Zahnrad) öffnet ein Menü – auf dem Handy von unten:
   - **Weiter aufnehmen** (roter Punkt), **Zusammenfassung neu erstellen**, **Erneut transkribieren** (solange das Audio aufbewahrt wird),
   - **Sprache** der Besprechung (für Transkription und Zusammenfassung; *Automatisch* = Sprache der Oberfläche), **Anweisungen** (Vorlagen oder *Eigene Anweisung …* mit eigenem Text), **Einwilligung** (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), **Aufnahme hochladen …**, **Eine gemeinsame Tonspur** (wenn der Ton der Besprechung mit aufgenommen wird),
   - **Link zur Besprechung kopieren**,
@@ -53,7 +53,7 @@ Die Apps für iPhone, iPad und Android nehmen nur das Mikrofon auf.
 
 **Sprachen der Zusammenfassung**: Deutsch, Englisch, Französisch, Polnisch, Portugiesisch, Chinesisch, Russisch und neu Spanisch, Italienisch, Niederländisch, Tschechisch, Türkisch und Japanisch. {since=0.12.4} Dazu Hindi {since=0.15.0} und Koreanisch. {since=0.17.1} Flowplan erkennt die Sprache am Transkript, und die Überschriften (Aufgaben, Entscheidungen, Offene Fragen, Zusammenfassung) stehen in derselben Sprache. Ist sie nicht eindeutig, gilt die Sprache des Blocks. Mit den **Sprachen der Besprechungen** des Arbeitsbereichs (unten) wählt Flowplan nur unter diesen.
 
-**In einer Datenbank**: Liegt der Block im Dokument eines Datensatzes (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).
+**In einer Datenbank**: Liegt der Block im Dokument eines Eintrags (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).
 
 **Aus dem Journal**: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins.
 

@@ -54,6 +54,10 @@ export const pageCases: Area = {
     { as: EDITORS, body: (c) => ({ pageId: c.doc }) },
     refusedToGuest((c) => ({ pageId: c.shared })),
   ],
+  "page.trashCheck": [
+    { as: EDITORS, body: (c) => ({ pageIds: [c.doc] }) },
+    refusedToGuest((c) => ({ pageIds: [c.shared] })),
+  ],
   "page.restore": { as: EDITORS, body: (c) => ({ pageId: c.pTrashed }) },
   "page.purge": { as: EDITORS, body: (c) => ({ pageId: c.pTrashed }) },
   "page.archive": { as: EDITORS, body: (c) => ({ pageId: c.doc }) },

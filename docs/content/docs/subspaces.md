@@ -10,7 +10,7 @@ Unterbereiche sind Ordner in einem Bereich: mit eigenen Seiten, eigenen Unterber
 
 ## Unterbereich anlegen {since=0.13.0}
 
-**Unterbereich hinzufügen** steht im **⋯**-Menü jedes Bereichs in der Seitenleiste, im Menü jedes Unterbereichs (Rechtsklick oder **⋯**) und auf seiner Übersichtsseite. Gib einen Namen ein und wähle, wer Zugriff hat:
+**Unterbereich hinzufügen …** steht im **⋯**-Menü jedes Bereichs in der Seitenleiste, im Menü jedes Unterbereichs (Rechtsklick oder **⋯**) und auf seiner Übersichtsseite. Gib einen Namen ein und wähle, wer Zugriff hat:
 
 - **Wie „Bereich“** (Standard): alle, die den übergeordneten Bereich sehen, mit denselben Rechten. Änderungen dort gelten auch hier.
 - **Eigene Rechte**: nur du und wen du in den Einstellungen des Unterbereichs hinzufügst.
@@ -33,11 +33,11 @@ Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge
 Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an seiner Zeile, mit der Kontextmenü-Taste oder auf dem Handy durch langes Drücken. Es zeigt nur, was du darfst:
 
 - **Öffnen** und **Einstellungen …** (wie das Zahnrad auf der Übersichtsseite)
-- **Neue Seite** und **Unterbereich hinzufügen** in diesem Unterbereich
+- **Neue Seite** und **Unterbereich hinzufügen …** in diesem Unterbereich
 - **Nach oben** / **Nach unten**
 - **Alle aufklappen** / **Alle zuklappen**: seine Seiten und Unterbereiche darunter
 - **Link kopieren**, [Offline behalten](/what-works-offline#offline-behalten), **Als Markdown exportieren …** und **Im Web veröffentlichen …** ([einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)) {since=0.16.0}
-- **Löschen** (für alle, die ihn verwalten), mit derselben Rückfrage wie unten
+- **In den Papierkorb …** (für alle, die ihn verwalten), mit derselben Rückfrage wie unten
 
 ## In einen anderen Bereich verschieben {since=0.18.0}
 

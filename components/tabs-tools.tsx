@@ -104,7 +104,7 @@ export function TabsTools({ editor }: { editor: Editor }) {
         title: t("Tab-Aktionen", "Tab actions"),
         items: [
           { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: run((at) => menu.rename(at)) },
-          { icon: <Smiley />, label: tabIcon(tab.node.attrs.icon) ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setPicking(from) },
+          { icon: <Smiley />, label: tabIcon(tab.node.attrs.icon) ? t("Symbol ändern …", "Change icon …") : t("Symbol hinzufügen …", "Add icon …"), run: () => setPicking(from) },
           { icon: <Palette />, label: t("Textfarbe", "Text colour"), view: "color" },
           { icon: <ArrowLeft />, label: t("Nach links verschieben", "Move left"), disabled: index === 0, run: run((at) => menu.move(at, at - 1)) },
           { icon: <ArrowRight />, label: t("Nach rechts verschieben", "Move right"), disabled: index >= count - 1, run: run((at) => menu.move(at, at + 1)) },

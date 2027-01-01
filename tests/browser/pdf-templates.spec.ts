@@ -37,8 +37,17 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await pane("Vorschau");
   await expect(editor.locator(".pdf-template-page").first()).toBeVisible({ timeout: 30_000 });
   await pane("Quelltext");
+  // A template without a name is not saved: "Neue Vorlage" is only the hint.
+  await expect(editor.getByLabel("Name")).toHaveValue("");
+  await expect(editor.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await editor.getByLabel("Name").fill("Servicebericht");
   const source = editor.getByLabel("Typst-Quelltext");
+  // The source is as close to its label as the name to its own.
+  const close = await editor.evaluate((dialog) => {
+    const labels = [...dialog.querySelectorAll(".pdf-template-form .pdf-template-field > span:not(.fp-select)")];
+    return [labels[0], labels.at(-1)!].map((label) => (label.nextElementSibling ?? dialog.querySelector(".pdf-template-source"))!.getBoundingClientRect().top - label.getBoundingClientRect().bottom);
+  });
+  expect(Math.abs(close[0] - close[1]), String(close)).toBeLessThanOrEqual(1);
   // A mistake: the message names its line.
   await source.fill(`#import "/flowplan.typ": *\n= Bericht\n#nichtda`);
   await expect(editor.getByRole("alert")).toContainText("Zeile 3", { timeout: 30_000 });
@@ -63,7 +72,8 @@ test("a database's PDF template: edit with preview and errors, then download a P
   const question = page.getByRole("alertdialog", { name: /^Verwerfen\?/ });
   const list = editor.locator(".pdf-template-list");
   await list.getByRole("button", { name: "Neue Vorlage" }).click();
-  await expect(editor.getByLabel("Name")).toHaveValue("Neue Vorlage");
+  await expect(editor.getByLabel("Name")).toHaveValue("");
+  await expect(editor.getByLabel("Name")).toHaveAttribute("placeholder", "Neue Vorlage");
   await list.getByRole("button", { name: "Servicebericht" }).click();
   await expect(editor.getByLabel("Name")).toHaveValue("Servicebericht");
   await editor.getByLabel("Name").fill("Entwurf");

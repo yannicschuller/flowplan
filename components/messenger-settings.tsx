@@ -18,10 +18,12 @@ import {
   type TelegramLink,
 } from "@/lib/messenger-services";
 import { ConfirmButton } from "./confirm-button";
+import { useInlineForm } from "./focus-after";
 import { confirmDanger } from "./confirm-dialog";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
+import { focusKeys } from "./choice-keys";
 import { Select } from "./select";
 import { SettingGroup, SettingRow, StatusBadge, Switch } from "./settings-ui";
 
@@ -31,6 +33,8 @@ type Form = { service: MessengerService; mode: "bot" | "own" } | null;
 export function MessengerSettings({ overview, onChange }: { overview: MessengerOverview; onChange: (next: MessengerOverview) => void }) {
   const t = useT();
   const [form, setForm] = useState<Form>(null);
+  // Once connected, the service's own row stands for the button that added it.
+  const inline = useInlineForm<HTMLElement>(form && `${form.service}-${form.mode}`, (was) => document.querySelector(`[data-messenger="${String(was).split("-")[0]}"] button`));
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, Note>>({});
   const note = (key: string, value: Note) => setNotes((current) => ({ ...current, [key]: value }));
@@ -109,7 +113,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
             </span>
           }
         >
-          <div className="messenger-actions">
+          <div className="messenger-actions" data-messenger={target.service}>
             {!target.enabled && (
               <button type="button" className="button compact" disabled={!!busy} onClick={() => void act(target.id, { action: "enable", id: target.id })}>
                 {t("Wieder einschalten", "Switch on again")}
@@ -161,6 +165,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
         <ConnectForm
           key={`${form.service}-${form.mode}`}
           form={form}
+          root={(el) => void (inline.form.current = el)}
           overview={overview}
           existing={overview.targets.find((target) => target.service === form.service && target.mode !== "bot")}
           onMode={(mode) => setForm({ ...form, mode })}
@@ -236,6 +241,7 @@ type Fields = Record<string, string>;
 
 function ConnectForm({
   form,
+  root,
   overview,
   existing,
   onMode,
@@ -243,6 +249,7 @@ function ConnectForm({
   onDone,
   onLinked,
 }: {
+  root: (el: HTMLElement | null) => void;
   form: NonNullable<Form>;
   overview: MessengerOverview;
   existing?: MessengerTarget;
@@ -275,13 +282,13 @@ function ConnectForm({
   };
   if (form.service === "telegram" && form.mode === "bot" && overview.bot)
     return (
-      <div className="messenger-form">
+      <div ref={root} className="messenger-form">
         <TelegramModes mode="bot" bot={overview.bot.username} onMode={onMode} />
         <TelegramBotLink onLinked={onLinked} onCancel={onCancel} />
       </div>
     );
   return (
-    <form method="post" action="/api/auth/no-script" className="messenger-form" onSubmit={(e) => void submit(e)} aria-label={t(`${name} verbinden`, `Connect ${name}`)}>
+    <form ref={root} method="post" action="/api/auth/no-script" className="messenger-form" onSubmit={(e) => void submit(e)} aria-label={t(`${name} verbinden`, `Connect ${name}`)}>
       {form.service === "telegram" && overview.bot && <TelegramModes mode="own" bot={overview.bot.username} onMode={onMode} />}
       {form.service === "telegram" && (
         <>
@@ -298,7 +305,7 @@ function ConnectForm({
           <label>
             {t("API-Adresse (optional)", "API address (optional)")}
             <input type="url" placeholder={TELEGRAM_API} value={fields.apiUrl || ""} onChange={set("apiUrl")} />
-            <small>{t("Für einen eigenen Bot-API-Server oder ein Relay.", "For an own Bot API server or a relay.")}</small>
+            <small>{t("Für einen eigenen Bot-API-Server oder ein Relay.", "For your own Bot API server or a relay.")}</small>
           </label>
         </>
       )}
@@ -400,12 +407,12 @@ function ConnectForm({
 function TelegramModes({ mode, bot, onMode }: { mode: "bot" | "own"; bot: string; onMode: (mode: "bot" | "own") => void }) {
   const t = useT();
   return (
-    <div className="messenger-choice" role="radiogroup" aria-label={t("Art der Verbindung", "Kind of connection")}>
-      <button type="button" role="radio" aria-checked={mode === "bot"} className={`button compact${mode === "bot" ? " primary" : ""}`} onClick={() => onMode("bot")}>
+    <div className="messenger-choice" role="radiogroup" aria-label={t("Art der Verbindung", "Kind of connection")} onKeyDown={focusKeys}>
+      <button type="button" role="radio" aria-checked={mode === "bot"} tabIndex={mode === "bot" ? 0 : -1} className={`button compact${mode === "bot" ? " primary" : ""}`} onClick={() => onMode("bot")}>
         {bot ? t(`Bot der Instanz (@${bot})`, `The instance's bot (@${bot})`) : t("Bot der Instanz", "The instance's bot")}
       </button>
-      <button type="button" role="radio" aria-checked={mode === "own"} className={`button compact${mode === "own" ? " primary" : ""}`} onClick={() => onMode("own")}>
-        {t("Eigener Bot", "Own bot")}
+      <button type="button" role="radio" aria-checked={mode === "own"} tabIndex={mode === "own" ? 0 : -1} className={`button compact${mode === "own" ? " primary" : ""}`} onClick={() => onMode("own")}>
+        {t("Eigener Bot", "Your own bot")}
       </button>
     </div>
   );

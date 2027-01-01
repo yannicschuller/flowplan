@@ -618,7 +618,7 @@ export const NODE_TYPES: NodeSpec[] = [
   spec({
     type: "trigger.record.button",
     category: "trigger",
-    icon: "Lightning",
+    icon: "CursorClick",
     inline: true,
     event: "record.button",
     config: z.object({ database: id, field: id }),
@@ -1421,7 +1421,6 @@ export const isTrigger = (type: string) => type.startsWith("trigger.");
 // "out", so they go on where nothing was chosen or done.
 const SKIP_PORTS: Record<string, string> = { "logic.if": "false", "logic.switch": "default", "logic.foreach": "done", "logic.approval": "rejected" };
 export const skipPort = (type: string) => SKIP_PORTS[type] ?? "out";
-export const TRIGGER_EVENTS = NODE_TYPES.filter((n) => n.event).map((n) => n.event!);
 // Triggers on one database: their scope is the database.
 export const RECORD_TRIGGERS = new Set(["trigger.record.created", "trigger.record.changed", "trigger.record.done", "trigger.form.submitted", "trigger.record.date", "trigger.record.sla", "trigger.record.button"]);
 // The scope a trigger is looked up by (workflow_triggers.scope_id): the

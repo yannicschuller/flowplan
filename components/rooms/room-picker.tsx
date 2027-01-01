@@ -9,7 +9,8 @@ import type { RoomAvailability } from "@/lib/rooms/types";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
 import { Select } from "../select";
-import { api, reportError } from "../ui";
+import { LoadFailed } from "../load-state";
+import { api } from "../ui";
 import { formatMoment, formatWhen } from "../scheduling/meeting-format";
 import { roomDetails, seats, type RoomPick } from "./room-data";
 import "@/app/rooms.css";
@@ -35,10 +36,13 @@ export function RoomPicker({
   const id = useId();
   const key = JSON.stringify(query);
   const [rooms, setRooms] = useState<RoomAvailability[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [round, setRound] = useState(0);
   const change = useRef({ value, onChange });
   change.current = { value, onChange };
   useEffect(() => {
     let on = true;
+    setFailed(null);
     // The time is still being typed.
     const timer = window.setTimeout(async () => {
       try {
@@ -50,21 +54,24 @@ export function RoomPicker({
         const partly = !!room && room.taken > 0 && room.taken < room.times;
         if (chosen && partly !== chosen.partly) change.current.onChange({ ...chosen, partly });
       } catch (e) {
-        if (on) reportError(e);
+        if (!on) return;
+        // What is free at another time says nothing about this one.
+        setRooms(null);
+        setFailed(e);
       }
     }, 250);
     return () => {
       on = false;
       window.clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, round]);
   const chosen = value && rooms?.find((r) => r.id === value.id);
   const full = (r: RoomAvailability) => r.taken > 0 && r.taken === r.times;
   const state = (r: RoomAvailability) => (!r.taken ? t("frei", "free") : full(r) ? t("belegt", "taken") : t(`${r.taken} von ${r.times} Terminen belegt`, `taken at ${r.taken} of ${r.times} times`));
   const blocks = chosen?.conflicts.map((c) => formatWhen(c.start, Math.round((c.end - c.start) / 60_000), zone, LOCALE_TAG)).join("; ");
   // What of the event shows in the room: the organizer's choice, off at first.
   const shown = ({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) => (
-    <label className="room-show">
+    <label className="checkbox-label room-show">
       <input type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
@@ -84,14 +91,15 @@ export function RoomPicker({
           onChange(room ? { id: room.id, name: room.name, show: value?.show ?? false, notes: value?.notes ?? false, partly: room.taken > 0 && !full(room) } : null);
         }}
       >
-        <option value="">{rooms ? t("Kein Raum", "No room") : t("Lädt …", "Loading …")}</option>
-        {value && rooms && !chosen && <option value={value.id}>{value.name}</option>}
+        <option value="">{rooms || failed ? t("Kein Raum", "No room") : t("Wird geladen …", "Loading …")}</option>
+        {value && (rooms || !!failed) && !chosen && <option value={value.id}>{value.name}</option>}
         {rooms?.map((r) => (
           <option key={r.id} value={r.id} disabled={full(r) && r.id !== value?.id}>
             {`${r.name} · ${seats(t, r.capacity)} · ${state(r)}`}
           </option>
         ))}
       </Select>
+      {!!failed && <LoadFailed name={t("Räume", "Rooms")} error={failed} onRetry={() => setRound((n) => n + 1)} size="sm" />}
       <div id={`${id}-note`} className="room-picker-note" role="status">
         {chosen && roomDetails(t, chosen) && <p>{roomDetails(t, chosen)}</p>}
         {chosen && full(chosen) && <p className="room-taken">{t(`Dann schon belegt: ${blocks}. Wähle einen anderen Raum oder eine andere Zeit.`, `Already taken then: ${blocks}. Choose another room or another time.`)}</p>}

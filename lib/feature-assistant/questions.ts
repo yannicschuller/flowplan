@@ -166,9 +166,7 @@ export const QUESTIONS: readonly Question[] = [
 ];
 
 const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
-export const question = (id: QuestionId): Question => byId.get(id)!;
 export const answerOf = (id: QuestionId, answer: string): Answer | undefined => byId.get(id)?.answers.find((a) => a.id === answer);
-export const QUESTION_IDS = QUESTIONS.map((q) => q.id);
 
 // Whether a question is skipped with these answers (its `skipIf`).
 export const isSkipped = (q: Pick<Question, "skipIf">, answers: Partial<Record<QuestionId, readonly string[]>>): boolean =>
@@ -180,7 +178,6 @@ export const askedQuestions = <Q extends Question>(questions: readonly Q[], answ
 // The answers given: one id per question, several for the multiple ones.
 // Unknown questions and answers are dropped (a link or an older client), as
 // are the answers to skipped questions.
-export type Answers = Partial<Record<QuestionId, string | string[]>>;
 export function normaliseAnswers(input: unknown): Partial<Record<QuestionId, string[]>> {
   const out: Partial<Record<QuestionId, string[]>> = {};
   if (!input || typeof input !== "object") return out;

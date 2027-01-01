@@ -360,7 +360,7 @@ export async function carryOverSession(previousHash: string, nextHash: string, u
 }
 export async function upsertUser(subject: string, name: string, email: string) {
   let user = await db.one<User>("SELECT * FROM users WHERE subject=?", subject);
-  if (user?.disabled) throw new HttpError(403, "Dieses Konto ist deaktiviert.");
+  if (user?.disabled) throw new HttpError(403, "Dieses Konto ist gesperrt.");
   if (!user) {
     const uid = id();
     await db.run(

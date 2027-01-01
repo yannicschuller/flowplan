@@ -101,6 +101,10 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await thread.getByLabel("Auch in den Kanal senden").check();
     await thread.getByRole("textbox", { name: "Antworten" }).press("Enter");
     await expect(thread.locator("[data-chat-message]").filter({ hasText: "Mach ich!" })).toBeVisible();
+    // Escape closes the thread; its message has the focus.
+    await thread.getByRole("textbox", { name: "Antworten" }).press("Escape");
+    await expect(thread).toHaveCount(0);
+    await expect(bMessage).toBeFocused();
     await expect(oMessage.getByRole("button", { name: "1 Antwort" })).toBeVisible({ timeout: 30_000 });
     await expect(o.page.locator("[data-chat-message]").filter({ hasText: "Mach ich!" })).toBeVisible({ timeout: 30_000 });
 

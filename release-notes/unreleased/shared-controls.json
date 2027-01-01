@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Auswahlfelder, Reiter, Farben und Schalter lassen sich überall gleich mit der Tastatur bedienen, und Screenreader nennen Farben und Knöpfe beim Namen. Fokus und ausgeschaltete Schalter sind besser zu sehen, auch in den Kontrastthemen von Windows.",
+  "en": "Choice fields, tabs, colours and switches work the same way with the keyboard everywhere, and screen readers say colours and buttons by name. The focus and switches that are off are easier to see, also in the contrast themes of Windows.",
+  "fr": "Listes de choix, onglets, couleurs et interrupteurs s’utilisent partout de la même façon au clavier, et les lecteurs d’écran nomment couleurs et boutons. Le focus et les interrupteurs désactivés se voient mieux, aussi dans les thèmes de contraste de Windows.",
+  "zh": "选择框、标签页、颜色和开关在各处都可以用同样的方式通过键盘操作，屏幕阅读器会读出颜色和按钮的名称。焦点和关闭的开关更加清晰，在 Windows 对比度主题中也是如此。",
+  "issues": [
+    2024
+  ]
+}

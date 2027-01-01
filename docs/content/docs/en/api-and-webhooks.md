@@ -10,7 +10,7 @@ With personal API tokens, scripts, n8n or Home Assistant access Flowplan; webhoo
 
 ## API tokens
 
-Under **Settings → API & AI assistants** you create tokens: with a name, **Read only**, **Read and write** or **Browser extension only**. The token is shown only once, later just its beginning. A **Read only** token is refused for every request that writes, including restoring backups and uploading files.
+Under **Settings → API & AI assistants** you create tokens: with a name, **Read only**, **Read and write** or **Browser extension only**, **Valid** without limit or for 30 days, 90 days or 1 year {since=0.18.0}. The token is shown only once, later just its beginning. A **Read only** token cannot write, restore backups or upload files.
 
 - **Browser extension only:** for the [browser extension](/browser-extension). The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.
 - **Marketplace check:** a tick when you create the token, off by default (not for **Browser extension only** tokens). The token then reaches the [import check](/marketplace#checking-an-import) of marketplace packages (`POST /api/marketplace/check`) – also as a **Read only** token, because the check keeps nothing. The permission never allows a real import; that still needs a **Read and write** token. Without the permission `/api/marketplace/check` answers 403.
@@ -24,7 +24,7 @@ curl -H "Authorization: Bearer fp_…" https://flowplan.example.com/api/bootstra
 ```
 
 - **Read**: all `GET` endpoints, such as `/api/bootstrap` (workspace, pages) and `/api/pages/<id>` (a document, or a database with its records).
-  In a database's answer the records are under `rows` (with `preview` instead of the full document); `related` contains linked databases, the database's own records are only under `rows`.
+  In a database's answer the records are under `rows` (with `preview` instead of the full document); `related` contains linked databases only.
 - **Write**: `POST /api/command` with the same action as the interface, e.g. to create a record:
 
 ```bash
@@ -47,7 +47,7 @@ Instead of `pageId`, `spaceId` exports a whole [space](/export#export-a-whole-sp
 
 {since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
 
-Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; locked accounts lose their tokens automatically.
+Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; blocked accounts lose their tokens automatically.
 
 To connect Claude, ChatGPT or other AI assistants, use the [MCP server](/mcp) with a token like this.
 
@@ -118,7 +118,7 @@ Webhooks have their own section: **Settings → Webhooks** (group “Connections
 
 Stored credentials (the token for Slack or Matrix) never go to a new address: if you change the address or the format of a webhook with a token, enter the token again, otherwise it isn't saved.
 
-A webhook acts with the rights of the person who created it: it only reports pages, records and comments they may read – content from other people's private spaces stays out, as do hidden properties. If that person is deactivated or leaves the workspace, the webhook stops delivering. Its address and secret are stored encrypted.
+A webhook acts with the rights of the person who created it: it only reports pages, records and comments they may read – content from other people's private spaces stays out, as do hidden properties. If that person is blocked or leaves the workspace, the webhook stops delivering. Its address and secret are stored encrypted.
 
 | Event | When |
 | --- | --- |

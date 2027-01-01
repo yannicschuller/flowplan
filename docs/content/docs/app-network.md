@@ -27,7 +27,7 @@ Sobald eine `http://`-Adresse im Feld steht, warnt die App vor dem Verbinden:
 
 - **Passwörter und alle Inhalte gehen unverschlüsselt durchs Netz.** Das ist nur in einem Netz in Ordnung, dem du vertraust.
 - **Ohne HTTPS fehlen** Passkeys, verschlüsselte Bereiche, Sprachnotizen in Seiten und auf Android die Offline-Kopie (auf iPhone und iPad hält die App die Offline-Kopie selbst, sie funktioniert auch so).
-- **Mitteilungen** kommen von einer Instanz, die nur im lokalen Netz erreichbar ist, meist nicht an: Das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung) muss die Instanz aus dem Internet erreichen.
+- **Benachrichtigungen** kommen von einer Instanz, die nur im lokalen Netz erreichbar ist, meist nicht an: Das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung) muss die Instanz aus dem Internet erreichen.
 
 Für den echten Betrieb richte HTTPS ein, siehe [Ohne HTTPS](/installation#ohne-https). Mit einem Tailscale-Namen (`*.ts.net`) bekommst du HTTPS auch ohne öffentliche Domain.
 
@@ -46,7 +46,7 @@ Sitzt vor deiner Instanz ein Proxy mit eigener Anmeldung – Cloudflare Access, 
 
 - **Eigene Header pro Profil** (bis zu zehn) tragen ein Token des Proxys, z. B. ein Service-Token von Cloudflare Access. Sie gehen bei jeder Anfrage der App an genau diese Instanz mit (gleiches Schema, gleicher Host und Port) und nie an andere Adressen – nicht an das Push-Relay, nicht an Update-Prüfungen, nicht an andere Profile. Die Werte liegen verschlüsselt auf dem Gerät (Schlüsselbund, Android Keystore, Schlüsselspeicher des Desktops); die App zeigt nur ihre Namen.
 - **Desktop:** Die Header allein genügen – die Desktop-App schickt sie auch bei jeder Anfrage ihres Fensters mit.
-- **iPhone, iPad, Android:** Die Header dienen den eigenen Anfragen der App – Verbindungsprüfung, Widgets, Mitteilungen, Erfassen und Teilen-Menü. Das **Fenster** meldet sich wie ein Browser beim Proxy selbst an: Seine Anmeldeseite öffnet sich einmal in der App, danach trägt das Sitzungs-Cookie des Proxys die Seite. Läuft diese Sitzung ab, zeigt das Fenster die Anmeldung des Proxys erneut.
+- **iPhone, iPad, Android:** Die Header dienen den eigenen Anfragen der App – Verbindungsprüfung, Widgets, Benachrichtigungen, Erfassen und Teilen-Menü. Das **Fenster** meldet sich wie ein Browser beim Proxy selbst an: Seine Anmeldeseite öffnet sich einmal in der App, danach trägt das Sitzungs-Cookie des Proxys die Seite. Läuft diese Sitzung ab, zeigt das Fenster die Anmeldung des Proxys erneut.
 
 ::: tabs
 == Cloudflare Access

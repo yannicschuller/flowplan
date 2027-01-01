@@ -4,7 +4,7 @@
 // class (components/settings-ui.tsx CONTROL) sizes the whole field, the
 // eye included. The button comes right after the field in the tab order and
 // says what it does and whether the text shows (aria-pressed).
-import { useState, type InputHTMLAttributes, type Ref } from "react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { Eye, EyeSlash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 
@@ -32,5 +32,19 @@ export function PasswordInput({ className = "", ref, ...props }: Props) {
         {shown ? <EyeSlash size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
       </button>
     </span>
+  );
+}
+
+// The field with its label and a hint. The label stands beside the field, not
+// around it: around it the eye's name and the hint would be part of the
+// field's name ("Passwort Zeichen anzeigen Mindestens 10 Zeichen.").
+export function PasswordField({ label, hint, groupClass = "", ...props }: Props & { label: ReactNode; hint?: ReactNode; groupClass?: string }) {
+  const id = useId();
+  return (
+    <div className={`field-group password-group${groupClass ? ` ${groupClass}` : ""}`}>
+      <label htmlFor={id}>{label}</label>
+      <PasswordInput {...props} id={id} aria-describedby={hint ? `${id}-hint` : undefined} />
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+    </div>
   );
 }

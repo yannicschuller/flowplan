@@ -56,7 +56,7 @@ test("tag colours from names, chosen in the picker, and a tag's colour and icon"
   await dialog.getByRole("tab", { name: "Symbole" }).click();
   // Tag symbols take the tag's colour: no colours to pick.
   await expect(dialog.getByRole("radiogroup", { name: "Symbolfarbe" })).toHaveCount(0);
-  await dialog.getByRole("option", { name: "Symbol Star" }).click();
+  await dialog.getByRole("option", { name: "Symbol Stern" }).click();
   await expect(dialog.locator(".tag-look-preview .page-tag svg.page-tag-icon")).toBeVisible();
   await dialog.getByRole("button", { name: "Fertig" }).click();
   await expect(dialog).toBeHidden();
