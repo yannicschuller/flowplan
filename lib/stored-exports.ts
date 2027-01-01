@@ -12,6 +12,7 @@
 // mode the bucket, so that any instance can hand it out), sealed like the
 // files, in a folder named after the person: nobody else finds it.
 import { createHash, randomUUID } from "node:crypto";
+import { bodyLength } from "./body-length";
 import { HttpError } from "./auth";
 import { JOB_CANCELLED, jobProgress, jobStopPoint, jobWrites, launchJob } from "./background-jobs";
 import { contentLocale, withContentLocale } from "./content-locale";
@@ -118,7 +119,7 @@ export async function storedExport(userId: string, file: string | null) {
     // Asked for a piece only when the one before went out.
     { highWaterMark: 0 },
   );
-  return new Response(body, { headers: [...meta.headers, ["content-length", String(meta.size)], ["cache-control", "private, no-store"], ["x-content-type-options", "nosniff"]] });
+  return new Response(body, { headers: [...meta.headers, ...Object.entries(bodyLength(meta.size)), ["cache-control", "private, no-store"], ["x-content-type-options", "nosniff"]] });
 }
 
 export async function sweepStoredExports(now = Date.now()) {

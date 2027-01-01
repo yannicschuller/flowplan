@@ -2,6 +2,7 @@
 // the signed-in person, the query, error answers as JSON in the reader's
 // language, and the attachment headers.
 import { after } from "next/server";
+import { bodyLength } from "./body-length";
 import { serverError } from "./request-context";
 import { z } from "zod";
 import { requireUser, HttpError } from "./auth";
@@ -86,6 +87,7 @@ export function attachment(bytes: Buffer, name: string, mime: string, extension:
   return new Response(new Uint8Array(bytes), {
     headers: {
       ...headers,
+      ...bodyLength(bytes.length),
       "Content-Type": mime,
       "Content-Disposition": `attachment; filename="flowplan.${extension}"; filename*=UTF-8''${encoded}`,
     },
