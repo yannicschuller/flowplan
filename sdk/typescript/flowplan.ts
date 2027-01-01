@@ -774,6 +774,7 @@ export type View = {
     showAuthor: boolean;
     showDate: boolean;
     showComments: boolean;
+    columns?: 1 | 2;
   };
   gallery?: {
     cover: "none" | "document" | "field" | "record" | "auto";
@@ -1028,6 +1029,8 @@ export type PageData = {
   related?: Record<string, Row[]>;
   /** Since 0.18.0, only with `rows`: by page ID a tag of the state of a related database's records; pass them as `relatedSince` to get only the databases that changed. A database named here but not in `related` is unchanged. */
   relatedTags?: Record<string, string>;
+  /** Since 0.18.0, only with `rows`: a tag of a document's text (`html` and `state`); pass it as `textSince` to get the text only when it changed. */
+  textTag?: string;
   /** Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`) */
   relatedCreate?: string[];
   files?: FileInfo[];
@@ -5432,6 +5435,7 @@ export type CommandDatabaseUpdate = {
       showAuthor: boolean;
       showDate: boolean;
       showComments: boolean;
+      columns?: 1 | 2;
     };
     gallery?: {
       cover: "none" | "document" | "field" | "record" | "auto";
@@ -7831,12 +7835,12 @@ export class FlowplanClient {
   }
 
   /** Workspaces, spaces, pages and members — `workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs. (GET /api/bootstrap) */
-  async bootstrap(query?: { workspace?: string }, options?: RequestOptions): Promise<Bootstrap> {
+  async bootstrap(query?: { workspace?: string; pages?: "slim" }, options?: RequestOptions): Promise<Bootstrap> {
     return this.json<Bootstrap>("GET", `/api/bootstrap`, { query }, options);
   }
 
-  /** Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels) */
-  async chatChannels(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  /** Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). With `ids` only these conversations, and `order`: all you may read as `[id, last message, read up to]`, in the list's order. Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels) */
+  async chatChannels(query: { workspace: string; ids?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/chat/channels`, { query }, options);
   }
 
@@ -8733,7 +8737,7 @@ export class FlowplanClient {
   }
 
   /** A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId}) */
-  async getPage(pageId: string, query?: { rows?: "slim" | "window" | "none"; rowsSince?: string; relatedSince?: string }, options?: RequestOptions): Promise<PageData> {
+  async getPage(pageId: string, query?: { rows?: "slim" | "window" | "none"; rowsSince?: string; relatedSince?: string; textSince?: string }, options?: RequestOptions): Promise<PageData> {
     return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, { query }, options);
   }
 
@@ -9514,7 +9518,7 @@ export class FlowplanClient {
   }>("POST", `/api/meetings`, { form }, options);
   }
 
-  /** Status of a meeting note — `status`: new, recording, transcribing, summarizing, done or failed (`error` says why; `done` with an `error` means the transcript is there but no summary; `errorDetail` – for instance administrators only – what went wrong, e.g. a timeout or the transcription service's answer). With `content=1` also `title`, `summary` and `agenda` (the participants' notes) as Markdown and the `transcript` segments (time in seconds, speaker, track `me`/`others`/`mixed`, session, `hallucination`: no speech – silence phrases or repetitions the recogniser made up, left out of the summary –, `edited`: corrected by a person). `pendingAssignees`: the people the AI summary gave a task to who are not notified yet – a person confirms that in the block, never a token. Needs read access to the page; kept audio is listed as file URLs. Answered with `Cache-Control: no-store`. (GET /api/meetings/{meetingId}) */
+  /** Status of a meeting note — `status`: new, recording, transcribing, summarizing, done or failed (`error` says why; `done` with an `error` means the transcript is there but no summary; `errorDetail` – for instance administrators only – what went wrong, e.g. a timeout or the transcription service's answer). While transcribing, `progress` says how long it has been running (`elapsedMs`) on how much audio (`audioMs`, 0 when unknown), with the `share` (0 to 1) of a recording sent to the service in several parts, else null. With `content=1` also `title`, `summary` and `agenda` (the participants' notes) as Markdown and the `transcript` segments (time in seconds, speaker, track `me`/`others`/`mixed`, session, `hallucination`: no speech – silence phrases or repetitions the recogniser made up, left out of the summary –, `edited`: corrected by a person). `pendingAssignees`: the people the AI summary gave a task to who are not notified yet – a person confirms that in the block, never a token. Needs read access to the page; kept audio is listed as file URLs. Answered with `Cache-Control: no-store`. (GET /api/meetings/{meetingId}) */
   async getMeeting(meetingId: string, query?: { content?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/meetings/${encodeURIComponent(meetingId)}`, { query }, options);
   }
@@ -10174,12 +10178,12 @@ export class FlowplanClient {
     return this.request("GET", `/api/backup`, { query }, options);
   }
 
-  /** Restore a workspace backup — Write tokens of an editor. The body is the ZIP itself, up to 2 GB. (POST /api/backup) */
-  async importBackup(query: { workspace: string }, body: Blob | ArrayBuffer, options?: RequestOptions): Promise<Record<string, unknown>> {
+  /** Restore a workspace backup — Write tokens of an editor. The body is the ZIP itself, up to 2 GB, or `upload` names one sent in parts (POST /api/uploads, purpose `import`, target `archive`). `background=1` (since 0.18.0) answers at once with 202 and `job` (an id) and restores afterwards; `GET /api/import/source/job?id=<job>` then reports it (`POST` cancels it while it only reads). One such restore per person at a time (409). (POST /api/backup) */
+  async importBackup(query: { workspace: string; upload?: string; background?: "0" | "1" }, body: Blob | ArrayBuffer, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/backup`, { query, raw: body, contentType: "application/zip" }, options);
   }
 
-  /** Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`, `expectedVersion`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads) */
+  /** Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`, `expectedVersion`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`); with `target: "archive"` (and `workspaceId`, since 0.18.0) the `upload` id is for POST /api/backup. The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads) */
   async startChunkedUpload(body: {
     purpose: "upload" | "import";
     name: string;
@@ -10247,13 +10251,14 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/uploads/${encodeURIComponent(uploadId)}/complete`, { json: body, idempotent: true }, options);
   }
 
-  /** Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. (POST /api/import/zip) */
+  /** Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. `background=1` (since 0.18.0) answers at once with 202 and `job` (an id) and imports afterwards, so a large file does not outlast a reverse proxy's timeout; `GET /api/import/source/job?id=<job>` then reports it (`POST` cancels it while it only reads). Only one such import per person runs at a time (409). (POST /api/import/zip) */
   async importZip(form: {
     workspaceId: string;
     spaceId: string;
     file?: Blob;
     upload?: string;
     name?: string;
+    background?: "0" | "1";
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/import/zip`, { form, idempotent: true }, options);
   }
