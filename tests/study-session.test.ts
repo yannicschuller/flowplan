@@ -160,6 +160,100 @@ test("undo while the last card's rating is being saved: done after it, and dropp
   }
 });
 
+// The flag of a card (Ctrl+1) waits for its answer, and so does taking it back.
+function flags() {
+  const calls: { kind: "flag" | "undo"; done: () => Promise<void>; fail: () => Promise<void> }[] = [];
+  const call = <T,>(kind: "flag" | "undo", answer: T) =>
+    new Promise<T>((done, fail) =>
+      calls.push({
+        kind,
+        done: async () => {
+          done(answer);
+          await pass();
+        },
+        fail: async () => {
+          fail(new Error("Keine Verbindung"));
+          await pass();
+        },
+      }),
+    );
+  const actions: FocusBackend["actions"] = { run: () => call("flag", { deck: null, id: "a1" }), undo: () => call("undo", { deck: null }), offline: () => false };
+  return { calls, actions, press: () => act(async () => void document.body.dispatchEvent(new win.KeyboardEvent("keydown", { key: "1", code: "Digit1", ctrlKey: true, bubbles: true }) as unknown as Event)) };
+}
+const flagged = (view: { host: HTMLElement }) => !!view.host.querySelector(".study-card-flag.flag-1");
+
+test("a flag, Z and a rating while the flag is being saved: the flag is taken back, then the card is rated", async (t) => {
+  const flag = flags();
+  const view = await session(t, () => deck([card(1), card(2), card(3)], 3), { actions: flag.actions });
+  await view.press(" ");
+  await flag.press();
+  await view.press("z");
+  await view.press("3");
+  await pass();
+  assert.deepEqual(flag.calls.map((c) => c.kind), ["flag"]);
+  await flag.calls[0].done();
+  assert.deepEqual(flag.calls.map((c) => c.kind), ["flag", "undo"]);
+  // A key while it is being taken back counts as well: the last one.
+  await view.press("4");
+  assert.equal(view.question(), "Frage 1");
+  await flag.calls[1].done();
+  assert.equal(view.question(), "Frage 2");
+  assert.deepEqual(view.sent.map((s) => [s.card.rowId, s.rating, !!s.card.flag]), [["r1", 4, false]]);
+  await view.sent[0].answer();
+  // Nothing is taken back later by itself.
+  await view.rate(3);
+  await pass();
+  await view.sent[1].answer();
+  assert.deepEqual(view.undone, []);
+  assert.equal(view.question(), "Frage 3");
+});
+
+test("Z after a flag and a rating that waits for it drops the rating only", async (t) => {
+  const flag = flags();
+  const view = await session(t, () => deck([card(1), card(2)], 2), { actions: flag.actions });
+  await view.press(" ");
+  await flag.press();
+  await view.press("3");
+  await view.press("z");
+  await pass();
+  await flag.calls[0].done();
+  assert.equal(view.question(), "Frage 1");
+  assert.ok(flagged(view));
+  assert.equal(flag.calls.length, 1);
+  assert.deepEqual(view.sent, []);
+});
+
+test("a flag that fails does not take the rating after it along, and stays said", async (t) => {
+  const flag = flags();
+  const view = await session(t, () => deck([card(1), card(2)], 2), { actions: flag.actions });
+  await view.press(" ");
+  await flag.press();
+  await view.press("3");
+  await pass();
+  await flag.calls[0].fail();
+  assert.deepEqual(view.sent.map((s) => [s.card.rowId, s.rating]), [["r1", 3]]);
+  assert.equal(view.question(), "Frage 2");
+  assert.equal(view.error(), "Keine Verbindung");
+});
+
+for (const [which, cards] of [["", [card(1), card(2)]], [" (the last card)", [card(1)]]] as const)
+  test(`closing with a rating that waits for a flag: both are sent, in their order, before the session closes${which}`, async (t) => {
+    const flag = flags();
+    const view = await session(t, (n) => deck(n === 1 ? [...cards] : [], cards.length), { actions: flag.actions });
+    await view.press(" ");
+    await flag.press();
+    await view.press("3");
+    await view.press("Escape");
+    await pass();
+    assert.equal(view.closed(), 0);
+    assert.equal(view.sent.length, 0, "the flag first");
+    await flag.calls[0].done();
+    assert.deepEqual(view.sent.map((s) => [s.card.rowId, s.rating]), [["r1", 3]]);
+    assert.equal(view.closed(), 0);
+    await view.sent[0].answer();
+    assert.equal(view.closed(), 1);
+  });
+
 test("a refused rating brings its card back and is sent again under its id; a card that is gone stays away", async (t) => {
   const view = await session(t, () => deck([card(1), card(2), card(3), card(4)], 4));
   await view.rate(3);
