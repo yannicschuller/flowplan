@@ -8208,7 +8208,8 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
-      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+      // From its top, so no button of the properties is cut in half.
+      await record.locator(".record-feed").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
   },
   // Time entries of a record: the newest five (#1773), and an owner adding
