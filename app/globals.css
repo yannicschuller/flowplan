@@ -51339,9 +51339,15 @@ html.native-app body {
   align-items: center;
   gap: 3px;
 }
+/* 24 px to hit, without taking more room than the cross. */
 .meeting-person button {
   display: inline-flex;
-  padding: 1px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -6px;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;

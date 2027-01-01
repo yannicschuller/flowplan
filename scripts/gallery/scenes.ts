@@ -2101,14 +2101,16 @@ async function holdUploads(page: Page, share: number, url = "/api/upload", refus
     { share, url, refused },
   );
 }
-// A file a viewer fetches, standing still at a share of its size.
+// A file a viewer fetches, standing still at a share of its size. `start` is
+// a method: tsx wraps an arrow function there in `__name(…)`, which the page
+// lacks.
 async function holdDownload(page: Page, url: string, share: number, total: number) {
   await page.evaluate(
     ({ url, share, total }) => {
       const fetched = window.fetch;
       window.fetch = (input, init) =>
         String(input instanceof Request ? input.url : input).includes(url)
-          ? Promise.resolve(new Response(new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array(Math.round(total * share))) }), { headers: { "content-length": String(total) } }))
+          ? Promise.resolve(new Response(new ReadableStream({ start(stream) { stream.enqueue(new Uint8Array(Math.round(total * share))); } }), { headers: { "content-length": String(total) } }))
           : fetched(input, init);
     },
     { url, share, total },

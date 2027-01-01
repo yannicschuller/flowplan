@@ -2093,7 +2093,7 @@ label.hit-check {
   .meeting-person button::after {
     content: "";
     position: absolute;
-    inset: -16px -6px -16px -26px;
+    inset: -10px 0 -10px -20px;
   }
   .meeting-date input[type="date"] {
     inset: -10px 0 auto;
