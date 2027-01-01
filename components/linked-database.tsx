@@ -56,7 +56,7 @@ type LinkedData = DatabaseData & {
 // answer that did not come or a session that ended.
 const refused = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
 const MESSAGE_MS = 10_000;
-function LinkedDatabaseView({
+export function LinkedDatabaseView({
   node,
   extension,
   deleteNode,

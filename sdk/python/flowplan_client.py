@@ -5226,8 +5226,9 @@ ListRowsQuery = TypedDict("ListRowsQuery", {
     "q": str,  # Search text, as the view's search box
     "in": str,  # Since 0.14.4: search `q` only in this property (its ID), as the search box's column choice
     "offset": int,  # First record, from 0
-    "limit": int,  # Records per window (default 200, at most 1,000)
+    "limit": int,  # Records per window (default 200, at most 1,000; with `all=1` per part, at most 10,000)
     "all": Literal["1"],  # 1: every record you may see
+    "after": str,  # Since 0.18.0, with `all=1` and `limit`: the `next` of the part before
     "select": Literal["ids"],  # ids: only the IDs and versions
     "row": str,  # Only this record
     "format": Literal["csv"],  # csv: the records as a CSV file
@@ -6285,7 +6286,7 @@ class FlowplanClient:
         return self._json("POST", "/api/pages/" + _p(page_id) + "/import-markdown", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def list_rows(self, page_id: str, query: Optional["ListRowsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows)"""
+        """Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed), since 0.18.0 with `limit` (up to 10,000) in parts: each answer but the last has `next`, sent as `after` for the following one; `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows", query=dict(query) if query else None, headers=headers)
 
     def get_row(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> "RowDocument":

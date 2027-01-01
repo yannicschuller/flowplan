@@ -1272,6 +1272,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           offset: number("offset"),
           limit: number("limit"),
           all: params.get("all") === "1",
+          after: params.get("after") || undefined,
           ids: params.get("select") === "ids",
           row: params.get("row") ? z.uuid().parse(params.get("row")) : undefined,
           summaries: params.get("summaries") === "1",

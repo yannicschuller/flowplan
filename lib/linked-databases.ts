@@ -344,6 +344,12 @@ export async function mutateLinkedDatabase(
     // Whoever shows the source, itself or embedded elsewhere, loads it again
     // once this is committed: the live signal of this command names the host.
     if (mutation.action !== "database.update") afterTransaction(() => pagesChanged([context.source.id]));
+    // The record's version after it, as every other change of one record
+    // answers (lib/api.ts command()): its next change carries it.
+    if (mutation.action === "row.move" || mutation.action === "row.schedule") {
+      const changed = await one<{ version: number }>("SELECT version FROM rows WHERE id=?", String(mutation.rowId));
+      if (changed) result = { ...(result as object), rowVersion: changed.version };
+    }
     const stored = rowId
       ? (await one<{ state: Uint8Array }>(
           "SELECT state FROM row_documents WHERE row_id=?",

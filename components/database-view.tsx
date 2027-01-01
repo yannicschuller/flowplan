@@ -11,6 +11,7 @@ import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
+import { useMoveQueue, type WaitingMove } from "./move-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { chosenRecords } from "@/lib/chosen-records";
 import { changedMeanwhile, patchBase, sameCell } from "@/lib/row-patch";
@@ -44,6 +45,9 @@ import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
+import { rowsSummary } from "./rows-summary";
+import { useKeptView } from "./kept-view";
+import { RecordsLoading } from "./records-loading";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
 import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
@@ -436,7 +440,7 @@ import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { copyOrShow, showCopyRefused } from "./copy-refused";
-import { LoadState } from "./load-state";
+import { SlowLoad } from "./load-state";
 import { useRowWindow, windowUrl, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
@@ -695,7 +699,7 @@ export default function DatabaseView(props: DatabaseViewProps) {
 }
 type DatabaseViewProps = Parameters<typeof DatabaseViewBody>[0];
 function DatabaseViewBody({
-  data,
+  data: loaded,
   page,
   userId,
   onRefresh,
@@ -782,6 +786,8 @@ function DatabaseViewBody({
   onError: (s: string) => void;
 }) {
   const t = useT();
+  // With the moves on their way to the server (components/move-queue.ts).
+  const { data, queue: moves } = useMoveQueue<DatabaseData, RowMove & { clearSorts?: boolean }>(loaded, page);
   const tagOptions = useTagOptions();
   const keyHints = useKeyboardHints();
   const stickyHead = useStickyTableHead();
@@ -878,14 +884,14 @@ function DatabaseViewBody({
   const startDrag = usePointerDrag();
   const cardDrag = useRef<BoardCardDrag | null>(null),
     // A dropped card waits in its gap until the re-render with the move.
-    cardLanding = useRef<{ drag: BoardCardDrag; rows: unknown } | null>(null);
+    cardLanding = useRef<{ drag: BoardCardDrag; data: unknown } | null>(null);
   // The group headers and cells a record can be dropped on (after their
   // last record), filled while rendering.
   const rowZones = useRef(new Map<string, DatabaseGroup>());
   rowZones.current = new Map();
   // Whether a save is running, as of now: a drag is refused when it starts
   // (after the threshold), not when the button went down.
-  const busyNow = useRef({ order: false, schema: false });
+  const busyNow = useRef({ schema: false });
   // What is being dragged over the view's background (#905).
   const [backgroundDrop, setBackgroundDrop] = useState<"page" | "files" | null>(null);
   // Records, cells, texts and dialogs keep their own drops.
@@ -1604,7 +1610,7 @@ function DatabaseViewBody({
   }, [storedPersonal]);
   const personalOn = !viewEditable && !!personalTarget;
   const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
-  const personalApplied = personal ? readyPersonal(personal) : undefined;
+  const personalApplied = useMemo(() => (personal ? readyPersonal(personal) : undefined), [personal]);
   const filterNow = useFilterClock(
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       (!!personalApplied && hasRelativeFilters(personalApplied)) ||
@@ -1669,30 +1675,43 @@ function DatabaseViewBody({
     settling: schemaBusy,
     info: data.rowsWindow,
     loaded: data.rows.length,
+    count: data.rowsPaged?.total,
     rowId,
     onRows,
     page: pageSize ? { offset: pageIndex * pageSize, size: pageSize } : null,
     footer: view.type === "table",
   });
+  // The view itself, not its placeholder (or with what went wrong below it).
+  const drawn = paging.ready || paging.stale || paging.failed !== null;
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
   // loads on scrolling), a page too.
   const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
+  const sprints = data.database.settings?.sprints;
+  const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.ready, view, appliedQuery, searchField);
+  // What the records shown were found by. Picked among those of the search or
+  // filter before, a record is not picked any more once the new ones are there,
+  // nor once there are none because they did not come.
+  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView), paging.ready || paging.stale]);
+  const foundByNow = useRef(foundBy);
+  foundByNow.current = foundBy;
+  useEffect(() => setSelection(new Map()), [foundBy]);
   const shown = useMemo(
     () =>
-      !paging.ready ? [] : queryRows(
+      !paging.ready && !paging.stale ? [] : queryRows(
         data.rows,
         fields,
         // A window comes filtered from the server, which knows only the
         // view's own filters: personal ones are not offered there.
-        resolveThisRecord(paging.window ? view : withPersonalFilters(view, personalApplied), fields, data.thisRecord),
-        appliedQuery,
+        resolveThisRecord(paging.window ? recordsView : withPersonalFilters(recordsView, personalApplied), fields, data.thisRecord),
+        recordsQuery,
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
+        { members, sprints, me: userId, ...(recordsIn ? { searchIn: recordsIn } : {}) },
         queryCache,
       ),
-    [data, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
+    // Not the whole of `data`: some callers build it anew on every render.
+    [data.rows, data.relatedSchemas, data.thisRecord, sprints, fields, recordsView, personalApplied, recordsQuery, recordsIn, filterNow, members, related, queryCache, paging.ready, paging.stale, paging.window, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -1717,7 +1736,9 @@ function DatabaseViewBody({
   const long = view.type === "table" && !phoneCards && (pageSize ? Math.min(pageSize, shownCount) : shownCount) >= VIRTUAL_MIN;
   const longFor = JSON.stringify([view.id, view.type, view.groupBy, view.subGroupBy, view.filters, view.pageSize, phoneCards, appliedQuery, personalApplied]);
   const longNow = useRef({ key: "", long: false });
-  if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
+  // (While a changed filter loads its records: as it was.)
+  if (!paging.ready) longNow.current.key = "";
+  else if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
   // Far more at once (an import, a search cleared whose result arrives later).
   else if (long && !editingCell && shownCount >= VIRTUAL_MIN + ROW_STEP) longNow.current.long = true;
   const virtual = longNow.current.long;
@@ -1856,7 +1877,10 @@ function DatabaseViewBody({
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
-  const labelContext = { fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints: data.database.settings?.sprints, files: data.files, t };
+  const labelContext = useMemo(
+    () => ({ fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints, files: data.files, t }),
+    [fields, members, related, data.relatedSchemas, page.id, sprints, data.files, t],
+  );
   const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
@@ -2262,8 +2286,13 @@ function DatabaseViewBody({
     const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
     return color ? ` column-tinted opt-${color}` : "";
   }
-  const allGroups = databaseGroups(shown, groupField, related, members, undefined, labelContext);
-  const groups = configuredGroups(allGroups, view);
+  const clock = useClockVersion();
+  const allGroups = useMemo(
+    () => databaseGroups(shown, groupField, related, members, undefined, labelContext),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: dates and times in the groups' names
+    [shown, groupField, related, members, labelContext, clock],
+  );
+  const groups = useMemo(() => configuredGroups(allGroups, view), [allGroups, view]);
   const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
@@ -2279,12 +2308,14 @@ function DatabaseViewBody({
     grouped || view.type === "board"
       ? subgroupingField(fields, view, groupField)
       : undefined;
-  const lanes =
-    view.type === "board" && subField
-      ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter(
-          (lane) => lane.rows.length,
-        )
-      : null;
+  const lanes = useMemo(
+    () =>
+      view.type === "board" && subField
+        ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter((lane) => lane.rows.length)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: as above
+    [view.type, shown, subField, related, members, labelContext, clock],
+  );
   // Plain boards (no swimlanes) drag cards with pointer events.
   const plainBoard = view.type === "board" && !lanes;
   // A board's "Ohne Gruppe" without cards stays out of the way (design
@@ -2294,13 +2325,10 @@ function DatabaseViewBody({
     g.value === null && !g.missing && !g.rows.length && groups.length > 1
       ? " ungrouped-empty"
       : "";
-  const subgroups = new Map<string, DatabaseGroup[]>(
-    subField
-      ? groups.map((g) => [
-          g.key,
-          databaseSubgroups(g, subField, related, members, labelContext),
-        ])
-      : [],
+  const subgroups = useMemo(
+    () => new Map<string, DatabaseGroup[]>(subField ? groups.map((g) => [g.key, databaseSubgroups(g, subField, related, members, labelContext)]) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: as above
+    [groups, subField, related, members, labelContext, clock],
   );
   const subCollapsed = (group: string, subgroup: string) =>
     collapsed(subgroupCollapseKey(group, subgroup));
@@ -2696,7 +2724,7 @@ function DatabaseViewBody({
     if (!paging.window) return setSelection(new Map(shown.map((r) => [r.id, r.version])));
     void paging
       .selectAll()
-      .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+      .then((ids) => foundByNow.current === foundBy && setSelection(new Map(ids.map((r) => [r.id, r.version]))))
       .catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   // What this person may change (lib/record-rights.ts), also of properties
@@ -2876,6 +2904,11 @@ function DatabaseViewBody({
   // than it began (its own previous move may have been saved meanwhile).
   const versionNow = useRef(data.database.version);
   versionNow.current = data.database.version;
+  // A move that waited for others is sent by the newest drawing's `mutate`.
+  const mutateNow = useRef(mutate);
+  mutateNow.current = mutate;
+  const lifted = useRef(false);
+  lifted.current = !!keyLift;
   // The database's version once this person's last change of the schema
   // is saved (see updateSchema).
   const expectedVersion = useRef(0);
@@ -2986,6 +3019,8 @@ function DatabaseViewBody({
     extra?: Record<string, unknown>,
   ) {
     setSchemaBusy(true);
+    // Records moved just before: their order is saved first.
+    if (moves.pending()) ({ version, views: nextViews } = await moves.saved(version, nextViews, data.database.views));
     // Sent: the views shown carry it at once (lib/optimistic-commands.ts),
     // the server counts one version on when it takes it (a relation may
     // change more); a refused change leaves the version to the data.
@@ -3088,32 +3123,40 @@ function DatabaseViewBody({
   // behind a proxy, #445), it goes once more with the current ones. The
   // server still refuses it when the record left its group or the target
   // moved meanwhile, so nobody's concurrent change is overwritten.
-  async function sendMove(b: Record<string, unknown> & RowMove) {
-    const send = (body: Record<string, unknown>) =>
-      rowChange(body, (sent) => mutate({ pageId: page.id, ...sent }));
+  // It waits for the moves before it (components/move-queue.ts) as part of the
+  // record's own changes (rowChange): a later one of the same record follows.
+  async function sendMove(waiting: WaitingMove<RowMove & { clearSorts?: boolean }>) {
+    const shownNow = () => ({ version: versionNow.current, row: rowsNow.current.find((r) => r.id === waiting.move.rowId)?.version });
     try {
-      return await send(b);
+      return await rowChange({ action: "row.move", ...waiting.move }, async (sent) => {
+        if (!(await waiting.turn())) return null;
+        const seen = shownNow();
+        const b = { ...sent, ...waiting.move, rowVersion: Number(sent.rowVersion) };
+        if (!b.clearSorts || waiting.second) b.version = moves.follow(versionNow.current);
+        try {
+          return moves.answered(b.version, await mutateNow.current(b));
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 409 || b.clearSorts) throw e;
+          moves.refused();
+          if (!(await caughtUp(b, seen))) throw e;
+        }
+        const now = shownNow();
+        const again = { ...b, version: now.version, rowVersion: now.row ?? b.rowVersion };
+        return moves.answered(again.version, await mutateNow.current(again));
+      });
     } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 409 || b.clearSorts || !(await caughtUp(b))) {
-        onError((e as Error).message);
-        return null;
-      }
-    }
-    try {
-      const row = rowsNow.current.find((r) => r.id === b.rowId);
-      if (!row) return null;
-      return await send({ ...b, version: versionNow.current, rowVersion: row.version });
-    } catch (e) {
-      onError((e as Error).message);
+      // Deleted while its move waited: its place does not matter any more.
+      if (!(e instanceof ApiError && e.status === 404 && shownNow().row === undefined)) onError((e as Error).message);
       return null;
     }
   }
   // Reloads the data; true once it shows a newer version of the database
-  // or of the record than the move was sent with.
-  async function caughtUp(b: RowMove) {
-    const newer = () =>
-      versionNow.current !== b.version ||
-      (rowsNow.current.find((r) => r.id === b.rowId)?.version ?? b.rowVersion) !== b.rowVersion;
+  // or of the record than the move was sent with (`seen`: shown by then).
+  async function caughtUp(b: RowMove, seen: { version: number; row?: number }) {
+    const newer = () => {
+      const now = rowsNow.current.find((r) => r.id === b.rowId)?.version ?? b.rowVersion;
+      return (versionNow.current !== b.version && versionNow.current !== seen.version) || (now !== b.rowVersion && now !== seen.row);
+    };
     try {
       await onRefresh();
     } catch {
@@ -3124,7 +3167,9 @@ function DatabaseViewBody({
     return newer() && rowsNow.current.some((r) => r.id === b.rowId);
   }
   async function submitMove(move: RowMove, clearSorts = false) {
-    if (orderPending.current) return;
+    // From a dialog, which stays open until its move is saved.
+    const asked = clearSorts || !!moveDialog;
+    if (asked && orderPending.current) return;
     lastMove.current = Date.now();
     lastMovedId.current = move.rowId;
     if (view.sorts.length && !clearSorts) {
@@ -3132,19 +3177,25 @@ function DatabaseViewBody({
       setSortMove(move);
       return;
     }
-    orderPending.current = true;
-    setOrderBusy(true);
+    if (asked) {
+      orderPending.current = true;
+      setOrderBusy(true);
+    }
     setDropHint(null);
     try {
-      const result = await sendMove({ action: "row.move", ...move, clearSorts });
-      if (result) {
+      const result = await moves.add({ ...move, clearSorts }, sendMove);
+      if (!result) return;
+      if (asked) {
         setMoveDialog(null);
         setSortMove(null);
-        setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
       }
+      // Not over what is said about the record being moved by then.
+      if (!lifted.current && !moves.pending()) setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
     } finally {
-      orderPending.current = false;
-      setOrderBusy(false);
+      if (asked) {
+        orderPending.current = false;
+        setOrderBusy(false);
+      }
     }
   }
   function moveTo(
@@ -3242,7 +3293,7 @@ function DatabaseViewBody({
     const near = nearestIndex([...measured.values()], point.x, point.y, 24);
     return near >= 0 ? at(items[near]) : null;
   }
-  busyNow.current = { order: orderBusy, schema: schemaBusy };
+  busyNow.current = { schema: schemaBusy };
   const pageAt = (point: DragPoint) =>
     point.target?.closest<HTMLElement>("[data-record-drop-page]")?.dataset.recordDropPage ?? null;
   function dropOnPage(row: Row, targetPageId: string, copy: boolean) {
@@ -3288,7 +3339,6 @@ function DatabaseViewBody({
       decorate: (face) => addTimerCopy(item, face),
       source: item,
       onStart: () => {
-        if (busyNow.current.order) return false;
         setKeyLift(null);
         rowDragging.current = true;
         holdRow(row.id);
@@ -3361,7 +3411,7 @@ function DatabaseViewBody({
     // drag left them on screen.
     let seeds: Map<string, { left: number; top: number }> | undefined;
     const landing = cardLanding.current;
-    if (landing && landing.rows !== data.rows) {
+    if (landing && landing.data !== data) {
       cardLanding.current = null;
       seeds = landing.drag.settle();
     }
@@ -3447,8 +3497,8 @@ function DatabaseViewBody({
     keyLift,
     selection.size > 0,
   ]);
-  const latestRows = useRef(data.rows);
-  latestRows.current = data.rows;
+  const latestData = useRef(data);
+  latestData.current = data;
   // A card on a plain board: the board opens a gap where it would land
   // (board-card-drag.ts). With the mouse on the card, by touch on its handle
   // once held (a swipe over the handle scrolls the board, #166).
@@ -3472,7 +3522,8 @@ function DatabaseViewBody({
       touch: "hold",
       source: null,
       onStart: () => {
-        if (busyNow.current.order || cardDrag.current) return false;
+        // A card dropped a moment ago first takes its place.
+        if (cardDrag.current || cardLanding.current) return false;
         setKeyLift(null);
         drag = startBoardCardDrag({
           board,
@@ -3536,7 +3587,7 @@ function DatabaseViewBody({
         }
         dropCommitted();
         const landed = drag;
-        cardLanding.current = { drag: landed, rows: latestRows.current };
+        cardLanding.current = { drag: landed, data: latestData.current };
         void submitMove({
           viewId: view.id,
           version: versionNow.current,
@@ -3596,7 +3647,7 @@ function DatabaseViewBody({
     const title = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
     const lift = keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? keyLift : null;
     if (!lift) {
-      if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable || orderBusy) return false;
+      if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable) return false;
       e.preventDefault();
       e.stopPropagation();
       const { lists, across } = liftLists(row, groupKey);
@@ -3645,18 +3696,25 @@ function DatabaseViewBody({
       return true;
     }
     const slot = liftSlot(lift);
-    void commitRowDrop(row, groupKey, {
-      targetId: slot.targetId,
-      placement: slot.placement,
-      groupKey: slot.list.key,
-    })?.then(() => backToHandle(row.id, slot.list.key));
+    backToHandle(
+      row.id,
+      slot.list.key,
+      commitRowDrop(row, groupKey, {
+        targetId: slot.targetId,
+        placement: slot.placement,
+        groupKey: slot.list.key,
+      }),
+    );
     return true;
   }
-  // The handle was disabled while saving, and the row may stand elsewhere:
-  // the focus comes back to it, in sight – not from a question asked instead.
-  function backToHandle(id: string, groupKey?: string) {
+  // The row stands elsewhere, and once more when its move is refused: the
+  // focus comes back to its handle, in sight – not from a question asked
+  // instead, nor from another record's handle.
+  function backToHandle(id: string, groupKey?: string, moved?: Promise<unknown>) {
+    void moved?.then(() => backToHandle(id, groupKey));
     setTimeout(() => {
-      if (!document.activeElement?.matches(".row-order-handle") && !lostFor()) return;
+      const held = document.activeElement?.matches(".row-order-handle") && document.activeElement.closest<HTMLElement>("[data-row-id]")?.dataset.rowId === id;
+      if (!held && !lostFor()) return;
       revealRow(boardRef.current, id);
       const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`) ?? [])];
       const handle = (rows.find((el) => el.dataset.rowGroup === groupKey) ?? rows[0])?.querySelector<HTMLElement>(".row-order-handle");
@@ -3679,7 +3737,6 @@ function DatabaseViewBody({
         title={t("Ziehen (auf Touchscreens kurz halten) oder Position wählen · Leertaste hebt an, Pfeiltasten verschieben · Alt + Pfeil hoch/runter", "Drag (on touch screens hold briefly) or choose a position · Space lifts, arrow keys move · Alt + arrow up/down")}
         aria-keyshortcuts="Space Alt+ArrowUp Alt+ArrowDown"
         aria-pressed={keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? true : undefined}
-        disabled={orderBusy}
         // Held to lift it: the drawer's edge swipe leaves it alone.
         data-no-edge-swipe=""
         onPointerDown={(e) => {
@@ -3708,12 +3765,12 @@ function DatabaseViewBody({
             e.stopPropagation();
             const target = siblings[index + (e.key === "ArrowUp" ? -1 : 1)];
             if (target)
-              void moveTo(
+              backToHandle(row.id, groupKey, moveTo(
                 row,
                 target.id,
                 e.key === "ArrowUp" ? "before" : "after",
                 groupKey,
-              ).then(() => backToHandle(row.id, groupKey));
+              ));
           }
         }}
       >
@@ -4913,7 +4970,7 @@ function DatabaseViewBody({
   // out (and in the tooltip); with several each says its column (#1347).
   function summaries(rows: Row[]) {
     const list = visibleFields.flatMap((f) => {
-      const summary = columnSummary(
+      const summary = rowsSummary(
         f,
         rows,
         calculationFor(view.calculations, f.id),
@@ -5810,7 +5867,7 @@ function DatabaseViewBody({
     const groupedCards = grouped && !treeParent;
     const all = groupedCards ? [] : viewOrder();
     return (
-      <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
+      <section className="phone-cards" aria-busy={paging.stale || undefined} aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
         {groupedCards
           ? groups
               .filter((g) => g.rows.length || !groupSettings.hideEmpty)
@@ -6460,7 +6517,7 @@ function DatabaseViewBody({
                   {t("Auswahl aufheben", "Clear selection")}
                 </button>
               ) : (
-                <button type="button" className="text-button" disabled={bulkBusy} onClick={selectWholeView}>
+                <button type="button" className="text-button" disabled={bulkBusy || paging.stale} onClick={selectWholeView}>
                   {t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} auswählen`, `Select all ${shownCount.toLocaleString(LOCALE_TAG)}`)}
                 </button>
               )}
@@ -6590,9 +6647,9 @@ function DatabaseViewBody({
           taps of its first 100–200 ms to the .database around it (#338). */}
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
-      {phoneCards && phoneList()}
+      {phoneCards && drawn && phoneList()}
       {phoneBar && phoneQuickAdd()}
-      {view.type === "table" && !phoneCards && (
+      {view.type === "table" && !phoneCards && drawn && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
           after={
@@ -6620,6 +6677,7 @@ function DatabaseViewBody({
               if (e.relatedTarget || !usingKeyboard()) focusedCell.current = null;
             }}
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
+            aria-busy={paging.stale || undefined}
             className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
               // The selection column is wider on touch screens
@@ -6911,7 +6969,7 @@ function DatabaseViewBody({
                   // A window: over every record of the view, from the server.
                   const summary = paging.window
                     ? ((paging.summaries?.[f.id] as ReturnType<typeof columnSummary> | undefined) ?? null)
-                    : columnSummary(
+                    : rowsSummary(
                         f,
                         shown,
                         calculationFor(view.calculations, f.id),
@@ -6967,7 +7025,7 @@ function DatabaseViewBody({
           </table>
         </ScrollFade>
       )}
-      {lanes && (
+      {lanes && drawn && (
         <div className={`board board-swimlanes${tintColumns ? " board-tinted" : ""}`}>
           <div className="board-lane-head">
             {groups.map((g) => (
@@ -7102,7 +7160,7 @@ function DatabaseViewBody({
           </button>
         </p>
       )}
-      {view.type === "board" && !lanes && (
+      {view.type === "board" && !lanes && drawn && (
         <ScrollFade className={`board${keyLift ? " board-lifting" : ""}${tintColumns && groupField ? " board-tinted" : ""}`}>
           {groups.map((g) => (
             <section
@@ -7254,7 +7312,7 @@ function DatabaseViewBody({
           {view.type === "study" ? t("Lernkarten sind auf dieser Instanz ausgeschaltet. Die Karten und dein Lernstand bleiben erhalten.", "Flashcards are switched off on this instance. The cards and your progress are kept.") : t("Formulare sind auf dieser Instanz ausgeschaltet. Das Formular und seine Antworten bleiben erhalten.", "Forms are switched off on this instance. The form and its answers are kept.")}
         </p>
       )}
-      {view.type === "study" && !moduleOffHere("flashcards") && (
+      {view.type === "study" && !moduleOffHere("flashcards") && drawn && (
         <DatabaseStudy
           key={view.id}
           page={page}
@@ -7268,7 +7326,7 @@ function DatabaseViewBody({
           onSessionStarted={() => setStudyRequest(null)}
         />
       )}
-      {view.type === "sprint" && (
+      {view.type === "sprint" && drawn && (
         <DatabaseSprints
           pageId={page.id}
           database={data.database}
@@ -7314,7 +7372,7 @@ function DatabaseViewBody({
             {data.sourceVersion === undefined ? t("Wähle in den Einstellungen der Ansicht ein Flowlet.", "Choose a Flowlet in the view's settings.") : t("Flowlet-Ansichten gibt es nur in der Datenbank selbst.", "Flowlet views exist only in the database itself.")}
           </p>
         ))}
-      {view.type === "checklist" && (
+      {view.type === "checklist" && drawn && (
         <DatabaseChecklist
           key={view.id}
           databaseId={page.id}
@@ -7339,7 +7397,7 @@ function DatabaseViewBody({
           rowEvents={(r, key) => ({ className: dropClass(r, key) })}
         />
       )}
-      {view.type === "feed" && (
+      {view.type === "feed" && drawn && (
         <DatabaseFeed
           key={view.id}
           databaseId={page.id}
@@ -7410,7 +7468,7 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" &&
+      {view.type === "gallery" && drawn &&
         (grouped ? (
           <div className="gallery-groups">
             {groups.map((g) => (
@@ -7436,8 +7494,8 @@ function DatabaseViewBody({
             )}
           </div>
         ))}
-      {view.type === "list" && (
-        <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
+      {view.type === "list" && drawn && (
+        <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} aria-busy={paging.stale || undefined} ref={listRef}>
           {viewEditable && shown.length > 0 && (
             <ListTitleResizer
               listRef={listRef}
@@ -7474,7 +7532,7 @@ function DatabaseViewBody({
               ]}
         </div>
       )}
-      {view.type === "calendar" && (
+      {view.type === "calendar" && drawn && (
         <DatabaseCalendar
           key={view.id}
           pageId={page.id}
@@ -7493,7 +7551,7 @@ function DatabaseViewBody({
           colorOf={deviceColor ? () => deviceColor : undefined}
         />
       )}
-      {view.type === "timeline" && (
+      {view.type === "timeline" && drawn && (
         <DatabaseTimeline
           key={view.id}
           valueText={valueText}
@@ -7521,7 +7579,7 @@ function DatabaseViewBody({
           }
         />
       )}
-      {view.type === "chart" && (
+      {view.type === "chart" && drawn && (
         <DatabaseChart
           key={view.id}
           view={view}
@@ -7565,15 +7623,12 @@ function DatabaseViewBody({
           version={data.database.version}
         />
       )}
-      {!paging.ready && (
-        // A large database: the view's records are on their way.
-        <LoadState error={paging.failed} onRetry={paging.retry}>
-          <p className="database-loading muted" role="status" aria-busy="true">
-            {t("Einträge werden geladen …", "Loading records …")}
-          </p>
-        </LoadState>
+      {/* A large database: the view's records are on their way. */}
+      {paging.stale && <SlowLoad onRetry={paging.retry} />}
+      {!paging.ready && !paging.stale && (paging.failed !== null || !["form", "flowlet"].includes(view.type)) && (
+        <RecordsLoading type={phoneCards ? "list" : view.type} progress={paging.progress} error={paging.failed} onRetry={paging.retry} />
       )}
-      {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
+      {(paging.ready || paging.stale) && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717, #1601): the timeline, the feed
         // and the phone's cards show no notice of their own. The funnel only
         // while a search or filter hides records, with the way back (clear

@@ -176,7 +176,7 @@ test("linked views persist in Yjs, share source rows and keep filters and manual
   );
   assert.deepEqual(await titles(host, a), ["B", "C"]);
   assert.deepEqual(await titles(host, b), ["A", "B", "C"]);
-  await linked(host, a, {
+  const moved = await linked(host, a, {
     action: "row.move",
     viewId: "table",
     version: 2,
@@ -185,6 +185,10 @@ test("linked views persist in Yjs, share source rows and keep filters and manual
     targetId: ids[1],
     placement: "before",
   });
+  // The version of this view, for the next move.
+  assert.equal(moved.result.version, (await linkedDatabaseData(owner, host, a)).database.version);
+  // And the record's: as it was for its place, a newer one for its values.
+  assert.equal(moved.result.rowVersion, 1);
   assert.deepEqual(await titles(host, a), ["C", "B"]);
   assert.deepEqual(await database(source), before);
   await linked(host, b, {

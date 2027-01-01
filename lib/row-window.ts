@@ -27,7 +27,8 @@ import { offThread } from "./worker-pool";
 import { isEncryptedPage } from "./e2ee-server";
 import { visibleFields } from "./field-access";
 import { comparesComputed, queryDatabaseRows, type DatabaseQuery } from "./database-query";
-import { presentRows, rowsCursor, slimRow } from "./row-delta";
+import { presentRows, rowsCursor, slimRow, visibleRowCount } from "./row-delta";
+import { hiddenRowIds } from "./row-access";
 import { calculationFor, columnSummary, type ColumnSummary } from "./database-summary";
 import { databaseCsv, type CsvContext } from "./database-csv";
 import { mapAsync } from "./each-async";
@@ -45,6 +46,9 @@ import { withRecordValues } from "./record-values-server";
 
 // The largest window; the views ask for WINDOW_STEP at a time.
 export const WINDOW_MAX = 1000;
+// The largest part of every record (`all=1` with a `limit`): the app shows
+// how far it is.
+export const ALL_PART_MAX = 10_000;
 // Records per chunk of the CSV export.
 const CSV_CHUNK = 2000;
 
@@ -55,8 +59,12 @@ export type WindowRequest = {
   searchIn?: string;
   offset?: number;
   limit?: number;
-  // Every record (slim), for the views that need them all.
+  // Every record (slim), for the views that need them all. With a `limit`
+  // in parts: each answer names the next one (`next`, sent as `after`). A
+  // record that changes between two parts is in the delta since the first
+  // part's cursor.
   all?: boolean;
+  after?: string;
   // Only the ids and versions of the view's records ("select all"), up to
   // one more than a bulk action takes.
   ids?: boolean;
@@ -70,6 +78,7 @@ export type RowWindow = {
   offset: number;
   rows: Record<string, unknown>[];
   cursor: string;
+  next?: string;
 };
 // The footer's calculations over every record of the view (`summaries=1`),
 // asked for after the window: they need every record, often computed –
@@ -115,6 +124,14 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   if (request.row) {
     const shown = await presentRows(user, page, await storedRows(page.id, [request.row]), { only: true });
     return { total: shown.length, offset: 0, rows: slim(shown), cursor };
+  }
+  if (request.all && request.limit) {
+    const limit = Math.min(ALL_PART_MAX, Math.floor(request.limit));
+    const hidden = await hiddenRowIds(user, page);
+    const records = await recordsAfter(page.id, hidden, request.after, limit);
+    const last = records.length === limit ? records[limit - 1] : undefined;
+    const shown = await presentRows(user, page, records, { only: true });
+    return { total: await visibleRowCount(page.id, hidden), offset: 0, rows: slim(shown), cursor, ...(last ? { next: `${last.position}~${last.id}` } : {}) };
   }
   if (request.all) {
     const shown = await presentRows(user, page, await allRows(page.id));
@@ -235,6 +252,21 @@ export async function viewOrder(user: Identity, pageId: string, viewId: string, 
   const names = await labels(user, page, stored.settings?.sprints);
   const found = await queryDatabaseRows(user, page, fields, view, { query: query.slice(0, 200), searchIn, role, labels: { members: names.members, sprints: names.sprints }, stored: true });
   return found.rows.map((r) => ({ id: r.id, version: r.version }));
+}
+// A database's records in their order, from the one after `after`
+// ("position~id"), without the `hidden` ones: the next part's start names one.
+async function recordsAfter(pageId: string, hidden: Set<string>, after: string | undefined, limit: number) {
+  const [, position, id] = /^(-?[\d.]+(?:e[+-]?\d+)?)~([\w-]{1,64})$/.exec(after ?? "") ?? [];
+  if (after !== undefined && (!id || !Number.isFinite(Number(position)))) throw new HttpError(400, "Ungültiger Cursor.");
+  return (
+    await all<Row & { cells: string }>(
+      `SELECT * FROM rows WHERE page_id=?${id ? " AND position>=? AND (position>? OR id>?)" : ""}${hidden.size ? ` AND id NOT IN ${sql.jsonValues()}` : ""} ORDER BY position,id LIMIT ?`,
+      pageId,
+      ...(id ? [Number(position), Number(position), id] : []),
+      ...(hidden.size ? [JSON.stringify([...hidden])] : []),
+      limit,
+    )
+  ).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] }));
 }
 // Records by id in this order, with their stored cells (visibility is
 // checked again by presentRows()).

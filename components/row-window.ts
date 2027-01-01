@@ -8,8 +8,9 @@
 //     of records, the footer's calculations, "select all" and the CSV
 //     export come from the server, for every record of the view.
 //   - every other view (board, calendar, timeline, gallery, chart, feed,
-//     grouped tables and lists …): every record, slim, once; later only
-//     what changed (the page's delta, lib/row-delta.ts).
+//     grouped tables and lists …): every record, slim, in parts, once; later
+//     only what changed (the page's delta, lib/row-delta.ts) – also after
+//     the table was shown in between.
 // A change of the records (the page's cursor moves) loads what is shown
 // anew, as many records as were loaded (up to REFRESH_MAX). So does a
 // change of what the server reads from the view (#1169): its filters,
@@ -18,21 +19,31 @@
 // the database (the view stored, perhaps changed by someone else) loads
 // the window anew – the records the browser has are never filtered on
 // their own.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./ui";
-import { expandRows, mergeDelta, windowState, type RowsDelta, type RowWindowInfo, type WindowWant } from "./page-rows";
+import { expandRows, mergeDelta, printOf, windowState, type RowsDelta, type RowWindowInfo, type WindowWant } from "./page-rows";
 import type { Row } from "@/lib/types";
 
 export const WINDOW_STEP = 200;
 const WINDOW_MAX = 1000;
+// Every record comes in parts of this many (lib/row-window.ts
+// ALL_PART_MAX), so the view can say how far it is.
+const ALL_PART = 10_000;
+// How long every record is kept once the view shows a window again: back on
+// the board, only what changed is loaded.
+const KEEP_ALL_MS = 5 * 60_000;
 const REFRESH_MAX = 5000;
 
-type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string };
+type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string; next?: string };
 export type RowsUpdate = (rows: Row[], info: RowWindowInfo | undefined) => { rows: Row[]; info: RowWindowInfo };
 
-export function windowUrl(pageId: string, request: { view?: string; query?: string; searchIn?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[]; content?: boolean; summaries?: boolean }) {
+export function windowUrl(pageId: string, request: { view?: string; query?: string; searchIn?: string; offset?: number; limit?: number; all?: boolean; after?: string; ids?: boolean; row?: string; csv?: string[]; content?: boolean; summaries?: boolean }) {
   const params = new URLSearchParams();
-  if (request.all) params.set("all", "1");
+  if (request.all) {
+    params.set("all", "1");
+    params.set("limit", String(request.limit || ALL_PART));
+    if (request.after) params.set("after", request.after);
+  }
   else if (request.row) params.set("row", request.row);
   else {
     if (request.view) params.set("view", request.view);
@@ -68,6 +79,7 @@ export function useRowWindow({
   settling,
   info,
   loaded,
+  count = 0,
   rowId,
   onRows,
   page,
@@ -94,6 +106,8 @@ export function useRowWindow({
   settling: boolean;
   info: RowWindowInfo | undefined;
   loaded: number;
+  // The database's records, as counted with the page.
+  count?: number;
   // The open record: loaded on its own when it is not in the window.
   rowId: string | null;
   onRows?: (update: RowsUpdate) => void;
@@ -117,13 +131,25 @@ export function useRowWindow({
   // Up to date: loaded for this view (and page) since the page's records
   // last changed; another page of the same view stays until it arrives.
   const { sameView, current, usable, fresh } = windowState(info, want, cursor);
-  const [failed, setFailed] = useState<unknown>(null);
+  // Why the records of exactly this view did not come: nothing any more once
+  // another search, filter or view is asked for, in the same drawing.
+  const wanted = JSON.stringify(want);
+  const [failure, setFailure] = useState<{ wanted: string; error: unknown } | null>(null);
+  const failed = failure?.wanted === wanted ? failure.error : null;
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+  // The same view with another search, filter or sort: what it showed (its
+  // records, their number, the footer) stays until the new window is there
+  // (components/kept-view.ts). When that fails, the failure shows.
+  const stale = active && !all && !usable && failed === null && !!info && !info.all && info.viewId === viewId;
   const generation = useRef(0);
   // The load under way: one for an older search or state is given up, with
   // the further parts it would still ask for.
   const loading = useRef<AbortController | null>(null);
+  // Every record as a board had them, while the same page shows a window.
+  const everyone = useRef<{ rows: Row[]; info: RowWindowInfo; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const revived = useRef(false);
+  const [part, setPart] = useState(0);
   // What was asked for last: never twice for the same state (the window's
   // cursor may run ahead of the page's).
   const asked = useRef("");
@@ -135,21 +161,61 @@ export function useRowWindow({
   infoRef.current = info;
   const specRef = useRef(want.spec);
   specRef.current = want.spec;
+  const staleRef = useRef(stale);
+  staleRef.current = stale;
   // Nothing arrives after the view is gone (another page is open by then).
   useEffect(
     () => () => {
       generation.current++;
       loading.current?.abort();
       asked.current = "";
+      clearTimeout(everyone.current?.timer);
+      everyone.current = null;
     },
     [],
   );
+  // Back on a view of every record, loaded before and seen by the same
+  // rights: shown again at once; what changed since comes next.
+  useLayoutEffect(() => {
+    const kept = everyone.current;
+    if (!active || !all || current || !kept) return;
+    clearTimeout(kept.timer);
+    everyone.current = null;
+    if (printOf(kept.info.cursor) !== printOf(cursor)) return;
+    // A window still on its way for the table is not wanted any more.
+    generation.current++;
+    loading.current?.abort();
+    asked.current = "";
+    setBusy(false);
+    revived.current = true;
+    onRowsRef.current?.((rows) => {
+      // A record changed in the window since is newer there.
+      const versions = new Map(kept.rows.map((r) => [r.id, r.version]));
+      const changed = rows.filter((r) => r.version >= (versions.get(r.id) ?? 0));
+      return { rows: mergeDelta(kept.rows, { changed, removed: [] }, pageId, role), info: kept.info };
+    });
+  }, [active, all, current, cursor, pageId, role]);
   useEffect(() => {
-    if (!active || fresh) return;
+    // (The effect of the drawing before they were there.)
+    const back = revived.current;
+    revived.current = false;
+    if (!active || (back && !current)) return;
+    if (fresh) {
+      // Back on records that are still there: what was being loaded for the
+      // view left would only replace them.
+      generation.current++;
+      loading.current?.abort();
+      asked.current = "";
+      setBusy(false);
+      setFailure(null);
+      return;
+    }
     // The view changed: loaded once the server has it (another page of
     // the same view need not wait).
     if (settling && !sameView) return;
-    const key = `${cursor}|${want.viewId}|${want.query}|${want.searchIn}|${want.all}|${want.spec}|${want.version}|${want.offset ?? ""}|${want.size ?? ""}`;
+    // Every record for the first time: a change meanwhile does not start it
+    // over, it comes with the delta after.
+    const key = `${want.all && !current ? printOf(cursor) : cursor}|${want.viewId}|${want.query}|${want.searchIn}|${want.all}|${want.spec}|${want.version}|${want.offset ?? ""}|${want.size ?? ""}`;
     if (asked.current === key) return;
     asked.current = key;
     const run = ++generation.current;
@@ -158,6 +224,8 @@ export function useRowWindow({
     const before = infoRef.current;
     const again = current;
     setBusy(true);
+    setFailure(null);
+    setPart(0);
     (async (): Promise<RowsUpdate> => {
       if (want.all) {
         // Every record: after the first time only what changed.
@@ -173,8 +241,19 @@ export function useRowWindow({
             info: { ...before, cursor: answer.rowsCursor },
           });
         }
-        const answer = await api<Answer>(windowUrl(pageId, { all: true }), undefined, {}, signal);
-        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor } });
+        // By id: a record that moved between two parts came twice. The
+        // first part's cursor: what changed since is loaded next.
+        const found = new Map<unknown, Record<string, unknown>>();
+        let head: Answer | null = null;
+        for (let after: string | undefined; ; ) {
+          const answer: Answer = await api<Answer>(windowUrl(pageId, { all: true, after }), undefined, {}, signal);
+          head ??= answer;
+          for (const row of answer.rows) found.set(row.id, row);
+          after = answer.next;
+          if (!after) break;
+          if (run === generation.current) setPart(found.size);
+        }
+        return () => ({ rows: expandRows([...found.values()], pageId, role), info: { ...want, total: head.total, cursor: head.cursor } });
       }
       // A page: exactly its records (#1173).
       if (want.offset !== undefined) {
@@ -196,13 +275,16 @@ export function useRowWindow({
     })()
       .then((update) => {
         if (run !== generation.current) return;
-        onRowsRef.current?.(update);
-        setFailed(null);
+        onRowsRef.current?.((rows, info) => {
+          if (info?.all && !want.all && everyone.current?.rows !== rows) keepEvery(rows, info);
+          return update(rows, info);
+        });
+        setFailure(null);
       })
       .catch((error) => {
         if (run !== generation.current) return;
         asked.current = "";
-        setFailed(error);
+        setFailure({ wanted, error });
       })
       .finally(() => {
         if (run === generation.current) setBusy(false);
@@ -210,6 +292,11 @@ export function useRowWindow({
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, want.spec, want.version, want.offset, want.size, current, sameView, settling, role, attempt]);
+  function keepEvery(rows: Row[], info: RowWindowInfo) {
+    clearTimeout(everyone.current?.timer);
+    const timer = setTimeout(() => (everyone.current = null), KEEP_ALL_MS);
+    everyone.current = { rows, info, timer };
+  }
   // The footer's calculations: after the window, again when the records
   // change (the last ones stay until the new ones are there); never those
   // of other filters, sorts or another search.
@@ -244,7 +331,7 @@ export function useRowWindow({
     const shown = infoRef.current;
     // Never more of a window loaded for other filters or sorts: the next one
     // is of the view's new result, from its start. A page never grows.
-    if (!active || !shown || shown.all || shown.offset !== undefined || more.current || loadedRef.current >= shown.total || (shown.spec ?? "") !== specRef.current) return;
+    if (!active || staleRef.current || !shown || shown.all || shown.offset !== undefined || more.current || loadedRef.current >= shown.total || (shown.spec ?? "") !== specRef.current) return;
     more.current = true;
     try {
       const want = Math.min(shown.total, Math.max(loadedRef.current + WINDOW_STEP, until));
@@ -265,8 +352,8 @@ export function useRowWindow({
         // The records drawn (and counted) before the next window.
         await new Promise((done) => setTimeout(done));
       }
-    } catch (error) {
-      setFailed(error);
+    } catch {
+      // The records there stay; scrolling on asks again.
     } finally {
       more.current = false;
     }
@@ -298,16 +385,20 @@ export function useRowWindow({
     // The view shows a window (not every record).
     window: active && !all,
     ready: !active || usable,
+    // Shows what it showed before, until `ready`.
+    stale,
+    // Every record on the way, in parts: how many are there, of how many.
+    progress: active && all && !usable && count ? { loaded: Math.min(part, count), total: count } : null,
     busy,
     // Why the view's records did not come (components/load-state.tsx).
     failed,
     retry: () => {
       asked.current = "";
-      setFailed(null);
+      setFailure(null);
       setAttempt((n) => n + 1);
     },
-    total: active && usable ? info!.total : null,
-    summaries: active && usable && !all && footerState?.key === footerKey ? footerState.summaries : undefined,
+    total: active && (usable || stale) ? info!.total : null,
+    summaries: footerState && ((active && usable && !all && footerState.key === footerKey) || (stale && footerState.key.startsWith(`${info.viewId}|${info.query}|${info.searchIn || ""}|${info.spec ?? ""}|`))) ? footerState.summaries : undefined,
     loadMore,
     selectAll,
     csvUrl,

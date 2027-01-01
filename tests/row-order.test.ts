@@ -121,6 +121,20 @@ async function titles(pageId: string, viewId = "table") {
   ).map((r) => r.cells.title);
 }
 
+test("a move answers with the database's version after it, which the next one can carry", async () => {
+  const { page, ids } = await fixture();
+  let { version } = await database(page);
+  const steps = [];
+  // The same place again changes nothing, and the version stays.
+  for (const row of [ids[0], ids[1], ids[1]]) {
+    const answer = (await act({ action: "row.move", pageId: page, viewId: "table", version, rowId: row, rowVersion: 1, targetId: ids[2], placement: "after" })) as { version: number };
+    assert.equal(answer.version, (await database(page)).version);
+    steps.push(answer.version - version);
+    version = answer.version;
+  }
+  assert.deepEqual(steps, [1, 1, 0]);
+});
+
 test("manual ordering is per-view, keeps filtered rows and appends new records without editing their contents", async () => {
   const {
       page,
@@ -563,6 +577,7 @@ test("the first card of an empty column changes only the card", async () => {
   const group = { from: JSON.stringify("Todo"), to: JSON.stringify("Done") };
   const moved = await move(page, a, undefined, "end", { viewId: "board", group });
   assert.equal(moved.rowVersion, 2);
+  assert.equal(moved.version, before.version);
   assert.equal((await rows(page)).find((r) => r.id === a)!.cells.status, "Done");
   assert.deepEqual(await database(page), before);
   // The next one has a card to stand beside: its place is kept.

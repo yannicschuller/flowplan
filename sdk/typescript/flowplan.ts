@@ -9170,13 +9170,15 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/pages/${encodeURIComponent(pageId)}/import-markdown`, { form, idempotent: true }, options);
   }
 
-  /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
-  async listRows(pageId: string, query?: { view?: string; q?: string; in?: string; offset?: number; limit?: number; all?: "1"; select?: "ids"; row?: string; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
+  /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view (a table view with `pageSize`, since 0.14.4: every window). `all=1` gives every record you may see (no view needed), since 0.18.0 with `limit` (up to 10,000) in parts: each answer but the last has `next`, sent as `after` for the following one; `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `row` that one record (if you may see it); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
+  async listRows(pageId: string, query?: { view?: string; q?: string; in?: string; offset?: number; limit?: number; all?: "1"; after?: string; select?: "ids"; row?: string; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
     total: number;
     offset?: number;
     rows?: Record<string, unknown>[];
     /** The records' state, as `rowsCursor` of getPage */
     cursor: string;
+    /** With `all=1` and `limit`: where the next part starts */
+    next?: string;
     summaries?: Record<string, unknown>;
     ids?: {
       id: string;
@@ -9189,6 +9191,8 @@ export class FlowplanClient {
     rows?: Record<string, unknown>[];
     /** The records' state, as `rowsCursor` of getPage */
     cursor: string;
+    /** With `all=1` and `limit`: where the next part starts */
+    next?: string;
     summaries?: Record<string, unknown>;
     ids?: {
       id: string;

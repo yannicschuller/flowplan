@@ -1432,6 +1432,14 @@ export default function WorkspaceApp({
     const title = waitingTitle(offlineQueue.queue, d.page.id);
     return title === undefined || title === d.page.title ? d : { ...d, page: { ...d.page, title } };
   }, [dataState, layers, offlineQueue.queue]);
+  // The open database with the changes that wait for the connection.
+  const databaseData = useMemo(
+    () =>
+      data?.page.kind === "database" && !data.locked
+        ? { ...data, rows: applyQueue(data.rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: boot.user.id }) }
+        : null,
+    [data, offlineQueue.queue, boot.user.id],
+  );
   // A document with linked databases: their view's code and first answers
   // load with the document's data (components/linked-preload.ts), once per
   // page opened.
@@ -9663,15 +9671,7 @@ export default function WorkspaceApp({
                         page={data.page}
                         userId={boot.user.id}
                         onRefresh={refresh}
-                        data={{
-                          ...data,
-                          rows: applyQueue(
-                            data.rows,
-                            offlineQueue.queue,
-                            data.page.id,
-                            { fields: data.database.fields, creator: boot.user.id },
-                          ),
-                        }}
+                        data={databaseData!}
                         members={boot.members}
                         pages={activePages}
                         editable={editable}
