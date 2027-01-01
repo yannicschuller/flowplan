@@ -3,8 +3,11 @@
 // were dropped in, whichever arrives first (lib/upload-placeholders.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import type { JSONContent } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
-import { closeWindow, editorOf } from "./helpers/document-editor";
+import { closeWindow, editorOf, typeText } from "./helpers/document-editor";
+import { caretBelow } from "../lib/block-gaps";
+import { fileBlock } from "../lib/file-blocks";
 import { turns, uploadTurn } from "../lib/turns";
 import { addPlaceholder, placeholderAtCaret, placeholderPosition, removePlaceholder, uploadPlaceholderPlugin } from "../lib/upload-placeholders";
 
@@ -56,7 +59,7 @@ function land(editor: Editor, slot: { id: string }, name: string) {
   const content = { type: "image", attrs: { src: `/api/files/${name}`, alt: name } };
   const at = placeholderPosition(editor.state, slot.id);
   const drop = (tr: Transaction) => (removePlaceholder(tr, slot.id), true);
-  if (at === null || placeholderAtCaret(editor.state, slot.id)) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
+  if (at === null || placeholderAtCaret(editor.state, slot.id)) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
   else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
 }
 const pictures = (editor: Editor) => {
@@ -83,4 +86,32 @@ test("pictures dropped together keep their order, whichever arrives first", () =
       assert.equal(editor.view.dom.querySelectorAll(".upload-placeholder").length, 0);
       editor.destroy();
     }
+});
+
+test("the next letter after a file was put in goes below it, the file stays", () => {
+  const url = "/api/files/1";
+  const files = {
+    image: { type: "image", attrs: { src: url, alt: "a.jpg" } },
+    media: fileBlock({ url, name: "a.webm", type: "audio/webm" }) as JSONContent,
+    pdf: fileBlock({ url, name: "a.pdf", type: "application/pdf" }) as JSONContent,
+  };
+  for (const content of Object.values(files)) {
+    const type = content.type!;
+    for (const [html, caret, expected] of [
+      ["<p></p>", 1, [type, "x"]],
+      ["<p>Vorher</p><p></p><p>Nachher</p>", 9, ["Vorher", type, "xNachher"]],
+      ["<p>Vorher</p>", 7, ["Vorher", type, "x"]],
+      ["<p>Vorher</p><p></p><hr><p>Nachher</p>", 9, ["Vorher", type, "x", "horizontalRule", "Nachher"]],
+      ["<p>Vorher</p><p></p><ul><li><p>eins</p></li></ul>", 9, ["Vorher", type, "xeins"]],
+    ] as const) {
+      const { editor } = editorOf(html);
+      editor.commands.setTextSelection(caret);
+      editor.chain().focus().insertContent(content).command(({ tr }) => caretBelow(tr)).run();
+      typeText(editor, "x");
+      const blocks: string[] = [];
+      editor.state.doc.forEach((node) => blocks.push(node.textContent || (node.isTextblock ? "" : node.type.name)));
+      assert.deepEqual(blocks.filter(Boolean), expected, `${type} in ${html}`);
+      editor.destroy();
+    }
+  }
 });
