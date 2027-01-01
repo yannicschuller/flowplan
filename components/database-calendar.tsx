@@ -1186,11 +1186,11 @@ export default function DatabaseCalendar({
                         >
                           <button
                             className="calendar-all-day-label"
-                            aria-label={planOn(day.date) ? addTo(day.date)!.label : undefined}
+                            aria-label={planOn(day.date) ? `${t("Ganztägig", "All day")}: ${addTo(day.date)!.label}` : undefined}
                             disabled={(!canEdit && !planOn(day.date)) || busy}
                             onClick={addTo(day.date)?.run}
                           >
-                            {t("Ganztägig", "All day")}{canEdit || planOn(day.date) ? " +" : ""}
+                            {t("Ganztägig", "All day")}{(canEdit || planOn(day.date)) && <span aria-hidden> +</span>}
                           </button>
                           {rows
                             .filter((r) => {

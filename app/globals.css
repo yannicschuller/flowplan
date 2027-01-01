@@ -4987,6 +4987,8 @@ button.check-display {
   max-height: 73px;
 }
 .calendar-all-day-label {
+  min-width: 24px;
+  min-height: 24px;
   font-size: var(--badge-text);
   color: var(--muted);
   padding: 2px 0;
