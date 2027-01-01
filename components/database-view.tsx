@@ -11,6 +11,7 @@ import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
+import { chosenRecords } from "@/lib/chosen-records";
 import { changedMeanwhile, patchBase, sameCell } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
@@ -1491,14 +1492,14 @@ function DatabaseViewBody({
   };
   // Duplicate or delete the records of a record's menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
-    const list = data.rows.filter((r) => rowIds.includes(r.id));
+    const list = chosenRecords(rowIds, data.rows, data.rowsPaged ? selection : null);
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
     if (list.length > ROWS_BULK_MAX) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
     if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
     else await saveOpenRecord(rowIds);
-    const result = await act({ action: "rows.bulk", operation, rows: list.map((r) => ({ id: r.id, version: r.version })) });
+    const result = await act({ action: "rows.bulk", operation, rows: list });
     if (result) {
       setSelection(new Map());
       const [copy] = (result as { ids?: string[] }).ids || [];
