@@ -417,7 +417,7 @@ async function main() {
           // nothing, and what the scene made meanwhile would be missing.
           const response = page.url() === url ? await page.reload() : await page.goto(url);
           // A wrong address would quietly show "page not found" instead.
-          if (response?.status() === 404 && !scene.id.includes("not-found")) throw new Error(`${path} does not exist (404)`);
+          if (response?.status() === 404 && !scene.notFound) throw new Error(`${path} does not exist (404)`);
           if (path.startsWith("#")) await page.locator(".sidebar").first().waitFor({ state: "attached" });
           await settlePage(page);
         },

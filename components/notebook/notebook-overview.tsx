@@ -416,6 +416,22 @@ export function NotebookOverview({
         style={{ left: at.left, top: at.top, width: cellWidth, height: rowHeight - GAP }}
         onPointerDown={(e) => onPointerDown(e, sheet)}
       >
+        {/* Beside the button, whose area covers it: what is written on the sheet is not its label. */}
+        <span className="notebook-cell-picture" style={{ height: pictureHeight }} aria-hidden="true">
+          <span style={{ width: portraitWidth, maxWidth: "100%" }} className="notebook-cell-frame">
+            <SheetPicture
+              sheet={sheet}
+              size={size}
+              layout={look.layout}
+              dark={!sheet.background && look.paper.color === "dark"}
+              doc={doc}
+              width={Math.round(portraitWidth)}
+              label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
+            />
+            {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
+            {selecting && <span className="notebook-cell-check" aria-hidden="true">{isSelected ? <CheckSquare size={22} weight="fill" /> : <Square size={22} />}</span>}
+          </span>
+        </span>
         <button
           type="button"
           className="notebook-cell-open"
@@ -445,21 +461,6 @@ export function NotebookOverview({
             onClose();
           }}
         >
-          <span className="notebook-cell-picture" style={{ height: pictureHeight }} aria-hidden="true">
-            <span style={{ width: portraitWidth, maxWidth: "100%" }} className="notebook-cell-frame">
-              <SheetPicture
-                sheet={sheet}
-                size={size}
-                layout={look.layout}
-                dark={!sheet.background && look.paper.color === "dark"}
-                doc={doc}
-                width={Math.round(portraitWidth)}
-                label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
-              />
-              {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
-              {selecting && <span className="notebook-cell-check" aria-hidden="true">{isSelected ? <CheckSquare size={22} weight="fill" /> : <Square size={22} />}</span>}
-            </span>
-          </span>
           <span className="notebook-cell-caption">
             <span className="notebook-cell-number">{index + 1}</span>{" "}
             {sheet.title && <span className="notebook-cell-title">{sheet.title}</span>}

@@ -1356,6 +1356,7 @@ const collectScenes: Scene[] = [
   },
   {
     id: "collect-ended",
+    notFound: true,
     group: "Public",
     title: "Send files – a link that takes nothing",
     signedOut: true,
@@ -12547,6 +12548,7 @@ const publicScenes: Scene[] = [
   },
   {
     id: "booking-not-found",
+    notFound: true,
     group: "Public",
     title: "Booking page – nothing to book here (a used one-time link, too)",
     path: "/book/link/used",
@@ -12797,8 +12799,8 @@ const publicScenes: Scene[] = [
 ];
 
 const errorScenes: Scene[] = [
-  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true, covers: ["app/not-found.tsx"] },
-  { id: "not-found-signed-in", group: "Errors", title: "404 (signed in)", path: "/does-not-exist" },
+  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", notFound: true, signedOut: true, covers: ["app/not-found.tsx"] },
+  { id: "not-found-signed-in", group: "Errors", title: "404 (signed in)", path: "/does-not-exist", notFound: true },
   {
     id: "unknown-page",
     group: "Errors",

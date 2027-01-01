@@ -101,6 +101,9 @@ export type Scene = {
   // The real clock instead of FIXED_TIME (screens that wait for time to
   // pass, like the journal creating today's page).
   realTime?: boolean;
+  // The address answers 404 on purpose (a page that says so); otherwise a
+  // scene whose address does not exist fails.
+  notFound?: boolean;
   // The whole page instead of the window.
   fullPage?: boolean;
   // Component files whose dialog/menu/popover this scene shows

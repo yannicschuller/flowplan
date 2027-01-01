@@ -8627,7 +8627,7 @@ mark[data-color],
 }
 .template-preview > .button {
   display: inline-block;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-7);
 }
 .instance-announcement {
   padding: 8px 16px;
@@ -45877,6 +45877,12 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 }
 .notebook-cell {
   position: absolute;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px;
   border-radius: var(--radius-md);
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -45890,18 +45896,24 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: 100%;
-  height: 100%;
-  padding: 6px;
+  padding: 0;
+}
+/* The whole cell is the button, the sheet's picture included. */
+.notebook-cell-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius-md);
-  align-content: start;
-  gap: 6px;
 }
 @media (hover: hover) {
-  .notebook-cell-open:hover {
+  .notebook-cell:has(.notebook-cell-open:hover) {
     background: var(--hover);
   }
 }
 .notebook-cell-open:focus-visible {
+  outline: none;
+}
+.notebook-cell-open:focus-visible::after {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
@@ -45922,7 +45934,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
-.notebook-cell.is-selected .notebook-cell-open {
+.notebook-cell.is-selected {
   background: var(--blue-light);
 }
 .notebook-cell.is-selected .notebook-thumb-paper {
