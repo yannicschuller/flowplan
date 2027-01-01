@@ -23,12 +23,12 @@ const workspaceId = await createWorkspace(uid, "Kopien");
 const spaceId = (await bootstrap(user, workspaceId)).spaces[0].id;
 const { token } = await createSession(uid, [], undefined, {}, new Headers());
 
-async function command(body: Record<string, unknown>, signal?: AbortSignal) {
+async function command(body: Record<string, unknown>, signal?: AbortSignal, key: string = id()) {
   const req = new Request(`${APP}/api/command`, {
     method: "POST",
     body: JSON.stringify(body),
     signal,
-    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "idempotency-key": id() },
+    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "idempotency-key": key },
   });
   return (await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["command"] }) }))).value;
 }
@@ -47,10 +47,15 @@ test("a copy that is cancelled leaves nothing", async () => {
 
   const left = new AbortController();
   setTimeout(() => left.abort());
-  assert.equal((await command(copy, left.signal)).status, 499);
+  const key = id();
+  assert.equal((await command(copy, left.signal, key)).status, 499);
   assert.deepEqual(await pages(), before);
 
-  const stays = await command(copy, new AbortController().signal);
+  // Sent once more with the same key it is copied, not answered with the
+  // copy that is gone.
+  const stays = await command(copy, new AbortController().signal, key);
   assert.equal(stays.status, 200);
+  assert.equal(stays.headers.get("idempotent-replayed"), null);
   assert.equal(await copies(), 1);
+  assert.ok((await pages()).includes((await stays.json()).id));
 });
