@@ -186,7 +186,7 @@ export default function PushSection() {
         <SettingRow label={t("Anleitung", "Guide")} description={t("Einrichtung, eigenes Relay und Datenschutz.", "Setup, running your own relay and privacy.")}>
           <span className="push-status-links">
             <FixLink href={guide}>{t("Push-Relay", "Push relay")}</FixLink>
-            {!r.official && <FixLink href={ownRelay}>{t("Eigenes Relay", "Own relay")}</FixLink>}
+            {!r.official && <FixLink href={ownRelay}>{t("Eigenes Relay", "Custom relay")}</FixLink>}
           </span>
         </SettingRow>
       </SettingGroup>

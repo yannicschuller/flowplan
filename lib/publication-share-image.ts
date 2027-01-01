@@ -50,8 +50,8 @@ export async function publicationShareImage(token: string, context: Context, sho
   // title: the place alone.
   if (!title) return { title: meta ?? "Flowplan" };
   const text = drawable(shown.description);
-  // Many pages begin with their title once more.
-  const rest = text?.startsWith(`${title} `) ? text.slice(title.length + 1) : text;
+  // Many pages begin with their title once more; the dot after it goes too.
+  const rest = text?.startsWith(`${title} `) ? text.slice(title.length + 1).replace(/^· /, "") : text;
   return { title, ...(rest && rest !== title ? { text: rest } : {}), ...(meta ? { meta } : {}) };
 }
 

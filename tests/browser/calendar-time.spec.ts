@@ -364,11 +364,15 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
       start: "2026-10-25T01:30:00Z",
       end: "2026-10-25T02:30:00Z",
     });
+    // The length of a day only where the clocks change (#2060).
+    await (await calendarOption(f.calendar, "Kalender: Datum"))
+      .fill("2026-10-24");
+    const heading = f.calendar.locator(".calendar-hours-heading");
+    await expect(heading).toContainText("24. Okt");
+    await expect(heading).not.toContainText("Stunden");
     await (await calendarOption(f.calendar, "Kalender: Datum"))
       .fill("2026-10-25");
-    await expect(f.calendar.locator(".calendar-hours-heading")).toContainText(
-      "25 Stunden",
-    );
+    await expect(heading).toContainText("25 Stunden");
     await expect(
       f.calendar.getByRole("button", { name: /Termin am 2026-10-25 um 02:00/ }),
     ).toHaveCount(2);

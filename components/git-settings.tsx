@@ -100,7 +100,7 @@ export function GitSettings({
             </p>
           )}
           <details>
-            <summary>GitHub</summary>
+            <summary className="fold-summary">GitHub</summary>
             <p>
               {t(
                 "Repository → Settings → Webhooks → Add webhook: Adresse und Secret einfügen, Content type „application/json“, Ereignisse „Pushes“ und „Pull requests“.",
@@ -109,7 +109,7 @@ export function GitSettings({
             </p>
           </details>
           <details>
-            <summary>GitLab</summary>
+            <summary className="fold-summary">GitLab</summary>
             <p>
               {t(
                 "Projekt → Settings → Webhooks: Adresse, Secret token, Trigger „Push events“ und „Merge request events“.",
@@ -118,7 +118,7 @@ export function GitSettings({
             </p>
           </details>
           <details>
-            <summary>Gitea / Forgejo</summary>
+            <summary className="fold-summary">Gitea / Forgejo</summary>
             <p>
               {t(
                 "Repository → Einstellungen → Webhooks → Gitea: Adresse, Secret, Content type JSON, Ereignisse „Push“ und „Pull Request“.",
@@ -278,8 +278,8 @@ function BackLinkSettings({
             />
             <small className="muted">
               {config.allowedHosts?.length
-                ? `${t("Erlaubte eigene Server:", "Allowed own servers:")} ${config.allowedHosts.join(", ")}`
-                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow own servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
+                ? `${t("Erlaubte eigene Server:", "Allowed self-hosted servers:")} ${config.allowedHosts.join(", ")}`
+                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow self-hosted servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
             </small>
           </label>
           <label>

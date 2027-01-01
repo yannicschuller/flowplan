@@ -278,7 +278,7 @@ export function PeoplePicker({
                 role="option"
                 aria-selected={false}
                 aria-disabled={offerBlocked || undefined}
-                className={`people-picker-option${index === current ? " active" : ""}`}
+                className={`people-picker-option${index === current ? " active" : ""}${offerBlocked ? " unavailable" : ""}`}
                 onMouseDown={(ev) => ev.preventDefault()}
                 onMouseMove={() => index !== current && setActive(index)}
                 onClick={() => {

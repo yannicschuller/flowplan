@@ -89,15 +89,15 @@ export function TemplateGallery({
   }
   return (
     <Modal open={open} onClose={onClose} title={t("Vorlagen", "Templates")} wide sheet className="wb-template-gallery">
-      <div className="journal-layout wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")}>
-        <button type="button" role="tab" aria-selected={tab === "gallery"} className={tab === "gallery" ? "active" : ""} onClick={() => setTab("gallery")}>
+      <div className="segmented wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")}>
+        <button type="button" role="tab" aria-selected={tab === "gallery"} onClick={() => setTab("gallery")}>
           {t("Galerie", "Gallery")}
         </button>
-        <button type="button" role="tab" aria-selected={tab === "own"} className={tab === "own" ? "active" : ""} onClick={() => setTab("own")}>
-          {t("Eigene Vorlagen", "Own templates")}
+        <button type="button" role="tab" aria-selected={tab === "own"} onClick={() => setTab("own")}>
+          {t("Eigene Vorlagen", "Your templates")}
         </button>
         {editable && (
-          <button type="button" role="tab" aria-selected={tab === "save"} className={tab === "save" ? "active" : ""} onClick={() => setTab("save")}>
+          <button type="button" role="tab" aria-selected={tab === "save"} onClick={() => setTab("save")}>
             {t("Als Vorlage speichern", "Save as template")}
           </button>
         )}
@@ -152,7 +152,7 @@ export function TemplateGallery({
           <p className="muted">
             {own.length
               ? t("Keine passende Vorlage.", "No matching template.")
-              : t("Noch keine eigenen Vorlagen. Speichere ein Board oder eine Auswahl als Vorlage.", "No own templates yet. Save a board or a selection as a template.")}
+              : t("Noch keine eigenen Vorlagen. Speichere ein Board oder eine Auswahl als Vorlage.", "No templates of your own yet. Save a board or a selection as a template.")}
           </p>
         ) : (
           <div className="wb-template-grid">

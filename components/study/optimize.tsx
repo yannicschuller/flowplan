@@ -344,7 +344,7 @@ export default function StudyOptimize({
                   {t("Zeit pro Tag (Minuten, optional)", "Time per day (minutes, optional)")}
                   <input type="number" min={1} max={1440} inputMode="numeric" placeholder={t("ohne", "none")} value={budget} onChange={(e) => setBudget(e.target.value)} />
                 </label>
-                <button type="button" className="button compact" disabled={progress !== null} onClick={simulateAgain}>
+                <button type="button" className="button" disabled={progress !== null} onClick={simulateAgain}>
                   {t("Neu berechnen", "Recalculate")}
                 </button>
               </div>

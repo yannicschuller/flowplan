@@ -542,7 +542,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "whiteboard-device-card",
     group: "Whiteboard",
     title: "Device card in a rack",
-    covers: ["components/whiteboard/rack-card.tsx"],
+    covers: ["components/whiteboard/rack-card.tsx", "app/whiteboard-racks.css"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await openBoard(page, ctx, "Server room", OFFICE_RACK);
@@ -591,7 +591,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "database-timeline-plan",
     group: "Databases",
     title: "Timeline with phases, links and a milestone",
-    covers: ["components/timeline-frame.tsx"],
+    covers: ["components/timeline-frame.tsx", "app/timeline.css"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "database", title: "Shop relaunch" });

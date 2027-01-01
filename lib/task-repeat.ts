@@ -127,7 +127,7 @@ export function firstTaskDue(rule: TaskRepeat, today: string): string {
 /* ---------- Text ---------- */
 
 type T = (de: string, en: string) => string;
-// i18n-table: 1 – [German, English] short weekday names
+// i18n-table: 1 – [German, English] the weekdays on small buttons
 export const REPEAT_WEEKDAYS: [string, string][] = [
   ["Mo", "Mo"],
   ["Di", "Tu"],
@@ -137,8 +137,36 @@ export const REPEAT_WEEKDAYS: [string, string][] = [
   ["Sa", "Sa"],
   ["So", "Su"],
 ];
+// i18n-table: 1 – [German, English] weekday names, Monday first
+export const WEEKDAY_NAMES: [string, string][] = [
+  ["Montag", "Monday"],
+  ["Dienstag", "Tuesday"],
+  ["Mittwoch", "Wednesday"],
+  ["Donnerstag", "Thursday"],
+  ["Freitag", "Friday"],
+  ["Samstag", "Saturday"],
+  ["Sonntag", "Sunday"],
+];
+// i18n-table: 1 – [German, English] several weekdays in a sentence
+const WEEKDAYS_LISTED: [string, string][] = [
+  ["Mo", "Mon"],
+  ["Di", "Tue"],
+  ["Mi", "Wed"],
+  ["Do", "Thu"],
+  ["Fr", "Fri"],
+  ["Sa", "Sat"],
+  ["So", "Sun"],
+];
+// The word after "alle [n]" / "every [n]" where the interval is typed.
+export function repeatUnit(freq: TaskRepeatFreq, n: number, t: T): string {
+  const one = n === 1;
+  if (freq === "daily") return one ? t("Tag", "day") : t("Tage", "days");
+  if (freq === "weekly") return one ? t("Woche", "week") : t("Wochen", "weeks");
+  if (freq === "monthly") return one ? t("Monat", "month") : t("Monate", "months");
+  return one ? t("Jahr", "year") : t("Jahre", "years");
+}
 const isWorkweek = (days: number[] | undefined) => days?.length === 5 && days.every((d, i) => d === i + 1);
-// "Jeden Mo, Mi", "Werktags", "Monatlich am letzten Tag · nach Erledigung".
+// "Jeden Montag", "Jeden Mo, Mi", "Werktags", "Monatlich am letzten Tag · nach Erledigung".
 export function taskRepeatText(rule: TaskRepeat, t: T): string {
   const n = rule.interval;
   let text: string;
@@ -147,7 +175,7 @@ export function taskRepeatText(rule: TaskRepeat, t: T): string {
     const days = rule.weekdays || [];
     if (n === 1 && isWorkweek(days)) text = t("Werktags", "Every weekday");
     else {
-      const names = days.map((d) => t(...REPEAT_WEEKDAYS[d - 1])).join(", ");
+      const names = days.map((d) => t(...(days.length === 1 ? WEEKDAY_NAMES : WEEKDAYS_LISTED)[d - 1])).join(", ");
       text =
         n === 1
           ? names ? t(`Jeden ${names}`, `Every ${names}`) : t("Wöchentlich", "Weekly")

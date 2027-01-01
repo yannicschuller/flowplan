@@ -94,7 +94,7 @@ export function CustomPaperSection({
   };
   return (
     <fieldset className="paper-dialog-section notebook-own-paper">
-      <legend>{t("Eigene", "Own||paper templates")}</legend>
+      <legend>{t("Eigene", "Custom||paper templates")}</legend>
       <div className="paper-dialog-templates">
         {templates?.map((template) => (
           <label key={template.id} className={`notebook-own-template${chosen === template.id ? " chosen" : ""}`}>

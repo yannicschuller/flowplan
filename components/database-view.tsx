@@ -303,12 +303,10 @@ import {
   Image as ImageIcon,
   PencilSimple,
   BookOpen,
-  Copy,
   CopySimple,
   ArrowLeft,
   ArrowRight,
   ShareNetwork,
-  QrCode,
   Bell as BellIcon,
   ArrowsClockwise as RecurrenceIcon,
   TrayArrowDown,
@@ -5933,7 +5931,7 @@ function DatabaseViewBody({
         }}
       />
     ) : sheet === "sort" ? (
-      <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
+      <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} phone />
     ) : sheet === "properties" ? (
       <PropertiesChipBody
         view={view}
@@ -6475,7 +6473,7 @@ function DatabaseViewBody({
             title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument · ⌘C / Strg+C", "Copy to the clipboard – to paste into Excel, Numbers or a document · ⌘C / Ctrl+C")}
             onClick={() => void copySelection()}
           >
-            <Copy size={14} /> {t("Kopieren", "Copy")}
+            {t("Kopieren", "Copy")}
           </button>
           {canAi && (
             <button className="button compact" disabled={bulkBusy} onClick={() => setAiFill(true)}>
@@ -6486,7 +6484,7 @@ function DatabaseViewBody({
             {t("Verschieben / kopieren nach …", "Move / copy to …")}
           </button>
           <button className="button compact" onClick={() => setQrLabels({ rowIds: [...selection.keys()] })}>
-            <QrCode size={14} /> {t("QR-Etiketten drucken", "Print QR labels")}
+            {t("QR-Etiketten drucken", "Print QR labels")}
           </button>
           <button
             className="button compact danger"
@@ -8996,7 +8994,7 @@ function DatabaseViewBody({
                   setFieldDraft((f) => ({ ...f, tagOptions: e.target.value === "tags" ? true : undefined }))
                 }
               >
-                <option value="own">{t("Eigene Liste", "Own list")}</option>
+                <option value="own">{t("Eigene Liste", "Custom list")}</option>
                 <option value="tags">{t("Tags des Arbeitsbereichs", "Workspace tags")}</option>
               </Select>
               <small id="tag-options-hint" className="muted">

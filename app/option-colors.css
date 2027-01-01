@@ -64,7 +64,7 @@
 .option-colors {
   display: grid;
   gap: 6px;
-  margin: 2px 0 8px;
+  margin: 2px 0 var(--space-4);
 }
 .option-colors-actions {
   display: inline-flex;
@@ -77,6 +77,9 @@
   justify-content: space-between;
   gap: 8px;
   font-size: var(--text-md);
+}
+#option-colors-label {
+  font-weight: 500;
 }
 .option-colors-list {
   display: flex;

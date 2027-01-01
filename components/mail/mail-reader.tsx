@@ -39,6 +39,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
 import { layerHost } from "../layer-host";
+import { fadeAtEnd } from "../scroll-fade";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { confirmRemoval } from "./confirm-removal";
@@ -258,7 +259,7 @@ export function MailReader({
   return (
     <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
       {embedded && head}
-      <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
+      <div className="mail-reader-bar" ref={fadeAtEnd} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         {onEdit && (
           <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>

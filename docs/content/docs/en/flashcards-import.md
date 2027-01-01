@@ -42,7 +42,7 @@ The import writes into properties; it does not fill a side that comes from the r
 | Basic (type in the answer) | type the answer |
 | Cloze | cloze, `{{c1::…}}` is kept |
 | Image Occlusion {since=0.10.0} | [image occlusion](/flashcards-occlusion#anki) with the masks; on request front/back with the image, without masks |
-| own note type | by its templates: fields of the question on the front, fields only of the answer on the back, `{{hint:…}}` as the hint |
+| custom note type | by its templates: fields of the question on the front, fields only of the answer on the back, `{{hint:…}}` as the hint |
 | tags | the multi-select **Tags** |
 | images, sounds (`[sound:…]`) | files of the deck, sounds as an audio block |
 

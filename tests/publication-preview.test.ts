@@ -54,7 +54,7 @@ test("a published page previews with its text and cover", async () => {
   const cover = await withCover(page);
   const token = await publish(page);
   const preview = await publicationPreview(token, await publicPage(token));
-  assert.equal(preview.description, "Einladung Wir feiern am 12. Juli im Garten & am See.");
+  assert.equal(preview.description, "Einladung · Wir feiern am 12. Juli im Garten & am See.");
   assert.equal(preview.image, `https://flowplan.example.test/api/share/${token}/files/${cover}`);
 });
 

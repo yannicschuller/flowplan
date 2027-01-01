@@ -213,7 +213,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       .click();
     await expect(f.other.locator(".inline-comment-message")).toHaveCount(2);
     await expect(
-      f.other.getByRole("button", { name: "Thread erledigen", exact: true }),
+      f.other.getByRole("button", { name: "Als erledigt markieren", exact: true }),
     ).toHaveCount(0);
     await expect(page.locator(".inline-comment-message")).toHaveCount(2, {
       timeout: 10000,
@@ -244,7 +244,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       fullPage: true,
     });
     await page
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       page.getByText("Dieser Thread ist erledigt.", { exact: true }),
@@ -330,7 +330,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       "Reader starts a thread",
     );
     await f.other
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       f.other.getByText("Dieser Thread ist erledigt.", { exact: true }),
@@ -559,7 +559,7 @@ test("comment notification links open exact row threads, survive reload and supp
     await create(page, "Linked row discussion");
     const [thread] = await f.threads(true);
     await page
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       page.getByRole("button", { name: "Wieder öffnen", exact: true }),

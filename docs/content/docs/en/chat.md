@@ -182,7 +182,7 @@ Owners bring in a Slack workspace under **Settings → Workspace → Import & ex
 
 What it becomes:
 
-- Public channels become channels in the target space, private channels private channels with their matched members. If the name is taken there, the channel is called "Name (Slack)".
+- Public channels become channels in the target space, private channels stay private, with their matched members. If the name is taken there, the channel is called "Name (Slack)".
 - Direct and group messages (only in an export of all conversations) become direct messages when everyone in them is matched – otherwise they are skipped.
 - Messages keep their time and order, threads stay threads, reactions of matched people stay reactions. Formatting, mentions, links and emoji are carried over.
 - Whoever has no account shows as "Name (Slack)" – Flowplan creates no accounts.

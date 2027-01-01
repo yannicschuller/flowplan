@@ -440,7 +440,7 @@ function WebhookEditor({
             <Select id="webhook-format" className={CONTROL.lg} value={draft.format} onChange={(e) => set("format", e.target.value as ChatFormat)}>
               {chatFormats.map((f) => (
                 <option key={f} value={f}>
-                  {f === "json" ? t("JSON (n8n, Home Assistant, eigene Dienste)", "JSON (n8n, Home Assistant, own services)") : formatName(f)}
+                  {f === "json" ? t("JSON (n8n, Home Assistant, eigene Dienste)", "JSON (n8n, Home Assistant, your own services)") : formatName(f)}
                 </option>
               ))}
             </Select>
@@ -620,7 +620,7 @@ function WebhookEditor({
               </div>
             )}
             <details open={!chat}>
-              <summary>{t("Gesendeter Inhalt", "Sent content")}</summary>
+              <summary className="fold-summary">{t("Gesendeter Inhalt", "Sent content")}</summary>
               <pre className="mcp-config" tabIndex={0} role="group" aria-label={t("Gesendeter Inhalt", "Sent content")}>{JSON.stringify(preview.raw, null, 2)}</pre>
             </details>
           </div>

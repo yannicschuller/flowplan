@@ -72,7 +72,7 @@ If [earlier answers](#earlier-answers-as-suggestions) are switched on for the sa
 
 For questions that get the same answers again and again – a shopping or order list, a room, a project – Flowplan can suggest earlier answers while typing. Switch on **Suggest earlier answers** for a short text question in **Design form** and choose where they come from:
 
-- **Own answers**: only values from records the person answering created.
+- **Only the person's own answers**: values from records they created.
 - **All answers**: values from all records the person answering may see.
 
 From two letters on, up to eight distinct values appear under the field – those starting with the typed letters first, then those containing them, the frequent and recent ones first. <kbd>↑</kbd> and <kbd>↓</kbd> choose, <kbd>Enter</kbd> or a tap takes one, <kbd>Esc</kbd> closes the list.

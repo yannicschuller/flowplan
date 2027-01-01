@@ -63,6 +63,7 @@ test("incidents: search, filters, pages of 20 and a deep link past the first pag
   await expect(count).toHaveText("20 von 47");
   // Open ones first: critical, then the warning; then the resolved ones.
   await expect(open.locator(".security-incident-title")).toHaveText(["Rechte oder Anmeldung der Instanz geändert", "Passwort-Raten bei einem Konto"]);
+  await expect(open.getByRole("button", { name: "Als erledigt markieren" })).toHaveCount(2);
   await expect(done.locator("> li")).toHaveCount(18);
   await expect(section.getByRole("heading", { name: "Erledigt", exact: true })).toBeVisible();
   const status = section.getByRole("group", { name: "Status" });

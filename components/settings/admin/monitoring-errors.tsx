@@ -151,14 +151,14 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
                   </button>
                 </span>
               ) : (
-                <span className="muted">{t("Tipp: Ein Klick ins Fehlerdiagramm zeigt nur diesen Zeitraum.", "Tip: a click into the error chart shows only that time slot.")}</span>
+                <span className="muted">{t("Tipp: Wähle einen Zeitraum im Fehlerdiagramm, um nur ihn zu sehen.", "Tip: choose a time slot in the error chart to see only that one.")}</span>
               )}
               <label className="mon-range">
                 <span>{t("Sortieren", "Sort")}</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
+                <Select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
                   <option value="last">{t("zuletzt aufgetreten", "last seen")}</option>
                   <option value="count">{t("Anzahl", "count")}</option>
-                </select>
+                </Select>
               </label>
             </div>
             {!groups.length ? (

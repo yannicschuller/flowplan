@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
-import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
+import { CONTROL, SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { Select } from "../../select";
 import { useUserSettings } from "../user-context";
 import { MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/lib/meeting-core";
@@ -261,6 +261,7 @@ export default function MeetingsSection() {
           <SettingRow label={t("Tage", "Days")} id="meeting-days">
             <input
               id="meeting-days"
+              className={CONTROL.sm}
               type="number"
               min={1}
               max={3650}

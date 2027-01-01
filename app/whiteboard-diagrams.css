@@ -116,6 +116,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 4px;
   min-height: 78px;
   padding: 6px 4px;
@@ -140,13 +141,16 @@
   outline-offset: 1px;
 }
 .wb-lib-shape span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   font-size: var(--text-xs);
   line-height: 1.2;
   text-align: center;
   color: var(--secondary);
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 .wb-lib-preview {
@@ -453,8 +457,8 @@
 }
 @media (hover: hover) {
   .wb-hotspot:hover {
-    fill: color-mix(in srgb, var(--accent) 14.902%, transparent);
-    stroke: var(--accent);
+    fill: color-mix(in srgb, var(--accent, var(--blue)) 14.902%, transparent);
+    stroke: var(--accent, var(--blue));
   }
 }
 .wb-hotspot.broken:hover,

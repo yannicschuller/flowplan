@@ -624,9 +624,12 @@
   }
   /* Taller on phones: over half the screen instead of a third, so the card –
      still centred between the counts and the answer bar – fills the view
-     instead of floating in empty space (design review). */
+     instead of floating in empty space (design review). Where a note above
+     it or the browser's bars leave less, it is lower instead of pushing the
+     answer bar to the edge. */
   .study-card {
-    min-height: clamp(240px, 56vh, 520px);
+    flex: 0 1 clamp(240px, 56vh, 520px);
+    min-height: auto;
     padding: 22px 18px 24px;
   }
   .study-front .study-text {
@@ -1924,7 +1927,9 @@ polyline.occlusion-draft {
 /* Colours and the pressed state: the shared .segmented rule (#736). */
 .study-optimize .segmented button {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   padding: 6px 14px;
   font-size: var(--text-md);
 }
@@ -1998,8 +2003,9 @@ polyline.occlusion-draft {
   gap: 4px;
   font-size: var(--text-md);
 }
+/* As wide as its label, so the button follows it. */
 .study-optimize-budget input {
-  width: 9em;
+  width: 100%;
 }
 .study-optimize-actions .sd-footer {
   flex-wrap: wrap;
@@ -2196,9 +2202,16 @@ body:has(.modal.study-over) .modal-overlay {
   gap: 8px;
   align-items: center;
 }
+.study-list-filter {
+  margin: 0;
+}
 .study-list-search {
   flex: 1 1 200px;
   min-width: 0;
+}
+/* "Columns": as high as the fields beside it. */
+.study-list-tools > .button {
+  align-self: stretch;
 }
 .study-list-bulk {
   display: flex;
@@ -2215,8 +2228,10 @@ body:has(.modal.study-over) .modal-overlay {
   font-weight: 600;
   margin-right: 6px;
 }
+/* Its box above the boxes of the rows (their cells' padding). */
 .study-list-summary {
   margin: 10px 0 4px;
+  padding-inline-start: 8px;
 }
 .study-list-check {
   width: 32px;
@@ -2285,6 +2300,22 @@ body:has(.modal.study-over) .modal-overlay {
   float: right;
   margin: 0 0 4px 8px;
 }
+/* Beside plain text, which stands in the middle of the card: out of its way,
+   with the same room on the other side. */
+.study-side:has(> .study-speak + .study-text) {
+  position: relative;
+}
+.study-speak:has(+ .study-text) {
+  position: absolute;
+  right: 0;
+  margin: 0;
+}
+.study-speak + .study-text {
+  padding-inline: 38px;
+}
+.study-speak:has(> :nth-child(2)) + .study-text {
+  padding-inline: 72px;
+}
 .study-speak .icon-button[aria-pressed="true"] {
   color: var(--blue);
 }
@@ -2336,6 +2367,9 @@ body:has(.modal.study-over) .modal-overlay {
   }
   .study-list-card {
     min-width: 0;
+  }
+  .study-list-summary {
+    padding-inline-start: 6px;
   }
 }
 /* "Notizzettel" (#812, components/study/scratchpad.tsx): a transparent

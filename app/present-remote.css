@@ -277,6 +277,7 @@ body:has(.modal.present-remote-code) .modal-overlay {
   display: block;
   width: min(260px, 100%);
   margin: var(--space-3) auto;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 @media (max-width: 760px) {

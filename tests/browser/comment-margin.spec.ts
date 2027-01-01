@@ -197,7 +197,7 @@ test.describe("text comments in the margin (#387)", () => {
       .toBeGreaterThanOrEqual(4);
     await expect.poll(async () => Math.abs((await top(page.locator(".comment-margin-card.active"))) - (await top(mark(page, "Bravo"))))).toBeLessThan(6);
     // Resolved: the card leaves the margin, the highlight goes.
-    await page.locator(".comment-margin-card.active").getByRole("button", { name: "Thread erledigen", exact: true }).click();
+    await page.locator(".comment-margin-card.active").getByRole("button", { name: "Als erledigt markieren", exact: true }).click();
     await expect(page.locator(".comment-margin-card")).toHaveCount(2);
     await expect(card(page, "First note")).toHaveCount(0);
     await expect(mark(page, "Bravo")).toHaveCount(0);

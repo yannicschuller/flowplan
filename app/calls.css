@@ -516,7 +516,7 @@
   cursor: default;
   opacity: 0.5;
 }
-.call-device select {
+.call-device .fp-select {
   min-width: 0;
   max-width: 100%;
   padding: 6px 8px;
@@ -738,7 +738,7 @@
 .call-tool input[type="text"],
 .call-tool input[type="number"],
 .call-questions input[type="text"],
-.call-people select {
+.call-people .fp-select {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -987,6 +987,7 @@
 .call-menu-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
   padding: 8px 10px;

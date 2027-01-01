@@ -7,22 +7,14 @@ import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { dueSetting, guessDueField, type AutomationAction, type DatabaseSettings, type ScheduleTrigger } from "@/lib/database-settings-schema";
+import { isoWeekdayOrder } from "@/lib/date-grid";
+import { WEEK_START } from "@/lib/locale-tag";
+import { WEEKDAY_NAMES, repeatUnit } from "@/lib/task-repeat";
 import type { Field } from "@/lib/types";
 
 export type RowTemplateRef = { id: string; name: string; is_default?: number };
 type CreateAction = Extract<AutomationAction, { type: "create" }>;
 type T = (de: string, en: string) => string;
-
-// i18n-table: 1 – [German, English] pairs
-const WEEKDAYS: [string, string][] = [
-  ["Montag", "Monday"],
-  ["Dienstag", "Tuesday"],
-  ["Mittwoch", "Wednesday"],
-  ["Donnerstag", "Thursday"],
-  ["Freitag", "Friday"],
-  ["Samstag", "Saturday"],
-  ["Sonntag", "Sunday"],
-];
 
 export function scheduledTrigger(timeZone: string): ScheduleTrigger {
   return { type: "schedule", freq: "weekly", interval: 1, weekday: 1, day: 1, time: "09:00", timeZone };
@@ -38,7 +30,7 @@ export function createAction(templates: RowTemplateRef[], fields: Field[], setti
 }
 
 export function scheduleLabel(s: ScheduleTrigger, t: T) {
-  const [de, en] = WEEKDAYS[s.weekday - 1] || WEEKDAYS[0];
+  const [de, en] = WEEKDAY_NAMES[s.weekday - 1] || WEEKDAY_NAMES[0];
   // The weekday in the reader's language, inserted into either sentence.
   const weekday = t(de, en);
   if (s.freq === "daily")
@@ -76,13 +68,13 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
           value={trigger.interval}
           onChange={(e) => onChange({ ...trigger, interval: whole(e.target.value, 1, 365) })}
         />
-        {trigger.freq === "daily" ? t("Tage", "days") : trigger.freq === "weekly" ? t("Wochen", "weeks") : t("Monate", "months")}
+        {repeatUnit(trigger.freq, trigger.interval, t)}
       </label>
       {trigger.freq === "weekly" && (
         <Select aria-label={t("Wochentag", "Weekday")} value={String(trigger.weekday)} onChange={(e) => onChange({ ...trigger, weekday: Number(e.target.value) })}>
-          {WEEKDAYS.map(([de, en], i) => (
-            <option key={de} value={i + 1}>
-              {t(de, en)}
+          {isoWeekdayOrder(WEEK_START).map((day) => (
+            <option key={day} value={day}>
+              {t(...WEEKDAY_NAMES[day - 1])}
             </option>
           ))}
         </Select>

@@ -94,7 +94,7 @@ export default function MailConversation({
                   <span className="mail-thread-from">{senderName(m) || t("(kein Absender)", "(no sender)")}</span>
                   <span className="mail-thread-snippet">{m.snippet}</span>
                   <time className="mail-thread-date" dateTime={new Date(m.date).toISOString()}>
-                    {new Date(m.date).toLocaleString(LOCALE_TAG, { dateStyle: "short", timeStyle: "short" })}
+                    {new Date(m.date).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}
                   </time>
                   <CaretDown size={14} aria-hidden="true" />
                 </button>

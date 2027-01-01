@@ -85,7 +85,7 @@ The AI reads a picture and gives you its text or does what you ask with it, e.g.
 | [Notebook](/notebook-tools#converting-handwriting-to-text) or drawing block | select with the lasso → **Use AI on this** | next to the selection; from a drawing block also below the drawing |
 | [Whiteboard](/whiteboard-collaboration#ai-on-the-whiteboard) | select elements → **Use AI on this** | next to the selection |
 
-1. Choose **Recognise text** or **Own instruction** and write what the AI should do.
+1. Choose **Recognise text** or **Custom instruction** and write what the AI should do.
 2. The answer appears in the dialog. Check and correct it there.
 3. Only the insert button puts it into the page – one ++⌘ Z++ takes it back. **Copy** leaves the page as it is.
 

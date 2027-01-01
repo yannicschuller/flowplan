@@ -658,19 +658,19 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
         <p className="sr-only" role="status" aria-live="polite">
           {status}
         </p>
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose}>
+          {t("Abbrechen", "Cancel")}
+        </button>
+        {polygon && (
+          <button type="button" className="button" onClick={() => finishPolygon()} disabled={polygon.length < 3}>
+            {t("Polygon fertig", "Finish polygon")}
           </button>
-          {polygon && (
-            <button type="button" className="button" onClick={() => finishPolygon()} disabled={polygon.length < 3}>
-              {t("Polygon fertig", "Finish polygon")}
-            </button>
-          )}
-          <button type="button" className="button primary" disabled={failed} onClick={save}>
-            {t("Speichern", "Save")}
-          </button>
-        </div>
+        )}
+        <button type="button" className="button primary" disabled={failed} onClick={save}>
+          {t("Speichern", "Save")}
+        </button>
       </div>
     </Modal>
   );

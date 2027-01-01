@@ -30,9 +30,9 @@ A device's **details**: name, kind, **roles**, manufacturer, model, serial numbe
 - **IP addresses** takes one or more IPv4 or IPv6 addresses (also with `/24`), separated by commas, spaces or line breaks. Invalid entries are not saved and are pointed out when you leave the field. The **MAC address** is always stored as `aa:bb:cc:dd:ee:ff`, whether you type it with `-`, `.` or no separators.
 - Network ports (RJ45, SFP/QSFP) also have their own MAC and IP address – every network card has its own.
 - Hovering over a device for a moment shows a **card** with everything at a glance: name, kind, roles, host name, IP and MAC addresses (each with a copy button), manufacturer and model, height and position, power, used ports and the start of the notes. On a phone or tablet a long press opens the card, with the keyboard <kbd>I</kbd> for the selected device; <kbd>Esc</kbd> closes it.
-- Search, Markdown and CSV export and the [NetBox import](/whiteboard-racks) include host name, addresses and roles (from NetBox: the primary IP with its DNS name, MAC and IP of the interfaces, role and tags). **Save as own device** leaves out host name and addresses.
+- Search, Markdown and CSV export and the [NetBox import](/whiteboard-racks) include host name, addresses and roles (from NetBox: the primary IP with its DNS name, MAC and IP of the interfaces, role and tags). **Save as custom device** leaves out host name and addresses.
 
-**Save as own device** stores the device with its ports and values in the workspace's library (section **Own devices**). The person who saved it and owners of the workspace can delete it.
+**Save as custom device** stores the device with its ports and values in the workspace's library (section **Custom devices**). The person who saved it and owners of the workspace can delete it.
 
 ## Ports
 

@@ -628,7 +628,7 @@ function summary(options: PrintOptions, t: Say) {
   if (!options.toc) parts.push(t("ohne Inhaltsverzeichnis", "no table of contents"));
   if (options.paper !== "auto") parts.push(options.paper === "a4" ? "A4" : t("US Letter", "US Letter"));
   if (options.titleSize !== "normal") parts.push(options.titleSize === "small" ? t("kleine Titel", "small titles") : t("große Titel", "large titles"));
-  if (options.bodyFont !== "default" || options.headingFont !== "default") parts.push(t("eigene Schriften", "own fonts"));
-  if (options.links !== "auto") parts.push(t("eigene Linkdarstellung", "own link style"));
+  if (options.bodyFont !== "default" || options.headingFont !== "default") parts.push(t("eigene Schriften", "custom fonts"));
+  if (options.links !== "auto") parts.push(t("eigene Linkdarstellung", "custom link style"));
   return parts.length ? parts.join(", ") : t("wie Standard", "as the default");
 }

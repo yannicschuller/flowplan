@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DotsThree } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { layerHost } from "./layer-host";
+import { Select } from "./select";
+import { escapeForLayer, layerHost } from "./layer-host";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import {
   COLLAPSED_LINE_CHOICES,
@@ -79,7 +80,8 @@ export function CodeBlockMenu({
     position();
     panel.current?.querySelector<HTMLElement>("input, select, button")?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
-      if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close(false);
+      const target = e.target as Element;
+      if (!panel.current?.contains(target) && !button.current?.contains(target) && !target.closest?.(".fp-select-list")) close(false);
     };
     const reposition = (e: Event) => {
       if (!panel.current?.contains(e.target as Node)) position();
@@ -154,13 +156,13 @@ export function CodeBlockMenu({
       </label>
       <label className="code-option-field">
         <span>{t("Höhe eingeklappt", "Collapsed height")}</span>
-        <select value={collapsedLines(attrs.collapsedLines)} onChange={(e) => onChange({ collapsedLines: Number(e.target.value) })}>
+        <Select value={collapsedLines(attrs.collapsedLines)} onChange={(e) => onChange({ collapsedLines: Number(e.target.value) })}>
           {COLLAPSED_LINE_CHOICES.map((n) => (
             <option key={n} value={n}>
               {t(`${n} Zeilen`, `${n} lines`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </>
   );
@@ -211,11 +213,11 @@ export function CodeBlockMenu({
             className={`code-block-options${place.up ? " up" : ""}`}
             style={{ top: place.top, left: place.left }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                close();
-              }
+              // The open list of the select in here closes first.
+              if (e.key !== "Escape" || (e.defaultPrevented && !escapeForLayer(e.nativeEvent))) return;
+              e.preventDefault();
+              e.stopPropagation();
+              close();
             }}
           >
             {fields}

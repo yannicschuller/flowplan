@@ -198,7 +198,8 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
 // the block comes near the screen, and only the page shown is drawn, at
 // the block's width (again when that changes). With `pages` ("Alle Seiten",
 // #2001) its pages stand one below the other instead (pdf-pages.tsx).
-export function PdfInline({ src, title, pages = false }: { src: string; title: string; pages?: boolean }) {
+// `named={false}`: its name and size stand above it already (a Nextcloud embed).
+export function PdfInline({ src, title, pages = false, named = true }: { src: string; title: string; pages?: boolean; named?: boolean }) {
   const t = useT();
   const name = title || "PDF";
   const box = useRef<HTMLDivElement>(null);
@@ -283,9 +284,13 @@ export function PdfInline({ src, title, pages = false }: { src: string; title: s
   return (
     <div className="pdf-inline" ref={box} onKeyDown={keys} data-state={failed ? "failed" : drawn ? "ready" : "loading"}>
       <div className="pdf-inline-head">
-        <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
-        <span className="pdf-inline-name">{name}</span>
-        {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
+        {named && (
+          <>
+            <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
+            <span className="pdf-inline-name">{name}</span>
+            {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
+          </>
+        )}
         <button type="button" className="pdf-inline-open" onClick={open} aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")}>
           <ArrowsOut size={16} />
         </button>

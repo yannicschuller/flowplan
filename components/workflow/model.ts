@@ -293,7 +293,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return refText(c.page, ws, ctx, t);
     case "action.task.create": {
       const text = showText(String(c.text || ""), ctx).slice(0, 50) || t("Text schreiben", "Write the text");
-      if (c.target === "personal") return t(`„${text}“ in die eigene Aufgabenseite`, `“${text}” into the own task page`);
+      if (c.target === "personal") return t(`„${text}“ in die eigene Aufgabenseite`, `“${text}” into the personal task page`);
       return c.page ? t(`„${text}“ in „${refText(c.page, ws, ctx, t)}“`, `“${text}” into “${refText(c.page, ws, ctx, t)}”`) : t("Seite wählen", "Choose a page");
     }
     case "notify.person": {

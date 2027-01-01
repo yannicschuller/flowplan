@@ -15,6 +15,7 @@ import type { CaptionBlock } from "@/lib/calls/caption-path";
 import { chooseSpeechLanguage, downloadSpeech } from "@/lib/native-speech";
 import { E2eeUnlockDialog } from "../e2ee";
 import { useLocale, useT } from "../i18n";
+import { Select } from "../select";
 import { captionsPossible, retryDeviceCaptions, useOwnCaptions } from "./device-captions";
 import type { CallSession, SessionView } from "./call-session";
 
@@ -150,14 +151,14 @@ export function CaptionTools({ view }: { view: SessionView }) {
   return (
     <div className="call-caption-device">
       <label htmlFor={id}>{t("Diese Sprache spreche ich", "The language I speak")}</label>
-      <select id={id} value={own.language?.tag ?? ""} onChange={(e) => chooseSpeechLanguage(e.target.value)}>
+      <Select id={id} value={own.language?.tag ?? ""} onChange={(e) => chooseSpeechLanguage(e.target.value)}>
         {!own.language && <option value="">{t("Bitte wählen", "Please choose")}</option>}
         {languages.map((l) => (
           <option key={l.tag} value={l.tag}>
             {l.name}
           </option>
         ))}
-      </select>
+      </Select>
       <p className="call-hint subtle" role="status">
         {own.path === "device"
           ? t("Deine Worte erkennt dieses Gerät; sie zählen nicht zu deinen Transkriptionsminuten.", "This device recognises your words; they do not count towards your transcription minutes.")

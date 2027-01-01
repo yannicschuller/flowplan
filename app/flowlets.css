@@ -469,7 +469,7 @@
   margin: 0;
   font-size: var(--text-md);
 }
-.flowlet-field :is(input, textarea, select) {
+.flowlet-field :is(input, textarea, .fp-select) {
   width: 100%;
   min-width: 0;
 }
@@ -480,6 +480,9 @@
   padding: var(--space-2) var(--space-3) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+.flowlet-grants legend {
+  padding: 0 var(--space-1);
 }
 .flowlet-check {
   display: flex;

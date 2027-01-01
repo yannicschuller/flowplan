@@ -596,7 +596,7 @@ export function JournalSettingsDialog({
                         maxLength={40}
                         onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, name: e.target.value } : t)))}
                       />
-                      <select
+                      <Select
                         aria-label={t("Art", "Kind")}
                         value={tracker.kind}
                         onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, kind: e.target.value as Tracker["kind"] } : t)))}
@@ -606,7 +606,7 @@ export function JournalSettingsDialog({
                             {kindNames[kind]}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                       {tracker.kind === "number" ? (
                         <input
                           aria-label={t("Einheit", "Unit")}
@@ -1116,27 +1116,29 @@ export function JournalReview({
   return (
     <Modal open onClose={onClose} title={t("Rückblick", "Review")} wide sheet className="journal-review">
       <div className="journal-review-head">
-        <div className="journal-layout" role="group" aria-label={t("Zeitraum", "Period")}>
-          <button type="button" className={mode === "week" ? "active" : ""} aria-pressed={mode === "week"} onClick={() => setMode("week")}>
+        <div className="segmented" role="group" aria-label={t("Zeitraum", "Period")}>
+          <button type="button" aria-pressed={mode === "week"} onClick={() => setMode("week")}>
             {t("Woche", "Week")}
           </button>
-          <button type="button" className={mode === "month" ? "active" : ""} aria-pressed={mode === "month"} onClick={() => setMode("month")}>
+          <button type="button" aria-pressed={mode === "month"} onClick={() => setMode("month")}>
             {t("Monat", "Month")}
           </button>
         </div>
-        <button type="button" className="icon-button" aria-label={t("Früher", "Earlier")} onClick={() => move(-1)}>
-          <CaretLeft size={16} />
-        </button>
-        <strong>{label}</strong>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Später", "Later")}
-          disabled={range.to >= today}
-          onClick={() => move(1)}
-        >
-          <CaretRight size={16} />
-        </button>
+        <div className="journal-review-period">
+          <button type="button" className="icon-button" aria-label={t("Früher", "Earlier")} onClick={() => move(-1)}>
+            <CaretLeft size={16} />
+          </button>
+          <strong>{label}</strong>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("Später", "Later")}
+            disabled={range.to >= today}
+            onClick={() => move(1)}
+          >
+            <CaretRight size={16} />
+          </button>
+        </div>
       </div>
       {!review ? (
         <p className="muted">{t("Wird zusammengestellt …", "Compiling …")}</p>

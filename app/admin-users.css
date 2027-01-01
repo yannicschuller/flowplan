@@ -389,7 +389,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 10px 18px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
@@ -574,7 +574,7 @@
   }
   .ux-pager {
     justify-content: center;
-    padding: 12px 16px;
+    padding: 12px var(--card-inset);
   }
   .ux-pager-count {
     flex: 1 1 100%;
@@ -947,17 +947,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  padding: 10px 22px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
   font-size: var(--text-md);
 }
 .admin-unconfirmed-bar > span {
   flex: 1 1 320px;
-}
-@media (max-width: 720px) {
-  .admin-unconfirmed-bar {
-    padding-inline: 16px;
-  }
 }
 /* "Löschung am …" with "Abbrechen", in the table and the panel. */
 .admin-unconfirmed-mark {

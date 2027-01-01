@@ -90,7 +90,7 @@ type DetailProps = {
   area: SettingsArea;
   // The screen's name ("Einstellungen") in the breadcrumb.
   title: string;
-  // The section's group in the breadcrumb ("Instanz › Personen").
+  // The section's group in the breadcrumb ("Personen", after "Instanz").
   groupName: string;
   section: SectionDef;
   anchor: string | null;
@@ -241,7 +241,7 @@ export function BackBar({ describePlace }: { describePlace: (hash: string) => { 
   );
 }
 
-export function SettingsDetail({ title, groupName, detailActions, section, anchor, Wrap, level, describePlace }: DetailProps) {
+export function SettingsDetail({ area, title, groupName, detailActions, section, anchor, Wrap, level, describePlace }: DetailProps) {
   const t = useT();
   const tx = useText();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -287,6 +287,12 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
       <nav className="settings-breadcrumb" aria-label={t("Pfad", "Path")}>
         <a href={settingsHash({ area: "settings" })}>{title}</a>
         <CaretRight size={12} aria-hidden />
+        {area === "admin" && (
+          <>
+            <span>{t("Instanz", "Instance")}</span>
+            <CaretRight size={12} aria-hidden />
+          </>
+        )}
         <span>{groupName}</span>
         <CaretRight size={12} aria-hidden />
         <span aria-current="page">{tx(section.title)}</span>

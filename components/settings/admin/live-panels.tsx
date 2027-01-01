@@ -389,7 +389,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           <Legend
             items={[
               { label: t("Erfolgreich", "Successful"), color: 0 },
-              { label: t("Fehlgeschlagen", "Failed"), color: 4 },
+              { label: t("Fehlgeschlagen", "Failed"), color: 1 },
             ]}
           />
         )}
@@ -400,7 +400,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           tips={si.points.map((x) => dateTime(x.at))}
           series={[
             ...(si.ok !== null ? [{ key: "ok", label: t("Erfolgreich", "Successful"), values: si.points.map((x) => x.ok), color: 0 }] : []),
-            { key: "failed", label: t("Fehlgeschlagen", "Failed"), values: si.points.map((x) => x.failed), color: 4 },
+            { key: "failed", label: t("Fehlgeschlagen", "Failed"), values: si.points.map((x) => x.failed), color: 1 },
           ]}
           formatY={(n) => num(n)}
           height={CHART}

@@ -4,7 +4,7 @@
 // server's side has its own tests; here scripts/gallery/display-seed.ts
 // answers. No spec depends on today: the page's time is the state's `at`.
 import { expect, test, type Page } from "@playwright/test";
-import { AT, booking, CALL_FEATURES, callBooking, joined, joinedSent, NOTES, PRESENT, room, routeDisplay, routeLive, sent, share, state } from "../../scripts/gallery/display-seed";
+import { AT, BODIES, booking, CALL_FEATURES, callBooking, joined, joinedSent, NOTES, PRESENT, room, routeDisplay, routeLive, sent, share, state } from "../../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 test.use({ viewport: { width: 1280, height: 720 }, locale: "en-GB" });
@@ -188,6 +188,24 @@ test("the playlist turns through every type and stays small", async ({ page }) =
   const [elements, scenes] = await size();
   expect(scenes).toBeLessThanOrEqual(2);
   expect(elements).toBeLessThan(700);
+});
+test("a dashboard: a tile's caption stays in its tile, the page number below the cards, hidden rows are counted", async ({ page }) => {
+  const server = await routeDisplay(page, state({}, ["dashboard"]));
+  // More rows than the tile has room for, besides the 14 the server left out.
+  const rows = Array.from({ length: 12 }, (_, i) => ({ id: String(i), cells: [{ text: `Deal ${i + 1}` }, { text: "Won" }, { text: "€100" }] }));
+  server.bodies.dashboard = { title: "Sales", body: { tiles: BODIES.dashboard.body.tiles.map((t) => (t.type === "table" ? { ...t, rows } : t)) } };
+  await open(page);
+  const box = async (at: ReturnType<typeof scene>) => (await at.boundingBox())!;
+  const tile = await box(scene(page).locator(".tile", { hasText: "Revenue in March" }));
+  const caption = await box(scene(page).getByText("Target €20,000"));
+  expect(caption.x).toBeGreaterThanOrEqual(tile.x);
+  expect(caption.x + caption.width).toBeLessThanOrEqual(tile.x + tile.width);
+  expect(caption.y + caption.height).toBeLessThanOrEqual(tile.y + tile.height);
+  const last = await box(scene(page).locator(".tile", { hasText: "Next deals" }));
+  expect((await box(scene(page).getByText("1 of 2"))).y).toBeGreaterThan(last.y + last.height);
+  const shown = await scene(page).locator(".grid-table .body .tr:visible").count();
+  expect(shown).toBeLessThan(12);
+  await expect(scene(page).getByText(`+${12 + 14 - shown} more`)).toBeVisible();
 });
 test("a long document turns its pages, no line is cut", async ({ page }) => {
   const server = await routeDisplay(page, state({}, ["page"]));

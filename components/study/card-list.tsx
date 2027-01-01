@@ -280,7 +280,7 @@ export default function StudyCardList({
         <input
           type="search"
           className="study-list-search"
-          placeholder={t("Suchen, z. B. is:due tag:bio prop:lapses>2", "Search, e.g. is:due tag:bio prop:lapses>2")}
+          placeholder={t("Karten durchsuchen", "Search cards")}
           aria-label={t("Karten durchsuchen", "Search cards")}
           value={search}
           spellCheck={false}

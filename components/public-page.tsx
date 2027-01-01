@@ -75,6 +75,7 @@ import {
   publicLayout,
   publicMonth,
 } from "./public-views";
+import { PublicViewTabs } from "./public-view-tabs";
 import { mapAsync } from "../lib/each-async";
 import { recordScope } from "@/lib/record-share";
 import { renderPublicRecord } from "./public-record";
@@ -363,6 +364,12 @@ async function renderPublishedPage({
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
+  const viewTabs = publicViews.length > 1 && (
+    <PublicViewTabs
+      label={t("Ansichten", "Views")}
+      tabs={publicViews.map((v) => ({ id: v.id, name: v.name, href: `${href(page.id)}?view=${encodeURIComponent(v.id)}`, active: v.id === activeView?.id }))}
+    />
+  );
   // A record opened from one of the views (its address names it, #393):
   // "← Back to <view>" with the same month, scale and scroll position.
   const fromView = record && d && viewId && activeView?.id === viewId ? activeView : undefined;
@@ -534,19 +541,7 @@ async function renderPublishedPage({
         // without icon and cover.
         <div className="public-compact-head">
           <h1>{page.title}</h1>
-          {publicViews.length > 1 && (
-            <nav className="public-views" aria-label={t("Ansichten", "Views")}>
-              {publicViews.map((v) => (
-                <a
-                  key={v.id}
-                  href={`${href(page.id)}?view=${encodeURIComponent(v.id)}`}
-                  aria-current={v.id === activeView?.id ? "page" : undefined}
-                >
-                  {v.name}
-                </a>
-              ))}
-            </nav>
-          )}
+          {viewTabs}
         </div>
       ) : !record && look.pageIcon === "inline" ? (
         // "Neben dem Titel" (#214, #526, app/page-icon-inline.css).
@@ -562,19 +557,7 @@ async function renderPublishedPage({
           <h1>{record ? cellText(record.cells["title"]) : page.title}</h1>
         </>
       )}
-      {d && !record && !compactHead && publicViews.length > 1 && (
-        <nav className="public-views" aria-label={t("Ansichten", "Views")}>
-          {publicViews.map((v) => (
-            <a
-              key={v.id}
-              href={`${href(page.id)}?view=${encodeURIComponent(v.id)}`}
-              aria-current={v.id === activeView?.id ? "page" : undefined}
-            >
-              {v.name}
-            </a>
-          ))}
-        </nav>
-      )}
+      {d && !record && !compactHead && viewTabs}
       {page.kind === "folder" ? (
         <PublicFolder
           {...await publicFolder(token, page, publicFolderState(query))}

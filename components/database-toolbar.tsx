@@ -392,12 +392,12 @@ export function FilterChipBody({
       {conditions.length > 1 && (
         <Select
           className="chip-join"
-          aria-label={t("Verknüpfung", "Link")}
+          aria-label={t("Verknüpfung der Bedingungen", "How conditions combine")}
           value={draft.join}
           onChange={(e) => change({ ...draft, join: e.target.value as "and" | "or" })}
         >
-          <option value="and">{t("Alle Bedingungen treffen zu (UND)", "All conditions apply (AND)")}</option>
-          <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
+          <option value="and">{t("Alle Bedingungen (UND)", "All conditions (AND)")}</option>
+          <option value="or">{t("Mindestens eine (ODER)", "Any condition (OR)")}</option>
         </Select>
       )}
       {conditions.length === 0 && (
@@ -536,11 +536,14 @@ export function SortChipBody({
   fields,
   editable,
   updateView,
+  phone = false,
 }: {
   view: View;
   fields: Field[];
   editable: boolean;
   updateView: (patch: Partial<View>) => Promise<unknown>;
+  // In the phone's sheet: added like a filter's condition.
+  phone?: boolean;
 }) {
   const t = useT();
   const unused = fields.find((f) => !view.sorts.some((s) => s.field === f.id)) || fields[0];
@@ -618,13 +621,13 @@ export function SortChipBody({
       <div className="chip-panel-actions">
         <button
           type="button"
-          className="button compact"
+          className={phone ? "phone-add-condition" : "button compact"}
           disabled={view.sorts.length >= 20}
           onClick={() =>
             updateView({ sorts: [...view.sorts, { field: unused.id, direction: "asc" }] })
           }
         >
-          <Plus size={14} />
+          <Plus size={phone ? 16 : 14} />
           {t("Sortierung hinzufügen", "Add sorting")}
         </button>
         {view.sorts.length > 0 && (

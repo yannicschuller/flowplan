@@ -161,6 +161,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The chip stands where a short bar's title beside it would reach in. */
+.timeline-lane:has(> .timeline-offscreen) .timeline-range-label {
+  display: none;
+}
 .timeline-offscreen.right {
   translate: -100% -50%;
 }

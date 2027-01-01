@@ -81,9 +81,9 @@ export function formatClockTime(hhmm: string, tag: string | undefined = pageTag(
   return formatTimeOfDay(Date.UTC(2026, 0, 1, Number(m[1]), Number(m[2])), tag, { timeZone: "UTC" });
 }
 // A date with time in the person's clock (Intl options as for toLocaleString;
-// without any, day and time as toLocaleString shows them).
+// without any, day and time to the minute – what needs seconds asks for them).
 export function formatDateTime(at: number | Date, tag: string | undefined, options?: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(tag, clockOptions(options ?? { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }, tag ?? pageTag())).format(at);
+  return new Intl.DateTimeFormat(tag, clockOptions(options ?? { dateStyle: "medium", timeStyle: "short" }, tag ?? pageTag())).format(at);
 }
 
 // The clock this device reports to the server (#1276, PUT

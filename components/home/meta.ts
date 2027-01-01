@@ -157,7 +157,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   },
   study: {
     icon: Cards,
-    name: { de: "Fällige Karten", en: "Due cards" },
+    name: { de: "Karten für heute", en: "Cards for today" },
     description: { de: "Was du heute in deinen Lernkarten-Stapeln wiederholen kannst, mit Serie und Start.", en: "What is due today in your flashcard decks, with your streak and a start button." },
     group: "plan",
   },
@@ -170,7 +170,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   flowlet: {
     icon: PuzzlePiece,
     name: { de: "Flowlet", en: "Flowlet" },
-    description: { de: "Ein eigener Block mit eigenem Code, abgeschottet wie in Dokumenten.", en: "An own block with its own code, isolated as in documents." },
+    description: { de: "Ein eigener Block mit eigenem Code, abgeschottet wie in Dokumenten.", en: "A custom block with its own code, isolated as in documents." },
     group: "flowlets",
   },
 };

@@ -44,8 +44,9 @@
   background: var(--blue);
   transform: scale(1.2);
 }
+/* Square, unlike the questions: --radius-xs is almost a circle at 9 px. */
 .assistant-dots li.assistant-dot-proposal {
-  border-radius: var(--radius-xs);
+  border-radius: calc(var(--radius-xs) / 4);
 }
 .assistant-count {
   color: var(--secondary);
@@ -108,6 +109,7 @@
   align-items: center;
   gap: 10px;
   min-height: 64px;
+  margin: 0;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -280,7 +282,7 @@
 .assistant-actions {
   flex-wrap: wrap;
 }
-.assistant-actions .text-button {
+.assistant-actions > :is(.text-button, .assistant-cancel) {
   margin-right: auto;
 }
 @media (max-width: 640px) {

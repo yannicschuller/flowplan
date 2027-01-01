@@ -10,7 +10,9 @@ import { offlineOfferPossible, readOfferAnswer, saveOfferAnswer, shouldOfferOffl
 import { settingsHash } from "@/lib/settings-sections";
 import { OFFLINE_CHANGED, enableOffline, offlineMarker, offlineSupported } from "./offline";
 import { isStorageRefusal } from "@/lib/offline-store";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useT } from "./i18n";
+import { useMedia } from "./use-media";
 
 // Whether this device may be asked; null while it is being found out.
 export function useOfflineOffer(userId: string, guest: boolean, demo: boolean, respectAnswer: boolean) {
@@ -37,6 +39,7 @@ export function OfflineOfferPanel({
   onStart,
   onAnswered,
   headingId,
+  brief = false,
 }: {
   userId: string;
   workspaceId: string;
@@ -44,6 +47,8 @@ export function OfflineOfferPanel({
   onStart?: () => void;
   onAnswered?: (answer: "enabled" | "later" | "never") => void;
   headingId?: string;
+  // One sentence instead of all of it: the card on a phone.
+  brief?: boolean;
 }) {
   const t = useT();
   const [progress, setProgress] = useState<[number, number] | null>(null);
@@ -88,7 +93,10 @@ export function OfflineOfferPanel({
   return (
     <div className="offline-offer-panel">
       <p id={headingId ? `${headingId}-text` : undefined}>
-        {t(
+        {brief ? t(
+          "Flowplan speichert dann die App (etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät.",
+          "Flowplan then stores the app (about 60 MB) and this workspace's pages on this device.",
+        ) : t(
           "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert Flowplan die App (einmal je Version, etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange Flowplan geöffnet ist, bleibt die Kopie aktuell.",
           "Offline use starts switched off on every device. Switched on, Flowplan stores the app (once per version, about 60 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While Flowplan is open, the copy stays current.",
         )}
@@ -151,6 +159,7 @@ export default function OfflineOfferPrompt({
   onClosed?: () => void;
 }) {
   const t = useT();
+  const phone = useMedia(PHONE_MEDIA);
   const show = useOfflineOffer(userId, guest, demo, !request);
   const [ready, setReady] = useState(request);
   const [closed, setClosed] = useState(false);
@@ -187,7 +196,7 @@ export default function OfflineOfferPrompt({
   }, [request, show]);
   if (!show || !ready || closed) return null;
   return (
-    <section className="offline-offer" aria-labelledby="offline-offer-title">
+    <section className={`offline-offer${request ? " requested" : ""}`} aria-labelledby="offline-offer-title">
       <div className="offline-offer-head">
         <CloudArrowDown size={20} weight="duotone" aria-hidden />
         <h2 id="offline-offer-title">{t("Auf diesem Gerät auch offline arbeiten?", "Work offline on this device too?")}</h2>
@@ -215,6 +224,7 @@ export default function OfflineOfferPrompt({
       <OfflineOfferPanel
         userId={userId}
         workspaceId={workspaceId}
+        brief={phone}
         onStart={() => (own.current = true)}
         onAnswered={(answer) => {
           // After switching on the outcome stays a moment.

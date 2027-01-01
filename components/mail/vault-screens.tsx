@@ -305,20 +305,12 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   return (
-    <Modal open onClose={onClose} title={t("Mail-Tresor löschen", "Delete the mail vault")}>
-      <div className="mail-form">
-        <p>
-          {t(
-            "Der Tresor mit den Zugangsdaten deiner Mailkonten wird gelöscht, die zwischengespeicherten Mails auf diesem Gerät auch. Deine Mails beim Anbieter bleiben, wie sie sind. Danach richtest du Mail neu ein und fügst die Konten wieder hinzu.",
-            "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.",
-          )}
-        </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="mail-actions-row">
+    <Modal
+      open
+      onClose={onClose}
+      title={t("Mail-Tresor löschen", "Delete the mail vault")}
+      footer={
+        <>
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button
             variant="danger"
@@ -337,7 +329,21 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
           >
             {t("Tresor löschen", "Delete vault")}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="mail-form">
+        <p>
+          {t(
+            "Der Tresor mit den Zugangsdaten deiner Mailkonten wird gelöscht, die zwischengespeicherten Mails auf diesem Gerät auch. Deine Mails beim Anbieter bleiben, wie sie sind. Danach richtest du Mail neu ein und fügst die Konten wieder hinzu.",
+            "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.",
+          )}
+        </p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
     </Modal>
   );

@@ -212,16 +212,23 @@
 }
 .mv-when {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  gap: 8px;
   margin: 0;
   color: var(--secondary);
   font-size: var(--text-base);
 }
 .mv-when svg {
   flex: none;
+  margin-top: calc((1lh - 16px) / 2);
   color: var(--muted);
+}
+/* The time zone wraps below the date, not below the icon. */
+.mv-when-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
 }
 .mv-when small {
   color: var(--muted);
@@ -360,7 +367,7 @@
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mv input,
-  .mv select {
+  .mv :is(select, .fp-select) {
     font-size: var(--text-lg);
   }
   .mv-link-field.input {
@@ -586,14 +593,6 @@
   align-items: center;
   gap: 6px;
 }
-/* Waiting for input: a quiet button, not a pale, see-through primary
-   (like the chat's dialogs). */
-.meeting-dialog .button.primary:disabled {
-  opacity: 1;
-  background: var(--hover);
-  border-color: var(--border);
-  color: var(--muted);
-}
 /* A dialog keeps 56px more free at its end while the button that hides the
    keyboard shows (app/globals.css, app/mobile-ux.css): the bar covers them,
    or the fields showed again below it. */
@@ -643,7 +642,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mp-plan input,
-  .mp-plan select,
+  .mp-plan :is(select, .fp-select),
   .mp-plan textarea {
     font-size: var(--text-lg);
   }

@@ -6,7 +6,7 @@ import { join } from "node:path";
 // Flashcards phase 2 and 3a (docs/specs/flashcards.md): cards imported from
 // pasted Quizlet text, cloze, typed and multiple choice cards in the focus
 // mode, the screen #study with "Alle Stapel lernen", the start page's
-// widget "Fällige Karten" and the line "… Karten gelernt" under a journal
+// widget "Karten für heute" and the line "… Karten gelernt" under a journal
 // day.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const localDay = () => {
@@ -217,7 +217,9 @@ test("#study lists the due decks, the widget counts them, the journal shows what
   await page.goto("/#home");
   await page.reload();
   const widget = page.locator('[data-widget-id="cards"]');
-  await expect(widget.getByRole("heading", { name: "Fällige Karten" })).toBeVisible();
+  await expect(widget.getByRole("heading", { name: "Karten für heute" })).toBeVisible();
+  // New cards count in the total, "fällig" is only a deck's reviews (#2060).
+  await expect(widget.locator(".home-study-total")).toContainText("für heute");
   await expect(widget.locator(".home-study-decks")).toContainText(`Alpha ${stamp}`);
   await expect(widget.locator(".home-study-streak")).toContainText("Serie 1");
   await page.screenshot({ path: `test-results/study-widget-${info.project.name}.png` });

@@ -11,7 +11,7 @@ import { excerpt } from "./excerpt";
 import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
 import { recordScope, recordTitle } from "./record-share";
-import { htmlText } from "./search-index";
+import { excerptText } from "./search-index";
 import { publicBase } from "./public-pages";
 import { DEFAULT_APP_NAME, requestBrand, workspaceBrand } from "./branding";
 import { publicationShareImage, shareImagePath } from "./publication-share-image";
@@ -27,7 +27,7 @@ export async function publicationPreview(
 ): Promise<{ description?: string; image?: string }> {
   const { page, pages } = context;
   const html = String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "");
-  const description = html ? excerpt(htmlText(await publishedHtml(html, token, pages))) : "";
+  const description = html ? excerpt(excerptText(await publishedHtml(html, token, pages))) : "";
   let image: string | undefined;
   const coverId = imageFileId(page.cover || "");
   if (coverId)

@@ -13,7 +13,7 @@ import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
-import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
+import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
 import { AdminStatus, FixLink, type StatusItem } from "./settings/admin/parts";
 import { aiLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -511,7 +511,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
             />
             <SwitchRow
               label={t("Nutzer dürfen eigene Anbieter/Schlüssel hinterlegen", "People may add their own provider/key")}
-              description={t("Unabhängig vom Anbieter der Instanz: Personen nutzen dann auch ihr eigenes Konto bei einem Anbieter. Eigene Anbieter erreichen nur öffentliche https-Adressen.", "Independent of the instance provider: people can use their own account with a provider. Own providers only reach public https addresses.")}
+              description={t("Unabhängig vom Anbieter der Instanz: Personen nutzen dann auch ihr eigenes Konto bei einem Anbieter. Eigene Anbieter erreichen nur öffentliche https-Adressen.", "Independent of the instance provider: people can use their own account with a provider. People's own providers only reach public https addresses.")}
               checked={draft.userProviders}
               onChange={(userProviders) => set({ userProviders })}
             />
@@ -688,7 +688,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
       <>
         <SettingGroup title={t("Künstliche Intelligenz", "Artificial intelligence")}>
           <SettingRow label={t("Status", "Status")} description={t("Die Administration hat KI über den Server auf dieser Instanz nicht eingeschaltet.", "The administration has not turned on AI through the server on this instance.")}>
-            <span className="setting-value">{t("aus", "off")}</span>
+            <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
           </SettingRow>
           {!settings.enabled && <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={false} onChange={(enabled) => void command({ action: "ai.settings", enabled })} />}
         </SettingGroup>
@@ -825,7 +825,7 @@ function DeviceAiSettings({
     >
       {!view.instance.device ? (
         <SettingRow label={t("Status", "Status")} description={t("Die Administration hat KI auf dem Gerät für diese Instanz ausgeschaltet.", "The administration has switched off on-device AI for this instance.")}>
-          <span className="setting-value">{t("aus", "off")}</span>
+          <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
         </SettingRow>
       ) : (
         <>
@@ -898,7 +898,7 @@ function OwnProvider({ view, command, onSaved, onError }: { view: UserView; comm
       }}
     >
       <SettingGroup
-        title={t("Eigener Anbieter", "Own provider")}
+        title={t("Eigener Anbieter", "Your own provider")}
         description={t(
           "Dein eigenes Konto bei einem KI-Anbieter, mit deinem Schlüssel. Der Schlüssel wird verschlüsselt gespeichert, nie angezeigt und nur an genau diese Adresse gesendet; ändert sich die Adresse, wird er gelöscht.",
           "Your own account with an AI provider, with your key. The key is stored encrypted, never shown and only sent to exactly this address; if the address changes, it is deleted.",
@@ -915,12 +915,12 @@ function OwnProvider({ view, command, onSaved, onError }: { view: UserView; comm
             </>
           ) : view.instance.userProviders ? (
             <button type="button" className="button compact" onClick={() => setDraft(blankProvider("openai"))}>
-              {t("Eigenen Anbieter einrichten", "Set up own provider")}
+              {t("Eigenen Anbieter einrichten", "Set up your own provider")}
             </button>
           ) : null
         }
       >
-        {!view.instance.userProviders && <p className="callout">{t("Eigene Anbieter sind auf dieser Instanz nicht mehr erlaubt.", "Own providers are no longer allowed on this instance.")}</p>}
+        {!view.instance.userProviders && <p className="callout">{t("Eigene Anbieter sind auf dieser Instanz nicht mehr erlaubt.", "Your own providers are no longer allowed on this instance.")}</p>}
         {providers.list}
         {draft && (
           <>

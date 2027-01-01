@@ -12,7 +12,7 @@ import { USAGE_LINK, afterLine, aiState, aiSummary, instanceCeiling, personalPer
 import { AI_REASON_TEXT, type AiStatus } from "@/lib/ai/features";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
-import { SettingGroup, SettingRow } from "../../settings-ui";
+import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { QuotaBarList } from "../../ai-quota-bars";
 import { upToLabel } from "../../ai-model-choice";
 import { refreshAiQuota, resetText, useAiQuota } from "../../ai-quota";
@@ -119,7 +119,7 @@ function StorageCard({ limits }: { limits: MyLimits }) {
       <SettingRow anchor="upload" label={t("Größte Datei beim Hochladen", "Largest upload")} description={sourceText(limits, "uploadMb", t) ?? undefined}>
         <strong className="setting-value">{storageSizeText(limits.uploadMb, LOCALE_TAG)}</strong>
       </SettingRow>
-      <SettingRow anchor="workspaces" label={t("Eigene Arbeitsbereiche", "Own workspaces")} description={workspacesSource ?? undefined}>
+      <SettingRow anchor="workspaces" label={t("Eigene Arbeitsbereiche", "Owned workspaces")} description={workspacesSource ?? undefined}>
         <strong className="setting-value">
           {limits.workspaces ? t(`${limits.ownedWorkspaces} von ${limits.workspaces}`, `${limits.ownedWorkspaces} of ${limits.workspaces}`) : t(`${limits.ownedWorkspaces} · unbegrenzt`, `${limits.ownedWorkspaces} · unlimited`)}
         </strong>
@@ -153,7 +153,7 @@ function TranscriptionCard({ limits, quota }: { limits: MyLimits; quota: Transcr
         <strong className="setting-value">{t(`${Math.round(quota.recordingMaxSeconds / 60)} Minuten`, `${Math.round(quota.recordingMaxSeconds / 60)} minutes`)}</strong>
       </SettingRow>
       <SettingRow anchor="live-transcription" label={t("Live-Transkription", "Live transcription")} description={sourceText(limits, "liveTranscription", t) ?? undefined}>
-        <strong className="setting-value">{quota.live ? t("an", "on||switch") : t("aus", "off")}</strong>
+        <StatusBadge tone={quota.live ? "ok" : "off"}>{quota.live ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
       </SettingRow>
     </SettingGroup>
   );
@@ -179,7 +179,7 @@ function CallsCard({ limits }: { limits: MyLimits }) {
       }
     >
       <SettingRow anchor="media-server" label={t("Medienserver für Anrufe", "Media server for calls")} description={source}>
-        <strong className="setting-value">{on ? t("an", "on||switch") : t("aus", "off")}</strong>
+        <StatusBadge tone={on ? "ok" : "off"}>{on ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
       </SettingRow>
     </SettingGroup>
   );
@@ -267,7 +267,7 @@ function AiCard({ ai, quota }: { ai: AiStatus | null | undefined; quota: ReturnT
           </span>
         </SettingRow>
       )}
-      <SettingRow label={t("KI-Einstellungen", "AI settings")} description={t("Funktionen, eigener Anbieter und worauf die KI zugreifen darf.", "Features, own provider and what the AI may access.")}>
+      <SettingRow label={t("KI-Einstellungen", "AI settings")} description={t("Funktionen, eigener Anbieter und worauf die KI zugreifen darf.", "Features, your own provider and what the AI may access.")}>
         <a className="button" href={settingsHash({ area: "settings", section: "ai" })}>
           {t("Öffnen", "Open")}
         </a>

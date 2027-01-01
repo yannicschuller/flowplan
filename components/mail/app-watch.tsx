@@ -106,7 +106,7 @@ export function AppWatchSettings() {
   };
   const accounts = snapshot.accounts;
   return (
-    <div data-testid="mail-app-watch">
+    <div className="mail-switch-group" data-testid="mail-app-watch">
       {accounts.length === 1 ? (
         row(accounts[0], label)
       ) : (

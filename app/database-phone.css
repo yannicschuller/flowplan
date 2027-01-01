@@ -735,7 +735,7 @@
 .phone-sheet-footer .button {
   min-height: 46px;
   padding: 0 18px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   font-size: var(--text-base);
   font-weight: 600;
 }
@@ -1367,7 +1367,7 @@ input.phone-quick-title:focus {
   gap: 8px;
   min-height: 48px;
   border: 1.5px dashed color-mix(in srgb, var(--blue) 45%, var(--border));
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--blue);
   font: inherit;
@@ -1411,6 +1411,9 @@ input.phone-quick-title:focus {
 }
 .phone-tool-sheet .chip-panel-actions .button {
   min-height: 44px;
+}
+.phone-tool-sheet .chip-panel-actions > .phone-add-condition {
+  flex: 1 0 100%;
 }
 /* One's own filters: 44 px for a finger. */
 .phone-tool-sheet .personal-filter-bar button {

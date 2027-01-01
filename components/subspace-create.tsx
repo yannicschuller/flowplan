@@ -49,7 +49,7 @@ export default function SubspaceCreate({
           <label className={`subspace-access-option${own ? " chosen" : ""}`}>
             <input type="radio" name="subspace-access" checked={own} onChange={() => setOwn(true)} />
             <span>
-              <strong>{t("Eigene Rechte", "Own access")}</strong>
+              <strong>{t("Eigene Rechte", "Separate access")}</strong>
               <small>{t("Nur du und wen du in den Einstellungen hinzufügst – auch wer den übergeordneten Bereich sieht, sieht ihn sonst nicht", "Only you and whoever you add in its settings – even someone who sees the parent space does not see it otherwise")}</small>
             </span>
           </label>

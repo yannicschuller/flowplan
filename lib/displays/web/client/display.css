@@ -134,12 +134,10 @@ p {
 .scene > :last-child,
 .scene > .pages,
 .scene > .flow,
+.scene > .room,
 .scene > .calendar {
   flex: 1 1 0;
   min-height: 0;
-}
-.scene > .page-note {
-  flex: none;
 }
 .enter {
   animation: enter 0.45s ease-out;
@@ -177,10 +175,11 @@ p {
   object-fit: contain;
   object-position: left center;
 }
-.page-note {
-  position: absolute;
-  right: calc(var(--u) * 3);
-  bottom: calc(var(--u) * 0.5);
+/* Below the content, half in the scene's padding. */
+.scene > .page-note {
+  flex: none;
+  align-self: flex-end;
+  margin: calc(var(--u) * 0.4) 0 calc(var(--u) * -1.3);
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -1627,6 +1626,9 @@ td {
   border: calc(var(--u) * 0.3) solid transparent;
   border-radius: var(--radius);
   background: var(--surface);
+  /* The edge of a tile without a camera, inside the frame of who speaks. */
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.1) var(--line);
   overflow: hidden;
 }
 .speaking .seat-in {
@@ -1650,6 +1652,14 @@ td {
   left: 0;
   width: 100%;
   height: 100%;
+}
+/* Beside a shared screen the tiles are low: the initials above the name. */
+.shared .seat.more,
+.shared .face {
+  font-size: var(--text-l);
+}
+.shared .face {
+  padding-bottom: calc(var(--u) * 2.6);
 }
 .camera {
   background: #000000;
@@ -1712,7 +1722,7 @@ td {
   background: var(--busy);
   content: "";
 }
-.caption {
+.call-caption {
   position: absolute;
   bottom: var(--space-2);
   left: 10%;

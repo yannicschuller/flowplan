@@ -302,6 +302,31 @@
   color: var(--muted);
   cursor: help;
 }
+/* A finger tells them apart: 44 px each with the symbols at their size, here
+   and under a text comment (components/inline-comment-thread.tsx); the first
+   one stays in line with the text. */
+@media (pointer: coarse) {
+  .page-comment-actions,
+  .inline-comment-message .inline-comment-actions {
+    gap: 0;
+  }
+  :is(.page-comment-actions, .inline-comment-message .inline-comment-actions):not(:has(.reaction-button)) {
+    margin-inline-start: calc((18px - var(--control-touch)) / 2);
+  }
+  .page-comment-actions .reactions {
+    gap: 4px 0;
+    margin: 0;
+  }
+  .page-comment-actions .icon-button,
+  .page-comment-locked,
+  .inline-comment-message .inline-comment-actions .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  :is(.page-comment-actions, .inline-comment-message .inline-comment-actions) .reaction-button {
+    margin-inline-end: 4px;
+  }
+}
 .comment-removed-note {
   margin: 2px 0 4px;
   color: var(--muted);

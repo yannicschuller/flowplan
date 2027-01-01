@@ -322,7 +322,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
                 <PasswordInput name="password" autoComplete="off" />
               </label>
               <details>
-                <summary>{t("Stattdessen mit privatem Schlüssel", "With a private key instead")}</summary>
+                <summary className="fold-summary">{t("Stattdessen mit privatem Schlüssel", "With a private key instead")}</summary>
                 <label>
                   {t("Privater Schlüssel", "Private key")}
                   <textarea name="privateKey" rows={3} spellCheck={false} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" />

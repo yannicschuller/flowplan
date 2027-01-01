@@ -63,6 +63,32 @@
     width: 100%;
     max-width: none;
   }
+  /* No sheet (components/ui.tsx, sheet={false}: an editor with a canvas, a
+     wizard): it fills the screen, its buttons at the foot. */
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) {
+    --modal-pad: 20px;
+    --modal-edge: 0px;
+    --modal-pad-top: calc(20px + var(--safe-top));
+    --dialog-foot: max(var(--modal-pad-bottom), calc(20px + var(--safe-bottom)));
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: var(--modal-pad-top) calc(20px + var(--safe-right)) var(--dialog-foot) calc(20px + var(--safe-left));
+    border: 0;
+    border-radius: 0;
+    outline: none;
+  }
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > * {
+    flex-shrink: 0;
+  }
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > .modal-actions:last-child {
+    margin-top: auto;
+    padding-top: var(--space-4);
+  }
   :is(.modal.modal-sheet, .menu-sheet) > .sheet-handle {
     display: block;
     position: sticky;
@@ -194,29 +220,6 @@
   html.hide-keyboard-fab-shown.keyboard-docked :is(.modal.modal-sheet, .menu-sheet) {
     --dialog-foot: 76px;
     padding-bottom: 76px;
-  }
-
-  /* A dialog's buttons stay at its foot while longer content scrolls below
-     them (a soft edge above says that there is more), so one always sees how
-     to go on. They reach into the dialog's bottom padding (--dialog-foot,
-     set with a sheet's own above). */
-  .modal > .modal-actions:last-child,
-  .modal > form > .modal-actions:last-child {
-    --foot: var(--dialog-foot, var(--modal-pad-bottom));
-    position: sticky;
-    bottom: calc(-1 * var(--foot));
-    z-index: 2;
-    margin-bottom: calc(-1 * var(--foot));
-    padding-bottom: var(--foot);
-    background: var(--modal-bg);
-  }
-  :is(.modal > .modal-actions:last-child, .modal > form > .modal-actions:last-child)::before {
-    content: "";
-    position: absolute;
-    inset: -20px 0 auto;
-    height: 20px;
-    background: linear-gradient(to top, var(--modal-bg), transparent);
-    pointer-events: none;
   }
 }
 /* A context menu's rows are buttons (components/context-menu-sheet.tsx):
@@ -480,6 +483,16 @@ label.hit-check {
     position: relative;
   }
   :where(.record-feed-switch, .record-comment-kind) > button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+  /* The buttons of a dialog (a small one is 34 px high); from 768 px every
+     button has this area (below). */
+  :where(.modal .button) {
+    position: relative;
+  }
+  :where(.modal) .button::after {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
@@ -1216,9 +1229,6 @@ label.hit-check {
     width: 19px;
     height: 19px;
   }
-  .sidebar-scroll > .getting-started {
-    margin-top: 8px;
-  }
   /* The tab bar keeps the home indicator's room; without it (keyboard
      open, focus mode) the end of the list does. */
   .sidebar-scroll {
@@ -1636,7 +1646,7 @@ label.hit-check {
 .code-block-sheet .code-option-field {
   margin-bottom: var(--space-3);
 }
-.code-block-sheet .code-option-field :is(input, select) {
+.code-block-sheet .code-option-field :is(input, .fp-select) {
   min-height: var(--control-touch);
   font-size: var(--text-lg);
 }
@@ -1818,6 +1828,9 @@ label.hit-check {
   }
   .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:has(input:placeholder-shown) {
     display: none;
+  }
+  .sidebar[data-drawer-compact]:not([data-filter-open]) .tree-filter:has(input:placeholder-shown) ~ .page-selection-bar {
+    top: 0;
   }
 }
 /* Settings and the share dialog (#1612): the switches (38 × 22 px), a

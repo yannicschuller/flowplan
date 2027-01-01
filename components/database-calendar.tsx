@@ -913,7 +913,7 @@ export default function DatabaseCalendar({
             ))}
           </datalist>
           <button
-            className="button compact"
+            className="button"
             disabled={busy || zoneDraft === zone}
           >
             {t("Übernehmen", "Apply")}
@@ -1060,7 +1060,7 @@ export default function DatabaseCalendar({
           ) : (
             <>
               {!overview && <details className="calendar-help">
-                <summary>{t("Kalenderhilfe", "Calendar help")}</summary>
+                <summary className="fold-summary">{t("Kalenderhilfe", "Calendar help")}</summary>
                 <p className="timeline-help">
                   {t("Ziehen verschiebt Termine in 15-Minuten-Schritten, Randgriffe ändern Beginn und Ende. Alt + ↑/↓ verschiebt per Tastatur, Alt + ←/→ um einen Tag; zusätzlich Umschalt ändert das Ende. Ohne Enddatum wird eine Stunde angezeigt. Zeitumstellungen erscheinen mit ihrer tatsächlichen Tageslänge.", "Dragging moves events in 15-minute steps, the edge handles change start and end. Alt + ↑/↓ moves with the keyboard, Alt + ←/→ by one day; adding Shift changes the end. Without an end date one hour is shown. Clock changes appear with their real day length.")}
                 </p>
@@ -1096,7 +1096,8 @@ export default function DatabaseCalendar({
                             },
                           )}
                         </strong>
-                        <span>{day.minutes / 60} {t("Stunden", "Hours")}</span>
+                        {/* Only the days on which the clocks change are longer or shorter. */}
+                        {day.minutes !== 1440 && <span>{t(`${day.minutes / 60} Stunden`, `${day.minutes / 60} hours`)}</span>}
                         <div
                           className={`calendar-all-day ${touchTarget === day.date ? "touch-target" : ""}`}
                           data-day={day.date}

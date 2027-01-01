@@ -822,10 +822,6 @@
     "Linienstärke",
     "Strichstärke"
   ],
-  "Link": [
-    "Link",
-    "Verknüpfung"
-  ],
   "Link a page": [
     "Seite verknüpfen",
     "Seite verlinken"
@@ -1835,5 +1831,9 @@
   "Your displays": [
     "Deine Displays",
     "Eigene Displays"
+  ],
+  "Your templates": [
+    "Deine Vorlagen",
+    "Eigene Vorlagen"
   ]
 }

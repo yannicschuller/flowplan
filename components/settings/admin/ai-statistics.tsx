@@ -114,7 +114,7 @@ export function AiStatisticsSection() {
                 return (
                   <span>
                     {m.model || t("Unbekannt (vor dieser Version gezählt)", "Unknown (counted before this version)")}
-                    {m.source === "user" && <small className="muted"> · {t("eigener Anbieter", "own provider")}</small>}
+                    {m.source === "user" && <small className="muted"> · {t("eigener Anbieter", "personal provider")}</small>}
                     {m.model && !m.priced && <small className="muted"> · {t("kein Preis", "no price")}</small>}
                   </span>
                 );

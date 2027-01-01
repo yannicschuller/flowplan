@@ -33,6 +33,7 @@
   padding: var(--space-1) var(--space-3);
 }
 .sheet-tools-scroll {
+  --bar-end: var(--space-3);
   flex: 1;
   min-width: 0;
   overflow: auto hidden;
@@ -327,6 +328,9 @@
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--border);
 }
+.sheet-panel .ui-button.sheet-panel-delete:not(:disabled) {
+  color: var(--danger);
+}
 .sheet-panel-text {
   margin: 0 0 var(--space-3);
   color: var(--secondary);
@@ -348,7 +352,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.sheet-field input,
+.sheet-field :is(input, .fp-select),
 .sheet-point input {
   min-width: 0;
   height: var(--control-md);
@@ -662,6 +666,14 @@
 .sheet-grid .ic-formula-bar-editor-wrapper,
 .sheet-grid .ic-worksheet-editor-wrapper {
   font-family: var(--font-ui);
+}
+/* The names of cells in a formula: the library's colours, dark enough (or
+   light enough) to read. */
+.sheet-grid .ic-editor-container span[style] {
+  filter: brightness(0.55);
+}
+[data-theme="dark"] .sheet-grid .ic-editor-container span[style] {
+  filter: brightness(1.7);
 }
 /* While only a cell is selected its field takes what is typed (sheet/typing.ts):
    there, but not to be seen. */
@@ -980,6 +992,7 @@
 
 @media (max-width: 767.98px) {
   .sheet-tools-scroll {
+    --bar-end: var(--space-2);
     padding: var(--space-1) var(--space-2);
   }
   .sheet-toolbar .ui-icon-button,
@@ -1053,7 +1066,7 @@
     min-width: 40px;
     height: 40px;
   }
-  .sheet-field input,
+  .sheet-field :is(input, .fp-select),
   .sheet-point input {
     height: 40px;
     font-size: var(--text-lg);

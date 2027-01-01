@@ -6,6 +6,7 @@
 // cursor or the fingers, ‹/› by 80 % of the width, the two-row axis built
 // only for the visible part, and the remembered scroll position.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CaretLeft, CaretRight, Minus, Plus } from "@phosphor-icons/react";
 import { distance, midpoint, pinchFactor, wheelFactor } from "@/lib/pinch-zoom";
 import { readCollapsed, writeCollapsed } from "@/lib/timeline-tree";
 import {
@@ -490,13 +491,13 @@ export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; 
   return (
     <>
       <button className="icon-button" aria-label={t("Timeline: vorheriger Zeitraum", "Timeline: previous period")} title={t("Zurück", "Back")} onClick={() => frame.step(-1)}>
-        <span aria-hidden="true">‹</span>
+        <CaretLeft size={17} />
       </button>
       <button className="button compact" onClick={frame.showToday} title={t("Heute (T)", "Today (T)")}>
         {t("Heute", "Today")}
       </button>
       <button className="icon-button" aria-label={t("Timeline: nächster Zeitraum", "Timeline: next period")} title={t("Weiter", "Forward")} onClick={() => frame.step(1)}>
-        <span aria-hidden="true">›</span>
+        <CaretRight size={17} />
       </button>
       {extra}
     </>
@@ -509,10 +510,10 @@ export function TimelineZoom({ frame, t }: { frame: TimelineFrame; t: Translate 
   return (
     <span className="timeline-zoom" role="group" aria-label={t("Zoom", "Zoom")}>
       <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={frame.zoomOut}>
-        <span aria-hidden="true">−</span>
+        <Minus size={17} />
       </button>
       <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={frame.zoomIn}>
-        <span aria-hidden="true">+</span>
+        <Plus size={17} />
       </button>
       <button className="button compact" onClick={frame.fit} title={t("Alles einpassen (F)", "Fit everything (F)")}>
         {t("Einpassen", "Fit")}

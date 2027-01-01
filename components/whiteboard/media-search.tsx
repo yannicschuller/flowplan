@@ -72,9 +72,9 @@ export function MediaSearch({
   );
   return (
     <Modal open={open} onClose={onClose} title={title || t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
-      <div className="journal-layout" role="tablist" aria-label={t("Art", "Kind")}>
+      <div className="segmented" role="tablist" aria-label={t("Art", "Kind")}>
         {canSearchImages && (
-          <button type="button" role="tab" aria-selected={tab === "images"} className={tab === "images" ? "active" : ""} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "images"} onClick={() => {
             setTab("images");
             setResults(null);
           }}>
@@ -82,7 +82,7 @@ export function MediaSearch({
           </button>
         )}
         {canSearchImages && gifs && (
-          <button type="button" role="tab" aria-selected={tab === "gifs"} className={tab === "gifs" ? "active" : ""} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "gifs"} onClick={() => {
             setTab("gifs");
             setResults(null);
           }}>
@@ -90,7 +90,7 @@ export function MediaSearch({
           </button>
         )}
         {onIcon && (
-          <button type="button" role="tab" aria-selected={tab === "icons"} className={tab === "icons" ? "active" : ""} onClick={() => setTab("icons")}>
+          <button type="button" role="tab" aria-selected={tab === "icons"} onClick={() => setTab("icons")}>
             {t("Symbole", "Icons")}
           </button>
         )}

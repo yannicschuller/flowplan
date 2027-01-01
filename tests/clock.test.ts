@@ -120,10 +120,12 @@ test("dates alone stay as they are; only options with a time get the hour cycle"
   assert.deepEqual(pref.withClock({ timeStyle: "short" }, 12), { timeStyle: "short", hourCycle: "h12" });
   assert.deepEqual(pref.withClock({ hour: "2-digit" }, 12), { hour: "numeric", hourCycle: "h12" });
   assert.deepEqual(pref.withClock({ hour: "2-digit" }, null), { hour: "2-digit" });
-  // A full date and time with no options given (as toLocaleString shows it).
+  // A full date and time with no options given: to the minute, no seconds.
   clock.setClockPrefLocal("24");
   noMeridiem(clock.formatDateTime(evening, us));
-  assert.match(clock.formatDateTime(evening, us), /21:05:00/);
+  assert.match(clock.formatDateTime(evening, us), /21:05$/);
+  clock.setClockPrefLocal("12");
+  assert.match(clock.formatDateTime(evening, us), /9:05\sPM$/);
 });
 
 test("the browser's copy: primed once from the first bootstrap, then set by bootstraps and the settings", () => {

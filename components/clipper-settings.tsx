@@ -83,7 +83,7 @@ export function ClipperSettings({
         title={t("Browser-Lesezeichen importieren", "Import browser bookmarks")}
         description={t(
           "Exportiere deine Lesezeichen als HTML-Datei (Chrome, Edge, Firefox, Safari: „Lesezeichen exportieren“). Sie landen in der Datenbank „Lesezeichen“ des gewählten Bereichs, mit Ordnern und Datum; doppelte Links werden übersprungen.",
-          "Export your bookmarks as an HTML file (Chrome, Edge, Firefox, Safari: “Export bookmarks”). They land in the “Lesezeichen” database of the chosen space, with folders and dates; duplicate links are skipped.",
+          "Export your bookmarks as an HTML file (Chrome, Edge, Firefox, Safari: “Export bookmarks”). They land in the “Bookmarks” database of the chosen space, with folders and dates; duplicate links are skipped.",
         )}
       >
         <SettingRow id="bookmarks-space" label={t("Bereich für Lesezeichen", "Space for bookmarks")}>

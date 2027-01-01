@@ -59,7 +59,7 @@ Deine eigenen Seiten- und Eintragskommentare kannst du nachträglich ändern ode
 
 ### Kommentare nach dem Absenden nicht mehr änderbar {since=0.14.3}
 
-Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü `⋯` der Datenbank schaltet unter **Regeln** {since=0.18.0} **Kommentare nach dem Absenden nicht mehr änderbar** das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.
+Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü `⋯` der Datenbank schaltet unter **Regeln** {since=0.18.0} **Kommentare nach dem Absenden sperren** das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.
 
 - Niemand bearbeitet oder löscht diese Kommentare, auch ihre Verfasser nicht. Statt Stift und Papierkorb steht ein Schloss; sein Hinweis erklärt, dass eine Korrektur ein neuer Kommentar ist. Neue Kommentare, Reaktionen und **Als erledigt markieren** gehen weiter.
 - API, App und eine offline begonnene Änderung, die erst nach dem Einschalten ankommt, werden mit derselben Meldung abgelehnt.
@@ -88,7 +88,7 @@ Unter einem Dokument und im Inhalt eines Datenbankeintrags öffnet **Textkomment
 
 Ist neben dem Text genug Platz – mit offener Seitenleiste etwa ab 1180 Pixel Fensterbreite –, stehen offene Textkommentare als Karten am rechten Rand, jeweils auf der Höhe ihrer Textstelle, auf Seiten wie auf [als Seite geöffneten Einträgen](/databases#eintraege). Eine Karte zeigt den Anfang des ersten Beitrags, wer ihn geschrieben hat, und wie viele Antworten es gibt. Karten dicht beieinander liegender Textstellen rücken untereinander. Kommentare zu Bildern und anderen Blöcken stehen neben ihrem Block.
 
-- Ein Klick auf die Markierung oder die Karte öffnet den Thread direkt in der Karte, mit Antworten, Reaktionen, Erwähnungen und **Thread erledigen**; die Textstelle wird kräftiger markiert, die Seite springt nicht weg. ++Esc++ oder ein Klick in den Text klappt die Karte wieder zu.
+- Ein Klick auf die Markierung oder die Karte öffnet den Thread direkt in der Karte, mit Antworten, Reaktionen, Erwähnungen und **Als erledigt markieren**; die Textstelle wird kräftiger markiert, die Seite springt nicht weg. ++Esc++ oder ein Klick in den Text klappt die Karte wieder zu.
 - Ein neuer Kommentar (++⌘/Strg ⌥/Alt M++ oder **Kommentieren** im Textmenü) öffnet sein Eingabefeld gleich am Rand neben der Textstelle.
 - **Antworten** öffnet eine Zeile, hier wie neben der Textstelle: ++Enter++ sendet, ++⇧ Enter++ beginnt eine neue Zeile, ++Esc++ schließt sie. {since=0.16.0}
 - Erledigte Threads verlassen den Rand; die [Seitenkommentare](#seitenkommentare) listen sie unter **Erledigt**.
@@ -99,11 +99,11 @@ Unter **Einstellungen → Darstellung & Sprache → Editor** stellst du **Textko
 
 ### Neben der Textstelle, wenn der Rand fehlt {since=0.11.4}
 
-Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit Antworten, Reaktionen und **Thread erledigen**. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es.
+Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit Antworten, Reaktionen und **Als erledigt markieren**. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es.
 
 ### Farbe, Anzahl und Vorschau {since=0.11.4}
 
-- **Farbe:** Wer einen Textkommentar beginnt, wählt mit dem Farbpunkt neben **Abbrechen** die Farbe der Markierung – Gelb (Standard) oder eine der anderen Hintergrundfarben des Textmenüs. Ändern können sie später die Verfasserin oder der Verfasser und alle, die die Seite bearbeiten dürfen (Farbpunkt im Thread); alle sehen dieselbe Farbe.
+- **Farbe:** Wer einen Textkommentar beginnt, wählt mit dem Farbpunkt neben **Kommentar senden** die Farbe der Markierung – Gelb (Standard) oder eine der anderen Hintergrundfarben des Textmenüs. Ändern können sie später die Verfasserin oder der Verfasser und alle, die die Seite bearbeiten dürfen (Farbpunkt im Thread); alle sehen dieselbe Farbe.
 - **Anzahl:** Eine kleine hochgestellte Zahl hinter der markierten Textstelle zeigt, wie viele Beiträge der Thread hat (bei Bildern und Blöcken an deren Ecke). Sie gehört nicht zum Text – beim Kopieren und in Exporten fehlt sie.
 - **Vorschau:** Bleibt der Mauszeiger kurz auf einer Markierung, zeigt eine kleine Karte, wer kommentiert hat, den Anfang des Kommentars, die Zahl der Antworten und ob der Thread erledigt ist. Ein Klick darauf öffnet den Thread; ++Esc++ schließt die Vorschau.
 - **Antworten in den Seitenkommentaren:** **Antworten** unter einem offenen Textkommentar öffnet sein Antwortfeld {since=0.16.0}; **n Antworten zeigen** blendet die bisherigen Antworten ein.

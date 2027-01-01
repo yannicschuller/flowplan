@@ -26,7 +26,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 const panelElement = () => document.querySelector<HTMLElement>(".side-panel-call");
 // Dialogs, menus and lists that take Escape themselves (as components/side-panel.tsx).
-const OWN_ESCAPE = "[aria-modal=true], [role=menu], [role=listbox], [role=dialog], [data-radix-popper-content-wrapper], .dropdown";
+const OWN_ESCAPE = "[aria-modal=true], [role=menu], [role=listbox], [role=dialog], [data-radix-popper-content-wrapper], .dropdown, .fp-select-list";
 const LANDSCAPE_PHONE = "(orientation: landscape) and (max-height: 500px)";
 
 export function CallViewActions() {

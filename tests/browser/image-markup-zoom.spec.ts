@@ -129,6 +129,14 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   const dialog = page.getByRole("dialog", { name: "Bild markieren" });
   const canvas = dialog.getByLabel("Bild zum Markieren");
   await expect(canvas).toBeVisible();
+  // The editor fills a phone's screen, its buttons at the foot (#2060).
+  const save = dialog.getByRole("button", { name: "Speichern", exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  if (mobile)
+    await expect.poll(async () => {
+      const button = (await save.boundingBox())!;
+      return page.viewportSize()!.height - button.y - button.height;
+    }).toBeLessThan(40);
   const zoom = dialog.locator(".annotator-zoom-value");
   const fitButton = dialog.getByRole("button", { name: "Einpassen" });
   await expect(zoom).toHaveText("100 %");

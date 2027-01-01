@@ -6096,7 +6096,7 @@ export default function WorkspaceApp({
                 className="subspace-row"
                 badge={
                   <>
-                    {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
+                    {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Separate access")} />}
                     {count > 0 && (
                       <span className="tree-count" aria-hidden="true">
                         <CountBadge count={count} max={Infinity} />
@@ -6301,6 +6301,13 @@ export default function WorkspaceApp({
     if (!filterMatches) return true;
     const ids = new Set([id, ...spaceDescendants(boot.spaces, id).map((sp) => sp.id)]);
     return activePages.some((p) => ids.has(p.space_id) && filterMatches.has(p.id));
+  }
+  // The path of an open office file: the page it lies on, which is a link
+  // like those above it (none is the open page).
+  function officePath(page: { id: string; title: string }) {
+    const known = titledPages.find((p) => p.id === page.id);
+    const path = structuralPath(titledPages, known ?? { ...page, parent_id: null, icon: "", kind: "document" }, null, boot.recordParents);
+    return [...(known ? spaceCrumbs(known.space_id) : []), ...path.map((segment) => ({ ...segment, current: false }))];
   }
   // The spaces above a page or sub-space in the breadcrumb (#818): only for
   // sub-spaces, each opening its overview; `current` marks the last.
@@ -8456,7 +8463,8 @@ export default function WorkspaceApp({
                 )}
               </span>
             ) : screen === "office" && officeShown ? (
-              <a href={pageLocationHash({ pageId: officeShown.page.id })}>{officeShown.page.title || t("Ohne Titel", "Untitled")}</a>
+              // The page the file lies on, with what is above it.
+              <PageBreadcrumb hideDefaultIcon={!ui.defaultPageIcon} segments={officePath(officeShown.page)} room={phone ? 2 : 4} />
             ) : (
               <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
                 {
@@ -9241,7 +9249,7 @@ export default function WorkspaceApp({
           role={tabBars ? "tabpanel" : undefined}
           aria-labelledby={tabBars && tabs.layout ? `tab-${tabs.layout.frames[0].active}` : undefined}
         >
-          {screen === "home" && !routeSettled && <RoutePendingPlaceholder />}
+          {screen === "home" && !routeSettled && <RoutePendingPlaceholder toolbar={boot.formattingToolbar !== "hide"} />}
           {screen === "home" && (
             <HomeScreen
               boot={boot}

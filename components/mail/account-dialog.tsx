@@ -286,7 +286,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                 {error}
               </p>
             )}
-            <div className="mail-actions-row">
+            <div className="modal-actions">
               <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
               <Button
                 onClick={() => {
@@ -390,7 +390,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                 <p className="muted" id={aliasHint}>
                   {t("Eine pro Zeile. Sie müssen bei deinem Anbieter schon als Alias dieses Postfachs eingerichtet sein.", "One per line. Your provider must already have them as aliases of this mailbox.")}
                 </p>
-                <div className="mail-form-pair">
+                <div className="mail-form-pair even">
                   <label>
                     {t("Signatur als", "Signature as")}
                     <Select value={form.signatureFormat} onChange={(e) => set({ signatureFormat: e.target.value as Form["signatureFormat"] })}>
@@ -442,7 +442,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
               </p>
             )}
             {tested && <p className="mail-found">{t("Verbindung klappt.", "Connection works.")}</p>}
-            <div className="mail-actions-row">
+            <div className="modal-actions">
               <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
               {failedTest && <Button onClick={() => void save(true)}>{t("Trotzdem speichern", "Save anyway")}</Button>}
               <Button type="submit" variant="primary" loading={busy === "test"}>

@@ -712,7 +712,7 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
           <Switch checked={r.threadsOnly} disabled={locked} label={t("Threads erzwingen", "Replies in threads only")} onChange={(on) => void update({ threadsOnly: on })} />
         </Row>
         <Row label={t("Langsamer Modus", "Slow mode")} htmlFor={`${id}-slow`} hint={t("Höchstens eine Nachricht pro Person in dieser Zeit. Kanal-Admins sind ausgenommen.", "At most one message per person in this time. Channel admins are exempt.")}>
-          <select id={`${id}-slow`} className="input control-md" value={r.slowMode ?? ""} disabled={locked} onChange={(e) => void update({ slowMode: e.target.value ? Number(e.target.value) : null })}>
+          <Select id={`${id}-slow`} className="input control-md" value={r.slowMode ?? ""} disabled={locked} onChange={(e) => void update({ slowMode: e.target.value ? Number(e.target.value) : null })}>
             <option value="">{t("Aus", "Off")}</option>
             {[...new Set([...SLOW_MODE_CHOICES, ...(r.slowMode ? [r.slowMode] : [])])]
               .sort((a, b) => a - b)
@@ -721,7 +721,7 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
                   {slowLabel(s)}
                 </option>
               ))}
-          </select>
+          </Select>
         </Row>
       </SettingsGroup>
       <SettingsGroup title={t("Erwähnungen und Anrufe", "Mentions and calls")}>

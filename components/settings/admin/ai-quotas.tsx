@@ -30,7 +30,7 @@ const PERIODS = PERIOD_NAMES;
 const ROLES = ROLE_NAMES;
 // i18n-table: 1 – [German, English] pairs
 const SOURCES: Record<string, readonly [string, string]> = {
-  user: ["eigene Grenze", "own limit"],
+  user: ["eigene Grenze", "custom limit"],
   group: ["Gruppe oder Rolle", "group or role"],
   default: ["Standard", "default"],
   none: ["keine", "none"],
@@ -96,7 +96,7 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
         title={t("Nutzung und Grenzen", "Usage and limits")}
         description={t(
           `Verbrauch über den Anbieter der Instanz in diesem Zeitraum (ab ${view.start}). Eigene Anbieter und die KI auf dem Gerät zählen nicht.`,
-          `Usage through the instance's provider in this period (since ${view.start}). Own providers and on-device AI do not count.`,
+          `Usage through the instance's provider in this period (since ${view.start}). People's own providers and on-device AI do not count.`,
         )}
         actions={
           <label className="mon-range">
@@ -194,7 +194,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
       title={t("Kontingente", "Quotas")}
       description={t(
         "Grenzen für KI über den Anbieter der Instanz – je Kalendertag, -woche, -monat und -jahr. Eine Anfrage, die eine Grenze überschreiten würde, wird vorher abgelehnt; eigene Anbieter und die KI auf dem Gerät gehen weiter.",
-        "Limits for AI through the instance's provider – per calendar day, week, month and year. A request that would cross a limit is refused before it is sent; own providers and on-device AI keep working.",
+        "Limits for AI through the instance's provider – per calendar day, week, month and year. A request that would cross a limit is refused before it is sent; people's own providers and on-device AI keep working.",
       )}
       actions={<SaveState status={status} />}
     >
@@ -425,7 +425,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
       <p className="ai-quota-model-note muted">
         {t(
           `Modell: Eine Person nutzt ihr eigenes Modell, sonst das leistungsfähigste ihrer Gruppen und Rollen (das teuerste laut Preisliste), sonst den Standard der Instanz (${view.model.provider?.model || "–"}). „Bis … – frei wählbar“ erlaubt auch die kleineren Modelle der Instanz: Wer mehr als ein Modell darf, wählt selbst im KI-Fenster (Standard: das leistungsfähigste; Workflows nutzen immer den Standard). Nur für den Anbieter der Instanz; eigene Anbieter und die KI auf dem Gerät wählen selbst.`,
-          `Model: a person uses their own model, else the most capable of their groups and roles (the most expensive by the price list), else the instance default (${view.model.provider?.model || "–"}). “Up to … – your choice” also allows the instance's smaller models: whoever may use more than one model picks it in the AI panel (default: the most capable; workflows always use the default). Only for the instance's provider; own providers and on-device AI choose their own.`,
+          `Model: a person uses their own model, else the most capable of their groups and roles (the most expensive by the price list), else the instance default (${view.model.provider?.model || "–"}). “Up to … – your choice” also allows the instance's smaller models: whoever may use more than one model picks it in the AI panel (default: the most capable; workflows always use the default). Only for the instance's provider; people's own providers and on-device AI choose their own.`,
         )}
       </p>
       <SettingRow

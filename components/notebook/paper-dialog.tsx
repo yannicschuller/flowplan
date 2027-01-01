@@ -75,7 +75,7 @@ export function PaperDialog({
   }, [open]);
   const size = paperSize(draft);
   const ownChosen = own && draft.image?.template === own.id ? own : null;
-  const ownName = draft.image ? ownChosen?.name || draft.image.name || t("Eigene Vorlage", "Own template") : null;
+  const ownName = draft.image ? ownChosen?.name || draft.image.name || t("Eigene Vorlage", "Custom template") : null;
   const scopes: { value: PaperScope; short: string; long: string; note: string }[] = [
     {
       value: "sheet",
@@ -101,7 +101,7 @@ export function PaperDialog({
       value: "all",
       short: t("Alle Blätter", "All sheets"),
       long: t("Alle Blätter", "All sheets"),
-      note: t("Wird Standard und ersetzt eigenes Papier aller Blätter (PDF-Seiten bleiben).", "Becomes the default and replaces the own paper of all sheets (PDF pages stay)."),
+      note: t("Wird Standard und ersetzt eigenes Papier aller Blätter (PDF-Seiten bleiben).", "Becomes the default and replaces all sheets' own paper (PDF pages stay)."),
     },
   ];
   const orientationName = (o: Paper["orientation"]) => (o === "portrait" ? t("Hochformat", "Portrait") : t("Querformat", "Landscape"));

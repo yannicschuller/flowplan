@@ -233,8 +233,8 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
             />
             <small className="muted">
               {overview.allowedHosts.length
-                ? `${t("Erlaubte eigene Server:", "Allowed own servers:")} ${overview.allowedHosts.join(", ")}`
-                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow own servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
+                ? `${t("Erlaubte eigene Server:", "Allowed self-hosted servers:")} ${overview.allowedHosts.join(", ")}`
+                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow self-hosted servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
             </small>
           </label>
           <label>

@@ -46,7 +46,7 @@ When [AI](/ai) is on for you, **AI** under **+** (on phones under **More tools**
 - **Summarise as a page** – reads the board (or the selection or selected frame) and creates a page next to it: summary, themes, **Decisions**, **Open questions** and **Action items**, with a link back to the board. With **Take over action items** they become real tasks with person and due date where the board names them – they appear in **My tasks**. Frames become sections; the AI reads large boards in parts, and the page says what was left out beyond the limit of 2,000 elements.
 - **Create with AI …** – a **mind map** or a **flowchart** from a description, such as "how a holiday request is approved". It appears in the middle of the view (or to the right of it when something is already there) as normal shapes and connectors; the mind map uses the layout of **Arrange mind map**. At most 60 and 40 nodes respectively.
 
-{since=0.16.1} **Use AI on this** (sparkle in the bar above a selection) sends just the selected elements as a picture: recognise their text or give an [own instruction](/ai-writing#ai-for-pictures). Text lands next to the selection, a diagram as editable shapes.
+{since=0.16.1} **Use AI on this** (sparkle in the bar above a selection) sends just the selected elements as a picture: recognise their text or give a [custom instruction](/ai-writing#ai-for-pictures). Text lands next to the selection, a diagram as editable shapes.
 
 Every action shows its progress and can be **cancelled**; an error shows in the dialog with **Try again**. The result is an ordinary change to the board: everyone sees it live, and **one** ++⌘ Z++ takes it all back. Hidden notes stay hidden from the AI; it reads linked pages and records only when it may read them.
 
@@ -90,6 +90,6 @@ As soon as there are frames, **Present** appears in the bar at the bottom left; 
 
 A template lands in the middle of the view and is ordinary board content afterwards.
 
-**Own templates**: **Save as template** turns the whole board or the selection into a template – **For the workspace** or **Only for me**. Comments, votes and stamps stay out; images and PDFs remain files of the workspace. Own templates are in the **Own templates** tab; the person who saved one and owners can delete it. At most 500 templates per workspace.
+**Your templates**: **Save as template** turns the whole board or the selection into a template – **For the workspace** or **Only for me**. Comments, votes and stamps stay out; images and PDFs remain files of the workspace. They are in the **Your templates** tab; the person who saved one and owners can delete it. At most 500 templates per workspace.
 
 You'll find more whiteboard templates from the community in the [Flowplan Marketplace](https://marketplace.flowplan.org).

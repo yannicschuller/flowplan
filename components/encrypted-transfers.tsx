@@ -78,7 +78,7 @@ function Names({ files, children }: { files: SecretJob["failed"]; children: Reac
   if (!files.length) return null;
   return (
     <details className="folder-tree-names" open>
-      <summary>{children}</summary>
+      <summary className="fold-summary">{children}</summary>
       <ul>
         {files.slice(0, 100).map((f, i) => (
           <li key={i}>

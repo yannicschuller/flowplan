@@ -25,7 +25,7 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 | **Datenbankansicht** | Eine Ansicht als kompakte Liste, Tabelle oder Board. |
 | **Gewohnheiten** | Die Gewohnheiten von heute zum Abhaken. |
 | **Zähler** | Anzahl, Summe oder Durchschnitt einer Ansicht mit Verlauf. |
-| **Fällige Karten** | Was du heute in deinen [Lernkarten](/flashcards)-Stapeln wiederholen kannst, mit Serie und Start. |
+| **Karten für heute** | Was du heute in deinen [Lernkarten](/flashcards)-Stapeln wiederholen kannst, mit Serie und Start. |
 | **Was hast du heute vor?** | Schnellstarts für eine neue Seite, eine Notiz oder ein Projekt. |
 | **Journal heute** | Der heutige Eintrag mit Serie – und schnell ein paar Zeilen dazuschreiben. |
 | **Angeheftete Seite** | Eine Seite mit Vorschau und Unterseiten. |
