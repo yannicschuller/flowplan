@@ -47352,6 +47352,13 @@ svg.page-mark {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+/* One column has no room for the kind beside the name: the icon says it. */
+.home-widget.size-s .home-page-row > span:nth-last-child(2) {
+  display: none;
+}
+.home-widget.size-s .home-page-row > svg {
+  margin-inline: 0 4px;
+}
 /* The property below a page's name (#2121): two lines at most. */
 .home-page-text {
   display: flex;
