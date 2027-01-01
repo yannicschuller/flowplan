@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived, press } from "./phone-bar";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
@@ -35,7 +36,8 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
     .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Seitensymbol", exact: true });
-  await dialog.getByRole("tab", { name: "Bild", exact: true }).click();
+  await arrived(dialog);
+  await press(dialog.getByRole("tab", { name: "Bild", exact: true }));
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
@@ -60,15 +62,16 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
   await page
     .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
-  await dialog.getByRole("tab", { name: "Bild", exact: true }).click();
+  await arrived(dialog);
+  await press(dialog.getByRole("tab", { name: "Bild", exact: true }));
   await expect(
     dialog.getByRole("option", { name: "logo.png als Seitensymbol" }),
   ).toHaveAttribute("aria-selected", "true");
-  await dialog.getByRole("tab", { name: "Emoji", exact: true }).click();
+  await press(dialog.getByRole("tab", { name: "Emoji", exact: true }));
   await dialog
     .getByRole("searchbox", { name: "Emoji suchen", exact: true })
     .fill("Rakete");
-  await dialog.getByRole("button", { name: "Rakete 🚀", exact: true }).click();
+  await press(dialog.getByRole("button", { name: "Rakete 🚀", exact: true }));
   await expect.poll(async () => (await read()).page.icon).toBe("🚀");
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });

@@ -18,6 +18,14 @@ export function cardFields(
     .filter((f) => !skipped.has(f.id) && ((f.type === "checkbox" && unticked) || !isEmptyValue(cells[f.id], f.type)));
 }
 
+// A list's line keeps the view's order (#2074): the properties placed before
+// the title stand before it, the others after it.
+export function listFields(visible: readonly Field[], cells: Record<string, unknown>, title: string | undefined): { before: Field[]; after: Field[] } {
+  const at = visible.findIndex((f) => f.id === title);
+  const shown = (fields: readonly Field[]) => cardFields(fields, cells, [title], { unticked: false });
+  return { before: shown(visible.slice(0, Math.max(at, 0))), after: shown(visible.slice(Math.max(at, 0))) };
+}
+
 // The lines of a board or gallery card below its title (#1014): the same
 // kinds in the same order on every card, each kind on a line of its own –
 // related records (the project), then people, then dates, then everything

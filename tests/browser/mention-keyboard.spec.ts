@@ -222,7 +222,8 @@ test("the highlight stays on its hit when server results arrive", async ({ page 
   const answered = page.waitForResponse(/\/api\/search\?.*kind=row/);
   release();
   await answered;
-  await expect(options).toHaveCount(3);
+  // (With the way to its properties beside it, an option too.)
+  await expect(options).toHaveCount(4);
   await expect(options.nth(2)).toContainText(`Anker ${tag} drei`);
   await expect(selected).toHaveText(second);
 

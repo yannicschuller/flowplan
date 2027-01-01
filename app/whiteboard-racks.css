@@ -7,9 +7,11 @@
 .wb-item.wb-device .wb-rack-port rect:first-child {
   transition: stroke 0.12s;
 }
-.wb-item.wb-device .wb-rack-port:hover rect:first-child {
-  stroke: var(--paint-yellow-90-2);
-  stroke-width: 1.4px;
+@media (hover: hover) {
+  .wb-item.wb-device .wb-rack-port:hover rect:first-child {
+    stroke: var(--paint-yellow-90-2);
+    stroke-width: 1.4px;
+  }
 }
 .wb-item.wb-device.selected .wb-device-body {
   stroke: var(--paint-blue-70-4);
@@ -24,10 +26,15 @@
   transition: stroke-width 0.12s;
 }
 /* Hovering or selecting a cable highlights both of its ends. */
-.wb-item.wb-cable:hover .wb-cable-line,
 .wb-item.wb-cable.selected .wb-cable-line {
   stroke-width: 4px;
   filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+}
+@media (hover: hover) {
+  .wb-item.wb-cable:hover .wb-cable-line {
+    stroke-width: 4px;
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+  }
 }
 .wb-item.wb-cable .wb-cable-end,
 .wb-item.wb-cable .wb-cable-line,
@@ -38,11 +45,17 @@
   stroke-width: 0;
   transition: r 0.12s;
 }
-.wb-item.wb-cable:hover .wb-cable-end,
 .wb-item.wb-cable.selected .wb-cable-end {
   r: 6px;
   stroke: var(--paint-yellow-90-2);
   stroke-width: 2.5px;
+}
+@media (hover: hover) {
+  .wb-item.wb-cable:hover .wb-cable-end {
+    r: 6px;
+    stroke: var(--paint-yellow-90-2);
+    stroke-width: 2.5px;
+  }
 }
 .wb-cables-hidden .wb-item.wb-cable:not(.selected) {
   display: none;
@@ -642,7 +655,7 @@
 .wb-rack-table tbody tr {
   cursor: pointer;
 }
-.wb-rack-table tbody tr:is(:hover, :has(button:focus-visible)) {
+.wb-rack-table tbody tr:has(button:focus-visible) {
   background: var(--hover);
 }
 .wb-rack-table td button {
@@ -650,6 +663,11 @@
   font: inherit;
   color: inherit;
   text-align: inherit;
+}
+@media (hover: hover) {
+  .wb-rack-table tbody tr:hover {
+    background: var(--hover);
+  }
 }
 .wb-rack-cable-chip {
   display: inline-block;
@@ -791,9 +809,11 @@
   color: var(--secondary, var(--muted));
   font-size: var(--text-sm);
 }
-.wb-rack-role-suggestions button:hover {
-  border-style: solid;
-  color: var(--text);
+@media (hover: hover) {
+  .wb-rack-role-suggestions button:hover {
+    border-style: solid;
+    color: var(--text);
+  }
 }
 .wb-rack-port-extra.net {
   grid-template-columns: 1fr 1fr;

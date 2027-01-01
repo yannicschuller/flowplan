@@ -81,9 +81,9 @@ Zieh Dateien auf die freie Fläche einer Datenbankansicht – oder wähle **Impo
 
 ### Eintrag in eine Seite umwandeln
 
-**In Seite umwandeln …** (im Menü des Eintrags unter **Mehr**) nimmt einen Eintrag aus seiner Datenbank und macht ihn zu einer eigenständigen Dokumentseite. Dafür brauchst du Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:
+**In Seite umwandeln …** (Menü des Eintrags, **Mehr**) macht aus einem Eintrag eine eigenständige Dokumentseite. Du brauchst Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:
 
-- Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder bleiben dieselben (sie gehören dann zur Seite).
+- Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder gehören dann zur Seite.
 - Die Eigenschaften bleiben als Liste „Eigenschaft: Wert“ oben auf der Seite (auch im Markdown-Export); der Dialog kann sie weglassen.
 - Die Tags aus Mehrfachauswahlen mit den [Tags des Arbeitsbereichs](/database-properties#mehrfachauswahl-mit-den-tags-des-arbeitsbereichs) werden zu Tags der Seite.
 - Kommentare, Textkommentare, Aufgaben und Versionen ziehen mit; Eintrags-Favoriten werden Seiten-Favoriten.
@@ -95,13 +95,13 @@ Um einen Eintrag anderswo zu zeigen, etwa auf einem Whiteboard ([Seite verknüpf
 
 ### Einträge kopieren und verschieben
 
-Ein **Rechtsklick** auf einen Eintrag öffnet in jeder Ansicht sein Menü: **Öffnen**, **Duplizieren**, **Verschieben nach …**, **Kopieren nach …**, **Mehr** und **In den Papierkorb**; **⋯** im Eintrag hat dieselben {since=0.18.0}. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen stehen und hat auch **Verschieben / kopieren nach …**.
+Ein **Rechtsklick** auf einen Eintrag öffnet in jeder Ansicht sein Menü: **Öffnen**, **Duplizieren**, **Verschieben nach …**, **Kopieren nach …**, **Mehr** und **In den Papierkorb**; **⋯** im Eintrag hat dieselben {since=0.18.0}. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen stehen.
 
-**Einträge kopieren:** Wähle Einträge in der Tabelle aus und dann **Kopieren** in der Leiste der Auswahl (oder ++⌘/Strg C++, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.
+**Einträge kopieren:** in der Tabelle auswählen, dann **Kopieren** in der Leiste der Auswahl (oder ++⌘/Strg C++ ohne markierten Text). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.
 
 Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:
 
-- **Kopieren** legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.
+- **Kopieren** legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; Verweise auf andere Dateien behalten deren Berechtigungen.
 - **Verschieben** nimmt den Eintrag selbst mit: Inhalt, Kommentare, Versionsverlauf, erfasste Zeiten und Git-Verknüpfungen bleiben erhalten. In der neuen Datenbank bekommt er die nächste Nummer (Ticket-ID).
 - Eigenschaften werden **nach Namen** zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. **Fehlende Eigenschaften im Ziel erstellen** ergänzt den Rest.
 - Text in einer Zahlenspalte und weitere Optionen einer einfachen Auswahl stehen danach unten im Eintrag; Werte mit eingeschränktem Leserecht fehlen. {since=0.17.1}

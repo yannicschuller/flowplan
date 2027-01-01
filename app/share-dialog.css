@@ -165,9 +165,15 @@
   width: 15px;
   height: 15px;
 }
-.sh-hint:is(:hover, [data-open]) {
+.sh-hint[data-open] {
   color: var(--blue);
   background: var(--blue-light);
+}
+@media (hover: hover) {
+  .sh-hint:hover {
+    color: var(--blue);
+    background: var(--blue-light);
+  }
 }
 .sh-hint:focus-visible {
   outline: 2px solid var(--blue);
@@ -295,8 +301,13 @@
   color: var(--secondary);
   box-shadow: none;
 }
-.sh-root .fp-select.sh-role:is(:hover, :focus-within) {
+.sh-root .fp-select.sh-role:focus-within {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .sh-root .fp-select.sh-role:hover {
+    background: var(--hover);
+  }
 }
 .sh-root .fp-select.sh-role:focus-within {
   outline: 2px solid var(--blue);

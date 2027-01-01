@@ -216,6 +216,46 @@ test("quick successive changes and taps never wait for an animation", async ({ p
   await expect(pageTitle(page)).toHaveValue(`Zwei ${stamp}`);
 });
 
+// #1249: the picture of the root lay over the sidebar and the top bar while a
+// page faded in. A press there reached <html>: a mouse click was lost, a long
+// press on the back arrow went back. (Playwright's own click() waits until the
+// button takes the press, so the pointer goes there by hand.)
+test("a press beside the page reaches its button while the page fades in", async ({ page }, info) => {
+  const mobile = info.project.name === "mobile";
+  const { newPage } = await setup(page);
+  const stamp = Date.now();
+  const [one, two] = await Promise.all([newPage(`Links ${stamp}`), newPage(`Rechts ${stamp}`)]);
+  await page.goto(`/#page=${one.id}`);
+  await dismissWelcome(page);
+  await expect(pageTitle(page)).toHaveValue(`Links ${stamp}`);
+  await slowDown(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.viewTransition)).toBeUndefined();
+  // Past the window in which changes count as rapid.
+  await page.waitForTimeout(500);
+  await page.evaluate((id) => (location.hash = `page=${id}`), two.id);
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"))))
+    .toBe(true);
+  const button = page.locator(mobile ? ".topbar .history-button[data-direction=back]" : ".sidebar-hide");
+  const box = (await button.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (mobile) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await page.waitForTimeout(700);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+    await expect(page.locator(".history-list")).toBeVisible();
+  } else {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await expect(page.locator(".app-shell.desktop-collapsed")).toBeVisible();
+  }
+  await expect(pageTitle(page)).toHaveValue(`Rechts ${stamp}`);
+});
+
 test("with reduced motion pages change without a transition", async ({ page }) => {
   const { newPage } = await setup(page);
   await page.emulateMedia({ reducedMotion: "reduce" });

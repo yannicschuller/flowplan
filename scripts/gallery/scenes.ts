@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { englishText } from "../../lib/i18n";
 import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
@@ -1120,6 +1120,65 @@ const folderScenes: Scene[] = [
       // This run's own: the other variants have a folder of the same name.
       await page.getByRole("option").filter({ hasText: `Renovation (${ctx.variant.id})` }).filter({ hasText: "Contracts" }).first().click();
       await page.locator(".folder-effects").waitFor();
+    },
+  },
+];
+
+// The meeting block's own dialogs. The meeting is the scene's: its status,
+// the workspace's settings and the day's events are stand-ins.
+async function openMeetingBlock(page: Page, ctx: SceneContext, title: string) {
+  const meeting = "5b0f3c52-8d1e-4a57-9c35-0f6f0c7a1249";
+  const json = (body: unknown) => (route: Route) => route.fulfill({ json: body });
+  await page.route(
+    `**/api/meetings/${meeting}`,
+    json({
+      id: meeting,
+      status: "done",
+      error: null,
+      durationMs: 2_481_000,
+      sessions: [{ n: 1, offsetMs: 0, durationMs: 2_481_000, state: "done", by: "someone", byName: "Ada" }],
+      audio: [{ session: 1, track: "me", url: "/api/files/x" }],
+      audioUntil: null,
+      summarizedAt: 1,
+      consentRequired: true,
+      transcription: true,
+    }),
+  );
+  await page.route(`**/api/meetings/${meeting}/retranscribe`, json({ status: "done", edited: 2, started: false }));
+  await page.route("**/api/meetings/settings?*", json({ consentRequired: true, consentText: "", defaultConsentText: "This meeting is being recorded and transcribed.", transcription: true }));
+  await page.route("**/api/meetings/events?*", json({ events: [] }));
+  const id = await ctx.fixture({
+    title,
+    html:
+      `<div data-meeting="${meeting}" data-meeting-title="Weekly product meeting" data-meeting-date="2026-11-11" data-meeting-attendees='[{"name":"Grace"}]' data-meeting-instructions="auto"><p class="meeting-title">Weekly product meeting</p><div class="meeting-parts">` +
+      `<div data-meeting-part="summary"><h3>Tasks</h3><ul><li><p>Put the budget into practice</p></li></ul></div><div data-meeting-part="agenda"><p>Budget</p></div>` +
+      `<div data-meeting-part="transcript"><p data-segment="s1" data-start="3" data-end="11" data-speaker="Ada" data-track="me" data-session="1">Welcome, today is about the budget.</p></div></div></div><p></p>`,
+  });
+  await ctx.open(`#page=${id}`);
+  await button(page, "Meeting settings").click();
+}
+const meetingScenes: Scene[] = [
+  {
+    id: "meeting-consent",
+    group: "Dialogs",
+    title: "Meeting – consent before recording",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      await openMeetingBlock(page, ctx, "Meeting with consent");
+      await page.getByRole("menuitem", { name: "Continue recording" }).click();
+      await waitDialog(page, "Consent");
+      await dialog(page, "Consent").getByRole("checkbox").check();
+    },
+  },
+  {
+    id: "meeting-transcribe-again",
+    group: "Dialogs",
+    title: "Meeting – transcribe again with corrected passages",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      await openMeetingBlock(page, ctx, "Meeting with corrections");
+      await page.getByRole("menuitem", { name: "Transcribe again" }).click();
+      await waitDialog(page, "Transcribe again");
     },
   },
 ];
@@ -4853,8 +4912,8 @@ const editorScenes: Scene[] = [
       await editorWith(
         page,
         ctx,
-        `<p>The trip at a glance.</p>${columns("<h3>Friday</h3><p>Arrival</p>", "<h3>Saturday</h3><p>Museum</p>", "<h3>Sunday</h3><p>Hike</p>", "<h3>Monday</h3><p>Way home</p>")}` +
-          columns(`<h3>Packing</h3>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h3>Notes</h3><p>The hut has no shop.</p>"),
+        `<p>The trip at a glance.</p>${columns("<h2>Friday</h2><p>Arrival</p>", "<h2>Saturday</h2><p>Museum</p>", "<h2>Sunday</h2><p>Hike</p>", "<h2>Monday</h2><p>Way home</p>")}` +
+          columns(`<h2>Packing</h2>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h2>Notes</h2><p>The hut has no shop.</p>"),
       );
       // The caret in one: the dividing lines around it show.
       await caretAfter(page, "Passport");
@@ -6368,6 +6427,49 @@ const databaseScenes: Scene[] = [
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);
+      },
+    }),
+  ),
+  // A feed in two columns (#2073), and a list whose order puts a property
+  // before the title (#2074): a database of the scene's own.
+  ...(
+    [
+      ["feed", "database-feed-columns", "Feed in two columns", ["components/database-feed.tsx", "lib/database-feed.ts"]],
+      ["list", "database-list-before-title", "List with a property before the title", ["lib/card-fields.ts"]],
+    ] as const
+  ).map(
+    ([view, id, title, covers]): Scene => ({
+      id,
+      group: "Databases",
+      title,
+      covers: [...covers],
+      steps: async (page, ctx) => {
+        const db = await ctx.fixture({ kind: "database", title: "Travel notes" });
+        const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+        await ctx.command({
+          action: "database.update",
+          pageId: db,
+          version: database.version,
+          fields: [
+            { id: "title", name: "Name", type: "text" },
+            { id: "kind", name: "Kind", type: "select", options: ["City", "Coast", "Mountains"] },
+            { id: "days", name: "Days", type: "number" },
+          ],
+          views: [
+            view === "feed"
+              ? { id: "feed", name: "Feed", type: "feed", filters: [], sorts: [], feed: { content: "full", showAuthor: true, showDate: false, showComments: true, columns: 2 } }
+              : { id: "list", name: "List", type: "list", filters: [], sorts: [], fieldOrder: ["kind", "title", "days"] },
+          ],
+        });
+        const notes = [
+          ["Lisbon", "City", 4, "<p>Trams, tiles and the river at sunset.</p>"],
+          ["Dolomites", "Mountains", 6, "<h3>Huts</h3><p>Book early: the huts fill up in July.</p><ul><li><p>Tre Cime loop</p></li><li><p>Seceda ridge</p></li><li><p>Lake Braies at dawn</p></li></ul>"],
+          ["Brittany", "Coast", 5, "<p>Walk the customs path, and check the tides first.</p>"],
+          ["Vienna", "City", 3, "<p>Coffee houses in the rain, museums in the evening.</p>"],
+        ] as const;
+        await ctx.command({ action: "rows.import", pageId: db, rows: notes.map(([name, kind, days]) => ({ title: name, kind, days })), documents: notes.map((n) => n[3]) });
+        await ctx.open(`#page=${db}`);
+        await page.locator(view === "feed" ? ".feed-entry" : ".record-list-item").nth(3).waitFor();
       },
     }),
   ),
@@ -8090,6 +8192,21 @@ const databaseScenes: Scene[] = [
           await page.frameLocator(".home-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
         },
       );
+    },
+  },
+  // A record of the start page over it (#2075); a phone goes to its database.
+  {
+    id: "home-record-over",
+    group: "Pages",
+    title: "Start page: a record shown over it",
+    covers: ["components/record-over-host.tsx", "components/record-over.ts", "components/related-record.tsx"],
+    steps: async (page, ctx) => {
+      await withHomeLayout(ctx, [{ id: "records", kind: "database", size: "m", config: { pageId: ctx.ids.databaseId } }, { id: "notes", kind: "notes", size: "s", config: {} }], async () => {
+        await ctx.open("#home");
+        await page.locator('[data-widget-id="records"] li button, [data-widget-id="records"] td button').first().click();
+        await page.locator(".record-dialog").first().waitFor();
+        await ctx.settle();
+      });
     },
   },
   {
@@ -14535,6 +14652,7 @@ export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
   ...folderTreeScenes,
+  ...meetingScenes,
   ...collectScenes,
   ...officeScenes,
   ...fileVersionScenes,

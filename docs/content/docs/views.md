@@ -81,14 +81,14 @@ Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple K
 - **Zugangsdaten**: Du bekommst Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.
 - **Apple**: **In Apple Kalender einrichten** (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → **Profil geladen**. Mehrere Kalender auf einmal: **Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.
 - **Thunderbird und DAVx⁵**: Sie nehmen die Kalender-Adresse direkt.
-- **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, ein auf dem Mac eingerichteter Kalender läuft also weiter, wenn du das Profil auf dem iPhone installierst. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
+- **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
 - **Rechte**: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.
 
 Für Google Kalender (ohne CalDAV-Konten) gibt es den Kalender-Sync unten.
 
 ### Kontakte als Adressbuch (CardDAV)
 
-Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen (Passwort nur einmal sichtbar) und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe [Als Adressbuch abonnieren](/contacts#als-adressbuch-abonnieren-carddav).
+Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe [Als Adressbuch abonnieren](/contacts#als-adressbuch-abonnieren-carddav).
 
 ### Mit Google Kalender oder Outlook synchronisieren
 
@@ -97,7 +97,7 @@ Mit dem **Kalender-Sync** hältst du eine Ansicht mit Datum und einen Kalender i
 ::: steps
 
 1. **Einstellungen → Kalender & Issues → Kalender verbinden** führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an.
-   Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. `caldav.icloud.com`, `caldav.fastmail.com`, `dav.mailbox.org` oder deine Nextcloud), Benutzername und ein **App-Passwort** (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan sucht deine Kalender selbst, bietet nur die an, in die es schreiben darf, und speichert das Passwort verschlüsselt. Serien kommen als einzelne Einträge je Termin im Zeitraum an; änderst oder löschst du einen davon, betrifft das nur diesen Termin der Serie, die Regel selbst änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.
+   Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. `caldav.icloud.com`, `caldav.fastmail.com`, `dav.mailbox.org` oder deine Nextcloud), Benutzername und ein **App-Passwort** (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan findet die Kalender, in die es schreiben darf, und speichert das Passwort verschlüsselt. Änderst oder löschst du einen Termin einer Serie, betrifft das nur ihn; die Regel änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.
 2. In der Datenbank **… → Verbindungen → Kalender-Sync** öffnen {since=0.18.0}, die Ansicht, das Konto und den Kalender wählen und **Verbinden**.
 
 :::
@@ -144,17 +144,19 @@ Karten mit Vorschaubild und allen angehakten, ausgefüllten Eigenschaften (wie i
 
 ## Liste
 
-Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0}
+Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0} Davor einsortierte Eigenschaften stehen vor dem Titel. {since=0.18.0}
 
 Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}
 
 ## Feed
 
-Einträge samt Dokumentinhalt untereinander, wie ein Blog oder ein Protokoll. Titel, **Eintrag öffnen** oder die Kommentaranzahl öffnen den vollständigen Eintrag. Weitere Einträge laden in Schritten von 20.
+Einträge samt Dokumentinhalt untereinander, wie ein Blog. Titel, **Eintrag öffnen** oder die Kommentaranzahl öffnen den Eintrag; es laden je 20.
 
-{since=0.13.4} **Kompakt** zeigt Dokumente formatiert – mit Codeblöcken, Tabellen und Listen –, aber auf eine feste Höhe gekürzt und unten ausgeblendet; **Vollständigen Inhalt anzeigen** klappt sie auf.
+{since=0.13.4} **Kompakt** kürzt Dokumente auf eine feste Höhe; **Vollständigen Inhalt anzeigen** klappt sie auf.
 
-{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, **Alle einklappen** / **Alle ausklappen** gilt für alle – gemerkt je Ansicht, auf allen Geräten.
+{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, **Alle einklappen** / **Alle ausklappen** gilt für alle – gemerkt je Ansicht.
+
+{since=0.18.0} **Spalten** (Ansichtseinstellungen) zeigt zwei Einträge nebeneinander.
 
 ## Checkliste {since=0.14.2}
 

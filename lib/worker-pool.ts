@@ -133,7 +133,12 @@ type Job = {
   locale: string;
   timeoutMs: number;
   resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
+  // An error of the thread as it came: the module that gave the job makes it
+  // one of its own. Next.js puts this module into several bundles, each with
+  // an HttpError of its own, and the one that started the thread may be
+  // another (a job of the background work): the route would not know the
+  // error and answer 500.
+  reject: (error: Error | SerializedError) => void;
   here: () => Promise<unknown>;
   quiet?: boolean;
   // Whose job it is (#504): counted against MAX_PER_OWNER.
@@ -191,7 +196,7 @@ function spawn(p: Pool): Slot | null {
       // date while it is searched).
       if (!job.quiet) console.warn(`Worker job ${job.name} tried to write (${message.error.message}); it ran on the request thread instead.`);
       job.here().then(job.resolve, job.reject);
-    } else if ("error" in message) job.reject(reviveError(message.error));
+    } else if ("error" in message) job.reject(message.error);
     else
       void (async () => {
         const { writeAudits } = await import("./db");
@@ -219,7 +224,7 @@ function spawn(p: Pool): Slot | null {
       // Not again on the request thread: it would run out of memory there
       // and take the whole process with it.
       console.warn(`Worker job ${job?.name ?? "(none)"} ran out of memory; the thread was ended.`);
-      job?.reject(new HttpError(413, MEMORY_MESSAGE));
+      job?.reject({ kind: "http", status: 413, message: MEMORY_MESSAGE });
     }
     // A request's short work (ifFree) runs here instead, as without workers.
     else if (job?.quiet) job.here().then(job.resolve, job.reject);
@@ -361,7 +366,7 @@ function poolJob<T>(
     locale: contentLocale(),
     timeoutMs: options.timeoutMs ?? DEFAULT_JOB_MS,
     resolve: resolve as (value: unknown) => void,
-    reject,
+    reject: (error) => reject(error instanceof Error ? error : reviveError(error)),
     here: here as () => Promise<unknown>,
     quiet: options.ifFree,
     owner: options.owner,
@@ -450,7 +455,7 @@ export function markLoopBusy(busy: boolean) {
 export async function stopWorkers(deadline = Date.now()) {
   const p = pool();
   p.stopping = true;
-  for (const job of p.queue.splice(0)) job.reject(new HttpError(503, STOPPING_MESSAGE));
+  for (const job of p.queue.splice(0)) job.reject({ kind: "http", status: 503, message: STOPPING_MESSAGE });
   while ([...p.slots].some((slot) => slot.job) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
   await Promise.all(
     [...p.slots].map(async (slot) => {

@@ -648,7 +648,9 @@ function RecordReferences({
         return (
           <div key={hit.rowId} className="reference-record" role="presentation">
             {row}
-            <button type="button" className="reference-more" tabIndex={-1} aria-label={label} title={label} onClick={() => onProperties(hit)}>
+            {/* In a list of options only options are allowed; the arrow keys
+                pass over it (→ does the same). */}
+            <button type="button" role="option" aria-selected={false} className="reference-more" tabIndex={-1} aria-label={label} title={label} onClick={() => onProperties(hit)}>
               <CaretRight />
             </button>
           </div>

@@ -118,3 +118,13 @@ test("the overviews' pages offer the right-click menu", () => {
   const overview = readFileSync(new URL("../components/subspace-overview.tsx", import.meta.url), "utf8");
   assert.match(overview, /data-open-page=\{p\.id\}/, "page entries carry data-open-page (components/workspace-app.tsx answers)");
 });
+
+test("a record from the start page or a Flowlet shows over it only where records open in the middle (#2075)", () => {
+  const db = (view?: "center" | "side" | "full", open: "center" | "side" | "full" = "center") => ({ views: [{ recordOpen: view }], recordLayout: { open } });
+  assert.equal(pref.recordsOpenOver("full", db()), true);
+  assert.equal(pref.recordsOpenOver("full", db("side")), false);
+  assert.equal(pref.recordsOpenOver("full", db(undefined, "full")), false);
+  assert.equal(pref.recordsOpenOver("center", db("full")), true, "the person's choice comes first");
+  assert.equal(pref.recordsOpenOver("side", db()), false);
+  assert.equal(pref.recordsOpenOver("full", { views: [] }), true);
+});

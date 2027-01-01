@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Langes Drücken auf den Zurück-Pfeil öffnet die Liste der letzten Orte jetzt auch, wenn die Seite gerade noch lädt. Bisher ging es dann manchmal einfach einen Schritt zurück.",
+  "en": "A long press on the back arrow now opens the list of recent places even while the page is still loading. Until now, it sometimes just went back one step.",
+  "fr": "Un appui long sur la flèche de retour ouvre maintenant la liste des derniers emplacements même pendant le chargement de la page. Jusqu’ici, il revenait parfois simplement d’une étape.",
+  "zh": "页面仍在加载时，长按返回箭头现在也会打开最近位置列表。此前有时只会后退一步。",
+  "issues": []
+}

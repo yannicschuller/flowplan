@@ -113,9 +113,11 @@ button.page-tag:focus-visible,
   color: inherit;
   opacity: 0.7;
 }
-.page-tag-remove:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--tag-fg) 15%, transparent);
+@media (hover: hover) {
+  .page-tag-remove:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--tag-fg) 15%, transparent);
+  }
 }
 
 /* ---- The bar under the title ---- */

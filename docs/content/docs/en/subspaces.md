@@ -41,7 +41,7 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 
 ## Move into another space {since=0.18.0}
 
-Under **⋯ → Edit space … → General → Parent space** you put a space into another one, a sub-space into another parent, or with **No parent space** at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.
+Under **⋯ → Space settings … → General → Parent space** you put a space into another one, a sub-space into another parent, or with **No parent space** at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.
 
 After **Save**, Flowplan asks first and names who gets or loses access:
 

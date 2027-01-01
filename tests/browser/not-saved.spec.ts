@@ -15,10 +15,13 @@ test("a document that could not be saved says so until it is", async ({ page }) 
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Nicht gespeichert ${Date.now()}` });
-  let refusing = true;
   let refused = 0;
-  await page.route("**/api/command", (route) => {
-    if (!refusing || !(route.request().postData() || "").includes('"document.sync"')) return route.fallback();
+  // Refused until the button is pressed: the document tries again by itself
+  // every other second, and one that got through first would take the message
+  // and its button away before the press.
+  const pressed = () => page.evaluate(() => "retryPressed" in window).catch(() => false);
+  await page.route("**/api/command", async (route) => {
+    if (!(route.request().postData() || "").includes('"document.sync"') || (await pressed())) return route.fallback();
     refused++;
     return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
   });
@@ -30,16 +33,18 @@ test("a document that could not be saved says so until it is", async ({ page }) 
   await expect(message).toContainText("Nicht gespeichert. Dein Text steht noch hier.", { timeout: 20_000 });
   const state = page.locator(".topbar .save-status-alert");
   await expect(state).toHaveText("Nicht gespeichert");
-  const words = await state.locator("span span").last().boundingBox();
-  expect(words!.width).toBeGreaterThan(60);
+  // With each new try it says "Speichert …" for a moment: measured while the
+  // words are there.
+  await expect.poll(async () => (await state.locator("span span").last().boundingBox().catch(() => null))?.width ?? 0).toBeGreaterThan(60);
   // It keeps trying, and the message stays past the time of other messages.
   const before = refused;
   await expect.poll(() => refused, { timeout: 20_000 }).toBeGreaterThan(before + 3);
   await page.waitForTimeout(5000);
   await expect(message).toHaveCount(1);
   await expect(editor).toContainText("Wichtiger Satz.");
-  refusing = false;
-  await message.getByRole("button", { name: "Erneut speichern" }).click();
+  const retry = message.getByRole("button", { name: "Erneut speichern" });
+  await retry.evaluate((button) => button.addEventListener("click", () => Object.assign(window, { retryPressed: true }), { capture: true }));
+  await retry.click();
   await expect(message).toHaveCount(0);
   await expect(state).toHaveCount(0);
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string, { timeout: 20_000 }).toContain("Wichtiger Satz.");

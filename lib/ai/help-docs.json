@@ -2051,7 +2051,7 @@
     "Markierungen bekommen ebenfalls die Tags aus dem Fenster der Erweiterung: in einer Datenbank in der Eigenschaft Tags, auf einer Seite als Tags der Seite – die schon vorhandenen bleiben, fehlende kommen dazu. {since=0.14.0} Tags, die du nicht anlegen darfst, kommen unter das Zitat, wenn sie dort noch fehlen. {since=0.13.2}",
     "Dieselbe Stelle derselben Webseite wird nur einmal übernommen: Markierst du sie noch einmal in dieselbe Seite oder Datenbank, kommt nichts dazu, und die Erweiterung meldet Schon markiert. {since=0.13.2}",
     "Ein grünes Häkchen am Symbol bestätigt das Speichern, ein rotes Ausrufezeichen meldet einen Fehler (etwa ein abgelaufenes Token).",
-    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst (nicht, solange der Mauszeiger oder der Fokus darin ist; Esc schließt sie {since=0.18.0}) und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
+    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
     "Die Tastenkürzel änderst du in Chrome unter chrome://extensions/shortcuts, in Firefox unter Add-ons → Zahnrad → Tastenkombinationen für Erweiterungen verwalten."
    ]
   },
@@ -2412,7 +2412,7 @@
     "– Sprecher oder Galerie: In der Sprecheransicht ist groß, wer gerade spricht, alle anderen stehen darunter so breit, wie die Spalte es zulässt. Einen grünen Rahmen hat nur, wer gerade spricht; der Name bleibt auf einer Zeile, Stummschalten und Verbindung stehen als kleine Symbole daneben. {since=0.14.1} Die Galerieansicht zeigt alle gleich groß im Raster. Umschalten kannst du oben im Anruf; die Wahl merkt sich der Browser.",
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
-    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
+    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
     "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
@@ -2421,7 +2421,6 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
-    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0}",
     "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
@@ -2662,7 +2661,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; Esc schließt ihn {since=0.18.0}. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
+    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
    ]
   },
   {
@@ -5277,8 +5276,8 @@
    "heading": "Eintrag in eine Seite umwandeln",
    "anchor": "eintrag-in-eine-seite-umwandeln",
    "paragraphs": [
-    "In Seite umwandeln … (im Menü des Eintrags unter Mehr) nimmt einen Eintrag aus seiner Datenbank und macht ihn zu einer eigenständigen Dokumentseite. Dafür brauchst du Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:",
-    "– Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder bleiben dieselben (sie gehören dann zur Seite).",
+    "In Seite umwandeln … (Menü des Eintrags, Mehr) macht aus einem Eintrag eine eigenständige Dokumentseite. Du brauchst Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:",
+    "– Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder gehören dann zur Seite.",
     "– Die Eigenschaften bleiben als Liste „Eigenschaft: Wert“ oben auf der Seite (auch im Markdown-Export); der Dialog kann sie weglassen.",
     "– Die Tags aus Mehrfachauswahlen mit den Tags des Arbeitsbereichs werden zu Tags der Seite.",
     "– Kommentare, Textkommentare, Aufgaben und Versionen ziehen mit; Eintrags-Favoriten werden Seiten-Favoriten.",
@@ -5294,10 +5293,10 @@
    "heading": "Einträge kopieren und verschieben",
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
-    "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Verschieben nach …, Kopieren nach …, Mehr und In den Papierkorb; ⋯ im Eintrag hat dieselben {since=0.18.0}. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen stehen und hat auch Verschieben / kopieren nach ….",
-    "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.",
+    "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Verschieben nach …, Kopieren nach …, Mehr und In den Papierkorb; ⋯ im Eintrag hat dieselben {since=0.18.0}. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen stehen.",
+    "Einträge kopieren: in der Tabelle auswählen, dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C ohne markierten Text). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
-    "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
+    "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; Verweise auf andere Dateien behalten deren Berechtigungen.",
     "– Verschieben nimmt den Eintrag selbst mit: Inhalt, Kommentare, Versionsverlauf, erfasste Zeiten und Git-Verknüpfungen bleiben erhalten. In der neuen Datenbank bekommt er die nächste Nummer (Ticket-ID).",
     "– Eigenschaften werden nach Namen zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. Fehlende Eigenschaften im Ziel erstellen ergänzt den Rest.",
     "– Text in einer Zahlenspalte und weitere Optionen einer einfachen Auswahl stehen danach unten im Eintrag; Werte mit eingeschränktem Leserecht fehlen. {since=0.17.1}",
@@ -6820,7 +6819,7 @@
    "heading": "HTML-Dateien",
    "anchor": "html-dateien",
    "paragraphs": [
-    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Mit Tab kommst du in die Vorschau und scrollst sie mit den Pfeiltasten, ⇧ Tab führt zurück. {since=0.18.0} Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
+    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
    ]
   },
   {
@@ -8316,14 +8315,14 @@
     "flowlet.ready Promise des Handshakes: blockType, readOnly, grants, settings, context, bindings (je Datenquelle bound und die zugeordneten properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Zustand des Blocks woanders geändert; Thema, Kontrast oder Sprache geändert. Gibt eine Funktion zum Beenden zurück.",
     "flowlet.state.get(), .set(data, text), .patch(ops, text) Der Zustand des Blocks. ops: { op: \"set\" \\ \"delete\" \\ \"merge\", path: [...], value }. text geht in die Suche.",
-    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor.",
+    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor, colors }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor. colors nennt je Auswahl-Eigenschaft die Farbe der vorkommenden Werte ({ kind: { Fest: \"purple\" } }), im CSS var(--fp-color-purple). {since=0.18.0}",
     "flowlet.records.subscribe(source, query, fn) Wie query, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück.",
     "flowlet.records.update(source, id, values), .create(source, values) Der geänderte oder neue Datensatz.",
     "flowlet.emit(event, values) Meldet ein Ereignis an Workflows.",
     "flowlet.live.send(data), .on(fn) Mit Berechtigung live: eine kurze Nachricht an die anderen, die denselben Block offen haben; fn bekommt { from: { id }, data }.",
     "flowlet.context() Thema, Sprache, surface (der Ort) und mit Berechtigung page und user.",
     "flowlet.snapshot.provide(fn) Die Funktion, die das Standbild liefert.",
-    "flowlet.openPage(id), .openRecord(source, id) Öffnet eine Seite oder einen Datensatz.",
+    "flowlet.openPage(id), .openRecord(source, id) Öffnet eine Seite oder einen Datensatz. Ein Datensatz zeigt sich über der aktuellen Seite {since=0.18.0}, außer seine Datenbank öffnet Einträge daneben oder als Seite.",
     "flowlet.openUrl(url) Öffnet eine http(s)-Adresse, nachdem die lesende Person bestätigt.",
     "flowlet.toast(text, \"info\" \\ \"error\") Eine kurze Meldung in Flowplan.",
     "Live-Nachrichten sind für Flüchtiges – Mauszeiger, „schreibt gerade“, ein gestarteter Timer. Sie werden nie gespeichert, und from.id ist eine zufällige Kennung je offenem Rahmen, keine Person. Was bleiben soll, gehört in den Zustand oder in Datensätze.",
@@ -9201,7 +9200,8 @@
    "anchor": "",
    "paragraphs": [
     "Was jedes Widget der Startseite zeigt – und wie du mit Fokus & Zeit konzentriert arbeitest und deine Stunden im Blick behältst.",
-    "Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter Startseite anpassen. Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen."
+    "Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter Startseite anpassen. Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen.",
+    "{since=0.18.0} Ein Eintrag öffnet sich in der Mitte über der Startseite, nach dem Schließen bist du wieder dort. Öffnet seine Datenbank Einträge daneben oder als Seite, und auf dem Handy, öffnet er sich in seiner Datenbank."
    ]
   },
   {
@@ -9949,7 +9949,7 @@
    "anchor": "ueberblick-auf-der-journalseite",
    "paragraphs": [
     "– Serie: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.",
-    "– Heatmap: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an; auf dem Handy zeigt ein Tipp den Monat als Kalender. Mit der Tastatur wandern ↑/↓ von Tag zu Tag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.18.0}",
+    "– Heatmap: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an. {since=0.18.0}",
     "– An diesem Tag: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.",
     "– Letzte 30 Tage: der Verlauf jedes Trackers.",
     "– Liste oder Kalender: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.",
@@ -10225,7 +10225,7 @@
    "anchor": "",
    "paragraphs": [
     "Alle Kürzel auf einen Blick. Auf Windows und Linux steht Strg für ⌘ und Alt für ⌥.",
-    "Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste, auf der der lateinische Buchstabe liegt; ⌘ Z ist mit russischer Belegung die Taste mit „Я“. {since=0.9.8}"
+    "Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste, auf der der lateinische Buchstabe liegt – ⌘ Z ist mit russischer Belegung die Taste mit „Я“. {since=0.9.8}"
    ]
   },
   {
@@ -10252,13 +10252,12 @@
     "⌘ ⌥ Y Journal: heutigen Tag öffnen (des zuletzt benutzten Journals)",
     "⌘ ⌥ X Alle Abschnitte einklappen (im offenen Dokument oder Eintrag)",
     "⌘ ⌥ O Alle Abschnitte ausklappen",
-    "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
+    "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben – dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
     "– Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich)",
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
-    "Reiter, Farben, Filter und Skalen sind je ein Halt für Tab; darin wählen die Pfeiltasten, Pos1 und Ende. Wo eine Wahl sofort speichert, bestätigst du sie mit Enter. {since=0.18.0}",
     "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
@@ -10268,7 +10267,7 @@
    "heading": "Gehe zu: Tastenfolgen",
    "anchor": "gehe-zu-tastenfolgen",
    "paragraphs": [
-    "Zwei Buchstaben nacheinander, erst G, dann den zweiten, bringen dich zu einem Ort. Danach zeigt ein Hinweis „G …“; die zweite Taste folgt innerhalb gut einer Sekunde. Wie alle Kürzel ohne ⌘, Strg oder ⌥ (etwa ?) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.",
+    "Zwei Buchstaben nacheinander – erst G, dann den zweiten – bringen dich zu einem Ort. Nach dem G zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne ⌘, Strg oder ⌥ wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs, auf dem Mac wie unter Windows und Linux.",
     "Kürzel Wirkung",
     "G T Meine Aufgaben öffnen",
     "G H Zur Startseite",
@@ -10282,7 +10281,7 @@
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
     "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
-    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, in der gezeigten Reihenfolge, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
+    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste – in der gezeigten Reihenfolge, auch wenn die Liste eingeklappt ist; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
    ]
   },
   {
@@ -10292,15 +10291,15 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
-    "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
+    "Das Suchfeld oben filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
+    "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
-    "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.18.0}",
-    "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
+    "– Kombinationen ohne ⌘, Strg oder ⌥ (wie ?) wirken nur außerhalb von Textfeldern und dem Editor.",
+    "– Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
-    "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥, auch deine eigenen, wenn du ⌘ hältst.",
-    "Die Übersicht nennt die Tasten wie dein Gerät: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Der API-Befehl shortcuts.save speichert dieselben Einstellungen (API und Webhooks)."
+    "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥ – auch deine eigenen –, wenn du ⌘ hältst.",
+    "Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Über die API speichert der Befehl shortcuts.save dieselben Einstellungen (siehe API und Webhooks)."
    ]
   },
   {
@@ -10335,10 +10334,10 @@
     "⌘ ⇧ ↑ / ↓ Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); bei ausgewählter Tabellenzeile: Zeile nach oben / unten",
     "⌘ ⇧ ← / → Bei ausgewählter Tabellenspalte: Spalte nach links / rechts",
     "⌘ D Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte",
-    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt Tab den Text {since=0.18.0}",
+    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}",
     "⌥ F10 Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0}",
     "⌘ A Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6}",
-    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden; ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
+    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden – ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
     "⌘ ⌥ Enter In einer Überschrift: ihren Abschnitt ein- oder ausklappen; in einem aufklappbaren Block: ihn ein- oder ausklappen",
     "⇧ Enter Zeilenumbruch im selben Block",
     "⌘ Z / ⌘ ⇧ Z Rückgängig / Wiederholen",
@@ -10356,9 +10355,8 @@
    "paragraphs": [
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen Seiten bewegen",
-    "→ / ← Unterseiten öffnen oder schließen, auch die Jahres- und Monatsordner eines Journals",
+    "→ / ← Unterseiten öffnen oder schließen – auch die Jahres- und Monatsordner eines Journals",
     "Enter Seite öffnen",
-    "⌥ ↑ / ↓ Seite nach oben oder unten verschieben {since=0.18.0}",
     "⇧-Klick Mehrere Seiten auswählen",
     "⌘-Klick / mittlere Maustaste In neuem Tab öffnen {since=0.9.6}",
     "⌘ ⇧-Klick In der geteilten Ansicht öffnen {since=0.9.6}"
@@ -10373,7 +10371,7 @@
     "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen den Zielen bewegen",
-    "Enter Die Seite dorthin verschieben; bei einer Datenbank erst den Eintrag wählen (oder keinen)",
+    "Enter Die Seite dorthin verschieben – bei einer Datenbank erst den Eintrag wählen (oder keinen)",
     "Esc Die Suche leeren, ein zweites Mal den Dialog schließen"
    ]
   },
@@ -10422,7 +10420,7 @@
     "⌘ 1 … ⌘ 9 (nur Desktop-App) Tab 1–8 / letzter Tab",
     "⌘ halten (nur Desktop-App) Nummern der Tabs zeigen {since=0.14.0}",
     "← → Pos1 Ende (Tab fokussiert) Zwischen Tabs bewegen; Enter öffnet, Entf schließt, ⌥ ⇧ ←/⌥ ⇧ → verschiebt",
-    "Im Browser gehören ⌘ W, ⌃ Tab und ⌘ 1 … ⌘ 9 den Tabs des Browsers; Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs."
+    "Im Browser gehören ⌘ W, ⌃ Tab und ⌘ 1 … ⌘ 9 den Tabs des Browsers – Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs."
    ]
   },
   {
@@ -10458,7 +10456,7 @@
     "⌘ Z / ⇧ ⌘ Z Rückgängig / Wiederholen",
     "↑ / ↓ Ausgewähltes Gerät im Rack um eine HE verschieben (mit ⇧ um fünf)",
     "⌥ ↑ / ↓ Höhe des ausgewählten Geräts um eine HE ändern",
-    "Enter Ausgewähltes Element öffnen; mehr zur Tastatur {since=0.18.0}"
+    "Enter Bei Rack, Gerät oder Kabel: die Details öffnen"
    ]
   },
   {
@@ -10476,15 +10474,6 @@
     "Esc Anheben oder Ziehen abbrechen, nichts wird geändert",
     "⌥ ↑ / ↓ Eintrag sofort eine Stelle nach oben/unten",
     "Enter (nicht angehoben) Dialog Eintrag verschieben öffnen"
-   ]
-  },
-  {
-   "slug": "keyboard-shortcuts",
-   "page": "Tastenkürzel",
-   "heading": "In einer Tabelle",
-   "anchor": "in-einer-tabelle",
-   "paragraphs": [
-    "Die Pfeiltasten, Pos1 und Ende bewegen dich zwischen den Zellen, mit ⌘ Pos1/Ende zum ersten oder letzten Eintrag. Enter oder F2 bearbeitet die Zelle, die Leertaste hakt eine Checkbox ab."
    ]
   },
   {
@@ -10539,7 +10528,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "Alle Tasten auf der Fläche eines Workflows stehen unter Workflows → Tastatur."
+    "Auf der Fläche eines Workflows: Tab zwischen Knoten, Pfeiltasten verschieben, Enter öffnet das Panel, A hängt einen Knoten an, C verbindet, Entf löscht, Strg+D dupliziert, L wechselt zur Liste, F passt die Ansicht ein. Die Übersicht steht unter Workflows → Tastatur."
    ]
   },
   {
@@ -11150,10 +11139,10 @@
     "– mit ⌘ ⇧ L (Windows/Linux: Strg Umschalt L) für den Block, in dem der Cursor steht.",
     "Kopiert wird die Adresse; in andere Programme eingefügt (Mail, Chat, Word) erscheint sie als Link mit dem Text „Seite › Anfang des Blocks“.",
     "Link einfügen",
-    "Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (⌘ V): Er wird zu einem Seitenlink mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über @ lassen sich auch Überschriften und Blöcke anderer Seiten suchen: @Projekt › Ziele (oder @Projekt#Ziele) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.",
+    "Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (⌘ V): Er wird zu einem Link wie ein Seitenlink, mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über @ lassen sich auch Überschriften und Blöcke anderer Seiten suchen: @Projekt › Ziele (oder @Projekt#Ziele) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.",
     "Wird die verlinkte Seite (oder der Eintrag) umbenannt, ändert sich der Seitentitel im Linktext mit; der Teil hinter „›“ bleibt, wie er ist. Beim Darüberfahren zeigt die Vorschau den aktuellen Text des Blocks.",
     "Link öffnen",
-    "Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit einem Hinweis.",
+    "Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit dem Hinweis „Diesen Block gibt es nicht mehr – die Seite ist geöffnet.“",
     "Gut zu wissen",
     "– Ein Block behält seinen Link beim Bearbeiten, Verschieben (auch Ausschneiden und Einfügen) und Umwandeln. Kopien – Duplizieren oder Kopieren und Einfügen im selben Dokument – bekommen einen eigenen Link. Wird ein Block mit Enter geteilt, bleibt der Link beim ersten Teil.",
     "– Vorschau und Linktext zeigen nur, was du lesen darfst: Für eine Seite ohne Leserecht erscheint nur „Verlinkter Block“, ohne Text.",
@@ -11167,10 +11156,10 @@
    "heading": "Seiten einbetten",
    "anchor": "seiten-einbetten",
    "paragraphs": [
-    "Seite einbetten zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie ![[Notiz]] in Obsidian. Tippe /einbetten (oder wähle im Blockmenü Mehr → Block darunter einfügen und dann Seite einbetten), suche die Seite und wähle unter Abschnitt Ganze Seite oder eine Überschrift; Einbetten fügt den Block ein. Schneller geht es mit ![[Titel]] oder ![[Titel#Überschrift]] allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.",
+    "Seite einbetten zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie ![[Notiz]] in Obsidian. Tippe /einbetten (oder im Blockmenü Mehr → Block darunter einfügen → Seite einbetten), suche die Seite und wähle unter Abschnitt Ganze Seite oder eine Überschrift; Einbetten fügt den Block ein. Schneller geht es mit ![[Titel]] oder ![[Titel#Überschrift]] allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.",
     "– Immer aktuell: Der Block zeigt den Inhalt, wie er gerade ist. Ändert jemand die Quelle, folgt die Einbettung nach wenigen Sekunden, ohne Neuladen.",
     "– Ein Abschnitt reicht von seiner Überschrift bis zur nächsten Überschrift derselben oder einer höheren Ebene. Benennst du die Überschrift um, bleibt der Abschnitt eingebettet.",
-    "– Nur lesbar: Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf Öffnen führt dorthin.",
+    "– Nur lesbar: Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf Öffnen führt dorthin. Direkt in der Einbettung schreiben geht (noch) nicht.",
     "– Rechte: Jeder sieht den Inhalt mit seinen eigenen Rechten. Wer die Quelle nicht lesen darf, sieht nur Kein Zugriff – ohne Titel und Inhalt. Liegt die Quelle im Papierkorb, im Archiv, hinter einer Journal-PIN oder in einem verschlüsselten Bereich, steht dort ein Hinweis.",
     "– Grenzen: Einbetten lassen sich Dokumente; gezeigt werden höchstens 300 Blöcke, der Rest steht auf der Seite. Eine Einbettung in einer Einbettung erscheint noch, eine Ebene tiefer nur als Link. Eine Seite, die sich selbst einbettet, zeigt einen Hinweis.",
     "– Verlinkt von: Eine Einbettung zählt als Link auf die Quelle – unter Verlinkt von und im Graphen.",
@@ -11184,8 +11173,8 @@
    "heading": "Graph der Verlinkungen",
    "anchor": "graph-der-verlinkungen",
    "paragraphs": [
-    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen, sobald ein Link sie verbindet. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
-    "– Ziehen verschiebt, Mausrad, zwei Finger oder die Knöpfe unten links zoomen, ein Klick öffnet Seite oder Eintrag. Mit der Tastatur wandern Pfeiltasten von Punkt zu Punkt, +/− zoomen, 0 zeigt alles. {since=0.18.0}",
+    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
+    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet Seite oder Eintrag.",
     "– Überfahren hebt eine Seite und ihre Nachbarn hervor; Hervorheben markiert Seiten nach Titel.",
     "– Unterseiten verbinden zeigt zusätzlich die Seitenhierarchie (gestrichelt), Seiten ohne Verbindung blendet einzelne Seiten ein oder aus.",
     "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen.",
@@ -11296,7 +11285,7 @@
    "paragraphs": [
     "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, E archiviert sie, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
     "Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: Verschieben, Mehr und In den Papierkorb. Zurück beendet die Auswahl.",
-    "Siehe auch: Neue Mails trotz Sperre, Website-Symbole, Kürzel aus einer Taste ausschalten."
+    "Siehe auch: Neue Mails trotz Sperre, Website-Symbole."
    ]
   },
   {
@@ -13021,7 +13010,7 @@
     "Kopf des Blocks",
     "– Termin ▾: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter Weitere Einträge dieses Tages. Ein Termin übernimmt Titel, Datum und Teilnehmende.",
     "– Titel (Standard „Neue Besprechung“), Datum als Datums-Erwähnung, Teilnehmende (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile Gast „…“ hinzufügen die Person mit ihrem Namen hinzu.",
-    "– Ganze Seite vergrößert den Block, Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
+    "– Ganze Seite vergrößert den Block. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
     "– Weiter aufnehmen (roter Punkt), Zusammenfassung neu erstellen, Erneut transkribieren (solange das Audio aufbewahrt wird),",
     "– Sprache der Besprechung (für Transkription und Zusammenfassung; Automatisch = Sprache der Oberfläche), Anweisungen (Vorlagen oder Eigene Anweisung … mit eigenem Text), Einwilligung (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), Aufnahme hochladen …, Eine gemeinsame Tonspur (wenn der Ton der Besprechung mit aufgenommen wird),",
     "– Link zur Besprechung kopieren,",
@@ -14972,8 +14961,6 @@
     "⇧ ⌘ ↵ Neues Blatt nach dem aktuellen",
     "⌥ ↓ / ⌥ ↑ Nächstes / voriges Blatt",
     "⌘ S Sofort speichern",
-    "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0}",
-    "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.18.0}",
     "Unter Windows und Linux Strg statt ⌘ und Alt statt ⌥. Auf dem iPad mit Tastatur gelten dieselben Kürzel."
    ]
   },
@@ -15004,8 +14991,7 @@
    "heading": "Auswählen mit dem Lasso",
    "anchor": "auswaehlen-mit-dem-lasso",
    "paragraphs": [
-    "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen.",
-    "{since=0.18.0} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
+    "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen."
    ]
   },
   {
@@ -15292,7 +15278,7 @@
    "paragraphs": [
     "Unter Einstellungen → Benachrichtigungen:",
     "– Push aktivieren – der Browser fragt nach der Erlaubnis. Das gilt pro Gerät.",
-    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail (wenn die Instanz E-Mails verschickt) setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit beschrifteten Schaltern.",
+    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit drei beschrifteten Schaltern.",
     "– Mit Testbenachrichtigung senden prüfen, ob alles ankommt (siehe unten).",
     "Push-Nachrichten öffnen die betroffene Seite. Auf dem Sperrbildschirm erscheinen keine Dokumentinhalte.",
     "> iPhone und iPad (ab iOS 16.4): Flowplan in Safari über HTTPS öffnen, Zum Home-Bildschirm hinzufügen und aus diesem Symbol starten. Erst dort lässt sich Push aktivieren.",
@@ -15436,7 +15422,7 @@
    "heading": "Tabellen",
    "anchor": "tabellen",
    "paragraphs": [
-    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. Tab geht von Zelle zu Zelle, Esc und dann Tab verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.18.0}",
+    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.",
     "Im Menü Daten stehen:",
     "– Aufsteigend sortieren und Absteigend sortieren: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit Erste Zeile ist Überschrift bleibt die Kopfzeile oben.",
     "– Bedingte Formatierung …: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.",
@@ -16554,7 +16540,7 @@
     "Das Menü … oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Es endet mit Darstellung, Mehr (Bearbeiten, Teilen & Export, Ansicht, Verwaltung) und In den Papierkorb. {since=0.18.0}",
     "Aktion Wirkung",
     "Icon ändern, Cover ändern Emoji, Symbole (Symbolbibliothek in zehn Farben), Bild oder Symbol entfernen {since=0.12.4}; Titelbild hochladen, wählen oder Zeichnen (Zeichnung bearbeiten öffnet es wieder {since=0.11.3}), Position, zuschneiden oder drehen {since=0.13.0}.",
-    "Volle Breite Inhalt nutzt die ganze Fensterbreite, für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
+    "Volle Breite Inhalt nutzt die ganze Fensterbreite – für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
     "Schrift wechseln Standard, Serif oder Mono für diese Seite.",
     "Schreibgeschützt Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet (Details).",
     "Duplizieren Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien.",
@@ -16568,7 +16554,7 @@
     "Archivieren Siehe Archiv.",
     "In den Papierkorb Seite samt Unterseiten entfernen, wiederherstellbar.",
     "Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder eigenes Bild; Cover hinzufügen erscheint, wenn der Mauszeiger über dem Titel steht (auf dem Handy immer). Unter Einstellungen → Darstellung & Sprache → Seitensymbol setzt Neben dem Titel das Symbol klein neben den Titel statt groß darüber, Cover hinzufügen dann in eine schmale Zeile darüber. Die Größe (klein, mittel, groß) gilt über dem Titel; daneben ist das Symbol zeilenhoch. Gedruckt wird, was du siehst.",
-    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf In den Papierkorb: Das Bild landet im Papierkorb unter Gelöschte Dateien, Rückgängig holt es zurück, wie in den Medien, mit Bearbeitungsrecht. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
+    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf In den Papierkorb: Das Bild landet im Papierkorb unter Gelöschte Dateien, Rückgängig holt es zurück – wie in den Medien, für alle, die die Seite bearbeiten dürfen. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
     "Bilder aus der Bildbibliothek: Ist die Bildbibliothek eingerichtet, sucht Cover ändern im Reiter Bildbibliothek Bilder (oder Zufällig passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}",
     "Auf dem Telefon hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und ⋯. Folgen (Glocke), Favorit (Stern) und Teilen stehen oben im Menü ⋯ mit ihrem Zustand, darunter Lesemodus. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist Kommentare im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler."
    ]
@@ -16579,7 +16565,7 @@
    "heading": "Rechtsklick in der Seitenleiste",
    "anchor": "rechtsklick-in-der-seitenleiste",
    "paragraphs": [
-    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten (auf dem Smartphone langes Drücken) öffnet ihre Aktionen in derselben Reihenfolge wie … auf der Seite; unter Mehr stehen auch In neuem Tab öffnen, In geteilter Ansicht öffnen und Unterseite hinzufügen, im Seitenbaum dazu Nach oben und Nach unten. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}"
+    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie … auf der Seite; unter Mehr stehen auch In neuem Tab öffnen, In geteilter Ansicht öffnen und Unterseite hinzufügen. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}"
    ]
   },
   {
@@ -16597,12 +16583,11 @@
    "heading": "Ordnen und verschieben",
    "anchor": "ordnen-und-verschieben",
    "paragraphs": [
-    "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an, auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
-    "– Ohne Ziehen: Nach oben und Nach unten im Menü der Seite oder Alt+↑/↓ im Seitenbaum. {since=0.18.0}",
+    "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an – auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am oberen oder unteren Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
     "– Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}",
-    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
+    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
     "– Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie Einträge, nach einer Zusammenfassung der Änderungen. Verschieben in eine Datenbank fragt: Als Einträge (Voreinstellung) oder Als Unterseiten. {since=0.13.3}",
-    "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal, ganz oder gar nicht; ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
+    "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal – ganz oder gar nicht. Ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
     "– Verschieben durchsucht die Ziele und zeigt die fünf zuletzt benutzten (Tasten). {since=0.13.3}",
     "– Verschieben in einen anderen Arbeitsbereich nimmt Unterseiten, Datenbankeinträge und Dateien mit. Freigaben für Gruppen oder Personen, die dort nicht Mitglied sind, entfallen. Datenbanken mit Relationen zu zurückbleibenden Datenbanken müssen vorher gelöst werden.",
     "– In einen anderen Bereich (oder Arbeitsbereich) verschoben, behalten Seiten die Tags und Eigenschaften des ganzen Arbeitsbereichs. Tragen sie (oder ihre Unterseiten und die Einträge ihrer Datenbanken) Tags oder Eigenschaften, die nur im bisherigen Bereich gelten, fragt ein Zwischenschritt Tags und Eigenschaften mitnehmen für jeden davon:",
@@ -16706,7 +16691,7 @@
     "– Papierkorb leeren löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.",
     "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine Sicherung. Dateinamen bleiben im Aktivitätsprotokoll.",
     "– Nach 30 Tagen im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und Vorlagen. Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter Grenzen & Aufbewahrung (0 = nie automatisch).",
-    "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig, etwa sechs Sekunden lang, mit Mauszeiger oder Fokus darauf auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
+    "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig – etwa sechs Sekunden lang, solange der Mauszeiger oder der Fokus darauf liegt auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
    ]
   },
   {
@@ -17350,7 +17335,7 @@
    "paragraphs": [
     "Reicht eine Regel nicht mehr – mehrere Schritte, Warten, Freigaben, KI, E-Mails oder andere Dienste –, öffnet das Symbol Im Canvas öffnen neben der Regel sie als Workflow: eine Workflow-Seite neben der Datenbank mit der Regel als Entwurf. Die Regel läuft weiter, bis du den Workflow aktivierst; dann wird sie in derselben Änderung durch einen Verweis ersetzt („Erweitert als Workflow“). So läuft nie beides und nie keins von beiden.",
     "Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als die Person, die ihn aktiviert – der Aktivieren-Dialog sagt das.",
-    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren Regeln aus – so entstehen keine Schleifen. Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen erscheinen als „Automationen in Datenbanken“ und lassen sich in den Einstellungen abstellen."
+    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren aus (keine Schleifen). Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen stellst du in den Einstellungen unter „Automationen in Datenbanken“ ab."
    ]
   },
   {
@@ -17363,7 +17348,7 @@
     "– Wann: täglich bzw. alle N Tage, wöchentlich bzw. alle N Wochen an einem Wochentag oder monatlich bzw. alle N Monate an einem Tag (der 31. wird in kürzeren Monaten zum letzten Tag), jeweils zu einer Uhrzeit in deiner Zeitzone. Beispiele: „Jeden Montag 09:00“, „Monatlich am 1.“, „Alle 3 Tage“.",
     "– Dann: Datensatz erstellen aus einer Datensatzvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder Aufgabe erstellen als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.",
     "Der Vorschlag „Jeden Montag 09:00 einen Datensatz anlegen“ richtet das mit der Standardvorlage ein.",
-    "> Eine geplante Regel läuft einmal je Termin – auch nach einem Neustart – und erst, seit sie gespeichert ist. Von Terminen, an denen der Server nicht lief, läuft nur der letzte, einmal. Die Einträge legt die Regel im Namen der Person an, die sie zuletzt geändert hat; hat diese kein Bearbeitungsrecht mehr oder ist die Datenbank gesperrt, ruht die Regel. Ein- und Ausschalten ändert die Person nicht.",
+    "> Eine geplante Regel läuft einmal je Termin, auch nach einem Neustart. Von Terminen, an denen der Server nicht lief, holt sie nur den letzten nach; Termine vor dem Speichern zählen nicht. Sie handelt im Namen der Person, die sie zuletzt geändert hat (Ein- und Ausschalten zählt nicht), und ruht, wenn diese kein Bearbeitungsrecht mehr hat oder die Datenbank gesperrt ist.",
     "Wiederkehrende Aufgaben, deren nächster Eintrag erst entsteht, wenn der vorige erledigt ist, stellst du im Eintrag ein, siehe Wiederkehrende Aufgaben."
    ]
   },
@@ -18021,7 +18006,6 @@
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
     "– Vergrößern zoomt an die Stelle, auf die du zeigst.",
     "– Mit dem Handy steuern zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.",
-    "– {since=0.18.0} Zurück zu Flowplan verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann Du präsentierst gerade.; Weiter steuern öffnet die Fernbedienung wieder.",
     "Der Bildschirm zeigt die Seite mit deinen Leserechten, Sprechernotizen nie. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.",
     "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist."
    ]
@@ -19006,15 +18990,6 @@
     "Welche Symbole unten stehen, wählst du selbst: unter Einstellungen → Darstellung & Sprache → Seitenleiste & Öffnen → Seitenleiste {since=0.14.1} mit einem Häkchen je Symbol, oder per Rechtsklick auf ein Symbol – auf Touchscreens langes Drücken – mit Aus Leiste ausblenden. Leiste anpassen … im selben Menü führt zur Einstellung, Alle anzeigen holt alles zurück. Die Wahl gilt für dich auf allen Geräten.",
     "Ausgeblendetes bleibt über die Schnellsuche erreichbar. Auf dem Telefon fehlt es auch unter Mehr, nur Einstellungen bleibt dort immer. Blendest du Einstellungen aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.",
     "App installieren: Im Browser führt eine kleine Karte unten in der Seitenleiste zu Einstellungen → Offline & Geräte → Apps. Das × schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit Hinweis „App installieren“ in der Seitenleiste aus, bleibt sie weg. Nicht in den Apps. {since=0.16.0}"
-   ]
-  },
-  {
-   "slug": "settings",
-   "page": "Einführung und Einstellungen",
-   "heading": "Kürzel aus einer Taste",
-   "anchor": "kuerzel-aus-einer-taste",
-   "paragraphs": [
-    "Bei Spracheingabe oder nach einem Vertipper kann ein einzelner Buchstabe etwas auslösen, etwa E in der Mail. Schalte dann in der Übersicht der Tastenkürzel unter Überall den Schalter Kürzel aus einer Taste aus: Buchstaben, Ziffern und Satzzeichen allein lösen außerhalb von Textfeldern nichts mehr aus, auch nicht G, dann T. Kombinationen mit Strg, ⌘ oder Alt, die Leertaste, Enter, Esc, die Pfeiltasten und Entf wirken weiter. Das gilt für dich auf allen Geräten."
    ]
   },
   {
@@ -20122,7 +20097,7 @@
    "heading": "In einen anderen Bereich verschieben",
    "anchor": "in-einen-anderen-bereich-verschieben",
    "paragraphs": [
-    "Unter ⋯ → Bereich bearbeiten … → Allgemein → Übergeordneter Bereich legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit Kein übergeordneter Bereich auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.",
+    "Unter ⋯ → Bereichseinstellungen … → Allgemein → Übergeordneter Bereich legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit Kein übergeordneter Bereich auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.",
     "Nach Speichern fragt Flowplan nach und nennt, wer Zugriff bekommt oder verliert:",
     "– Ohne eigene Rechte folgt der Bereich seinem neuen Platz: Es sehen ihn alle, die den übergeordneten Bereich sehen, auf der obersten Ebene das ganze Team. Rechte, die ein Bereich der obersten Ebene an einzelne Personen, Gruppen oder Gäste vergeben hat, ruhen, solange er in einem anderen liegt.",
     "– Mit eigenen Rechten sehen ihn weiterhin nur die Berechtigten.",
@@ -21268,7 +21243,7 @@
     "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
     "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
     "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
-    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.18.0}",
+    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag.",
     "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
   },
@@ -21291,7 +21266,7 @@
     "– Zugangsdaten: Du bekommst Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.",
     "– Apple: In Apple Kalender einrichten (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → Profil geladen. Mehrere Kalender auf einmal: Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.",
     "– Thunderbird und DAVx⁵: Sie nehmen die Kalender-Adresse direkt.",
-    "– Mehrere Geräte: Jedes Profil bekommt einen eigenen Zugang, ein auf dem Mac eingerichteter Kalender läuft also weiter, wenn du das Profil auf dem iPhone installierst. Zugang beenden oder Neues Passwort erzeugen beendet alle Zugänge zu diesem Kalender, auch die der Profile.",
+    "– Mehrere Geräte: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. Zugang beenden oder Neues Passwort erzeugen beendet alle Zugänge zu diesem Kalender, auch die der Profile.",
     "– Rechte: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.",
     "Für Google Kalender (ohne CalDAV-Konten) gibt es den Kalender-Sync unten."
    ]
@@ -21302,7 +21277,7 @@
    "heading": "Kontakte als Adressbuch (CardDAV)",
    "anchor": "kontakte-als-adressbuch-carddav",
    "paragraphs": [
-    "Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen (Passwort nur einmal sichtbar) und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe Als Adressbuch abonnieren."
+    "Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe Als Adressbuch abonnieren."
    ]
   },
   {
@@ -21312,7 +21287,7 @@
    "anchor": "mit-google-kalender-oder-outlook-synchronisieren",
    "paragraphs": [
     "Mit dem Kalender-Sync hältst du eine Ansicht mit Datum und einen Kalender in Google Kalender, Microsoft Outlook / 365 oder auf einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) in beide Richtungen gleich – persönlich, mit deinem eigenen Konto.",
-    "– Einstellungen → Kalender & Issues → Kalender verbinden führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an. Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud), Benutzername und ein App-Passwort (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan sucht deine Kalender selbst, bietet nur die an, in die es schreiben darf, und speichert das Passwort verschlüsselt. Serien kommen als einzelne Einträge je Termin im Zeitraum an; änderst oder löschst du einen davon, betrifft das nur diesen Termin der Serie, die Regel selbst änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.",
+    "– Einstellungen → Kalender & Issues → Kalender verbinden führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an. Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud), Benutzername und ein App-Passwort (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan findet die Kalender, in die es schreiben darf, und speichert das Passwort verschlüsselt. Änderst oder löschst du einen Termin einer Serie, betrifft das nur ihn; die Regel änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.",
     "– In der Datenbank … → Verbindungen → Kalender-Sync öffnen {since=0.18.0}, die Ansicht, das Konto und den Kalender wählen und Verbinden.",
     "Noch keine Datenbank? Wähle in Kalender verbinden unter Wo „Neue Datenbank anlegen“. {since=0.17.0}",
     "Was synchronisiert wird:",
@@ -21375,7 +21350,7 @@
    "heading": "Liste",
    "anchor": "liste",
    "paragraphs": [
-    "Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0}",
+    "Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0} Davor einsortierte Eigenschaften stehen vor dem Titel. {since=0.18.0}",
     "Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}"
    ]
   },
@@ -21385,9 +21360,10 @@
    "heading": "Feed",
    "anchor": "feed",
    "paragraphs": [
-    "Einträge samt Dokumentinhalt untereinander, wie ein Blog oder ein Protokoll. Titel, Eintrag öffnen oder die Kommentaranzahl öffnen den vollständigen Eintrag. Weitere Einträge laden in Schritten von 20.",
-    "{since=0.13.4} Kompakt zeigt Dokumente formatiert – mit Codeblöcken, Tabellen und Listen –, aber auf eine feste Höhe gekürzt und unten ausgeblendet; Vollständigen Inhalt anzeigen klappt sie auf.",
-    "{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, Alle einklappen / Alle ausklappen gilt für alle – gemerkt je Ansicht, auf allen Geräten."
+    "Einträge samt Dokumentinhalt untereinander, wie ein Blog. Titel, Eintrag öffnen oder die Kommentaranzahl öffnen den Eintrag; es laden je 20.",
+    "{since=0.13.4} Kompakt kürzt Dokumente auf eine feste Höhe; Vollständigen Inhalt anzeigen klappt sie auf.",
+    "{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, Alle einklappen / Alle ausklappen gilt für alle – gemerkt je Ansicht.",
+    "{since=0.18.0} Spalten (Ansichtseinstellungen) zeigt zwei Einträge nebeneinander."
    ]
   },
   {
@@ -21944,35 +21920,6 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagramme, Mindmaps und Prototypen",
-   "heading": "Board mit der Tastatur",
-   "anchor": "board-mit-der-tastatur",
-   "paragraphs": [
-    "Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux Strg statt ⌘):",
-    "Taste Wirkung",
-    "⌘ + Pfeiltaste Nächstes oder voriges Element auswählen, Rahmen zusammen mit ihrem Inhalt",
-    "⌘ Pos1 / Ende Erstes / letztes Element",
-    "Enter Das ausgewählte Element öffnen: Text schreiben, Kommentar, Karte, Tabelle oder die Details eines Geräts",
-    "Werkzeugtaste, dann Enter Das Element in der Mitte der Ansicht einfügen; Stempel und Kommentar auf dem Element, das du nach der Werkzeugtaste auswählst",
-    "⇧ F10 Zur Leiste des ausgewählten Elements, Esc führt zurück",
-    "Esc, dann Tab Auswahl aufheben und das Board verlassen",
-    "Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl."
-   ]
-  },
-  {
-   "slug": "whiteboard-diagrams",
-   "page": "Diagramme, Mindmaps und Prototypen",
-   "heading": "Größe und Verbindungen ohne Ziehen",
-   "anchor": "groesse-und-verbindungen-ohne-ziehen",
-   "paragraphs": [
-    "Der Knopf … (Mehr) in der Leiste eines ausgewählten Elements ändert, was sonst nur die Griffe tun:",
-    "– Größe …: Breite, Höhe und Drehung in Grad als Zahlen. Zettel, Bilder und Emojis behalten ihr Seitenverhältnis, gedrehte Elemente ihre Mitte. Felder, die ein Element nicht hat, fehlen: Ein Rahmen lässt sich nicht drehen, und die Höhe eines mitwachsenden Texts richtet sich nach seinen Zeilen.",
-    "– Start … und Ende … (Verbindungslinien): das Element wählen, an dem dieses Ende hängt. Nicht verbunden löst es und lässt es dort, wo es ist.",
-    "Racks und Geräte ändern ihre Höhe in ganzen Höheneinheiten in ihren Details."
-   ]
-  },
-  {
-   "slug": "whiteboard-diagrams",
-   "page": "Diagramme, Mindmaps und Prototypen",
    "heading": "Diagramme: Formenbibliotheken",
    "anchor": "diagramme-formenbibliotheken",
    "paragraphs": [
@@ -22251,7 +22198,7 @@
     "1. Punkt Nummerierte Liste; Enter setzt die Liste fort, eine leere Zeile beendet sie",
     "fett, kursiv, unterstrichen Einzelne Wörter hervorheben – beim Schreiben mit ⌘ B, ⌘ I, ⌘ U",
     "Text Link – oder Link in den Text einfügen in der Leiste",
-    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten Größe … {since=0.18.0}",
+    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}",
     "Links dürfen nur auf https://, http:// und mailto: zeigen oder auf ein Element desselben Boards (siehe unten); andere Adressen bleiben einfacher Text. Web-Links öffnen sich in einem neuen Tab. Daneben kann jedes Element einen eigenen Link tragen (Kettensymbol in der Leiste); ein kleines Symbol an der Ecke führt dorthin.",
     "Schlagwörter an Zetteln erscheinen als farbige Chips an der Unterkante – jedes Schlagwort hat immer dieselbe Farbe. In der Board-Suche hebt Nur Zettel mit Schlagwort alle Zettel mit diesem Schlagwort hervor und blendet den Rest ab.",
     "Neben jeder Farbpalette öffnet + das Farbrad aus den PDF-Anmerkungen (Hex-Wert, Pipette, zuletzt benutzte eigene Farben dieses Geräts) – für Zettel, Formen, Rahmen, Verbindungslinien, Striche, Text und den Stift. Eigene Farben bleiben auf der dunklen Fläche, wie gewählt. {since=0.11.4}"
@@ -22335,7 +22282,7 @@
     "– Rückgängig ⌘ Z, Wiederholen ⇧ ⌘ Z; auf iPhone und iPad auch mit den Rückgängig-Gesten des Systems. {since=0.16.0}",
     "– Dunkle Fläche (im Menü … der Leiste unten, Ansicht und Aktionen, nur im Dunkelmodus): Im Dunkelmodus liegt das Board auf einer dunklen Fläche. Schwarze Striche, Texte und Umrisse erscheinen hell, helle Notizen und Formen gedämpft, Text darauf bleibt gut lesbar; Bilder, Einbettungen und PDFs bleiben unverändert. Nur die Anzeige ändert sich: die Farben werden unverändert gespeichert, andere sehen das Board nach ihrer Einstellung, Exporte sind immer hell. Auch unter Einstellungen → Darstellung & Sprache → Whiteboard-Fläche. {since=0.11.0} Dort gibt es dieselben drei Möglichkeiten wie beim Design: Wie das Gerät (dunkel im Dunkelmodus), Hell und Dunkel – dunkel auch im hellen Modus; dann zeigt das Menü … die Dunkle Fläche ebenfalls. {since=0.16.0}",
     "– Minikarte (im Menü … der Leiste unten, Ansicht und Aktionen): eine kleine Übersicht aller Elemente mit dem sichtbaren Ausschnitt. Klicken oder Ziehen springt dorthin; mit dem Fokus auf der Minikarte verschieben die Pfeiltasten die Ansicht.",
-    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche und wählt den Treffer aus {since=0.18.0}.",
+    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche.",
     "Weit herausgezoomt bleibt das Punktraster sichtbar: Es zeigt dann nur jeden 5. (später jeden 25.) Punkt und blendet weich zwischen den Stufen über. {since=0.13.4}"
    ]
   },
@@ -22623,7 +22570,7 @@
    "heading": "Läufe und Versionen",
    "anchor": "laeufe-und-versionen",
    "paragraphs": [
-    "Der Reiter Läufe listet die neuesten 100 Läufe mit Status, Dauer und Version; ältere findest du über die Filter (fehlgeschlagen, wartend, offen, Tests) und die Suche nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
+    "Der Reiter Läufe listet jeden Lauf mit Status, Dauer und Version; filtern nach fehlgeschlagen, wartend, offen und Tests, suchen nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
     "Ein- und Ausgaben eines Laufs sieht nur die Person, als die er lief; Kolleginnen sehen Status und Fehler und debuggen mit einem eigenen Testlauf.",
     "Versionen zeigt aktivierte Versionen und Entwurfsstände in einer Zeitleiste, vergleicht zwei Stände und stellt einen als Entwurf wieder her. Der bisherige Entwurf bleibt dabei unter den Versionen, auch bei Verwerfen. {since=0.18.0}"
    ]
@@ -22892,7 +22839,7 @@
    "paragraphs": [
     "Das Arbeitsbereich-Menü zeigt deine Arbeitsbereiche in der Reihenfolge, die du wählst – auf all deinen Geräten und in den Apps gleich; die Reihenfolge der anderen ändert sich nicht. Neue Arbeitsbereiche kommen ans Ende.",
     "– Ziehen: Zieh einen Arbeitsbereich im Menü an seinen Platz oder verschieb den fokussierten Eintrag mit ⌥ ↑ / ⌥ ↓ (Alt unter Windows und Linux).",
-    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es. Mit den Pfeilen daneben geht es ohne Ziehen nach oben oder unten. {since=0.18.0}",
+    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es.",
     "– Tastatur: ⌘ ⇧ 1 … 9 (Strg Umschalt unter Windows und Linux) öffnet den 1. … 9. Arbeitsbereich dieser Reihenfolge. Hältst du ⌘ ⇧ kurz gedrückt, stehen die Nummern neben dem aktuellen Arbeitsbereich und im offenen Menü (Tastenkürzel)."
    ]
   },
@@ -25097,7 +25044,7 @@
     "Highlights get the tags from the extension's window as well: in a database in the Tags property, on a page as the page's tags – the ones it has stay, missing ones are added. {since=0.14.0} Tags you may not create are added below the quote if they aren't there yet. {since=0.13.2}",
     "The same passage of the same web page is added only once: highlighting it again into the same page or database adds nothing, and the extension says Already highlighted. {since=0.13.2}",
     "A green check mark on the icon confirms the save, a red exclamation mark reports an error (such as an expired token).",
-    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds (not while the pointer or the focus is in it; Esc closes it {since=0.18.0}) and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
+    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
     "Change the shortcuts in Chrome at chrome://extensions/shortcuts, in Firefox under Add-ons → gear → Manage Extension Shortcuts."
    ]
   },
@@ -25458,7 +25405,7 @@
     "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
-    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
+    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
     "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
     "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
@@ -25467,7 +25414,6 @@
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
-    "Esc Decline a ringing call – with the focus in its card {since=0.18.0}",
     "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
@@ -25666,7 +25612,7 @@
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
     "– The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.",
-    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– Upload in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
     "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
@@ -25708,7 +25654,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Reply in thread opens the thread beside the conversation, on a phone in its place; Esc closes it {since=0.18.0}. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
+    "Reply in thread opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
    ]
   },
   {
@@ -28323,8 +28269,8 @@
    "heading": "Turn a record into a page",
    "anchor": "turn-a-record-into-a-page",
    "paragraphs": [
-    "Turn into page … (record menu, More) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:",
-    "– Title, icon and cover come along, the record's document becomes the page's content; files and images stay the same (they then belong to the page).",
+    "Turn into page … (record menu, More) makes a record a standalone document page. You need edit access to the record and write access at the target:",
+    "– Title, icon and cover come along, the record's document becomes the page's content; files and images then belong to the page.",
     "– The properties stay as a \"Property: value\" list at the top of the page (also in Markdown exports); the dialog can drop them.",
     "– The tags from multi-selects with the workspace's tags become the page's tags.",
     "– Comments, text comments, tasks and versions come along; record favourites become page favourites.",
@@ -28340,15 +28286,15 @@
    "heading": "Copy and move records",
    "anchor": "copy-and-move-records",
    "paragraphs": [
-    "A right-click on a record opens its menu in every view: Open, Duplicate, Move to …, Copy to …, More and Move to trash; the record's ⋯ has the same {since=0.18.0}. With several selected, it applies to all; the selection's bar stays while you scroll.",
+    "A right-click on a record opens its menu in every view: Open, Duplicate, Move to …, Copy to …, More and Move to trash; the record's ⋯ has the same {since=0.18.0}. It applies to all selected; the selection's bar stays while you scroll.",
     "Copying records: select them, then Copy in the selection bar (or ⌘/Ctrl C with no text selected). The clipboard gets the visible columns as header row and the values as shown.",
     "The dialog asks for the target database in the same workspace:",
     "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see are copied too, except from the trash; references to other files keep their permissions.",
-    "– Move takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).",
+    "– Move takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the target it gets the next number (ticket ID).",
     "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. Create missing properties in the target adds the rest.",
     "– Text in a number property and further options of a single select end up below the record's text; read-restricted values are missing. {since=0.17.1}",
     "– Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.",
-    "Dragging is quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them there; with Alt held they are copied. Flowplan saves a state of the source beforehand."
+    "Quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them; Alt copies. Flowplan saves a state of the source beforehand."
    ]
   },
   {
@@ -29866,7 +29812,7 @@
    "heading": "HTML files",
    "anchor": "html-files",
    "paragraphs": [
-    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Tab takes you into the preview, where the arrow keys scroll it; ⇧ Tab leads back. {since=0.18.0} Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
+    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
    ]
   },
   {
@@ -31362,14 +31308,14 @@
     "flowlet.ready Promise of the handshake: blockType, readOnly, grants, settings, context, bindings (per data source bound and the mapped properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Block state changed elsewhere; theme, contrast or locale changed. Returns a function to stop.",
     "flowlet.state.get(), .set(data, text), .patch(ops, text) The block's state. ops: { op: \"set\" \\ \"delete\" \\ \"merge\", path: [...], value }. text goes into search.",
-    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor.",
+    "flowlet.records.query(source, query) { records: [{ id, values }], total, cursor, colors }. query: filter ({ join, rules: [{ property, op, value }] }), sort ([{ property, direction }]), limit, cursor. colors names, per select property, the colour of the values in the answer ({ kind: { Feast: \"purple\" } }), in CSS var(--fp-color-purple). {since=0.18.0}",
     "flowlet.records.subscribe(source, query, fn) Like query, then again on every change. Returns a function to stop.",
     "flowlet.records.update(source, id, values), .create(source, values) The changed or new record.",
     "flowlet.emit(event, values) Reports an event to workflows.",
     "flowlet.live.send(data), .on(fn) With permission live: a short message to the others who have the same block open; fn gets { from: { id }, data }.",
     "flowlet.context() Theme, locale, surface (the place), and with permission page and user.",
     "flowlet.snapshot.provide(fn) The function that provides the still picture.",
-    "flowlet.openPage(id), .openRecord(source, id) Opens a page or a record.",
+    "flowlet.openPage(id), .openRecord(source, id) Opens a page or a record. A record shows over the current page {since=0.18.0}, unless its database opens records beside or as a page.",
     "flowlet.openUrl(url) Opens an http(s) address after the reader confirms.",
     "flowlet.toast(text, \"info\" \\ \"error\") A short message in Flowplan.",
     "Live messages are for what passes – cursors, \"is typing\", a started timer. They are never stored, and from.id is a random id per open frame, not a person. What must last belongs in the state or in records.",
@@ -32247,7 +32193,8 @@
    "anchor": "",
    "paragraphs": [
     "What each widget of the home page shows – and how Focus & time helps you work with focus and keep an eye on your hours.",
-    "How to add, move and set up widgets is described under Customize your home page. Every widget has a heading of its own in the gear and, where it fits, further settings."
+    "How to add, move and set up widgets is described under Customize your home page. Every widget has a heading of its own in the gear and, where it fits, further settings.",
+    "{since=0.18.0} A record opens in the middle, over the home page, and closing it brings you back. If its database opens records beside or as a page, and on phones, it opens in its database."
    ]
   },
   {
@@ -32994,7 +32941,7 @@
    "anchor": "overview-on-the-journal-page",
    "paragraphs": [
     "– Streak: how many days in a row you have written, plus the longest streak, entries and words.",
-    "– Heatmap: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry; on a phone a tap shows the month as a calendar. With the keyboard, ↑/↓ go from day to day, ←/→ by a week, Home/End to the first and last one. {since=0.18.0}",
+    "– Heatmap: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry. {since=0.18.0}",
     "– On this day: entries from a week, a month, half a year and whole years ago.",
     "– Last 30 days: the course of every tracker.",
     "– List or calendar: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.",
@@ -33268,7 +33215,7 @@
    "anchor": "",
    "paragraphs": [
     "All shortcuts at a glance. On Windows and Linux, Ctrl stands for ⌘ and Alt for ⌥.",
-    "Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts; with a Russian layout, ⌘ Z is the key with “Я”. {since=0.9.8}"
+    "Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts – with a Russian layout, ⌘ Z is the key with “Я”. {since=0.9.8}"
    ]
   },
   {
@@ -33288,20 +33235,19 @@
     "⌘ ⌥ B / V Show or hide the sidebar / the document list {since=0.14.1}",
     "⌘ ⌥ Z Focus mode on or off",
     "⌘ ⌥ K Show or hide comments",
-    "⌘ ⌥ A Open or close Ask AI (with the panel open, focus moves into it first)",
+    "⌘ ⌥ A Open or close Ask AI (when the panel is open, focus moves into it; from there the shortcut closes it)",
     "⌘ ⌥ S Open or close the split view",
     "⌘ ⌥ P Present the document",
     "⌘ P With a page open: print options, then print (Enter); otherwise the browser's print",
     "⌘ ⌥ Y Journal: open today (of the journal used last)",
     "⌘ ⌥ X Collapse all sections (of the open document or record)",
     "⌘ ⌥ O Expand all sections",
-    "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
+    "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing – there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
     "– Light or dark theme (no default, your own shortcut possible)",
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
-    "Tabs, colours, filters and scales are one stop each for Tab; inside, the arrow keys, Home and End choose. Where a choice saves right away, confirm it with Enter. {since=0.18.0}",
     "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved. On a Mac, ⌘ , opens the app's settings (desktop app 1.6.2), also while writing; Subscript is in the text menu."
    ]
   },
@@ -33311,7 +33257,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other – first G, then the second – take you to a place. After the G a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥, they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33334,13 +33280,14 @@
    "heading": "Your own shortcuts",
    "anchor": "your-own-shortcuts",
    "paragraphs": [
-    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: then press the new combination; Esc cancels. It applies at once, for your account on all devices and browsers.",
-    "The search field filters by action or keys; Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
-    "– The arrow resets an action to its default, × removes its shortcut, Reset all restores every default. Your own are marked Custom.",
-    "– Single-key shortcuts can be switched off. {since=0.18.0}",
-    "– The shortcuts of the editor, page tree, presentations and split view are fixed.",
+    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? in the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button, then press the new combination – Esc cancels. It applies at once, for your account on all devices.",
+    "The search field at the top filters by action or keys – Ctrl, Cmd and ⌘ are the same, as are Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
+    "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
+    "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
+    "– Combinations without ⌘, Ctrl or ⌥ (like ?) only work outside text fields and the editor.",
+    "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
-    "While changing, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts alone. {since=0.14.0}",
+    "When changing a shortcut, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts on its own. {since=0.14.0}",
     "In the iPad app with a hardware keyboard, holding ⌘ lists the shortcuts with ⌘, ⌃ or ⌥, your own included.",
     "The overview names the keys as your device does (⌘ ⌥ on a Mac, Ctrl Alt elsewhere); the API command shortcuts.save stores the same settings (API and webhooks)."
    ]
@@ -33377,10 +33324,10 @@
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
     "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
-    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.18.0}",
+    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6}",
     "⌥ F10 Open the text menu, with table cells selected their menu {since=0.18.0}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X With blocks selected: copy / cut them; ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X With blocks selected: copy / cut the blocks – ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -33398,9 +33345,8 @@
    "paragraphs": [
     "Shortcut Effect",
     "↑ / ↓ Move between pages",
-    "→ / ← Expand or collapse sub-pages, also the year and month folders of a journal",
+    "→ / ← Expand or collapse sub-pages – also the year and month folders of a journal",
     "Enter Open the page",
-    "⌥ ↑ / ↓ Move the page up or down {since=0.18.0}",
     "⇧-click Select several pages",
     "⌘-click / middle mouse button Open in a new tab {since=0.9.6}",
     "⌘ ⇧-click Open in the split view {since=0.9.6}"
@@ -33415,7 +33361,7 @@
     "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"), with its path. {since=0.17.1} Only allowed places appear. Without a search, Recently used lists your last five destinations (this browser).",
     "Shortcut Effect",
     "↑ / ↓ Move between the destinations",
-    "Enter Move the page there; for a database, choose the record (or none) first",
+    "Enter Move the page there – for a database, choose the record (or none) first",
     "Esc Clear the search, a second time close the dialog"
    ]
   },
@@ -33438,7 +33384,7 @@
    "heading": "Flashcards",
    "anchor": "flashcards",
    "paragraphs": [
-    "In the focus mode of a study session. Set your own shortcut for Study: open the due cards under Your own shortcuts.",
+    "In the focus mode of a study session. A shortcut of your own for Study: open the due cards is set under Your own shortcuts.",
     "Shortcut Action",
     "Space / Enter Show the answer; revealed: Good or the suggestion (typed, multiple choice)",
     "1 2 3 4 Again / Hard / Good / Easy",
@@ -33464,7 +33410,7 @@
     "⌘ 1 … ⌘ 9 (desktop app only) Tab 1–8 / last tab",
     "Hold ⌘ (desktop app) Show the tabs' numbers {since=0.14.0}",
     "← → Home End (tab focused) Move between tabs; Enter opens, Delete closes, ⌥ ⇧ ←/⌥ ⇧ → moves",
-    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
+    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs – Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
    ]
   },
   {
@@ -33500,7 +33446,7 @@
     "⌘ Z / ⇧ ⌘ Z Undo / redo",
     "↑ / ↓ Move the selected device in its rack by one unit (with ⇧ by five)",
     "⌥ ↑ / ↓ Change the selected device's height by one unit",
-    "Enter Open the selected element; more on the keyboard {since=0.18.0}"
+    "Enter On a rack, device or cable: open its details"
    ]
   },
   {
@@ -33518,15 +33464,6 @@
     "Esc Cancel lifting or dragging; nothing is changed",
     "⌥ ↑ / ↓ Move the record up/down one place right away",
     "Enter (not lifted) Open the Move record dialog"
-   ]
-  },
-  {
-   "slug": "keyboard-shortcuts",
-   "page": "Keyboard shortcuts",
-   "heading": "In a table",
-   "anchor": "in-a-table",
-   "paragraphs": [
-    "The arrow keys, Home and End move between the cells, ⌘ Home/End to the first or last record. Enter or F2 edits the cell, Space ticks a checkbox."
    ]
   },
   {
@@ -33581,7 +33518,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "All keys on a workflow's canvas are listed under Workflows → Keyboard."
+    "On a workflow's canvas: Tab between nodes, arrow keys move, Enter opens the panel, A appends a node, C connects, Delete deletes, Ctrl+D duplicates, L switches to the list, F fits the view. The overview is under Workflows → Keyboard."
    ]
   },
   {
@@ -34192,10 +34129,10 @@
     "– with ⌘ ⇧ L (Windows/Linux: Ctrl Shift L) for the block the cursor is in.",
     "The address is copied; pasted into other apps (mail, chat, Word) it shows as a link with the text \"Page › start of the block\".",
     "Pasting a link",
-    "Paste a copied block link into a document or record of the same workspace (⌘ V): it becomes a page link with the text \"Page › start of the block\". If text is selected, that text becomes the link. @ also finds headings and blocks of other pages: @Project › Goals (or @Project#Goals) shows the headings of the page \"Project\" that contain \"Goals\"; a single search word also finds paragraphs with that text. Headings of the current page are listed as \"This page › …\".",
+    "Paste a copied block link into a document or record of the same workspace (⌘ V): it becomes a link styled like a page link, with the text \"Page › start of the block\". If text is selected, that text becomes the link. @ also finds headings and blocks of other pages: @Project › Goals (or @Project#Goals) shows the headings of the page \"Project\" that contain \"Goals\"; a single search word also finds paragraphs with that text. Headings of the current page are listed as \"This page › …\".",
     "When the linked page (or record) is renamed, the page title in the link text changes along; the part after \"›\" stays as it is. On hover, the preview shows the block's current text.",
     "Opening a link",
-    "A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with a notice.",
+    "A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with the notice \"This block no longer exists – the page is open.\"",
     "Good to know",
     "– A block keeps its link when it is edited, moved (also cut and pasted) or turned into another kind. Copies – Duplicate or copy and paste within the same document – get a link of their own. When Enter splits a block, the link stays with the first part.",
     "– Preview and link text only show what you may read: for a page you cannot read, only \"Linked block\" appears, without text.",
@@ -34212,7 +34149,7 @@
     "Embed page shows another page or one of its sections live in a document – like ![[Note]] in Obsidian. Type /embed (or in the block menu More → Add block below, then Embed page), search for the page and choose Whole page or a heading under Section; Embed inserts the block. It is quicker with ![[Title]] or ![[Title#Heading]] alone on a line – typed or pasted: when there is a document of that title, it becomes the embed.",
     "– Always current: the block shows the content as it is right now. When someone changes the source, the embed follows within seconds, without reloading.",
     "– A section runs from its heading to the next heading of the same or a higher level. Renaming the heading keeps the section embedded.",
-    "– Read-only: you edit at the source – a click on the header with title and section, or on Open, takes you there.",
+    "– Read-only: you edit at the source – a click on the header with title and section, or on Open, takes you there. Writing directly in the embed is not possible (yet).",
     "– Permissions: everyone sees the content with their own permissions. Whoever may not read the source sees only No access – no title, no content. When the source is in the trash or the archive, behind a journal PIN or in an encrypted space, a note says so.",
     "– Limits: documents can be embedded; at most 300 blocks are shown, the rest is on the page. An embed inside an embed still shows, one level deeper only as a link. A page that embeds itself shows a note.",
     "– Linked from: an embed counts as a link to its source – under Linked from and in the graph.",
@@ -34226,8 +34163,8 @@
    "heading": "Graph of links",
    "anchor": "graph-of-links",
    "paragraphs": [
-    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear once a link connects them. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
-    "– Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, +/− zoom, 0 shows everything. {since=0.18.0}",
+    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
+    "– Drag to pan, scroll or use two fingers to zoom, click to open a page or record.",
     "– Hovering highlights a page and its neighbours; Highlight marks pages by title.",
     "– Connect sub-pages also shows the page hierarchy (dashed), Pages without connections shows or hides single pages.",
     "– Journal days controls the days of journals: hide, one dot per month (default; it gathers the links of all its days, a click opens the journal) or show each day.",
@@ -34338,7 +34275,7 @@
    "paragraphs": [
     "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Deleting for good asks first.",
     "On phones, long-press a mail, tap others. Below: Move, More, Move to trash. Back ends the selection.",
-    "See also: new mail while locked, Website icons, switching off single-key shortcuts."
+    "See also: new mail while locked, Website icons."
    ]
   },
   {
@@ -34420,7 +34357,7 @@
     "– As a page … creates a page with the sender, date and the mail's text as a quote.",
     "– To a record … makes it a record of a database you choose.",
     "– Insert into a page … puts a mail card into a document (see below).",
-    "What you save in Flowplan this way is an ordinary page or task: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog always says so.",
+    "What you save in Flowplan this way is an ordinary page or task: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.",
     "A contact's record shows the mails with them; attach single ones on purpose (CRM with Flowplan)."
    ]
   },
@@ -34430,8 +34367,8 @@
    "heading": "Mail cards in pages",
    "anchor": "mail-cards-in-pages",
    "paragraphs": [
-    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert; the card lands at the end of the page. Copy puts it on the clipboard for any page with blocks.",
-    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox (their own or a shared one) open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
+    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert – the card lands at the end of the page. Copy puts it on the clipboard for any block page.",
+    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
    ]
   },
   {
@@ -36063,7 +36000,7 @@
     "Header",
     "– Event ▾: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under Other entries of this day. An event fills in title, date and attendees.",
     "– Title (default \"New meeting\"), the date as a date mention, attendees (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row Add guest \"…\" adds the person by name.",
-    "– Full page enlarges the block, Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
+    "– Full page enlarges the block. Settings (gear) opens a menu – a bottom sheet on phones:",
     "– Continue recording (red dot), Re-generate summary, Transcribe again (while the audio is kept),",
     "– the meeting's Language (for transcription and summary; Automatic = the interface language), Instructions (presets or Custom … with your own text), Consent (confirm before recording, notice text, play the notice – applies to the whole workspace), Upload recording …, One combined track (when the meeting's sound is recorded too),",
     "– Copy link to meeting,",
@@ -38015,8 +37952,6 @@
     "⇧ ⌘ ↵ New sheet after the current one",
     "⌥ ↓ / ⌥ ↑ Next / previous sheet",
     "⌘ S Save now",
-    "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.18.0}",
-    "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.18.0}",
     "On Windows and Linux use Ctrl instead of ⌘ and Alt instead of ⌥. On an iPad with a keyboard the same shortcuts apply."
    ]
   },
@@ -38047,8 +37982,7 @@
    "heading": "Selecting with the lasso",
    "anchor": "selecting-with-the-lasso",
    "paragraphs": [
-    "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own.",
-    "{since=0.18.0} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines only have a length (as the width) and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
+    "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own."
    ]
   },
   {
@@ -38335,7 +38269,7 @@
    "paragraphs": [
     "Under Settings → Notifications:",
     "– Enable push – the browser asks for permission. This applies per device.",
-    "– In the card Notification kinds, set the switches Inbox, Push and E-mail (if the instance sends any) per kind – every change is saved at once. On a phone every kind is a card of its own with labelled switches.",
+    "– In the card Notification kinds, set the switches Inbox, Push and E-mail per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.",
     "– Use Send test notification to check that everything arrives (see below).",
     "Push notifications open the page concerned. No document content appears on the lock screen.",
     "> iPhone and iPad (iOS 16.4 or later): open Flowplan in Safari over HTTPS, Add to Home Screen and start it from that icon. Only there can push be enabled.",
@@ -38479,7 +38413,7 @@
    "heading": "Spreadsheets",
    "anchor": "spreadsheets",
    "paragraphs": [
-    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. Tab goes from cell to cell, Esc and then Tab leaves the grid. A screen reader reads the chosen cell and its value. {since=0.18.0}",
+    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.",
     "The Data menu holds:",
     "– Sort ascending and Sort descending: whole rows are ordered by the column of the chosen cell. With First row is a heading, that row stays on top.",
     "– Conditional formatting …: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.",
@@ -39597,7 +39531,7 @@
     "The … menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with Appearance, More (Edit, Share & export, View, Manage) and Move to trash. {since=0.18.0}",
     "Action Effect",
     "Change icon, change cover Emoji, Icons (in ten colours), Image or Remove icon {since=0.12.4}; upload, choose or Draw a cover (Edit drawing reopens it {since=0.11.3}), position, crop or rotate it {since=0.13.0}.",
-    "Full width The content uses the whole window width, for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
+    "Full width The content uses the whole window width – for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
     "Change font Default, serif or mono for this page.",
     "Read-only No accidental changes until someone switches it off (details).",
     "Duplicate A copy with sub-pages, databases and files; internal links point to the copies.",
@@ -39611,7 +39545,7 @@
     "Archive See Archive.",
     "Move to trash Removes the page with its sub-pages; restorable.",
     "Clicking a page's icon opens the picker for an emoji, an icon or your own picture; Add cover appears when the pointer is over the title (always on a phone). Next to the title under Settings → Appearance & language → Page icon puts the icon small beside the title instead of large above it, and Add cover in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.",
-    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Move to trash button: the image goes to the trash under Deleted files, Undo brings it back, as in Media, with edit rights. Encrypted spaces have no covers. {since=0.11.0}",
+    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Move to trash button: the image goes to the trash under Deleted files, Undo brings it back – as in Media, for whoever may edit the page. Encrypted spaces have no covers. {since=0.11.0}",
     "Pictures from the image library: when the image library is set up, Change cover has an Image library tab for pictures (or Random to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}",
     "On a phone a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and ⋯. Follow, Favourite and Share head the ⋯ menu with their state, Reading mode below. The comments button shows in the bar only with open comments, with their count; otherwise Comments is in the menu. The saving cloud appears only offline, with pending changes or after an error."
    ]
@@ -39622,7 +39556,7 @@
    "heading": "Right-click in the sidebar",
    "anchor": "right-click-in-the-sidebar",
    "paragraphs": [
-    "Right-clicking a page in the page tree or under favourites (a long press on a phone) opens its actions in the same order as … on the page; More also has Open in new tab, Open in split view and Add sub-page, in the page tree Move up and Move down as well. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
+    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as … on the page; More also has Open in new tab, Open in split view and Add sub-page. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
    ]
   },
   {
@@ -39640,8 +39574,7 @@
    "heading": "Arrange and move",
    "anchor": "arrange-and-move",
    "paragraphs": [
-    "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds), also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
-    "– Without dragging: Move up and Move down in the page's menu or Alt+↑/↓ in the page tree. {since=0.18.0}",
+    "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds) – also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
     "– Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}",
     "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Make read-only and Allow editing, Add to favourites or Remove from favourites, and Copy links. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
     "– Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as records, after a summary of the changes. Into a database, Move asks: As records (the default) or As sub-pages. {since=0.13.3}",
@@ -39652,7 +39585,7 @@
     "– Map to a tag or a property of the same type at the destination – the one with the same name is suggested if there is one,",
     "– Copy to “destination” – a tag or property of its own in the destination space, with all values (the default when there is nothing of the same name there; if the name is taken there, the copy gets the old space's name added, e.g. “Phase (Sales)”),",
     "– Remove – the values are lost then.",
-    "Without this choice nothing moves, not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. Undo brings the pages back with their tags. The originals in the old space stay.",
+    "Without this choice nothing moves – not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. Undo brings the pages back with their tags. The originals in the old space stay.",
     "> Moved pages keep their address: links work as long as the reader has access in the new workspace."
    ]
   },
@@ -39687,7 +39620,7 @@
    "heading": "Order of spaces",
    "anchor": "order-of-spaces",
    "paragraphs": [
-    "Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:",
+    "Workspace owners decide in which order the spaces appear in the sidebar – the same for every member:",
     "– Drag: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.",
     "– Keyboard and phone: Move up or Move down in the space's menu. Screen readers announce the new position.",
     "– Settings → Spaces lists the spaces in the same order, with arrows to move them.",
@@ -39695,7 +39628,7 @@
     "– New spaces go to the end, a duplicated space right after its original.",
     "– A space restored from the trash returns to its old place.",
     "– A restore archive keeps the order of its spaces; on import they go to the end.",
-    "– Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere; reordering changes nothing about visibility."
+    "– Spaces you cannot see – private spaces of others, encrypted spaces without the key – keep their place. Their names appear nowhere; reordering changes nothing about visibility."
    ]
   },
   {
@@ -39705,7 +39638,7 @@
    "anchor": "collapse-and-expand-the-sidebar",
    "paragraphs": [
     "A click on a space's name collapses its pages or expands them again, and the same works for Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone Favourites and Collections start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}",
-    "Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
+    "Flowplan remembers what you expanded and collapsed – in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
     "– Open page: opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This only lasts for the visit – after a reload, only what you expanded yourself stays open (plus the way to the page that is open).",
     "– Expand all / Collapse all: in a space's … menu under More, for all pages of the space.",
     "– While filtering the page tree, everything with matches is open.",
@@ -39731,7 +39664,7 @@
    "paragraphs": [
     "Right-click a page with sub-pages (a long press on a phone) or ⋯ on the open page → More → Focus in sidebar: the page tree then shows only this page and its sub-pages, the page itself at the top and always expanded.",
     "– Above the tree, ← goes up one level, and the path shows where you are: a click on a page above focuses it, a click on the space shows the whole tree. × (or Esc in the tree) ends the focus.",
-    "– Opening a page outside the branch (via search, a link or back/forward) shows the whole tree again, with a short note and Focus again.",
+    "– Opening a page outside the branch – via search, a link or back/forward – shows the whole tree again, with a short note and Focus again.",
     "– Flowplan remembers the focus per workspace on this device, also after reloading. Drag and drop works within the branch.",
     "– Browsing one place: the document list. {since=0.14.1}"
    ]
@@ -39748,7 +39681,7 @@
     "– Empty trash deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.",
     "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links then point to a deleted page. Only a backup restores it. File names stay in the activity log.",
     "– After 30 days in the trash everything is deleted permanently by itself – pages, spaces, records, files and templates. The line at the top names the period, and every page shows how many days it has left. Admins change the period under Limits & retention (0 = never automatically).",
-    "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo, for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
+    "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo – for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
    ]
   },
   {
@@ -40392,7 +40325,7 @@
    "paragraphs": [
     "For more than a rule can do – several steps, waits, approvals, AI, e-mails or other services –, the Open in canvas icon next to the rule opens it as a workflow draft on a page next to the database. The rule runs until you activate the workflow, which replaces it in the same change (“Extended as a workflow”): never both, never neither.",
     "The difference: a rule acts for the database, a workflow runs as the person who activates it – the activate dialog says so.",
-    "> Rules run on the server; what they change triggers no further rules, so they cannot loop. Overdue records are checked every few minutes; each rule fires once per record and date. If one fails, its creator (else the owners) gets one message. {since=0.18.0} Notifications appear as “Database automations” (can be switched off in the settings)."
+    "> Rules run on the server; what they change triggers no further rules (no loops). Overdue records are checked every few minutes; each rule fires once per record and date. If one fails, its creator (else the owners) gets one message. {since=0.18.0} Switch notifications off under “Database automations” in the settings."
    ]
   },
   {
@@ -40405,7 +40338,7 @@
     "– When: every N days, every N weeks on a weekday or every N months on a day (the 31st becomes the last day of shorter months), at a time in your time zone. E.g. “Every Monday at 09:00”, “Every 3 days”.",
     "– Then: Create a record from a record template (properties and text) or empty. Dates relative to the run, e.g. “Due: +3 days”. Or create a task as a record in a task database, such as “Standup {{Today}}” for the person who saves the rule {since=0.11.0}. If that fails, the date counts as done and the message goes to your inbox.",
     "A suggestion sets up “every Monday at 09:00” with the default template.",
-    "> A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of dates the server missed, only the latest runs. It creates records on behalf of whoever last changed it; without edit rights or while the database is locked, it rests. Switching it on or off keeps that person.",
+    "> A scheduled rule runs once per date, also after a restart; dates before it was saved do not count. Of dates the server missed, only the latest runs. It acts for whoever last changed it (not: switched it on or off) and rests without edit rights or while the database is locked.",
     "Repeating tasks (the next record once the previous one is done) are set in the record, see Repeating tasks."
    ]
   },
@@ -41063,7 +40996,6 @@
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
     "– Zoom in enlarges the place you point at.",
     "– Control with a phone shows a QR code that opens the same remote on your phone. It obeys only you.",
-    "– {since=0.18.0} Back to Flowplan leaves the remote, the presentation goes on. You are presenting. then stands at the bottom; Go on controlling opens the remote again.",
     "The display shows the page with your read rights, and never the speaker notes. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.",
     "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes."
    ]
@@ -42048,15 +41980,6 @@
     "You choose which symbols sit at the bottom: under Settings → Appearance & language → Sidebar & opening → Sidebar {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick Hide from toolbar. Customise toolbar… in the same menu leads to the setting, Show all brings everything back. Applies on all devices.",
     "Hidden places stay reachable through the quick search. On a phone they are left out under More as well; only Settings always stays there. If you hide Settings, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.",
     "Install the app: in the browser, a small card at the bottom of the sidebar leads to Settings → Offline & devices → Apps. × closes it until your next visit; after three closes, or with “Install the app” hint in the sidebar off, it stays away. Not in the apps. {since=0.16.0}"
-   ]
-  },
-  {
-   "slug": "settings",
-   "page": "Introduction and settings",
-   "heading": "Single-key shortcuts",
-   "anchor": "single-key-shortcuts",
-   "paragraphs": [
-    "With speech input or a slip, a single letter can trigger something, such as E in Mail. Then switch off Single-key shortcuts in the shortcut overview under Everywhere: letters, digits and punctuation alone then do nothing outside text fields, nor does G, then T. Combinations with Ctrl, ⌘ or Alt, the space bar, Enter, Esc, the arrow keys and Delete keep working. Applies on all devices."
    ]
   },
   {
@@ -43164,7 +43087,7 @@
    "heading": "Move into another space",
    "anchor": "move-into-another-space",
    "paragraphs": [
-    "Under ⋯ → Edit space … → General → Parent space you put a space into another one, a sub-space into another parent, or with No parent space at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.",
+    "Under ⋯ → Space settings … → General → Parent space you put a space into another one, a sub-space into another parent, or with No parent space at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.",
     "After Save, Flowplan asks first and names who gets or loses access:",
     "– Without access of its own, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.",
     "– With access of its own, still only the people listed see it.",
@@ -44308,7 +44231,7 @@
     "– A click on an hour creates an appointment, All day + an all-day record.",
     "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
     "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
-    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.18.0}",
+    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day.",
     "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
@@ -44331,7 +44254,7 @@
     "– Credentials: you get a server, a username and a password that is shown only once.",
     "– Apple: Set up in Apple Calendar downloads a configuration profile with the account – install it under Settings → Profile Downloaded. Several calendars at once: Settings → Calendars & issues → On iPhone, iPad and Mac. By hand: Add account → Other → CalDAV account, type “Manual”.",
     "– Thunderbird and DAVx⁵: they take the calendar address directly.",
-    "– Several devices: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. End access or Create new password ends all accesses to this calendar, those of profiles included.",
+    "– Several devices: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. End access or Create new password ends all accesses to this calendar, those of profiles included.",
     "– Permissions: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.",
     "Google Calendar has no CalDAV; use the calendar sync below."
    ]
@@ -44352,7 +44275,7 @@
    "anchor": "sync-with-google-calendar-or-outlook",
    "paragraphs": [
     "Calendar sync keeps a view with a date and a calendar in Google Calendar, Microsoft Outlook / 365 or on a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) the same both ways – personally, with your own account.",
-    "– Settings → Calendars & issues → Connect calendar goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in. With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. caldav.icloud.com or your Nextcloud), username and an app password (required for iCloud). Flowplan looks up your calendars, offers only those it may write to and stores the password encrypted. Series arrive as single records, one per occurrence in the period; changing or deleting one affects only that occurrence, and the rule itself is changed in the calendar. Reminders, attendees and location stay.",
+    "– Settings → Calendars & issues → Connect calendar goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in. With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. caldav.icloud.com or your Nextcloud), username and an app password (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.",
     "– In the database, open … → Connections → Calendar sync {since=0.18.0}, pick the view, the account and the calendar, and Connect.",
     "No database yet? Choose “Create a new database” in Connect a calendar under Where. {since=0.17.0}",
     "What is synced:",
@@ -44415,8 +44338,8 @@
    "heading": "List",
    "anchor": "list",
    "paragraphs": [
-    "Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}",
-    "Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}"
+    "Compact rows: the title and as many filled-in properties as fit (phones: three). {since=0.17.0} Properties ordered before the title stay there. {since=0.18.0}",
+    "Drag the titles' right edge to set their width; double-click for automatic. {since=0.13.3}"
    ]
   },
   {
@@ -44425,9 +44348,10 @@
    "heading": "Feed",
    "anchor": "feed",
    "paragraphs": [
-    "Records with their document below each other, like a blog. Title, Open record or comments open the record; 20 load at a time.",
-    "{since=0.13.4} Compact shows documents formatted but cut to a fixed height; Show full content expands them.",
-    "{since=0.14.0} A record's arrow folds it to title and properties, Collapse all folds all – kept per view across devices."
+    "Records with their document below each other, like a blog. Title, Open record or comments open it; 20 load at a time.",
+    "{since=0.13.4} Compact cuts documents to a fixed height; Show full content expands them.",
+    "{since=0.14.0} A record's arrow folds it to title and properties, Collapse all folds all – kept per view.",
+    "{since=0.18.0} Columns (view settings) shows two records side by side."
    ]
   },
   {
@@ -44984,35 +44908,6 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagrams, mind maps and prototypes",
-   "heading": "Board by keyboard",
-   "anchor": "board-by-keyboard",
-   "paragraphs": [
-    "While the board itself has the focus (on Windows and Linux, use Ctrl instead of ⌘):",
-    "Key Effect",
-    "⌘ + arrow key Select the next or previous element, frames together with what lies in them",
-    "⌘ Home / End First / last element",
-    "Enter Open the selected element: write its text, open a comment, card or table, or the details of a device",
-    "Tool key, then Enter Insert the element in the middle of the view; stamps and comments on the element you select after the tool key",
-    "⇧ F10 To the bar of the selected element, Esc leads back",
-    "Esc, then Tab Clear the selection and leave the board",
-    "Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped."
-   ]
-  },
-  {
-   "slug": "whiteboard-diagrams",
-   "page": "Diagrams, mind maps and prototypes",
-   "heading": "Size and connections without dragging",
-   "anchor": "size-and-connections-without-dragging",
-   "paragraphs": [
-    "The … button (More) in the bar of a selected element changes what otherwise only the handles do:",
-    "– Size …: width, height and rotation in degrees as numbers. Sticky notes, images and emojis keep their proportions, rotated elements their centre. Fields an element does not have are left out: a frame cannot be rotated, and the height of a text that grows follows its lines.",
-    "– Start … and End … (connectors): choose the element this end is attached to. Not connected detaches it and leaves it where it is.",
-    "Racks and devices change their height in whole rack units in their details."
-   ]
-  },
-  {
-   "slug": "whiteboard-diagrams",
-   "page": "Diagrams, mind maps and prototypes",
    "heading": "Diagrams: shape libraries",
    "anchor": "diagrams-shape-libraries",
    "paragraphs": [
@@ -45291,7 +45186,7 @@
     "1. item Numbered list; Enter continues, an empty line ends it",
     "bold, italic, underline Emphasis, while typing ⌘ B, ⌘ I, ⌘ U",
     "text Link – or Insert a link into the text in the bar",
-    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom Size … {since=0.18.0}",
+    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}",
     "Links may only point to https://, http:// and mailto: or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a link of its own (chain icon in the bar); a small icon at its corner leads there.",
     "Tags on sticky notes show as coloured chips along the bottom edge – a tag always has the same colour. In the board search, Only notes tagged highlights all notes with that tag and dims the rest.",
     "Next to every colour palette, + opens the colour wheel known from PDF annotations (hex value, eyedropper, recent custom colours of this device) – for notes, shapes, frames, connectors, strokes, text and the pen. Custom colours stay as chosen on the dark canvas. {since=0.11.4}"
@@ -45375,7 +45270,7 @@
     "– Undo ⌘ Z, redo ⇧ ⌘ Z; on iPhone and iPad also the system's undo gestures. {since=0.16.0}",
     "– Dark canvas (in the … menu of the bottom bar, View and actions, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under Settings → Appearance & language → Whiteboard canvas. {since=0.11.0} It offers the same three choices as the theme: Follow device (dark in dark mode), Light and Dark – dark in light mode too; the … menu then shows Dark canvas as well. {since=0.16.0}",
     "– Minimap (in the … menu of the bottom bar, View and actions): a small overview of all elements with the visible part. Click or drag to go there; focused, it moves the view with the arrow keys.",
-    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it and selects the match {since=0.18.0}.",
+    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it.",
     "Zoomed far out, the dot grid stays visible: it shows only every 5th (later every 25th) dot, fading smoothly between steps. {since=0.13.4}"
    ]
   },
@@ -45654,7 +45549,7 @@
    "heading": "Runs and versions",
    "anchor": "runs-and-versions",
    "paragraphs": [
-    "The Runs tab lists the latest 100 runs with status, duration and version; find older ones with the filters (failed, waiting, open, tests) and the search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
+    "The Runs tab lists every run with status, duration and version; filter by failed, waiting, open and tests, search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
     "Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.",
     "Versions shows activated versions and draft states in one timeline, compares two of them and restores one as the draft. The previous draft stays among the versions, also with Discard. {since=0.18.0}"
    ]
@@ -45923,7 +45818,7 @@
    "paragraphs": [
     "The workspace menu lists your workspaces in the order you choose – the same on all your devices and in the apps; nobody else's order changes. New workspaces go to the end.",
     "– Drag a workspace in the menu to its place, or move the focused entry with ⌥ ↑ / ⌥ ↓ (Alt on Windows and Linux).",
-    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag; Done ends it. The arrows beside it move it up or down. {since=0.18.0}",
+    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag it by; Done ends it.",
     "– Keyboard: ⌘ ⇧ 1 … 9 (Ctrl Shift on Windows and Linux) open the 1st … 9th workspace of this order. Hold ⌘ ⇧ for a moment to see the numbers next to the current workspace and in the open menu (Keyboard shortcuts)."
    ]
   },

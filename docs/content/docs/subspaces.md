@@ -41,7 +41,7 @@ Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an
 
 ## In einen anderen Bereich verschieben {since=0.18.0}
 
-Unter **⋯ → Bereich bearbeiten … → Allgemein → Übergeordneter Bereich** legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit **Kein übergeordneter Bereich** auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.
+Unter **⋯ → Bereichseinstellungen … → Allgemein → Übergeordneter Bereich** legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit **Kein übergeordneter Bereich** auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.
 
 Nach **Speichern** fragt Flowplan nach und nennt, wer Zugriff bekommt oder verliert:
 

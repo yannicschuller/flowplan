@@ -292,3 +292,34 @@ test("a long press on the back arrow lists the places visited â€“ settings too â
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
   expect(errors).toEqual([]);
 });
+
+// #1249: the page busy while the finger was down, the arrow's timer came only
+// after it had gone: the long press counted as a tap and went back.
+test("a long press on the back arrow lists the places also while the page is busy", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server.");
+  const { create } = await setUp(page, "drawer");
+  const a = await create("Liste A"),
+    b = await create("Liste B");
+  await page.goto(`/#page=${a}`);
+  await expect(title(page)).toHaveValue("Liste A");
+  await ready(page, "drawer");
+  await open(page, `page=${b}`, "Liste B");
+  const back = page.locator(".topbar .history-button[data-direction=back]");
+  await expect(back).toBeEnabled();
+  // From just after the finger is down until well after it has gone.
+  await back.evaluate((button) =>
+    button.addEventListener("pointerdown", () => {
+      setTimeout(() => {
+        const end = performance.now() + 1200;
+        while (performance.now() < end);
+      }, 0);
+    }),
+  );
+  const box = (await back.boundingBox())!;
+  await longPress(page, box.x + box.width / 2, box.y + box.height / 2);
+  const list = page.locator(".history-list");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("menuitem")).toHaveCount(2);
+  await expect(title(page)).toHaveValue("Liste B");
+});

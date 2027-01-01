@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Feed: „Spalten“ in den Ansichtseinstellungen zeigt zwei Einträge nebeneinander, wo Platz ist.",
+  "en": "Feed: “Columns” in the view settings shows two records side by side where there is room.",
+  "fr": "Fil : « Colonnes » dans les réglages de la vue affiche deux entrées côte à côte quand il y a la place.",
+  "zh": "动态视图：视图设置中的“列”可在空间足够时并排显示两条记录。",
+  "issues": [
+    2073
+  ]
+}

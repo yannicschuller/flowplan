@@ -216,8 +216,8 @@ test("sub-spaces as shelves inside one space (#2014)", async ({ page }, info) =>
 
   // Switched on in the settings, opened from its overview page.
   await page.goto(`/#space/${shelf}`);
-  await page.getByRole("button", { name: "Unterbereich bearbeiten …" }).click();
-  const settings = page.getByRole("dialog", { name: `Unterbereich „${name}“` });
+  await page.getByRole("button", { name: "Bereichseinstellungen …" }).click();
+  const settings = page.getByRole("dialog", { name: "Bereichseinstellungen" });
   await settings.getByRole("tab", { name: "Lesen und Bibliothek" }).click();
   await settings.getByRole("checkbox", { name: /Als Bibliothek anzeigen/ }).check();
   await settings.getByRole("button", { name: "Speichern", exact: true }).click();

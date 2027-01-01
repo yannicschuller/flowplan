@@ -1316,16 +1316,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         onClose={() => setCorrected(0)}
         title={t("Erneut transkribieren", "Transcribe again")}
         className="meeting-retranscribe"
-        actions={
-          <>
-            <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
-              {t("Ersetzen", "Replace")}
-            </button>
-            <button type="button" className="button primary" onClick={() => void retranscribe(false)} autoFocus>
-              {corrected === 1 ? t("Korrigierte Stelle behalten", "Keep the corrected passage") : t(`${corrected} korrigierte Stellen behalten`, `Keep ${corrected} corrected passages`)}
-            </button>
-          </>
-        }
       >
         <p>
           {corrected === 1
@@ -1338,28 +1328,36 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 `${corrected} passages of the transcript were corrected by hand. They are kept when transcribing again – or replaced by the new recognition.`,
               )}
         </p>
+        <div className="modal-actions">
+          <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
+            {t("Ersetzen", "Replace")}
+          </button>
+          <button type="button" className="button primary" onClick={() => void retranscribe(false)} autoFocus>
+            {corrected === 1 ? t("Korrigierte Stelle behalten", "Keep the corrected passage") : t(`${corrected} korrigierte Stellen behalten`, `Keep ${corrected} corrected passages`)}
+          </button>
+        </div>
       </Modal>
       <Modal sheet
         open={consentOpen}
         onClose={() => setConsentOpen(false)}
         title={t("Einwilligung", "Consent")}
         className="meeting-consent"
-        actions={
-          <>
-            <button type="button" className="button" onClick={playConsent}>
-              <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
-            </button>
-            <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
-              {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
-            </button>
-          </>
-        }
       >
         <p>{consentText}</p>
         <label className="meeting-consent-check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           {t("Alle, die transkribiert werden, haben zugestimmt", "Everyone being transcribed has agreed")}
         </label>
+        {/* Below the text, where they wrap: beside the title these two are
+            wider than the dialog and ran under the close button (#1249). */}
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={playConsent}>
+            <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
+          </button>
+          <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
+            {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
+          </button>
+        </div>
       </Modal>
       {resultsRequest && (
         <AiResultsPanel

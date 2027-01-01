@@ -81,9 +81,9 @@ Drag files onto the empty area of a database view – or choose **Import → Fil
 
 ### Turn a record into a page
 
-**Turn into page …** (record menu, **More**) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:
+**Turn into page …** (record menu, **More**) makes a record a standalone document page. You need edit access to the record and write access at the target:
 
-- Title, icon and cover come along, the record's document becomes the page's content; files and images stay the same (they then belong to the page).
+- Title, icon and cover come along, the record's document becomes the page's content; files and images then belong to the page.
 - The properties stay as a "Property: value" list at the top of the page (also in Markdown exports); the dialog can drop them.
 - The tags from multi-selects with the [workspace's tags](/database-properties#multi-select-with-the-workspace-tags) become the page's tags.
 - Comments, text comments, tasks and versions come along; record favourites become page favourites.
@@ -95,19 +95,19 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.18.0}. With several selected, it applies to all; the selection's bar stays while you scroll.
+A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.18.0}. It applies to all selected; the selection's bar stays while you scroll.
 
 **Copying records:** select them, then **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). The clipboard gets the visible columns as header row and the values as shown.
 
 The dialog asks for the target database in the same workspace:
 
 - **Copy** creates new records – with properties, content, icon and cover. Files and images of the source database that you may see are copied too, except from the trash; references to other files keep their permissions.
-- **Move** takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).
+- **Move** takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the target it gets the next number (ticket ID).
 - Properties are matched **by name**, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. **Create missing properties in the target** adds the rest.
 - Text in a number property and further options of a single select end up below the record's text; read-restricted values are missing. {since=0.17.1}
 - Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.
 
-Dragging is quicker: **drag records by their handle (with the mouse also by the card) onto a database in the sidebar** to move them there; with <kbd>Alt</kbd> held they are copied. Flowplan saves a state of the source beforehand.
+Quicker: **drag records by their handle (with the mouse also by the card) onto a database in the sidebar** to move them; <kbd>Alt</kbd> copies. Flowplan saves a state of the source beforehand.
 
 ## Large databases
 

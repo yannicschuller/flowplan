@@ -4,6 +4,7 @@
 // servers). No IDLE, no extensions; the worker polls every two minutes.
 import { connect as tlsConnect } from "node:tls";
 import { connect as netConnect, type Socket } from "node:net";
+import { tlsIdentity } from "./tls-trust";
 
 export type ImapOptions = {
   host: string;
@@ -39,7 +40,7 @@ export class ImapClient {
     const { host, port, tls = true, timeoutMs = 30_000 } = this.options;
     const socket = await new Promise<Socket>((resolve, reject) => {
       const s: Socket = tls
-        ? tlsConnect({ host, port, servername: host }, () => resolve(s))
+        ? tlsConnect({ host, port, ...tlsIdentity(host, undefined) }, () => resolve(s))
         : netConnect({ host, port }, () => resolve(s));
       s.once("error", reject);
       // From the start: a server that accepts and then says nothing during

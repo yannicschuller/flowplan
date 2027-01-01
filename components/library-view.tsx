@@ -8,6 +8,7 @@
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
 import { formatHeaders } from "@/lib/document-format";
+import { PAGE_SAVED_EVENT } from "@/lib/page-saved";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -443,20 +444,34 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   const t = useT();
   const key = page.id;
   const [text, setText] = useState(() => texts.get(key) ?? null);
-  // The kept one at once, the current one (edited meanwhile?) after it.
+  // The kept one at once, the current one (edited meanwhile?) after it. Back
+  // from the editor, its last save may still be on the way when this one is
+  // read: read again once it is there (lib/page-saved.ts).
   useEffect(() => {
     setText(texts.get(key) ?? null);
-    const controller = new AbortController();
-    fetch(`/api/pages/${key}`, { signal: controller.signal, headers: formatHeaders })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { html?: string; encrypted?: unknown } | null) => {
-        if (!data) return;
-        const value = { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted };
-        texts.set(key, value);
-        setText(value);
-      })
-      .catch(() => {});
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    const read = () => {
+      controller?.abort();
+      controller = new AbortController();
+      fetch(`/api/pages/${key}`, { signal: controller.signal, headers: formatHeaders })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { html?: string; encrypted?: unknown } | null) => {
+          if (!data) return;
+          const value = { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted };
+          texts.set(key, value);
+          setText(value);
+        })
+        .catch(() => {});
+    };
+    const saved = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === key) read();
+    };
+    read();
+    window.addEventListener(PAGE_SAVED_EVENT, saved);
+    return () => {
+      window.removeEventListener(PAGE_SAVED_EVENT, saved);
+      controller?.abort();
+    };
   }, [key]);
   if (!text) return null;
   const label = chapter ? t("Über dieses Kapitel", "About this chapter") : t("Über dieses Buch", "About this book");
