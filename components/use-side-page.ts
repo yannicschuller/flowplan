@@ -60,13 +60,19 @@ export function useSidePage<T extends SideData>(
   };
   const [data, setData] = useState<T | null>(() => kept(pageId)),
     // Why it does not show; null while it loads or is there.
-    [failed, setFailed] = useState<unknown>(null);
+    [failed, setFailed] = useState<unknown>(null),
+    // Asked for since it was opened: until then a record missing in the
+    // kept copy may just be new.
+    [checked, setChecked] = useState(false);
   // `turn`: answers for a page no longer shown are dropped; `seen`: the
   // last answer's address and ETag.
-  const state = useRef({ data, failed: null as unknown, turn: 0, seen: null as { url: string; tag: string | null } | null });
+  const state = useRef({ data, failed: null as unknown, checked: false, turn: 0, seen: null as { url: string; tag: string | null } | null });
   const put = useCallback((next: T | null) => {
     state.current.data = next;
     setData(next);
+  }, []);
+  const check = useCallback((now: boolean) => {
+    if (state.current.checked !== now) setChecked((state.current.checked = now));
   }, []);
   const load = usePacedReload(
     async () => {
@@ -83,6 +89,7 @@ export function useSidePage<T extends SideData>(
         }
         // Not set again while it is: nothing renders for an unchanged answer.
         if (state.current.failed) setFailed((state.current.failed = null));
+        check(true);
       } catch (error) {
         if (turn === state.current.turn) {
           if (sideRefused(error)) {
@@ -92,11 +99,12 @@ export function useSidePage<T extends SideData>(
           }
           // Offline or the server restarting: what is shown stays.
           if (!state.current.data) setFailed((state.current.failed = error));
+          check(true);
         }
         throw error;
       }
     },
-    { pages: [pageId, ...Object.keys(data?.related ?? {})], settled: !!data || failed !== null, timer },
+    { pages: [pageId, ...Object.keys(data?.related ?? {})], settled: !!data || failed !== null, timer, of: pageId },
   );
   // Behind a protection or a journal PIN: closed as soon as the unlock ends.
   useUnlockWatch(data, load);
@@ -109,10 +117,11 @@ export function useSidePage<T extends SideData>(
     now.turn++;
     now.seen = null;
     put(kept(pageId));
+    check(false);
     open();
     return () => void now.turn++;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() reads the cache once per page
-  }, [pageId, open, put]);
+  }, [pageId, open, put, check]);
   const place = useRef(pages);
   place.current = pages;
   useEffect(() => {
@@ -129,5 +138,5 @@ export function useSidePage<T extends SideData>(
     },
     [put],
   );
-  return { data: data && data.page.id === pageId ? data : null, failed, load, open, onRows };
+  return { data: data && data.page.id === pageId ? data : null, failed, checked, load, open, onRows };
 }

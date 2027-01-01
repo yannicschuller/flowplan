@@ -13,13 +13,17 @@ export function usePacedReload<T>(
   run: () => Promise<T>,
   // settled: nothing is missing; until then the timer asks at every tick.
   // timer: false for a view that only follows the signal.
-  { pages, settled = true, active = true, timer: timed = true }: { pages: readonly (string | undefined)[]; settled?: boolean; active?: boolean; timer?: boolean },
+  // of: what is loaded; something else does not wait for the load before.
+  { pages, settled = true, active = true, timer: timed = true, of }: { pages: readonly (string | undefined)[]; settled?: boolean; active?: boolean; timer?: boolean; of?: string },
 ): () => Promise<T> {
   const latest = useRef({ run, settled });
   useEffect(() => {
     latest.current = { run, settled };
   });
-  const [reload] = useState(() => pacedReload(() => latest.current.run()));
+  const paced = () => ({ of, reload: pacedReload(() => latest.current.run()) });
+  const [own, setOwn] = useState(paced);
+  if (own.of !== of) setOwn(paced);
+  const { reload } = own;
   useWorkspaceChanges(() => void reload.ask().catch(() => {}), pages, active);
   useEffect(() => {
     if (!active || !timed) return;

@@ -116,7 +116,7 @@ export function RelatedRecord({
 }) {
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
-  const { data, failed, load: reload, open: load } = useSidePage<RecordData>(target.pageId, { rows: "slim", pages, timer: true });
+  const { data, failed, checked, load: reload, open: load } = useSidePage<RecordData>(target.pageId, { rows: "slim", pages, timer: true });
   const { shown, run } = useInstantChanges(data, { id: userId, name: members.find((m) => m.id === userId)?.name ?? "" });
   const changed = useRef(onChanged);
   changed.current = onChanged;
@@ -150,16 +150,18 @@ export function RelatedRecord({
       />
     );
   const href = pageLocationHash(target);
+  // Made a moment ago, the copy kept from before does not have it yet.
+  const expected = !!data?.database && !data.locked && !checked;
   return (
     <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
-      {!data ? (
+      {!data || expected ? (
         <LoadState error={failed} onRetry={load}>
           <ViewSkeleton />
         </LoadState>
-      ) : data?.locked?.protected ? (
+      ) : data.locked?.protected ? (
         // A database behind its space's protection (#950).
         <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />
-      ) : data?.locked ? (
+      ) : data.locked ? (
         <JournalLockScreen journalId={data.locked.journalId} title={data.locked.title} icon={data.locked.icon} digits={data.locked.digits} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} appUnlock={data.locked.appUnlock} onUnlocked={reload} />
       ) : (
         <p className="muted">
@@ -168,7 +170,7 @@ export function RelatedRecord({
             : t("Dieser Eintrag lässt sich nur in seiner Datenbank öffnen.", "This record can only be opened in its database.")}
         </p>
       )}
-      {(failed !== null || (data && !data.locked)) && (
+      {(failed !== null || (data && !data.locked && !expected)) && (
         <p>
           <a
             className="button"

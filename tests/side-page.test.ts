@@ -8,12 +8,18 @@ import { registerHooks } from "node:module";
 import { Window } from "happy-dom";
 
 registerHooks({
-  resolve: (name, context, next) => (name === "next/error" ? { url: "data:text/javascript,export const catchError=()=>({children})=>children", shortCircuit: true } : next(name, context)),
+  resolve: (name, context, next) =>
+    name === "next/error"
+      ? { url: "data:text/javascript,export const catchError=()=>({children})=>children", shortCircuit: true }
+      : // The view of a related record: a stand-in that names it.
+        name === "next/dynamic"
+        ? { url: "data:text/javascript,export default ()=>(props)=>'View of '+props.record?.id", shortCircuit: true }
+        : next(name, context),
   load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)),
 });
 const win = new Window({ url: "https://flowplan.test/" });
 const g = globalThis as Record<string, unknown>;
-for (const key of ["document", "location", "history", "localStorage", "sessionStorage", "HTMLElement", "Element", "Node", "Event", "CustomEvent", "MutationObserver"]) g[key] = (win as unknown as Record<string, unknown>)[key];
+for (const key of ["document", "location", "history", "localStorage", "sessionStorage", "HTMLElement", "Element", "Node", "Event", "CustomEvent", "MutationObserver", "NodeFilter", "getComputedStyle"]) g[key] = (win as unknown as Record<string, unknown>)[key];
 Object.assign(g, { window: win, IS_REACT_ACT_ENVIRONMENT: true });
 Object.assign(win, { setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimeout: (id: NodeJS.Timeout) => clearTimeout(id) });
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgent: "" }, configurable: true });
@@ -55,7 +61,7 @@ globalThis.fetch = (async (input: string, init?: RequestInit) => {
   } else if (server.refuse) body = { error: "Nein." };
   else {
     const from = Number(url.searchParams.get("rowsSince")?.split(".")[0] ?? 0);
-    const head = { page: { id: "db", workspace_id: "w", kind: "database", title: "Kunden", space_id: "s", parent_id: null, updated_at: "1" }, role: "owner", related: { other: [] }, database: { fields: [], views: [], version: 1 }, rowsCursor: `${server.seq}.p` };
+    const head = { page: { id: url.pathname.split("/").at(-1), workspace_id: "w", kind: "database", title: "Kunden", space_id: "s", parent_id: null, updated_at: "1" }, role: "owner", related: { other: [] }, database: { fields: [], views: [], version: 1 }, rowsCursor: `${server.seq}.p` };
     body = server.paged
       ? { ...head, rows: [], rowsPaged: { total: server.rows.length } }
       : from
@@ -77,6 +83,7 @@ const { createRoot } = await import("react-dom/client");
 const { appCache, pageKey } = await import("../lib/swr-cache");
 const { askTogether, useSidePage } = await import("../components/use-side-page");
 const { useInstantChanges } = await import("../components/use-instant-changes");
+const { RelatedRecord } = await import("../components/related-record");
 
 const settle = () => act(async () => new Promise<void>((done) => setImmediate(() => setImmediate(() => setImmediate(done)))));
 const clock = (t: TestContext) => t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1_800_000_000_000 });
@@ -188,6 +195,63 @@ test("an answer is shared only while it is on its way: asked after it, the serve
   server.change("1", { title: "B" });
   const next = await askTogether<{ rows: Row[] }>("/api/pages/db", null);
   assert.equal(next!.data.rows[0].cells.title, "B");
+});
+
+test("another database in the same place does not wait for the one before", async () => {
+  appCache().scope("u1");
+  server.reset();
+  server.rows = [row("1", "A")];
+  let side = null as unknown as Side;
+  function View({ of }: { of: string }) {
+    side = useSidePage<never>(of, { rows: "slim", timer: false, pages: [] });
+    return null;
+  }
+  const held: (() => void)[] = [];
+  server.hold = (done) => void held.push(done);
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(h(View, { of: "db" })));
+  await act(async () => root.render(h(View, { of: "db2" })));
+  await settle();
+  assert.deepEqual(asked.map((a) => a.url), ["/api/pages/db?rows=slim", "/api/pages/db2?rows=slim"]);
+  // The answers come the other way round.
+  server.hold = null;
+  held[1]();
+  await settle();
+  held[0]();
+  await settle();
+  assert.equal((side.data as unknown as { page: { id: string } }).page.id, "db2");
+  await act(async () => root.unmount());
+  appCache().clear();
+});
+
+test("a record made a moment ago is waited for, not called unavailable over the kept copy", async () => {
+  appCache().scope("u1");
+  server.reset();
+  server.rows = [row("1", "A")];
+  await (await show(1, { rows: "slim", timer: false })).close();
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const text = () => document.body.textContent ?? "";
+  const open = (rowId: string) =>
+    act(async () =>
+      root.render(h(RelatedRecord, { target: { pageId: "db", rowId }, onClose: () => {}, onOpenInDatabase: () => {}, onChanged: async () => {}, onError: () => {}, userId: "u1", members: [], pages: [] })),
+    );
+  const held: (() => void)[] = [];
+  server.rows.push(row("2", "Neu"));
+  server.log.push({ seq: ++server.seq, row: row("2", "Neu") });
+  server.hold = (done) => void held.push(done);
+  await open("2");
+  await settle();
+  assert.doesNotMatch(text(), /nicht verfügbar|View of/);
+  server.hold = null;
+  held.forEach((done) => done());
+  await settle();
+  assert.match(text(), /View of 2/);
+  // One that is not there after the answer either is named so.
+  await open("3");
+  await settle();
+  assert.match(text(), /Dieser Eintrag ist nicht verfügbar/);
+  await act(async () => root.unmount());
+  appCache().clear();
 });
 
 // A view that changes records: what it drew, in order.
