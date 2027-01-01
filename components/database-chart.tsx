@@ -4,6 +4,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ChartMeasures } from "./chart-measures";
 import { useT } from "./i18n";
 import { Select } from "./select";
+import { useReportDirty } from "./settings-draft";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 import { useEffect, useId, useMemo, useState } from "react";
 import Papa from "papaparse";
@@ -715,6 +716,7 @@ function ChartSettings({
   version,
   editable,
   onSave,
+  onDirty,
   onClose,
 }: {
   initial: ChartConfig;
@@ -722,6 +724,7 @@ function ChartSettings({
   version: number;
   editable: boolean;
   onSave: (c: ChartConfig, version: number) => Promise<unknown>;
+  onDirty: (dirty: boolean) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -737,6 +740,7 @@ function ChartSettings({
       setBaseVersion(version);
     }
   }, [remote, version, dirty]);
+  useReportDirty(dirty && !busy, onDirty);
   const stale = dirty && version !== baseVersion;
   const patch = (p: Partial<ChartConfig>) => {
     setDraft((d) => ({ ...d, ...p }));
@@ -1147,6 +1151,7 @@ export default function DatabaseChart({
   const t = useT();
   const names = useMemo(() => ({ schemas, sprints }), [schemas, sprints]);
   const [settings, setSettings] = useState(false),
+    [unsaved, setUnsaved] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
     [tablePage, setTablePage] = useState(0),
     [entryPage, setEntryPage] = useState(0),
@@ -1407,6 +1412,7 @@ export default function DatabaseChart({
           open
           title={t("Diagramm konfigurieren", "Configure chart")}
           onClose={() => setSettings(false)}
+          dirty={unsaved}
           sheet
         >
           <ChartSettings
@@ -1415,6 +1421,7 @@ export default function DatabaseChart({
             version={version}
             editable={editable}
             onSave={onSave}
+            onDirty={setUnsaved}
             onClose={() => setSettings(false)}
           />
         </Modal>

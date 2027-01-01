@@ -48,6 +48,32 @@ test("an open dashboard view follows records and properties changed elsewhere", 
   await expect(tile.getByText(/1\.234,50\s€/).first()).toBeAttached();
 });
 
+test("a removed tile is offered back, with what was set up in it and at its place", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const board = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen", kind: "dashboard" })).id as string;
+  const text = (title: string) => ({ id: crypto.randomUUID(), type: "text", title, size: "medium", text: `Text ${title}` });
+  await command({ action: "dashboard.save", pageId: board, tiles: ["Eins", "Zwei", "Drei"].map(text) });
+  await page.goto(`/#page=${board}`);
+  const headings = page.locator(".dashboard-tile h2");
+  await expect(headings).toHaveText(["Eins", "Zwei", "Drei"], { timeout: 30_000 });
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Kachel-Menü" }).nth(1).click();
+  await page.getByRole("menuitem", { name: "Entfernen" }).click();
+  await expect(headings).toHaveText(["Eins", "Drei"]);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.locator(".toast", { hasText: "Kachel „Zwei“ entfernt." }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(headings).toHaveText(["Eins", "Zwei", "Drei"]);
+  await expect(page.locator(".dashboard-tile", { hasText: "Text Zwei" })).toBeVisible();
+});
+
 test("a view that takes long says so inside its tile", async ({ page }) => {
   test.setTimeout(90_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });

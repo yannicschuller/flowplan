@@ -147,7 +147,8 @@ test("a click ProseMirror has not heard of yet counts when a caret is only drawn
   const doc = b.view.dom.ownerDocument;
   const at = { isCollapsed: true, focusNode: line, focusOffset: 0, anchorNode: line, anchorOffset: 0, rangeCount: 0, collapse() {}, extend() {}, removeAllRanges() {}, addRange() {} };
   const observer = (b.view as unknown as { domObserver: { currentSelection: { set: (s: unknown) => void } } }).domObserver;
-  Object.defineProperty(doc, "activeElement", { configurable: true, get: () => b.view.dom });
+  let away = false;
+  Object.defineProperty(doc, "activeElement", { configurable: true, get: () => (away ? doc.body : b.view.dom) });
   const real = doc.getSelection;
   doc.getSelection = (() => at) as never;
   try {
@@ -160,6 +161,14 @@ test("a click ProseMirror has not heard of yet counts when a caret is only drawn
     b.view.dispatch(b.state.tr.setMeta("drawn", true));
     assert.equal(b.state.selection.from, 1);
     observer.currentSelection.set({ ...at, focusNode: null, anchorNode: null });
+    // ⌘K is a key in the text too. With the quick search closed again right
+    // away, the focus comes from the app: no click either.
+    away = true;
+    b.view.dom.dispatchEvent(new win.Event("blur") as unknown as Event);
+    away = false;
+    b.view.dispatch(b.state.tr.setMeta("drawn", true));
+    assert.equal(b.state.selection.from, 1);
+    press(b);
     b.view.dispatch(b.state.tr.setMeta("drawn", true));
   } finally {
     doc.getSelection = real;

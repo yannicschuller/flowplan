@@ -136,3 +136,31 @@ test("sub-decks as databases of their own, nested below the top-level deck", asy
   expect(tree.some((p) => p.title === "Lektion 1" && p.kind === "database" && p.parent_id === spanish[0].id)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("closing the Anki window lets the import go on, and a message says how it ended", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await signedIn(page);
+  const { ankiPackage, sampleFixture } = await import("../helpers/anki-fixture");
+  const fixture = sampleFixture();
+  const suffix = `zu ${info.project.name} ${Date.now()}`;
+  fixture.decks = fixture.decks.map((d) => (d.id === 1 ? d : { ...d, name: d.name.replace(/^(Spanisch|Biologie)/, `$1 ${suffix}`) }));
+  // The import itself stands at half way until let go.
+  let importing = false,
+    held = true;
+  await page.route("**/api/import/source?*", (route) => {
+    if (!new URL(route.request().url()).searchParams.get("dryRun")) importing = true;
+    return route.fallback();
+  });
+  await page.route("**/api/import/source/job?*", (route) => (importing && held ? route.fulfill({ json: { status: "running", progress: 0.5 } }) : route.fallback()));
+  await page.goto("/#study");
+  await page.getByRole("button", { name: "Aus Anki importieren" }).click();
+  const wizard = page.getByRole("dialog", { name: "Aus Anki importieren" });
+  await wizard.getByLabel("Anki-Datei").setInputFiles({ name: "Sprachen.apkg", mimeType: "application/octet-stream", buffer: await ankiPackage(fixture) });
+  await wizard.getByRole("button", { name: "8 Notizen in 2 Stapel importieren" }).click({ timeout: 60_000 });
+  await expect.poll(() => importing).toBe(true);
+  await wizard.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(wizard).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Der Import läuft im Hintergrund weiter." })).toBeVisible();
+  held = false;
+  await expect(page.getByRole("status").filter({ hasText: "8 Notizen in 2 Stapeln importiert." })).toBeVisible({ timeout: 60_000 });
+});

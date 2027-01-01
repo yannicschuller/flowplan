@@ -26,6 +26,7 @@
     "check:standalone": "node scripts/check-standalone.mjs",
     "check:offline": "node scripts/check-offline.mjs",
     "check:fast": "node scripts/check-fast.mjs",
+    "lint": "node scripts/lint-hooks.mjs",
     "regen": "node scripts/regen.mjs",
     "i18n": "node scripts/i18n.mjs",
     "i18n:readme": "node scripts/i18n-readme.mjs",
@@ -153,6 +154,7 @@
     "esbuild": "^0.28.2",
     "fast-check": "4.11.0",
     "jsdom": "31.3.0",
+    "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

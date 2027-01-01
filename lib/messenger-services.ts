@@ -27,6 +27,9 @@ export type MessengerTarget = {
   mode: "" | "bot" | "own";
   // Server address, topic, room or chat – nothing secret.
   detail: string;
+  // The same as the form's fields, so that "Change" starts with what is
+  // stored; ntfy's `auth` says which kind of secret there is.
+  fields: Record<string, string>;
   secretHint: string;
   hasSecret: boolean;
   enabled: boolean;

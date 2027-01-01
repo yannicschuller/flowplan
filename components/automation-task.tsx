@@ -6,7 +6,7 @@
 // for a database the properties it fills.
 import { counted } from "@/lib/counted";
 import { useWorkspaceChanges } from "./use-workspace-changes";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
@@ -124,12 +124,15 @@ export function TaskActionFields({
   const taskDates = taskFields.filter((f) => f.type === "date");
   const choices = taskFields.filter((f) => (f.type === "select" || f.type === "multiselect") && f.options?.length);
   const backLinks = scheduled ? [] : taskFields.filter((f) => f.type === "relation" && f.relationPage === pageId);
-  // A database just chosen: its first person, its due date and the link back.
+  // A database just chosen: its first person, its due date and the link back
+  // – the link only then: empty means "nicht verknüpfen" in a saved rule.
+  const picked = useRef(false);
   useEffect(() => {
     if (!schema || schema.problem || !intoDatabase) return;
     const person = action.personField || taskPeople[0]?.id || "";
     const due = action.dueField || dueField(taskFields, schema.settings)?.id || "";
-    const relation = action.relation || backLinks[0]?.id || "";
+    const relation = action.relation || (picked.current && backLinks[0]?.id) || "";
+    picked.current = false;
     if (person !== action.personField || due !== action.dueField || relation !== action.relation) onChange({ ...action, personField: person, dueField: due, relation });
     // Only when the schema arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,7 +221,10 @@ export function TaskActionFields({
               aria-label={t("Datenbank der Aufgabe", "Database of the task")}
               aria-invalid={!action.database || undefined}
               value={action.database}
-              onChange={(e) => onChange({ ...action, database: e.target.value, personField: "", dueField: "", values: {}, relation: "" })}
+              onChange={(e) => {
+                picked.current = true;
+                onChange({ ...action, database: e.target.value, personField: "", dueField: "", values: {}, relation: "" });
+              }}
             >
               <option value="">{t("Auswählen …", "Select …")}</option>
               <DatabaseOptions groups={databaseGroups} selected={action.database} />

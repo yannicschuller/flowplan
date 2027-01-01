@@ -47,6 +47,22 @@ function reordered(base: InkItem[], list: InkItem[]) {
   return a.some((id, i) => id !== b[i]);
 }
 
+// What others changed on a page (`before` → `after`), for the states undo and
+// redo go back to: a step takes back the person's own change, never theirs.
+// An item the person changed since keeps the state it has there.
+export function remoteChange(before: InkItem[], after: InkItem[]) {
+  const was = new Map(before.map((i) => [i.id, i]));
+  const now = new Map(after.map((i) => [i.id, i]));
+  const added = after.filter((i) => !was.has(i.id));
+  return (state: InkItem[]): InkItem[] => {
+    const here = new Set(state.map((i) => i.id));
+    return [
+      ...state.filter((i) => !was.has(i.id) || now.has(i.id)).map((i) => (i === was.get(i.id) ? now.get(i.id)! : i)),
+      ...added.filter((i) => !here.has(i.id)),
+    ];
+  };
+}
+
 export function mergeInk(base: InkDoc, ours: InkDoc, theirs: InkDoc): InkDoc {
   const doc = emptyInk();
   const keys = new Set([...Object.keys(base.pages), ...Object.keys(ours.pages), ...Object.keys(theirs.pages)]);

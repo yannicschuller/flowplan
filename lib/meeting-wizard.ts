@@ -147,8 +147,8 @@ export const pollSlots = (slots: readonly string[]) => [...new Set(slots.filter(
 
 export type MeetingProblem = "title" | "start" | "duration" | "slots" | "until";
 // What still keeps the wizard from creating, with the step it belongs to
-// (0 "Was", 1 "Wann").
-export function meetingProblems(draft: MeetingDraft): { problem: MeetingProblem; step: number }[] {
+// (0 "Was", 1 "Wann"); editing a meeting checks the same.
+export function meetingProblems(draft: Pick<MeetingDraft, "kind" | "title" | "start" | "duration" | "allDay" | "freq" | "until" | "slots">): { problem: MeetingProblem; step: number }[] {
   const out: { problem: MeetingProblem; step: number }[] = [];
   if (!draft.title.trim()) out.push({ problem: "title", step: 0 });
   if (isAllDay(draft)) {

@@ -49,6 +49,14 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
   let dialog = await record(page);
   // Not happy: once more.
   await dialog.getByRole("button", { name: "Neu aufnehmen" }).click();
+  // The recording is gone then: asked first, and Escape keeps it.
+  const question = page.getByRole("alertdialog", { name: "Aufnahme verwerfen?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(dialog.getByLabel("Vorschau des Clips")).toBeVisible();
+  await dialog.getByRole("button", { name: "Neu aufnehmen" }).click();
+  await question.getByRole("button", { name: "Verwerfen" }).click();
   await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toBeVisible();
   dialog = await record(page);
   await dialog.getByRole("button", { name: "Clip anhängen" }).click();
@@ -93,6 +101,11 @@ test("/Clip on a page inserts a clip block that stays one after reloading", asyn
   await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.press("Enter");
   const dialog = await record(page);
+  // The upload fails: the recorder is back with the clip, for another try.
+  await page.route("**/api/upload", (route) => route.fulfill({ status: 500, json: { error: "Kein Platz" } }), { times: 1 });
+  await dialog.getByRole("button", { name: "Einfügen" }).click();
+  await expect(page.getByText("Kein Platz")).toBeVisible();
+  await expect(dialog.getByLabel("Vorschau des Clips")).toBeVisible();
   await dialog.getByRole("button", { name: "Einfügen" }).click();
   const block = editor.locator(".clip-block");
   await expect(block.locator("video.clip-video")).toBeVisible({ timeout: 30_000 });
@@ -106,4 +119,37 @@ test("/Clip on a page inserts a clip block that stays one after reloading", asyn
   await page.reload();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator(".clip-block video.clip-video")).toBeVisible({ timeout: 30_000 });
   expect(errors).toEqual([]);
+});
+
+test("a recorder closed while the browser still asks for the camera leaves nothing on", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on phones.");
+  test.setTimeout(120_000);
+  // The camera is allowed only when the spec says so.
+  await page.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (!media) return;
+    const real = media.getUserMedia.bind(media);
+    const held = { grant: null as (() => void) | null, tracks: [] as MediaStreamTrack[] };
+    Object.assign(window, { held });
+    media.getUserMedia = async (wanted) => {
+      await new Promise<void>((resolve) => (held.grant = resolve));
+      const stream = await real(wanted);
+      held.tracks = stream.getTracks();
+      return stream;
+    };
+  });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  restore = await switchOn(page.request, boot.workspace.id, ["chat"]);
+  const { channels } = await (await page.request.get(`/api/chat/channels?workspace=${boot.workspace.id}`)).json();
+  await page.goto(`${origin}/#chat/${channels.find((c: { general: boolean }) => c.general).id}`);
+  await page.getByRole("button", { name: "Clip aufnehmen" }).click({ timeout: 60_000 });
+  const dialog = page.getByRole("dialog", { name: "Clip aufnehmen" });
+  await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
+  type Held = { held: { grant: (() => void) | null; tracks: MediaStreamTrack[] } };
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as Held).held.grant)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Held).held.grant!());
+  await expect.poll(() => page.evaluate(() => (window as unknown as Held).held.tracks.map((track) => track.readyState)), { timeout: 15_000 }).toEqual(["ended", "ended"]);
 });

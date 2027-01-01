@@ -12,6 +12,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, CaretDown, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
+import { confirmDiscard } from "./confirm-dialog";
+import { useChanged } from "./use-changed";
 import { Select } from "./select";
 import { AiProviderFooter } from "./ai-context";
 import { proposeAiResults, runAiResults, type ResultRunItem, type ResultSourceInput, type ResultsProposal } from "@/lib/ai/client";
@@ -52,6 +54,8 @@ export function AiResultsPanel({
   const [undone, setUndone] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
+  // The suggestions themselves stay prepared on the server.
+  const changed = useChanged({ items, accepted: [...accepted].sort(), targets, remember, spaceId }, proposal) && phase === "review";
 
   const load = async (fresh = false) => {
     if (!request) return;
@@ -357,7 +361,7 @@ export function AiResultsPanel({
   const okCount = results.filter((r) => r.ok).length;
   const title = t("Ergebnisse", "Results");
   return (
-    <Modal sheet open={!!request} onClose={onClose} title={title} wide className="ai-actions ai-results">
+    <Modal sheet open={!!request} onClose={onClose} dirty={changed} title={title} wide className="ai-actions ai-results">
       {phase === "loading" && (
         <p className="ai-ask-thinking" aria-live="polite">
           <Sparkle size={14} /> {t("Ergebnisse werden gesucht …", "Looking for results …")}
@@ -373,7 +377,7 @@ export function AiResultsPanel({
           <p className="ai-results-from muted">
             <span>{t(`Aus „${proposal.source.title}“ vom ${proposal.source.date}`, `From “${proposal.source.title}” of ${proposal.source.date}`)}</span>
             {proposal.prepared && (
-              <button type="button" className="button compact" onClick={() => void load(true)} disabled={phase === "running"}>
+              <button type="button" className="button compact" onClick={async () => (!changed || (await confirmDiscard())) && void load(true)} disabled={phase === "running"}>
                 <Sparkle size={13} /> {t("Neu vorschlagen", "Suggest again")}
               </button>
             )}

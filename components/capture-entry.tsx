@@ -56,6 +56,9 @@ export function CaptureEntrySearch({ workspaceId, onChoose, onCancel }: { worksp
       // Never saves the capture while a record is being looked for.
       e.preventDefault();
       if (entries[active]) onChoose(entries[active]);
+    } else if (e.key === "Escape") {
+      // The capture stays open (searchHoldsEscape) while there is text.
+      setQuery("");
     }
   };
   return (

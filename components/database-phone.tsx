@@ -918,6 +918,7 @@ export function PhoneQuickAdd({
     <>
       {open && (
         <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add"
+          dirty={!busy && (!!title.trim() || Object.values(values).some((v) => v !== undefined && v !== null && v !== ""))}
           // The title takes the focus, not the sheet: one types it first.
           onOpenAutoFocus={(e) => {
             e.preventDefault();
@@ -1070,9 +1071,10 @@ export function PhoneSelectBar({
               <button
                 type="button"
                 className="button primary"
-                disabled={busy}
+                // Nothing chosen yet: applying would empty the property.
+                disabled={busy || value === undefined}
                 onClick={async () => {
-                  const done = await onApply(open.fieldId, value ?? null);
+                  const done = await onApply(open.fieldId, value);
                   if (done) setOpen(null);
                 }}
               >

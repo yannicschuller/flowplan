@@ -7,6 +7,7 @@
 // cleans SVGs and draws the icon sizes.
 import { useRef, useState } from "react";
 import { Trash, UploadSimple } from "@phosphor-icons/react";
+import { confirmDanger } from "../confirm-dialog";
 import { useT } from "../i18n";
 import { SettingRow } from "../settings-ui";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -90,7 +91,11 @@ export function BrandAssetRow({
               <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Hochladen", "Upload")}
             </button>
             {url && (
-              <button type="button" className="button compact" disabled={busy} onClick={() => void run(onRemove)}>
+              <button type="button" className="button compact" disabled={busy} onClick={async () => {
+                // The uploaded file is not kept: only another upload brings it back.
+                const ask = t(`„${label}“ entfernen? Danach gilt wieder der Standard; das Bild müsstest du neu hochladen.`, `Remove “${label}”? The default applies again; you would have to upload the picture again.`);
+                if (await confirmDanger(ask, t("Entfernen", "Remove"))) await run(onRemove);
+              }}>
                 <Trash aria-hidden /> {t("Entfernen", "Remove")}
               </button>
             )}

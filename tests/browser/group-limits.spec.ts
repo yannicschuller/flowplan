@@ -81,6 +81,12 @@ test("limits per group: set by an administrator, shown to a member", async ({ br
     await extra.press("Enter");
     await expect.poll(stored).toEqual({ storageMode: "add", storageMb: 51200 });
     await admin.page.unrouteAll({ behavior: "wait" });
+    // Removed at once and offered back, with every number in it.
+    await section.getByRole("button", { name: new RegExp(`${addon.replace("+", "\\+")}.*entfernen`) }).click();
+    await expect.poll(stored).toBeNull();
+    await admin.page.locator(".toast", { hasText: `${addon} entfernt.` }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect.poll(stored).toEqual({ storageMode: "add", storageMb: 51200 });
+    await expect(extra).toBeVisible();
     await admin.page.screenshot({ path: `test-results/admin-verification/${info.project.name}-group-limits.png`, fullPage: true });
 
     // The member sees the sum and where it comes from: 2,000 MB + 50 GB.

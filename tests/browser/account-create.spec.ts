@@ -96,6 +96,14 @@ test("an administrator creates an account, hands over the link, and the person s
     await page.getByRole("searchbox", { name: "Benutzer suchen" }).fill(name);
     await expect(page.locator(".user-row", { hasText: name })).toBeVisible();
     await expect(page.locator(".user-row", { hasText: name })).not.toContainText("Eingeladen");
+    // Her panel: the administrator role is asked before it is given.
+    await page.locator(".user-row", { hasText: name }).locator("td.state").click();
+    const role = page.getByRole("dialog", { name, exact: true }).getByRole("combobox", { name: "Rolle" });
+    await role.selectOption("admin");
+    const ask = page.getByRole("alertdialog", { name: new RegExp(`^${name} zum Admin machen\\?`) });
+    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(role).toHaveValue("member");
     expect(errors).toEqual([]);
   } finally {
     await admin.close();

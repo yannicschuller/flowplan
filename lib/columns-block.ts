@@ -22,7 +22,7 @@
 // changes (tidyColumns): columns inside columns on one level only, two to
 // four columns and a paragraph in every column.
 //
-// Editors of before 0.17.2 know at most three columns and no columns inside
+// Editors of before 0.18.0 know at most three columns and no columns inside
 // columns: they would delete such a layout or flatten it. The server never
 // hands them one (lib/document-format.ts).
 import { Extension, Node, mergeAttributes, getAttributesFromExtensions, getRenderedAttributes, getChangedRanges } from "@tiptap/core";

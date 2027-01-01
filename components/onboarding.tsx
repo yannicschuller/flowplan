@@ -216,10 +216,11 @@ export function Onboarding({
     } catch {}
     onClose();
   };
-  // "Einführung überspringen": on the first screen nothing is set up yet;
-  // later it asks first, so it is never taken for "Weiter" (#1374).
+  // "Einführung überspringen", Escape and the X: on the first screen nothing
+  // is set up yet, on the last one everything is; between them it asks
+  // first, so it is never taken for "Weiter" (#1374).
   const skipAll = async () => {
-    if (step > 0 && !(await confirmAsk(
+    if (step > 0 && current !== "done" && !(await confirmAsk(
       t(
         "Einführung beenden? Was du bisher eingestellt hast, bleibt. Du kannst sie jederzeit unter Einstellungen → Darstellung & Sprache → Einführung ansehen wieder starten.",
         "End the introduction? What you set so far is kept. You can start it again any time under Settings → Appearance & language → Show introduction.",
@@ -326,7 +327,7 @@ export function Onboarding({
       wide
       className="onboarding"
       title={setupOnly ? t("Instanz einrichten", "Set up the instance") : t("Willkommen bei Flowplan", "Welcome to Flowplan")}
-      onClose={() => !importing && void finish()}
+      onClose={() => !importing && void skipAll()}
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         heading.current?.focus({ preventScroll: true });
