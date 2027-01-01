@@ -26626,6 +26626,7 @@ h3 .block-reactions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 0;
   font-weight: 550;
   justify-self: start;
 }
@@ -31378,6 +31379,13 @@ h3 .block-reactions {
   flex-wrap: wrap;
   gap: 4px 16px;
 }
+.check-grid .checkbox-label,
+.check-grid + .checkbox-label {
+  margin-bottom: 0;
+}
+.check-grid + .checkbox-label {
+  margin-top: 4px;
+}
 .workflow-matrix-wrap {
   overflow-x: auto;
 }
@@ -33451,18 +33459,21 @@ h3 .block-reactions {
   margin: 0;
   font-size: var(--text-base);
 }
+/* One grid for all rows: every bar starts and ends at the same place, and the
+   labels take no more room than the longest one. */
 .result-bars {
   display: grid;
-  gap: 6px;
+  grid-template-columns: fit-content(min(45%, 200px)) minmax(60px, 1fr) auto;
+  gap: 6px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .result-bars li {
   display: grid;
-  grid-template-columns: minmax(80px, 200px) minmax(60px, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
   font-size: var(--text-md);
 }
 .result-label {
@@ -40391,8 +40402,10 @@ tr:hover .row-open-mark,
 }
 .automation-schedule label {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
+  margin-bottom: 0;
   font-size: var(--text-md);
 }
 .automation-schedule input[type="number"] {

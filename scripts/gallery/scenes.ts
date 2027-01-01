@@ -10297,7 +10297,7 @@ const dialogScenes: Scene[] = [
       const id = (await ctx.command({ action: "space.create", workspaceId, name: `Purchasing ${ctx.variant.id}`, parentId: spaceId, private: true })).id as string;
       for (const title of ["Suppliers", "Orders", "Budget"]) await ctx.command({ action: "page.create", workspaceId, spaceId: id, kind: "document", title });
       await ctx.open(`#space/${id}`);
-      await page.locator(".subspace-lock").waitFor();
+      await page.locator("h1 .subspace-lock").waitFor();
     },
   },
   // A sub-space's menu in the sidebar (#909): right click on its row.
@@ -10400,8 +10400,9 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Dry run").click();
       await button(dialog(page, "Dry run"), "Start the dry run").click();
+      await button(page, "View the run").click({ timeout: 20_000 });
       const step = page.locator(".wf-timeline summary").first();
-      await step.waitFor({ timeout: 20_000 });
+      await step.waitFor();
       await step.click();
     },
   },

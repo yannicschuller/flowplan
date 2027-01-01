@@ -23,7 +23,7 @@ Schnell erfassen gehört zur [Desktop-App für macOS, Windows und Linux](/deskto
 | <kbd>↓</kbd> im leeren Feld | **Zuletzt erfasst** |
 | <kbd>Esc</kbd> | schließt die offene Liste, sonst das Fenster – der Text bleibt als Entwurf |
 
-Die Knöpfe im Fenster machen dasselbe: **Einfügen**, **Anhängen …**, **Ausschnitt**, **Halten zum Sprechen**, **Vorschlag** und **Als Aufgabe**. Die erste Zeile wird zum Titel, der Rest zum Text.
+Die Knöpfe im Fenster machen dasselbe: **Einfügen**, **Anhängen …**, **Ausschnitt**, **Halten zum Sprechen**, **Vorschlag**, **Als Aufgabe** und nach 1.6.3 **Speichern**. Die erste Zeile wird zum Titel, der Rest zum Text.
 
 ## Wohin: Ziele
 
@@ -125,7 +125,7 @@ Ist die Instanz nicht erreichbar, landet die Erfassung in einer **Warteschlange*
 
 ## Rückgängig und „Zuletzt erfasst“
 
-Nach dem Speichern zeigt das Fenster „✓ Gespeichert in …“ mit **Öffnen** (der Eintrag oder die Seite im Flowplan-Fenster) und **Rückgängig** – zehn Sekunden lang. Danach geht das Fenster, wenn du nichts Neues begonnen hast.
+Nach dem Speichern zeigt das Fenster „✓ Gespeichert in …“ mit **Öffnen** (der Eintrag oder die Seite im Flowplan-Fenster) und **Rückgängig** – zehn Sekunden lang, mit der Tastatur nach 1.6.3 länger. Danach geht das Fenster, wenn du nichts Neues begonnen hast.
 
 - **Rückgängig** legt einen erfassten Eintrag in den Papierkorb der Datenbank (von dort wiederherstellbar) und entfernt Angehängtes von einer Seite oder aus dem Journal wieder – solange es unverändert an seiner Stelle steht. Hat jemand inzwischen weitergeschrieben, bleibt es, und das Fenster sagt das. Eine Erfassung aus der Warteschlange wird einfach nicht gesendet.
 - **Zuletzt erfasst:** <kbd>↓</kbd> im leeren Feld zeigt die letzten 20 Erfassungen des Profils mit Ziel und Uhrzeit, <kbd>Enter</kbd> oder **Öffnen** öffnet sie. Dieselbe Liste (die letzten 8) steht im Symbol in Menüleiste oder Infobereich unter **Zuletzt erfasst**; wartende sind mit ⏳ markiert.
@@ -142,7 +142,7 @@ Unter **Einstellungen → Schnellaktionen** legst du weitere Tastenkürzel an, d
 | **Besprechungsnotiz** | mit einer gewählten Datenbank und einer ihrer Vorlagen (Standard oder z. B. „Besprechung“), Text beginnt mit „Besprechung: “ |
 | **Notiz** | mit einem festen Ziel, auf Wunsch als Aufgabe |
 
-Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen**. Ohne Tastenkürzel ist keine aktiv. Ist ein Kürzel schon von einer anderen App belegt, steht das an der Aktion; ein Kürzel gehört immer nur einer Aktion und nie zugleich dem Haupt-Kürzel. Höchstens acht Schnellaktionen.
+Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen** (nach 1.6.3 mit **Rückgängig**). Ohne Tastenkürzel ist keine aktiv. Ist ein Kürzel schon von einer anderen App belegt, steht das an der Aktion; ein Kürzel gehört immer nur einer Aktion und nie zugleich dem Haupt-Kürzel. Höchstens acht Schnellaktionen.
 
 ## KI-Vorschlag (optional)
 

@@ -23,7 +23,7 @@ Quick capture is part of the [desktop app for macOS, Windows and Linux](/desktop
 | <kbd>↓</kbd> in the empty field | **Recently captured** |
 | <kbd>Esc</kbd> | closes an open list, otherwise the window – the text stays as a draft |
 
-The buttons in the window do the same: **Paste**, **Attach…**, **Region**, **Hold to talk**, **Suggest** and **As a task**. The first line becomes the title, the rest the text.
+The buttons in the window do the same: **Paste**, **Attach…**, **Region**, **Hold to talk**, **Suggest**, **As a task** and, after 1.6.3, **Save**. The first line becomes the title, the rest the text.
 
 ## Where it goes: targets
 
@@ -125,7 +125,7 @@ If the instance cannot be reached, the capture goes into a **queue** – with te
 
 ## Undo and “Recently captured”
 
-After saving, the window shows “✓ Saved to …” with **Open** (the record or page in the Flowplan window) and **Undo** – for ten seconds. Then the window goes away unless you started something new.
+After saving, the window shows “✓ Saved to …” with **Open** (the record or page in the Flowplan window) and **Undo** – for ten seconds, after 1.6.3 longer with the keyboard. Then the window goes away unless you started something new.
 
 - **Undo** moves a captured record to the database's trash (restorable from there) and removes appended content from a page or the journal again – as long as it is still unchanged where it was put. If someone has written on since, it stays, and the window says so. A capture still in the queue is simply not sent.
 - **Recently captured:** <kbd>↓</kbd> in the empty field shows the profile's last 20 captures with target and time; <kbd>Enter</kbd> or **Open** opens one. The same list (the last 8) is in the menu bar or tray icon under **Recently Captured**; waiting ones are marked with ⏳.
@@ -142,7 +142,7 @@ Under **Settings → Quick actions** you add more shortcuts that open the window
 | **Meeting note** | with a chosen database and one of its templates (default, or e.g. “Meeting”), the text starting with “Meeting: ” |
 | **Note** | with a fixed target, optionally as a task |
 
-Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove**. None is active without a shortcut. A shortcut another app holds is shown at the action; each shortcut belongs to one action only. At most eight quick actions.
+Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove** (after 1.6.3 with **Undo**). None is active without a shortcut. A shortcut another app holds is shown at the action; each shortcut belongs to one action only. At most eight quick actions.
 
 ## AI suggestion (optional)
 
