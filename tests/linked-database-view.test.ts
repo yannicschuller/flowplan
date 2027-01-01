@@ -25,7 +25,7 @@ Object.assign(win, { setTimeout: (fn: () => void, ms: number) => setTimeout(fn, 
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgent: "", platform: "" }, configurable: true });
 
 const block = "00000000-0000-4000-8000-000000000001";
-const server = { title: "A", refuse: false, hold: null as null | ((go: () => void) => void), reads: 0 };
+const server = { title: "A", refuse: false, down: false, hold: null as null | ((go: () => void) => void), reads: 0 };
 const body = () => ({
   page: { id: "src", workspace_id: "w", kind: "database", title: "Quelle", space_id: "s", parent_id: null, updated_at: "1" },
   role: "owner",
@@ -40,6 +40,7 @@ globalThis.fetch = (async (_: string, init?: RequestInit) => {
   const command = !!init?.body;
   const refused = command && server.refuse;
   if (!command) server.reads++;
+  if (!command && server.down) return new Response("<h1>Bad Gateway</h1>", { status: 502, headers: { "Content-Type": "text/html" } });
   const text = JSON.stringify(refused ? { error: "Inzwischen geändert." } : command ? { data: body(), state: "", result: { ok: true } } : body());
   if (server.hold) await new Promise<void>((go) => server.hold!(go));
   return new Response(text, { status: refused ? 409 : 200, headers: { "Content-Type": "application/json" } });
@@ -62,7 +63,7 @@ const pass = async (t: TestContext, ms: number) => {
 };
 
 async function open(t: TestContext) {
-  Object.assign(server, { title: "A", refuse: false, hold: null, reads: 0 });
+  Object.assign(server, { title: "A", refuse: false, down: false, hold: null, reads: 0 });
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1_800_000_000_000 });
   const own = linkedDatabaseNode(() => ({ pageId: "host", userId: "u", pages: [], members: [], generation: "1", update: () => "", receive: () => {} }));
   const editor = new Editor({
@@ -116,5 +117,25 @@ test("a reload under way when a change is refused is not lost", async (t) => {
   await act(() => sent);
   await settle();
   assert.equal(title(), "B");
+  await block.close();
+});
+
+test("a refresh that failed is tried again soon, and nothing is asked while nothing changes", async (t) => {
+  const block = await open(t);
+  assert.equal(server.reads, 1);
+  await pass(t, 9_000);
+  assert.equal(server.reads, 1);
+  Object.assign(server, { title: "B", down: true });
+  await act(async () => void window.dispatchEvent(new CustomEvent("flowplan:workspace-changed", { detail: ["src"] })));
+  await pass(t, 3_000);
+  // What was there stays meanwhile.
+  assert.equal(title(), "A");
+  assert.ok(server.reads > 1);
+  server.down = false;
+  await pass(t, 3_000);
+  assert.equal(title(), "B");
+  const reads = server.reads;
+  await pass(t, 9_000);
+  assert.equal(server.reads, reads);
   await block.close();
 });

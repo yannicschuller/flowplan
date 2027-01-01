@@ -159,9 +159,10 @@ function LinkedDatabaseView({
   const behind = !!data && String(node.attrs.version) !== String(data.database.version);
   const load = usePacedReload(read, {
     pages: [String(node.attrs.source), ...Object.keys(data?.related ?? {})],
-    // A block the server does not know yet (409) is asked for again soon; a
-    // database one may not see (any more) is not.
-    settled: data ? !behind : refused(failed) && (failed as ApiError).status !== 409,
+    // A failed refresh is tried again soon: what it was asked for is missing.
+    // So is a block the server does not know yet (409), but not a database
+    // one may not see (any more).
+    settled: data ? !behind && failed === null : refused(failed) && (failed as ApiError).status !== 409,
   });
   useEffect(() => {
     alive.current = true;
