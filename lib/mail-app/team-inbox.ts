@@ -79,7 +79,8 @@ export function applyTeamOp(inbox: TeamInbox, op: TeamOp): TeamInbox {
     case "note": {
       const text = op.note.text.trim().slice(0, TEAM_NOTE_MAX);
       if (!text || before.notes.some((n) => n.id === op.note.id)) return inbox;
-      item = { ...before, notes: [...before.notes, { ...op.note, text }].slice(-TEAM_NOTES_PER_CONVERSATION) };
+      // By time: a deleted note that is brought back takes its place again.
+      item = { ...before, notes: [...before.notes, { ...op.note, text }].sort((a, b) => a.at - b.at).slice(-TEAM_NOTES_PER_CONVERSATION) };
       break;
     }
     case "note.remove":

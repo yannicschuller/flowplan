@@ -172,7 +172,7 @@ export function VoiceRecorder({
     }, 1000);
   };
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Sprachnotiz", "Voice note")}>
+    <Modal sheet open={open} onClose={onClose} dirty={state !== "idle"} discardText={t("Aufnahme verwerfen?", "Discard the recording?")} title={t("Sprachnotiz", "Voice note")}>
       <div className="voice-recorder">
         {state === "recording" ? (
           <>

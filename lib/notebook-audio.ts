@@ -58,6 +58,7 @@ import {
   RECORDING_MAX_MS,
   type NotebookRecording,
 } from "./ink/audio-sync";
+import { touchNotebook } from "./notebook";
 import type { Identity, Page } from "./types";
 
 export { RECORDING_CHUNK_BYTES, RECORDING_MAX_BYTES, RECORDING_MAX_MS };
@@ -398,7 +399,7 @@ export async function finishRecording(user: Identity, pageId: string, input: unk
             user.id,
             Date.now(),
           );
-          await run("UPDATE notebooks SET updated_at=? WHERE page_id=?", Date.now(), page.id);
+          await touchNotebook(page.id);
           await audit(user.id, "notebook.recording.add", page.id, name);
         }, user);
       } finally {

@@ -155,7 +155,7 @@ export function WorkspaceLifecycle({
                 {t("Abbrechen", "Cancel")}
               </button>
               <button
-                className="button danger"
+                className="button danger-solid"
                 disabled={
                   busy ||
                   confirmation !== boot.workspace.name ||

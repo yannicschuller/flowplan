@@ -115,6 +115,8 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
       setKeys(next);
       return;
     }
+    // Nothing known here: the other workspace's time does not count for this one.
+    known.current = 0;
     keysRef.current = new Set();
     setKeys(keysRef.current);
     const legacy = legacyFoldChanges(readCollapsedSpaces(), legacyCollectionsFolded());

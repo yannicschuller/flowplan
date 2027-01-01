@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
+import { useChanged } from "./use-changed";
 import { Select } from "./select";
 import { showToast } from "./toast";
 import { serverMessage } from "@/lib/server-message";
@@ -314,6 +315,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
   }
 
   const fields = { titleDe, titleEn, summaryDe, summaryEn, category, tags, language };
+  const changed = useChanged(fields, !!draft);
   const meta = () => publishMeta(fields);
   const title = packageTitle(language, { de: titleDe, en: titleEn });
   async function build() {
@@ -472,7 +474,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
                 )
               : t("Zugangsdaten, Läufe und Webhook-Adressen kommen nie mit.", "Credentials, runs and webhook addresses are never included.");
   return (
-    <Modal open onClose={onClose} title={t("Im Marketplace veröffentlichen", "Publish to the marketplace")} subtitle={kindLabel(source.kind, t)} sheet className="marketplace-dialog">
+    <Modal open onClose={onClose} dirty={changed && !["sent", "file", "submitted"].includes(sending.step)} title={t("Im Marketplace veröffentlichen", "Publish to the marketplace")} subtitle={kindLabel(source.kind, t)} sheet className="marketplace-dialog">
       {loadError ? (
         <>
           <p className="marketplace-error" role="alert">

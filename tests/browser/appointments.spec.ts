@@ -192,6 +192,8 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
 
     // The member sees who booked, with the answer.
     await own.goto(`${origin}/#meetings`);
+    // Shown before the way back, or the settings stay open with the list from before.
+    await expect(own.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible({ timeout: 15_000 });
     await own.goto(`${origin}/#settings/appointments`);
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });

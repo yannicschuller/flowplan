@@ -39,7 +39,7 @@ test("customer portal: request, status and conversation", async ({ page, browser
     enabled: true,
     internal: false,
     anonymous: true,
-    config: { hiddenFields: ["status"], portal: true, portalFields: ["status"] },
+    config: { hiddenFields: ["status"], portal: true, portalFields: ["status"], redirectUrl: "https://example.test/danke", redirectDelay: 0 },
   });
   const token = (await read()).form.token;
 
@@ -52,6 +52,10 @@ test("customer portal: request, status and conversation", async ({ page, browser
   await customer.goto(`${origin}/forms/${token}`);
   await customer.getByLabel("Betreff").fill("Drucker druckt nicht");
   await customer.getByRole("button", { name: "Antwort senden" }).click();
+  // The private link is shown only here: nobody is moved on by the redirect,
+  // its address is a button.
+  await expect(customer.getByRole("link", { name: "Weiter zu example.test" })).toHaveAttribute("href", "https://example.test/danke");
+  await customer.waitForTimeout(500);
   await customer.getByRole("link", { name: "Anfrage ansehen" }).click();
   await expect(customer.getByRole("heading", { level: 1 })).toHaveText("Drucker druckt nicht");
   const ticketUrl = customer.url();

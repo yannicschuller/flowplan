@@ -259,6 +259,9 @@
   min-height: 0;
   overflow: auto;
 }
+.wf-main:focus {
+  outline: none;
+}
 .wf-empty-canvas {
   position: absolute;
   inset: 0;

@@ -14,8 +14,11 @@ import { api } from "./ui";
 import { Select } from "./select";
 import { CONTROL, DangerZone, EmptyState, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow } from "./settings-ui";
 import { FreshSecret } from "./integration-settings";
+import { useChanged } from "./use-changed";
+import { useLeaveGuard } from "./use-leave-guard";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { LANGUAGES, LOCALES, type Locale } from "@/lib/i18n";
+import { leaveFreely } from "@/lib/leave-guard";
 import { settingsHash } from "@/lib/settings-sections";
 import {
   chatFormats,
@@ -303,6 +306,7 @@ function WebhookEditor({
     [templateEvent, setTemplateEvent] = useState<NoticeEvent>("row.created"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useLeaveGuard(useChanged(draft), true);
   const editor = useRef<HTMLTextAreaElement | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const chat = draft.format !== "json";
@@ -378,9 +382,11 @@ function WebhookEditor({
           id: hook.id,
           ...(draft.dropCredentials ? { credentials: null } : Object.keys(credentials).length ? { credentials } : {}),
         });
+        leaveFreely();
         await onDone();
       } else {
         const r = await api<{ secret: string }>("/api/webhooks", { ...body, ...(Object.keys(credentials).length ? { credentials } : {}) });
+        leaveFreely();
         await onDone(r.secret);
       }
     } catch (e) {
@@ -393,6 +399,7 @@ function WebhookEditor({
     if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete")))) return;
     try {
       await api("/api/command", { action: "webhook.delete", workspaceId, id: hook.id });
+      leaveFreely();
       await onDone();
     } catch (e) {
       onError((e as Error).message);

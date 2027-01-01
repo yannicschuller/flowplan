@@ -45,7 +45,14 @@ test("an admin deletes a disabled account after seeing what happens", async ({ b
     // Deleting waits until the account is blocked.
     await expect(sheet.getByRole("button", { name: "Löschen …" })).toBeDisabled();
     await expect(sheet).toContainText("wenn das Konto gesperrt ist");
+    // The panel asks before blocking, as the list does.
     await sheet.getByRole("button", { name: "Sperren", exact: true }).click();
+    const block = page.getByRole("alertdialog", { name: new RegExp(`^${name} sperren\\?`) });
+    await block.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(block).toHaveCount(0);
+    await expect(row.locator("td.state")).not.toContainText("Gesperrt");
+    await sheet.getByRole("button", { name: "Sperren", exact: true }).click();
+    await block.getByRole("button", { name: "Sperren" }).click();
     await expect(row.locator("td.state")).toContainText("Gesperrt");
     await sheet.getByRole("button", { name: "Löschen …" }).click();
     const dialog = page.getByRole("dialog", { name: `${name} löschen?` });

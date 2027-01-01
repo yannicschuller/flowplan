@@ -71,3 +71,55 @@ test("the toolbar's undo and redo in a title keep the caret there (iPhone: it we
   }
   editor.destroy();
 });
+
+const input = (field: HTMLElement, init: object) => field.dispatchEvent(new win.InputEvent("input", { bubbles: true, ...init } as never) as unknown as Event);
+
+test("a word still being composed is in the document already (Android: lost when the app was closed)", async () => {
+  const { editor, field } = await toggleEditor("Mein");
+  field.focus();
+  const text = field.firstChild!;
+  text.nodeValue = "Mein Wort";
+  input(field, { inputType: "insertCompositionText", data: "Wort", isComposing: true });
+  assert.equal(editor.state.doc.child(1).attrs.title, "Mein Wort");
+  assert.equal(field.firstChild, text, "the word being composed is left alone");
+  editor.destroy();
+});
+
+test("a line break that could not be prevented is taken out again and leads into the content", async () => {
+  for (const [inputType, broken] of [["insertLineBreak", "Mein Titel\n"], ["insertCompositionText", "Mein Titel\n"], ["insertParagraph", "Mein Titel\n\n"]]) {
+    const { editor, field } = await toggleEditor("Mein Titel");
+    field.focus();
+    const event = new win.InputEvent("beforeinput", { inputType, bubbles: true, cancelable: false } as never);
+    field.dispatchEvent(event as unknown as Event);
+    assert.equal(document.activeElement, field, "nothing yet");
+    field.textContent = broken;
+    input(field, { inputType, isComposing: true });
+    editor.view.dispatch(editor.state.tr.insertText("Inhalt "));
+    const toggle = editor.state.doc.child(1);
+    assert.equal(toggle.attrs.title, "Mein Titel", inputType);
+    assert.equal(toggle.textContent, "Inhalt Innen", inputType);
+    editor.destroy();
+  }
+});
+
+test("redo from a menu of the toolbar goes back into the title", async () => {
+  const { undoInTitle } = await import("../lib/toggle-view");
+  const { editor, field } = await toggleEditor("Mein Titel");
+  const menu = win.document.createElement("button") as unknown as HTMLElement;
+  document.body.appendChild(menu);
+  field.focus();
+  field.textContent = "Mein Titel ab";
+  input(field, { inputType: "insertText" });
+  assert.equal(undoInTitle(editor.view, "undo"), true);
+  menu.focus();
+  assert.equal(undoInTitle(editor.view, "redo"), true);
+  assert.equal(field.textContent, "Mein Titel ab");
+  assert.equal(document.activeElement, field);
+  // The text had the focus since: its own history again.
+  editor.view.dom.dispatchEvent(new win.Event("focusin", { bubbles: true }) as unknown as Event);
+  menu.focus();
+  editor.view.dom.dispatchEvent(new win.Event("focusin", { bubbles: true }) as unknown as Event);
+  assert.equal(undoInTitle(editor.view, "undo"), false);
+  menu.remove();
+  editor.destroy();
+});

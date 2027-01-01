@@ -20,7 +20,7 @@ import { safeCollisionPadding } from "../safe-area";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/lib/mail/mime";
 import { addressedTo, senderAddress, senderOptions, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
-import { composeBody, htmlWithSignature, insertText, matchSnippets, slashQuery } from "@/lib/mail-app/compose";
+import { composeBody, htmlWithSignature, insertText, matchSnippets, ownText, slashQuery, withOwnText } from "@/lib/mail-app/compose";
 import { fillPlaceholders, hasPlaceholders, oneLine } from "@/lib/mail-app/placeholders";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import { completeToken, currentToken, formatAddressForField, parseAddressList, suggestAddresses, type Address } from "@/lib/mail-app/addresses";
@@ -31,6 +31,7 @@ import { formatCombo } from "@/lib/keymap";
 import { appleOS, currentOS } from "@/lib/device-os";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
+import { dismissToast, showToast, showUndo } from "../toast";
 import { Button, IconButton } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
@@ -60,6 +61,9 @@ export type ComposeDraft = {
   answered: { folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
+  // Written before – taken back from sending, or in no folder: saved without
+  // another change.
+  unsaved?: boolean;
   showCc: boolean;
   // "Erinnern, wenn keine Antwort" after this many days (0: no).
   remindDays?: number;
@@ -223,12 +227,21 @@ function AddressField({ label, value, onChange, autoFocus, contacts }: { label: 
 export function MailCompose({
   initial,
   onClose,
+  onLost,
+  onReopen,
   onSend,
   onSchedule,
 }: {
   initial: ComposeDraft;
-  // "Später senden …": the time is chosen by the caller (components/mail/organise-ui.tsx).
-  onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
+  // Gone from the screen – closed, or another mail in its place – and its
+  // text could not be stored.
+  onLost: (draft: ComposeDraft, error: unknown) => void;
+  // A discarded draft is wanted back; false when it cannot be opened now
+  // (another mail is being written, Mail was left).
+  onReopen: (draft: ComposeDraft) => boolean;
+  // "Später senden …": the time is chosen by the caller (components/mail/organise-ui.tsx),
+  // which calls `planned` once the mail waits for it.
+  onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, planned: () => void) => void;
   // Closed: sent, discarded or kept as a draft.
   onClose: () => void;
   // Queued for sending (the undo toast is the caller's).
@@ -248,7 +261,10 @@ export function MailCompose({
   const [dragging, setDragging] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const changed = useRef(false);
+  const changed = useRef(!!initial.unsaved);
+  // Sent, planned or discarded: nothing to keep.
+  const settled = useRef(false);
+  const failure = useRef<unknown>(null);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -350,20 +366,24 @@ export function MailCompose({
 
   // Saved into "Entwürfe" a few seconds after the last change.
   const saveDraft = () => {
-    const current = draftRef.current;
-    const acc = runtime.account(current.accountId);
-    if (!acc || !changed.current) return savingRef.current;
-    changed.current = false;
     savingRef.current = savingRef.current.then(async () => {
+      // Read when its turn comes: the save before it may have failed.
+      const current = draftRef.current;
+      const acc = runtime.account(current.accountId);
+      if (!acc || !changed.current) return;
+      changed.current = false;
+      failure.current = null;
       try {
-        const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, draftRef.current.saved);
+        const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, current.saved);
         if (saved) {
           draftRef.current = { ...draftRef.current, saved };
           setDraft((d) => ({ ...d, saved }));
-          setSavedAt(Date.now());
         }
-      } catch {
+        setSavedAt(Date.now());
+      } catch (e) {
         changed.current = true;
+        failure.current = e;
+        setSavedAt(null);
       }
     });
     return savingRef.current;
@@ -373,9 +393,9 @@ export function MailCompose({
     const timer = setTimeout(() => void saveDraft(), 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId]);
-  // At once when the app goes to the background: the system may end it there
-  // before the seconds are over.
+  }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId, draft.from]);
+  // At once when the app goes to the background (the system may end it there
+  // before the seconds are over) or the panel goes away.
   const saveNow = useRef(saveDraft);
   saveNow.current = saveDraft;
   useEffect(() => {
@@ -383,12 +403,22 @@ export function MailCompose({
     document.addEventListener("visibilitychange", hidden);
     return () => document.removeEventListener("visibilitychange", hidden);
   }, []);
+  // However it leaves the screen (closed, another mail, another page, Mail
+  // locked), it is stored now – or offered again where that fails.
+  const lost = useRef(onLost);
+  lost.current = onLost;
+  const aiUndo = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (aiUndo.current !== undefined) dismissToast(aiUndo.current);
+      if (settled.current) return;
+      void saveNow.current().then(() => changed.current && lost.current(draftRef.current, failure.current));
+    },
+    [],
+  );
 
   // Back keeps the draft and closes, as Escape does.
-  useBackLayer(true, () => {
-    void saveDraft();
-    onClose();
-  });
+  useBackLayer(true, onClose);
   // The focus goes into the panel; Escape keeps the draft and closes.
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>("input, textarea")?.focus();
@@ -424,13 +454,32 @@ export function MailCompose({
     }
     // Later: what is written goes into Drafts first (no autosave runs
     // after it), the copy that waits there replaces it.
-    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account));
-    else onSend(filled, built.message, account);
+    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account, () => (settled.current = true)));
+    else {
+      // The mail is with the caller now, no draft any more.
+      settled.current = true;
+      const unsaved = changed.current;
+      changed.current = false;
+      onSend({ ...filled, unsaved }, built.message, account);
+    }
   };
 
   const discard = async () => {
-    const saved = draftRef.current.saved;
+    const written = draftRef.current;
+    settled.current = true;
+    changed.current = false;
     onClose();
+    if (account && (written !== initial || initial.saved || initial.unsaved))
+      showUndo(t("Entwurf verworfen.", "Draft discarded."), async () => {
+        if (onReopen({ ...written, key: newKey(), saved: null, unsaved: true })) return;
+        await runtime.saveDraft(account.id, draftMessage(written, account).message, null).then(
+          () => showToast({ text: t("Entwurf gespeichert", "Draft saved") }),
+          (e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)),
+        );
+      });
+    // The copy an autosave under way is still writing goes, too.
+    await savingRef.current;
+    const saved = draftRef.current.saved;
     if (saved && account) await runtime.discardDraft(account.id, saved).catch(() => undefined);
   };
 
@@ -438,10 +487,21 @@ export function MailCompose({
     gate.run(() => {
       setAiBusy(true);
       setError("");
-      const text = draft.body.slice(0, 40_000);
+      // Signature and quote never come from the answer. The quote goes along
+      // for writing (what a reply is about); improving takes one's own text –
+      // all of it where nothing of one's own stands above the quote.
+      const own = ownText(draft.body).own;
+      const all = mode === "improve" && !own.trim();
+      const text = (mode === "compose" || all ? draft.body : own).slice(0, 40_000);
       void mailAi(mode === "compose" ? { action: "compose", instructions: aiText, text, tone } : { action: "improve", text, tone }, locale)
         .then((answer) => {
-          if (answer.text) update({ body: answer.text });
+          const written = all ? answer.text : ownText(answer.text ?? "").own;
+          // Not into a window closed meanwhile: its draft is stored.
+          if (written && panel.current) {
+            const before = draftRef.current.body;
+            update({ body: all ? written : withOwnText(before, written) });
+            aiUndo.current = showUndo(t("Text ersetzt.", "Text replaced."), () => update({ body: before }));
+          }
           setAiOpen(false);
         })
         .catch((e) => setError((e as Error).message))
@@ -462,7 +522,6 @@ export function MailCompose({
           send();
         } else if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault();
-          void saveDraft();
           onClose();
         }
       }}
@@ -488,10 +547,7 @@ export function MailCompose({
         <IconButton
           label={t("Schließen (Entwurf behalten)", "Close (keep draft)")}
           icon={<X size={18} />}
-          onClick={() => {
-            void saveDraft();
-            onClose();
-          }}
+          onClick={onClose}
         />
       </header>
       <div className="mail-compose-fields">

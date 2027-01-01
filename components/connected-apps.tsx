@@ -6,6 +6,7 @@ import { PlugsConnected } from "@phosphor-icons/react";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { ConnectedApps } from "@/lib/oauth";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge } from "./settings-ui";
 import { api } from "./ui";
@@ -27,7 +28,8 @@ export function ConnectedAppsSettings({ state, load, onError }: ReturnType<typeo
   const t = useT();
   const [busy, setBusy] = useState("");
   const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" })) : t("nie", "never"));
-  const disconnect = async (id: string) => {
+  const disconnect = async ({ id, name }: { id: string; name: string }) => {
+    if (!(await confirmDanger(t(`${name} trennen? Der Zugriff der App endet sofort; danach musst du sie neu anmelden.`, `Disconnect ${name}? The app's access ends at once; you then have to sign it in again.`), t("Trennen", "Disconnect")))) return;
     setBusy(id);
     await api("/api/command", { action: "token.revoke", id }).catch((e) => onError((e as Error).message));
     await load();
@@ -83,7 +85,7 @@ export function ConnectedAppsSettings({ state, load, onError }: ReturnType<typeo
                   header: t("Aktionen", "Actions"),
                   align: "end",
                   render: (app) => (
-                    <button type="button" className="button compact" disabled={!!busy} aria-label={t(`${app.name} trennen`, `Disconnect ${app.name}`)} onClick={() => void disconnect(app.id)}>
+                    <button type="button" className="button compact" disabled={!!busy} aria-label={t(`${app.name} trennen`, `Disconnect ${app.name}`)} onClick={() => void disconnect(app)}>
                       {t("Trennen", "Disconnect")}
                     </button>
                   ),

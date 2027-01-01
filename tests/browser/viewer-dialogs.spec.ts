@@ -73,6 +73,12 @@ test("the PDF, 3D and 2D viewers take the focus and give it back to their opener
     await expect(dialog.locator("header")).toBeVisible({ timeout: 20_000 });
     await expect(dialog).not.toHaveClass(/viewer-state/, { timeout: 20_000 });
     await expect.poll(() => focusInside(page, title), { message: `focus in the ${title} viewer` }).toBe(true);
+    // Tab goes round in it, not into the page behind.
+    for (const key of ["Tab", "Shift+Tab"])
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press(key);
+        expect(await focusInside(page, title), `${key} ${i + 1} in the ${title} viewer`).toBe(true);
+      }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => focusedId(page), { message: `focus back after ${title}` }).toBe("viewer-opener");

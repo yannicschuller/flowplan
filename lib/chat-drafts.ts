@@ -7,6 +7,7 @@
 // with the offline copy (components/sign-out.ts, components/offline.ts).
 import type { ComposerRef } from "./chat-client";
 import { forgetUnsentInTab, UNSENT_PREFIX, unsentKey } from "./chat-outbox";
+import { unsentTab } from "./chat-unsent-flag";
 
 const PREFIX = "flowplan-chat-draft:";
 export const DRAFT_DAYS = 30;
@@ -100,6 +101,15 @@ export const forgetConversationDrafts = (userId: string, channelId: string, stor
   const unsent = unsentKey(userId, channelId);
   drop(store, unsent, (key) => key === unsent);
 };
+// Whether forgetChatDrafts() would lose something, of anyone on this device.
+export function anyChatDrafts(store = here(), now = Date.now()) {
+  if ([...unsentTab.values()].some((list) => list.length)) return true;
+  try {
+    return !!store && (keys(store, UNSENT_PREFIX).length > 0 || keys(store, PREFIX).some((key) => parse(store.getItem(key), now)));
+  } catch {
+    return false;
+  }
+}
 // Of one account, or of everyone on this device (signing out).
 // What was not sent goes with them (lib/chat-outbox.ts).
 export const forgetChatDrafts = (userId?: string, store = here()) => {

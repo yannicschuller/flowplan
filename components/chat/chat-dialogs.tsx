@@ -40,11 +40,12 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
   const [voice, setVoice] = useState(false);
   const [members, setMembers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // No topic there: the server could read it.
+  const encrypted = !!ctx.spaces.find((s) => s.id === spaceId)?.encrypted;
   const create = async () => {
     if (!name.trim() || !spaceId) return;
     setBusy(true);
     try {
-      const encrypted = !!ctx.spaces.find((s) => s.id === spaceId)?.encrypted;
       const channelId = crypto.randomUUID();
       const { id } = await api<{ id: string }>("/api/command", {
         action: "chat.channel.create",
@@ -87,10 +88,12 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
           <span>{t("Name", "Name")}</span>
           <input className="input" value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} placeholder={t("z. B. projekt-alpha", "e.g. project-alpha")} />
         </label>
-        <label>
-          <span>{t("Thema (optional)", "Topic (optional)")}</span>
-          <input className="input" value={topic} maxLength={250} onChange={(e) => setTopic(e.target.value)} />
-        </label>
+        {!encrypted && (
+          <label>
+            <span>{t("Thema (optional)", "Topic (optional)")}</span>
+            <input className="input" value={topic} maxLength={250} onChange={(e) => setTopic(e.target.value)} />
+          </label>
+        )}
         <SettingsGroup>
           <SettingsToggle label={t("Privat", "Private")} hint={t("Nur eingeladene Mitglieder sehen den Kanal.", "Only invited members see the channel.")} checked={priv} onChange={setPriv} />
           <SettingsToggle

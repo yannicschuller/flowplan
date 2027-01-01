@@ -7,8 +7,10 @@ import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, Fi
 import type { Bootstrap, Page, Space } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import { useE2ee } from "./e2ee-store";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { LoadFailed } from "./load-state";
+import { showToast } from "./toast";
 import { api, Modal, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
@@ -17,6 +19,8 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { liveReload } from "@/lib/live-reload";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
+// Runs what takes the pressed button's row away.
+type Leave = (button: HTMLElement, action: () => Promise<unknown>) => Promise<unknown>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
 type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string; cipher?: string; spaceId?: string };
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
@@ -52,6 +56,7 @@ export default function TrashView({
   act,
   clock,
   locale,
+  onOpenPage,
   onOpenRecord,
   onPurgeSpace,
   onReload,
@@ -60,6 +65,7 @@ export default function TrashView({
   act: Act;
   clock: number | null;
   locale: Locale;
+  onOpenPage: (pageId: string) => void;
   onOpenRecord: (pageId: string, rowId: string) => void;
   onPurgeSpace: (space: Space) => void;
   // Asks for the workspace again (pages and spaces in the trash).
@@ -102,6 +108,32 @@ export default function TrashView({
       reload.stop();
     };
   }, []);
+  // A restored or deleted entry takes the pressed button with it: once its row
+  // is gone, the focus goes on to the next one, the one before or the heading.
+  const root = useRef<HTMLDivElement>(null),
+    heading = useRef<HTMLHeadingElement>(null),
+    leaving = useRef<HTMLElement[] | null>(null);
+  const leave: Leave = async (button, action) => {
+    const rows = [...(root.current?.querySelectorAll<HTMLElement>(".trash-row") ?? [])],
+      at = rows.findIndex((row) => row.contains(button));
+    leaving.current = [...rows.slice(at), ...rows.slice(0, at).reverse()];
+    const done = await action();
+    if (!done) leaving.current = null;
+    return done;
+  };
+  // After every render: the lists below report their new count here.
+  useEffect(() => {
+    const rows = leaving.current;
+    if (!rows?.length || rows[0].isConnected) return;
+    leaving.current = null;
+    if (document.activeElement !== document.body) return;
+    (rows.find((row) => row.isConnected)?.querySelector("button") ?? heading.current)?.focus();
+  });
+  const restored = (name: string, open?: { label: string; pageId: string }) =>
+    showToast({
+      text: t(`„${name}“ wiederhergestellt.`, `“${name}” restored.`),
+      ...(open ? { action: { label: open.label, run: () => onOpenPage(open.pageId) } } : {}),
+    });
   // Trashed sub-pages that go with a page.
   const subpages = (page: Page) => {
     const below = new Set<string>([page.id]);
@@ -153,10 +185,12 @@ export default function TrashView({
     ].filter(Boolean) as string[];
   const purgeCount = purging ? subpages(purging) : 0;
   return (
-    <div className="utility-content trash-view">
+    <div className="utility-content trash-view" ref={root}>
       <div className="utility-title">
         <Trash size={30} />
-        <h1>{t("Papierkorb", "Trash")}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {t("Papierkorb", "Trash")}
+        </h1>
         <p>{t("Gelöschte Seiten, Bereiche, Einträge und Dateien kannst du wiederherstellen.", "You can restore deleted pages, spaces, records and files.")}</p>
       </div>
       <div className="trash-toolbar">
@@ -190,7 +224,9 @@ export default function TrashView({
           <div className="lifecycle-buttons">
             <button
               className="button compact"
-              onClick={() => act({ action: "space.restore", spaceId: space.id, version: space.version })}
+              onClick={async (event) => {
+                if (await leave(event.currentTarget, () => act({ action: "space.restore", spaceId: space.id, version: space.version }))) restored(space.name);
+              }}
             >
               {t("Bereich wiederherstellen", "Restore space")}
             </button>
@@ -213,7 +249,13 @@ export default function TrashView({
             </small>
           </strong>
           <div className="lifecycle-buttons">
-            <button className="button compact" onClick={() => act({ action: "page.restore", pageId: p.id })}>
+            <button
+              className="button compact"
+              onClick={async (event) => {
+                if (await leave(event.currentTarget, () => act({ action: "page.restore", pageId: p.id })))
+                  restored(p.title || t("Ohne Titel", "Untitled"), { label: t("Öffnen", "Open"), pageId: p.id });
+              }}
+            >
               <ArrowCounterClockwise />
               {t("Wiederherstellen", "Restore")}
             </button>
@@ -232,11 +274,23 @@ export default function TrashView({
         live={live}
         workspaceId={boot.workspace.id}
         act={act}
+        leave={leave}
         left={left}
         onCount={setRowCount}
         onOpen={onOpenRecord}
       />
-      <FileTrash key={`files-${rowsVersion}`} live={live} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
+      <FileTrash
+        key={`files-${rowsVersion}`}
+        live={live}
+        workspaceId={boot.workspace.id}
+        act={act}
+        leave={leave}
+        left={left}
+        onCount={setFileCount}
+        onRestored={(file) =>
+          restored(file.name, boot.pages.some((p) => p.id === file.pageId && !p.deleted_at) ? { label: t("Seite öffnen", "Open page"), pageId: file.pageId } : undefined)
+        }
+      />
       {empty && (
         // One line, not "Alles aufgeräumt" saying the same (#586).
         <EmptyState icon={<Trash />} title={t("Dein Papierkorb ist leer.", "Your trash is empty.")} />
@@ -245,8 +299,9 @@ export default function TrashView({
         open={!!purging}
         onClose={() => !busy && setPurging(null)}
         title={t("Endgültig löschen", "Delete permanently")}
+        question="trash-purge-page"
       >
-        <p>
+        <p id="trash-purge-page">
           {purgeCount === 0
             ? t(`„${purging?.title}“ endgültig löschen?`, `Delete “${purging?.title}” permanently?`)
             : purgeCount === 1
@@ -261,7 +316,7 @@ export default function TrashView({
           <button className="button" disabled={busy} onClick={() => setPurging(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void confirmPurge()}>
+          <button className="button danger-solid" disabled={busy} onClick={() => void confirmPurge()}>
             {t("Endgültig löschen", "Delete permanently")}
           </button>
         </div>
@@ -270,9 +325,10 @@ export default function TrashView({
         open={!!emptying}
         onClose={() => !busy && setEmptying(null)}
         title={t("Papierkorb leeren", "Empty trash")}
+        question="trash-empty"
       >
         {emptying && parts(emptying).length ? (
-          <p>
+          <p id="trash-empty">
             {t("Endgültig löschen:", "Delete permanently:")} {parts(emptying).join(", ")}.{" "}
             {t(
               "Nur was du löschen darfst; Seiten anderer, die du nur lesen kannst, bleiben. Das kann nicht rückgängig gemacht werden.",
@@ -280,14 +336,14 @@ export default function TrashView({
             )}
           </p>
         ) : (
-          <p>{t("Im Papierkorb ist nichts, was du löschen darfst.", "There is nothing in the trash you may delete.")}</p>
+          <p id="trash-empty">{t("Im Papierkorb ist nichts, was du löschen darfst.", "There is nothing in the trash you may delete.")}</p>
         )}
         <div className="modal-actions">
           <button className="button" disabled={busy} onClick={() => setEmptying(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button
-            className="button danger"
+            className="button danger-solid"
             disabled={busy || !emptying || !parts(emptying).length}
             onClick={() => void confirmEmpty()}
           >
@@ -302,6 +358,7 @@ export default function TrashView({
 function RowTrash({
   workspaceId,
   act,
+  leave,
   left,
   onCount,
   onOpen,
@@ -311,6 +368,7 @@ function RowTrash({
   live: number;
   workspaceId: string;
   act: Act;
+  leave: Leave;
   left: (deletedAt: string) => string | null;
   onCount: (count: number) => void;
   onOpen: (pageId: string, rowId: string) => void;
@@ -362,8 +420,11 @@ function RowTrash({
             </button>
             <button
               className="button danger compact"
-              onClick={async () => {
-                if (await act({ action: "row.trash.purge", trashId: e.id })) load();
+              aria-label={t(`„${e.title}“ endgültig löschen`, `Delete permanently: “${e.title}”`)}
+              onClick={async (event) => {
+                const button = event.currentTarget;
+                if (!(await confirmDanger(t(`„${e.title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.`, `Delete “${e.title}” permanently? This cannot be undone.`), t("Endgültig löschen", "Delete permanently")))) return;
+                if (await leave(button, () => act({ action: "row.trash.purge", trashId: e.id }))) load();
               }}
             >
               {t("Endgültig löschen", "Delete permanently")}
@@ -395,15 +456,19 @@ const fileIcon = (mime: string) =>
 function FileTrash({
   workspaceId,
   act,
+  leave,
   left,
   onCount,
+  onRestored,
   live,
 }: {
   live: number;
   workspaceId: string;
   act: Act;
+  leave: Leave;
   left: (deletedAt: string) => string | null;
   onCount: (count: number) => void;
+  onRestored: (file: FileEntry) => void;
 }) {
   const t = useT();
   const { unlocked } = useE2ee();
@@ -460,8 +525,10 @@ function FileTrash({
             <div className="lifecycle-buttons">
               <button
                 className="button compact"
-                onClick={async () => {
-                  if (await act({ action: "file.restore", fileId: e.id })) load();
+                onClick={async (event) => {
+                  if (!(await leave(event.currentTarget, () => act({ action: "file.restore", fileId: e.id })))) return;
+                  load();
+                  onRestored(e);
                 }}
               >
                 <ArrowCounterClockwise />
@@ -478,8 +545,8 @@ function FileTrash({
           </div>
         );
       })}
-      <Modal sheet open={!!purging} onClose={() => !busy && setPurging(null)} title={t("Endgültig löschen", "Delete permanently")}>
-        <p>
+      <Modal sheet open={!!purging} onClose={() => !busy && setPurging(null)} title={t("Endgültig löschen", "Delete permanently")} question="trash-purge-file">
+        <p id="trash-purge-file">
           {t(`„${purging?.name}“ endgültig löschen?`, `Delete “${purging?.name}” permanently?`)}{" "}
           {t(
             "Die Datei wird auch aus dem Speicher gelöscht. Seiten und ältere Versionen, die sie noch zeigen, zeigen dann einen Platzhalter. Das kann nicht rückgängig gemacht werden.",
@@ -490,7 +557,7 @@ function FileTrash({
           <button className="button" disabled={busy} onClick={() => setPurging(null)}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button danger" disabled={busy} onClick={() => void confirmPurge()}>
+          <button className="button danger-solid" disabled={busy} onClick={() => void confirmPurge()}>
             {t("Endgültig löschen", "Delete permanently")}
           </button>
         </div>

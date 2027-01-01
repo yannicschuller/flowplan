@@ -46,7 +46,8 @@ export type NotebookSheet = {
 // recognized: the text recognised in the handwriting (search in the overview).
 export type NotebookSheetData = NotebookSheet & { ink: InkDoc; version: number; recognized?: string };
 export type NotebookAttachment = { id: string; name: string };
-export type NotebookPayload = { paper: Paper; sheets: NotebookSheetData[]; canEdit: boolean; outline?: OutlineEntry[]; attachments?: NotebookAttachment[] };
+// updatedAt: which of two states is the newer one (touchNotebook, lib/notebook-structure.ts).
+export type NotebookPayload = { paper: Paper; sheets: NotebookSheetData[]; canEdit: boolean; outline?: OutlineEntry[]; attachments?: NotebookAttachment[]; updatedAt?: number };
 export const MAX_ATTACHMENTS = 50;
 
 // The stored list: file ids, each once, at most MAX_ATTACHMENTS.
@@ -173,7 +174,18 @@ export async function createNotebook(pageId: string, paper: Partial<Paper> = {})
   if (!(await one("SELECT 1 FROM notebook_sheets WHERE page_id=?", pageId))) await insertSheet(pageId);
 }
 
+const notebookUpdatedAt = async (pageId: string) => Number((await one<{ updated_at: number | null }>("SELECT updated_at FROM notebooks WHERE page_id=?", pageId))?.updated_at ?? 0);
+// A change of the notebook (not of its ink): always a later time than the
+// last one, also within a millisecond or from another server's clock.
+export async function touchNotebook(pageId: string) {
+  const now = Date.now();
+  await run("UPDATE notebooks SET updated_at=CASE WHEN updated_at>=? THEN updated_at+1 ELSE ? END WHERE page_id=?", now, now, pageId);
+  return await notebookUpdatedAt(pageId);
+}
+
 export async function notebookData(user: Identity, page: Page): Promise<NotebookPayload> {
+  // Read first: what follows is at least as new as it says.
+  const updatedAt = await notebookUpdatedAt(page.id);
   const inks = await pageInkDocs(page.id);
   const sheets = await notebookSheets(page.id);
   return {
@@ -185,6 +197,7 @@ export async function notebookData(user: Identity, page: Page): Promise<Notebook
     canEdit: await mayEditInk(user, page),
     outline: await notebookOutline(page.id, sheets),
     attachments: await notebookAttachments(page.id),
+    updatedAt,
   };
 }
 
@@ -219,7 +232,6 @@ export function placeSheets(ids: string[], created: string[], place: SheetPlace)
 export async function notebookCommand(user: Identity, page: Page, action: string, b: Record<string, unknown>) {
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
   await createNotebook(page.id);
-  const touch = async () => await run("UPDATE notebooks SET updated_at=? WHERE page_id=?", Date.now(), page.id);
   const known = async (sid: string) => {
     if (!(await one("SELECT 1 FROM notebook_sheets WHERE id=? AND page_id=?", sid, page.id))) throw new HttpError(404, "Blatt nicht gefunden.");
     return sid;
@@ -348,9 +360,9 @@ export async function notebookCommand(user: Identity, page: Page, action: string
       if (!ORGANIZE_ACTIONS.has(action)) throw new HttpError(400, "Unbekannte Aktion.");
       Object.assign(result, await organizeCommand(user, page, action, b));
   }
-  await touch();
+  const updatedAt = await touchNotebook(page.id);
   const sheets = await notebookSheets(page.id);
-  return { ...result, paper: await notebookPaper(page.id), sheets, outline: await notebookOutline(page.id, sheets), attachments: await notebookAttachments(page.id) };
+  return { ...result, paper: await notebookPaper(page.id), sheets, outline: await notebookOutline(page.id, sheets), attachments: await notebookAttachments(page.id), updatedAt };
 }
 
 // ---- Copies, archives, exports ----

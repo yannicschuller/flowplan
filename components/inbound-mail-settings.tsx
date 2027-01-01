@@ -329,7 +329,9 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                           <button type="button" className="button compact" onClick={() => void act({ action: "inbound.review", id: a.id, review: r.id, decision: "approve" })}>
                             <Check aria-hidden /> {t("Annehmen", "Approve")}
                           </button>
-                          <button type="button" className="button compact" onClick={() => void act({ action: "inbound.review", id: a.id, review: r.id, decision: "reject" })}>
+                          <button type="button" className="button compact" onClick={async () => {
+                            if (await confirmDanger(t(`E-Mail von ${r.sender} ablehnen? Sie wird verworfen.`, `Reject the e-mail from ${r.sender}? It is dropped.`), t("Ablehnen", "Reject"))) void act({ action: "inbound.review", id: a.id, review: r.id, decision: "reject" });
+                          }}>
                             <X aria-hidden /> {t("Ablehnen", "Reject")}
                           </button>
                         </li>

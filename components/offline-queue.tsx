@@ -41,7 +41,8 @@ import {
 import { setKick, setPending, setPreview, setUploader } from "@/lib/offline-pending";
 import { cellText } from "@/lib/cell-text";
 import { browserZone } from "@/lib/date-values";
-import { endedSession, friendlyError, Modal, sessionEnded } from "./ui";
+import { endedSession, friendlyError, Modal, reportError, sessionEnded } from "./ui";
+import { dismissToast, showToast } from "./toast";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { boardStore, documentStores, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStores } from "./offline-uploads";
@@ -798,8 +799,23 @@ export function OfflineConflicts({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  // Closed without an answer: this list waits behind a message that stays;
+  // another conflict, or the next visit, asks again.
+  const [later, setLater] = useState<Conflict[] | null>(null);
+  useEffect(() => {
+    if (!later || later !== conflicts) return;
+    const note = showToast({
+      text: t("Der Konflikt mit deinen Offline-Änderungen ist noch offen.", "The conflict with your offline changes is still open."),
+      tone: "note",
+      duration: 24 * 3_600_000,
+      stays: true,
+      action: { label: t("Öffnen", "Open"), run: () => setLater(null) },
+    });
+    return () => dismissToast(note);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [later, conflicts]);
   const conflict = conflicts[0];
-  if (!conflict) return null;
+  if (!conflict || later === conflicts) return null;
   const names = fields(conflict.change.pageId);
   const name = (id: string) => names.find((f) => f.id === id)?.name || id;
   const title =
@@ -810,6 +826,8 @@ export function OfflineConflicts({
     setBusy(true);
     try {
       await resolve(conflict, keepMine);
+    } catch (e) {
+      reportError(e);
     } finally {
       setBusy(false);
     }
@@ -817,7 +835,9 @@ export function OfflineConflicts({
   return (
     <Modal
       open
-      onClose={() => undefined}
+      onClose={() => {
+        if (!busy) setLater(conflicts);
+      }}
       // It opens by itself, maybe while someone types: the dialog takes the
       // focus, not ✕ and neither choice, so no key press decides (#1611).
       onOpenAutoFocus={(e) => {

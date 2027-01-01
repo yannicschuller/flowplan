@@ -87,6 +87,13 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await expect(listed).toContainText("8 Plätze · Haus 1 · Bildschirm, Kamera");
     await fits();
     await shot("rooms-list");
+    // The question before deleting says which room.
+    await listed.getByRole("button", { name: `${room} löschen` }).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(`Raum „${room}“ löschen? Der Raum hat keine kommenden Buchungen.`);
+    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(listed).toBeVisible();
     const kept = (await (await context.request.get(`${origin}/api/rooms/admin`)).json()).rooms.find((r: { name: string }) => r.name === room);
     expect(kept.guestQr).toEqual([{ title: "Gäste-WLAN", text: "", qr: "WIFI:T:WPA;S:Gast;P:beispiel;;" }]);
 

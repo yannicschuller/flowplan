@@ -43,7 +43,8 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
 
   // One page with its sub-page, after a confirmation naming both.
   await row(`Rakete ${tag}`).getByRole("button", { name: `„Rakete ${tag}“ endgültig löschen` }).click();
-  const confirm = page.getByRole("dialog", { name: "Endgültig löschen" });
+  const confirm = page.getByRole("alertdialog", { name: "Endgültig löschen" });
+  await expect(confirm.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await expect(confirm).toContainText(`„Rakete ${tag}“ und 1 Unterseite endgültig löschen?`);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/purge-dialog-${testInfo.project.name}.png` });
   await confirm.getByRole("button", { name: "Endgültig löschen" }).click();
@@ -55,7 +56,7 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
 
   // Everything else.
   await page.getByRole("button", { name: "Papierkorb leeren" }).click();
-  const empty = page.getByRole("dialog", { name: "Papierkorb leeren" });
+  const empty = page.getByRole("alertdialog", { name: "Papierkorb leeren" });
   await expect(empty).toContainText("Endgültig löschen:");
   await expect(empty).toContainText("Seiten");
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/empty-dialog-${testInfo.project.name}.png` });
@@ -69,6 +70,51 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
   if (!(await page.locator(".trash-row").count()) && !summary.records && !summary.files) await expect(page.getByText("Dein Papierkorb ist leer.")).toBeVisible();
   for (const id of [target, plain]) expect((await cmd({ action: "page.restore", pageId: id })).status).toBe(404);
   expect(errors).toEqual([]);
+});
+
+// What was restored is named and can be opened, the focus moves on to the
+// next row; a record is deleted for good only after a question.
+test("trash: a restored page is named and opened, a record asks before it is gone", async ({ page }, testInfo) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const cmd = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await cmd({ action: "profile.onboarded" });
+  const tag = `${testInfo.project.name}${Date.now()}`;
+  const create = async (title: string, kind = "document") => (await cmd({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+  const page1 = await create(`Zurück ${tag}`);
+  const other = await create(`Bleibt ${tag}`);
+  const db = await create(`Kontakte ${tag}`, "database");
+  const record = await cmd({ action: "row.create", pageId: db, cells: { title: `Lena ${tag}` } });
+  await cmd({ action: "row.delete", pageId: db, rowId: record.id, version: 1 });
+  // The later one is the first row.
+  for (const id of [other, page1]) await cmd({ action: "page.delete", pageId: id });
+
+  await page.goto("/#trash");
+  const row = (title: string) => page.locator(".trash-row", { hasText: title });
+  await expect(row(`Lena ${tag}`)).toBeVisible({ timeout: 30_000 });
+  // The record: named in the question, kept by "Abbrechen".
+  await row(`Lena ${tag}`).getByRole("button", { name: `„Lena ${tag}“ endgültig löschen` }).click();
+  const ask = page.getByRole("alertdialog", { name: new RegExp(`^„Lena ${tag}“ endgültig löschen\\?`) });
+  await expect(ask.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(row(`Lena ${tag}`)).toBeVisible();
+  await row(`Lena ${tag}`).getByRole("button", { name: `„Lena ${tag}“ endgültig löschen` }).click();
+  await ask.getByRole("button", { name: "Endgültig löschen" }).click();
+  await expect(row(`Lena ${tag}`)).toHaveCount(0);
+
+  // The page: back, named, and opened from the message.
+  await row(`Zurück ${tag}`).getByRole("button", { name: "Wiederherstellen" }).click();
+  await expect(row(`Zurück ${tag}`)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  const toast = page.locator(".toast", { hasText: `„Zurück ${tag}“ wiederhergestellt.` });
+  await toast.getByRole("button", { name: "Öffnen" }).click();
+  await expect(page).toHaveURL(new RegExp(page1));
+  for (const id of [page1, db]) await cmd({ action: "page.delete", pageId: id });
 });
 
 // The template trash (#123): one template deleted for good, then the rest.
