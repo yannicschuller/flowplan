@@ -6,19 +6,21 @@ import { z } from "zod";
 import { requireUser, HttpError } from "./auth";
 import { withRequestLocale } from "./content-locale";
 import type { Identity } from "./types";
-import type { PoolJobOptions } from "./worker-pool";
+import { ABORTED_MESSAGE, type PoolJobOptions } from "./worker-pool";
 
 export const uuid = z.string().uuid();
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 // `job` goes to the export (lib/worker-pool.ts, #504): the queue counts the
-// person's exports, and a waiting one leaves it when the request is aborted.
+// person's exports, and one whose request is aborted ends.
 export function exportRoute(run: (user: Identity, query: URLSearchParams, job: PoolJobOptions, req: Request) => Promise<Response>) {
   return withRequestLocale(async (req: Request) => {
     try {
       const user = await requireUser();
       return await run(user, new URL(req.url).searchParams, { owner: user.id, signal: req.signal }, req);
-    } catch (error) {
+    } catch (failure) {
+      // A closed tab is no error of the server.
+      const error = req.signal.aborted && !(failure instanceof HttpError) ? new HttpError(499, ABORTED_MESSAGE) : failure;
       if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error(error);
       return Response.json(
         {

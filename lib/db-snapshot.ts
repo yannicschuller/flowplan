@@ -13,14 +13,22 @@ import { all, run, sql, transaction, untimed } from "./db";
 import { db } from "./db-driver";
 import { pgSchemaJson } from "./db-driver/pg-schema-file";
 import { quoteIdent } from "./db-driver/pg-ddl.mjs";
+import { rmSync } from "node:fs";
+import { offThread } from "./worker-pool";
 
 // Rows per round trip (documents can be large: a few hundred at a time).
 const BATCH = 500;
+// VACUUM INTO copies every page of the file in one statement: seconds per
+// gigabyte in which this thread answers nobody. A worker thread does it on
+// its own connection; the limit only ends a copy that hangs.
+const SNAPSHOT_MS = 6 * 3600_000;
+export async function sqliteSnapshot(path: string) {
+  // What a thread that did not get through may have left there.
+  for (const left of [path, `${path}-journal`]) rmSync(left, { force: true });
+  await run(`VACUUM INTO '${path.replaceAll("'", "''")}'`); // sqlite-only
+}
 export async function snapshotDatabase(path: string) {
-  if (sql.name === "sqlite") {
-    await run(`VACUUM INTO '${path.replaceAll("'", "''")}'`); // sqlite-only
-    return;
-  }
+  if (sql.name === "sqlite") return await offThread("db.snapshot", [path], () => sqliteSnapshot(path), { timeoutMs: SNAPSHOT_MS });
   const schema = pgSchemaJson();
   const file = new DatabaseSync(path);
   try {

@@ -34,6 +34,8 @@ Mit `S3_BUCKET` und Zugangsdaten (siehe [Konfiguration](/configuration-storage#s
 
 Beim ersten Start mit S3 lädt Flowplan alle vorhandenen Dateien hoch. Den Fortschritt zeigen **Einstellungen → Instanz → Speicher & Sicherung** (Karten **Sicherungen** und **Belegung**, dazu die Verbindung und die Verteilung lokal/S3) und – mit `FLOWPLAN_METRICS_TOKEN` oder als Admin angemeldet – `/api/health` unter `objectStorage.pending`.
 
+Ist der Bucket nicht erreichbar, versucht Flowplan es weiter, bis jede Datei dort liegt: zuerst nach Sekunden, dann in wachsenden Abständen bis zu einer Stunde, auch nach einem Neustart. So lange zeigt `objectStorage.pending` die ausstehenden Dateien. {since=0.18.0}
+
 Geeignet sind MinIO, Garage, SeaweedFS, AWS S3 und andere S3-kompatible Dienste.
 
 ### Nur einen Teil der Dateien lokal halten {since=0.11.0}

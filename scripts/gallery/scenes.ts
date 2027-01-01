@@ -3236,6 +3236,27 @@ const pages: Scene[] = [
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
   },
+  // The server away for a moment: the event stream ends, and only a proxy's
+  // error page answers. The call stays and says so after a few seconds.
+  {
+    id: "call-reconnecting",
+    group: "Pages",
+    title: "Call – the server is away for a moment",
+    covers: ["components/calls/call-stage.tsx", "components/calls/call-view-controls.tsx", "components/calls/call-extras.tsx", "components/calls/call-session.ts"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      let opened = false;
+      await page.route("**/api/calls/stream?*", (route) => {
+        if (opened) return route.fulfill({ status: 502, contentType: "text/html", body: "Bad Gateway" });
+        opened = true;
+        return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'retry: 200\ndata: {"type":"ready"}\n\n' });
+      });
+      // The other variants of this scene are in calls of the same account.
+      await page.route("**/api/calls/mine?*", (route) => route.fulfill({ json: { calls: [] } }));
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call p.call-connecting").waitFor();
+    },
+  },
   // The call's settings over the page, at the camera and the backgrounds.
   {
     id: "call-settings",
@@ -4558,7 +4579,7 @@ const pages: Scene[] = [
     id: "admin-backup-verify",
     group: "Admin",
     title: "Backups – overview and a verified backup",
-    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
+    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/backup-now.ts", "app/backup-restore.css"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/storage");
       await button(page, "Back up now").click();
@@ -4628,7 +4649,7 @@ const pages: Scene[] = [
     (s): Scene => ({
       ...s,
       group: "Admin",
-      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts"],
+      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts", "components/settings/admin/backup-now.ts"],
       steps: async (page, ctx) => {
         await busyMonitoring(page);
         await ctx.open("#settings/instance/monitoring");
@@ -7748,7 +7769,7 @@ const databaseScenes: Scene[] = [
     id: "settings-connections-calendars",
     group: "Settings",
     title: "Calendars & issues – connected calendars and the iPhone picker",
-    covers: ["components/calendar-connections.tsx", "components/ical-calendars-settings.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
+    covers: ["components/calendar-connections.tsx", "components/calendar-sync-status.tsx", "components/ical-calendars-settings.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
     steps: async (page, ctx) => {
       const hour = 3_600_000,
         now = Date.now();
@@ -7786,7 +7807,8 @@ const databaseScenes: Scene[] = [
             ],
             mappings: [
               mapping("m1", "c-google", "Team calendar", "Month", "Work"),
-              mapping("m2", "c-google", "Roadmap", "Releases", "Releases"),
+              // Its first sync, under way.
+              mapping("m2", "c-google", "Roadmap", "Releases", "Releases", { lastSyncAt: null, events: 120, syncing: { done: 120, total: 300 } }),
               mapping("m3", "c-caldav", "Private", "Calendar", "Personal", { lastError: "The server refused the sign-in (401).", failures: 3, nextAt: now + hour }),
             ],
             subscriptions: [
@@ -7936,6 +7958,49 @@ const databaseScenes: Scene[] = [
       await wizard.getByLabel("Name of the database").waitFor();
     },
   },
+  // The end of the steps while the first sync runs on the server; saving and
+  // syncing are made up as well.
+  {
+    id: "calendar-connect-first-sync",
+    group: "Dialogs",
+    title: "Connect a calendar: the first sync",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "components/calendar-sync-status.tsx"],
+    steps: async (page) => {
+      const connectionId = "00000000-0000-4000-8000-000000001752",
+        id = "00000000-0000-4000-8000-000000001753";
+      let saved = false;
+      await page.route("**/api/calendar-sync/status", (route) =>
+        route.fulfill({
+          json: {
+            providers: [{ id: "caldav", configured: true }],
+            connections: [{ id: connectionId, provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: 0, sync: true }],
+            mappings: saved
+              ? [{ id, connectionId, pageId: id, pageTitle: "Work", pageDeleted: false, viewId: "calendar", viewName: "Calendar", viewMissing: false, calendarId: "/cal/work/", calendarName: "Work", lastSyncAt: null, lastError: null, failures: 0, nextAt: 0, events: 120, unsynced: {}, syncing: { done: 120, total: 300 } }]
+              : [],
+          },
+        }),
+      );
+      await page.route("**/api/calendar-sync/calendars?*", (route) => route.fulfill({ json: { calendars: [{ id: "/cal/work/", name: "Work", primary: true }] } }));
+      await page.route("**/api/command", (route) => {
+        if ((route.request().postDataJSON() as { action?: string }).action !== "calendarSync.map") return route.continue();
+        saved = true;
+        return route.fulfill({ json: { id } });
+      });
+      await page.route("**/api/calendar-sync/run", (route) => route.fulfill({ json: { lastSyncAt: null, failures: 0 } }));
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="account"]').click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Calendar", exact: true }).waitFor();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
+      await wizard.getByLabel("Name of the database").waitFor();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("button", { name: "Connect", exact: true }).click();
+      await wizard.getByText("120 of 300").waitFor();
+    },
+  },
   {
     id: "record-checklist",
     group: "Databases",
@@ -8037,6 +8102,19 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}`);
       await openView(page, "Planning");
       await page.getByRole("region", { name: "Velocity" }).scrollIntoViewIfNeeded();
+    },
+  },
+  // A date's panel: what it can add below the date, the reminder among it (#2080).
+  {
+    id: "record-date-panel",
+    group: "Databases",
+    title: "Date panel of a record (add a reminder)",
+    path: recordPath,
+    covers: ["components/database-view.tsx", "components/select.tsx"],
+    steps: async (page) => {
+      await waitDialog(page, RECORD);
+      await button(page, /^Due: .*, change$/).click();
+      await page.locator(".record-date-more, .phone-date").first().waitFor();
     },
   },
   // Previous / next record at the top of an open record (#1200), opened

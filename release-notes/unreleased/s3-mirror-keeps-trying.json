@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Der S3-Spiegel vergisst keine Datei mehr: Ist der Bucket lange nicht erreichbar, versucht er es stündlich weiter, und beim Start holt er Dateien nach, die früher liegen geblieben sind. Ein großes Video hält kleinere Dateien nicht mehr auf.",
+  "en": "The S3 mirror no longer forgets a file: while the bucket cannot be reached it goes on trying every hour, and at the start it catches up on files left behind earlier. One large video no longer holds up smaller files.",
+  "fr": "Le miroir S3 n’oublie plus aucun fichier : tant que le bucket est injoignable, il réessaie toutes les heures, et au démarrage il rattrape les fichiers restés en arrière. Une grande vidéo ne bloque plus les petits fichiers.",
+  "zh": "S3 镜像不会再遗漏文件：存储桶长时间无法访问时会每小时继续重试，启动时还会补传之前遗漏的文件。大视频也不再阻塞较小的文件。"
+}

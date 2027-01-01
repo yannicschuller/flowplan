@@ -13,6 +13,7 @@ import {
   loadLive,
   newProjection,
   saveLive,
+  touchLive,
 } from "./shared-live";
 import { numberCell } from "./field-format";
 import { createHash } from "node:crypto";
@@ -826,6 +827,9 @@ async function liveSync(
   const stored = await loadLive(key);
   const projected = async () => await publishedHtml(member.html, token, s.pages, new Map());
   let doc: Y.Doc, pgen: string;
+  // Whether the projection is as it is stored: an exchange that only asks
+  // then saves nothing.
+  let asStored = false;
   // A projection that has grown fat with the history of guest edits (Yjs
   // keeps what was deleted) starts afresh; guests simply resynchronise.
   // A new generation of the members' document (a version restored) keeps
@@ -838,7 +842,8 @@ async function liveSync(
     Y.applyUpdate(doc, stored.state);
     pgen = stored.pgen;
     // Member changes since the last exchange flow into the projection.
-    if (stored.source_html !== member.html || stored.generation !== member.generation) applyHtml(doc, await projected());
+    asStored = stored.source_html === member.html && stored.generation === member.generation;
+    if (!asStored) applyHtml(doc, await projected());
   }
   let sourceHtml = member.html;
   try {
@@ -858,6 +863,7 @@ async function liveSync(
         doc = new Y.Doc();
         Y.applyUpdate(doc, kept);
       } else {
+        asStored = false;
         // A link may grow a document only so far; what members wrote may
         // stay larger (the check is on growth, not on size).
         if (after.length > MAX_GUEST_DOCUMENT && after.length > before.length)
@@ -932,12 +938,14 @@ async function liveSync(
         }
       }
     }
-    await saveLive(key, {
-      state: Y.encodeStateAsUpdate(doc),
-      source_html: sourceHtml,
-      generation: member.generation,
-      pgen,
-    });
+    if (stored && asStored) await touchLive(key, stored);
+    else
+      await saveLive(key, {
+        state: Y.encodeStateAsUpdate(doc),
+        source_html: sourceHtml,
+        generation: member.generation,
+        pgen,
+      });
     if (!knowsFormat(b.format) && newerLayouts(stateHtml(doc))) return OLDER_GUEST;
     const reset = !!b.pgen && b.pgen !== pgen;
     return {

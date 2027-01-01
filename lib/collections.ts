@@ -35,7 +35,7 @@ import { contentLocale, ct } from "./content-locale";
 import { computedCells } from "./database";
 import { databaseSettings } from "./database-settings";
 import { localeTag } from "./i18n";
-import { relatedData } from "./related-data";
+import { relatedForRows } from "./related-data";
 import { userClockHours } from "./user-clock";
 import {
   conditions,
@@ -666,7 +666,8 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
           item.pageId,
           (async () => {
             const wanted = item.fields!.filter((f) => wantedNames.has(foldName(f.name)));
-            const { related, relatedSchemas: schemas } = wanted.some((f) => ["relation", "rollup", "formula", "progress"].includes(f.type)) ? await relatedData(user, item.page as Page) : { related: {}, relatedSchemas: {} };
+            const records = shown.flatMap((i) => (i.pageId === item.pageId && i.rowId && i.cells ? [{ id: i.rowId, cells: i.cells }] : []));
+            const { related, relatedSchemas: schemas } = await relatedForRows(user, item.page as Page, item.fields!, records, { only: new Set(wanted.map((f) => f.id)), named: wanted });
             return {
               related,
               schemas,

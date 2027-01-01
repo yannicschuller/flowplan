@@ -19,9 +19,9 @@
 // Turns are always taken in the same order (lockTurn): a team's type, its
 // hosts by id, then a one-time link (./one-time.ts), then the room. So two
 // bookings never wait for each other in a circle.
-import { all, lockFor, one, sql, transaction } from "../db";
+import { all, inTransaction, lockFor, one, sql, tableClockNow, tablesUnchangedSince, transaction } from "../db";
 import { HttpError } from "../auth";
-import { busyOfPeople, mergeBlocks } from "../scheduling/freebusy";
+import { busyOfPeople, mergeBlocks, type PersonBusy } from "../scheduling/freebusy";
 import { heldSlots, lockRoom } from "../rooms/store";
 import { isFree, overview } from "./calendars";
 import type { TypeConfig } from "./config";
@@ -46,14 +46,37 @@ export type Options = {
   // The time is settled and only who has it changes: neither the type's
   // hours nor the day's number nor the room are asked about.
   settled?: boolean;
+  // Only a list of what may be free: busy blocks a few seconds old will do.
+  list?: boolean;
 };
 
 const ACTIVE = "(b.state='confirmed' OR (b.state='held' AND b.hold_until>?))";
 // Meetings and calendars are read for this many people at once.
 const PEOPLE = 10;
 
+// Busy blocks for the lists of free times: read once for the visitors who
+// look at a page at the same time and in the seconds after, unless something
+// they come from was written here meanwhile. Whether a time is given away
+// never depends on them (inTurn reads anew).
+const LISTED_MS = 5_000;
+const LISTED_TABLES = ["rows", "databases", "pages", "calendar_sync_mappings", "calendar_sync_items", "sched_meetings", "sched_attendees"];
+type Listed = { at: number; stamp: number; people: Promise<Map<string, PersonBusy>> };
+const listed = ((globalThis as { flowplanListedBusy?: Map<string, Listed> }).flowplanListedBusy ??= new Map());
+function listedBusy(hostIds: string[], workspaceId: string, from: number, to: number, except?: string) {
+  if (inTransaction()) return busyOfPeople(hostIds, workspaceId, from, to, { except });
+  const key = [workspaceId, from, to, except ?? "", ...hostIds].join(" ");
+  const now = Date.now();
+  const have = listed.get(key);
+  if (have && now >= have.at && now - have.at < LISTED_MS && tablesUnchangedSince(LISTED_TABLES, have.stamp)) return have.people;
+  const reading: Listed = { at: now, stamp: tableClockNow(), people: busyOfPeople(hostIds, workspaceId, from, to, { except }) };
+  if (listed.size >= 200) for (const [k, v] of listed) if (now < v.at || now - v.at >= LISTED_MS) listed.delete(k);
+  listed.set(key, reading);
+  reading.people.catch(() => listed.get(key) === reading && listed.delete(key));
+  return reading.people;
+}
+
 // Per offered start in [from, to), sorted: which hosts are free then.
-export async function freeHosts(a: Asked, from: number, to: number, { now = Date.now(), except, asked = now, outside, settled = false }: Options = {}): Promise<Map<number, string[]>> {
+export async function freeHosts(a: Asked, from: number, to: number, { now = Date.now(), except, asked = now, outside, settled = false, list = false }: Options = {}): Promise<Map<number, string[]>> {
   const c = a.config;
   let starts = settled ? [from] : [...new Set(offeredStarts(c, from, to, now, asked))].sort((x, y) => x - y);
   const out = new Map<number, string[]>();
@@ -92,8 +115,11 @@ export async function freeHosts(a: Asked, from: number, to: number, { now = Date
   if (!starts.length) return out;
   // Meetings, calendars and further sources: the buffers stay free of them.
   const busy = new Map<string, Span[]>(a.hostIds.map((id) => [id, [...(outside?.get(id) ?? [])]]));
-  for (let i = 0; i < a.hostIds.length; i += PEOPLE)
-    for (const [id, found] of await busyOfPeople(a.hostIds.slice(i, i + PEOPLE), a.workspaceId, lo, hi, { except: except?.meeting_id ?? undefined })) busy.get(id)?.push(...found.busy);
+  for (let i = 0; i < a.hostIds.length; i += PEOPLE) {
+    const some = a.hostIds.slice(i, i + PEOPLE),
+      skip = except?.meeting_id ?? undefined;
+    for (const [id, found] of await (list ? listedBusy(some, a.workspaceId, lo, hi, skip) : busyOfPeople(some, a.workspaceId, lo, hi, { except: skip }))) busy.get(id)?.push(...found.busy);
+  }
   // Other bookings: theirs or ours, whichever buffer is longer.
   const widest = 240 * MINUTE;
   const people = JSON.stringify(a.hostIds);
@@ -150,7 +176,7 @@ export async function listedTimes(a: Asked, from: number, to: number, options: O
     }),
   );
   if (failed.length && (a.every || !outside.size)) throw failed[0];
-  return await openTimes({ ...a, hostIds: a.hostIds.filter((id) => outside.has(id)) }, from, to, { ...options, outside });
+  return await openTimes({ ...a, hostIds: a.hostIds.filter((id) => outside.has(id)) }, from, to, { ...options, outside, list: true });
 }
 
 // Calendars outside of Flowplan asked for exactly this time, live: false

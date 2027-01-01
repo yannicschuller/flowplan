@@ -3,7 +3,7 @@
 // (Postgres: cursor batches out, a few hundred rows per INSERT in).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,6 +12,7 @@ const { run, one, id, transaction } = await import("../lib/db");
 const { snapshotDatabase } = await import("../lib/db-snapshot");
 const { loadSqliteFile } = await import("../lib/db-restore");
 const { onPostgres } = await import("./helpers/backend");
+const pool = await import("../lib/worker-pool");
 
 const ROWS = 1234;
 test("a snapshot holds every row of a table larger than a batch; a restore brings them back", async () => {
@@ -35,4 +36,30 @@ test("a snapshot holds every row of a table larger than a batch; a restore bring
   await loadSqliteFile(file);
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM sessions"))!.n), ROWS);
   assert.equal((await one<{ token: string }>("SELECT token FROM sessions ORDER BY token DESC"))!.token, `t${String(ROWS - 1).padStart(5, "0")}`);
+});
+
+test("on SQLite a worker thread copies the database, complete and over what a killed copy left", { skip: onPostgres }, async (t) => {
+  process.env.FLOWPLAN_WORKERS = "1";
+  t.after(async () => {
+    delete process.env.FLOWPLAN_WORKERS;
+    await pool.resetWorkerPool();
+  });
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, "Grace", "grace@example.test");
+  const file = join(process.env.FLOWPLAN_DATA_DIR!, "thread's copy.sqlite");
+  writeFileSync(file, "half a copy");
+  writeFileSync(`${file}-journal`, "its journal");
+  const before = pool.workerPoolState().completed;
+  await snapshotDatabase(file);
+  assert.equal(pool.workerPoolState().completed, before + 1, "copied in a worker thread");
+  assert.ok(!existsSync(`${file}-journal`));
+  const copy = new DatabaseSync(file, { readOnly: true });
+  try {
+    assert.equal((copy.prepare("PRAGMA integrity_check").get() as { integrity_check: string }).integrity_check, "ok");
+    assert.equal((copy.prepare("SELECT name FROM users WHERE id=?").get(uid) as { name: string }).name, "Grace");
+  } finally {
+    copy.close();
+  }
+  // It fails as it did here: with the reason, and nothing counts as copied.
+  await assert.rejects(snapshotDatabase(join(process.env.FLOWPLAN_DATA_DIR!, "missing", "copy.sqlite")), /unable to open database/);
 });

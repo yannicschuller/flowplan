@@ -5,6 +5,7 @@
 // nothing but that one call.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ const links = await import("../lib/scheduling/call-guest-link");
 const guests = await import("../lib/scheduling/guests");
 const guestCall = await import("../lib/scheduling/guest-call");
 const { readToken, signToken } = await import("../lib/scheduling/tokens");
+const { ask, sentAway } = await import("../components/scheduling/guest-answer");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -97,6 +99,13 @@ test("guests wait, are let in, join only this call – and the link ends with it
   assert.equal(joined.call.id, call.id);
   const people = (await store.callViewOf(call.id))!.people;
   assert.deepEqual(people.map((p) => [p.name, !!p.guest]), [["Mara", false], ["Gina bGast/b", true]]);
+  // Their connection to the media server broke: a fresh token, for this call only.
+  assert.deepEqual(await guestCall.guestToken(auth, call.id, gc), { kind: "mesh" });
+  await fails(() => guestCall.guestToken(auth, call.id, id()), 409);
+  // Back by itself after a gap: into this call and from the same tab, no other.
+  assert.equal((await guestCall.guestJoin(auth, gc, Date.now(), { call: call.id })).call.id, call.id);
+  await fails(() => guestCall.guestJoin(auth, id(), Date.now(), { call: call.id }), 409);
+  await fails(() => guestCall.guestJoin(auth, gc, Date.now(), { call: id() }), 404);
   // Audio, video and screen – no chat, no pointer.
   await guestCall.guestMedia(auth, call.id, gc, { mic: true, cam: true, screen: false });
   await fails(() => guestCall.guestSignal(auth, call.id, gc, { kind: "chat", text: "hi" }), 403);
@@ -226,4 +235,68 @@ test("schema 184 copies sched_guests without losing guests or their recording an
   assert.equal(Number((d.prepare("SELECT COUNT(*) n FROM sched_guests WHERE id='h'").get() as { n: number }).n), 0);
   assert.equal(Number((d.prepare("SELECT COUNT(*) n FROM call_guest_links").get() as { n: number }).n), 0);
   d.close();
+});
+
+test("only the server's own no sends a guest away, a restart or a full network does not", async () => {
+  const real = globalThis.fetch;
+  const says = async (answer: () => Response) => {
+    globalThis.fetch = async () => answer();
+    return sentAway(
+      await ask("/api/meet/guest/wait").then(
+        () => assert.fail("no error"),
+        (e: unknown) => e,
+      ),
+    );
+  };
+  const own = (status: number) => () => Response.json({ error: "Nein." }, { status });
+  const page = (status: number) => () => new Response("<h1>Bad gateway</h1>", { status, headers: { "Content-Type": "text/html" } });
+  try {
+    assert.equal(await says(own(403)), "refused");
+    assert.equal(await says(own(404)), "ended");
+    for (const status of [429, 500, 503]) assert.equal(await says(own(status)), null, String(status));
+    for (const status of [403, 404, 502, 503]) assert.equal(await says(page(status)), null, `a proxy's ${status}`);
+    assert.equal(
+      await says(() => {
+        throw new TypeError("Failed to fetch");
+      }),
+      null,
+    );
+    globalThis.fetch = async () => Response.json({ state: "waiting" });
+    assert.deepEqual(await ask("/api/meet/guest/wait"), { state: "waiting" });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("a tab that comes back asks the server itself: only its call, and a token of its own", async () => {
+  const { POST: calls } = await import("../app/api/calls/[...path]/handler");
+  const { POST: meet } = await import("../app/api/meet/[...path]/handler");
+  const session = id();
+  await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(session).digest("hex"), ben.id, "[]", Date.now() + 3600_000);
+  const send = async (post: (req: Request, context: { params: Promise<{ path: string[] }> }) => Promise<Response>, area: string, path: string, body: object) => {
+    const answer = await post(new Request(`https://flowplan.example.test/api/${area}/${path}`, { method: "POST", headers: { origin: "https://flowplan.example.test", "content-type": "application/json", cookie: `flowplan_session=${session}` }, body: JSON.stringify(body) }), {
+      params: Promise.resolve({ path: path.split("/") }),
+    });
+    return { status: answer.status, body: (await answer.json()) as { error?: string; kind?: string; call?: { id: string } } };
+  };
+  const page = await newPage("Back again");
+  const mc = id(),
+    bc = id(),
+    gc = id();
+  const { call } = await store.joinCall(mara, { kind: "page", id: page }, mc);
+  const token = tokenOf((await links.setCallGuestLink(mara, call.id, { mode: "on" })).url);
+  const g = await guests.knock(token, "Gina", "addr-3");
+  await links.admitCallGuest(mara, call.id, g.guest, true);
+  const guest = { t: token, guest: g.guest, key: g.key, client: gc };
+  assert.equal((await send(meet, "meet", "guest/call/join", guest)).body.call!.id, call.id);
+  assert.deepEqual(await send(meet, "meet", "guest/call/token", { ...guest, call: call.id }), { status: 200, body: { kind: "mesh" } });
+  assert.equal((await send(meet, "meet", "guest/call/token", { ...guest, client: id(), call: call.id })).status, 409);
+  assert.equal((await send(meet, "meet", "guest/call/join", { ...guest, call: id() })).status, 404);
+  const back = { kind: "page", id: page, client: bc, call: call.id };
+  assert.equal((await send(calls, "calls", "join", back)).body.call!.id, call.id);
+  await store.leaveCall(ben, call.id, bc);
+  await store.leaveCall(mara, call.id, mc);
+  // Over: coming back starts no call.
+  assert.equal((await send(calls, "calls", "join", back)).status, 404);
+  assert.equal(await one("SELECT 1 FROM calls WHERE context_id=?", page), undefined);
 });

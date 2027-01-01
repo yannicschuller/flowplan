@@ -76,6 +76,9 @@ type AppRows = {
   rowsDelta?: RowsDelta;
   rowsPaged?: { total: number };
   rowsWindow?: RowWindowInfo;
+  // The records of related databases, and the state they are of.
+  related?: Record<string, Row[]>;
+  relatedTags?: Record<string, string>;
 };
 
 // A slim record whole again (a full one stays as it is).
@@ -119,11 +122,39 @@ export function mergeDelta(rows: readonly Row[], delta: RowsDelta, pageId: strin
   return ordered ? out : out.sort(byPosition);
 }
 
+// The related databases whose records the tab has, at most (the address of
+// the request stays short).
+const TAGS_MAX = 100;
+
 // The request for a page: the app's records, and only what changed when
-// the tab has this database's records with a cursor (not in windows).
+// the tab has this database's records with a cursor (not in windows); of
+// related databases only those whose records are not as the tab has them.
 export function pageRequest(pageId: string, previous: AppRows | null | undefined) {
-  const since = previous && previous.page.id === pageId && previous.rowsCursor && !previous.rowsPaged ? previous.rowsCursor : null;
-  return `/api/pages/${pageId}?rows=window${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}`;
+  const same = previous && previous.page.id === pageId && previous.rowsCursor ? previous : null;
+  const since = same && !same.rowsPaged ? same.rowsCursor : null;
+  const tags = Object.entries(same?.relatedTags || {}).flatMap(([id, tag]) => (same!.related?.[id] ? [tag] : []));
+  return `/api/pages/${pageId}?rows=window${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
+}
+
+// The related records the answer left out because the tab has them. They
+// stay the same objects (and, when nothing is new, all together), so the
+// views' memos stay valid.
+function withRelated<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
+  const left = Object.keys(answer.relatedTags || {}).filter((id) => !answer.related?.[id]);
+  if (!left.length) return answer;
+  const have = previous?.page.id === answer.page.id ? previous : null;
+  const related = { ...answer.related },
+    relatedTags = { ...answer.relatedTags };
+  for (const id of left) {
+    const kept = have?.related?.[id],
+      tag = have?.relatedTags?.[id];
+    // With the tag of the records kept; without them the next request asks.
+    if (kept && tag) [related[id], relatedTags[id]] = [kept, tag];
+    else delete relatedTags[id];
+  }
+  const ids = Object.keys(related);
+  const unchanged = !!have?.related && ids.length === Object.keys(have.related).length && ids.every((id) => related[id] === have.related![id] || (!related[id].length && have.related![id]?.length === 0));
+  return { ...answer, related: unchanged ? have!.related : related, relatedTags };
 }
 
 // The page's answer as the views use it: records whole, a delta merged
@@ -131,6 +162,7 @@ export function pageRequest(pageId: string, previous: AppRows | null | undefined
 // An answer of the API's shape (no cursor) stays as it is.
 export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
   if (!answer || typeof answer !== "object" || !answer.rowsCursor) return answer;
+  answer = withRelated(answer, previous);
   const pageId = answer.page.id;
   const same = !!previous && previous.page.id === pageId;
   if (answer.rowsPaged) {

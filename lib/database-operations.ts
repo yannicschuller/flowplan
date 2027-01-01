@@ -493,7 +493,10 @@ export async function bulkRows(
     operation === "update"
       ? (await validateCellPatch(user, page, fields, input.cells))
       : null;
-  const snapshotId = await databaseSnapshot(user, page),
+  // Several records at once: a version of the database to go back to. One
+  // record – Delete and Duplicate in its menu – as row.update and row.delete
+  // do it: a version per editing session, the record itself is in the trash.
+  const snapshotId = source.length > 1 ? await databaseSnapshot(user, page) : void (await autoDatabaseSnapshot(user, page)),
     mapping = new Map(source.map((r) => [r.id, id()]));
   // Required properties (#443): none of the records loses its value.
   if (patch) {
@@ -566,7 +569,7 @@ export async function bulkRows(
     await maintainRowOrders(pageId, operation === "duplicate" ? mapping : undefined);
   return {
     count: source.length,
-    snapshotId,
+    ...(snapshotId ? { snapshotId } : {}),
     ...(operation === "duplicate" ? { ids: [...mapping.values()] } : {}),
   };
 }

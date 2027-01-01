@@ -1,8 +1,8 @@
 // Who looked at a page and when, what changed since one's own last visit,
 // and following pages: followers get one notification per page until they
 // look again (and, with e-mail on, it lands in the e-mail summary).
-import { all, id, one, run, nowText } from "./db";
-import { pageRole } from "./permissions";
+import { all, id, one, run, nowText, sql } from "./db";
+import { pageRole, primePageRoles } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import { compareParagraphs, type TextChange } from "./text-diff";
 import { htmlParagraphs } from "./version-history";
@@ -109,11 +109,17 @@ export async function pageReaders(user: Identity, page: Page) {
   const lastEdit = Number(
     (await one<{ at: number }>("SELECT MAX(at) at FROM page_edits WHERE page_id=?", page.id))?.at || 0,
   );
-  return (await filterAsync(await all<Identity & { seen_at: number }>(
+  const visitors = await all<Identity & { seen_at: number }>(
     `SELECT u.*,v.seen_at FROM page_visits v JOIN users u ON u.id=v.user_id
      WHERE v.page_id=? AND u.disabled=0 ORDER BY v.seen_at DESC LIMIT 50`,
     page.id,
-  ), async (reader) => await pageRole({ ...reader, groups: await groupsOf(reader.id), isAdmin: false }, page)))
+  );
+  const ids = visitors.map((v) => v.id);
+  const groups = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const g of await all<{ user_id: string; group_id: string }>(`SELECT user_id,group_id FROM group_members WHERE user_id IN ${sql.jsonValues()}`, JSON.stringify(ids)))
+    groups.get(g.user_id)!.push(g.group_id);
+  await primePageRoles(ids, page);
+  return (await filterAsync(visitors, async (reader) => await pageRole({ ...reader, groups: groups.get(reader.id)!, isAdmin: false }, page)))
     .map((reader) => ({
       id: reader.id,
       name: reader.name,

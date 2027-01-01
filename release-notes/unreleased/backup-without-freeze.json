@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Eine Sicherung hält Flowplan nicht mehr an: Die Kopie der SQLite-Datenbank entsteht nebenher, auch auf ein anderes Laufwerk und bei Instanzsicherung und Umzug. Bei großen Datenbanken antwortete der Server dabei sekundenlang niemandem.",
+  "en": "A backup no longer stops Flowplan: the copy of the SQLite database is made on the side, onto another drive as well, and for instance backups and moves too. With a large database the server used to answer nobody for seconds.",
+  "fr": "Une sauvegarde n’arrête plus Flowplan : la copie de la base SQLite se fait en parallèle, y compris vers un autre disque, pour les sauvegardes d’instance et les déménagements. Avec une grande base, le serveur ne répondait à personne pendant plusieurs secondes.",
+  "zh": "备份不再让 Flowplan 停顿：SQLite 数据库的副本现在在后台生成，写入其他磁盘、实例备份和迁移时也是如此。以前数据库较大时，服务器会有数秒无法响应任何人。"
+}

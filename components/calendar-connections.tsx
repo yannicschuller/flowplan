@@ -8,7 +8,7 @@
 // account, where it stands, and a ⋯ menu with its actions. CalDAV connects
 // with server address, username and app password (no sign-in page); a new
 // connection is made in "Kalender verbinden" (components/calendar-wizard.tsx).
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CloudSlash, DotsThree, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plugs, StopCircle } from "@phosphor-icons/react";
 import { docsLanguage } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -27,7 +27,7 @@ import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyn
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-import { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
+import { MappingStatus, providerName, syncedAt, useSyncFollow, type SyncBefore } from "./calendar-sync-status";
 
 // A docs page in the reader's language (docs.flowplan.org), with the
 // heading's anchor in German or English.
@@ -109,9 +109,19 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
   const t = useT();
   const docs = useDocsLink();
   const synced = useSynced();
-  const { data: status, error, reload: load } = useLoad(() => api<CalendarSyncStatus>("/api/calendar-sync/status"));
+  // What the last request got (null: nothing), for the sync that is followed.
+  const last = useRef<CalendarSyncStatus | null>(null);
+  const { data: status, error, reload } = useLoad(async () => {
+    last.current = null;
+    return (last.current = await api<CalendarSyncStatus>("/api/calendar-sync/status"));
+  });
+  const load = useCallback(async () => {
+    await reload();
+    return last.current;
+  }, [reload]);
   const [busy, setBusy] = useState(false);
   const devices = useDeviceCalendars();
+  const follow = useSyncFollow(status, load);
   useEffect(() => {
     // "Kalender verbinden" (components/calendar-wizard.tsx) closed: connections may have changed.
     const again = () => void load();
@@ -127,10 +137,10 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
       </SettingGroup>
     );
   const configured = status.providers.filter((p) => p.configured);
-  const act = async (body: Record<string, unknown>, path = "/api/command") => {
+  const act = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
-      await api(path, body);
+      await api("/api/command", body);
       await load();
     } catch (e) {
       onError((e as Error).message);
@@ -139,7 +149,16 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
       setBusy(false);
     }
   };
-  const run = (body: { id: string }) => act(body, "/api/calendar-sync/run");
+  // The sync runs on the server; the list shows how far it is.
+  const run = async (body: { id: string }) => {
+    try {
+      const end = await follow(body.id, await api<SyncBefore>("/api/calendar-sync/run", body));
+      if (end?.end === "failed" && end.error) onError(serverMessage(end.error));
+    } catch (e) {
+      onError((e as Error).message);
+      await load();
+    }
+  };
   const empty = !status.connections.length && !status.subscriptions?.length && !devices.links?.length;
   return (
     <SettingGroup
@@ -184,7 +203,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                   const view = `${m.pageTitle}${m.viewName ? ` · ${m.viewName}` : ""}`;
                   return [
                     ...(mappingState(m) !== "paused"
-                      ? [{ icon: <ArrowsClockwise size={16} />, label: mappings.length > 1 ? `${t("Jetzt synchronisieren", "Sync now")}: ${view}` : t("Jetzt synchronisieren", "Sync now"), run: () => void run({ id: m.id }) }]
+                      ? [{ icon: <ArrowsClockwise size={16} />, label: mappings.length > 1 ? `${t("Jetzt synchronisieren", "Sync now")}: ${view}` : t("Jetzt synchronisieren", "Sync now"), disabled: !!m.syncing, run: () => void run({ id: m.id }) }]
                       : []),
                     { icon: <StopCircle size={16} />, label: mappings.length > 1 ? `${t("Synchronisierung beenden", "Stop syncing")}: ${view}` : t("Synchronisierung beenden", "Stop syncing"), run: async () => void ((await confirmAsk(t("Synchronisierung beenden? Ansicht und Kalender gleichen sich nicht mehr ab; was schon da ist, bleibt auf beiden Seiten.", "Stop syncing? The view and the calendar are no longer kept in step; what is already there stays on both sides."), t("Synchronisierung beenden", "Stop syncing"))) && act({ action: "calendarSync.unmap", id: m.id })) },
                   ];
@@ -226,7 +245,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                         <li key={m.id} className="calendar-sync-mapping">
                           <Plugs size={12} aria-hidden /> {m.pageTitle}
                           {m.viewName && ` · ${m.viewName}`} → {m.calendarName || m.calendarId}
-                          {mappingState(m) === "ok" && !unsyncedCount(m) && <span className="muted"> · {syncedAt(m.lastSyncAt)}</span>}
+                          {mappingState(m) === "ok" && !m.syncing && !unsyncedCount(m) && <span className="muted"> · {syncedAt(m.lastSyncAt)}</span>}
                           <MappingStatus mapping={m} />
                         </li>
                       ))}

@@ -9,6 +9,7 @@
 // never leaves their device.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../ui";
+import { LiveSource, refusedAccess } from "../live-source";
 
 export type LivePoint = { x: number; y: number; laser?: boolean; mark?: boolean };
 export type Presenter = { userId: string; name: string; sheet: string; since: number; point: LivePoint | null; at: number };
@@ -38,9 +39,13 @@ export function useNotebookLive(pageId: string, enabled = true) {
       for (const l of listeners.current) l(next);
       if (!before || before.sheet !== next.sheet || before.since !== next.since || !!before.point !== !!next.point) publish();
     };
-    let source: EventSource | null = null,
+    let source: LiveSource | null = null,
       poll: ReturnType<typeof setInterval> | null = null,
       failures = 0;
+    const stopPolling = () => {
+      if (poll) clearInterval(poll);
+      poll = null;
+    };
     const url = `/api/whiteboards/${pageId}/cursors`;
     const startPolling = () => {
       if (poll) return;
@@ -52,14 +57,17 @@ export function useNotebookLive(pageId: string, enabled = true) {
           for (const key of [...known.keys()]) if (!ids.has(key)) known.delete(key);
           list.forEach(take);
           publish();
-        } catch {}
+        } catch (e) {
+          if (refusedAccess(e)) stopPolling();
+        }
       }, 1500);
     };
     if (typeof EventSource === "undefined") startPolling();
     else {
-      source = new EventSource(url);
+      source = new LiveSource(url);
       source.onmessage = (event) => {
         failures = 0;
+        stopPolling();
         let data: { type?: string; cursors?: Cursor[]; userId?: string } & Partial<Cursor>;
         try {
           data = JSON.parse(event.data);
@@ -74,10 +82,7 @@ export function useNotebookLive(pageId: string, enabled = true) {
         else if (data.type === "leave" && data.userId && known.delete(data.userId)) publish();
       };
       source.onerror = () => {
-        if (++failures >= 3) {
-          source?.close();
-          startPolling();
-        }
+        if (++failures >= 3) startPolling();
       };
     }
     // A presenter who stopped sending (closed the lid) goes after a while.
@@ -93,7 +98,7 @@ export function useNotebookLive(pageId: string, enabled = true) {
     }, 5000);
     return () => {
       source?.close();
-      if (poll) clearInterval(poll);
+      stopPolling();
       clearInterval(sweep);
     };
   }, [pageId, enabled]);

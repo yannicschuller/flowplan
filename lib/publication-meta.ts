@@ -8,6 +8,7 @@ import { CUSTOM_HOST_HEADER } from "./custom-domain-routing";
 import { customHostFor, publicationHost, renderedTheme } from "./custom-domains";
 import { computedCells } from "./database";
 import { one } from "./db";
+import { withReadMemo } from "./read-memo";
 import { excerpt } from "./excerpt";
 import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
@@ -68,7 +69,8 @@ async function drawnImage(token: string, context: Awaited<ReturnType<typeof publ
     host: given.host,
   });
 }
-export async function drawnPublicationImage(token: string, pageId: string) {
+export const drawnPublicationImage = async (token: string, pageId: string) => await withReadMemo(() => drawnImageOf(token, pageId));
+async function drawnImageOf(token: string, pageId: string) {
   const context = await publicPage(token, pageId);
   // Only a publication, never a private share link or a shared record.
   if (context.root.public_token !== token) return null;

@@ -24,9 +24,9 @@ import { pushGroup } from "./push-group";
 import { encryptForDevice, plaintextJson, pushContent, relayConfig, relayTokenAad, sendBatched, sendToRelay, type RelayCategory, type RelayMessage, type RelayResult, type RelaySender } from "./push-relay";
 import { forEachAsync } from "./each-async";
 import { workersPaused } from "./instance-read-only";
+import { runQueue } from "./queue-runs";
 const runtime = globalThis as unknown as {
   flowplanPushTimer?: ReturnType<typeof setInterval>;
-  flowplanPushRun?: Promise<void>;
 };
 export function pushKeys() {
   if (process.env.WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY)
@@ -287,12 +287,15 @@ async function countPush(channel: "web" | "expo", error?: unknown) {
   } catch {}
 }
 
+// Devices reached at once; the relay takes 100 messages in one request.
+const PUSH_BATCH = 50;
+// One round of what is due. True when more may be due than it took.
 export async function flushPushQueue(
   send: Sender = sendWebPush,
   sendExpo: ExpoSender = sendExpoPush,
   sendRelay: RelaySender = sendToRelay,
-) {
-  if (await workersPaused()) return;
+): Promise<boolean> {
+  if (await workersPaused()) return false;
   const now = Date.now();
   await run(
     "DELETE FROM push_subscriptions WHERE session_token IN (SELECT token FROM sessions WHERE expires<=?) OR user_id IN (SELECT id FROM users WHERE disabled=1)",
@@ -301,6 +304,7 @@ export async function flushPushQueue(
   await run(
     "DELETE FROM push_deliveries WHERE notification_id IN (SELECT id FROM notifications WHERE created_at<?)", nowText(Date.now() - 604_800_000),
   );
+  // A ring first: it is worth nothing a minute later.
   const jobs = await all<{
     id: number;
     subscription_id: string;
@@ -326,8 +330,9 @@ export async function flushPushQueue(
     public_key: string | null;
     push_enabled: number | null;
   }>(
-    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,n.params,n.actor_id,n.excerpt,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
+    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,n.params,n.actor_id,n.excerpt,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY CASE WHEN n.subtype='call_ring' THEN 0 ELSE 1 END,d.id LIMIT ?",
     now,
+    PUSH_BATCH,
   );
   const relay = relayConfig();
   // Test notifications from the settings (lib/push-test.ts) go first.
@@ -339,7 +344,7 @@ export async function flushPushQueue(
   if (!jobs.length) {
     if (live) await (await import("./live-activity-push")).flushLiveActivities(sendRelay, now);
     if (widgets) await (await import("./widget-push")).flushWidgetPushes(sendRelay, now);
-    return;
+    return false;
   }
   const keys = pushKeys();
   // Notifications for the relay, sent together after the loop (≤ 100 per request).
@@ -511,6 +516,7 @@ export async function flushPushQueue(
   }
   if (live) await (await import("./live-activity-push")).flushLiveActivities(sendRelay, Date.now());
   if (widgets) await (await import("./widget-push")).flushWidgetPushes(sendRelay, Date.now());
+  return jobs.length === PUSH_BATCH;
 }
 type RelayJob = {
   id: number;
@@ -810,13 +816,7 @@ export function dispatchPush() {
   // Chat apps (lib/messengers.ts) are queued by the same notifications:
   // sent right away too, not only by their worker's next round.
   void import("./messengers").then((m) => m.dispatchMessengers()).catch(() => {});
-  if (!runtime.flowplanPushRun)
-    runtime.flowplanPushRun = flushPushQueue()
-      .catch(() => {})
-      .finally(() => {
-        runtime.flowplanPushRun = undefined;
-      });
-  return runtime.flowplanPushRun;
+  return runQueue("push", () => flushPushQueue());
 }
 export function startPushWorker() {
   if (runtime.flowplanPushTimer) return;

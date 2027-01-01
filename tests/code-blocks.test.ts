@@ -23,9 +23,12 @@ import {
 import { detectLanguage } from "../lib/code-detect";
 import { markdownHtml, markdownToHtml } from "../lib/markdown-import";
 import { htmlToMarkdown } from "../lib/markdown";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, type Plugin, type Transaction } from "@tiptap/pm/state";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
+import type { EditorView } from "@tiptap/pm/view";
 import { documentSchema } from "../lib/document-schema";
-import { codeHighlightKey, codeHighlightPlugin } from "../lib/code-highlight-plugin";
+import { codeHighlightKey, codeHighlightPlugin, movedTokens } from "../lib/code-highlight-plugin";
+import { codeLinesKey, codeLinesPlugin } from "../lib/code-lines-plugin";
 import {
   htmlState,
   stateHtml,
@@ -138,6 +141,132 @@ test("editor decorations: plain text while a grammar loads, highlighted after, n
   state = state.apply(state.tr.insertText("y", state.doc.content.size - 1));
   assert.equal(state.doc.textBetween(codeHighlightKey.getState(state)!.find()[0].from, codeHighlightKey.getState(state)!.find()[0].to), "package");
   assert.equal(JSON.stringify(state.doc.toJSON()).includes("tok-"), false);
+});
+
+// An editor view reduced to what a plugin sees of it.
+function openEditor(doc: PMNode, plugin: Plugin) {
+  const view = {
+    state: EditorState.create({ doc, plugins: [plugin] }),
+    composing: false,
+    isDestroyed: false,
+    dispatch(tr: Transaction) {
+      const before = view.state;
+      view.state = view.state.apply(tr);
+      handle?.update?.(view as unknown as EditorView, before);
+    },
+  };
+  const handle = plugin.spec.view?.(view as unknown as EditorView);
+  return view;
+}
+const { nodes, text } = ((schema) => ({ nodes: schema.nodes, text: (value: string) => schema.text(value) }))(documentSchema());
+const codeDoc = (...children: PMNode[]) => nodes.doc.create(null, children);
+const goBlock = (code: string) => nodes.codeBlock.create({ language: "go" }, text(code));
+const line = (words: string) => nodes.paragraph.create(null, text(words));
+// As a change of somebody else arrives: the whole document at once, with the
+// same objects for the blocks nobody touched.
+const fromOthers = (state: EditorState, ...children: PMNode[]) => state.tr.replace(0, state.doc.content.size, new Slice(Fragment.from(children), 0, 0));
+
+test("colours move along with the text around a change", () => {
+  const tokens = [
+    { from: 0, to: 3, className: "a" },
+    { from: 4, to: 8, className: "b" },
+    { from: 9, to: 12, className: "c" },
+  ];
+  const texts = (text: string, moved: typeof tokens) => moved.map((t) => `${t.className}:${text.slice(t.from, t.to)}`);
+  const from = "let name = 1;";
+  for (const [to, expected] of [
+    ["let name = 1;", ["a:let", "b:name", "c:= 1"]],
+    ["let naXme = 1;", ["a:let", "b:naXme", "c:= 1"]],
+    ["Xlet name = 1;", ["a:let", "b:name", "c:= 1"]],
+    ["let = 1;", ["a:let", "c:= 1"]],
+    ["let n", ["a:let", "b:n"]],
+    ["", []],
+    ["let na\nme = 1;", ["a:let", "b:na\nme", "c:= 1"]],
+  ] as const)
+    assert.deepEqual(texts(to, movedTokens(tokens, from, to)), expected, to);
+});
+
+test("typing in a long code block does not wait for its colours: they follow after a short rest", async (t) => {
+  await loadLanguage("go");
+  const plugin = codeHighlightPlugin();
+  // Every reading of the block takes `cost` milliseconds.
+  let clock = 0,
+    cost = 20,
+    readings = 0;
+  t.mock.method(performance, "now", () => {
+    readings++;
+    return (clock += cost);
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const passes = () => readings / 2;
+  const view = openEditor(codeDoc(goBlock("package main\nfunc main() {}\n"), line("x")), plugin);
+  const words = () => codeHighlightKey.getState(view.state)!.find().map((d) => view.state.doc.textBetween(d.from, d.to));
+  const first = words();
+  assert.equal(first[0], "package");
+  assert.equal(passes(), 1);
+  // Three letters: no reading, the colours stay with their words.
+  for (const letter of "abc") view.dispatch(view.state.tr.insertText(letter, 1));
+  assert.deepEqual(words(), first);
+  // A key pressed while waiting starts the rest again, one elsewhere does not.
+  t.mock.timers.tick(100);
+  view.dispatch(view.state.tr.insertText("d", 1));
+  t.mock.timers.tick(100);
+  view.dispatch(view.state.tr.insertText("y", view.state.doc.content.size - 1));
+  assert.equal(passes(), 1);
+  t.mock.timers.tick(50);
+  assert.equal(passes(), 2);
+  assert.equal(view.state.doc.firstChild!.textContent, "dcbapackage main\nfunc main() {}\n");
+  assert.ok(!words().includes("package"), "no longer a keyword");
+  t.mock.timers.tick(1000);
+  assert.equal(passes(), 2, "nothing left to renew");
+  // Never while an input method composes.
+  view.composing = true;
+  view.dispatch(view.state.tr.insertText("e", 1));
+  t.mock.timers.tick(1000);
+  assert.equal(passes(), 2);
+  view.composing = false;
+  t.mock.timers.tick(150);
+  assert.equal(passes(), 3);
+  // Another language is a choice, not typing: shown at once.
+  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, language: "plaintext" }));
+  assert.deepEqual(words(), []);
+  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, language: "go" }));
+  // A block that is read quickly keeps its colours with every key.
+  cost = 0;
+  view.dispatch(view.state.tr.setMeta(codeHighlightKey, "refresh"));
+  view.dispatch(view.state.tr.insertText("f", 1));
+  t.mock.timers.tick(150);
+  const before = passes();
+  view.dispatch(view.state.tr.delete(1, 7));
+  assert.equal(passes(), before + 1);
+  assert.deepEqual(words(), first);
+});
+
+test("what somebody else writes keeps the colours and the line numbers of the code", async (t) => {
+  await loadLanguage("go");
+  const code = goBlock("package main\nfunc main() {}\n");
+  const colours = openEditor(codeDoc(code, line("x")), codeHighlightPlugin());
+  const shown = () => codeHighlightKey.getState(colours.state)!.find().map((d) => colours.state.doc.textBetween(d.from, d.to));
+  const first = shown();
+  assert.ok(first.length);
+  colours.dispatch(fromOthers(colours.state, line("before"), code, line("xy")));
+  assert.deepEqual(shown(), first);
+  // In the block itself, while it waits for a rest.
+  t.mock.method(performance, "now", ((clock) => () => (clock += 20))(0));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const slow = openEditor(codeDoc(goBlock("package main\n")), codeHighlightPlugin());
+  slow.dispatch(fromOthers(slow.state, goBlock("package main\n\n// more\n")));
+  const words = () => codeHighlightKey.getState(slow.state)!.find().map((d) => slow.state.doc.textBetween(d.from, d.to));
+  assert.deepEqual(words(), ["package", "main"]);
+  t.mock.timers.tick(150);
+  assert.ok(words().includes("// more"));
+
+  const numbers = openEditor(codeDoc(code, line("x")), codeLinesPlugin("codeBlock", () => true));
+  const lines = () => codeLinesKey.getState(numbers.state)!.find().map((d) => d.from);
+  const at = lines();
+  assert.equal(at.length, 3);
+  numbers.dispatch(fromOthers(numbers.state, line("before"), code, line("xy")));
+  assert.deepEqual(lines(), at.map((pos) => pos + line("before").nodeSize));
 });
 
 test("pasted code gets a language suggestion only when it is clear", () => {

@@ -37,6 +37,8 @@ async function mails(to?: string) {
   return to ? out.filter((m) => m.to === to) : out;
 }
 const linkIn = (m: Mail) => decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec(m.text)![1]);
+// The visitor's: who offers the appointment may get a mail in the same moment.
+const sentLink = async () => linkIn((await mails()).find((m) => m.text.includes("/book/m/"))!);
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -69,7 +71,7 @@ const slots = async (type: string, day: number, now = NOW) => (await book.bookin
 async function booked(type: string, start: number, over: Record<string, unknown> = {}, now = NOW) {
   await mails();
   await request(type, start, over, now);
-  const token = linkIn((await mails())[0]);
+  const token = await sentLink();
   assert.equal((await book.confirmBooking(token, "", now)).state, "confirmed");
   return token;
 }
@@ -189,7 +191,7 @@ test("two at once for the same time: exactly one gets it", async () => {
 test("the time is looked at again when it is confirmed", async () => {
   await mails();
   await request("intro", at(17, 10), { answers: { topic: "x" } });
-  const held = linkIn((await mails())[0]);
+  const held = await sentLink();
   await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Secret board", start: "2031-01-17T10:00", timeZone: "Europe/Berlin", duration: 30 });
   await assert.rejects(async () => await book.confirmBooking(held, "", NOW), (e: { status: number; message: string }) => e.status === 409 && !/Secret|board/.test(e.message));
   assert.equal((await book.publicBooking(held, "", NOW)).state, "held");
@@ -228,12 +230,29 @@ test("buffers, notice and bookings a day", async () => {
   await fails(() => request("direct", at(21, 9, 10)), 409); // not on offer
 });
 
+test("visitors looking at the same day at once: the calendars are read once, and a new appointment shows at once", async () => {
+  const { registerBusySource } = await import("../lib/scheduling/freebusy");
+  let readings = 0;
+  const forget = registerBusySource(async () => (readings++, new Map()));
+  try {
+    const lists = await Promise.all(Array.from({ length: 4 }, () => slots("direct", 22)));
+    assert.equal(readings, 1);
+    assert.ok(lists[0].includes(at(22, 10)));
+    for (const list of lists) assert.deepEqual(list, lists[0]);
+    // A meeting entered meanwhile: gone from the next list, however recent the last.
+    const meeting = await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Dentist", start: "2031-01-22T10:00", timeZone: "Europe/Berlin", duration: 60 });
+    assert.ok(!(await slots("direct", 22)).includes(at(22, 10)));
+    assert.equal(readings, 2);
+    await run("DELETE FROM sched_meetings WHERE id=?", meeting.id);
+    assert.deepEqual(await slots("direct", 22), lists[0]);
+  } finally {
+    forget();
+  }
+});
+
 test("moving: by the visitor and by the member; the old time is free again", async () => {
-  const t = await booked("direct", at(22, 10), { email: "mo@example.org", name: "Mo" }).catch(async () => {
-    // "direct" needs no click: the mail with the link came with the booking.
-    return "";
-  });
-  const link = t || linkIn((await mails("mo@example.org"))[0]);
+  // "direct" needs no click: the mail with the link came with the booking.
+  const link = await booked("direct", at(22, 10), { email: "mo@example.org", name: "Mo" });
   await mails();
   assert.ok((await book.moveSlots(link, { from: at(22, 0), to: at(22, 24) }, "", NOW)).starts.includes(at(22, 10, 30)), "its own time does not stand in the way");
   const moved = await book.moveBooking(link, at(22, 14), "train", "", NOW);
@@ -345,7 +364,7 @@ test("opening the link over HTTP changes nothing, a click from elsewhere is refu
   const { GET, POST } = await import("../app/api/book/[...path]/handler");
   await mails();
   await request("intro", at(29, 10), { answers: { topic: "x" } });
-  const token = linkIn((await mails())[0]);
+  const token = await sentLink();
   const params = (path: string) => ({ params: Promise.resolve({ path: [path] }) });
   const url = (path: string) => `https://flowplan.example.test/api/book/${path}?t=${encodeURIComponent(token)}`;
   for (let i = 0; i < 2; i++) {

@@ -11,6 +11,8 @@ import { documentSchema } from "./document-schema";
 // merge their changes into it like members do; the server checks the
 // result and carries it over into the real document as a minimal Yjs
 // change, so members see guest edits live and vice versa.
+// `source_html`: what the projection was made from – a document's HTML, of a
+// whiteboard what the link shows of it (lib/share-canvas.ts shownAs()).
 export type LiveEntry = {
   state: Uint8Array;
   source_html: string;
@@ -34,8 +36,8 @@ export async function dropLiveProjectionsOfRoot(rootId: string) {
   await dropLiveProjections((await all<{ token: string }>("SELECT token FROM share_links WHERE root_id=?", rootId)).map((l) => l.token));
 }
 export async function loadLive(key: string) {
-  return await one<LiveEntry>(
-    "SELECT state,source_html,generation,pgen FROM share_live WHERE key=?",
+  return await one<LiveEntry & { updated_at: number }>(
+    "SELECT state,source_html,generation,pgen,updated_at FROM share_live WHERE key=?",
     key,
   );
 }
@@ -52,7 +54,17 @@ export async function saveLive(key: string, entry: LiveEntry) {
     Date.now(),
   );
   // Projections of links nobody used for a month are rebuilt when needed.
-  await run("DELETE FROM share_live WHERE updated_at<?", Date.now() - 30 * 86400000);
+  if (Date.now() - swept < SWEEP_MS) return;
+  swept = Date.now();
+  await run("DELETE FROM share_live WHERE updated_at<?", Date.now() - 30 * DAY);
+}
+const DAY = 86_400_000;
+const SWEEP_MS = 3_600_000;
+let swept = 0;
+// A projection used as it is, nothing to save: noted once a day, so it does
+// not count as forgotten.
+export async function touchLive(key: string, entry: { updated_at: number }) {
+  if (Date.now() - Number(entry.updated_at) > DAY) await run("UPDATE share_live SET updated_at=? WHERE key=?", Date.now(), key);
 }
 // Replaces the content of `doc` with `html`, changing only what differs.
 export function applyHtml(doc: Y.Doc, html: string) {

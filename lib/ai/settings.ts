@@ -32,6 +32,7 @@ import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, audit, lockFor, one, run } from "../db";
 import { requireAdmin } from "../permissions";
+import { memoized } from "../read-memo";
 import type { Identity } from "../types";
 import { AI_DEFAULTS, AI_FEATURE_IDS, AI_INSTRUCTIONS_MAX, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, REASONING_EFFORT_MAX, reasoningEffortValue, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
 import { keyHint, openSecret, sealSecret, secretsKeySource } from "./secrets";
@@ -201,7 +202,7 @@ function envDefaults(): AiInstanceSettings {
 
 export type AiRow = { config: string; key_cipher: string | null; key_hint: string; provider_id: string | null; provider_name: string };
 const ROW = "config,key_cipher,key_hint,provider_id,provider_name";
-export const instanceRow = async () => await one<AiRow>(`SELECT ${ROW} FROM ai_instance WHERE id=1`);
+export const instanceRow = async () => await memoized("ai-instance", () => one<AiRow>(`SELECT ${ROW} FROM ai_instance WHERE id=1`));
 // The active provider's address and its key must come from one read: another
 // provider may become the active one between two (#1912).
 export async function instanceAi() {
@@ -209,7 +210,8 @@ export async function instanceAi() {
   const settings = parseInstance(row);
   return { row, settings, key: keyOfInstance(row, settings.provider) };
 }
-// Read on every use (route handlers run as separate module instances).
+// Read again for every request (route handlers run as separate module
+// instances), within one once until the next write (lib/read-memo.ts).
 export const instanceAiSettings = async (): Promise<AiInstanceSettings> => parseInstance((await instanceRow()) ?? null);
 function parseInstance(row: AiRow | null): AiInstanceSettings {
   const defaults = envDefaults();
@@ -389,7 +391,7 @@ const defaultUser = (): AiUserSettings => ({
   instanceModel: "",
   instructions: "",
 });
-export const userRow = async (userId: string) => await one<AiRow>(`SELECT ${ROW} FROM ai_user_settings WHERE user_id=?`, userId);
+export const userRow = async (userId: string) => await memoized(`ai-user:${userId}`, () => one<AiRow>(`SELECT ${ROW} FROM ai_user_settings WHERE user_id=?`, userId));
 // The person's settings with the key of their active provider, from one read
 // (see instanceAi).
 export async function userAi(userId: string) {

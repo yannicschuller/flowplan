@@ -35,9 +35,15 @@ export function registerShortTexts(texts: ShortTexts) {
   compiled.clear();
 }
 
-type Template = { text: string; regex: RegExp };
-type Pattern = Template & { translation: string; strict: boolean; fixed: number; german: Template[] };
-const compiled = new Map<string, { patterns: Pattern[]; cache: Map<string, string> }>();
+// `valuesIn`: the values of a text of this form; the expression is built when
+// a text first comes near it (a catalogue has some 4,000 of them).
+type Template = { text: string; size: number; valuesIn: (text: string) => Values | undefined };
+type Pattern = Template & { translation: string; strict: boolean; fixed: number; german: Template[]; rank: number };
+// `byWord`: the patterns by one word each of their fixed text, `others`: those
+// without such a word (indexed()).
+type Prepared = { byWord: Map<string, Pattern[]>; others: Pattern[]; cache: Map<string, string> };
+const compiled = new Map<string, Prepared>();
+const CACHED_TEXTS = 5000;
 const PLACEHOLDER = /\{(\d+)\}/g;
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 type Values = Record<string, string | undefined>;
@@ -47,28 +53,56 @@ function template(text: string): Template {
   const source = escape(text).replace(/\\\{(\d+)\\\}/g, (_, n: string) =>
     seen.has(n) ? `\\k<p${n}>` : (seen.add(n), `(?<p${n}>[\\s\\S]*?)`),
   );
-  return { text, regex: new RegExp(`^${source}$`) };
+  let regex: RegExp | undefined;
+  // The length of the expression as RegExp.source writes it ("/" escaped).
+  return { text, size: source.length + source.split("/").length, valuesIn: (value) => (regex ??= new RegExp(`^${source}$`)).exec(value)?.groups };
 }
 // The values, if the English and the German text of one call are both this
 // pattern with the same values. Split by either language: a value may hold
 // the other one's fixed text ("Table of contents" in "{0} of {1}").
 function sameValues(pattern: Pattern, english: string, german: string): Values | null {
-  const values = pattern.regex.exec(english)?.groups;
+  const values = pattern.valuesIn(english);
   if (!values) return null;
   for (const de of pattern.german) {
     if (fill(de.text, values) === german) return values;
-    const other = de.regex.exec(german)?.groups;
+    const other = de.valuesIn(german);
     if (other && fill(pattern.text, other) === english) return other;
   }
   return null;
+}
+
+// The words of the fixed text that are words of every text of this form as
+// well: those a value cannot run into ("Drag" and "to" in "Drag {0} to {1}",
+// not "th" in "{0}th place").
+const WORD = /[\p{L}\p{N}]+/gu;
+const WORD_OR_VALUE = /[\p{L}\p{N}\0]+/gu;
+const fixedWords = (key: string) => (key.replace(PLACEHOLDER, "\0").match(WORD_OR_VALUE) ?? []).filter((word) => !word.includes("\0"));
+// Each pattern under the word the fewest others have, so that a text is held
+// against the few patterns it has a word in common with instead of all.
+function indexed(patterns: Pattern[]): Prepared {
+  const uses = new Map<string, number>();
+  const words = patterns.map((p) => fixedWords(p.text));
+  for (const list of words) for (const word of list) uses.set(word, (uses.get(word) ?? 0) + 1);
+  const byWord = new Map<string, Pattern[]>(),
+    others: Pattern[] = [];
+  patterns.forEach((pattern, i) => {
+    let rarest: string | undefined;
+    for (const word of words[i]) if (rarest === undefined || uses.get(word)! < uses.get(rarest)!) rarest = word;
+    const group = rarest === undefined ? others : byWord.get(rarest);
+    if (group) group.push(pattern);
+    else byWord.set(rarest!, [pattern]);
+  });
+  return { byWord, others, cache: new Map() };
 }
 
 function prepare(locale: string) {
   let entry = compiled.get(locale);
   if (entry) return entry;
   const patterns: Pattern[] = [];
-  for (const [key, translation] of Object.entries(catalogs[locale] || {})) {
-    if (!translation || !key.includes("{0}")) continue;
+  const catalog = catalogs[locale] || {};
+  for (const key of Object.keys(catalog)) {
+    const translation = key.includes("{0}") && catalog[key];
+    if (!translation) continue;
     // Something to recognise besides the placeholders.
     if (!/\p{L}/u.test(key.replace(PLACEHOLDER, ""))) continue;
     // Little fixed text ("{0} of {1}") could match any sentence: such patterns
@@ -77,13 +111,14 @@ function prepare(locale: string) {
     const strict = (key.replace(PLACEHOLDER, "").match(/\p{L}/gu) || []).length < 6;
     const fixed = key.replace(PLACEHOLDER, "").length;
     const german = strict ? (store.flowplanShortTexts?.[key] || []).map(template) : [];
-    patterns.push({ ...template(key), translation, strict, fixed, german });
+    patterns.push({ ...template(key), translation, strict, fixed, german, rank: 0 });
   }
   // More fixed text first: it is the more specific pattern. (By the regex's
   // length, every placeholder counted as ~15 characters, so "{0} {1} of {2}"
   // won over "The beginning of #{0}." and turned it into "The beginning / …".)
-  patterns.sort((a, b) => b.fixed - a.fixed || b.regex.source.length - a.regex.source.length);
-  entry = { patterns, cache: new Map() };
+  patterns.sort((a, b) => b.fixed - a.fixed || b.size - a.size);
+  patterns.forEach((pattern, rank) => (pattern.rank = rank));
+  entry = indexed(patterns);
   compiled.set(locale, entry);
   return entry;
 }
@@ -98,14 +133,17 @@ export function translateCatalog(locale: string, english: string, german = ""): 
   if (!english) return english;
   const exact = catalog[english];
   if (exact) return exact;
-  const { patterns, cache } = prepare(locale);
+  const { byWord, others, cache } = prepare(locale);
   const cached = `${english}\0${german}`;
   const known = cache.get(cached);
   if (known !== undefined) return known;
+  const near = [...others];
+  for (const word of new Set(english.match(WORD))) near.push(...(byWord.get(word) ?? []));
+  near.sort((a, b) => a.rank - b.rank);
   let result: string | undefined, guess: string | undefined;
-  for (const pattern of patterns) {
+  for (const pattern of near) {
     const same = pattern.german.length && german ? sameValues(pattern, english, german) : null;
-    const values = same || pattern.regex.exec(english)?.groups;
+    const values = same || pattern.valuesIn(english);
     if (!values) continue;
     if (same || !pattern.strict) {
       // A short text that fits only by its English comes first if it is the
@@ -116,7 +154,9 @@ export function translateCatalog(locale: string, english: string, german = ""): 
     if (Object.values(values).every((value) => !value || /^\S{1,30}$/.test(value))) guess ??= fill(pattern.translation, values);
   }
   result ??= guess ?? english;
-  if (cache.size > 5000) cache.clear();
+  // The oldest text makes room, not all of them: a long page tree would
+  // otherwise start over again and again.
+  if (cache.size >= CACHED_TEXTS) cache.delete(cache.keys().next().value!);
   cache.set(cached, result);
   return result;
 }

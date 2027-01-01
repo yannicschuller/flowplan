@@ -1,5 +1,5 @@
 ---
-keywords: Anruf, Effekte, Hintergrund weichzeichnen, Hintergrund unscharf, Weichzeichner, virtueller Hintergrund, Hintergrundbild, eigenes Bild, Personenerkennung, MediaPipe, Studio-Effekte, Rauschunterdrückung, RNNoise, Störgeräusche, Ton teilen, Tab-Audio, Bildschirm teilen, Zeiger, markieren, Teilnehmerzahl, Größe, 720p, Nur Audio, Datenschutz, Sicherheit, Verschlüsselung, DTLS-SRTP, IP-Adresse, STUN, TURN, coturn, Google STUN, STUN_URLS, Medienserver
+keywords: Verbindung abgerissen, Verbindung wird wiederhergestellt, Serverneustart, Mikrofon abgesteckt, Anruf, Effekte, Hintergrund weichzeichnen, Hintergrund unscharf, Weichzeichner, virtueller Hintergrund, Hintergrundbild, eigenes Bild, Personenerkennung, MediaPipe, Studio-Effekte, Rauschunterdrückung, RNNoise, Störgeräusche, Ton teilen, Tab-Audio, Bildschirm teilen, Zeiger, markieren, Teilnehmerzahl, Größe, 720p, Nur Audio, Datenschutz, Sicherheit, Verschlüsselung, DTLS-SRTP, IP-Adresse, STUN, TURN, coturn, Google STUN, STUN_URLS, Medienserver
 ---
 
 # Im Anruf: Effekte und Datenschutz
@@ -32,6 +32,13 @@ Bis zu **drei Personen** teilen gleichzeitig (in einem Breakout-Raum je Raum); j
 Ein geteilter Bildschirm erscheint groß, die Personen klein daneben; mehrere stehen nebeneinander oder untereinander ([Ansicht im Anruf](/calls#ansicht-im-anruf)). {since=0.14.0}
 
 Wer teilt, entscheidet, ob die anderen darauf zeigen: Unter dem eigenen Bild steht der Schalter **Andere dürfen zeigen**, anfangs aus. Ist er an, zeigt, wer sprechen darf, mit der Maus darauf – alle sehen den Zeiger mit Namen – und zeichnet mit gedrückter Maustaste; die Striche verblassen nach ein paar Sekunden. Wer teilt, sieht Zeiger und Striche in der eigenen Vorschau, nicht auf dem echten Bildschirm. Ist der Schalter aus, lehnt auch der Server die Zeiger ab. Fremde Rechner fernsteuern geht bewusst nicht. {since=0.14.0}
+
+## Wenn die Verbindung abreißt {since=0.18.0}
+
+- **Der Server ist kurz weg** (ein Update, eine Störung im Netz): Der Anruf geht weiter. Ihr hört und seht euch wie zuvor, denn Ton und Bild laufen nicht über den Flowplan-Server; nur Chat, Reaktionen und neue Personen warten. Dauert es länger als ein paar Sekunden, steht im Anruf **Verbindung wird wiederhergestellt …**. Ist der Server zurück, holt der Anruf alles von selbst nach.
+- **Er bleibt weg:** Nach anderthalb Minuten endet der Anruf auf diesem Gerät, mit Mikrofon und Kamera aus.
+- **Der Medienserver ist weg:** Bis er antwortet, hört ihr euch nicht. Der Anruf zeigt so lange **Verbindung wird wiederhergestellt …** und verbindet sich von selbst neu; Mikrofon und Kamera bleiben, wie sie sind.
+- **Mikrofon abgesteckt:** Es geht mit dem Standardmikrofon weiter; gibt es keins, bist du stumm. Eine abgesteckte **Kamera** geht aus, eine andere schaltet sich nicht von selbst ein. Beides steht als Hinweis im Anruf.
 
 ## Wie groß ein Anruf werden kann {since=0.14.0}
 

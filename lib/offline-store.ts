@@ -31,6 +31,8 @@ export type AppOfflineBridge = {
   readonly unreachable: boolean;
   names(): Promise<string[]>;
   keys(cache: string): Promise<string[]>;
+  // Bytes of every entry, without reading it (not in every version of the app).
+  sizes?(cache: string): Promise<[string, number][]>;
   // cache null: in any cache (the app's files of every stored build).
   match(cache: string | null, key: string): Promise<StoredEntry | null>;
   put(cache: string, key: string, entry: StoredEntry): Promise<boolean>;
@@ -45,6 +47,8 @@ export interface OfflineCache {
   delete(key: string): Promise<boolean>;
   // Path and query of every entry.
   keys(): Promise<string[]>;
+  // Bytes of every entry, where the store knows them without reading it.
+  sizes?(): Promise<Map<string, number>>;
 }
 export interface OfflineStore {
   kind: "browser" | "app";
@@ -149,6 +153,7 @@ export function appStore(bridge: AppOfflineBridge): OfflineStore {
     },
     delete: (key) => bridge.delete(name, key),
     keys: () => bridge.keys(name),
+    ...(typeof bridge.sizes === "function" ? { sizes: async () => new Map(await bridge.sizes!(name)) } : {}),
   });
   return {
     kind: "app",

@@ -106,7 +106,7 @@ For more than a rule can do – several steps, waits, approvals, AI, e-mails or 
 The difference: a rule acts for the database, a workflow runs as the person who activates it – the activate dialog says so.
 
 > [!NOTE]
-> Rules run on the server, however a record changes; what they change triggers no further rules, so they cannot loop. Overdue records are checked every few minutes; each rule fires once per record and date. Notifications appear as “Database automations” (can be switched off in the settings).
+> Rules run on the server; what they change triggers no further rules (no loops). Overdue records are checked every few minutes; each rule fires once per record and date. If one fails, its creator (else the owners) gets one message. {since=0.18.0} Switch notifications off under “Database automations” in the settings.
 
 ### Scheduled automations
 
@@ -118,7 +118,7 @@ With the trigger **it is time (schedule)** a rule creates a new record regularly
 A suggestion sets up “every Monday at 09:00” with the default template.
 
 > [!NOTE]
-> A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of the dates the server missed, only the latest runs, once. It creates records on behalf of whoever last changed it; if they lose edit rights or the database is locked, it rests. Switching it on or off keeps that person.
+> A scheduled rule runs once per date, also after a restart; dates before it was saved do not count. Of dates the server missed, only the latest runs. It acts for whoever last changed it (not: switched it on or off) and rests without edit rights or while the database is locked.
 
 Repeating tasks (the next record once the previous one is done) are set in the record, see [Repeating tasks](/databases#repeating-tasks).
 

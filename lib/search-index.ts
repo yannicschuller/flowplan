@@ -4,7 +4,8 @@ import { lockedPageIds } from "./journal-extras";
 import { protectedTreeIds, underProtection } from "./protected-pages";
 import { publicHiddenFieldIds } from "./field-access";
 import { hiddenFileIds } from "./row-files";
-import { all, one, run, sql, transaction } from "./db";
+import { all, inTransaction, one, run, sql, transaction } from "./db";
+import { afterTransaction, readerThread } from "./db-driver/context";
 import { addEntry, clearIndex, entryId, entryIdIn, entryOrder, foldText, refreshSearchStats, removeEntry, snippet, textMatch, wordsMatch } from "./search-store";
 import { personalBoost, personalSignals, PHRASE_IN_TEXT, TITLE_WORDS, titleScore } from "./search-visits";
 import { searchWords, type SearchWords } from "./search-words";
@@ -30,6 +31,8 @@ import { leaderDuty } from "./cluster/leader";
 import { moduleOff } from "./instance-modules";
 import { searchReadable, withLiveFileNames } from "./file-live-names-server";
 import { keepCellSearch } from "./cell-search";
+import { keepTextLinks } from "./text-links";
+import { keepMarkedPreviews } from "./record-previews";
 import { commonLabels, labelsFor, withLinkLabels } from "./link-labels-server";
 import { pageLinksIn } from "./link-labels";
 import { commentIndexText } from "./comment-extras";
@@ -40,15 +43,24 @@ import type { CommentNode } from "./comment-content";
 // index is refreshed lazily before each search and by a background worker, so
 // no write path needs to know about searching.
 export const SEARCH_LIMIT = 50;
-// Entries per transaction. The background drain yields to the event loop
-// between batches, so a large backlog (an import of thousands of records)
-// never holds up requests for more than one batch.
+// Entries per transaction, and how long one goes on before it commits: on
+// SQLite nobody else gets an answer meanwhile, and entries differ a lot (a
+// short record, the text of a long PDF); the commit takes about half as
+// long again. The background drain leaves a pause after each batch, so a
+// large backlog (an import of thousands of records) holds up a request for
+// about one batch. PostgreSQL's round trips leave room for others by
+// themselves.
 const BATCH = 100;
+const batchMs = () => (sql.name === "sqlite" ? 25 : Infinity);
+const PAUSE_MS = 10;
 // What a search (or another reader of the index) refreshes itself before
-// it runs; the rest is left to the background drain it starts. Two
-// batches: what a few edits leave behind, without a request paying for an
-// import (#383).
+// it runs: what a few edits leave behind (INLINE_EDITS) in any case, more
+// only for INLINE_MS and up to INLINE_LIMIT entries. The rest is left to
+// the background drain it starts, without a request paying for an import
+// (#383).
+const INLINE_EDITS = 50;
 const INLINE_LIMIT = 200;
+const INLINE_MS = 100;
 const IGNORED: Field["type"][] = [
   "relation",
   "person",
@@ -274,47 +286,100 @@ export async function ensureSearchIndex() {
     });
   }
 }
-// Returns the number of processed entries; call repeatedly until 0.
-export async function processSearchIndex(limit = BATCH) {
+type DirtyEntry = { page_id: string; row_id: string };
+// Takes the mark of an entry and indexes it. `fields`: the properties of the
+// databases seen in this batch.
+async function indexEntry(entry: DirtyEntry, fields: Map<string, Field[]>) {
+  // Somebody else (PostgreSQL: another process, a search beside the
+  // background) had it meanwhile: not a second entry for the same record.
+  if (!(await unmark(entry))) return;
+  if (!entry.row_id) await indexPage(entry.page_id);
+  else if (/^[cmf]:/.test(entry.row_id))
+    await indexExtra(entry.page_id, entry.row_id);
+  else {
+    if (!fields.has(entry.page_id)) {
+      const stored = await one<{ fields: string }>(
+        "SELECT fields FROM databases WHERE page_id=?",
+        entry.page_id,
+      );
+      fields.set(entry.page_id, stored ? JSON.parse(stored.fields) : []);
+    }
+    await indexRow(entry.page_id, entry.row_id, fields.get(entry.page_id)!);
+  }
+  // Handwriting and file texts (OCR, PDFs) are part of what the AI
+  // reads of a page (lib/ai/sources.ts): its meaning search embeds the
+  // page again (unchanged chunks keep their vectors).
+  if (!entry.row_id || entry.row_id.startsWith("f:"))
+    await run("INSERT INTO ai_embed_dirty(page_id,row_id) VALUES(?,'') ON CONFLICT DO NOTHING", entry.page_id);
+}
+const unmark = async (entry: DirtyEntry) => (await run("DELETE FROM search_dirty WHERE page_id=? AND row_id=?", entry.page_id, entry.row_id)).changes > 0;
+// Whether the entry itself cannot be indexed: damaged JSON or a text the
+// database refuses. Anything else (a full disk, no connection in time, a
+// server going down) would end every entry, and their marks stay.
+function entryAtFault(error: unknown) {
+  const { code, errcode } = (error ?? {}) as { code?: unknown; errcode?: unknown };
+  // SQLITE_TOOBIG and SQLITE_MISMATCH; PostgreSQL's classes "data exception"
+  // and "program limit exceeded".
+  if (typeof errcode === "number") return [18, 20].includes(errcode & 0xff);
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return /^(22|54)/.test(code);
+  return [SyntaxError, TypeError, RangeError, URIError].some((kind) => error instanceof kind);
+}
+// One entry in a transaction of its own. One that cannot be indexed is left
+// out until it changes again (a page is found by its title), so that it does
+// not keep the others of the instance from the index.
+async function indexAlone(entry: DirtyEntry) {
+  try {
+    await transaction(() => indexEntry(entry, new Map()));
+  } catch (error) {
+    if (!entryAtFault(error)) throw error;
+    console.error(`Search: page ${entry.page_id}${entry.row_id ? `, entry ${entry.row_id}` : ""} cannot be indexed and is left out until it changes:`, error);
+    await transaction(async () => {
+      if (!(await unmark(entry))) return;
+      await removeEntry(entry.page_id, entry.row_id);
+      const page = entry.row_id ? undefined : await one<{ title: string; space_id: string }>("SELECT title,space_id FROM pages WHERE id=? AND deleted_at IS NULL", entry.page_id);
+      if (page && !(await isEncryptedPage(page))) await addEntry(entry.page_id, "", page.title, "");
+    });
+  }
+}
+// Indexes up to `limit` marked entries, or as many as fit into `ms` (at
+// least one). `more`: whether some are left.
+async function indexBatch(limit: number, ms: number): Promise<{ done: number; more: boolean }> {
   await ensureSearchIndex();
   // PostgreSQL's BM25 statistics, every few minutes (lib/search-store.ts).
   await refreshSearchStats();
-  const dirty = await all<{ page_id: string; row_id: string }>(
+  const dirty = await all<DirtyEntry>(
     // In key order: a rebuild fills the index in the same order on both
     // databases (equal ranks keep that order).
     "SELECT page_id,row_id FROM search_dirty ORDER BY page_id,row_id LIMIT ?",
     limit,
   );
-  if (!dirty.length) return 0;
-  const fields = new Map<string, Field[]>();
-  await transaction(async () => {
+  if (!dirty.length) return { done: 0, more: false };
+  const started = performance.now();
+  // As many entries as fit.
+  const upTo = async (index: (entry: DirtyEntry) => Promise<unknown>) => {
+    let done = 0;
     for (const entry of dirty) {
-      if (!entry.row_id) await indexPage(entry.page_id);
-      else if (/^[cmf]:/.test(entry.row_id))
-        await indexExtra(entry.page_id, entry.row_id);
-      else {
-        if (!fields.has(entry.page_id)) {
-          const stored = await one<{ fields: string }>(
-            "SELECT fields FROM databases WHERE page_id=?",
-            entry.page_id,
-          );
-          fields.set(entry.page_id, stored ? JSON.parse(stored.fields) : []);
-        }
-        await indexRow(entry.page_id, entry.row_id, fields.get(entry.page_id)!);
-      }
-      // Handwriting and file texts (OCR, PDFs) are part of what the AI
-      // reads of a page (lib/ai/sources.ts): its meaning search embeds the
-      // page again (unchanged chunks keep their vectors).
-      if (!entry.row_id || entry.row_id.startsWith("f:"))
-        await run("INSERT INTO ai_embed_dirty(page_id,row_id) VALUES(?,'') ON CONFLICT DO NOTHING", entry.page_id);
-      await run(
-        "DELETE FROM search_dirty WHERE page_id=? AND row_id=?",
-        entry.page_id,
-        entry.row_id,
-      );
+      await index(entry);
+      done++;
+      if (performance.now() - started >= ms) break;
     }
-  });
-  return dirty.length;
+    return done;
+  };
+  let done: number;
+  try {
+    const fields = new Map<string, Field[]>();
+    done = await transaction(() => upTo((entry) => indexEntry(entry, fields)));
+  } catch (error) {
+    // A worker thread cannot write at all.
+    if (readerThread()) throw error;
+    // One of them failed and took the others with it: each by itself.
+    done = await upTo(indexAlone);
+  }
+  return { done, more: done < dirty.length || dirty.length === limit };
+}
+// Returns the number of processed entries; call repeatedly until 0.
+export async function processSearchIndex(limit = BATCH) {
+  return (await indexBatch(limit, Infinity)).done;
 }
 
 // At most this many short terms per scan: each one is an instr() over the
@@ -879,13 +944,14 @@ const runtime = globalThis as typeof globalThis & {
 // Works through the whole backlog in batches, letting other work run in
 // between. One drain at a time; a call during a drain joins it.
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+const pause = () => (sql.name === "sqlite" ? new Promise((resolve) => setTimeout(resolve, PAUSE_MS)) : nextTurn());
 export function drainSearchIndex(): Promise<void> {
   if (runtime.flowplanSearchDrain) return runtime.flowplanSearchDrain;
   const drain = (async () => {
     await nextTurn();
     try {
       // Each batch is a span of the CPU per area (lib/server-metrics.ts).
-      while (await inArea("search", () => processSearchIndex())) await nextTurn();
+      while ((await inArea("search", () => indexBatch(BATCH, batchMs()))).more) await pause();
     } catch (error) {
       console.error("Search indexing failed", error);
     }
@@ -896,30 +962,45 @@ export function drainSearchIndex(): Promise<void> {
   return drain;
 }
 // Brings the index up to date before it is read: right away for what a
-// few edits leave behind, a large backlog only in part (INLINE_LIMIT) – the
-// background drain takes over the rest instead of one request stalling the
-// server for seconds.
+// few edits leave behind, a large backlog only in part (INLINE_LIMIT,
+// INLINE_MS) – the background drain takes over the rest instead of one
+// request stalling the server for seconds. If indexing fails, the reader
+// gets the index as it is.
 export async function refreshSearchIndex() {
   const area = shiftArea("api", "search");
   try {
+    const until = performance.now() + INLINE_MS;
     for (let done = 0; done < INLINE_LIMIT; ) {
-      const n = await processSearchIndex(Math.min(BATCH, INLINE_LIMIT - done));
-      if (!n) return;
-      done += n;
+      const batch = await indexBatch(Math.min(done < INLINE_EDITS ? INLINE_EDITS : BATCH, INLINE_LIMIT - done), batchMs());
+      if (!batch.more) return;
+      done += batch.done;
+      if (done >= INLINE_EDITS && performance.now() >= until) break;
+      // The others first; not inside a transaction, which holds SQLite's
+      // one connection.
+      if (!inTransaction()) await nextTurn();
     }
+  } catch (error) {
+    // The request thread does a worker's job again (lib/worker-pool.ts).
+    if (readerThread()) throw error;
+    console.error("Search indexing failed", error);
+    return;
   } finally {
     area();
   }
-  void drainSearchIndex();
+  afterTransaction(drainSearchIndex);
 }
 export function startSearchWorker() {
   if (runtime.flowplanSearchTimer) return;
-  // Cluster mode: the leader only (lib/cluster/leader.ts). The cells of
-  // large databases after it (#1170, lib/cell-search.ts).
+  // Cluster mode: the leader only (lib/cluster/leader.ts). The links of
+  // changed texts before it (lib/text-links.ts, quick), the cells of large
+  // databases (#1170, lib/cell-search.ts) and the previews of imported
+  // records (lib/record-previews.ts) after it.
   const tick = () =>
     void leaderDuty("search-index", async () => {
+      await keepTextLinks();
       await drainSearchIndex();
       await inArea("search", () => keepCellSearch()).catch((error) => console.error("Database search indexing failed", error));
+      await keepMarkedPreviews();
     });
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();

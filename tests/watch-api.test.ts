@@ -27,6 +27,8 @@ const { identityFromRequest } = await import("../lib/auth");
 const { widgetUser } = await import("../lib/mobile-widgets");
 const { idempotencyPrincipal } = await import("../lib/idempotency");
 const { watchCaller } = await import("../lib/watch-tokens");
+const { quickEntries } = await import("../lib/watch-pins");
+const { statementsOf } = await import("./helpers/statements");
 const { postponeDay, parseTaskId, watchAudioDir, watchAudioPath, removeWatchAudioOf, MAX_WAITING_AUDIO } = await import("../lib/watch-actions");
 const { sweepWatch } = await import("../lib/watch-snapshot");
 const { unregisterByDeviceToken } = await import("../lib/mobile-devices");
@@ -379,6 +381,24 @@ test("pins: only writable fields of a quick kind; quick.set only on pinned field
   // Removing a pin ends its quick action.
   assert.equal((await call("pins", { method: "DELETE", cookie: anna.cookie, query: `id=${state.body.pin.id}` })).body.removed, true);
   assert.equal((await set({ pinId: state.body.pin.id, rowId: todayRow, value: "Done" })).status, 403);
+});
+
+test("a pinned view offers its first records, a pinned record is found outside the view's filter; neither reads the whole database", async () => {
+  const pageId = await makeDatabase(anna.user, wid, sid, "Errands", fields);
+  const rows: string[] = [];
+  for (let i = 0; i < 12; i++) rows.push(await addRow(anna.user, pageId, { title: `E${i}`, water: i, state: "Todo" }));
+  const { version, views } = (await database(pageId))!;
+  await command(anna.user, { action: "database.update", pageId, version, fields, views: [{ ...views[0], id: "few", filters: [{ field: "water", op: "gt", value: "1" }] }] });
+  const pins = [];
+  for (const target of [{ viewId: "few" }, { rowId: rows[0] }, { rowId: rows[11] }])
+    pins.push((await call("pins", { method: "POST", cookie: anna.cookie, body: { pageId, ...target, fieldId: "water" } })).body.pin.id as string);
+  const { result, statements } = await statementsOf(() => quickEntries(anna.user));
+  const of = (pin: string) => result.filter((q) => q.pinId === pin).map((q) => q.record);
+  assert.deepEqual(pins.map(of), [rows.slice(2, 10).map((_, i) => `E${i + 2}`), ["E0"], ["E11"]]);
+  assert.deepEqual(statements.filter((q) => /^SELECT \* FROM rows WHERE page_id=\? ORDER BY/.test(q)), []);
+  const set = async (pinId: string, rowId: string) => (await actions(annaAuth, [{ clientId: `v-${randomUUID()}`, type: "quick.set", pinId, rowId, value: 3 }])).body.results[0].status ?? 200;
+  assert.deepEqual([await set(pins[0], rows[9]), await set(pins[0], rows[10]), await set(pins[1], rows[0]), await set(pins[1], rows[1])], [200, 403, 200, 403]);
+  for (const pin of pins) await call("pins", { method: "DELETE", cookie: anna.cookie, query: `id=${pin}` });
 });
 
 test("habits: only pinned habit databases", async () => {

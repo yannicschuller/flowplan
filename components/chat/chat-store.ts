@@ -90,15 +90,24 @@ export function knownConversation(id: string | null | undefined): ChannelSummary
 }
 
 // Changes from the live signal and the tab coming back: the list again,
-// a little later, once for a burst of signals.
-let timer: number | null = null;
-function refetchSoon() {
-  if (timer !== null) return;
+// a little later, once for a burst of signals. After a reconnect (every
+// conversation may have changed: null) within a moment of its own: after a
+// restart all tabs hear that at once, and the list is much to ask for.
+const RECONNECT_SPREAD_MS = 2000;
+let timer: number | null = null,
+  due = 0;
+function refetchSoon(event?: Event) {
+  const wait = 300 + (event instanceof CustomEvent && event.detail === null ? Math.random() * RECONNECT_SPREAD_MS : 0);
+  if (timer !== null) {
+    if (due <= Date.now() + wait) return;
+    window.clearTimeout(timer);
+  }
+  due = Date.now() + wait;
   timer = window.setTimeout(() => {
     timer = null;
     if (document.visibilityState === "hidden") return;
     for (const workspaceId of entries.keys()) void loadChatList(workspaceId);
-  }, 300);
+  }, wait);
 }
 // A call started, ended or changed who is in it (the live signal's "calls"
 // part): the list again when it is a voice room's (schema 187) – the
@@ -106,7 +115,7 @@ function refetchSoon() {
 function callsChanged(e: Event) {
   const keys = (e as CustomEvent<string[] | null>).detail;
   const voice = [...entries.values()].some((entry) => entry.list?.channels.some((c) => c.rules?.voice && (!keys || keys.includes(`channel:${c.id}`))));
-  if (voice) refetchSoon();
+  if (voice) refetchSoon(e);
 }
 let watching = false;
 function watch() {

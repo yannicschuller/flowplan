@@ -277,6 +277,7 @@ import { itemFrame, itemKind, itemName, itemPlace, nextItem } from "@/lib/whiteb
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
 import { fadeAtEnd } from "../scroll-fade";
+import { LiveSource, refusedAccess } from "../live-source";
 import { keepLinkTexts } from "../page-link-icons-store";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
@@ -1163,9 +1164,13 @@ export default function Whiteboard({
       others.set(c.userId, { user_id: c.userId, name: c.name, x: c.x, y: c.y, laser: c.laser, view: c.view });
       if (c.laser) addTrail(c.userId, { x: c.x, y: c.y });
     };
-    let source: EventSource | null = null,
+    let source: LiveSource | null = null,
       poll: ReturnType<typeof setInterval> | null = null,
       failures = 0;
+    const stopPolling = () => {
+      if (poll) clearInterval(poll);
+      poll = null;
+    };
     const startPolling = () => {
       if (poll) return;
       poll = setInterval(async () => {
@@ -1176,14 +1181,16 @@ export default function Whiteboard({
           others.clear();
           list.forEach(take);
           publish();
-        } catch {}
+        } catch (e) {
+          if (refusedAccess(e)) stopPolling();
+        }
       }, 700);
     };
     // Guests have the stream only (no list to poll).
     if (typeof EventSource === "undefined") {
       if (!guest) startPolling();
     } else {
-      source = new EventSource(guest ? `${shareBoardUrl(guest)}?pageId=${pageId}&client=${guest.clientId}` : `/api/whiteboards/${pageId}/cursors`);
+      source = new LiveSource(guest ? `${shareBoardUrl(guest)}?pageId=${pageId}&client=${guest.clientId}` : `/api/whiteboards/${pageId}/cursors`);
       source.onopen = () => {
         // Anything missed while the channel was down: one exchange now.
         boardLive.current = true;
@@ -1191,6 +1198,7 @@ export default function Whiteboard({
       };
       source.onmessage = (event) => {
         failures = 0;
+        stopPolling();
         boardLive.current = true;
         const data = JSON.parse(event.data);
         if (data.type === "changed") {
@@ -1216,17 +1224,14 @@ export default function Whiteboard({
         boardLive.current = false;
         // Who else is there is not known while the stream is down.
         audience.current = true;
-        if (++failures >= 3) {
-          source?.close();
-          if (!guest) startPolling();
-        }
+        if (++failures >= 3 && !guest) startPolling();
       };
     }
     return () => {
       boardLive.current = false;
       audience.current = true;
       source?.close();
-      if (poll) clearInterval(poll);
+      stopPolling();
       if (sendTimer.current) clearTimeout(sendTimer.current);
       void fetch(guest ? shareBoardUrl(guest) : `/api/whiteboards/${pageId}/cursor`, {
         method: "POST",

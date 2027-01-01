@@ -41,7 +41,7 @@ type State = {
   lastError: string | null;
   stopped: boolean;
   duties: Set<Promise<unknown>>;
-  // Duties with a round running in this process (cluster mode).
+  // Duties with a round running in this process.
   active: Set<string>;
   skipped: number;
 };
@@ -136,24 +136,26 @@ export async function electionRound() {
 
 // Runs one round of a singleton duty – on the leader only, fenced (see the
 // top of this file). Returns fn's result, or undefined when the round was
-// left out. Outside cluster mode fn runs as before (and counts for the
-// shutdown's wait) – in process 1 only when the host runs several.
+// left out. Outside cluster mode fn runs without a lock (and counts for the
+// shutdown's wait) – in process 1 only when the host runs several. Either
+// way a duty never overlaps itself: a round that takes longer than its
+// interval leaves out the ticks it runs through.
 export async function leaderDuty<T>(name: string, work: () => Promise<T>): Promise<T | undefined> {
   const s = state();
   // Its native memory before and after (#1054, lib/native-memory.ts).
   const fn = () => measureNative(`duty.${name}`, work);
   if (s.stopped) return undefined;
-  if (!clusterMode()) return primaryProcess() ? await track(s, fn) : undefined;
-  if (!s.leader || s.term === null) return undefined;
-  // The duty locks are re-entrant within a session: a round of this
-  // process still running is checked here.
+  const cluster = clusterMode();
+  if (cluster ? !s.leader || s.term === null : !primaryProcess()) return undefined;
+  // Checked here and not by the duty locks alone: they are re-entrant within
+  // a session, and there are none outside cluster mode.
   if (s.active.has(name)) {
     s.skipped++;
     return undefined;
   }
   s.active.add(name);
   try {
-    return await fencedRound(s, name, fn);
+    return await (cluster ? fencedRound(s, name, fn) : track(s, fn));
   } finally {
     s.active.delete(name);
   }

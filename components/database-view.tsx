@@ -1167,7 +1167,7 @@ function DatabaseViewBody({
   const [showEmpty, setShowEmpty] = useState(false),
     // The recurrence or repeating task added from the date's panel (#521):
     // its row shows for this record, `open` with its controls opened.
-    [addedExtras, setAddedExtras] = useState<{ rowId: string; recurrence?: boolean; repeat?: boolean; open?: "recurrence" | "repeat" } | null>(null),
+    [addedExtras, setAddedExtras] = useState<{ rowId: string; recurrence?: boolean; repeat?: boolean; reminders?: string[]; open?: string } | null>(null),
     [layoutOpen, setLayoutOpen] = useState(false),
     [accessOpen, setAccessOpen] = useState(false);
   // The record's Share menu (#231): links and publishing of this record only.
@@ -1556,9 +1556,9 @@ function DatabaseViewBody({
         showToast({
           text:
             operation === "update"
-              ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record updated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
+              ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert.", "1 record updated.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
               : operation === "duplicate"
-                ? selectionRows.length === 1 ? t("1 Eintrag dupliziert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record duplicated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
+                ? selectionRows.length === 1 ? t("1 Eintrag dupliziert.", "1 record duplicated.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
                 : selectionRows.length === 1 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.") : t(`${selectionRows.length} Einträge in den Papierkorb gelegt.`, `${selectionRows.length} records moved to the trash.`),
         });
     }
@@ -2210,6 +2210,13 @@ function DatabaseViewBody({
         })
       : null;
   const openExtra = selected && addedExtras?.rowId === selected.id ? addedExtras.open : undefined;
+  // A date's reminder has a row only once set or added from the date's panel
+  // (#2080); where the date has no panel (read only), the row stays the way
+  // to one's own reminder.
+  const hasReminder = (row: Row, field: Field) => !!data.reminders?.some((x) => x.rowId === row.id && x.fieldId === field.id);
+  const reminderRow = (row: Row, field: Field) =>
+    hasReminder(row, field) ||
+    (validDateValue(row.cells[field.id]) && (!rowEditable(row) || fieldLocked(row, field) || (addedExtras?.rowId === row.id && !!addedExtras.reminders?.includes(field.id))));
   const emptyHidden = emptyFields.size + (dateExtras?.hiddenEmpty ?? 0);
   // The folded properties (#186): a few values as chips, most telling first.
   const recordDevice = useRecordDevice();
@@ -4378,6 +4385,10 @@ function DatabaseViewBody({
         />
       );
     }
+    // What the panel of a date can add below it.
+    const opened = f.type === "date" && r.id === selected?.id;
+    const canAddReminder = opened && validDateValue(v) && !reminderRow(r, f);
+    const added = opened && f.id === firstDateId ? dateExtras : null;
     // Values of one choice or one line: the panel closes once it is saved.
     const closes =
       ["sprint", "number", "aliases", "url", "email", "phone"].includes(f.type) ||
@@ -4416,10 +4427,25 @@ function DatabaseViewBody({
             upload={uploadFile}
             files={data.files}
           />
-          {f.id === firstDateId && r.id === selected?.id && dateExtras && (dateExtras.canAddRecurrence || dateExtras.canAddRepeat) && (
-            // Not set yet, so no rows of their own (#521): added here.
+          {(canAddReminder || added?.canAddRecurrence || added?.canAddRepeat) && (
+            // Not set yet, so no rows of their own (#521, #2080): added here.
             <span className="record-date-more">
-              {dateExtras.canAddRecurrence && (
+              {canAddReminder && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setAddedExtras((x) => {
+                      const own = x?.rowId === r.id ? x : null;
+                      return { ...own, rowId: r.id, reminders: [...(own?.reminders ?? []), f.id], open: `reminder:${f.id}` };
+                    });
+                    leave();
+                  }}
+                >
+                  <Plus size={13} aria-hidden /> {t("Erinnerung", "Reminder")}
+                </button>
+              )}
+              {added?.canAddRecurrence && (
                 <button
                   type="button"
                   className="text-button"
@@ -4431,7 +4457,7 @@ function DatabaseViewBody({
                   <Plus size={13} aria-hidden /> {t("Wiederholung", "Recurrence")}
                 </button>
               )}
-              {dateExtras.canAddRepeat && (
+              {added?.canAddRepeat && (
                 <button
                   type="button"
                   className="text-button"
@@ -4722,9 +4748,7 @@ function DatabaseViewBody({
     if (!model) return null;
     const { reminder, value, options, hint, change, paused } = model;
     // Several dates with a reminder row: each says which one (#521).
-    const rows = recordFields.filter(
-      (d) => d.type === "date" && (validDateValue(row.cells[d.id]) || data.reminders?.some((x) => x.rowId === row.id && x.fieldId === d.id)),
-    ).length;
+    const rows = recordFields.filter((d) => d.type === "date" && reminderRow(row, d)).length;
     return (
       <label className="row-property reminder-property">
         <span className="row-property-name">
@@ -4733,6 +4757,7 @@ function DatabaseViewBody({
         </span>
         <span className={`reminder-choice${paused ? " paused" : ""}`}>
           <Select
+            autoOpen={openExtra === `reminder:${field.id}`}
             aria-label={t(`Erinnerung für ${field.name}`, `Reminder for ${field.name}`)}
             disabled={reminderBusy || !validDateValue(value)}
             value={reminder ? String(reminder.offset) : ""}
@@ -10390,7 +10415,7 @@ function DatabaseViewBody({
                           onError={onError}
                         />
                       )}
-                      {f.type === "date" && !phoneRecord && reminderControl(selected, f)}
+                      {f.type === "date" && !phoneRecord && reminderRow(selected, f) && reminderControl(selected, f)}
                       {f.id === firstDateId && dateExtras?.recurrence && recurrenceControl(selected)}
                       {f.id === firstDateId && dateExtras?.repeat && (
                         <RecordRepeat row={selected} fields={fields} editable={!!rowEditable(selected)} act={act} autoOpen={openExtra === "repeat"} />

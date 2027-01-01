@@ -19,7 +19,7 @@ import { registerCallExtras } from "../calls/extras";
 import { callHasRoom, callMode, SCREENS_FULL, screensFull, videoAllowed } from "../calls/limits";
 import { delivered, isDirect, overBudget, signalSchema } from "../calls/signal";
 import { iceConfig } from "../calls/turn";
-import { announceCall, callOf, callRow, peerTarget, callViewOf, mediaSchema, RECORDING_CONSENT, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
+import { announceCall, callOf, callRow, peerTarget, callViewOf, mediaSchema, RECORDING_CONSENT, SEEN_EVERY_MS, staleBefore } from "../calls/store";
 import { joinNeedsConsent, type RecordingStatus } from "../calls/media-rules";
 import { all } from "../db";
 import { hostCall, requireGuest, type GuestRow } from "./guests";
@@ -35,7 +35,7 @@ const fail = (status: number, message: string): never => {
 
 registerCallExtras("guests", {
   list: async (callId) =>
-    (await all<GuestRow>("SELECT * FROM sched_guests WHERE call_id=? AND state='incall' AND seen_at>=? ORDER BY created_at", callId, Date.now() - STALE_MS)).map((g) => {
+    (await all<GuestRow>("SELECT * FROM sched_guests WHERE call_id=? AND state='incall' AND seen_at>=? ORDER BY created_at", callId, staleBefore())).map((g) => {
       let media = { mic: false, cam: false, screen: false };
       try {
         const parsed = mediaSchema.safeParse(JSON.parse(g.media || "null"));
@@ -57,11 +57,15 @@ async function inCall(auth: Auth, callId: string, clientId: string) {
 }
 
 // Joins the meeting's running call from the tab `clientId`. `consent`:
-// agrees to the recording that is asked for or running (428 without).
-export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), options: { consent?: boolean } = {}) {
+// agrees to the recording that is asked for or running (428 without). `call`:
+// only this running call (a tab that comes back by itself).
+export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), options: { consent?: boolean; call?: string } = {}) {
   const { host, guest } = await requireGuest(auth.t, auth.guest, auth.key);
   if (guest.state === "waiting") fail(403, GUEST_CALL_TEXTS.waiting);
   const running = await hostCall(host);
+  if (options.call && running?.id !== options.call) fail(404, "Dieser Anruf ist beendet.");
+  // Not away from another tab the guest went on in meanwhile.
+  if (options.call && guest.state === "incall" && guest.client_id !== clientId) fail(409, "Du bist nicht (mehr) in diesem Anruf.");
   if (!running) fail(409, GUEST_CALL_TEXTS.notStarted);
   const call = (await callOf(running!.id))!;
   const { extraDevices, extraParticipants } = await import("../calls/extras");
@@ -90,6 +94,13 @@ export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), 
   // With the media server (#954): a LiveKit token for the main room.
   const { guestMediaAccess } = await import("../calls/store");
   return { right: "speak" as const, call: (await callViewOf(call.id))!, me: { speaker: true }, ice: iceConfig(), media: await guestMediaAccess(call.id, guest.id, guest.name) };
+}
+
+// A fresh token for the media server: its connection has to be made again.
+export async function guestToken(auth: Auth, callId: string, clientId: string) {
+  const { guest } = await inCall(auth, callId, clientId);
+  const { guestMediaAccess } = await import("../calls/store");
+  return await guestMediaAccess(callId, guest.id, guest.name);
 }
 
 // The stream's keepalive: false – the guest is out (its stream ends).

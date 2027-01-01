@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Window } from "happy-dom";
 import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
@@ -8,6 +9,7 @@ import * as Y from "yjs";
 import sanitize from "sanitize-html";
 import { Parser as HtmlTokenizer } from "htmlparser2";
 import { shallowHtml } from "./html-nesting";
+import { htmlWriter } from "./html-writer";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { tabIcon } from "./tab-look";
@@ -654,18 +656,25 @@ function htmlJsonPart(html: string): Record<string, unknown> {
     }
   }
 }
-// What generateHTML(json, documentExtensions) gives.
+// A style attribute's value as the DOM writes it. Few different ones occur.
+const styles = new Map<string, string>();
+function domStyle(css: string) {
+  let written = styles.get(css);
+  if (written === undefined) {
+    const probe = serverDom().window.document.createElement("span");
+    probe.style.cssText = css;
+    written = probe.getAttribute("style") ?? "";
+    if (styles.size >= 500) styles.clear();
+    if (css.length < 500) styles.set(css, written);
+  }
+  return written;
+}
+// What generateHTML(json, documentExtensions) gives, without a DOM.
 export function jsonHtml(json: Record<string, unknown>) {
-  const { window, schema } = serverDom();
-  const wrap = window.document.createElement("div");
-  DOMSerializer.fromSchema(schema).serializeFragment(
-    PMNode.fromJSON(schema, json).content,
-    { document: window.document as unknown as Document },
-    wrap as unknown as HTMLElement,
-  );
-  const html = wrap.innerHTML;
-  wrap.innerHTML = "";
-  return html;
+  const { schema } = serverDom();
+  const { document, root } = htmlWriter(domStyle);
+  DOMSerializer.fromSchema(schema).serializeFragment(PMNode.fromJSON(schema, json).content, { document }, root as unknown as HTMLElement);
+  return root.innerHTML;
 }
 export function htmlState(html: string) {
   return cleanHtmlState(cleanHtml(html));
@@ -832,8 +841,59 @@ function independentUpdate(doc: Y.Doc, update: Uint8Array) {
       !(s instanceof Y.Item && (ours(s.origin) || ours(s.rightOrigin) || ours(s.parent))),
   );
 }
-export function stateHtml(doc: Y.Doc) {
-  return cleanHtml(jsonHtml(yDocToProsemirrorJSON(doc, "default")));
+type BlockJson = Record<string, unknown>;
+// While people write, one document is saved again and again with one block
+// changed: the HTML of its blocks as of the last save, by their content. What
+// a block becomes depends on nothing but its content, so nothing here can be
+// out of date. (Except in a document nested too deep, lib/html-nesting.ts:
+// that one is written as a whole.)
+const SAVED_CHARACTERS = 20_000_000;
+const SAVED_MINUTES = 10;
+const saved = new Map<string, { blocks: Map<string, string>; size: number; at: number }>();
+let savedSize = 0;
+function forgetSaved(key: string) {
+  savedSize -= saved.get(key)?.size ?? 0;
+  saved.delete(key);
+}
+function savedHtml(key: string, blocks: BlockJson[]) {
+  const before = saved.get(key)?.blocks;
+  const now = new Map<string, string>();
+  const contents = blocks.map((block) => JSON.stringify(block));
+  const changed = new Map<string, BlockJson>();
+  contents.forEach((content, i) => {
+    const known = before?.get(content);
+    if (known === undefined) changed.set(content, blocks[i]);
+    else now.set(content, known);
+  });
+  if (changed.size) {
+    // Cleaned in one go (each call costs) and taken apart again between the
+    // blocks, by a text that cannot be in the document.
+    const cut = randomUUID();
+    const html = [...changed.values()].map((block) => jsonHtml({ type: "doc", content: [block] })).join(cut);
+    // Nested too deep: of the whole document only the text is kept then.
+    if (shallowHtml(html) !== html) return null;
+    // Copied: a part cut out of a text keeps all of that text in memory.
+    const parts = JSON.parse(JSON.stringify(cleanHtml(html).split(cut))) as string[];
+    if (parts.length !== changed.size) return null;
+    [...changed.keys()].forEach((content, i) => now.set(content, parts[i]));
+  }
+  forgetSaved(key);
+  const at = Date.now();
+  let size = 0;
+  for (const [content, html] of now) size += content.length + html.length;
+  saved.set(key, { blocks: now, size, at });
+  savedSize += size;
+  // The ones not saved for the longest time are the first of the map.
+  for (const [other, entry] of saved) {
+    if (savedSize <= SAVED_CHARACTERS && at - entry.at <= SAVED_MINUTES * 60_000) break;
+    forgetSaved(other);
+  }
+  return contents.map((content) => now.get(content)!).join("");
+}
+// `key`: the document this is a save of (lib/document-live.ts documentKey()).
+export function stateHtml(doc: Y.Doc, key?: string) {
+  const json = yDocToProsemirrorJSON(doc, "default") as { content: BlockJson[] };
+  return (key && savedHtml(key, json.content)) ?? cleanHtml(jsonHtml(json));
 }
 export function escaped(text: string) {
   return text

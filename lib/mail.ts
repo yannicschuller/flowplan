@@ -20,9 +20,10 @@ import { notificationOn } from "./notification-kinds";
 import { notificationUrl } from "./page-location";
 import { LOCKED_NOTICE, lockedNotification } from "./journal-extras";
 import { notifyHtml } from "./notify-text";
-import { mapAsync } from "./each-async";
-import { leaderDuty } from "./cluster/leader";
+import { forEachLimited, mapAsync } from "./each-async";
+import { dutiesStopped, leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
+import { runQueue } from "./queue-runs";
 
 export type MailConfig = {
   host: string;
@@ -88,7 +89,6 @@ type Message = {
 type Sender = (message: Message) => Promise<unknown>;
 const runtime = globalThis as unknown as {
   flowplanMailTransport?: Transporter;
-  flowplanMailRun?: Promise<void>;
   flowplanMailTimer?: ReturnType<typeof setInterval>;
   // Runs something outside the request (and transaction) it is asked in.
   flowplanMailOutside?: ReturnType<typeof AsyncLocalStorage.snapshot>;
@@ -188,7 +188,11 @@ export type MailThreading = {
 // a CR or LF there would start a header of its own.
 export const headerSafe = (value: string) => value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
 const plainAddress = (value: string) => /^[^\s@<>"(),;:\\]+@[^\s@<>"(),;:\\]+$/.test(value);
-export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } & MailThreading = {}) {
+// Mail people wait for goes ahead of what is queued already (digests of
+// hundreds of people): the queue is sent in the order of next_at, and theirs
+// lies this far back. Account links first, then invitations.
+const AHEAD_MS = { link: 2 * 86_400_000, invite: 86_400_000 };
+export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string; ahead?: keyof typeof AHEAD_MS } & MailThreading = {}) {
   if (!mailConfig() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;
   if (options.replyTo !== undefined && !plainAddress(options.replyTo)) return false;
   const messageIds = [options.messageId, options.inReplyTo, ...(options.references || [])].filter((m): m is string => !!m);
@@ -200,7 +204,7 @@ export async function queueMail(to: string, subject: string, text: string, html:
     headerSafe(subject).slice(0, 250),
     text,
     html,
-    Date.now(),
+    Date.now() - (options.ahead ? AHEAD_MS[options.ahead] : 0),
     options.fromName ? senderName(options.fromName) : null,
     options.ics ?? null,
     options.replyTo ?? null,
@@ -219,10 +223,8 @@ const SOON_MS = 1000;
 function sendSoon() {
   if (!runtime.flowplanMailOutside || runtime.flowplanMailSoon) return;
   runtime.flowplanMailOutside(() => {
-    runtime.flowplanMailSoon = setTimeout(async () => {
+    runtime.flowplanMailSoon = setTimeout(() => {
       runtime.flowplanMailSoon = undefined;
-      // One under way may have read the queue before this message.
-      await runtime.flowplanMailRun;
       void dispatchMail();
     }, SOON_MS);
     runtime.flowplanMailSoon.unref?.();
@@ -260,6 +262,7 @@ export function senderAddress(config: MailConfig) {
 }
 
 // Account e-mails with one link: confirm the address, reset the password.
+// `waiting: false`: nobody sits in front of it, it takes its turn.
 export async function queueLinkMail(input: {
   to: string;
   subject: string;
@@ -267,10 +270,11 @@ export async function queueLinkMail(input: {
   lines: string[];
   label: string;
   url: string;
+  waiting?: boolean;
 }) {
   const text = `${input.lines.join("\n\n")}\n\n${input.url}\n`;
   const html = await layout(input.title, input.lines.map(escape), { label: input.label, url: input.url });
-  return await queueMail(input.to, input.subject, text, html);
+  return await queueMail(input.to, input.subject, text, html, input.waiting === false ? {} : { ahead: "link" });
 }
 
 // E-mails to people outside the instance (customer portal): their own
@@ -379,7 +383,7 @@ export async function queueInviteMail(input: {
     { label: t("Flowplan öffnen", "Open Flowplan"), url },
     locale,
   );
-  return await queueMail(input.email, subject, text, html);
+  return await queueMail(input.email, subject, text, html, { ahead: "invite" });
 }
 
 // A page shared with an existing account (lib/page-share.ts): right away,
@@ -498,59 +502,93 @@ export const MAIL_ATTEMPTS = 8;
 // Acknowledged given-up messages are kept this long for troubleshooting.
 export const MAIL_RESOLVED_KEEP_DAYS = 30;
 
-// Sends what is due; failed messages are retried with a growing pause and
-// given up after MAIL_ATTEMPTS attempts.
+type QueuedMail = { id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null; reply_to: string | null; message_id: string | null; refs: string | null; attachments: string | null };
+// Mails under way at the same time, each on a connection of its own: few,
+// mail servers limit how many one client may open.
+const MAILS_AT_ONCE = 3;
+// Nothing gets through at the moment (nodemailer's codes: no connection, no
+// name, the login refused): the next mail would fail in the same way.
+const serverAway = (error: unknown) => /^(ECONN|ETIMEDOUT|ESOCKET|EDNS|ETLS|EAUTH|EHOSTUNREACH|ENETUNREACH)/.test(String((error as { code?: unknown } | null)?.code || ""));
+
+// Sends what is due, each time the next one in the queue, so that a mail
+// queued ahead of the others (`ahead`) is not kept waiting by those already
+// there. Failed messages are retried with a growing pause and given up
+// after MAIL_ATTEMPTS attempts. When the mail server does not answer, the
+// run ends with that one: the others keep their attempts for the next round.
 export async function flushMailQueue(now = Date.now()) {
   const config = mailConfig();
   if (!config || (await workersPaused())) return;
-  const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null; reply_to: string | null; message_id: string | null; refs: string | null; attachments: string | null }>(
-    "SELECT id,recipient,subject,text,html,attempts,from_name,ics,reply_to,message_id,refs,attachments FROM mail_queue WHERE sent_at IS NULL AND attempts<? AND next_at<=? ORDER BY next_at LIMIT 50",
-    MAIL_ATTEMPTS,
-    now,
-  );
-  for (const mail of due) {
-    // Claim it first: another run (worker, immediate dispatch) must not
-    // send the same message at the same time.
-    if (!(await run("UPDATE mail_queue SET next_at=? WHERE id=? AND sent_at IS NULL AND next_at<=?", Date.now() + 10 * 60_000, mail.id, now)).changes)
-      continue;
-    try {
-      await send(config, {
-        to: mail.recipient,
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
-        ...(mail.from_name ? { from: { name: mail.from_name, address: senderAddress(config) } } : {}),
-        ...(mail.ics ? { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } } : {}),
-        ...threadingOf(mail),
-        ...(mail.attachments ? { attachments: await queuedAttachments(mail.attachments) } : {}),
-      });
-      const sentAt = Date.now();
-      await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", sentAt, mail.id);
-      // The address takes mail again: earlier given-up messages to it are
-      // resolved by themselves (acked_by NULL), kept in the history.
-      await run(
-        "UPDATE mail_queue SET acked_at=?,acked_by=NULL WHERE recipient=? AND sent_at IS NULL AND attempts>=? AND acked_at IS NULL",
-        sentAt,
-        mail.recipient,
+  // Two mails to one address one after the other: an invitation and its
+  // cancellation, or the replies of a thread, arrive in their order.
+  const busy = new Set<string>();
+  let away = false;
+  const lane = async () => {
+    while (!away && !dutiesStopped() && !(await workersPaused())) {
+      const at = Math.max(now, Date.now());
+      const waiting = await all<{ id: string; recipient: string }>(
+        "SELECT id,recipient FROM mail_queue WHERE sent_at IS NULL AND attempts<? AND next_at<=? ORDER BY next_at,seq LIMIT 50",
         MAIL_ATTEMPTS,
+        at,
       );
-    } catch (error) {
-      const attempts = mail.attempts + 1;
-      const failedAt = Date.now();
-      await run(
-        "UPDATE mail_queue SET attempts=?,next_at=?,error=?,failed_at=? WHERE id=?",
-        attempts,
-        failedAt + Math.min(6 * 3600_000, 60_000 * 2 ** attempts),
-        String((error as Error).message || error).slice(0, 500),
-        failedAt,
-        mail.id,
-      );
+      const next = waiting.find((m) => !busy.has(m.recipient));
+      if (!next) return;
+      busy.add(next.recipient);
+      try {
+        // Claim it first: another run (worker, immediate dispatch) must not
+        // send the same message at the same time.
+        if (!(await run("UPDATE mail_queue SET next_at=? WHERE id=? AND sent_at IS NULL AND next_at<=?", at + 10 * 60_000, next.id, at)).changes) continue;
+        const mail = await one<QueuedMail>("SELECT id,recipient,subject,text,html,attempts,from_name,ics,reply_to,message_id,refs,attachments FROM mail_queue WHERE id=?", next.id);
+        if (mail && (await sendQueued(config, mail, at))) away = true;
+      } finally {
+        busy.delete(next.recipient);
+      }
     }
-  }
+  };
+  // An error of one lane is thrown once the others have ended too: a run
+  // that began meanwhile would write to the same addresses beside them.
+  await forEachLimited(Array.from({ length: MAILS_AT_ONCE }), MAILS_AT_ONCE, lane);
   // Sent mail is kept a week for the overview, then removed; acknowledged
   // given-up mail MAIL_RESOLVED_KEEP_DAYS after the acknowledgement.
   await run("DELETE FROM mail_queue WHERE sent_at IS NOT NULL AND sent_at<?", now - 7 * 86400_000);
   await run("DELETE FROM mail_queue WHERE sent_at IS NULL AND acked_at IS NOT NULL AND acked_at<?", now - MAIL_RESOLVED_KEEP_DAYS * 86400_000);
+}
+// One claimed mail. True when the mail server does not take anything now.
+async function sendQueued(config: MailConfig, mail: QueuedMail, now: number): Promise<boolean> {
+  try {
+    await send(config, {
+      to: mail.recipient,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+      ...(mail.from_name ? { from: { name: mail.from_name, address: senderAddress(config) } } : {}),
+      ...(mail.ics ? { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } } : {}),
+      ...threadingOf(mail),
+      ...(mail.attachments ? { attachments: await queuedAttachments(mail.attachments) } : {}),
+    });
+  } catch (error) {
+    const attempts = mail.attempts + 1;
+    const failedAt = Date.now();
+    await run(
+      "UPDATE mail_queue SET attempts=?,next_at=?,error=?,failed_at=? WHERE id=?",
+      attempts,
+      Math.max(now, failedAt) + Math.min(6 * 3600_000, 60_000 * 2 ** attempts),
+      String((error as Error).message || error).slice(0, 500),
+      failedAt,
+      mail.id,
+    );
+    return serverAway(error);
+  }
+  const sentAt = Date.now();
+  await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", sentAt, mail.id);
+  // The address takes mail again: earlier given-up messages to it are
+  // resolved by themselves (acked_by NULL), kept in the history.
+  await run(
+    "UPDATE mail_queue SET acked_at=?,acked_by=NULL WHERE recipient=? AND sent_at IS NULL AND attempts>=? AND acked_at IS NULL",
+    sentAt,
+    mail.recipient,
+    MAIL_ATTEMPTS,
+  );
+  return false;
 }
 
 function threadingOf(mail: { reply_to: string | null; message_id: string | null; refs: string | null }) {
@@ -569,12 +607,7 @@ function threadingOf(mail: { reply_to: string | null; message_id: string | null;
 }
 
 export function dispatchMail() {
-  runtime.flowplanMailRun ??= flushMailQueue()
-    .catch((error) => console.error("E-Mail-Versand fehlgeschlagen", error))
-    .finally(() => {
-      runtime.flowplanMailRun = undefined;
-    });
-  return runtime.flowplanMailRun;
+  return runQueue("mail", () => flushMailQueue());
 }
 
 export function startMailWorker() {
@@ -590,12 +623,15 @@ export function startMailWorker() {
       } catch (error) {
         console.error("E-Mail-Zusammenfassung fehlgeschlagen", error);
       }
-      // The weekly digest (Monday 07:00 in each person's time zone) goes into
-      // the same queue; loaded lazily, it imports this module.
+    });
+    // The weekly digest (Monday 07:00 in each person's time zone) goes into
+    // the same queue; loaded lazily, it imports this module. A duty of its
+    // own that nothing here waits for: with AI summaries its round is long.
+    void leaderDuty("weekly-digest", async () => {
       await import("./weekly-digest")
         .then((digest) => digest.queueWeeklyDigests())
         .catch((error) => console.error("Wöchentliche Zusammenfassung fehlgeschlagen", error));
-    });
+    }).catch(() => {});
     void dispatchMail();
   }, 60_000);
   runtime.flowplanMailTimer.unref?.();
