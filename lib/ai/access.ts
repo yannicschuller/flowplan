@@ -337,7 +337,11 @@ export async function setAiBlock(user: Identity, raw: unknown) {
 }
 // The targets of every block (a small table; by target, not by workspace).
 // A blocked space blocks its sub-spaces too (#818).
-const allAiBlocks = async () => await withSubspaces(new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id)));
+const allAiBlocks = async (moved?: Pick<Space, "id" | "parent_id">) =>
+  await withSubspaces(new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id)), moved);
+// Whether a space is closed to the AI, by itself or a space above – with
+// the parent it is given, stored or not (lib/space-move.ts).
+export const spaceClosedToAi = async (space: Pick<Space, "id" | "parent_id">) => (await allAiBlocks(space)).has(space.id);
 // Whether a page or space is closed to the AI, and by what.
 export async function aiBlockInfo(user: Identity, targetId: string, kind: "page" | "space") {
   const target = await managedTarget(user, targetId, kind);

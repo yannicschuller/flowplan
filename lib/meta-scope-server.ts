@@ -553,7 +553,7 @@ export async function templateDependencies(template: { space_id?: string | null;
 // name free in the target (the same, else with the source space's name).
 // `copies` lists what to create in the target space; `createProperties`
 // the definitions applyPortableMeta creates there.
-export type TemplateCopy = { kind: MetaKind; name: string; color?: string; type?: string; options?: string[] } & Pick<PortableProperty, "relationPage" | "relation" | "rollupField" | "aggregate">;
+export type TemplateCopy = { kind: MetaKind; name: string; color?: string; type?: string; options?: string[] } & Pick<PortableProperty, "relationPage" | "showWithSubPages" | "relation" | "rollupField" | "aggregate">;
 export async function resolveTemplatePayload(payload: string, items: ForeignMeta[], plan: MetaPlan | undefined, target?: MoveTarget) {
   const copies: TemplateCopy[] = [];
   if (!items.length) return { payload, createProperties: new Set<string>(), copies };
@@ -579,7 +579,7 @@ export async function resolveTemplatePayload(payload: string, items: ForeignMeta
       }
       if (choice.action === "copy") {
         createProperties.add(foldName(name));
-        copies.push({ kind: "property", name, type: item.type, options: own?.options ?? [], ...(own?.relationPage ? { relationPage: own.relationPage } : {}) });
+        copies.push({ kind: "property", name, type: item.type, options: own?.options ?? [], ...(own?.relationPage ? { relationPage: own.relationPage } : {}), ...(own?.showWithSubPages ? { showWithSubPages: true } : {}) });
       }
       // The rollups over a relation read it under its new name (#1972).
       for (const rollup of rollups) {

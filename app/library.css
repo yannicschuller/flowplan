@@ -1,20 +1,7 @@
-/* A space as a library (#329): the sidebar entry, the books
+/* A space as a library (#329): the books
    (components/library-view.tsx) and the book navigation on a page
    (components/book-nav.tsx). Colours come from the theme's tokens, so
    light and dark follow. */
-
-/* ---- Sidebar ---- */
-.favorite-nav.library-nav {
-  margin-top: 0;
-  color: var(--secondary);
-}
-.favorite-nav.library-nav svg {
-  flex: none;
-  color: var(--muted);
-}
-.favorite-nav.library-nav.selected svg {
-  color: inherit;
-}
 
 /* ---- Overview and book page ---- */
 .library-crumbs {

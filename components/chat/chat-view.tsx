@@ -39,6 +39,9 @@ export type ChatContext = {
   pages: readonly (ComposerPage & { space_id: string })[];
   onOpenPage: (pageId: string, rowId: string | null) => void;
   navigate: (hash: string) => void;
+  // The open conversation belongs to another workspace (a link, a
+  // notification): the app goes there, as it does for a page.
+  onOtherWorkspace?: (workspaceId: string) => void;
   upload?: (channelId: string, file: File) => Promise<MediaPick>;
 };
 

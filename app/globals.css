@@ -3514,14 +3514,16 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .subpages {
   margin-top: 25px;
 }
-.subpages > button {
+.subpages > button,
+.subpage-group-list > button {
   display: flex;
   justify-content: flex-start;
   width: 100%;
   padding: 9px 5px;
   gap: 10px;
 }
-.subpages > button > svg:last-child {
+.subpages > button > svg:last-child,
+.subpage-group-list > button > svg:last-child {
   margin-left: auto;
 }
 .subpages > .text-button {
@@ -3543,7 +3545,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .record-subpages .subpages {
   margin-top: 0;
 }
-.record-subpages .record-subpage {
+.record-subpages .record-subpage,
+.linked-subpage {
   display: flex;
   align-items: center;
   width: 100%;
@@ -3558,8 +3561,45 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     background: var(--hover);
   }
 }
-.record-subpages .record-subpage > svg:last-child {
+.record-subpages .record-subpage > svg:last-child,
+.linked-subpage > svg:last-child {
+  flex: none;
   margin-left: auto;
+}
+.linked-subpage > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Linked records after the sub-pages (#2013, components/linked-sub-pages.tsx):
+   one group per relation, each with a heading that folds it. */
+.subpage-group :is(h2, h3) {
+  margin: 0 0 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.subpages > :not(.subpage-group) + .subpage-group,
+.subpage-group + .subpage-group {
+  margin-top: 12px;
+}
+.subpage-group .related-pages-toggle {
+  font-size: var(--text-md);
+}
+.subpage-group .related-pages-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subpage-group-list[hidden] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .linked-subpage:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .linked-subpage {
+    min-height: 44px;
+  }
 }
 /* Above the document (#449): directly below the properties; an empty
    list is only its "Add sub-page" action. */
@@ -7053,6 +7093,14 @@ td:hover .link-cell-edit,
   gap: 8px;
   align-items: baseline;
   font-size: var(--text-md);
+}
+.row-backlinks li > a {
+  padding-block: 3px;
+}
+@media (pointer: coarse) {
+  .row-backlinks li > a {
+    padding-block: 13px;
+  }
 }
 /* "Auf Whiteboards" of a record (#1072): the board's icon beside its name. */
 .on-whiteboards li {
@@ -20360,6 +20408,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .setting-group-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .setting-group.danger-zone {
@@ -22690,6 +22739,10 @@ th[data-field-drop] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+/* Only the streak or only the counts (#2015). */
+.journal-stats.half {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .journal-stat {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -22718,37 +22771,8 @@ th[data-field-drop] {
   font-size: var(--text-sm);
   color: var(--muted);
 }
-.journal-stat:first-child span {
+.journal-stat:has(svg) span {
   grid-column: 2;
-}
-.journal-heatmap {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(7, auto);
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 2px 0 4px;
-}
-.journal-heatmap > * {
-  width: 100%;
-  aspect-ratio: 1;
-  min-width: 0;
-  border-radius: 25%;
-  background: var(--hover);
-  padding: 0;
-  border: 0;
-}
-.journal-heatmap > .future {
-  background: transparent;
-}
-.journal-heatmap button.level-1 { background: color-mix(in srgb, var(--blue) 30%, var(--bg)); }
-.journal-heatmap button.level-2 { background: color-mix(in srgb, var(--blue) 52%, var(--bg)); }
-.journal-heatmap button.level-3 { background: color-mix(in srgb, var(--blue) 75%, var(--bg)); }
-.journal-heatmap button.level-4 { background: var(--blue); }
-.journal-heatmap button:hover {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
 }
 .journal-memories h2,
 .journal-trends h2,
@@ -23545,10 +23569,6 @@ th[data-field-drop] {
 @container main (max-width: 700px) {
   .journal-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* Half a year on phones (whole weeks, so the rows stay aligned). */
-  .journal-heatmap > :nth-child(-n + 182) {
-    display: none;
   }
   .journal-trend {
     grid-template-columns: 1fr;
@@ -26440,6 +26460,43 @@ h3 .block-reactions {
 .unlinked-mentions li .button {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+
+/* As links (#2011): one line each, the sentence as the link's title. */
+.unlinked-mentions .unlinked-links {
+  gap: 2px;
+}
+.unlinked-mentions .unlinked-links li {
+  padding: 2px 0;
+  border: 0;
+}
+.unlinked-mentions .unlinked-links li .button {
+  grid-row: 1;
+}
+/* In the text as a block (#2011): printed with it, without "Verlinken". */
+.page-list-view .unlinked-mentions {
+  margin: 0;
+}
+/* The text's own list rules (.document-editor ul > li) are not meant here. */
+.document-editor .page-list-view .unlinked-mentions ul {
+  padding: 0;
+}
+.document-editor .page-list-view .unlinked-mentions ul:not(.unlinked-links) > li {
+  padding: 8px 10px;
+}
+.document-editor .page-list-view .unlinked-mentions .unlinked-links > li {
+  padding: 2px 0;
+}
+.page-list-view .discovery-group-body {
+  padding-inline-start: 0;
+}
+@media print {
+  .page-list-view .unlinked-mentions {
+    display: block !important;
+  }
+  .page-list-view .unlinked-mentions .button {
+    display: none;
+  }
 }
 
 /* Web clipper. */
@@ -38077,14 +38134,39 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     min-height: 44px;
   }
 }
-.related-pages.foldable ul[hidden] {
+:is(.related-pages-body, .discovery-group-body)[hidden] {
   display: none;
 }
 /* Printed: the list in full. */
 @media print {
-  .related-pages.foldable ul[hidden] {
-    display: grid;
+  :is(.related-pages-body, .discovery-group-body)[hidden] {
+    display: block;
   }
+}
+/* The entries in groups by space or database (#2011,
+   components/discovery-groups.tsx): each folds like the list around it,
+   its entries set in below its name. */
+.discovery-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.discovery-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.discovery-group-body {
+  padding-inline-start: 19px;
+}
+/* A record's lists below its content instead of its properties (#2011). */
+.record-lists-bottom {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+.record-lists-bottom:empty {
+  display: none;
 }
 /* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
    with the same chevron, in the look of "Nicht verlinkte Erwähnungen"
@@ -47586,6 +47668,34 @@ svg.page-mark {
   border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
+}
+/* All days as squares above a day page (#2015): a quiet row until unfolded. */
+.journal-day-overview {
+  margin: 0 0 14px;
+}
+.journal-day-overview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.journal-day-overview-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .journal-day-overview-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+@media (max-width: 600px) {
+  .journal-day-overview-toggle {
+    min-height: var(--control-touch);
+  }
 }
 /* The shared month grid (components/calendar-grid.tsx, #1137) with the
    journal's marks: days with an entry tinted, a past day without one

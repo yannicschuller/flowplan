@@ -609,7 +609,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     // query blocks; a picture in one only next to a ZIP's texts.
     if (host && options.queryResults) html = await expandFlowletSnapshots(html, { page: host, rowId }, snapshotPicture);
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
-    if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
+    if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html, rowId);
     // Blocks that name a renamed file show its current name (#1143), for
     // the files this person may take along.
     // Titles of linked pages only as far as this person may open them.

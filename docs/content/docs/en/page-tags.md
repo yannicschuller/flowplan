@@ -44,9 +44,9 @@ With neither tags nor values the bar is just a faint line with **+ Tag** and **+
 
 ### Collapsing the bar
 
-With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or <kbd>Enter</kbd>/<kbd>Space</kbd> while it has focus – expands the bar again.
+With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or <kbd>Enter</kbd>/<kbd>Space</kbd> while it has focus – expands it.
 
-- **Your choice is per page and only yours.** It is stored in your account, so it applies on all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.
+- **Your choice is per page and only yours.** Your account keeps it for all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.
 - **Until you choose**, the bar is expanded while it is small and collapsed when the page shows **more than four properties** (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.
 - An empty bar (only **+ Tag** and **+ Property**) cannot be collapsed.
 - **Printing and exports** always show all tags and properties, even when the bar is collapsed.
@@ -66,7 +66,7 @@ With many tags and properties the bar gets long. The arrow at its far left colla
 
 Formulas are properties of [databases](/properties-and-formulas) only. {since=0.13.0}
 
-{since=0.18.0} **Relation and rollup:** choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate [as in databases](/properties-and-formulas#rollups) and appear with their relation. The database gets no property leading back.
+{since=0.18.0} **Relation and rollup:** choose the database in the property, the records per page. A record you may not read shows as “Not available”. Rollups work [as in databases](/properties-and-formulas#rollups) and follow their relation. The database gets no property leading back. **Show with the sub-pages** lists the records [there too](/databases#sub-pages-of-a-record).
 
 **Who may do what:**
 

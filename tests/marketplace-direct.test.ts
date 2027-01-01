@@ -13,7 +13,7 @@ import { NextRequest } from "next/server";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mp-direct-"));
 process.env.FLOWPLAN_MARKETPLACE_URL = "https://market.example.test";
 const connect = await import("../lib/marketplace-connect");
-const { trustedSource } = await import("../lib/marketplace-handover");
+const { packageFile, trustedSource } = await import("../lib/marketplace-handover");
 
 const M = "https://market.example.test";
 const token = () => `mpg_${connect.newState()}`;
@@ -133,4 +133,13 @@ test("the policy lets only the app itself reach the marketplace", async () => {
   assert.match(await policy("/"), /https:\/\/market\.example\.test/);
   assert.doesNotMatch(await policy("/login"), /market\.example/);
   assert.doesNotMatch(await policy("/share/abc"), /market\.example/);
+});
+
+test("one package file is recognised by its name, several files never", () => {
+  const file = (name: string) => ({ name });
+  assert.equal(packageFile([file("flowlet-calendar.flowplan-template")])?.name, "flowlet-calendar.flowplan-template");
+  assert.equal(packageFile([file("Plan.FLOWPLAN-TEMPLATE")])?.name, "Plan.FLOWPLAN-TEMPLATE");
+  assert.equal(packageFile([file("notes.zip")]), null);
+  assert.equal(packageFile([file("a.flowplan-template"), file("b.png")]), null);
+  assert.equal(packageFile([]), null);
 });

@@ -5,7 +5,7 @@
 import { hidden, open } from "./world";
 import { ADMIN, OWNER, TEAM } from "./access-common";
 import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
-import { today } from "./routes-content";
+import { daysAroundNow, today } from "./routes-content";
 import { READERS, type ListCase, type Routes } from "./routes-common";
 
 const members = (more: Partial<ListCase> = {}): ListCase => ({ list: MEMBERS, query: "workspace=[workspace]", ...more });
@@ -82,6 +82,8 @@ export const listRoutes: Routes = {
   "GET related": members({ query: "workspace=[workspace]&title=document" }),
   "GET page-list": [
     { name: "recent", list: MEMBERS, query: () => `page=${open.shared}&kind=recent&config=${encodeURIComponent(JSON.stringify({ limit: 50, scope: "workspace" }))}` },
+    { name: "backlinks", list: MEMBERS, query: () => `page=${open.shared}&kind=backlinks`, ownerSeesNothingPrivate: "nothing private links to it here (tests/discovery-lists.test.ts does)" },
+    { name: "mentions", list: MEMBERS, query: () => `page=${open.shared}&kind=mentions`, ownerSeesNothingPrivate: "nothing private links to it here (tests/discovery-lists.test.ts does)" },
     { name: "library", list: MEMBERS, query: () => `page=${open.shared}&kind=library&config=%7B%22shelf%22%3A%22${hidden.space}%22%7D` },
   ],
   "GET query-block": [
@@ -100,7 +102,7 @@ export const listRoutes: Routes = {
   "GET workflows": members({ query: "workspaceId=[workspace]" }),
   "GET sharing": [everyone(), everyone({ name: "of everybody", query: "scope=all", list: ADMIN, ownerSeesNothingPrivate: "refused", mayName: { who: ["admin"], why: "administrators end every share of the instance (docs: sharing)" } })],
   "GET displays": everyone({ ownerSeesNothingPrivate: "no display is paired" }),
-  "GET time-reports": members(),
+  "GET time-reports": members({ query: `workspace=[workspace]&${new URLSearchParams(daysAroundNow)}` }),
   "GET calendar-profile": everyone(),
   "GET settings": members({ list: OWNER, ownerSeesNothingPrivate: "members, groups and the rights given to them" }),
   "GET webhooks": members({ list: OWNER, ownerSeesNothingPrivate: "no webhook is set up" }),

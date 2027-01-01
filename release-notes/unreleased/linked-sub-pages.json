@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Verknüpfte Einträge bei den Unterseiten: In den Einstellungen einer Relation zeigt „Bei den Unterseiten zeigen“ ihre Einträge auch unter den Unterseiten eines Eintrags oder einer Seite, je Relation einklappbar.",
+  "en": "Linked records with the sub-pages: “Show with the sub-pages” in a relation's settings also lists its records below the sub-pages of a record or page, in a group per relation that folds.",
+  "fr": "Enregistrements liés avec les sous-pages : « Afficher avec les sous-pages », dans les réglages d’une relation, liste aussi ses enregistrements sous les sous-pages d’un enregistrement ou d’une page, dans un groupe repliable par relation.",
+  "zh": "关联记录与子页面一起显示：在关联属性的设置中开启“与子页面一起显示”，其记录也会列在记录或页面的子页面下方，每个关联属性一组，可折叠。",
+  "issues": [
+    2013
+  ]
+}

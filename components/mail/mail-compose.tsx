@@ -516,6 +516,7 @@ export function MailCompose({
       role="dialog"
       aria-label={title}
       data-testid="mail-compose"
+      data-takes-files
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();

@@ -1035,6 +1035,17 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
   color: var(--text);
   font-size: var(--text-base);
 }
+/* Several of them in one list, below the text or as the groups of a list:
+   quiet headings (#2011, #2013). */
+.record-dialog-phone :is(.subpage-group, .discovery-group) .related-pages-toggle {
+  width: fit-content;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
 /* The text's toolbar only while one writes in it (above the keyboard). */
 .record-dialog-phone .editor-wrapper:not(.focus-inside) .editor-toolbar.record-toolbar {
   display: none;

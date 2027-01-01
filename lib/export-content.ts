@@ -489,7 +489,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members, fields));
       const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
-      const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content, row.id)) : content ? `<p>${escaped(content)}</p>` : "";
+      const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content, row.id), row.id) : content ? `<p>${escaped(content)}</p>` : "";
       return { row, title, values, data, body };
     });
     const cell = (text: string) => escaped(text).replace(/\n/g, "<br>");

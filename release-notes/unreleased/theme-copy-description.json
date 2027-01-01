@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Themes: Eine Kopie übernimmt nicht mehr die Beschreibung des Themes, aus dem sie entstanden ist, und auch die deutsche Beschreibung lässt sich im Editor ändern.",
+  "en": "Themes: a copy no longer keeps the description of the theme it was made from, and the German description can be changed in the editor too.",
+  "fr": "Thèmes : une copie ne garde plus la description du thème d’origine, et la description allemande se modifie aussi dans l’éditeur.",
+  "zh": "主题：副本不再保留原主题的描述，德文描述也可以在编辑器中修改。"
+}
