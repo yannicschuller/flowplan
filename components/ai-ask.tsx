@@ -26,7 +26,7 @@
 import { CopyButton } from "./confirm-button";
 import { AiQuotaNote } from "./ai-quota";
 import { AiModelRadios } from "./ai-model-choice";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowSquareOut, ArrowUp, CalendarCheck, CaretDown, ChatText, Check, Copy, FileText, Info, Lifebuoy, ListBullets, ListChecks, MagnifyingGlass, PencilLine, Plus, PushPin, PushPinSlash, Sparkle, Stop, Warning, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -212,9 +212,11 @@ export function AskPanel({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
+  // What is kept: without the answer on its way, so its pieces save nothing.
+  const finished = useSameItems(messages.filter((m) => !m.streaming));
   useEffect(() => {
-    if (loaded === workspaceId) save(workspaceId, { messages: messages.filter((m) => !m.streaming), scope, across, onlyAnswer });
-  }, [messages, scope, across, onlyAnswer, loaded, workspaceId]);
+    if (loaded === workspaceId) save(workspaceId, { messages: finished, scope, across, onlyAnswer });
+  }, [finished, scope, across, onlyAnswer, loaded, workspaceId]);
   // A page scope only makes sense while that page is open.
   useEffect(() => {
     setScope((s) => (s.startsWith("page:") && s !== `page:${currentPage?.id}` ? "workspace" : s));
@@ -470,6 +472,10 @@ export function AskPanel({
     if (url) window.open(url, "_blank", "noopener,noreferrer");
     else if (s.pageId) openPage(s.pageId, s.rowId);
   };
+  // The same function for every answer: only the one that changed is drawn.
+  const latestOpen = useRef(openSource);
+  latestOpen.current = openSource;
+  const openAnswerSource = useCallback((s: AskSource) => latestOpen.current(s), []);
   const provider = ai?.provider;
   const last = messages[messages.length - 1];
   const name = firstName(userName);
@@ -623,10 +629,10 @@ export function AskPanel({
                     )}
                   </div>
                 ) : (
-                  <AnswerText text={m.content} sources={m.sources || []} onOpen={openSource} streaming={!!m.streaming} />
+                  <AnswerText text={m.content} sources={m.sources || NO_SOURCES} onOpen={openAnswerSource} streaming={!!m.streaming} />
                 )}
                 {!!m.sources?.length && !m.error && (
-                  <SourceList text={m.content} sources={m.sources} workspaceId={workspaceId} onOpen={openSource} />
+                  <SourceList text={m.content} sources={m.sources} workspaceId={workspaceId} onOpen={openAnswerSource} />
                 )}
                 {!m.streaming && !m.error && m.page?.truncated && (
                   <p className="muted ai-ask-page-note">
@@ -899,7 +905,7 @@ function Disclosure({ className, label, buttonLabel, children }: { className: st
 // others behind a toggle so a long list doesn't push the answer out of the
 // panel (#180, lib/ai/client.ts splitSources). Expanded, all of them in
 // their [n] order. A citation in the text opens its source directly either way.
-function SourceList({ text, sources, workspaceId, onOpen }: { text: string; sources: AskSource[]; workspaceId: string; onOpen: (source: AskSource) => void }) {
+const SourceList = memo(function SourceList({ text, sources, workspaceId, onOpen }: { text: string; sources: AskSource[]; workspaceId: string; onOpen: (source: AskSource) => void }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -944,11 +950,13 @@ function SourceList({ text, sources, workspaceId, onOpen }: { text: string; sour
       )}
     </div>
   );
-}
+});
 
 // The answer as Markdown, with [n] as clickable chips (only for sources
-// that exist).
-function AnswerText({ text, sources, onOpen, streaming }: { text: string; sources: AskSource[]; onOpen: (source: AskSource) => void; streaming: boolean }) {
+// that exist). Earlier answers of the conversation stay as drawn while a new
+// one comes in.
+const NO_SOURCES: AskSource[] = [];
+const AnswerText = memo(function AnswerText({ text, sources, onOpen, streaming }: { text: string; sources: AskSource[]; onOpen: (source: AskSource) => void; streaming: boolean }) {
   const t = useT();
   const withCitations = (part: string, key: string) =>
     citationParts(part, sources).map((piece, j) => {
@@ -965,6 +973,13 @@ function AnswerText({ text, sources, onOpen, streaming }: { text: string; source
       <AiMarkdown text={text} renderText={withCitations} after={streaming ? <span className="ai-ask-caret" aria-hidden /> : null} />
     </div>
   );
+});
+
+// The list from before while it holds the same items.
+function useSameItems<T>(items: T[]) {
+  const kept = useRef(items);
+  if (kept.current.length !== items.length || kept.current.some((item, i) => item !== items[i])) kept.current = items;
+  return kept.current;
 }
 
 // What the AI reads while planning, for the progress line.
