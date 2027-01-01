@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Startseite: „In deinem Arbeitsbereich“ zeigt auf Wunsch eine Eigenschaft unter dem Seitennamen, etwa eine Beschreibung, und „Schnell erfassen“ nimmt unter dem Titel auch Text an",
+  "en": "Home page: “In your workspace” can show a property below the page name, such as a description, and “Quick capture” also takes text below the title",
+  "fr": "Page d’accueil : « Dans votre espace de travail » peut afficher une propriété sous le nom des pages, par exemple une description, et « Capture rapide » accepte aussi du texte sous le titre",
+  "zh": "主页：“在你的工作区”可在页面名称下方显示一个属性（例如说明），“快速捕获”也可以在标题下方填写正文",
+  "issues": [
+    2121
+  ]
+}

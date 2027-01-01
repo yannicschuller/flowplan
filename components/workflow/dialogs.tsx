@@ -288,7 +288,7 @@ export function TestDialog({
             },
           };
         else if (type === "trigger.webhook") data = { kind: "custom", output: { body: JSON.parse(json || "null"), query: {}, headers: {}, receivedAt: new Date().toISOString() } };
-        else if (type === "trigger.schedule") data = { kind: "custom", output: { slot: { date: form.date || new Date().toISOString().slice(0, 10), time: String(trigger!.config.time || "09:00") } } };
+        else if (type === "trigger.schedule") data = { kind: "custom", output: { slot: { date: form.date || new Date().toISOString().slice(0, 10), time: trigger!.config.freq === "hourly" ? `${String(new Date().getHours()).padStart(2, "0")}:${String(trigger!.config.minute ?? 0).padStart(2, "0")}` : String(trigger!.config.time || "09:00") } } };
         else data = { kind: "custom", output: JSON.parse(json) };
       } catch {
         setIssues([{ level: "error", code: "json", message: t("Kein gültiges JSON.", "Not valid JSON.") }]);
