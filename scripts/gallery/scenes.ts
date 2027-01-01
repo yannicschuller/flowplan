@@ -4755,6 +4755,8 @@ const pages: Scene[] = [
   {
     id: "admin-users-bulk",
     group: "Admin",
+    // The count comes after a moment, by the clock.
+    realTime: true,
     title: "Users: ending the sessions of several, 3 done",
     covers: ["components/settings/admin/users.tsx"],
     steps: async (page, ctx) => {

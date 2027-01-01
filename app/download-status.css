@@ -9,7 +9,9 @@
 }
 .download-status .upload-placeholder-bar {
   flex: none;
-  width: min(240px, 100%);
+  /* Also where the message is only as wide as its text. */
+  width: 240px;
+  max-width: 100%;
 }
 .download-status-count {
   font-size: var(--text-sm);

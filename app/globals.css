@@ -53141,6 +53141,11 @@ td > span > .required-missing:only-child {
   width: min(400px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   pointer-events: none;
 }
+/* On a whiteboard above its tools at the bottom: zoom and undo, on phones
+   the whole toolbar. */
+body:has(.board-full) .upload-panels {
+  bottom: calc(var(--tab-bar-space, var(--safe-bottom, 0px)) + 72px);
+}
 .upload-panels > * {
   pointer-events: auto;
 }
