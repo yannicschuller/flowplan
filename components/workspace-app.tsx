@@ -517,6 +517,7 @@ import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } fro
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
+import { useToolbarKeys } from "./toolbar-keys";
 // Calls (#952): the header's button and the call screen's place; the call
 // itself loads with the first call (components/calls/call-host.tsx).
 import { CallButton } from "./calls/call-button";
@@ -1704,6 +1705,7 @@ export default function WorkspaceApp({
     [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
   // With `selecting` (the mode with checkboxes) or a selection begun by a click.
   const selectMode = selecting || selectedPages.length > 0;
+  const selectionKeys = useToolbarKeys<HTMLDivElement>();
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -8134,6 +8136,7 @@ export default function WorkspaceApp({
           )}
           {selectMode && (
             <div
+              ref={selectionKeys}
               className="page-selection-bar"
               role="toolbar"
               aria-label={t("Seitenauswahl", "Page selection")}

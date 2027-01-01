@@ -2,6 +2,9 @@
 // picker's grid (#771).
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { KeyboardEvent } from "react";
+import { Window } from "happy-dom";
+import { menuGridKeys } from "../components/menu-keys";
 import { columnsFromTops, nextGridIndex, nextHourSlot, nextMenuIndex, typedIndex } from "../lib/menu-keys";
 
 test("menus: Up/Down wrap, Home/End jump, other keys are left alone", () => {
@@ -85,4 +88,28 @@ test("lists of choices: typed letters form a word, one letter steps through", ()
   assert.equal(typedIndex("ss", 0, labels), 1, "the same letter again: the next one");
   assert.equal(typedIndex("x", 0, labels), null);
   assert.equal(typedIndex("sx", 0, labels), null);
+});
+
+test("a grid inside a menu: to the side, by rows, and out to the entries around it", () => {
+  const win = new Window();
+  const item = (id: string) => `<div id="${id}" role="menuitem" tabindex="-1"></div>`;
+  win.document.body.innerHTML = `<div role="menu">${item("none")}<div id="grid">${["a", "b", "c", "d", "e"].map(item).join("")}</div>${item("own")}</div>`;
+  const grid = win.document.getElementById("grid") as unknown as HTMLElement;
+  // Rows of two: a b / c d / e.
+  [...grid.children].forEach((el, i) => Object.defineProperty(el, "offsetTop", { value: Math.floor(i / 2) * 30 }));
+  const press = (key: string) => {
+    let prevented = false;
+    menuGridKeys({ key, currentTarget: grid, target: win.document.activeElement, preventDefault: () => (prevented = true) } as unknown as KeyboardEvent<HTMLElement>);
+    return [win.document.activeElement?.id, prevented];
+  };
+  const focus = (id: string) => (win.document.getElementById(id) as unknown as HTMLElement).focus();
+  focus("a");
+  assert.deepEqual(press("ArrowRight"), ["b", true]);
+  assert.deepEqual(press("ArrowDown"), ["d", true]);
+  assert.deepEqual(press("ArrowDown"), ["e", true], "a shorter last row");
+  assert.deepEqual(press("ArrowDown"), ["own", true], "below the grid");
+  focus("b");
+  assert.deepEqual(press("ArrowUp"), ["none", true], "above the grid");
+  focus("c");
+  assert.deepEqual(press("Home"), ["c", false], "left to the menu");
 });

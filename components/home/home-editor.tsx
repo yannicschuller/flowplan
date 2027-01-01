@@ -67,6 +67,7 @@ import { useMasonry } from "../use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
 import type { PluginInfo } from "../plugin-block";
 import { focusAdded } from "../focus-after";
+import { useToolbarKeys } from "../toolbar-keys";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), { ssr: false });
 
@@ -101,6 +102,7 @@ export default function HomeEditor({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [gallery, setGallery] = useState(false);
   const [settings, setSettings] = useState<string | null>(null);
   const [appearance, setAppearance] = useState(false);
@@ -372,7 +374,7 @@ export default function HomeEditor({
   const editing = widgets.find((w) => w.id === settings) || null;
   return (
     <>
-      <div className="home-edit-bar" role="toolbar" aria-label={t("Startseite anpassen", "Customise home page")}>
+      <div ref={toolbarKeys} className="home-edit-bar" role="toolbar" aria-label={t("Startseite anpassen", "Customise home page")}>
         <div className="home-edit-title">
           <strong>{t("Startseite anpassen", "Customise home page")}</strong>
           <small>{t("Ziehen zum Sortieren · Pfeiltasten am Griff verschieben", "Drag to reorder · arrow keys on the handle move")}</small>

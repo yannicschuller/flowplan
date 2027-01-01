@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { menuLevel } from "./page-top-bar";
+import { movesWithArrows } from "./bar-keys";
 
 // #806: archiving a page from its menu, finding it in the space's archive
 // and restoring it; the content manager archiving several pages at once;
@@ -111,7 +112,11 @@ test("the content manager archives several overdue pages at once", async ({ page
     await expect(manager.locator(".content-manager-item", { hasText: name })).toContainText("Prüfung fällig seit", { timeout: 15_000 });
     await manager.getByRole("checkbox", { name: `„${name}“ auswählen` }).check();
   }
-  await expect(manager.getByRole("toolbar")).toContainText("2 ausgewählt");
+  const bar = manager.getByRole("toolbar");
+  await expect(bar).toContainText("2 ausgewählt");
+  // The date beside them keeps the arrow keys for itself.
+  await bar.getByLabel("Prüfdatum", { exact: true }).fill(day(30));
+  await movesWithArrows(bar, "Archivieren", "Prüfdatum festlegen");
   await page.screenshot({ path: `test-results/page-archive/${testInfo.project.name}-content-manager.png` });
   await manager.getByRole("button", { name: "Archivieren" }).click();
   await expect(manager.getByRole("status")).toContainText("2 Seiten archiviert.");

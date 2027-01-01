@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { movesWithArrows } from "./bar-keys";
 
 // Flowplan's own spreadsheet editor (components/office/sheet-editor.tsx),
 // without an office server: a workbook made in the folder, typed into, there
@@ -487,6 +488,30 @@ test("the grid is no trap: Escape, then Tab leaves it; a screen reader hears the
   await page.keyboard.press("Escape");
   await page.keyboard.press("Shift+Tab");
   await expect(name).toBeFocused();
+  await end();
+});
+
+test("the tools are one Tab stop with arrow keys, and so are the colours in their menu", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a keyboard");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "laut");
+  await goTo(page, "A1");
+  await movesWithArrows(tools(page), /^Fett/, /^Kursiv/);
+  // A tool used with the mouse: the keys go on in the cells.
+  await tools(page).getByRole("button", { name: /^Fett/ }).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("textbox", { name: "Zelle, zu der es geht" })).toHaveValue("A2");
+  await tools(page).getByRole("button", { name: "Füllfarbe", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const colours = page.getByRole("menu", { name: "Füllfarbe" }).getByRole("group", { name: "Farben" }).getByRole("menuitemradio");
+  await page.keyboard.press("ArrowDown");
+  await expect(colours.first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(colours.nth(11)).toBeFocused();
+  await page.keyboard.press("Escape");
   await end();
 });
 

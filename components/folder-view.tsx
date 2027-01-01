@@ -50,6 +50,7 @@ import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
+import { useToolbarKeys } from "./toolbar-keys";
 import { runUndo } from "./run-undo";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -159,6 +160,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const input = useRef<HTMLInputElement>(null),
     treeInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const selectionKeys = useToolbarKeys<HTMLDivElement>();
   const leave = useNextRow(() => list.current?.querySelectorAll(".folder-file-link, .folder-page-link"));
   const last = useRef<string | null>(null);
   const files = useMemo(() => listing?.files ?? [], [listing]);
@@ -694,7 +696,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       </div>
       {listing?.blocked === "off" && <p className="muted folder-note">{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
       {selected.size > 0 && (
-        <div className="media-selection-bar folder-selection" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+        <div ref={selectionKeys} className="media-selection-bar folder-selection" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
           <span role="status">
             {selected.size} {t("ausgewählt", "selected")}
           </span>

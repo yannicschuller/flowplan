@@ -36,7 +36,9 @@ import {
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
 import { fadeAtEnd } from "../../scroll-fade";
+import { menuGridKeys } from "../../menu-keys";
 import { Select } from "../../select";
+import { useToolbarKeys } from "../../toolbar-keys";
 import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
 import { FONT_SIZES, FONTS, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/lib/office-doc-format";
@@ -77,6 +79,7 @@ export function Toolbar({
 }) {
   const t = useT();
   const [paging, setPaging] = useState(false);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const off = (id: Id) => !view || !!commands[id]?.disabled;
   const tool = (id: Id, label: string, icon: ReactNode, toggle = false, shortcut?: string) => (
     <IconButton key={id} icon={icon} label={label} shortcut={shortcut} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => execute(v, id))} />
@@ -93,13 +96,13 @@ export function Toolbar({
   );
   if (readOnly)
     return (
-      <div className="office-doc-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
+      <div ref={toolbarKeys} className="office-doc-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
         {end}
       </div>
     );
   const suggesting = commands["document-mode"]?.value === "suggesting";
   return (
-    <div className="office-doc-tools" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
+    <div ref={toolbarKeys} className="office-doc-tools" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
       <div className="office-doc-tools-scroll" ref={fadeAtEnd}>
         <div className="office-doc-group">
           {tool("undo", t("Rückgängig", "Undo"), <ArrowCounterClockwise />, false, "Mod+Z")}
@@ -221,7 +224,7 @@ function Colors({ id, label, none, colors, icon, value, disabled, run }: { id: "
         <Item onSelect={() => run((v) => execute(v, id, "none"))} checked={!current}>
           {none}
         </Item>
-        <div className="office-doc-swatches">
+        <div className="office-doc-swatches" onKeyDownCapture={menuGridKeys}>
           {colors.map((c) => (
             <Dropdown.Item key={c.color} asChild role="menuitemradio" aria-checked={current === c.color} onSelect={() => run((v) => execute(v, id, c.color))}>
               <button type="button" className="office-doc-swatch" aria-label={t(c.de, c.en)} title={t(c.de, c.en)} data-active={current === c.color || undefined} ref={(el) => el?.style.setProperty("--swatch", c.color)} />
@@ -409,7 +412,7 @@ function Tables({ commands, disabled, run }: { commands: Commands; disabled: boo
     );
   return (
     <Menu label={t("Tabelle einfügen", "Insert a table")} icon={<Table />} disabled={disabled} wide onOpenChange={() => setSize({ rows: 0, cols: 0 })}>
-      <div className="office-doc-grid">
+      <div className="office-doc-grid" onKeyDownCapture={menuGridKeys}>
         {Array.from({ length: ROWS * COLS }, (_, i) => {
           const rows = Math.floor(i / COLS) + 1,
             cols = (i % COLS) + 1;

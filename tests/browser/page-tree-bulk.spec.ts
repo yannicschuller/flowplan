@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { holdToShowHandles } from "./tree-handles";
+import { movesWithArrows } from "./bar-keys";
 
 test("sidebar selects several pages for moving, duplicating and trashing and drags pages by handle", async ({
   page,
@@ -70,6 +71,7 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   }
   const bar = nav.getByRole("toolbar", { name: "Seitenauswahl" });
   await expect(bar).toContainText("2 ausgewählt");
+  await movesWithArrows(bar, "Fertig", "Verschieben …");
   // It pushes the first space down and does not lie on its title.
   await nav.locator(".sidebar-scroll").evaluate((el) => el.scrollTo(0, 0));
   const covered = () =>
