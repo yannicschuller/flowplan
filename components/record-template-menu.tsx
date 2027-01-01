@@ -41,40 +41,41 @@ export function RecordTemplateMenu({
   const words = fold(query.trim()).split(/\s+/);
   const found = templates.filter((template) => words.every((word) => fold(template.name).includes(word)));
   const title = t("Neu aus Vorlage", "New from a template");
+  // Above the entries, outside the menu: a field is no entry of one.
+  const search = templates.length >= TEMPLATE_SEARCH_MIN && (
+    <div className="block-menu-search">
+      <MagnifyingGlass size={14} aria-hidden />
+      <input
+        type="search"
+        value={query}
+        // On phones the keyboard would cover the list.
+        autoFocus={!phone}
+        placeholder={t("Vorlagen suchen …", "Search templates …")}
+        aria-label={t("Vorlagen suchen", "Search templates")}
+        enterKeyHint="go"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          // Letters belong to the field, not to the menu's typeahead.
+          if (e.key !== "Escape" || query) e.stopPropagation();
+          if (e.key === "Escape" && query) {
+            e.preventDefault();
+            setQuery("");
+          } else if (e.key === "ArrowDown" || (e.key === "Enter" && query.trim())) {
+            e.preventDefault();
+            const first = list.current?.querySelector<HTMLElement>('[role="menuitem"]');
+            if (e.key === "Enter") first?.click();
+            else first?.focus();
+          }
+        }}
+      />
+    </div>
+  );
   return (
     <Dropdown.Root modal={false} onOpenChange={(open) => open && setQuery("")}>
       <Dropdown.Trigger asChild>{children}</Dropdown.Trigger>
       <Dropdown.Portal>
-        <MenuContent className="dropdown record-template-menu" align="end" sideOffset={5} collisionPadding={safeCollisionPadding()} sheetTitle={title}>
-          {templates.length >= TEMPLATE_SEARCH_MIN && (
-            <div className="block-menu-search">
-              <MagnifyingGlass size={14} aria-hidden />
-              <input
-                type="search"
-                value={query}
-                // On phones the keyboard would cover the list.
-                autoFocus={!phone}
-                placeholder={t("Vorlagen suchen …", "Search templates …")}
-                aria-label={t("Vorlagen suchen", "Search templates")}
-                enterKeyHint="go"
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return;
-                  // Letters belong to the field, not to the menu's typeahead.
-                  if (e.key !== "Escape" || query) e.stopPropagation();
-                  if (e.key === "Escape" && query) {
-                    e.preventDefault();
-                    setQuery("");
-                  } else if (e.key === "ArrowDown" || (e.key === "Enter" && query.trim())) {
-                    e.preventDefault();
-                    const first = list.current?.querySelector<HTMLElement>('[role="menuitem"]');
-                    if (e.key === "Enter") first?.click();
-                    else first?.focus();
-                  }
-                }}
-              />
-            </div>
-          )}
+        <MenuContent className="dropdown record-template-menu" align="end" sideOffset={5} collisionPadding={safeCollisionPadding()} sheetTitle={title} head={search || undefined}>
           <div ref={list} role="none">
             {!query.trim() && (
               <Dropdown.Item className="dropdown-item" onSelect={() => onPick(null)}>

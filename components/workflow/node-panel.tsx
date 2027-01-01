@@ -188,14 +188,14 @@ export function NodePanel({
             {step.input?.config !== undefined && (
               <>
                 <h3>{t("Eingabe", "Input")}</h3>
-                <pre>{JSON.stringify(step.input.config, null, 2)}</pre>
+                <pre tabIndex={0} role="group" aria-label={t("Eingabe", "Input")}>{JSON.stringify(step.input.config, null, 2)}</pre>
               </>
             )}
             {step.input?.warnings?.length ? <p className="muted">{step.input.warnings.map((w) => localizedMessage(w, locale)).join(" · ")}</p> : null}
             {step.output !== null && step.output !== undefined && (
               <>
                 <h3>{t("Ausgabe", "Output")}</h3>
-                <pre>{JSON.stringify(step.output, null, 2)}</pre>
+                <pre tabIndex={0} role="group" aria-label={t("Ausgabe", "Output")}>{JSON.stringify(step.output, null, 2)}</pre>
               </>
             )}
           </details>

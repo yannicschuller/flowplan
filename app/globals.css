@@ -480,6 +480,7 @@ p.muted > a:not([class]),
 .content-report-facts a,
 .marketplace-choice a,
 .booking-text a,
+.activity-line a,
 .ai-preview a {
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -4964,6 +4965,8 @@ button.check-display {
   max-height: 73px;
 }
 .calendar-all-day-label {
+  min-width: 24px;
+  min-height: 24px;
   font-size: var(--badge-text);
   color: var(--muted);
   padding: 2px 0;
@@ -12705,7 +12708,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
-.template-content-edit h4 {
+.template-content-edit h3 {
   margin: 0;
   font-size: var(--text-base);
 }
@@ -26942,7 +26945,7 @@ h3 .block-reactions {
   gap: var(--space-3);
   width: 100%;
 }
-.graph-places h3 {
+.graph-places-title {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
@@ -51221,7 +51224,13 @@ html.native-app body {
 }
 .meeting-person button {
   display: inline-flex;
-  padding: 1px;
+  align-items: center;
+  justify-content: center;
+  /* As high as the chip, over its edge: the cross itself stays small. */
+  width: 24px;
+  height: 24px;
+  margin: 0 -6px 0 -5px;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;

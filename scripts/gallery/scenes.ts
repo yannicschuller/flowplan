@@ -10540,8 +10540,8 @@ const dialogScenes: Scene[] = [
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await openSpaceMenu(page, name);
-      await page.getByRole("menuitem", { name: "Edit space …" }).click();
-      const settings = dialog(page, "Manage space").first();
+      await page.getByRole("menuitem", { name: "Space settings …" }).click();
+      const settings = dialog(page, "Space settings").first();
       const choice = settings.getByRole("combobox", { name: "Parent space" });
       await choice.locator(`option[value="${parent}"]`).waitFor({ state: "attached" });
       await choice.selectOption(parent);

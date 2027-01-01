@@ -999,7 +999,7 @@
   font-weight: 550;
 }
 .wf-io h3,
-.wf-timeline h3 {
+.wf-timeline h2 {
   font-size: var(--text-sm);
   margin: 10px 0 4px;
   color: var(--secondary);

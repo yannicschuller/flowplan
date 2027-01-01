@@ -26,7 +26,9 @@ function remember(target: EventTarget | null) {
   let el: HTMLElement | null = target;
   for (let menu = el.closest(MENU); menu; menu = el?.closest(MENU) ?? null) {
     el = document.getElementById(menu.getAttribute("aria-labelledby") || "");
-    if (!el || menu.contains(el)) return;
+    // A menu opened at the pointer hangs on a hidden point that goes with it;
+    // what had the focus before the menu is the place to come back to.
+    if (!el || menu.contains(el) || el.closest('[aria-hidden="true"]')) return;
   }
   const kept = history.filter((place) => place.el !== el && place.el.isConnected).slice(1 - KEPT);
   history.splice(0, history.length, ...kept, { el, region: el.closest(REGION) });

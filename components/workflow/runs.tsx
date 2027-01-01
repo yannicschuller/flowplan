@@ -264,14 +264,14 @@ export function RunView({
                 {s.error && <p className="wf-step-error">{localizedMessage(s.error, locale)}</p>}
                 {s.input?.config !== undefined && (
                   <>
-                    <h3>{t("Eingabe", "Input")}</h3>
-                    <pre>{JSON.stringify(s.input.config, null, 2)}</pre>
+                    <h2>{t("Eingabe", "Input")}</h2>
+                    <pre tabIndex={0} role="group" aria-label={t("Eingabe", "Input")}>{JSON.stringify(s.input.config, null, 2)}</pre>
                   </>
                 )}
                 {s.output !== null && s.output !== undefined && (
                   <>
-                    <h3>{t("Ausgabe", "Output")}</h3>
-                    <pre>{JSON.stringify(s.output, null, 2)}</pre>
+                    <h2>{t("Ausgabe", "Output")}</h2>
+                    <pre tabIndex={0} role="group" aria-label={t("Ausgabe", "Output")}>{JSON.stringify(s.output, null, 2)}</pre>
                   </>
                 )}
               </details>
