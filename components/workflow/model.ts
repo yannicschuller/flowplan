@@ -271,6 +271,11 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "action.flowlet.run":
       return c.action ? `${c.action}${c.database ? ` · ${t(`„${page(c.database)}“`, `“${page(c.database)}”`)}` : ""}` : t("Aktion wählen", "Choose an action");
     case "trigger.schedule": {
+      if (c.freq === "hourly") {
+        const minute = String(c.minute ?? 0).padStart(2, "0");
+        const n = Number(c.interval ?? 1);
+        return n === 1 ? t(`stündlich zur Minute ${minute}`, `hourly at minute ${minute}`) : t(`alle ${n} Stunden zur Minute ${minute}`, `every ${n} hours at minute ${minute}`);
+      }
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
       const zone = (typeof c.timeZone === "string" && c.timeZone) || ctx.timeZone || "UTC";
       const own = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

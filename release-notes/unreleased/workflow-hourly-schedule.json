@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Workflows: Der Zeitplan kann jetzt auch stündlich laufen, alle 1 bis 24 Stunden zu einer Minute, die du wählst.",
+  "en": "Workflows: a schedule can now run hourly too, every 1 to 24 hours at a minute you choose.",
+  "fr": "Workflows : une planification peut maintenant aussi s’exécuter toutes les 1 à 24 heures, à la minute que vous choisissez.",
+  "zh": "工作流：计划现在也可以按小时运行，每 1 到 24 小时一次，在你选择的分钟执行。",
+  "issues": [
+    2119
+  ]
+}

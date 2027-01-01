@@ -10,7 +10,7 @@ const { id, run, one, all, transaction } = await import("../lib/db");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { processOverdueAutomations, processScheduledAutomations } = await import("../lib/automations");
-const { latestSlot } = await import("../lib/automation-schedule");
+const { hourlySlotTime, latestSlot } = await import("../lib/automation-schedule");
 const { doneRule } = await import("../lib/database-settings-schema");
 
 async function user(name: string): Promise<Identity> {
@@ -168,4 +168,44 @@ test("scheduled rules create records from a template, once per date, as their cr
   assert.equal(await transaction(async () => await processScheduledAutomations(tomorrow + 86_400_000)), 0);
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, editor.id);
   await settings({ automations: [] });
+});
+
+test("latestSlot: every N hours at a minute (#2119)", () => {
+  const ms = (iso: string) => Date.parse(iso);
+  const slot = (interval: number, minute: number, timeZone: string, since: string, now: string) => {
+    const s = latestSlot({ freq: "hourly", interval, minute, timeZone }, since, ms(now));
+    return s && new Date(s.at).toISOString().slice(0, 16);
+  };
+  const since = "2026-05-04T08:10:00Z";
+  // Before and at the first slot, the next such minute after the start.
+  for (const n of [1, 2, 3, 24]) {
+    assert.equal(slot(n, 15, "UTC", since, "2026-05-04T08:14:59Z"), null);
+    assert.equal(slot(n, 15, "UTC", since, "2026-05-04T08:15:00Z"), "2026-05-04T08:15");
+    assert.equal(slot(n, 5, "UTC", since, "2026-05-04T09:04:59Z"), null);
+    assert.equal(slot(n, 5, "UTC", since, "2026-05-04T09:05:00Z"), "2026-05-04T09:05");
+  }
+  // Later: the latest of the rhythm.
+  for (const [n, want] of [[1, "2026-05-05T14:15"], [2, "2026-05-05T14:15"], [3, "2026-05-05T14:15"], [24, "2026-05-05T08:15"]] as const)
+    assert.equal(slot(n, 15, "UTC", since, "2026-05-05T15:14:00Z"), want, `every ${n}`);
+  assert.equal(slot(1, 0, "UTC", "2026-05-04T10:00:00Z", "2026-05-04T10:00:00Z"), "2026-05-04T10:00");
+  assert.equal(slot(1, 0, "UTC", "2026-05-04T10:00:00Z", "2026-05-04T09:59:00Z"), null);
+  assert.equal(slot(1, 0, "No/Where", since, "2026-05-05T09:00:00Z"), null);
+  // Half and quarter hours: the minute is the local one.
+  const local = (timeZone: string, now: string) => latestSlot({ freq: "hourly", interval: 1, minute: 0, timeZone }, since, ms(now));
+  assert.deepEqual(local("Asia/Kolkata", "2026-05-04T09:29:00Z"), { key: "2026-05-04T14:00/2026-05-04T08:30Z", date: "2026-05-04", time: "14:00", at: ms("2026-05-04T08:30Z") });
+  assert.equal(local("Asia/Kathmandu", "2026-05-04T09:29:00Z")?.time, "15:00");
+  assert.equal(local("America/St_Johns", "2026-05-04T09:29:00Z")?.time, "06:00");
+  // Real hours over both clock changes: every three hours stays so in UTC.
+  for (const [start, want] of [["2026-10-24T20:00:00Z", "03:00"], ["2026-03-28T20:00:00Z", "07:00"]] as const) {
+    const now = ms(start) + (want === "03:00" ? 7 : 9) * 3_600_000;
+    const s = latestSlot({ freq: "hourly", interval: 3, minute: 0, timeZone: "Europe/Berlin" }, start, now)!;
+    assert.equal((s.at - ms(start)) % (3 * 3_600_000), 0);
+    assert.equal(s.time, want);
+  }
+  // The hour that comes twice has two keys, in order, and both are read back.
+  const keys = ["2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "2026-10-25T02:30:00Z"].map((now) => latestSlot({ freq: "hourly", interval: 1, minute: 0, timeZone: "Europe/Berlin" }, "2026-10-24T12:00:00Z", ms(now))!);
+  assert.deepEqual(keys.map((s) => s.time), ["02:00", "02:00", "03:00"]);
+  assert.deepEqual([...new Set(keys.map((s) => s.key))].sort(), keys.map((s) => s.key));
+  assert.deepEqual(keys.map((s) => hourlySlotTime(s.key)), keys.map((s) => s.at));
+  assert.equal(hourlySlotTime("2026-10-25T09:00"), null);
 });

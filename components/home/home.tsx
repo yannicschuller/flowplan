@@ -17,7 +17,7 @@ import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { PageLocation } from "@/lib/page-location";
 import type { HomeState } from "@/lib/home-layout";
 import { ownSettingSave } from "@/lib/own-setting-saves";
-import { isServerKind, type HomeLayout } from "@/lib/home-layout-schema";
+import { asksForData, type HomeLayout } from "@/lib/home-layout-schema";
 import { HomeEnvContext, WidgetBody, WidgetFrame, widgetHidden, type HomeEnv, type WidgetResult } from "./widgets";
 import { localDay, localZone } from "./format";
 import { headerStyle } from "./look";
@@ -66,7 +66,7 @@ export default function HomeScreen(props: HomeProps) {
   const [dataError, setDataError] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
   const serverWidgets = useMemo(
-    () => (layout?.widgets || []).filter((w) => isServerKind(w.kind) && (w.kind !== "instance" || boot.user.isAdmin)),
+    () => (layout?.widgets || []).filter((w) => asksForData(w) && (w.kind !== "instance" || boot.user.isAdmin)),
     [layout, boot.user.isAdmin],
   );
   const request = JSON.stringify(serverWidgets.map((w) => ({ id: w.id, kind: w.kind, config: w.config })));
@@ -235,6 +235,7 @@ export default function HomeScreen(props: HomeProps) {
               isAdmin={boot.user.isAdmin}
               pages={props.pages}
               spaces={boot.spaces}
+              properties={boot.taxonomy?.properties ?? []}
               navigation={boot.navigation}
               onDone={finish}
               onError={notifyError}

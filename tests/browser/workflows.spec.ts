@@ -505,6 +505,29 @@ test("the side panel hides neither the opened step nor the next one, and nothing
   await expect.poll(clear).toBe(true);
 });
 
+test("an hourly schedule asks for the minute instead of a time (#2119)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
+  test.setTimeout(120_000);
+  const { command, workflow } = await setup(page, "Hourly");
+  const graph = {
+    nodes: [{ id: "n_hour01", type: "trigger.schedule", typeVersion: 1, label: "Zeitplan", note: "", position: { x: 0, y: 0 }, disabled: false, config: { freq: "daily", interval: 1, time: "09:00" } }],
+    edges: [],
+  };
+  await command({ action: "workflow.draft", pageId: workflow, graph });
+  await open(page, workflow);
+  await page.locator(".react-flow__node", { hasText: "Zeitplan" }).first().click();
+  const panel = page.locator(".wf-panel");
+  await expect(panel.getByLabel("Uhrzeit", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await panel.getByLabel("Wiederholung").selectOption("hourly");
+  await expect(panel.getByLabel("Uhrzeit", { exact: true })).toBeHidden();
+  await panel.getByLabel("Alle … (Abstand)").fill("3");
+  await panel.getByLabel("Zur Minute (0–59)").fill("15");
+  await panel.getByLabel("Zur Minute (0–59)").blur();
+  await expect(page.getByText("alle 3 Stunden zur Minute 15").first()).toBeVisible();
+  const config = async () => (await (await page.request.get(`/api/workflows/${workflow}`)).json()).draft.graph.nodes[0].config;
+  await expect.poll(config, { timeout: 10_000 }).toMatchObject({ freq: "hourly", interval: 3, minute: 15 });
+});
+
 test.describe("time zone", () => {
   test.use({ timezoneId: "Europe/Berlin" });
   test("a schedule shows a zone that is not yours; the workflow's settings choose the zone", async ({ page }, info) => {

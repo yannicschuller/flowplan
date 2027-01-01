@@ -18,3 +18,9 @@ test("a step's line quotes the database in the language's own quotation marks", 
   assert.equal(line("action.flowlet.run", { action: "add", database: DB }, true), "add · “Launch tasks”");
   assert.equal(line("action.flowlet.run", { action: "add" }, true), "add");
 });
+
+test("an hourly schedule's line names the gap and the minute (#2119)", () => {
+  assert.equal(line("trigger.schedule", { freq: "hourly" }, true), "hourly at minute 00");
+  assert.equal(line("trigger.schedule", { freq: "hourly", interval: 3, minute: 5 }, true), "every 3 hours at minute 05");
+  assert.equal(line("trigger.schedule", { freq: "hourly", interval: 3, minute: 5 }, false), "alle 3 Stunden zur Minute 05");
+});

@@ -14,7 +14,7 @@ import { Plus, Trash, ArrowsClockwise, Warning } from "@phosphor-icons/react";
 import { z } from "zod";
 import { CopyButton } from "../confirm-button";
 import { Select } from "../select";
-import { nodeSpec } from "@/lib/workflows/catalog";
+import { HOURLY_MAX, nodeSpec } from "@/lib/workflows/catalog";
 import { keyLabel } from "@/lib/workflows/setting-names";
 import { absoluteDateOperators, dateTypes, multiValueOperators, operatorNames, operatorsFor, usesMovingDate, valuelessOperators } from "@/lib/database-filters";
 import { isRelativeOperator, relativeDateNames } from "@/lib/relative-dates";
@@ -98,6 +98,7 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "target.response": ["Erste Antwort", "First response"],
   "target.resolution": ["Lösung", "Resolution"],
   "mode.overdue": ["Überfällig", "Overdue"],
+  "freq.hourly": ["Stündlich", "Hourly"],
   "freq.daily": ["Täglich", "Daily"],
   "freq.weekly": ["Wöchentlich", "Weekly"],
   "freq.monthly": ["Monatlich", "Monthly"],
@@ -261,6 +262,8 @@ function visible(type: string, key: string, c: Record<string, unknown>) {
   if (type === "trigger.schedule") {
     if (key === "weekday") return c.freq === "weekly";
     if (key === "day") return c.freq === "monthly";
+    if (key === "minute") return c.freq === "hourly";
+    if (key === "time") return c.freq !== "hourly";
   }
   if (type === "trigger.mention" && key === "people") return c.who === "people";
   if ((type === "action.record.update" || type === "action.record.template") && key === "database") return !!String(c.record || "").trim();
@@ -389,6 +392,8 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
   if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t)} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "kinds") return <CheckList label={label} options={Object.entries(KIND_TEXT).map(([k, v]) => [k, t(v[0], v[1])])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "people") return <CheckList label={label} options={ctx.ws.members.map((m) => [m.id, m.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+  if (name === "interval" && type === "trigger.schedule" && config.freq === "hourly")
+    return <Generic name={name} label={label} schema={{ ...schema, maximum: HOURLY_MAX }} value={value} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "weekday")
     return (
       <Labeled id={id} label={label}>

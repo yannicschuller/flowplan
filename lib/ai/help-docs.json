@@ -9250,6 +9250,24 @@
   {
    "slug": "home-widgets",
    "page": "Widgets der Startseite",
+   "heading": "Eigenschaft unter dem Namen",
+   "anchor": "eigenschaft-unter-dem-namen",
+   "paragraphs": [
+    "In deinem Arbeitsbereich zeigt auf Wunsch unter jedem Seitennamen eine zweite Zeile, zum Beispiel eine Beschreibung. Im Zahnrad wählst du unter Eigenschaft unter dem Namen eine Eigenschaft der Seiten; ohne Wahl (Keine) bleibt es beim Namen. Seiten ohne Wert zeigen nur den Namen, lange Texte enden nach zwei Zeilen. Zur Wahl stehen die Eigenschaften des ganzen Arbeitsbereichs und, wenn oben ein einzelner Bereich gewählt ist, auch dessen eigene. Wie auf den Karten eines Bereichs siehst du nur Werte von Seiten, die du lesen darfst."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
+   "heading": "Schnell erfassen mit Text",
+   "anchor": "schnell-erfassen-mit-text",
+   "paragraphs": [
+    "Im Widget Schnell erfassen erscheint unter dem Titel ein Textfeld, sobald du einen Titel schreibst. Was du dort schreibst, wird der Inhalt des neuen Eintrags. Enter im Titel erfasst, im Textfeld beginnt es eine neue Zeile; ⌘ Enter oder Strg Enter erfasst aus beiden Feldern. Danach sind beide leer und du kannst den nächsten Titel schreiben."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
@@ -22408,7 +22426,7 @@
     "SLA gefährdet oder verpasst trigger.record.sla Eine SLA-Frist eines Eintrags ist gefährdet oder verpasst. out record, level, target",
     "Knopf gedrückt ⚡ trigger.record.button Jemand drückt einen Knopf. {since=0.18.0} out record, actor",
     "Formularantwort ⚡ trigger.form.submitted Jemand schickt das Formular einer Datenbank ab. out record, answers, respondent",
-    "Zeitplan trigger.schedule Täglich, wöchentlich oder monatlich zu einer Uhrzeit. out slot",
+    "Zeitplan trigger.schedule Alle N Stunden zu einer Minute; täglich, wöchentlich oder monatlich zu einer Uhrzeit. out slot",
     "Neue Seite trigger.page.created Eine Seite wird erstellt. out page, actor",
     "Seite geändert trigger.page.changed Titel oder Inhalt einer Seite ändert sich (Titel nach 10 Sekunden, Inhalt 2 Minuten nach der letzten Änderung; einstellbar). out page, actor, changes",
     "Seite verschoben trigger.page.moved Eine Seite bekommt eine neue Elternseite oder einen neuen Bereich. out page, from, to, actor",
@@ -22475,8 +22493,9 @@
     "Aufgabe erstellen schreibt eine Aufgabe in eine gewählte Seite (oder eine aus einem Platzhalter) oder in die eigene Aufgabenseite der Person, als die der Workflow läuft (die Seite „Aufgaben“ aus Meine Aufgaben, beim ersten Mal angelegt). Text und Fälligkeit dürfen Platzhalter enthalten; als Person geht eine einzelne – die ausführende Person, wer den Workflow ausgelöst hat, eine Personen-Eigenschaft des Eintrags oder ein Mitglied. Mit Unter der Überschrift kommt die Aufgabe ans Ende des Abschnitts unter dieser Überschrift (fehlt sie, wird sie am Ende angelegt); aufeinanderfolgende Aufgaben landen in derselben Liste. Der Knoten handelt mit den Rechten der ausführenden Person: Die Person muss die Zielseite öffnen können, die eigene Aufgabenseite ist privat und nur für die ausführende Person selbst; gesperrte Seiten, Journale mit PIN und verschlüsselte Bereiche lehnt er ab.",
     "An Journaltag anhängen schreibt in einen Tag eines Journals. Tag: Heute oder Gestern – in der Zeitzone des Workflows (Workflow-Einstellungen), wie $today – oder Ein bestimmtes Datum aus einem Datum oder einem Platzhalter (etwa ein Datumsfeld des Eintrags; bei einem Zeitpunkt zählt dessen Tag in dieser Zeitzone). Künftige Tage lehnt der Schritt ab. Inhalt ist Markdown – Überschriften, Listen, Aufgaben - [ ], fett, Links – mit Platzhaltern. Die Werte der Platzhalter kommen als Text hinein, nie als Formatierung: Ein Wert mit ` oder bleibt genau so stehen, Seiten-Werte werden Links auf die Seite, Zeilenumbrüche im Wert bleiben Zeilenumbrüche. Stelle: Am Ende des Tages oder Unter einer Überschrift** – dann ans Ende des Abschnitts unter der Überschrift mit genau diesem Text, sodass spätere Läufe der Reihe nach darunter landen; fehlt sie, ans Ende des Tages. Gibt es den Tag noch nicht, legt der Schritt ihn an: den neuesten Tag so, wie das Öffnen es täte – mit der Vorlage und den offenen Aufgaben des Vortags an der Stelle, die Übernommene Aufgaben vorgibt (auch bei „Beim ersten Schreiben“); einen Tag vor einem späteren nur mit der Vorlage, denn dessen Aufgaben sind schon weitergezogen. Ein Tag im Papierkorb bleibt dort, der Schritt schlägt dann fehl. Der Schritt handelt mit den Rechten der ausführenden Person: Sie muss das Journal bearbeiten dürfen; Journale mit PIN, gesperrte Seiten und verschlüsselte Bereiche lehnt er ab. Ausgaben: day (die Tagesseite, für Links in späteren Schritten), date, journal und created` (ob der Tag gerade angelegt wurde).",
     "{since=0.10.0} Einen leeren Tag, den das Journal selbst in den Papierkorb gelegt hat (siehe Wie ein Tag entsteht), holt An Journaltag anhängen zurück und schreibt hinein; nur ein Tag, den eine Person gelöscht hat, lässt den Schritt fehlschlagen.",
-    "Journaltag lesen gibt einen Journaltag an die folgenden Schritte weiter – praktisch, wenn ein KI-Schritt den Tag kennen soll. Journal und Tag wählst du wie bei An Journaltag anhängen. Setz {{…content}} in die Anweisung, dann bekommt die KI den Text des Tages und die Liste „An diesem Tag erledigt“, so wie du sie unter dem Tag siehst (Nur meine/Alle). completed enthält nur die Liste, found ist false, wenn es den Tag noch nicht gibt (die Liste zählt trotzdem). Der Schritt liest mit den Rechten der ausführenden Person; Journale mit PIN und verschlüsselte Bereiche lehnt er ab. Neuer Journaltag und An Journaltag anhängen liefern die Liste ebenfalls als completed, etwa {{trigger.completed join: \"\\n\"}}. {since=0.9.6}",
-    "Zeitzone und „Heute“: Uhrzeiten im Zeitplan gelten in der Zeitzone des Workflows – neue Workflows bekommen die Zeitzone der Person, die sie anlegt; ändern kannst du sie in den Workflow-Einstellungen unter Zeitzone. Weicht sie von deiner ab, zeigt der Zeitplan sie an, etwa „täglich · 23:55 (UTC)“. Heute ist bei allen Schritten eines Laufs derselbe Tag: der Tag, an dem der Lauf begann (nach einer Wartezeit oder Freigabe der Tag, an dem er weiterläuft) – auch wenn ein Schritt erst nach Mitternacht dran ist. Ältere Workflows stehen auf UTC, bis du die Zeitzone änderst. {since=0.10.0}"
+    "Journaltag lesen gibt einen Journaltag an die folgenden Schritte weiter, etwa an einen KI-Schritt. Journal und Tag wie bei An Journaltag anhängen. Setz {{…content}} in die Anweisung, dann kennt die KI den Text des Tages und die Liste „An diesem Tag erledigt“ wie unter dem Tag (Nur meine/Alle). completed enthält nur die Liste, found ist false, wenn es den Tag noch nicht gibt (die Liste zählt trotzdem). Der Schritt liest mit den Rechten der ausführenden Person; Journale mit PIN und verschlüsselte Bereiche lehnt er ab. Neuer Journaltag und An Journaltag anhängen liefern die Liste auch als completed: {{trigger.completed join: \"\\n\"}}. {since=0.9.6}",
+    "Stündlicher Zeitplan {since=0.18.0}: alle 1 bis 24 Stunden zur gewählten Minute, gleichmäßig auch bei der Zeitumstellung. Nach einem Ausfall läuft nur der letzte verpasste nach.",
+    "Zeitzone und „Heute“: Uhrzeiten im Zeitplan gelten in der Zeitzone des Workflows: anfangs die der Person, die ihn anlegt, änderbar in den Workflow-Einstellungen unter Zeitzone. Eine andere als deine zeigt der Zeitplan an: „täglich · 23:55 (UTC)“. Heute ist für alle Schritte eines Laufs der Tag, an dem er begann (nach einer Wartezeit oder Freigabe: weiterlief), auch nach Mitternacht. Ältere Workflows stehen auf UTC, bis du sie änderst. {since=0.10.0}"
    ]
   },
   {
@@ -32340,6 +32359,24 @@
     "Instance status Backups, error rate, background workers and storage – for administrators only.",
     "Read-only and protected pages carry the same mark after their title as in the page tree: a lock for Read-only, a key for Protected with password. This holds for every widget that names pages, such as Recently edited, Favourites and In your workspace. {since=0.17.1}",
     "In the gallery they sit in four groups: Overview, Plan, Write & capture and Tools. Flowlets of the workspace add a fifth, Flowlets. {since=0.16.0}"
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "Property below the name",
+   "anchor": "property-below-the-name",
+   "paragraphs": [
+    "In your workspace can show a second line below each page name, such as a description. In the gear, pick one of the pages' properties under Property below the name; with None the widget shows the name alone. Pages without a value show only their name, and long texts end after two lines. You can choose the properties of the whole workspace and, when a single Space is selected above, that space's own as well. As on the cards of a space, you only see values of pages you may read."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "Quick capture with text",
+   "anchor": "quick-capture-with-text",
+   "paragraphs": [
+    "In the Quick capture widget a text field appears below the title as soon as you write one. What you write there becomes the content of the new record. Enter in the title captures, in the text field it starts a new line; ⌘ Enter or Ctrl Enter captures from both fields. Then both are empty and you can write the next title."
    ]
   },
   {
@@ -45497,7 +45534,7 @@
     "SLA at risk or missed trigger.record.sla A record's SLA deadline is at risk or missed. out record, level, target",
     "Button pressed ⚡ trigger.record.button Someone presses a button. {since=0.18.0} out record, actor",
     "Form answer ⚡ trigger.form.submitted Someone submits a database's form. out record, answers, respondent",
-    "Schedule trigger.schedule Daily, weekly or monthly at a time. out slot",
+    "Schedule trigger.schedule Every N hours at a minute; daily, weekly or monthly at a time. out slot",
     "New page trigger.page.created A page is created. out page, actor",
     "Page changed trigger.page.changed A page's title or content changes (titles after 10 seconds, content 2 minutes after the last change; adjustable). out page, actor, changes",
     "Page moved trigger.page.moved A page gets a new parent or space. out page, from, to, actor",
@@ -45562,10 +45599,11 @@
     "Generate PDF action.pdf.create Stores a PDF (details). {since=0.15.0} out file, pages",
     "Read journal day action.journal.read Reads today's, yesterday's or a given day of a journal – its text and what was \"Completed this day\" – for an AI step, for example. Changes nothing. out content, completed, day, date, journal, found {since=0.9.6}",
     "Create task writes a task into a chosen page (or one from a placeholder) or into the personal task page of the person the workflow runs as (the page \"Tasks\" from My tasks, created the first time). Text and due date may contain placeholders; the person is a single one – the person it runs as, whoever triggered it, a person property of the record or a member. With Below the heading, the task goes to the end of the section under that heading (created at the end when missing); consecutive tasks join the same list. The node acts with the rights of the person it runs as: the assignee must be able to open the target page, the personal task page is private and only for the person it runs as; locked pages, journals with a PIN and encrypted spaces are refused.",
-    "Append to journal day writes into a day of a journal. Day: Today or Yesterday – in the workflow's time zone (workflow settings), like $today – or A given date from a date or a placeholder (such as a date property of the record; for a moment in time, its day in that time zone counts). Future days are refused. Content is Markdown – headings, lists, tasks - [ ], bold, links – with placeholders. The placeholders' values go in as text, never as formatting: a value with ` or stays exactly as it is, page values become links to the page, line breaks in a value stay line breaks. Place: At the end of the day or Below a heading** – then at the end of the section under the heading with exactly that text, in order; without that heading, at the end of the day. If the day does not exist yet, the step creates it: the newest day the way opening it would – with the template and the open tasks of the day before where Carried-over tasks puts them (also with \"On the first write\"); a day before a later one with the template only, since its tasks have moved on already. A day in the trash stays there and the step fails. The step acts with the rights of the person it runs as: they must be able to edit the journal; journals with a PIN, locked pages and encrypted spaces are refused. Outputs: day (the day page, for links in later steps), date, journal and created` (whether the day was just created).",
+    "Append to journal day writes into a day of a journal. Day: Today or Yesterday – in the workflow's time zone (workflow settings), like $today – or A given date from a date or a placeholder (such as a date property of the record; for a moment in time, its day in that time zone counts). Future days are refused. Content is Markdown – headings, lists, tasks - [ ], bold, links – with placeholders. The placeholders' values go in as text, never as formatting: a value with ` or stays exactly as it is, page values become links to the page, line breaks in a value stay line breaks. Place: At the end of the day or Below a heading** – then at the end of the section under the heading with exactly that text, in order; without that heading, at the end of the day. If the day does not exist yet, the step creates it: the newest day the way opening it would – with the template and the open tasks of the day before where Carried-over tasks puts them (also with \"On the first write\"); a day before a later one with the template only, since its tasks have moved on already. A day in the trash stays there and the step fails. The person the workflow runs as must be able to edit the journal; journals with a PIN, locked pages and encrypted spaces are refused. Outputs: day (the day page, for links in later steps), date, journal and created` (whether the day was just created).",
     "{since=0.10.0} An empty day the journal moved to the trash by itself (see How a day comes about) is brought back by Append to journal day, which then writes into it; a day a person deleted makes the step fail.",
-    "Read journal day hands a journal day to the next steps – useful when an AI step should know the day. Pick journal and day as in Append to journal day. Put {{…content}} into the prompt and the AI gets the day's text plus the \"Completed this day\" list, as shown below the day (Only mine/All). completed holds only the list; found is false when the day doesn't exist yet (the list still counts). The step reads with the rights of the person the workflow runs as; journals with a PIN and encrypted spaces are refused. New journal day and Append to journal day also output the list as completed, e.g. {{trigger.completed join: \"\\n\"}}. {since=0.9.6}",
-    "Time zone and “Today”: times in a Schedule are in the workflow's time zone – new workflows get the zone of the person who creates them; change it in the workflow settings under Time zone. If it differs from yours, the schedule shows it, such as “daily · 23:55 (UTC)”. Today is the same day for every step of a run: the day it started (after a wait or approval, continued), even past midnight. Older workflows stay on UTC until you change the zone. {since=0.10.0}"
+    "Read journal day hands a journal day to the next steps, such as an AI step. Pick journal and day as in Append to journal day. Put {{…content}} into the prompt and the AI gets the day's text plus the \"Completed this day\" list as below the day (Only mine/All). completed holds only the list; found is false when the day doesn't exist yet (the list still counts). It reads with the rights of the person it runs as; journals with a PIN and encrypted spaces are refused. New journal day and Append to journal day also output the list as completed: {{trigger.completed join: \"\\n\"}}. {since=0.9.6}",
+    "Hourly schedule {since=0.18.0}: every 1 to 24 hours at your minute, evenly across clock changes. After downtime, only the latest missed run is made up.",
+    "Time zone and “Today”: times in a Schedule are in the workflow's time zone: at first its creator's, changeable in the workflow settings under Time zone. The schedule shows one other than yours: “daily · 23:55 (UTC)”. Today is for every step the day the run started (after a wait or approval, continued), even past midnight. Older workflows stay on UTC until you change it. {since=0.10.0}"
    ]
   },
   {
