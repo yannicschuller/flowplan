@@ -204,6 +204,13 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   dialog = await settingsAt(page, panel, "Video und Hintergrund");
+  // A picture of one's own that cannot be read: said at its button, until one that can is chosen.
+  const own = dialog.locator(".call-effect-own input[type=file]");
+  await own.setInputFiles({ name: "kaputt.png", mimeType: "image/png", buffer: Buffer.from("kein Bild") });
+  await expect(dialog.getByRole("alert")).toHaveText("Dieses Bild ließ sich nicht verwenden.");
+  await own.setInputFiles({ name: "rot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await expect(dialog.getByRole("button", { name: "Eigenes Bild", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Dieses Bild ließ sich nicht verwenden.")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Aus", exact: true }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
   await closeSettings(page);

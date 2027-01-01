@@ -593,8 +593,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     set({ effectPipeline: pipeline, effectNotice: said });
     if (said && said !== effectNoticed) {
       effectNoticed = said;
-      notice = { text: `effect:${said}`, at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say(`effect:${said}`);
     }
   };
   // The camera track sent: the raw one (no effect, or the camera's own
@@ -644,8 +643,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       return next.track;
     } catch (e) {
       console.warn("Call: noise suppression", (e as Error)?.message || e);
-      notice = { text: "noise:failed", at: Date.now() };
-      for (const listener of [...listeners]) listener();
+      say("noise:failed");
       return raw;
     }
   };
@@ -874,8 +872,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           stopMic();
           void publishMedia().catch(fail);
         } else stopMic();
-        notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say(`mute:${String(data.by || "")}`);
         return;
       case "broadcast": {
         const b: Broadcast = { id: rid(), name: String(data.name || ""), text: String(data.text || ""), at: Number(data.at) || Date.now() };
@@ -885,10 +882,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // A recording request ended or a recording started: the state shows it;
       // a "no" or a failure is noted (never who said no).
       case "recording":
-        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") {
-          notice = { text: `recording:${String(data.outcome)}`, at: Date.now() };
-          for (const listener of [...listeners]) listener();
-        }
+        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") say(`recording:${String(data.outcome)}`);
         return;
     }
   }
@@ -1442,12 +1436,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (ended) return;
       try {
         await saveOwnBackground(file);
+        // The one before did not work, this one does.
+        if (notice?.text === "effect:picture") notice = null;
         set({ ownBackground: true });
         await applyEffect({ kind: "image", image: "own" }, true);
       } catch (e) {
         console.warn("Call: own background", (e as Error)?.message || e);
-        notice = { text: "effect:picture", at: Date.now() };
-        for (const listener of [...listeners]) listener();
+        say("effect:picture");
       }
     },
     removeOwnBackground: async () => {
