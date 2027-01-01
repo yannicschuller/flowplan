@@ -41,7 +41,7 @@ import type { PersonPresence } from "@/lib/chat-presence";
 import type { MediaPick } from "../media-picker";
 import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall, VoiceRoomBar } from "./chat-call";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
-import { uploadToChat } from "./chat-upload";
+import { uploadToChat, type ChatUpload } from "./chat-upload";
 import { safeCollisionPadding } from "../safe-area";
 import { usingKeyboard } from "../input-modality";
 
@@ -901,7 +901,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
-            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."))) : undefined}
+            upload={!encrypted ? (file, watch) => (ctx.upload ?? uploadToChat)(channelId, file, watch) : undefined}
             clips={!encrypted}
             presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
@@ -959,7 +959,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
               presence={presence}
-              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.")) : undefined}
+              upload={!encrypted ? (file, watch) => uploadToChat(channelId, file, watch) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
               onTyping={sayThreadTyping}
             />
@@ -1013,7 +1013,7 @@ function ThreadComposer({
   disabled: boolean;
   attach: boolean;
   presence: Readonly<Record<string, PersonPresence>>;
-  upload?: (file: File) => Promise<MediaPick>;
+  upload?: ChatUpload;
   onSend: (text: string, files: MediaPick[], alsoChannel: boolean) => Promise<boolean>;
   onTyping: (active: boolean) => void;
 }) {

@@ -169,12 +169,9 @@ export function CommentBody({
 export function CommentFiles({
   files,
   onRemove,
-  pending = [],
 }: {
   files: CommentAttachment[];
   onRemove?: (index: number) => void;
-  // Drafts: files still uploading (their names), shown after the others.
-  pending?: string[];
 }) {
   const t = useT();
   const [viewer, setViewer] = useViewerEntry<{ src: string; alt: string }>();
@@ -258,13 +255,6 @@ export function CommentFiles({
           </span>
         );
       })}
-      {pending.map((name, index) => (
-        <span className="comment-file uploading" role="listitem" key={`pending-${index}`}>
-          <Paperclip size={16} aria-hidden="true" />
-          <span className="comment-file-name">{name}</span>
-          <small>{t("Wird hochgeladen …", "Uploading …")}</small>
-        </span>
-      ))}
       {viewer && <ImageViewer image={viewer} onClose={() => setViewer(null)} />}
     </div>
   );

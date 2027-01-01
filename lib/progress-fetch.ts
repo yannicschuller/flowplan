@@ -2,13 +2,15 @@
 // XMLHttpRequest underneath, as fetch() itself cannot report it. Answers and
 // failures are fetch()'s: a Response whatever the status, a TypeError without
 // a connection. `signal` ends the request and rejects with UploadCancelled.
+import { tr } from "./locale-tag";
+
 export type Progress = { loaded: number; total: number };
 // What a sender takes: its way to report and the one to be stopped.
 export type Watch = { signal: AbortSignal; onProgress: (progress: Progress) => void };
 // Cancelled by the person: not an error to report.
 export class UploadCancelled extends Error {
   constructor() {
-    super("cancelled");
+    super(tr("Abgebrochen", "Cancelled"));
     this.name = "UploadCancelled";
   }
 }
