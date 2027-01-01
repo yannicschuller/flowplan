@@ -114,12 +114,13 @@ What is synced:
 Good to know:
 
 - Flowplan fetches changes **every ten minutes**; **Sync now** in the dialog syncs right away.
+- {since=0.18.0} The first sync shows its progress and carries on when you close the window. An event the calendar refuses doesn't stop the others.
 - {since=0.14.0} Mixed times go out all-day; the dialog lists every sync with **Sync now**, **Stop syncing** and **Move here**.
 - **Conflicts**: when both sides change the same event, the later change wins, noted in the audit log.
-- **Permissions**: only records you may see and edit go to the calendar and are changed by it. Workflow and automations apply as for any change.
-- **Range**: events from 90 days back to one year ahead. Recurring events from the calendar arrive as single records; a recurring record goes to the calendar with its first date.
+- **Permissions**: only records you may see and edit are synced. Workflow and automations apply as for any change.
+- **Range**: events from 90 days back to one year ahead. Recurring events arrive as single records; a recurring record goes out with its first date.
 - **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.
-- An administrator sets up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
+- Administrators set up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
 
 ## Sprints
 

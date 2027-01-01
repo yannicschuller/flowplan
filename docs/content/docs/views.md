@@ -84,7 +84,7 @@ Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple K
 - **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, ein auf dem Mac eingerichteter Kalender läuft also weiter, wenn du das Profil auf dem iPhone installierst. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
 - **Rechte**: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.
 
-Google Kalender kennt keine CalDAV-Konten; dafür gibt es den Kalender-Sync unten.
+Für Google Kalender (ohne CalDAV-Konten) gibt es den Kalender-Sync unten.
 
 ### Kontakte als Adressbuch (CardDAV)
 
@@ -109,17 +109,18 @@ Was synchronisiert wird:
 - **Titel** ↔ Titel des Termins.
 - **Datum** ↔ Beginn und Ende: Datum ohne Uhrzeit wird ein ganztägiger Termin, Datum mit Uhrzeit ein Termin mit Uhrzeit. Die Ansicht bestimmt, welche Datumseigenschaften Beginn und Ende sind; die Zeitzone der Kalenderansicht gilt für Termine ohne eigene Zeitzone.
 - **Dokument des Eintrags** → Beschreibung, als reiner Text mit Link zurück zum Eintrag. Nur in diese Richtung: Eine im Kalender geänderte Beschreibung lässt das Dokument unberührt; nur ein neuer Termin bringt seine mit. {since=0.14.0}
-- **Neu, geändert, gelöscht** – in beide Richtungen. Im Kalender gelöschte Termine landen als Einträge im Papierkorb der Datenbank.
+- **Neu, geändert, gelöscht** – in beide Richtungen. Im Kalender gelöschte Termine landen im Papierkorb der Datenbank.
 
 Gut zu wissen:
 
 - Flowplan gleicht **alle zehn Minuten** ab und holt dabei nur Änderungen; **Jetzt synchronisieren** im Dialog sofort.
+- {since=0.18.0} Die erste Synchronisierung zeigt ihren Fortschritt und läuft bei geschlossenem Fenster weiter. Lehnt der Kalender einen Termin ab, gehen die anderen trotzdem hinüber.
 - {since=0.14.0} Gemischte Uhrzeiten gehen ganztägig hinaus; der Dialog zeigt jede Synchronisierung mit **Jetzt synchronisieren**, **Synchronisierung beenden** und **Hierher verschieben**.
-- **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Das Protokoll hält jeden Konflikt fest.
+- **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung; das Protokoll hält es fest.
 - **Rechte**: Nur Einträge, die du sehen und bearbeiten darfst, gehen in den Kalender und werden vom Kalender geändert. Workflow und Automationen gelten wie bei jeder Änderung.
-- **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine aus dem Kalender kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin in den Kalender.
-- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff kannst du zusätzlich in deinem Google- oder Microsoft-Konto widerrufen.
-- Die Administration muss die Anbieter einmal einrichten, siehe [Konfiguration](/configuration-integrations#kalender-sync).
+- **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin hinaus.
+- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff widerrufst du zusätzlich bei Google oder Microsoft.
+- Die Administration richtet die Anbieter einmal ein, siehe [Konfiguration](/configuration-integrations#kalender-sync).
 
 ## Sprints
 

@@ -2352,11 +2352,24 @@ function migrate(d: DatabaseSync) {
   // (lib/workspace-live.ts). After every column of pages is there. An older
   // version ignores the name it moves, so no new number.
   migrateTreeVersions(d);
+  // One run of a calendar sync at a time (lib/calendar-sync.ts): whose turn
+  // it is and until when. An older version ignores the columns, so no new
+  // number.
+  migrateCalendarSyncRuns(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
+}
+// calendar_sync_mappings.lease: until when the run `run_id` has the mapping
+// for itself (ms; 0: none runs). progress: how far that run is, as JSON
+// {"done","total"}; NULL: not known yet.
+function migrateCalendarSyncRuns(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(calendar_sync_mappings)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("lease")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN lease INTEGER NOT NULL DEFAULT 0");
+  if (!columns.includes("run_id")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN run_id TEXT");
+  if (!columns.includes("progress")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN progress TEXT");
 }
 // `secret`: the link, sealed (whoever has it reads the calendar); `host` is
 // what the settings show of it.

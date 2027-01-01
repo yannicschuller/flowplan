@@ -11,17 +11,18 @@ const shift = (date: string, days: number) => Temporal.PlainDate.from(date).add(
 // Records a calendar may show on the days `first`…`last`: a start or end
 // within two days of them (a timed entry's day depends on the time zone,
 // one without an end lasts an hour), a range around them, or a repeating
-// one. Only for stored date properties (a formula's date is computed).
-// The exact check stays with the caller.
-export function calendarWindow(fields: Field[], view: View, days: { first: string; last: string }) {
+// one (unless `repeating` is false). Only for stored date properties (a
+// formula's date is computed). The exact check stays with the caller.
+export function calendarWindow(fields: Field[], view: View, days: { first: string; last: string }, { repeating = true } = {}) {
   const { start, end } = scheduleFields(fields, view);
   if (!start || start.type !== "date" || (end && end.type !== "date")) return undefined;
   const from = shift(days.first, -2),
     // Below the day after: "2026-05-03T10:00Z" < "2026-05-04".
     until = shift(days.last, 3);
   const s = sql.jsonKey("cells"),
-    e = sql.jsonKey("cells");
+    e = sql.jsonKey("cells"),
+    or = repeating ? "recurrence<>'' OR " : "";
   return end
-    ? { sql: `recurrence<>'' OR (${s}<? AND COALESCE(NULLIF(${e},''),${s})>=?)`, params: [start.id, until, end.id, start.id, from] }
-    : { sql: `recurrence<>'' OR (${s}<? AND ${s}>=?)`, params: [start.id, until, start.id, from] };
+    ? { sql: `${or}(${s}<? AND COALESCE(NULLIF(${e},''),${s})>=?)`, params: [start.id, until, end.id, start.id, from] }
+    : { sql: `${or}(${s}<? AND ${s}>=?)`, params: [start.id, until, start.id, from] };
 }

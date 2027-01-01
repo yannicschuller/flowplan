@@ -889,6 +889,8 @@ test("long-running jobs: progress for the Live Activity, only the person's own",
   await assert.rejects(trackJob(owner.user, "export", "Markdown", () => Promise.reject(new Error("disk full"))), /disk full/);
   assert.equal((await one_(O, "jobs")).items[0].status, "failed");
   assert.deepEqual((await one_(E, "jobs")).items, []);
+  await trackJob(owner.user, "calendar", "Arbeit", async () => {});
+  assert.deepEqual((await one_(O, "jobs")).items.filter((j: { kind: string }) => j.kind === "calendar").map((j: { name: string; label: string }) => [j.name, j.label]), [["Calendar sync", "Arbeit"]]);
   // Entries of an earlier server process count as interrupted.
   await run("UPDATE background_jobs SET status='running',boot='old',finished_at=NULL WHERE id=?", seen);
   assert.equal((await one_(O, "jobs")).items.find((j: { id: string }) => j.id === seen).status, "interrupted");
