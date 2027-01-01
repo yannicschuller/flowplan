@@ -5,11 +5,19 @@
 // optimistic layers (a linked database, the second pane, a dashboard), and a
 // large database loads its records only after the change is answered.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { answeredVersion } from "@/lib/row-queue";
+import { sameCell } from "@/lib/row-patch";
 import type { Row } from "@/lib/types";
 
-// `version`: the record's when it was put there – with a newer one the
-// server's values are there. `answered`: the change is saved.
-type Landing = { version: number; cells: Record<string, unknown>; answered?: boolean };
+// `version`: the record's when it was put there, `before`: its values.
+// `answered`: the change is saved; `saved`: with this version of the record.
+type Landing = { version: number; before: Row["cells"]; cells: Row["cells"]; answered?: boolean; saved?: number };
+// The record does not have the change yet. A newer version alone does not say
+// so: an earlier change of the same record (its title) is answered first.
+// Other values than it had are somebody else's, and shown.
+const ahead = (row: Row, { version, before, cells, answered, saved }: Landing) =>
+  row.version === version ||
+  ((!answered || (saved !== undefined && row.version < saved)) && Object.keys(cells).every((id) => sameCell(row.cells[id], before[id])));
 // Saved, but the reload never came (a request lost on the way): the record
 // shows what is known then, and can be moved again.
 const RELOAD_MS = 10_000;
@@ -31,7 +39,10 @@ export function useLandings(rows: Row[]) {
     return () => waiting.forEach(clearTimeout);
   }, []);
   // The reloaded record is there, or gone from the view.
-  const arrived = (id: string, landing: Landing) => latest.current.find((r) => r.id === id)?.version !== landing.version;
+  const arrived = (id: string, landing: Landing) => {
+    const row = latest.current.find((r) => r.id === id);
+    return !row || !ahead(row, landing);
+  };
   useEffect(() => {
     const over = [...now.current].filter(([id, landing]) => landing.answered && arrived(id, landing));
     if (over.length) change((next) => over.forEach(([id]) => next.delete(id)));
@@ -41,7 +52,7 @@ export function useLandings(rows: Row[]) {
       landings.size
         ? rows.map((r) => {
             const landing = landings.get(r.id);
-            return landing?.version === r.version ? { ...r, cells: { ...r.cells, ...landing.cells } } : r;
+            return landing && ahead(r, landing) ? { ...r, cells: { ...r.cells, ...landing.cells } } : r;
           })
         : rows,
     [rows, landings],
@@ -55,11 +66,11 @@ export function useLandings(rows: Row[]) {
     // Shows the record with `cells` while `save` runs; refused, it is back
     // where it was and the error is the caller's.
     async land(row: Row, cells: Record<string, unknown>, save: () => Promise<unknown>) {
-      const landing: Landing = { version: row.version, cells };
+      const landing: Landing = { version: row.version, before: row.cells, cells };
       const mine = () => now.current.get(row.id) === landing;
       change((next) => next.set(row.id, landing));
       try {
-        await save();
+        landing.saved = answeredVersion(await save());
       } catch (error) {
         if (mine()) change((next) => next.delete(row.id));
         throw error;

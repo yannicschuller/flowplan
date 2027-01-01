@@ -111,6 +111,26 @@ test("somebody else's newer change of the record is shown, not where it was let 
   await c.end();
 });
 
+test("a change of the record saved just before the move does not put it back", async () => {
+  const rows = [row("A", { start: "2026-10-13" })];
+  const c = await setup(rows);
+  await c.press("A", "ArrowRight");
+  // The title, changed right before, is answered first; the move waits for it.
+  const titled = [{ ...rows[0], version: 2, cells: { title: "Neu", start: "2026-10-13" } }];
+  await c.draw(titled);
+  assert.deepEqual(c.on("A"), ["2026-10-14"]);
+  await act(async () => c.sent[0].done({ ok: true, rowVersion: 3 }));
+  await pass(40);
+  assert.deepEqual(c.on("A"), ["2026-10-14"]);
+  const moved = [{ ...titled[0], version: 3, cells: { title: "Neu", start: "2026-10-14" } }];
+  await c.draw(moved);
+  assert.deepEqual(c.on("A"), ["2026-10-14"]);
+  // It is the record's own place now: a later change of it shows.
+  await c.draw([{ ...moved[0], version: 4, cells: { title: "Neu", start: "2026-10-13" } }]);
+  assert.deepEqual(c.on("A"), ["2026-10-13"]);
+  await c.end();
+});
+
 test("the focus goes along with an entry moved with the keyboard, and back", async () => {
   const c = await setup([row("A", { start: "2026-10-13" })]);
   const day = () => document.activeElement?.closest<HTMLElement>("[data-day]")?.dataset.day;
