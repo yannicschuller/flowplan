@@ -298,7 +298,7 @@ export async function officialPackages(version: string, previews: Map<string, Bu
           tags: ["Flowplan", deLabels[x.category], kindTag[x.kind], ...x.tags],
           // Fixed: a new number with every release would be an update to
           // install in every workspace, for the same files.
-          ...(x.kind === "flowlet" ? { minVersion: FLOWLET_SINCE } : {}),
+          ...(x.kind === "flowlet" ? { minVersion: x.since ?? FLOWLET_SINCE } : {}),
           payload,
           entries,
         },

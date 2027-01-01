@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Widgets der Apps: Erreicht der Server das Push-Relay nicht oder lehnt es ihn ab, versucht er es in immer größeren Abständen statt alle paar Minuten.",
+  "en": "App widgets: when the push relay cannot be reached or refuses the server, it tries again at longer and longer intervals instead of every few minutes."
+}

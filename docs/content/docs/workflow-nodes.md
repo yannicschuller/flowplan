@@ -18,6 +18,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | Eintrag erledigt ⚡ | `trigger.record.done` | Ein Eintrag wird erledigt. | out | `record`, `actor` |
 | Datum erreicht | `trigger.record.date` | Ein Datum eines Eintrags ist erreicht oder überfällig. | out | `record`, `date` |
 | SLA gefährdet oder verpasst | `trigger.record.sla` | Eine [SLA](/projects-and-tickets#sla)-Frist eines Eintrags ist gefährdet oder verpasst. | out | `record`, `level`, `target` |
+| Knopf gedrückt ⚡ | `trigger.record.button` | Jemand drückt einen [Knopf](/workflows#knopf-eigenschaft-in-datenbanken). {since=0.18.0} | out | `record`, `actor` |
 | Formularantwort ⚡ | `trigger.form.submitted` | Jemand schickt das Formular einer Datenbank ab. | out | `record`, `answers`, `respondent` |
 | Zeitplan | `trigger.schedule` | Täglich, wöchentlich oder monatlich zu einer Uhrzeit. | out | `slot` |
 | Neue Seite | `trigger.page.created` | Eine Seite wird erstellt. | out | `page`, `actor` |

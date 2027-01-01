@@ -224,7 +224,6 @@ import { RecordOverHost } from "@/components/record-over-host";
 import { showOnDisplay, usePresenting } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
-import { MenuSwitch } from "./menu-switch";
 import * as PageMenu from "./page-menu";
 import {
   Images,
@@ -2656,19 +2655,24 @@ export default function WorkspaceApp({
   );
   // "Mit Passwort schützen" (#950). Without a protection password in the
   // space, whoever may set one gets there from the message.
+  // False when it did not work: the menu makes room for the note (SwitchItem).
   const protectPage = async (page: Page) => {
     try {
       await mutate({ action: "protection.page", pageId: page.id, protected: !page.protected_at });
     } catch (e) {
       const space = !page.protected_at && e instanceof ApiError && e.status === 409 ? boot.spaces.find((s) => s.id === page.space_id) : undefined;
       const status = space && (await api<{ set: boolean; manage: boolean }>("/api/command", { action: "protection.status", spaceId: space.id }).catch(() => null));
-      if (!space || !status?.manage || status.set) return notifyError(e);
+      if (!space || !status?.manage || status.set) {
+        notifyError(e);
+        return false;
+      }
       showToast({
         text: t("Dieser Bereich hat noch kein Schutzpasswort.", "This space has no protection password yet."),
         tone: "note",
         duration: 12_000,
         action: { label: t("Schutzpasswort festlegen", "Set protection password"), run: () => setSpaceManager({ space, protection: true }) },
       });
+      return false;
     }
   };
   // The page title, saved while one types (#1408, components/title-save.ts).
@@ -5710,7 +5714,7 @@ export default function WorkspaceApp({
       // showed it did nothing, #1082).
       clearTimeout(press.current?.timer);
       press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle, .nav-section-tools")) return;
+      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .nav-section-tools")) return;
       const { clientX: x, clientY: y } = e;
       press.current = {
         x,
@@ -7748,16 +7752,15 @@ export default function WorkspaceApp({
   // switch for it is in the same menu.
   const readOnlyHint = (p: Page) => !!p.locked && <small className="dropdown-hint">{t("Schreibgeschützt", "Read-only")}</small>;
   const subfoldersWide = (folder: Page) => (
-    <PageMenu.CheckboxItem
+    <PageMenu.SwitchItem
       className="dropdown-item"
-      checked={!!folder.full_width_below || wideFromAbove.has(folder.id)}
+      on={!!folder.full_width_below || wideFromAbove.has(folder.id)}
       disabled={wideFromAbove.has(folder.id)}
-      onSelect={() => void act({ action: "page.update", pageId: folder.id, patch: { full_width_below: !folder.full_width_below } })}
+      onSwitch={() => void act({ action: "page.update", pageId: folder.id, patch: { full_width_below: !folder.full_width_below } })}
     >
       <FolderSimple />
       {t("Auch in Unterordnern", "Subfolders as well")}
-      <MenuSwitch on={!!folder.full_width_below || wideFromAbove.has(folder.id)} />
-    </PageMenu.CheckboxItem>
+    </PageMenu.SwitchItem>
   );
   return (
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
@@ -8822,11 +8825,11 @@ export default function WorkspaceApp({
                           </PageMenu.Item>
                         </>
                       )}
-                      {/* While reading on a phone the way back to writing. */}
-                      {phone && reading && (
+                      {/* Both ways in one place, as in a record's menu (#2100). */}
+                      {phone && canRead && (
                         <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                          <PencilSimple />
-                          {t("Bearbeiten", "Edit")}
+                          {reading ? <PencilSimple /> : <BookOpen />}
+                          {reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
                         </PageMenu.Item>
                       )}
                       {mayEdit && !data.locked && !data.page.journal_date && (
@@ -8905,9 +8908,9 @@ export default function WorkspaceApp({
                           page is wide for this person: the page's own switch
                           shows as on and locked, and says why. It still
                           applies for everyone else. */}
-                      <PageMenu.CheckboxItem
+                      <PageMenu.SwitchItem
                         className="dropdown-item"
-                        checked={showsWide(data.page)}
+                        on={showsWide(data.page)}
                         disabled={allPagesWide || wideFromAbove.has(data.page.id)}
                         title={
                           allPagesWide
@@ -8917,7 +8920,7 @@ export default function WorkspaceApp({
                               )
                             : undefined
                         }
-                        onSelect={() =>
+                        onSwitch={() =>
                           act({
                             action: "page.update",
                             pageId,
@@ -8928,27 +8931,25 @@ export default function WorkspaceApp({
                         <ArrowsOutLineHorizontal />
                         {t("Volle Breite", "Full width")}
                         {allPagesWide ? <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small> : wideFromAbove.has(data.page.id) && <small className="dropdown-hint">{t("Vom Ordner darüber", "From the folder above")}</small>}
-                        <MenuSwitch on={showsWide(data.page)} />
-                      </PageMenu.CheckboxItem>
+                      </PageMenu.SwitchItem>
                       {data.page.kind === "folder" && mayEdit && subfoldersWide(data.page)}
                       {/* "Kompakter Kopf" (#1078, lib/compact-header.ts):
                           stored with the database, for everyone. */}
                       {data.page.kind === "database" && mayEdit && !data.locked && !recordFull && (
-                        <PageMenu.CheckboxItem
+                        <PageMenu.SwitchItem
                           className="dropdown-item"
-                          checked={compactHeaderOn(data.page, data.database?.settings)}
-                          onSelect={() => act(compactHeaderCommand(data.page.id, !compactHeaderOn(data.page, data.database?.settings)))}
+                          on={compactHeaderOn(data.page, data.database?.settings)}
+                          onSwitch={() => act(compactHeaderCommand(data.page.id, !compactHeaderOn(data.page, data.database?.settings)))}
                         >
                           <ArrowsInLineVertical />
                           {t("Kompakter Kopf", "Compact header")}
-                          <MenuSwitch on={compactHeaderOn(data.page, data.database?.settings)} />
-                        </PageMenu.CheckboxItem>
+                        </PageMenu.SwitchItem>
                       )}
                       {data.page.kind === "document" && !data.encrypted && (
-                        <PageMenu.CheckboxItem
+                        <PageMenu.SwitchItem
                           className="dropdown-item"
-                          checked={!!data.page.caption_numbers}
-                          onSelect={() =>
+                          on={!!data.page.caption_numbers}
+                          onSwitch={() =>
                             act({
                               action: "page.update",
                               pageId,
@@ -8958,8 +8959,7 @@ export default function WorkspaceApp({
                         >
                           <ListNumbers />
                           {t("Beschriftungen nummerieren", "Number captions")}
-                          <MenuSwitch on={!!data.page.caption_numbers} />
-                        </PageMenu.CheckboxItem>
+                        </PageMenu.SwitchItem>
                       )}
                       <PageMenu.Item
                         className="dropdown-item"
@@ -8982,29 +8982,19 @@ export default function WorkspaceApp({
                       {phone && (
                         <>
                           {data.following !== undefined && (
-                          <PageMenu.CheckboxItem
+                          <PageMenu.SwitchItem
                             className="dropdown-item"
-                            checked={data.following}
-                            onSelect={(e) => {
-                              e.preventDefault();
-                              void act({ action: "page.follow", pageId: data.page.id, follow: !data.following });
-                            }}
+                            on={data.following}
+                            onSwitch={() => act({ action: "page.follow", pageId: data.page.id, follow: !data.following })}
                           >
                             <Bell weight={data.following ? "fill" : "regular"} />
                             {t("Folgen", "Follow")}
-                            <MenuSwitch on={data.following} />
-                          </PageMenu.CheckboxItem>
+                          </PageMenu.SwitchItem>
                         )}
                           <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
                       <LinkIcon />
                       {t("Link kopieren", "Copy link")}
                     </PageMenu.Item>
-                          {canRead && !reading && (
-                            <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                              <BookOpen />
-                              {t("Lesemodus", "Reading mode")}
-                            </PageMenu.Item>
-                          )}
                         </>
                       )}
                     {/* A journal and its days: the journal's "Heute" link as a
@@ -9102,10 +9092,10 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                       )}
                       {mayWrite && (
-                        <PageMenu.CheckboxItem
+                        <PageMenu.SwitchItem
                           className="dropdown-item"
-                          checked={!!data.page.locked}
-                          onSelect={() =>
+                          on={!!data.page.locked}
+                          onSwitch={() =>
                             act({
                               action: "page.update",
                               pageId,
@@ -9115,21 +9105,19 @@ export default function WorkspaceApp({
                         >
                           <Lock />
                           {t("Schreibgeschützt", "Read-only")}
-                          <MenuSwitch on={!!data.page.locked} />
-                        </PageMenu.CheckboxItem>
+                        </PageMenu.SwitchItem>
                       )}
                       {/* Protected pages (#950): marked by who may edit;
                           unmarking needs the space unlocked. */}
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
-                        <PageMenu.CheckboxItem
+                        <PageMenu.SwitchItem
                           className="dropdown-item"
-                          checked={!!data.page.protected_at}
-                          onSelect={() => void protectPage(data.page)}
+                          on={!!data.page.protected_at}
+                          onSwitch={() => protectPage(data.page)}
                         >
                           <Key />
                           {t("Mit Passwort schützen", "Protect with password")}
-                          <MenuSwitch on={!!data.page.protected_at} />
-                        </PageMenu.CheckboxItem>
+                        </PageMenu.SwitchItem>
                       )}
                       {data.protection && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void lockProtectedNow()}>
@@ -9309,22 +9297,20 @@ export default function WorkspaceApp({
                             <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
                           </PageMenu.Item>
                         ) : offlineKeep.kept({ kind: "space", id: data.page.space_id }) ? (
-                          <PageMenu.CheckboxItem className="dropdown-item" checked disabled>
+                          <PageMenu.SwitchItem className="dropdown-item" on disabled>
                             <CloudCheck />
                             {t("Offline behalten", "Keep offline")}
                             <small className="dropdown-hint">{t("Der ganze Bereich wird offline behalten.", "The whole space is kept offline.")}</small>
-                            <MenuSwitch on />
-                          </PageMenu.CheckboxItem>
+                          </PageMenu.SwitchItem>
                         ) : (
-                          <PageMenu.CheckboxItem
+                          <PageMenu.SwitchItem
                             className="dropdown-item"
-                            checked={offlineKeep.kept({ kind: "page", id: data.page.id })}
-                            onSelect={() => void offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id }))}
+                            on={offlineKeep.kept({ kind: "page", id: data.page.id })}
+                            onSwitch={() => void offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id }))}
                           >
                             <CloudCheck />
                             {t("Offline behalten", "Keep offline")}
-                            <MenuSwitch on={offlineKeep.kept({ kind: "page", id: data.page.id })} />
-                          </PageMenu.CheckboxItem>
+                          </PageMenu.SwitchItem>
                         ))}
                     </PageMenu.Section>
                     {mayWrite && (<>
@@ -11384,6 +11370,7 @@ export default function WorkspaceApp({
           <Dropdown.Portal>
             <PageMenu.Content
               sheet={sheetMenus}
+              onClose={() => setPageMenu(null)}
               className="dropdown"
               align="start"
               sideOffset={2}
@@ -11409,7 +11396,9 @@ export default function WorkspaceApp({
               }}
             >
               {(() => {
-                const target = pageMenu.page;
+                // As it is now, not as it was when the menu opened: a switch
+                // leaves the menu open (#2101).
+                const target = boot.pages.find((p) => p.id === pageMenu.page.id) || pageMenu.page;
                 // A journal's "Heute" favourite (#537).
                 if (pageMenu.today)
                   return (
@@ -11569,17 +11558,16 @@ export default function WorkspaceApp({
                           <ImageIcon />
                           {t("Cover ändern …", "Change cover …")}
                         </PageMenu.Item>
-                        <PageMenu.CheckboxItem
+                        <PageMenu.SwitchItem
                           className="dropdown-item"
-                          checked={showsWide(target)}
+                          on={showsWide(target)}
                           disabled={allPagesWide || wideFromAbove.has(target.id)}
-                          onSelect={() => void act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } })}
+                          onSwitch={() => void act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } })}
                         >
                           <ArrowsOutLineHorizontal />
                           {t("Volle Breite", "Full width")}
                           {allPagesWide ? <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small> : wideFromAbove.has(target.id) && <small className="dropdown-hint">{t("Vom Ordner darüber", "From the folder above")}</small>}
-                          <MenuSwitch on={showsWide(target)} />
-                        </PageMenu.CheckboxItem>
+                        </PageMenu.SwitchItem>
                         {target.kind === "folder" && subfoldersWide(target)}
                       </PageMenu.Sub>
                     )}
@@ -11662,10 +11650,10 @@ export default function WorkspaceApp({
                               {t("Als ZIP herunterladen", "Download as ZIP")}
                             </Dropdown.Item>
                           )}
-                          <Dropdown.CheckboxItem
+                          <PageMenu.SwitchItem
                             className="dropdown-item"
-                            checked={!!target.locked}
-                            onSelect={() =>
+                            on={!!target.locked}
+                            onSwitch={() =>
                               act({
                                 action: "page.update",
                                 pageId: target.id,
@@ -11675,19 +11663,17 @@ export default function WorkspaceApp({
                           >
                             <Lock />
                             {t("Schreibgeschützt", "Read-only")}
-                            <MenuSwitch on={!!target.locked} />
-                          </Dropdown.CheckboxItem>
+                          </PageMenu.SwitchItem>
                           {/* Protected pages (#950); unmarking needs the space unlocked. */}
                           {PROTECTABLE_KINDS.includes(target.kind) && (
-                            <Dropdown.CheckboxItem
+                            <PageMenu.SwitchItem
                               className="dropdown-item"
-                              checked={!!target.protected_at}
-                              onSelect={() => void protectPage(target)}
+                              on={!!target.protected_at}
+                              onSwitch={() => protectPage(target)}
                             >
                               <Key />
                               {t("Mit Passwort schützen", "Protect with password")}
-                              <MenuSwitch on={!!target.protected_at} />
-                            </Dropdown.CheckboxItem>
+                            </PageMenu.SwitchItem>
                           )}
                           <Dropdown.Separator className="dropdown-separator" />
                           <Dropdown.Item className="dropdown-item" disabled={!!target.locked} onSelect={() => void act({ action: "page.archive", pageId: target.id })}>

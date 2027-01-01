@@ -57,9 +57,11 @@ Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; n
 | --- | --- |
 | [Dashboard](/dashboards) | **Bearbeiten → Kachel hinzufügen**, Art **Flowlet**. |
 | Datenbank | **Ansicht hinzufügen → Flowlet**. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter **Datenquellen** ein. |
+| Eintrag | In den Einstellungen einer Flowlet-Ansicht: **Auch in jedem Eintrag zeigen**. Wird angeboten, wenn das Flowlet dafür gemacht ist. {since=0.18.0} |
 | [Whiteboard](/whiteboards) | **+ → Flowlet** (am Handy unter **Weitere Werkzeuge**). |
 
 - **In einer Karte** der Startseite oder eines Dashboards gehören Rahmen und Titel der Karte. Zeigt dein Flowlet selbst eine Überschrift, blende sie dort aus: `flowlet.context()` nennt den Ort als `surface` (`home`, `dashboard`). {since=0.17.0}
+- **In einem Eintrag** steht das Flowlet unter den Eigenschaften und bekommt nur diesen Eintrag, egal was die Ansicht filtert. Es nutzt die Einstellungen der Ansicht; geändert werden sie dort. {since=0.18.0}
 - **Auf einem Whiteboard** zeigt das Flowlet nur an, bis du **Bedienen** drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. **Esc**, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.
 - **Der Zustand** ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.
 - **Ohne Konto** gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; [Standbilder](/flowlet-still-pictures) gibt es nur für Blöcke in Dokumenten und Einträgen. [Bildschirme](/displays) lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.
@@ -144,7 +146,7 @@ Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt
 | `name`, `version`, `description`, `size`, `settings` | Wie bei [Block-Erweiterungen](/plugins#das-manifest). |
 | `entry` | Pfad der Seite im Paket; ein Block kann einen eigenen `entry` haben. |
 | `blocks[].dataSources` | Die Datenquellen, die der Block nutzt (Standard: alle). |
-| `blocks[].surfaces` | Wo der Block stehen kann: `page`, `home` (beide als Standard), `dashboard`, `database`, `whiteboard`. |
+| `blocks[].surfaces` | Wo der Block stehen kann: `page`, `home` (beide als Standard), `dashboard`, `database`, `record` (zusammen mit `database`, ab 0.18.0), `whiteboard`. |
 | `dataSources` | Bis zu 5, je mit `name` und 1–30 `properties` der Typen `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
 | `grants` | Die Berechtigungen oben; Berechtigungen für Einträge brauchen eine Datenquelle. |
 | `actions`, `events` | Für Workflows und KI-Assistenten: [Flowlets entwickeln](/flowlet-development). |

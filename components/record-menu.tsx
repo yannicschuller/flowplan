@@ -25,6 +25,7 @@ import {
   DotsThree,
   Image as ImageIcon,
   NotePencil,
+  PencilSimple,
   QrCode,
   SlidersHorizontal,
   Smiley,
@@ -36,7 +37,6 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import * as Menu from "./page-menu";
-import { MenuSwitch } from "./menu-switch";
 import { openAsItems } from "./open-as-menu";
 import { useRecordExports, type RecordExports } from "./record-export";
 import { safeCollisionPadding } from "./safe-area";
@@ -124,7 +124,7 @@ export function recordMenu(t: T, a: RecordMenuActions, exports: RecordMenuEntry[
       },
       done && { id: "done", icon: <CheckCircle />, ...done },
       status && { id: "status", icon: <CircleHalf />, ...status },
-      reading && { id: "reading", icon: <BookOpen />, label: t("Lesemodus", "Reading mode"), checked: reading.on, run: reading.run },
+      reading && { id: "reading", icon: reading.on ? <PencilSimple /> : <BookOpen />, label: reading.on ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode"), run: reading.run },
     ],
     [
       a.duplicate && { id: "duplicate", icon: <CopySimple />, label: many ? t(`${n} duplizieren`, `Duplicate ${n}`) : t("Duplizieren", "Duplicate"), run: a.duplicate },
@@ -194,11 +194,18 @@ function Entry({ entry }: { entry: RecordMenuEntry }) {
         <span>{entry.label}</span>
       </Menu.Item>
     );
+  if (entry.toggle)
+    return (
+      <Menu.SwitchItem className={props.className} disabled={entry.disabled} title={entry.title} on={entry.checked} onSwitch={entry.run}>
+        {entry.icon}
+        <span>{entry.label}</span>
+      </Menu.SwitchItem>
+    );
   return (
     <Menu.CheckboxItem {...props} checked={entry.checked}>
       {entry.icon}
       <span>{entry.label}</span>
-      {entry.toggle ? <MenuSwitch on={entry.checked} /> : entry.checked && <Check size={14} className="dropdown-hint" aria-hidden />}
+      {entry.checked && <Check size={14} className="dropdown-hint" aria-hidden />}
     </Menu.CheckboxItem>
   );
 }

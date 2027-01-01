@@ -40,6 +40,8 @@ export function automationToGraph(a: Automation, databaseId: string, fields: Fie
             ? { ...base, id: triggerId, type: "trigger.record.date", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, field: t.field, offsetDays: 0, mode: "overdue" } }
             : t.type === "sla"
               ? { ...base, id: triggerId, type: "trigger.record.sla", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, level: t.level, target: t.target } }
+            : t.type === "button"
+              ? { ...base, id: triggerId, type: "trigger.record.button", label: "Trigger", position: { x: 0, y: 0 }, config: { database: databaseId, field: t.field } }
             : {
                 ...base,
                 id: triggerId,
@@ -131,6 +133,7 @@ export function graphToAutomation(graph: WorkflowGraph, base: Pick<Automation, "
   else if (tr.type === "trigger.record.changed" && Array.isArray(c.fields) && c.fields.length === 1 && c.from === undefined)
     trigger = { type: "changed", field: String(c.fields[0]), ...(c.to ? { to: String(c.to) } : {}) };
   else if (tr.type === "trigger.record.date" && c.mode === "overdue" && !c.offsetDays && !c.time) trigger = { type: "overdue", field: String(c.field) };
+  else if (tr.type === "trigger.record.button") trigger = { type: "button", field: String(c.field) };
   else if (tr.type === "trigger.record.sla")
     trigger = { type: "sla", level: c.level === "risk" ? "risk" : "missed", target: c.target === "response" || c.target === "resolution" ? c.target : "any" };
   else if (tr.type === "trigger.schedule")

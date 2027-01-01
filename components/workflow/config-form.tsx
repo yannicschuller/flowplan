@@ -5,6 +5,7 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { withoutButtons } from "@/lib/record-button";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
@@ -317,8 +318,10 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
   if (name === "database") return <Labeled id={id} label={label}><DatabaseSelect id={id} value={String(value || "")} ws={ctx.ws} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
   if (name === "field" && type === "trigger.record.date")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => ["date", "created_at", "updated_at"].includes(f.type))} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
+  if (name === "field" && type === "trigger.record.button")
+    return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "button")} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
   if (name === "fields" && type === "trigger.record.changed")
-    return <CheckList label={label} options={(info?.fields || []).map((f) => [f.id, f.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+    return <CheckList label={label} options={(info?.fields || []).filter((f) => f.type !== "button").map((f) => [f.id, f.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "template" && (type === "action.record.create" || type === "action.record.template"))
     return (
       <Labeled id={id} label={label}>
@@ -430,7 +433,7 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
     return (
       <Labeled id={id} label={label}>
         <div className="wf-inline">
-          <FieldSelect id={id} fields={info?.fields || []} value={s?.field || ""} disabled={ctx.disabled} empty={t("Nicht sortieren", "Do not sort")} onChange={(f) => onChange(f ? { field: f, direction: s?.direction || "asc" } : undefined)} t={t} />
+          <FieldSelect id={id} fields={withoutButtons(info?.fields || [])} value={s?.field || ""} disabled={ctx.disabled} empty={t("Nicht sortieren", "Do not sort")} onChange={(f) => onChange(f ? { field: f, direction: s?.direction || "asc" } : undefined)} t={t} />
           {s?.field && (
             <Select aria-label={keyLabel("direction", t)} value={s.direction || "asc"} disabled={ctx.disabled} onChange={(e) => onChange({ ...s, direction: e.target.value })}>
               <option value="asc">{enumLabel("direction", "asc", t)}</option>
@@ -833,7 +836,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
         ) : (
           <div key={i} className="wf-condition">
             {fields ? (
-              <FieldSelect fields={fields} value={r.left} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left, ...(usesMovingDate(r as Parameters<typeof usesMovingDate>[0]) && !dateTypes.includes(fields.find((f) => f.id === left)?.type || "") ? { value: "" } : {}) })} t={t} />
+              <FieldSelect fields={withoutButtons(fields)} value={r.left} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left, ...(usesMovingDate(r as Parameters<typeof usesMovingDate>[0]) && !dateTypes.includes(fields.find((f) => f.id === left)?.type || "") ? { value: "" } : {}) })} t={t} />
             ) : (
               <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={r.left} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
             )}
@@ -871,7 +874,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
 
 // Property → value, values with placeholders (fixed values of rules stay).
 function ValuesEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: Record<string, unknown>; fields: Field[]; ctx: FormContext; onChange: (v: Record<string, unknown>) => void; t: T }) {
-  const free = fields.filter((f) => !(f.id in value) && !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id"].includes(f.type));
+  const free = fields.filter((f) => !(f.id in value) && !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "button"].includes(f.type));
   return (
     <fieldset className="wf-group">
       <legend>{label}</legend>

@@ -4897,6 +4897,7 @@
     "Dateien Anhänge und Bilder direkt am Eintrag",
     "Relation, Rollup Verknüpfung mit Einträgen einer anderen Datenbank und Berechnungen darüber",
     "Formel Berechneter Wert aus anderen Eigenschaften",
+    "Knopf {since=0.18.0} Startet Automationen",
     "Erstellt am/von, Bearbeitet am/von Werden automatisch gepflegt",
     "Relationen, Rollups und Formeln sind unter Eigenschaften, Formeln und Rollups beschrieben."
    ]
@@ -4907,7 +4908,7 @@
    "heading": "Mehrere Personen",
    "anchor": "mehrere-personen",
    "paragraphs": [
-    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
+    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
    ]
   },
   {
@@ -4916,7 +4917,7 @@
    "heading": "Eigenschaften im Eintrag",
    "anchor": "eigenschaften-im-eintrag",
    "paragraphs": [
-    "Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden wie gewohnt gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort Kalender, Datum entfernen und + Uhrzeit. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.",
+    "Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort Kalender, Datum entfernen und + Uhrzeit. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.",
     "Wiederholung steht unter dem ersten Datum, Wiederkehrende Aufgabe nur in Datenbanken mit Erledigt-Status oder -Häkchen. Ohne Regel zählen beide als leere Eigenschaften und verschwinden mit Leere Eigenschaften ausblenden, bis du die leeren Eigenschaften einblendest. {since=0.11.6} Ohne Regel bekommen sie keine eigene Zeile: Tippe auf das erste Datum des Eintrags und wähle im Menü + Wiederholung oder + Wiederkehrende Aufgabe. Haben mehrere Datumsfelder eine Erinnerung, nennt jede ihr Datum, z. B. „Erinnerung (Fällig)“."
    ]
   },
@@ -4926,7 +4927,7 @@
    "heading": "Eigenschaften im Eintrag einklappen",
    "anchor": "eigenschaften-im-eintrag-einklappen",
    "paragraphs": [
-    "Unter dem Titel eines Eintrags klappt der Pfeil Eigenschaften die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben – gerade auf dem Telefon.",
+    "Unter dem Titel eines Eintrags klappt der Pfeil Eigenschaften die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben.",
     "– Die Wahl gilt für alle Einträge der Datenbank und wird in deinem Konto gespeichert, getrennt für Telefon und Computer: Wer auf dem Telefon einklappt, sieht am Computer weiter alles.",
     "– Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt.",
     "– Einklappen ändert keine Werte und keine Rechte und gilt nur für dich. Drucken und Exporte zeigen immer alle Eigenschaften – außer du schaltest sie in den Druckoptionen ab.",
@@ -5098,7 +5099,7 @@
    "paragraphs": [
     "– Ein Eintrag öffnet sich immer bildschirmfüllend – aus jeder Ansicht, aus verknüpften Datenbanken, Meine Aufgaben, der Suche und über Links {since=0.17.0}: oben eine schmale Leiste, darunter groß der Titel und die Eigenschaften als Zeilen einer Gruppe – links der Name, rechts der Wert. Tippen auf eine Zeile öffnet ihren Editor als Bereich vom unteren Rand (Status, Person, Tags …). Darunter folgt der Inhalt; die Leiste zum Formatieren erscheint erst, wenn du im Text schreibst.",
     "– In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa 3 von 24. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht. Kommst du von woanders, führt Zurück wieder dorthin und Zur Datenbank zu den anderen Einträgen. {since=0.17.0}",
-    "– ⋯ rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, Duplizieren, Erinnern …, Verschieben nach … und Kopieren nach …, ganz unten In den Papierkorb. Mehr … hat Export und Drucken, Symbol und Cover, die Rechte, Eigenschaften anordnen und Layout anpassen. Der Knopf ⋯ einer Karte öffnet dasselbe Menü. {since=0.18.0}",
+    "– ⋯ rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus (beim Lesen steht dort Bearbeiten), Duplizieren, Erinnern …, Verschieben nach … und Kopieren nach …, ganz unten In den Papierkorb. Mehr … hat Export und Drucken, Symbol und Cover, die Rechte, Eigenschaften anordnen und Layout anpassen. Der Knopf ⋯ einer Karte öffnet dasselbe Menü. {since=0.18.0}",
     "– Mehr … → Eigenschaften anordnen zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet Nach oben und Nach unten. Fertig blendet die Griffe wieder aus.",
     "– Datum: Tippen auf ein Datum öffnet einen eigenen Bereich mit Heute, Morgen, Nächste Woche und Kein Datum, einem Kalender, dem Schalter Uhrzeit mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der Erinnerung. Jede Wahl gilt sofort; Fertig schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum. Derselbe Bereich öffnet sich beim Datum in einer Tabellenzelle und bei einem Datum im Text. {since=0.18.0}",
     "– Wer nur lesen darf, sieht die Werte ohne Editor; gesperrte Seiten und gesperrte Eigenschaften lassen sich auch hier nicht ändern."
@@ -8194,8 +8195,10 @@
     "Ort So fügst du es hinzu",
     "Dashboard Bearbeiten → Kachel hinzufügen, Art Flowlet.",
     "Datenbank Ansicht hinzufügen → Flowlet. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter Datenquellen ein.",
+    "Eintrag In den Einstellungen einer Flowlet-Ansicht: Auch in jedem Eintrag zeigen. Wird angeboten, wenn das Flowlet dafür gemacht ist. {since=0.18.0}",
     "Whiteboard + → Flowlet (am Handy unter Weitere Werkzeuge).",
     "– In einer Karte der Startseite oder eines Dashboards gehören Rahmen und Titel der Karte. Zeigt dein Flowlet selbst eine Überschrift, blende sie dort aus: flowlet.context() nennt den Ort als surface (home, dashboard). {since=0.17.0}",
+    "– In einem Eintrag steht das Flowlet unter den Eigenschaften und bekommt nur diesen Eintrag, egal was die Ansicht filtert. Es nutzt die Einstellungen der Ansicht; geändert werden sie dort. {since=0.18.0}",
     "– Auf einem Whiteboard zeigt das Flowlet nur an, bis du Bedienen drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. Esc, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.",
     "– Der Zustand ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.",
     "– Ohne Konto gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; Standbilder gibt es nur für Blöcke in Dokumenten und Einträgen. Bildschirme lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.",
@@ -8300,7 +8303,7 @@
     "name, version, description, size, settings Wie bei Block-Erweiterungen.",
     "entry Pfad der Seite im Paket; ein Block kann einen eigenen entry haben.",
     "blocks[].dataSources Die Datenquellen, die der Block nutzt (Standard: alle).",
-    "blocks[].surfaces Wo der Block stehen kann: page, home (beide als Standard), dashboard, database, whiteboard.",
+    "blocks[].surfaces Wo der Block stehen kann: page, home (beide als Standard), dashboard, database, record (zusammen mit database, ab 0.18.0), whiteboard.",
     "dataSources Bis zu 5, je mit name und 1–30 properties der Typen text, number, checkbox, select, multiSelect, date, url, person.",
     "grants Die Berechtigungen oben; Berechtigungen für Einträge brauchen eine Datenquelle.",
     "actions, events Für Workflows und KI-Assistenten: Flowlets entwickeln."
@@ -16581,7 +16584,7 @@
     "Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder eigenes Bild; Cover hinzufügen erscheint, wenn der Mauszeiger über dem Titel steht (auf dem Handy immer). Unter Einstellungen → Darstellung & Sprache → Seitensymbol setzt Neben dem Titel das Symbol klein neben den Titel statt groß darüber, Cover hinzufügen dann in eine schmale Zeile darüber. Die Größe (klein, mittel, groß) gilt über dem Titel; daneben ist das Symbol zeilenhoch. Gedruckt wird, was du siehst.",
     "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf In den Papierkorb: Das Bild landet im Papierkorb unter Gelöschte Dateien, Rückgängig holt es zurück, wie in den Medien, mit Bearbeitungsrecht. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
     "Bilder aus der Bildbibliothek: Ist die Bildbibliothek eingerichtet, sucht Cover ändern … im Reiter Bildbibliothek Bilder (oder Zufällig passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}",
-    "Auf dem Telefon hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und ⋯. Folgen (Glocke), Favorit (Stern) und Teilen stehen oben im Menü ⋯ mit ihrem Zustand, darunter Lesemodus. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist Kommentare im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler."
+    "Auf dem Telefon hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel und ⋯. Folgen (Glocke), Favorit (Stern) und Teilen stehen oben im Menü ⋯ mit ihrem Zustand, darunter Lesemodus (beim Lesen Bearbeiten). Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist Kommentare im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler."
    ]
   },
   {
@@ -16664,7 +16667,7 @@
     "– Neue Bereiche kommen ans Ende, ein duplizierter Bereich direkt hinter sein Original.",
     "– Ein Bereich aus dem Papierkorb kehrt an seinen alten Platz zurück.",
     "– Ein Restore-Archiv nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende.",
-    "– Bereiche, die du nicht siehst (private Bereiche anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht."
+    "– Bereiche, die du nicht siehst (private anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz und bleiben verborgen."
    ]
   },
   {
@@ -16673,9 +16676,9 @@
    "heading": "Seitenleiste ein- und ausklappen",
    "anchor": "seitenleiste-ein-und-ausklappen",
    "paragraphs": [
-    "Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei Favoriten und Sammlungen; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch Favoriten und Sammlungen zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}",
+    "Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei Favoriten und Sammlungen; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Auf Handy und Tablet zählt auch das Symbol zum Pfeil, der Titel öffnet die Seite. {since=0.18.0} Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch Favoriten und Sammlungen zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil daneben zu einer Symbolzeile zusammen. {since=0.11.4}",
     "Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.",
-    "– Geöffnete Seite: Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).",
+    "– Geöffnete Seite: Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch: Nach dem Neuladen ist offen, was du selbst aufgeklappt hast, und der Weg zur geöffneten Seite.",
     "– Alle aufklappen / Alle zuklappen: im Menü … eines Bereichs unter Mehr, für alle Seiten des Bereichs.",
     "– Beim Filtern des Seitenbaums ist alles mit Treffern offen.",
     "– Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus."
@@ -17322,12 +17325,12 @@
    "anchor": "automationen",
    "paragraphs": [
     "Regeln → Automationen erledigt wiederkehrende Handgriffe nach dem Muster Wenn … nur wenn … dann …:",
-    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
+    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Knopf gedrückt wird {since=0.18.0}, ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
     "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor Heute“. {since=0.17.1}",
     "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen.",
     "– Werte für Eigenschaften können fest sein oder heute, jetzt, die auslösende Person oder der Ersteller lauten.",
     "– Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.",
-    "– Vorlage anwenden setzt eine Eintragsvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist (vorhandener Text bleibt dann unberührt) oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an – auch wenn der Status später hin- und herwechselt.",
+    "– Vorlage anwenden setzt eine Eintragsvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an, auch bei späterem Statuswechsel.",
     "Vorschläge legen die üblichen Regeln mit einem Klick an:",
     "– „Wenn Status → Erledigt, Datum setzen“,",
     "– „Wenn die Fälligkeit überschritten ist, benachrichtigen“,",
@@ -17495,7 +17498,7 @@
    "heading": "Eigenschaften bearbeiten",
    "anchor": "eigenschaften-bearbeiten",
    "paragraphs": [
-    "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 27 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
+    "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 28 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
     "Das Zeitformat einer Datumseigenschaft steht auf Automatisch: Uhrzeiten folgen dem Uhrzeitformat der Person, die sie liest. 24 Stunden oder 12 Stunden legen es für alle fest. Eine Formel mit dem Format Datum zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}",
     "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an, in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
@@ -21273,14 +21276,15 @@
    "anchor": "kalender",
    "paragraphs": [
     "Monat, Woche und Tag nach einem Datumsfeld.",
-    "– Woche und Tag zeigen ein Stundenraster mit Ganztagszeile und nebeneinander angeordneten Überschneidungen.",
-    "– Die Wochenübersicht zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy in zwei Spalten, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}",
+    "– Woche und Tag zeigen ein Stundenraster mit Ganztagszeile, Überschneidungen nebeneinander.",
+    "– Die Wochenübersicht zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy zweispaltig, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}",
     "– Kalenderwochen zeigt die Wochennummern: ab Montag nach ISO 8601, ab Sonntag ist die Woche mit dem 1. Januar die erste. {since=0.17.1}",
+    "– Farbe nach (Ansichtseinstellungen → Allgemein) zeigt Einträge in der Farbe ihrer Option, etwa eine pro Person. {since=0.18.0}",
     "– Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.",
     "– Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; Esc bricht ab. Mit der Tastatur verschiebt Alt ←/→ einen fokussierten Eintrag um einen Tag, Alt ↑/↓ in der Monatsansicht um eine Woche.",
     "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
-    "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
-    "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
+    "– Jede Ansicht hat eine eigene Zeitzone, zunächst die des Browsers. Eine abweichende steht unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
+    "– Wochenbeginn (Montag oder Sonntag) gilt pro Ansicht; ohne Einstellung folgt er deiner Sprache: Sonntag in English (US), sonst Montag.",
     "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.18.0}",
     "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
@@ -22388,6 +22392,7 @@
     "Eintrag erledigt ⚡ trigger.record.done Ein Eintrag wird erledigt. out record, actor",
     "Datum erreicht trigger.record.date Ein Datum eines Eintrags ist erreicht oder überfällig. out record, date",
     "SLA gefährdet oder verpasst trigger.record.sla Eine SLA-Frist eines Eintrags ist gefährdet oder verpasst. out record, level, target",
+    "Knopf gedrückt ⚡ trigger.record.button Jemand drückt einen Knopf. {since=0.18.0} out record, actor",
     "Formularantwort ⚡ trigger.form.submitted Jemand schickt das Formular einer Datenbank ab. out record, answers, respondent",
     "Zeitplan trigger.schedule Täglich, wöchentlich oder monatlich zu einer Uhrzeit. out slot",
     "Neue Seite trigger.page.created Eine Seite wird erstellt. out page, actor",
@@ -22663,6 +22668,22 @@
    "paragraphs": [
     "Mit /Workflow-Knopf kommt ein Knopf in ein Dokument, der einen Workflow mit dem Auslöser Manuell starten startet. Hat der Auslöser Eingabefelder, zeigt der Knopf ein kleines Formular. Nach dem Klick steht dort Gestartet – Bearbeitende des Workflows sehen den Weg zu den Läufen.",
     "Wer drücken darf, legt der Auslöser fest: standardmäßig die Bearbeitenden des Workflows, umschaltbar auf alle Mitglieder, die die Seite mit dem Knopf sehen. Gäste und Freigabelinks sehen den Knopf nie. Der Lauf läuft immer als die ausführende Person; die klickende Person steht als „Gestartet von“ im Lauf."
+   ]
+  },
+  {
+   "slug": "workflows",
+   "page": "Workflows",
+   "heading": "Knopf-Eigenschaft in Datenbanken",
+   "anchor": "knopf-eigenschaft-in-datenbanken",
+   "paragraphs": [
+    "Mit dem Eigenschaftstyp Knopf startest du eine Automation von Hand, für genau einen Eintrag. Das hilft, wenn Einträge erst erfasst, später geprüft und dann freigegeben werden:",
+    "– In der Datenbank eine Eigenschaft vom Typ Knopf anlegen, zum Beispiel „Freigeben“. Die Beschriftung ist optional; ohne sie steht der Name auf dem Knopf.",
+    "– In den Einstellungen der Eigenschaft Automation einrichten wählen. Die neue Regel hat den Knopf schon als Auslöser.",
+    "– Bedingung und Aktion festlegen: nur wenn „Geprüft“ angehakt ist, dann Status auf „Freigegeben“ setzen.",
+    "– Den Eintrag prüfen und Freigeben drücken.",
+    "Der Knopf steht in Tabellen, auf Karten, in Listen und im Eintrag. Danach sagt Flowplan kurz, ob etwas ausgeführt wurde oder die Bedingungen nicht zutrafen. Ein Knopf kann mehrere Regeln und Workflows (Auslöser Knopf gedrückt) starten; sie laufen mit den Rechten der Person, für die sie eingerichtet sind.",
+    "Wer drücken darf: wer den Eintrag bearbeiten darf. In den Einstellungen der Eigenschaft schränkst du das unter Sichtbarkeit → Drücken auf Besitzer oder Gruppen ein. Jeder Druck steht in der Aktivität des Eintrags. Ohne Verbindung ist der Knopf gesperrt.",
+    "Ein Knopf hat keinen Wert: Er fehlt in Filtern, Sortierung, Formeln, Formularen und Exporten, und Freigabelinks und veröffentlichte Seiten zeigen ihn nie. Andere Eigenschaften lassen sich nicht in einen Knopf umwandeln."
    ]
   },
   {
@@ -27957,6 +27978,7 @@
     "Files Attachments and images right on the record",
     "Relation, rollup A link to records of another database and calculations over them",
     "Formula A value calculated from other properties",
+    "Button {since=0.18.0} Starts automations",
     "Created time/by, edited time/by Maintained automatically",
     "Relations, rollups and formulas are described under Properties, formulas and rollups."
    ]
@@ -27967,7 +27989,7 @@
    "heading": "Several people",
    "anchor": "several-people",
    "paragraphs": [
-    "Turn on Several people in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first."
+    "Turn on Several people in a person property's settings when a record should have more than one person. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off, Flowplan first tells you how many records have more than one person – each keeps its first."
    ]
   },
   {
@@ -27976,7 +27998,7 @@
    "heading": "Properties in a record",
    "anchor": "properties-in-a-record",
    "paragraphs": [
-    "An opened record (side peek, full page, phone) shows each property as a compact row: the type's icon, the name and the value as text or chips; empty values say \"Empty\". Click or tap a value to open its editor – a small panel, or a sheet from the bottom on phones (keyboard: Tab to the value, Enter or Space). Escape or a click elsewhere closes it, and changes save as before. Select and multi-select open the option search directly, relations open search and the list of records, a date offers Calendar, Remove date and + Time there. Checkboxes, stars and checklists still change with one tap; links (web, email, phone, files, linked records) open on click, the rest of the row edits. Computed values and properties you may not change are shown without an editor.",
+    "An opened record (side peek, full page, phone) shows each property as a compact row: the type's icon, the name and the value as text or chips; empty values say \"Empty\". Click or tap a value to open its editor – a small panel, or a sheet from the bottom on phones (keyboard: Tab to the value, Enter or Space). Escape or a click elsewhere closes it, and changes are saved. Select and multi-select open the option search, relations open search and the list of records, a date offers Calendar, Remove date and + Time. Checkboxes, stars and checklists change with one tap; links (web, email, phone, files, linked records) open on click, the rest of the row edits. Computed values and properties you may not change are shown without an editor.",
     "Recurrence appears below the first date, Repeating task only in databases with a done status or checkbox. Without a rule, both count as empty properties and hide with Hide empty properties until you show the empty properties. {since=0.11.6} Without a rule they get no row of their own: tap the record's first date and choose + Recurrence or + Repeating task in its menu. When several dates have a reminder, each names its date, e.g. “Reminder (Due)”."
    ]
   },
@@ -28158,7 +28180,7 @@
    "paragraphs": [
     "– A record always opens full screen – from every view, linked databases, My tasks, the search and links {since=0.17.0}: a slim bar at the top, then the title in large type and the properties as rows of one group – the name on the left, the value on the right. A tap on a row opens its editor as a sheet from the bottom (status, person, tags …). The content follows below; the formatting bar only appears while you write in the text.",
     "– The bar says where the record stands in the view, e.g. 3 of 24. Swiping sideways, or the arrows next to it, opens the previous or next record – in the view's order and with its filters. If you came from elsewhere, back leads there again, and Go to database to the other records. {since=0.17.0}",
-    "– ⋯ at the top right gathers everything else: favourite, copy link and share, reading mode, Duplicate, Remind me …, Move to … and Copy to …, with Move to trash at the very bottom. More … has export and printing, icon and cover, permissions, Arrange properties and Adjust layout. A card's ⋯ opens the same menu. {since=0.18.0}",
+    "– ⋯ at the top right gathers everything else: favourite, copy link and share, Reading mode (while reading Edit stands there), Duplicate, Remind me …, Move to … and Copy to …, with Move to trash at the very bottom. More … has export and printing, icon and cover, permissions, Arrange properties and Adjust layout. A card's ⋯ opens the same menu. {since=0.18.0}",
     "– Arrange properties shows a handle in front of each property; a tap on it offers Move up and Move down. Done hides the handles again.",
     "– Dates: a tap on a date opens a sheet of its own with Today, Tomorrow, Next week and No date, a calendar, the Time switch with hour and minute (in the 24- or 12-hour format of your setting) and the Reminder. Every choice applies at once; Done closes the sheet. A reminder that is set shows in small type below the date. The same sheet opens for a date in a table's cell and for a date in the text. {since=0.18.0}",
     "– Whoever may only read sees the values without an editor; locked pages and locked properties cannot be changed here either."
@@ -31254,8 +31276,10 @@
     "Place How to add it",
     "Dashboard Edit → Add tile, type Flowlet.",
     "Database Add view → Flowlet. The view itself is the first data source: its filter and sort, your own filters and the search apply before the Flowlet gets the records. Which property is which is set under Data sources.",
+    "Record In the settings of a Flowlet view: Show in every record too. Offered when the Flowlet is made for it. {since=0.18.0}",
     "Whiteboard + → Flowlet (on phones under More tools).",
     "– In a card of the home page or a dashboard, the border and the title belong to the card. If your Flowlet shows a heading of its own, hide it there: flowlet.context() names the place as surface (home, dashboard). {since=0.17.0}",
+    "– In a record the Flowlet stands below the properties and gets this record alone, whatever the view filters. It uses the settings of the view; they are changed there. {since=0.18.0}",
     "– On a whiteboard the Flowlet only shows until you press Use or double-click it: panning, zooming, selecting and the Pencil stay the board's. Esc, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.",
     "– State is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.",
     "– Without an account there is no frame: visitors of a link or publication see at most the Flowlet's name; still pictures exist only for blocks in documents and records. Displays leave Flowlets out. Flowlet views do not exist in linked databases.",
@@ -31360,7 +31384,7 @@
     "name, version, description, size, settings As for block extensions.",
     "entry Path of the page in the bundle; a block may have an entry of its own.",
     "blocks[].dataSources The data sources the block uses (default: all).",
-    "blocks[].surfaces Where the block can be used: page, home (both by default), dashboard, database, whiteboard.",
+    "blocks[].surfaces Where the block can be used: page, home (both by default), dashboard, database, record (with database, from 0.18.0), whiteboard.",
     "dataSources Up to 5, each with name and 1–30 properties of the types text, number, checkbox, select, multiSelect, date, url, person.",
     "grants The permissions above; record permissions need a data source.",
     "actions, events For workflows and AI assistants: Develop Flowlets."
@@ -39638,7 +39662,7 @@
     "Clicking a page's icon opens the picker for an emoji, an icon or your own picture; Add cover appears when the pointer is over the title (always on a phone). Next to the title under Settings → Appearance & language → Page icon puts the icon small beside the title instead of large above it, and Add cover in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.",
     "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Move to trash button: the image goes to the trash under Deleted files, Undo brings it back, as in Media, with edit rights. Encrypted spaces have no covers. {since=0.11.0}",
     "Pictures from the image library: when the image library is set up, Change cover … has an Image library tab for pictures (or Random to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}",
-    "On a phone a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and ⋯. Follow, Favourite and Share head the ⋯ menu with their state, Reading mode below. The comments button shows in the bar only with open comments, with their count; otherwise Comments is in the menu. The saving cloud appears only offline, with pending changes or after an error."
+    "On a phone a page's top bar holds only ☰ (sidebar), the title and ⋯. Follow, Favourite and Share head the ⋯ menu with their state, Reading mode (Edit while reading) below. The comments button shows in the bar only with open comments, with their count; otherwise Comments is in the menu. The saving cloud appears only offline, with pending changes or after an error."
    ]
   },
   {
@@ -39713,14 +39737,14 @@
    "anchor": "order-of-spaces",
    "paragraphs": [
     "Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:",
-    "– Drag: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.",
+    "– Drag: grab a space by its header and drop it above or below another. A blue line shows where it lands.",
     "– Keyboard and phone: Move up or Move down in the space's menu. Screen readers announce the new position.",
     "– Settings → Spaces lists the spaces in the same order, with arrows to move them.",
     "Other members see it within a few seconds. The same order applies wherever you choose a space.",
     "– New spaces go to the end, a duplicated space right after its original.",
     "– A space restored from the trash returns to its old place.",
     "– A restore archive keeps the order of its spaces; on import they go to the end.",
-    "– Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere."
+    "– Spaces you cannot see (private ones of others, encrypted ones without the key) keep their place and stay hidden."
    ]
   },
   {
@@ -39729,9 +39753,9 @@
    "heading": "Collapse and expand the sidebar",
    "anchor": "collapse-and-expand-the-sidebar",
    "paragraphs": [
-    "A click on a space's name collapses its pages or expands them again, and the same works for Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone Favourites and Collections start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}",
+    "A click on a space's name collapses or expands its pages, as with Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. On phones and tablets the icon counts as the arrow too, the title opens the page. {since=0.18.0} Pages with sub-pages start collapsed. On a phone Favourites and Collections do too. {since=0.12.1} The small arrow beside the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons. {since=0.11.4}",
     "Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
-    "– Open page: opening a page expands its space and the pages above it so it is visible; nothing else collapses. This only lasts for the visit; after a reload, only what you expanded yourself stays open (plus the way to the page that is open).",
+    "– Open page: opening a page expands its space and the pages above it so it is visible; nothing else collapses. This lasts for the visit: after a reload, what you expanded yourself is open, and the way to the open page.",
     "– Expand all / Collapse all: in a space's … menu under More, for all pages of the space.",
     "– While filtering the page tree, everything with matches is open.",
     "– Deleted pages and spaces drop out of what is remembered."
@@ -40378,12 +40402,12 @@
    "anchor": "automations",
    "paragraphs": [
     "Rules → Automations takes care of recurring steps in the form When … only if … then …:",
-    "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
+    "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a button is pressed {since=0.18.0}, a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
     "– Only if (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before Today”. {since=0.17.1}",
     "– Then: set properties, notify, apply a template or create a task (see Creating tasks).",
     "– Values for properties can be fixed, or today, now, the person who triggered it or the creator.",
     "– You can notify the person in a person property, the creator, the person who triggered it or a specific member.",
-    "– Apply template puts a record template on the triggering record – with its placeholders filled in. Either only if the content is empty (existing text then stays untouched) or append below. Empty properties get the template's values. Each rule applies a template to a record only once – even if the status later goes back and forth.",
+    "– Apply template puts a record template on the triggering record – with its placeholders filled in. Either only if the content is empty or append below. Empty properties get the template's values. Each rule applies a template to a record only once, whatever the status does.",
     "Suggestions add the usual rules in one click:",
     "– “When Status → Done, set a date”,",
     "– “When the due date has passed, notify”,",
@@ -40551,7 +40575,7 @@
    "heading": "Edit properties",
    "anchor": "edit-properties",
    "paragraphs": [
-    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
+    "A click on the column header or View and properties opens the property dialog: name, type (one of 28 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
     "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
@@ -44328,15 +44352,16 @@
    "paragraphs": [
     "Month, week and day by a date field.",
     "– Week and day show an hourly grid with an all-day row and overlaps side by side.",
-    "– The Week overview shows the days as large cells without an hour grid: all-day records first, then those with a time. On phones in two columns, the eighth cell being the next week's first day. {since=0.17.1}",
+    "– The Week overview shows the days as large cells without an hour grid: all-day records first, then those with a time. Two columns on phones, the eighth cell being the next week's first day. {since=0.17.1}",
     "– Week numbers shows the calendar weeks: from Monday by ISO 8601, from Sunday week 1 is the one with 1 January. {since=0.17.1}",
-    "– Move appointments in 15-minute steps, extend or shorten them at their edges.",
-    "– Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
+    "– Colour by (view settings → General) shows records in their option's colour, e.g. one per person. {since=0.18.0}",
+    "– Move appointments in 15-minute steps, resize them at their edges.",
+    "– Drag whole-day entries (month view and all-day row) to another day, on touch devices after a short hold {since=0.16.1}; Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
     "– A click on an hour creates an appointment, All day + an all-day record.",
-    "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
-    "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
+    "– Every view has its own time zone, by default the browser's. A differing one shows below the header; otherwise it is in the options. {since=0.11.0}",
+    "– The week start (Monday or Sunday) is set per view; by default it follows your language: Sunday in English (US), else Monday.",
     "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.18.0}",
-    "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
+    "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens the options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
   {
@@ -45442,6 +45467,7 @@
     "Record done ⚡ trigger.record.done A record becomes done. out record, actor",
     "Date reached trigger.record.date A date of a record is reached or overdue. out record, date",
     "SLA at risk or missed trigger.record.sla A record's SLA deadline is at risk or missed. out record, level, target",
+    "Button pressed ⚡ trigger.record.button Someone presses a button. {since=0.18.0} out record, actor",
     "Form answer ⚡ trigger.form.submitted Someone submits a database's form. out record, answers, respondent",
     "Schedule trigger.schedule Daily, weekly or monthly at a time. out slot",
     "New page trigger.page.created A page is created. out page, actor",
@@ -45708,6 +45734,22 @@
    "paragraphs": [
     "/Workflow button puts a button into a document that starts a workflow with the trigger Start manually. If the trigger has input fields, the button shows a small form. After the click it says Started – editors of the workflow see the way to the runs.",
     "The trigger decides who may press it: by default the editors of the workflow, switchable to all members who see the page with the button. Guests and share links never see the button. The run always runs as the workflow's runner; the person who clicked is recorded as “Started by”."
+   ]
+  },
+  {
+   "slug": "workflows",
+   "page": "Workflows",
+   "heading": "Button property in databases",
+   "anchor": "button-property-in-databases",
+   "paragraphs": [
+    "A property of the type Button starts an automation by hand, for exactly one record. For example, check records first and approve them later:",
+    "– Add a Button property, for example “Approve”.",
+    "– Choose Set up automation in its settings. The new rule already has the button as its trigger.",
+    "– Set condition and action: only if “Checked” is ticked, then set the status to “Approved”.",
+    "– Check the record and press Approve.",
+    "The button is in tables, on cards, in lists and in the record. Flowplan then says whether something ran. One button can start several rules and workflows (trigger Button pressed).",
+    "Who may press it: whoever may edit the record. Under Visibility → Press in the property's settings you narrow that down to owners or groups. Every press is in the record's activity. Offline the button is disabled.",
+    "A button has no value: filters, sorting, formulas, forms and exports leave it out, share links and published pages never show it. Other properties cannot become a button."
    ]
   },
   {

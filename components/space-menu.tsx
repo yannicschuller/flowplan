@@ -7,7 +7,6 @@
 // the shared bundle. Each entry shows only when the person may do it; the
 // workspace passes what applies and does the work.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuSwitch } from "./menu-switch";
 import {
   Archive,
   ArrowDown,
@@ -96,11 +95,10 @@ export default function SpaceMenu(props: SpaceMenuProps) {
             <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
           </PageMenu.Item>
         ) : (
-          <PageMenu.CheckboxItem className="dropdown-item" checked={offline.kept} onSelect={() => props.onOffline?.(!offline.kept)}>
+          <PageMenu.SwitchItem className="dropdown-item" on={offline.kept} onSwitch={() => props.onOffline?.(!offline.kept)}>
             <CloudCheck />
             {t("Offline behalten", "Keep offline")}
-            <MenuSwitch on={offline.kept} />
-          </PageMenu.CheckboxItem>
+          </PageMenu.SwitchItem>
         )),
       entry(<DownloadSimple />, t("Als Markdown exportieren …", "Export as Markdown …"), props.onExport),
       entry(<Globe />, t("Im Web veröffentlichen …", "Publish on the web …"), props.onPublish),

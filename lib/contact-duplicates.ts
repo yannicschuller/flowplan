@@ -41,7 +41,7 @@ export const SCAN_MAX = 5000;
 const GROUPS_MAX = 200;
 export const MERGE_MAX = 20;
 // What Flowplan works out itself: never merged.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step", "button"]);
 // Lists whose values are joined.
 const LISTS = new Set(["relation", "multiselect", "files"]);
 

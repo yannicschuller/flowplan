@@ -33,7 +33,7 @@ import { ruleFieldIds, withoutHiddenRules } from "./field-required";
 //
 // Public readers (publications, share links, forms, webhooks, calendar
 // subscriptions without a person) only ever see properties without a read
-// rule; share links with edit rights change only properties without a write
+// rule, and no buttons (#2087); share links with edit rights change only properties without a write
 // rule narrower than "editors".
 import type { AccessRule, FieldAccess } from "./field-access-rules";
 export type { AccessRule, FieldAccess } from "./field-access-rules";
@@ -116,6 +116,8 @@ export function readableFieldIds(
   const visit = (field: Field, trail: Set<string>): boolean => {
     if (result.has(field.id)) return result.get(field.id)!;
     let ok = field.id === fields[0]?.id || ruleAllows(field.access?.read, viewer);
+    // A button is there to be pressed by someone with an account (#2087).
+    if (viewer.public && field.type === "button") ok = false;
     if (ok && trail.has(field.id)) return true;
     if (ok) {
       const deps = dependencies(field, fields);
@@ -136,7 +138,7 @@ export function hiddenFieldIds(
   fields: Field[],
   remote?: (field: Field) => boolean,
 ) {
-  if (!fields.some((f) => readRestricted(f) || f.type === "rollup"))
+  if (!fields.some((f) => readRestricted(f) || f.type === "rollup" || (viewer.public && f.type === "button")))
     return new Set<string>();
   const readable = readableFieldIds(viewer, fields, remote);
   return new Set(fields.filter((f) => !readable.has(f.id)).map((f) => f.id));
@@ -246,7 +248,7 @@ export async function keepRequiredRules(user: Identity, page: Page, next: Field[
 // anyone may look (a display on the wall, lib/displays/render), whatever the
 // person behind it may read.
 export async function restrictedFieldIds(user: Identity, fields: Field[]): Promise<Set<string>> {
-  return needsCheck(fields) ? hiddenFieldIds(publicViewer, fields, await remoteResolver(user, fields, 0, publicViewer)) : new Set();
+  return needsCheck(fields) || fields.some((f) => f.type === "button") ? hiddenFieldIds(publicViewer, fields, await remoteResolver(user, fields, 0, publicViewer)) : new Set();
 }
 export async function readableDatabase<D extends { fields: Field[]; settings?: DatabaseSettings }>(user: Identity, page: Page, d: D): Promise<D> {
   const settings = d.settings && (await shownVocabularySpaces(user, page, withoutHiddenPoints(d.settings, await hiddenFieldsFor(user, page, d.fields))));
@@ -308,7 +310,10 @@ export async function standingRights(userId: string | null | undefined, page: Pa
   const role = person ? await pageRole(person, page) : null;
   if (person && role) return { person, hidden: await hiddenFieldsFor(person, page, fields, role), locked: await unwritableFieldIds(person, page, fields) };
   const readable = readableFieldIds(publicViewer, fields);
-  return { person: null, hidden: publicHiddenFieldIds(fields), locked: new Set(fields.filter((f) => !canWriteField(publicViewer, f, readable)).map((f) => f.id)) };
+  const hidden = publicHiddenFieldIds(fields);
+  // A rule keeps its button: no value of it can be told.
+  for (const f of fields) if (f.type === "button" && !readRestricted(f)) hidden.delete(f.id);
+  return { person: null, hidden, locked: new Set(fields.filter((f) => !canWriteField(publicViewer, f, readable)).map((f) => f.id)) };
 }
 export const HIDDEN_FIELD_MESSAGE = "Eigenschaft kann nicht bearbeitet werden.";
 export function fieldWriteMessage(field: Pick<Field, "name">) {

@@ -18,6 +18,7 @@
 // built from the same parts, so they read alike.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent, MenuSubContent } from "./menu-sheet";
+import { MenuSwitch } from "./menu-switch";
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, DotsThreeOutline } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -28,6 +29,10 @@ import { nextMenuIndex } from "@/lib/menu-keys";
 
 // Set inside the sheet: closes it after an entry was chosen.
 const SheetMenu = createContext<(() => void) | null>(null);
+
+// Closes the menu, dropdown or sheet, for an entry that kept it open first
+// (SwitchItem).
+const CloseMenu = createContext<(() => void) | undefined>(undefined);
 
 // The level a sheet shows: null the first one, else the label of the Sub or
 // More that is open. Not set in the dropdown.
@@ -43,11 +48,13 @@ function useLevels(sheet: boolean) {
 
 // The content of a menu opened by a right click or a long press (the page
 // tree): Radix's, with the levels while it is a sheet.
-export function Content({ sheet, children, ...props }: { sheet: boolean } & Omit<ComponentPropsWithoutRef<typeof MenuContent>, "sheetTitle">) {
+export function Content({ sheet, onClose, children, ...props }: { sheet: boolean; onClose?: () => void } & Omit<ComponentPropsWithoutRef<typeof MenuContent>, "sheetTitle">) {
   const levels = useLevels(sheet);
   return (
     <MenuContent {...props} sheetTitle={levels.level ?? undefined}>
-      <Levels.Provider value={levels.value}>{children}</Levels.Provider>
+      <CloseMenu.Provider value={onClose}>
+        <Levels.Provider value={levels.value}>{children}</Levels.Provider>
+      </CloseMenu.Provider>
     </MenuContent>
   );
 }
@@ -73,13 +80,13 @@ export function Root({
   };
   if (!sheet)
     return (
-      <Dropdown.Root>
+      <Dropdown.Root open={open} onOpenChange={setOpen}>
         <Dropdown.Trigger className="icon-button" aria-label={label}>
           {icon}
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
-            {children}
+            <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
           </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
@@ -115,11 +122,13 @@ export function Root({
         }}
       >
         <SheetMenu.Provider value={close}>
-          <Levels.Provider value={levels.value}>
-            <div className="page-menu-sheet-list" role="menu" aria-label={label} onKeyDown={moveFocus}>
-              {children}
-            </div>
-          </Levels.Provider>
+          <CloseMenu.Provider value={close}>
+            <Levels.Provider value={levels.value}>
+              <div className="page-menu-sheet-list" role="menu" aria-label={label} onKeyDown={moveFocus}>
+                {children}
+              </div>
+            </Levels.Provider>
+          </CloseMenu.Provider>
         </SheetMenu.Provider>
       </Modal>
     </>
@@ -203,6 +212,28 @@ export function CheckboxItem({ checked, ...props }: ItemProps & { checked: boole
     >
       {props.children}
     </button>
+  );
+}
+
+// An entry with a switch at its end: the menu stays open, so one sees it
+// change and can go on (#2101). `onSwitch` may answer false when something
+// else needs the screen now; the menu then closes.
+export function SwitchItem({ on, onSwitch, children, ...props }: Omit<ItemProps, "onSelect"> & { on: boolean; onSwitch?: () => unknown }) {
+  const close = useContext(CloseMenu);
+  return (
+    <CheckboxItem
+      {...props}
+      checked={on}
+      onSelect={(event) => {
+        event.preventDefault();
+        void Promise.resolve(onSwitch?.()).then((done) => {
+          if (done === false) close?.();
+        });
+      }}
+    >
+      {children}
+      <MenuSwitch on={on} />
+    </CheckboxItem>
   );
 }
 

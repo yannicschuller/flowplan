@@ -2020,6 +2020,18 @@
         ]
       },
       {
+        "type": "trigger.record.button",
+        "category": "trigger",
+        "name": [
+          "Knopf gedrückt",
+          "Button pressed"
+        ],
+        "description": [
+          "Jemand drückt in einem Eintrag einen Knopf (eine Eigenschaft der Datenbank).",
+          "Someone presses a button in a record (a property of the database)."
+        ]
+      },
+      {
         "type": "trigger.form.submitted",
         "category": "trigger",
         "name": [

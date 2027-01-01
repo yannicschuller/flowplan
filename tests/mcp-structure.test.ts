@@ -142,6 +142,10 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   };
   assert.deepEqual(await layout({ mode: "week", overview: true, weekNumbers: true }), { ...storedCal.calendar, overview: true, weekNumbers: true });
   assert.deepEqual(await layout({ mode: "week" }), { ...storedCal.calendar, weekNumbers: true });
+  // "Farbe nach" (#2093): by name, only a select property, "" ends it.
+  assert.equal((await layout({ colorField: select.name }))!.colorField, select.id);
+  assert.ok((await layout({ colorField: date.name }).catch((e: Error) => e)) instanceof Error);
+  assert.equal((await layout({ colorField: "" }))!.colorField, undefined);
   assert.equal(storedCal.default, true);
   // Filters, a filter group, sorts and the visible properties.
   const changed = await ok(benWrite, "set_view", {

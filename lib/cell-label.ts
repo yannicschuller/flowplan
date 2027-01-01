@@ -179,6 +179,9 @@ function typeLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: 
     case "time":
       return typeof value === "number" && value > 0 ? formatDuration(value) : "";
     // SLA tracking (#1264): the state's name.
+    // A button has no value (#2087).
+    case "button":
+      return "";
     case "sla":
       return typeof value === "string" && Object.hasOwn(SLA_STATE_TEXT, value) ? t(...SLA_STATE_TEXT[value as keyof typeof SLA_STATE_TEXT]) : "";
     case "rollup":

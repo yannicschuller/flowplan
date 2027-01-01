@@ -32,7 +32,7 @@ import type { RenderScope } from "./placeholders";
 import { runTaskActions } from "../automation-task";
 
 type Cells = Record<string, unknown>;
-export type RecordEvent = "created" | "form" | "updated" | "overdue" | "sla";
+export type RecordEvent = "created" | "form" | "updated" | "overdue" | "sla" | "button";
 const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
 
 // Whether a node runs inline here: inline-capable, and record actions only
@@ -45,7 +45,7 @@ export function runsInline(node: WorkflowNode) {
 }
 
 // The rules' trigger check (lib/automations.ts triggered(), unchanged).
-function ruleTriggered(a: Automation, event: RecordEvent, before: Cells | null, after: Cells, fields: Field[]) {
+function ruleTriggered(a: Automation, event: RecordEvent, before: Cells | null, after: Cells, fields: Field[], pressed?: string) {
   const t = a.trigger;
   if (t.type === "created") return event === "created" || event === "form";
   if (t.type === "form") return event === "form";
@@ -53,6 +53,8 @@ function ruleTriggered(a: Automation, event: RecordEvent, before: Cells | null, 
   // SLA at risk / missed (#1264): lib/sla-server.ts names the rule (`only`).
   if (t.type === "sla") return event === "sla";
   if (event === "sla") return false;
+  // A button was pressed (#2087): the rules of this button.
+  if (t.type === "button") return event === "button" && t.field === pressed;
   if (t.type === "schedule") return false;
   if (event !== "updated" || !before) return false;
   const field = fields.find((f) => f.id === t.field);
@@ -186,7 +188,7 @@ const asksHidden = (a: Automation, hidden: Set<string>) => ("field" in a.trigger
 // The database rules of a record's database for one event, through the
 // engine: each rule a graph, all of them writing into one batch (the old
 // runAutomations, same results). Returns how many rules fired.
-export async function runRuleAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEvent; before?: Cells | null; only?: string }) {
+export async function runRuleAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEvent; before?: Cells | null; only?: string; field?: string }) {
   const settings = await databaseSettings(input.page.id);
   const automations = (settings.automations || []).filter((a) => a.enabled && (!input.only || a.id === input.only) && !a.workflow);
   if (!automations.length) return 0;
@@ -197,7 +199,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
   const tasks: Automation[] = [];
   const rightsOf = ruleRights(batch, input.actor);
   for (const a of automations) {
-    if (!ruleTriggered(a, input.event, input.before ?? null, batch.row.cells, batch.fields)) continue;
+    if (!ruleTriggered(a, input.event, input.before ?? null, batch.row.cells, batch.fields, input.field)) continue;
     const rights = await rightsOf(a.createdBy || null);
     if (asksHidden(a, rights.hidden)) continue;
     const record = { id: batch.rowId, database: { id: input.page.id }, fields: rights.cells };
@@ -295,7 +297,7 @@ type InlineTrigger = { page_id: string; node_id: string; version_id: string; kin
 // The workflows of this database whose trigger has an immediate part, for a
 // record event (and "done" when it just became done). One indexed lookup
 // when there are none.
-export async function runInlineWorkflows(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEvent; before?: Cells | null; after?: Cells; done?: boolean }) {
+export async function runInlineWorkflows(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEvent; before?: Cells | null; after?: Cells; done?: boolean; field?: string }) {
   const kinds = recordEventKinds(input.event, input.done);
   if (!kinds.length) return 0;
   if (!(await workflowListeners(input.page.workspace_id, kinds, input.page.id)).inline.size) return 0;
@@ -331,7 +333,7 @@ export async function runInlineWorkflows(input: { page: Page; rowId: string; act
       origin_run_id: origin?.runId ?? null,
       depth: origin ? origin.depth + 1 : 0,
     };
-    const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...(input.before || {}), ...(input.after || {}) }), via: input.event === "form" ? "form" : "app" };
+    const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...(input.before || {}), ...(input.after || {}) }), via: input.event === "form" ? "form" : "app", field: input.field };
     if (!(await triggerMatches(node.type, node.config, event, payload, t.runner_id ? ({ id: t.runner_id } as Identity) : null))) continue;
     if (await startInlineRun({ trigger: t, graph, node, event, payload, actor: input.actor, record: input })) started++;
   }

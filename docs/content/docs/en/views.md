@@ -60,15 +60,16 @@ The kanban view groups cards into columns, for example by status, select, person
 Month, week and day by a date field.
 
 - Week and day show an hourly grid with an all-day row and overlaps side by side.
-- The **Week overview** shows the days as large cells without an hour grid: all-day records first, then those with a time. On phones in two columns, the eighth cell being the next week's first day. {since=0.17.1}
+- The **Week overview** shows the days as large cells without an hour grid: all-day records first, then those with a time. Two columns on phones, the eighth cell being the next week's first day. {since=0.17.1}
 - **Week numbers** shows the calendar weeks: from Monday by ISO 8601, from Sunday week 1 is the one with 1 January. {since=0.17.1}
-- Move appointments in 15-minute steps, extend or shorten them at their edges.
-- Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
+- **Colour by** (view settings → **General**) shows records in [their option's colour](/database-properties#option-colours), e.g. one per person. {since=0.18.0}
+- Move appointments in 15-minute steps, resize them at their edges.
+- Drag whole-day entries (month view and all-day row) to another day, on touch devices after a short hold {since=0.16.1}; <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
 - A click on an hour creates an appointment, **All day +** an all-day record.
-- Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}
-- The **week start** (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
+- Every view has its own time zone, by default the browser's. A differing one shows below the header; otherwise it is in the options. {since=0.11.0}
+- The **week start** (Monday or Sunday) is set per view; by default it follows your language: Sunday in [English (US)](/languages), else Monday.
 - Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day. Arrow keys change the hour, <kbd>Enter</kbd> creates an appointment. {since=0.18.0}
-- **On a phone** {since=0.11.0}: the icon beside the month (**Calendar options**) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and **+ New**. The week shows three days at a time and swipes sideways.
+- **On a phone** {since=0.11.0}: the icon beside the month (**Calendar options**) opens the options. Tap a day to see its records below, with the ⋮⋮ handle to move them and **+ New**. The week shows three days at a time and swipes sideways.
 
 ### Subscribe to a calendar
 

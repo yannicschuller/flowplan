@@ -55,7 +55,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
 
   // The first level fits the screen: what one looks for, the trash last.
   await openPageMenu(page);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Umbenennen …", "Verschieben …", "Duplizieren", "Kommentare", "Exportieren …", "Darstellung …", "Mehr …", "In den Papierkorb"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Lesemodus", "Umbenennen …", "Verschieben …", "Duplizieren", "Kommentare", "Exportieren …", "Darstellung …", "Mehr …", "In den Papierkorb"]);
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeInViewport({ ratio: 1 });
   // A level of its own names itself and leads back, by its row and by the
   // browser's back; the page stays.

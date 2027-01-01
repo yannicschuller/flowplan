@@ -110,6 +110,7 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "ai.prompt:fields": ["Felder der JSON-Antwort", "Fields of the JSON answer"],
   "trigger.webhook:fields": ["Erwartete Felder (für die Platzhalter)", "Expected fields (for placeholders)"],
   "trigger.webhook:mode": ["Absicherung", "Protection"],
+  "trigger.record.button:field": ["Knopf", "Button"],
   "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
   "trigger.record.sla:target": ["Frist", "Target||time"],
   "trigger.flowlet.event:event": ["Ereignis", "Event"],

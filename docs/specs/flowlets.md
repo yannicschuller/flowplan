@@ -218,7 +218,9 @@ version, not load it: only `plugins.active_version` loads.**
 - `blocks[].surfaces`: `page`, `home` (both the default when left out),
   `dashboard`, `database` (a view type "Flowlet"; the view's filter, sort and
   search are applied by the server, the first data source is bound to the
-  view), `whiteboard` (an element with a frame). `context.surface` names it.
+  view), `record` (the same view's block in every record, below the
+  properties, when the view says so: `view.flowletInRecords`), `whiteboard`
+  (an element with a frame). `context.surface` names it.
   It decides where a block is offered; one placed already keeps running when
   a later version drops the place.
 - What a tile, a view (`view.flowlet`) and an element store: `pluginId`,
@@ -227,6 +229,12 @@ version, not load it: only `plugins.active_version` loads.**
   bindings change only through `dashboard.flowlet` and `database.flowlet`
   (editors; the latter does not raise the database's version):
   `dashboard.save` and `database.update` keep what is stored.
+- In a record (`record`, #2092) the host binds the first data source to the
+  database without the view (its filter may leave the record out) and sends
+  the record's id with each query: the answer holds that record alone, or
+  none when the reader may not see it. The state is the view's; `state.set`
+  and `state.patch` answer `read-only`. Not in linked databases, and nothing
+  shows where the Flowlet is missing.
 - A whiteboard element is `type: "embed"` without `src` and `url`, with
   `flowlet`, `flowletBindings`, `flowletData`: older clients keep it and draw
   a placeholder. Its frame gets the pointer only after "Use"; the state is
