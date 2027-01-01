@@ -352,6 +352,8 @@ export function Select({
   return (
     <span
       ref={wrapper}
+      // While the list is open Escape closes it, not the dialog around it.
+      data-layer={open ? "" : undefined}
       className={`fp-select${props.disabled ? " disabled" : ""}${open ? " open" : ""} ${className}`}
       style={style}
       aria-disabled={props.disabled || undefined}

@@ -1233,16 +1233,16 @@ td {
   font-size: var(--text-s);
 }
 /* The value in the middle whatever is below it, so neighbouring tiles have
-   theirs on one height. */
-.number {
+   theirs on one height (the tile itself is named "number" too). */
+.tile > .number {
   display: flex;
   flex-direction: column;
 }
-.number::before {
+.tile > .number::before {
   content: "";
 }
-.number::before,
-.number .under {
+.tile > .number::before,
+.tile > .number > .under {
   flex: 1 1 0;
 }
 .number .value {

@@ -332,13 +332,13 @@ for (const viewport of [
 
 // … with the sizes as drawn: what the areas reach out from is as large on
 // a touch screen as with a mouse, at the iPad's width (#681). (Touch screens
-// show a page's tools in the tree all the time, beside a shorter title; a
-// table's "+" fills its header cell, and a record's "Eigenschaften" is
-// 36 px high: all as before.)
+// show a page's tools in the tree and a space's beside its name all the
+// time, so both names are shorter there; a table's "+" fills its header
+// cell, and a record's "Eigenschaften" is 36 px high: all as before.)
 const DRAWN = [
   ".sidebar-top > *",
   ".main-nav > button",
-  ".nav-section-title > *",
+  ".nav-section-title > :not(.space-toggle)",
   ".sidebar .ui-section-header > *",
   ".page-nav",
   ".add-space",
