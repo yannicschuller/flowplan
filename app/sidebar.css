@@ -275,10 +275,13 @@
   .sidebar .ui-section-header-label {
     position: relative;
   }
-  /* The favourites' title has no tools beside it: the whole row folds the
-     section, so there is no dead room above the first favourite. */
+  /* The favourites' title has no tools beside it: the area is the whole
+     row, so there is no dead room above the first favourite. */
+  .sidebar .favorites-section .ui-section-header {
+    position: relative;
+  }
   .sidebar .favorites-section button.ui-section-header-label {
-    flex: 1;
+    position: static;
   }
   .sidebar button.ui-section-header-label::after {
     content: "";
