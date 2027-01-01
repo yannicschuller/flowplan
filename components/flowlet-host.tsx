@@ -52,8 +52,8 @@ export function FlowletHost({
   editable: boolean;
   fill?: boolean;
   // A database view: the first data source is this view, searched and
-  // filtered as the reader does.
-  view?: { databaseId: string; viewId: string; state: () => Record<string, unknown> };
+  // filtered as the reader does. In a record it is that record alone.
+  view?: { databaseId: string; viewId?: string; recordId?: string; state: () => Record<string, unknown> };
   // The records or the reader's search changed: subscriptions ask again.
   revision?: unknown;
   onSave: (patch: { data?: string; bindings?: string }) => Promise<unknown> | void;
@@ -150,11 +150,13 @@ export function FlowletHost({
         editable,
         pageId,
         surface,
+        // Live messages: only among those who may read the record.
+        rowId: now.view?.recordId,
         fill,
         ...(now.onMenu ? { onMenu: (menu) => latest.current.onMenu?.(menu) } : {}),
         block: () => blockId,
         maxData: MAX_SURFACE_DATA,
-        ...(now.view && source ? { viewSource: { source, state: () => latest.current.view?.state() ?? {} } } : {}),
+        ...(now.view && source ? { viewSource: { source, recordId: now.view.recordId, state: () => latest.current.view?.state() ?? {} } } : {}),
         onData: (data) => {
           pending.current = data;
           if (timer.current) clearTimeout(timer.current);
@@ -213,7 +215,8 @@ export function FlowletHost({
   const name = placement.label || "Flowlet";
   return (
     <div ref={root} className={`flowlet-host is-${surface}${fill ? " is-fill" : ""}`} data-status={status}>
-      {status === "missing" ? (
+      {/* Nothing in a record: the view says what is wrong. */}
+      {status === "missing" && surface !== "record" ? (
         <p className="flowlet-host-note" role="status">
           <WarningCircle size={16} aria-hidden />
           <span>
@@ -225,7 +228,7 @@ export function FlowletHost({
           </span>
         </p>
       ) : (
-        status !== "ready" && (
+        status !== "ready" && surface !== "record" && (
           <p className="flowlet-host-note">
             <span>
               <strong>{name}</strong>{" "}

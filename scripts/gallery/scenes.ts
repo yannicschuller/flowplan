@@ -192,12 +192,16 @@ async function sharingExample(ctx: SceneContext) {
 // approval itself.
 function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   const dir = join(process.cwd(), folder);
+  return zipBuffer(
+    readdirSync(dir).map((file): [string, Buffer] => {
+      const bytes = readFileSync(join(dir, file));
+      return [file, file === "flowplan-plugin.json" ? Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name })) : bytes];
+    }),
+  );
+}
+function zipBuffer(files: [string, Buffer][]): Promise<Buffer> {
   const zip = new ZipFile();
-  for (const file of readdirSync(dir)) {
-    let bytes = readFileSync(join(dir, file));
-    if (file === "flowplan-plugin.json") bytes = Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name }));
-    zip.addBuffer(bytes, file);
-  }
+  for (const [name, bytes] of files) zip.addBuffer(bytes, name);
   zip.end();
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -258,6 +262,46 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "e
   }
   if (!flowlet) throw new Error(`flowlet ${name}: not uploaded`);
   return flowlet;
+}
+// Events of an invented world with the official calendar as a view that also
+// stands in the records.
+async function inventedEvents(ctx: SceneContext) {
+  const { flowletFiles } = await import("../../lib/marketplace-official-extra/flowlets");
+  const name = "Custom calendar";
+  const find = async () => ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
+  if (!(await find()))
+    await ctx.api.post("/api/flowlets", {
+      headers: { origin: ctx.origin },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "custom-calendar.zip", mimeType: "application/zip", buffer: await zipBuffer(flowletFiles("custom-calendar")) } },
+    });
+  const flowlet = (await find())!;
+  const db = await ctx.fixture({ kind: "database", title: "Chronicle" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const cal = {
+    week: Array.from({ length: 10 }, (_, i) => `${i + 1}-ten`),
+    start: 0,
+    months: ["Tethmarifrin", "Solverin", "Averstrand", "Kelmorin", "Dunmarra"].map((n) => ({ n, d: 40 })),
+    first: 1,
+    era: "",
+    before: "",
+    format: [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ", year " }, { p: "year" }],
+  };
+  const properties = { title: "title", day: "day", category: "kind", dateText: "text" };
+  await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: db });
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Event", type: "text" },
+      { id: "kind", name: "Kind", type: "select", options: ["Battle", "Council"], optionColors: { Battle: "red", Council: "blue" } },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
+    ],
+    views: [{ id: "flowlet", name: "Calendar", type: "flowlet", filters: [], sorts: [], flowlet: { pluginId: flowlet.id, blockType: "custom-calendar", label: name, bindings: JSON.stringify({ events: { database: db, properties } }), data: JSON.stringify({ cal }) }, flowletInRecords: true }],
+  });
+  const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Council of Nine", kind: "Council", day: 12, text: "3-ten of 2nd, Tethmarifrin, year 1" } });
+  return { db, row };
 }
 // A task database for the example (fixed dates, nothing depends on today),
 // with the example's binding to it.
@@ -465,6 +509,39 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// Records checked first, then approved with a button property (#2087).
+async function buttonExample(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Expenses" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "checked", name: "Checked", type: "checkbox" },
+      { id: "status", name: "Status", type: "select", options: ["New", "Approved"], optionColors: { New: "gray", Approved: "green" } },
+      { id: "approve", name: "Approve", type: "button" },
+    ],
+    views: [
+      { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true, phoneFields: ["status", "approve"] },
+      { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
+    ],
+  });
+  const rule = {
+    id: "approve",
+    name: "Approve checked records",
+    enabled: true,
+    trigger: { type: "button", field: "approve" },
+    conditions: [{ field: "checked", op: "eq", value: "true" }],
+    actions: [{ type: "set", field: "status", value: "Approved" }],
+  };
+  await ctx.command({ action: "database.settings", pageId: db, settings: { automations: [rule] } });
+  const rows: string[] = [];
+  for (const [title, checked, status] of [["Train to Hamburg", true, "New"], ["Hotel, two nights", false, "New"], ["Team lunch", true, "Approved"]] as const)
+    rows.push((await ctx.command({ action: "row.create", pageId: db, cells: { title, checked, status } })).id);
+  return { db, rows };
+}
 // A price list whose quantity is required only for prices (#1953), with the
 // settings of that property open.
 async function openRequiredWhen(page: Page, ctx: SceneContext) {
@@ -593,6 +670,35 @@ async function formulaDateExample(ctx: SceneContext) {
   });
   for (const [title, birthday] of [["Ana", "2025-10-08"], ["Ben", "2025-10-21"], ["Chloé", "2025-10-27"]])
     await ctx.command({ action: "row.create", pageId: db, cells: { title, birthday } });
+  return db;
+}
+// A family's calendar coloured by person (#2093), on fixed days in 2031.
+async function familyCalendar(ctx: SceneContext, mode: "month" | "week" | "overview") {
+  const db = await ctx.fixture({ kind: "database", title: "Family calendar" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "date", name: "Date", type: "date" },
+      { id: "end", name: "End", type: "date" },
+      { id: "who", name: "Who", type: "select", options: ["Anna", "Ben", "Mia", "Everyone"], optionColors: { Anna: "pink", Ben: "green", Mia: "yellow", Everyone: "purple" } },
+    ],
+    views: [
+      { id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "date", endDateField: "end", default: true, calendar: { mode: mode === "month" ? "month" : "week", ...(mode === "overview" ? { overview: true } : {}), timeZone: "UTC", weekStart: "monday", colorField: "who" } },
+    ],
+  });
+  for (const [title, date, end, who] of [
+    ["Dentist", "2031-03-12T08:00:00Z", "2031-03-12T09:00:00Z", "Anna"],
+    ["Football", "2031-03-12T15:00:00Z", "2031-03-12T16:30:00Z", "Ben"],
+    ["Piano lesson", "2031-03-13T13:00:00Z", "2031-03-13T14:00:00Z", "Mia"],
+    ["School fair", "2031-03-14T13:00:00Z", "2031-03-14T16:00:00Z", "Everyone"],
+    ["Weekend trip", "2031-03-15", "2031-03-16", "Everyone"],
+    ["Plumber", "2031-03-11T09:00:00Z", "2031-03-11T10:00:00Z", ""],
+  ])
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, date, end, ...(who ? { who } : {}) } });
   return db;
 }
 // A flashcard deck of its own (Front/Back) with a study view.
@@ -6483,6 +6589,22 @@ const editorScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
+  // While reading, the way back to writing stands where reading mode was (#2100).
+  {
+    id: "page-menu-reading",
+    group: "Mobile-only",
+    title: "Page actions menu while reading",
+    devices: ["phone"],
+    covers: ["components/page-menu.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Packing list", html: "<p>Tent, stove, map.</p>" });
+      await ctx.open(`#page=${id}`);
+      await pageAction(page, "Reading mode");
+      await menu(page).waitFor({ state: "detached" });
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
   // A read-only page (#1934): what it keeps from working is greyed out.
   {
     id: "page-menu-read-only",
@@ -8203,6 +8325,35 @@ const databaseScenes: Scene[] = [
       await page.locator(".device-calendar-notice").waitFor();
     },
   },
+  // Entries in their option's colour (#2093): a family calendar, one colour
+  // per person; the days are fixed.
+  ...(["month", "week", "overview"] as const).map((mode) => ({
+    id: `database-calendar-colors-${mode}`,
+    group: "Databases" as const,
+    title: `Calendar – ${mode} coloured by a property`,
+    covers: ["components/database-calendar.tsx", "lib/timeline-groups.ts", "components/calendar-overview.tsx"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const db = await familyCalendar(ctx, mode);
+      await ctx.open(`#page=${db}&view=cal`);
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.locator(".calendar-option").first().waitFor();
+    },
+  })),
+  {
+    id: "database-calendar-colors-setting",
+    group: "Databases",
+    title: "Calendar – Colour by in the view settings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const db = await familyCalendar(ctx, "month");
+      await ctx.open(`#page=${db}&view=cal`);
+      await page.getByTitle("View and properties", { exact: true }).click();
+      await waitDialog(page, "Configure view");
+      await page.getByRole("dialog").getByLabel(/^Colou?r by$/).first().scrollIntoViewIfNeeded();
+    },
+  },
   // Its month and week in the calendar's own colour (#1737); the calendar is
   // moved to the fixed days.
   ...(["month", "week", "overview"] as const).map((mode) => ({
@@ -8652,7 +8803,8 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
-      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+      // From its top, so no button of the properties is cut in half.
+      await record.locator(".record-feed").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
   },
   // Time entries of a record: the newest five (#1773), and an owner adding
@@ -8767,6 +8919,54 @@ const databaseScenes: Scene[] = [
       await openMore(page, "Rules");
       await menu(page).getByRole("menuitem", { name: /^SLA \(deadlines\)/ }).click();
       await waitDialog(page, /^SLA ·/);
+    },
+  },
+  {
+    id: "button-property-table",
+    group: "Databases",
+    title: "Button property – table",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".record-button").nth(2).waitFor();
+    },
+  },
+  {
+    id: "button-property-board",
+    group: "Databases",
+    title: "Button property – board",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}&view=board`);
+      await page.locator(".record-card-wrap .record-button").nth(2).waitFor();
+    },
+  },
+  {
+    id: "button-property-record",
+    group: "Databases",
+    title: "Button property – record",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db, rows } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}&row=${rows[0]}`);
+      await dialog(page, RECORD).locator(".record-button").waitFor();
+    },
+  },
+  {
+    id: "button-property-settings",
+    group: "Databases",
+    title: "Button property – settings",
+    covers: ["components/button-field-settings.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      // Phones: as a table, whose heads open the settings.
+      if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Approve" }).click();
+      await waitDialog(page, "Edit property");
+      await page.locator(".button-field-uses li").waitFor();
     },
   },
   // Flowlets (#1318): the example task list in a page, bound to a database
@@ -8958,6 +9158,33 @@ const databaseScenes: Scene[] = [
       await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
     },
   },
+  // The view's Flowlet in the records too (#2092): the custom calendar's date.
+  ...(["flowlet-in-record", "flowlet-in-record-change", "flowlet-in-record-setting"] as const).map((id): Scene => ({
+    id,
+    group: "Databases",
+    title: id === "flowlet-in-record" ? "A Flowlet in a record" : id === "flowlet-in-record-change" ? "A Flowlet in a record: changing the date" : "Flowlet view: in every record",
+    covers: ["components/flowlet-host.tsx", "components/flowlet-block.ts", "components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const { db, row } = await inventedEvents(ctx);
+      if (id === "flowlet-in-record-setting") {
+        await ctx.open(`#page=${db}&view=flowlet`);
+        await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByRole("button", { name: "Council of Nine" }).first().waitFor();
+        await page.getByTitle("View and properties", { exact: true }).click();
+        await waitDialog(page, "Configure view");
+        await dialog(page, "Configure view").getByLabel("Show in every record too").scrollIntoViewIfNeeded();
+        return;
+      }
+      await ctx.open(`#page=${db}&row=${row}`);
+      const frame = page.frameLocator(".flowlet-host.is-record .plugin-block-frame");
+      const change = frame.getByRole("button", { name: "Change date" });
+      await change.waitFor();
+      if (id === "flowlet-in-record-change") {
+        await change.click();
+        await frame.getByRole("button", { name: "Save date" }).waitFor();
+      }
+      await page.locator(".flowlet-host.is-record").scrollIntoViewIfNeeded();
+    },
+  })),
   {
     id: "flowlet-whiteboard",
     group: "Whiteboard",

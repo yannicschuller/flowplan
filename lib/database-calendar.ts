@@ -27,6 +27,9 @@ export const calendarSchema = z.object({
   overview: z.boolean().optional(),
   // Calendar weeks numbered (#1904, lib/calendar-week.ts); off by default.
   weekNumbers: z.boolean().optional(),
+  // "Farbe nach" (#2093): a select property whose options colour the entries
+  // (barColor in lib/timeline-groups.ts, as in the timeline); off by default.
+  colorField: z.string().max(200).optional(),
 });
 export const isWeekend = (date: string) =>
   Temporal.PlainDate.from(date).dayOfWeek >= 6;

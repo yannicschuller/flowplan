@@ -58,6 +58,8 @@ import TicketThread from "./ticket-thread";
 import { RecordRepeat } from "./record-repeat";
 import { CalendarEventSettings } from "./calendar-event-settings";
 import { DatabaseTools } from "./database-tools";
+import { RecordButton } from "./record-button";
+import { isButton, withoutButtons, type PressResult } from "@/lib/record-button";
 import { RecordSubtasks } from "./record-subtasks";
 import { BoardWipSettings, WipCount } from "./board-wip";
 import { RecordTime } from "./record-time";
@@ -76,6 +78,7 @@ import { appCache, rowKey } from "@/lib/swr-cache";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
 import { tagByName, useTagOptions } from "./tag-options-context";
+import { timelineColorField } from "@/lib/timeline-groups";
 import { TagSymbol } from "./tag-symbol";
 import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
@@ -399,6 +402,9 @@ const DatabaseTimeline = dynamic(() => loadView(() => import("./database-timelin
 const DatabaseChart = dynamic(() => loadView(() => import("./database-chart")), { ssr: false, loading: () => <ViewSkeleton type="chart" /> });
 // The AI summary dialog (Markdown and code highlighting): loaded with its
 // first opening and kept mounted from then on.
+// A button's settings, and "Automation einrichten" (#2087).
+const ButtonFieldSettings = dynamic(() => loadView(() => import("./button-field-settings").then((m) => ({ default: m.ButtonFieldSettings }))), { ssr: false });
+const DatabaseToolPanels = dynamic(() => loadView(() => import("./database-tool-panels")), { ssr: false });
 const AiSummaryDialog = dynamic(() => loadView(() => import("./ai-summary").then((m) => ({ default: m.AiSummaryDialog }))), { ssr: false });
 const DatabaseForm = dynamic(() => loadView(() => import("./database-form")), { ssr: false, loading: () => <ViewSkeleton type="form" /> });
 // A record's QR code and the QR label sheets (#448): loaded on first use.
@@ -467,6 +473,8 @@ const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m)
 export type DatabaseData = {
   images?: PageImage[];
   relationPairs?: RelationPair[];
+  // The workflows a button property starts, by its id (#2087).
+  buttonWorkflows?: Record<string, { id: string; title: string }[]>;
   database: Database;
   rows: Row[];
   rowTemplates: { id: string; name: string; is_default: number }[];
@@ -537,6 +545,7 @@ const fieldNames: Record<FieldType, [string, string]> = {
   created_by: ["Erstellt von", "Created by"],
   updated_by: ["Bearbeitet von", "Edited by"],
   files: ["Dateien", "Files"],
+  button: ["Knopf", "Button"],
   id: ["ID (Ticketnummer)", "ID (ticket number)"],
   progress: ["Fortschritt der Unteraufgaben", "Subtask progress"],
   time: ["Zeiterfassung", "Time tracking"],
@@ -663,6 +672,7 @@ const computedTypes = [
   "progress",
   "last_contact",
   "next_step",
+  "button",
   "time",
   "formula",
   "rollup",
@@ -2796,7 +2806,7 @@ function DatabaseViewBody({
   const targetPage = !newField ? undefined : fieldDraft.type === "relation" ? fieldDraft.relationPage : fieldDraft.type === "rollup" ? rollupRelation?.relationPage : undefined;
   const targetFields = (pageId: string | undefined) =>
     pageId === page.id ? fields : (relationTarget?.id === pageId && relationTarget?.fields) || data.relatedSchemas?.[pageId || ""];
-  const rollupFields = rollupRelation ? targetFields(rollupRelation.relationPage) || [] : [];
+  const rollupFields = rollupRelation ? withoutButtons(targetFields(rollupRelation.relationPage) || []) : [];
   const rollupProperty = rollupFields.find(
     (f) => f.id === fieldDraft.rollupField,
   );
@@ -2895,6 +2905,25 @@ function DatabaseViewBody({
     timerField && timerButtonShown({ editable, locked: !!page.locked, rowRole: r.role, readOnlyFields: data.readOnlyFields, fieldId: timerField.id }) ? (
       <RowTimerButton pageId={page.id} rowId={r.id} fieldId={timerField.id} title={title} running={runningTimer} onChanged={() => void onRefresh().catch(() => {})} onError={onError} />
     ) : null;
+  // A button property (#2087): who may change it in this record may press it.
+  const [ruleForButton, setRuleForButton] = useState<string | null>(null);
+  const setUpButton = editable && allowFieldChanges && !page.locked && data.sourceVersion === undefined ? setRuleForButton : undefined;
+  const recordButton = (r: Row, f: Field) => (
+    <RecordButton
+      key={f.id}
+      rowId={r.id}
+      field={f}
+      allowed={!!editable && !page.locked && rowEditable(r) && !fieldLocked(r, f)}
+      reason={lockedTitle(f, r)}
+      press={async () => (await act({ action: "row.button", rowId: r.id, fieldId: f.id })) as PressResult | null}
+      onSetUp={setUpButton && (() => setUpButton(f.id))}
+    />
+  );
+  // On cards and list entries (buttons themselves) they stand beside them.
+  const recordButtons = (r: Row, list: readonly Field[]) => {
+    const own = list.filter(isButton);
+    return own.length > 0 ? <span className="record-buttons">{own.map((f) => recordButton(r, f))}</span> : null;
+  };
   const lockedTitle = (f: Field, r?: Row) =>
     lockedFields.has(f.id)
       ? describeRule(f.access?.write, "write", data.groups || [], t)
@@ -4054,6 +4083,7 @@ function DatabaseViewBody({
   // row stays low, components/more-values.tsx).
   function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell", most = Infinity) {
     const v = r.cells[f.id];
+    if (isButton(f)) return place === "button" ? null : recordButton(r, f);
     // Formatted text (#126).
     if (isFormattedText(f, fields))
       return cellText(v).trim() ? <InlineText value={cellText(v)} links={place !== "button"} oneLine={place === "button" || (place === "cell" && !wrapCells)} /> : <span className="muted">—</span>;
@@ -4556,7 +4586,7 @@ function DatabaseViewBody({
     return (
       <div
         key={r.id}
-        className={`record-card-wrap ${dropClass(r, groupKey)}${timerField ? " has-row-timer" : ""}`}
+        className={`record-card-wrap ${dropClass(r, groupKey)}${timerField ? " has-row-timer" : ""}${visibleFields.some(isButton) ? " has-record-buttons" : ""}`}
         data-row-id={r.id}
         data-row-group={groupKey}
       >
@@ -4613,6 +4643,7 @@ function DatabaseViewBody({
             <ArrowSquareOut size={14} />
           </span>
         </button>
+        {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
         {editable && orderHandle(r, groupKey)}
       </div>
@@ -5682,6 +5713,7 @@ function DatabaseViewBody({
             {line.after.map(property)}
           </span>
         </button>
+        {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
       </div>
     );
@@ -5763,6 +5795,8 @@ function DatabaseViewBody({
         title={recordTitleText(r) || t("Ohne Titel", "Untitled")}
         icon={r.icon ? <PageIcon name={r.icon} size={16} className="row-icon" /> : undefined}
         chips={phoneChips(r)}
+        // The view's choice of properties, else the visible buttons.
+        buttons={recordButtons(r, Array.isArray(view.phoneFields) ? phoneFields : visibleFields)}
         selected={selection.has(r.id)}
         selecting={selection.size > 0}
         docked={dockedId === r.id}
@@ -6084,7 +6118,7 @@ function DatabaseViewBody({
   function phoneSheetBody(sheet: Exclude<PhoneSheet, null>) {
     return sheet === "search" ? (
       <>
-        <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
+        <SearchScope fields={withoutButtons(fields)} value={searchField} onChange={setSearchIn} />
         <p className="phone-search-count muted" role="status">
           {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
         </p>
@@ -6347,7 +6381,7 @@ function DatabaseViewBody({
       {/* Compact (#852): only a search field, while asked for or searching. */}
       {compact && (compactSearch || !!query) && (
         <div className="database-compact-search">
-          <SearchChip key={searchRequest} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} startOpen onFold={() => setCompactSearch(false)} />
+          <SearchChip key={searchRequest} query={query} onQuery={setQuery} fields={withoutButtons(fields)} searchIn={searchField} onSearchIn={setSearchIn} startOpen onFold={() => setCompactSearch(false)} />
         </div>
       )}
       {/* Phones (#992, #1013): the same view chips and tools for the cards,
@@ -6539,7 +6573,7 @@ function DatabaseViewBody({
             </>
           )}
           {view.type !== "study" && (
-            <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
+            <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={withoutButtons(fields)} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
           )}
         </div>
         )}
@@ -7087,6 +7121,7 @@ function DatabaseViewBody({
                       );
                   return (
                     <td key={f.id} className={stickyCell(f, index).className || undefined} style={stickyCell(f, index).style}>
+                      {/* A button has nothing to calculate (#2087). */}
                       <div className="column-calculation-cell">
                         {/* The count below the first column; with pages the
                             pager says it. With no records the empty state
@@ -7098,7 +7133,7 @@ function DatabaseViewBody({
                             {counted(t, "records", shownCount)}
                           </span>
                         )}
-                        <button
+                        {!isButton(f) && <button
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
                           title={summary ? `${f.name}: ${summaryText(summary, numberField(f, labelContext), t)}` : undefined}
                           disabled={schemaBusy}
@@ -7125,7 +7160,7 @@ function DatabaseViewBody({
                               <span>{t("Berechnen", "Calculate")}</span>
                             </>
                           )}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   );
@@ -8035,6 +8070,31 @@ function DatabaseViewBody({
                     <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => void setDefaultView(view.id)} />
                   )}
                 </SettingsGroup>
+                {view.type === "calendar" && (
+                  <SettingsGroup title={t("Kalender", "Calendar")}>
+                    <SettingsRow
+                      label={t("Farbe nach", "Colour by")}
+                      hint={fields.some((f) => timelineColorField([f], f.id)) ? t("Einträge haben die Farbe ihrer Option.", "Records have their option's colour.") : t("Dafür eine Auswahl-Eigenschaft erstellen.", "Create a select property for that.")}
+                    >
+                      <Select
+                        aria-label={t("Farbe nach", "Colour by")}
+                        disabled={!viewEditable || !fields.some((f) => timelineColorField([f], f.id))}
+                        value={timelineColorField(fields, view.calendar?.colorField)?.id || ""}
+                        onChange={(e) => {
+                          const { colorField: _, ...rest } = view.calendar || { mode: "month" as const, timeZone: browserZone() };
+                          void updateView({ calendar: e.target.value ? { ...rest, colorField: e.target.value } : rest });
+                        }}
+                      >
+                        <option value="">{t("Einheitlich", "Uniform")}</option>
+                        {fields.filter((f) => timelineColorField([f], f.id)).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </SettingsRow>
+                  </SettingsGroup>
+                )}
                 {view.type === "flowlet" && (
                   <SettingsGroup title="Flowlet">
                     <SettingsRow label={t("Flowlet", "Flowlet")}>
@@ -8046,6 +8106,14 @@ function DatabaseViewBody({
                         onChange={(chosen) => updateView({ flowlet: viewPlacement(chosen, view.id) })}
                       />
                     </SettingsRow>
+                    {(view.flowletInRecords || flowletBlocks?.some(({ plugin, block }) => plugin.id === view.flowlet?.pluginId && block.type === view.flowlet.blockType && block.surfaces?.includes("record"))) && (
+                      <SettingsToggle
+                        label={t("Auch in jedem Eintrag zeigen", "Show in every record too")}
+                        disabled={!viewEditable}
+                        checked={!!view.flowletInRecords}
+                        onChange={(on) => void updateView({ flowletInRecords: on || undefined })}
+                      />
+                    )}
                   </SettingsGroup>
                 )}
                 {view.type === "study" && (
@@ -8147,7 +8215,7 @@ function DatabaseViewBody({
                   const config = checklistConfig(view);
                   const selects = groupableForChecklist(fields);
                   const groupBy = selects.some((f) => f.id === view.groupBy) ? view.groupBy! : "";
-                  const choosable = fields.filter((f) => f.id !== fields[0]?.id && f.id !== checklistRuleNow?.field.id);
+                  const choosable = withoutButtons(fields).filter((f) => f.id !== fields[0]?.id && f.id !== checklistRuleNow?.field.id);
                   const baseGroups = view.groupSettings || { hideEmpty: false, sort: "manual" as const, collapsed: [] };
                   return (
                     <SettingsGroup labelled title={t("Checkliste", "Checklist")} className="checklist-settings">
@@ -9089,7 +9157,7 @@ function DatabaseViewBody({
               aria-label={t("Eigenschaftstyp", "Property type")}
               value={fieldDraft.ai ? "@ai" : fieldDraft.parent ? "@parent" : fieldDraft.type}
               disabled={
-                !editable || !allowFieldChanges || schemaBusy || !!relationPair
+                !editable || !allowFieldChanges || schemaBusy || !!relationPair || (isButton(fieldDraft) && fields.some((f) => f.id === fieldDraft.id))
               }
               onChange={(e) =>
                 setFieldDraft((f) =>
@@ -9123,8 +9191,9 @@ function DatabaseViewBody({
               }
             >
               {/* A type of a hidden block (time tracking, #836) only for the field that has it. */}
+              {/* A property with values does not become a button, nor a button another property (#2087). */}
               {/* The SLA property comes with SLA tracking (… → SLA), never chosen here (#1264). */}
-              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]))).map(([k, n]) => (
+              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || (k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]) && !(k === "button" && fields.some((f) => f.id === fieldDraft.id)))).map(([k, n]) => (
                 <option
                   key={k}
                   value={k}
@@ -9155,6 +9224,25 @@ function DatabaseViewBody({
               <AiFillAll pageId={page.id} field={fieldDraft} onError={onError} onQueued={(n) => aiQueued(n)} />
               <small className="muted">{t("Berechnet die Werte aller Einträge neu (im Hintergrund).", "Recomputes the values of all records (in the background).")}</small>
             </div>
+          )}
+          {isButton(fieldDraft) && (
+            <ButtonFieldSettings
+              draft={fieldDraft}
+              saved={fields.some((f) => f.id === fieldDraft.id)}
+              automations={editable ? data.database.settings?.automations || [] : []}
+              workflows={data.buttonWorkflows?.[fieldDraft.id] || []}
+              disabled={!editable || !allowFieldChanges || schemaBusy}
+              onChange={(buttonLabel) => setFieldDraft((f) => ({ ...f, buttonLabel: buttonLabel || undefined }))}
+              // An unsaved change stays in the dialog: saved first.
+              onSetUp={
+                setUpButton && !fieldChanged
+                  ? () => {
+                      setNewField(false);
+                      setUpButton(fieldDraft.id);
+                    }
+                  : undefined
+              }
+            />
           )}
           {fieldDraft.type === "id" && (
             <label>
@@ -10521,6 +10609,30 @@ function DatabaseViewBody({
                     </button>
                   )}
                 </RecordPropertiesFold>
+                {/* Flowlet views that also stand in the records (#2092): the
+                    view's block and settings, with this record alone. */}
+                {!selectedCreating && data.sourceVersion === undefined && data.database.views.map((v) => v.type === "flowlet" && v.flowlet && v.flowletInRecords && (
+                  <FlowletHost
+                    key={`flowlet-${v.id}-${selected.id}`}
+                    pageId={page.id}
+                    blockId={v.id}
+                    placement={v.flowlet}
+                    surface="record"
+                    editable={selectedEditable && !readingRecord}
+                    view={{ databaseId: page.id, recordId: selected.id, state: () => ({}) }}
+                    revision={JSON.stringify(selected.cells)}
+                    onMenu={() => {}}
+                    onSave={async ({ bindings }) => {
+                      if (bindings === undefined) return;
+                      try {
+                        await api("/api/command", { action: "database.flowlet", pageId: page.id, viewId: v.id, bindings });
+                        await onRefresh();
+                      } catch (error) {
+                        onError((error as Error).message);
+                      }
+                    }}
+                  />
+                ))}
                 {/* Loaded from the server: once it has the record (#608). */}
                 {!selectedCreating && recordLists("properties")}
               </div>
@@ -10821,6 +10933,20 @@ function DatabaseViewBody({
             />
           );
         })()}
+      {ruleForButton && (
+        <DatabaseToolPanels
+          panel="automations"
+          setPanel={() => setRuleForButton(null)}
+          startButton={ruleForButton}
+          page={page}
+          database={data.database}
+          members={members}
+          editable={!!editable}
+          act={act}
+          templates={data.rowTemplates}
+          databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title }))}
+        />
+      )}
       {headerMenu &&
         (() => {
           const f = fields.find((x) => x.id === headerMenu.id);
@@ -10831,6 +10957,7 @@ function DatabaseViewBody({
                 x={headerMenu.x}
                 y={headerMenu.y}
                 name={f.name}
+                sortable={!isButton(f)}
                 fieldChanges={optionsEditable}
                 viewEditable={viewEditable}
                 canHide={canHideField(fields, f.id)}

@@ -41,7 +41,9 @@
     {"rule":"target-size","impact":"serious","where":"button.table-handle.row","reason":"sits on the table's edge; larger, it would cover the text"},
     {"rule":"target-size","impact":"serious","where":"div[role=textbox].tiptap.ProseMirror > ul > label > input","reason":"the box stands in the line of a text that is edited; its label is larger"},
     {"rule":"target-size","impact":"serious","where":"input.page-select","reason":"while selecting, a click anywhere on the row ticks it too"},
+    {"rule":"target-size","impact":"serious","where":"label.calendar-tick > input","reason":"the whole label takes the click, not only the box"},
     {"rule":"target-size","impact":"serious","where":"label.checkbox-label.collection-not > input","reason":"the whole label takes the click, not only the box"},
-    {"rule":"target-size","impact":"serious","where":"label.checkbox-label.consent-embed-always > input","reason":"the whole label takes the click, not only the box"}
+    {"rule":"target-size","impact":"serious","where":"label.checkbox-label.consent-embed-always > input","reason":"the whole label takes the click, not only the box"},
+    {"rule":"target-size","impact":"serious","where":"label.hit-check > input","reason":"partly scrolled out of its area when the picture is taken"}
   ]
 }

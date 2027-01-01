@@ -59,14 +59,15 @@ Die Kanban-Ansicht gruppiert Karten in Spalten, etwa nach Status, Auswahl, Perso
 
 Monat, Woche und Tag nach einem Datumsfeld.
 
-- Woche und Tag zeigen ein Stundenraster mit Ganztagszeile und Überschneidungen nebeneinander.
-- Die **Wochenübersicht** zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy in zwei Spalten, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}
+- Woche und Tag zeigen ein Stundenraster mit Ganztagszeile, Überschneidungen nebeneinander.
+- Die **Wochenübersicht** zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy zweispaltig, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}
 - **Kalenderwochen** zeigt die Wochennummern: ab Montag nach ISO 8601, ab Sonntag ist die Woche mit dem 1. Januar die erste. {since=0.17.1}
+- **Farbe nach** (Ansichtseinstellungen → **Allgemein**) zeigt Einträge in der [Farbe ihrer Option](/database-properties#farben-der-optionen), etwa eine pro Person. {since=0.18.0}
 - Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.
 - Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; <kbd>Esc</kbd> bricht ab. Mit der Tastatur verschiebt ++Alt ←/→++ einen fokussierten Eintrag um einen Tag, ++Alt ↑/↓++ in der Monatsansicht um eine Woche.
 - Klick auf eine Stunde legt einen Termin an, **Ganztägig +** einen ganztägigen.
-- Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet **Zeitzone** bei den Optionen das Feld. {since=0.11.0}
-- **Wochenbeginn** (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in [English (US)](/languages), sonst Montag.
+- Jede Ansicht hat eine eigene Zeitzone, zunächst die des Browsers. Eine abweichende steht unter der Kopfzeile; sonst öffnet **Zeitzone** bei den Optionen das Feld. {since=0.11.0}
+- **Wochenbeginn** (Montag oder Sonntag) gilt pro Ansicht; ohne Einstellung folgt er deiner Sprache: Sonntag in [English (US)](/languages), sonst Montag.
 - Tastatur: ++Alt ↑/↓++ verschiebt um 15 Minuten, ++Alt ←/→++ um einen Tag. Pfeiltasten wechseln die Stunde, <kbd>Enter</kbd> legt einen Termin an. {since=0.18.0}
 - **Auf dem Smartphone** {since=0.11.0}: Das Symbol neben dem Monat (**Kalenderoptionen**) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und **+ Neu**. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
 

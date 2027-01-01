@@ -49,6 +49,11 @@ export const WIDGET_PUSH_DEBOUNCE_MS = 30_000;
 export const WIDGET_PUSH_INTERVAL_MS = 5 * 60_000;
 // Android has no such budget; a data message wakes the app for a moment.
 export const WIDGET_PUSH_INTERVAL_ANDROID_MS = 2 * 60_000;
+// A push the relay does not take is tried again after as long as it has
+// been waiting already, at most this long: a relay that cannot verify this
+// instance (APP_URL not reachable from outside) would otherwise be asked
+// for every device every few minutes, for good.
+export const WIDGET_PUSH_RETRY_MAX_MS = 60 * 60_000;
 const BATCH = 200;
 // A device's budget is over, in SQL (mobile_widget_push w, mobile_devices
 // d; the parameters: now minus the Android and the iOS interval). Compared
@@ -171,11 +176,11 @@ export async function flushWidgetPushes(send: RelaySender, now = Date.now()) {
     batch.map((b) => b.message),
     send,
   );
-  await forEachAsync(batch, async (item, i) => await outcome(item, results[i]));
+  await forEachAsync(batch, async (item, i) => await outcome(item, results[i], now));
   return batch.length;
 }
 
-async function outcome(item: { tokenHash: string; pendingSince: number; interval: number }, result: RelayResult) {
+async function outcome(item: { tokenHash: string; pendingSince: number; interval: number }, result: RelayResult, now: number) {
   switch (result.status) {
     case "ok":
       return;
@@ -194,8 +199,10 @@ async function outcome(item: { tokenHash: string; pendingSince: number; interval
         item.tokenHash,
       );
       return;
-    default:
-      // Not delivered: still pending, tried again after the interval.
-      await run("UPDATE mobile_widget_push SET pending_since=COALESCE(pending_since,?) WHERE token_hash=?", item.pendingSince, item.tokenHash);
+    default: {
+      // Not delivered: still pending, tried again later and later.
+      const wait = Math.max(item.interval, Math.min(WIDGET_PUSH_RETRY_MAX_MS, now - item.pendingSince));
+      await run("UPDATE mobile_widget_push SET pending_since=COALESCE(pending_since,?),sent_at=? WHERE token_hash=?", item.pendingSince, now + wait - item.interval, item.tokenHash);
+    }
   }
 }

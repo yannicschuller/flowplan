@@ -57,9 +57,11 @@ A Flowlet names the places each of its blocks is made for; it is offered only th
 | --- | --- |
 | [Dashboard](/dashboards) | **Edit → Add tile**, type **Flowlet**. |
 | Database | **Add view → Flowlet**. The view itself is the first data source: its filter and sort, your own filters and the search apply before the Flowlet gets the records. Which property is which is set under **Data sources**. |
+| Record | In the settings of a Flowlet view: **Show in every record too**. Offered when the Flowlet is made for it. {since=0.18.0} |
 | [Whiteboard](/whiteboards) | **+ → Flowlet** (on phones under **More tools**). |
 
 - **In a card** of the home page or a dashboard, the border and the title belong to the card. If your Flowlet shows a heading of its own, hide it there: `flowlet.context()` names the place as `surface` (`home`, `dashboard`). {since=0.17.0}
+- **In a record** the Flowlet stands below the properties and gets this record alone, whatever the view filters. It uses the settings of the view; they are changed there. {since=0.18.0}
 - **On a whiteboard** the Flowlet only shows until you press **Use** or double-click it: panning, zooming, selecting and the Pencil stay the board's. **Esc**, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.
 - **State** is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.
 - **Without an account** there is no frame: visitors of a link or publication see at most the Flowlet's name; [still pictures](/flowlet-still-pictures) exist only for blocks in documents and records. [Displays](/displays) leave Flowlets out. Flowlet views do not exist in linked databases.
@@ -144,7 +146,7 @@ A complete example – a task list that reads, ticks off and creates – is in t
 | `name`, `version`, `description`, `size`, `settings` | As for [block extensions](/plugins#the-manifest). |
 | `entry` | Path of the page in the bundle; a block may have an `entry` of its own. |
 | `blocks[].dataSources` | The data sources the block uses (default: all). |
-| `blocks[].surfaces` | Where the block can be used: `page`, `home` (both by default), `dashboard`, `database`, `whiteboard`. |
+| `blocks[].surfaces` | Where the block can be used: `page`, `home` (both by default), `dashboard`, `database`, `record` (with `database`, from 0.18.0), `whiteboard`. |
 | `dataSources` | Up to 5, each with `name` and 1–30 `properties` of the types `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
 | `grants` | The permissions above; record permissions need a data source. |
 | `actions`, `events` | For workflows and AI assistants: [Develop Flowlets](/flowlet-development). |

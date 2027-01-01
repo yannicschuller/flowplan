@@ -371,6 +371,21 @@
   font-size: var(--text-sm);
   color: var(--secondary);
 }
+/* Button properties (#2087): a row of their own below the values. */
+.phone-card:has(> .record-buttons) {
+  flex-wrap: wrap;
+}
+.phone-card > .record-buttons {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding: 0 14px var(--space-3);
+}
+.phone-card > .record-buttons .record-button,
+.record-dialog-phone .record-button {
+  min-height: var(--control-touch);
+  padding-inline: var(--space-3);
+  font-size: var(--text-base);
+}
 .phone-card-chip {
   display: inline-flex;
   align-items: center;

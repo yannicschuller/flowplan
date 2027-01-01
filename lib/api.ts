@@ -1088,6 +1088,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       // Visible properties this person may not change.
       readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
       relationPairs: await relationPairs(pid),
+      // The workflows its buttons start (#2087), for the property's settings.
+      ...(role !== "viewer" && data.fields.some((f) => f.type === "button") ? { buttonWorkflows: await buttonWorkflowNames(user, p, await visibleFields(user, p, data.fields)) } : {}),
       ...records,
       rowTemplates: await rowTemplates(pid),
       // Groups for record permissions.
@@ -3880,6 +3882,8 @@ async function runCommand(
             400,
             `Die Option „${twin.option}“ gibt es in „${fields.find((f) => f.id === twin.field)?.name ?? ""}“ schon.`,
           );
+        // A button (#2087) stays one, and nothing becomes one: it has no values.
+        cleanButtons(fields, d.fields);
         // "Mit Uhrzeit" off is stored as `noTime: true` on date properties only (#327).
         cleanNoTime(fields);
         // "Mehrere Personen" (#535) only on person properties.
@@ -4175,6 +4179,8 @@ async function runCommand(
         if (user.apiScope && !withinTransaction && !(b.rowId && (await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", uuid.parse(b.rowId), pid()))))
           given = await checkedNewCells(user, await write(), (await database(pid())).fields, given);
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
+        // No value for a button, e.g. of a record made on an older version (#2087).
+        given = withoutButtonCells((await database(pid())).fields, given);
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
         // Anything else that is no date is refused as in row.update – not in
@@ -4463,6 +4469,8 @@ async function runCommand(
         if (newFields.some((f) => f.type === "id")) await validateTicketPrefix(await write(), (await database(pid())).fields);
         const ticketValues = ticketField ? imported.map((cells) => cells[ticketField.id]) : [];
         if (ticketField) for (const cells of imported) delete cells[ticketField.id];
+        // No values for buttons (#2087).
+        for (const f of (await database(pid())).fields) if (f.type === "button") for (const cells of imported) delete cells[f.id];
         // Importing tickets through the API (#1263, lib/record-import.ts):
         // `keepTicketNumbers` keeps each added record's own number or
         // reports it (taken, unreadable) – instead of `ticketFloor`, which
@@ -4704,6 +4712,17 @@ async function runCommand(
         const [oldTitle, newTitle] = [cellText(before[titleField]), cellText(cells[titleField])];
         if (oldTitle !== newTitle)
           afterCommit.push(...await followRename(user, p.workspace_id, { pageId: p.id, rowId: rid }, oldTitle, newTitle));
+        break;
+      }
+      case "row.button": {
+        // A button property pressed (#2087, lib/record-button-server.ts).
+        const p = await write();
+        await autoDatabaseSnapshot(user, p);
+        const pressed = await pressButton(user, p, uuid.parse(b.rowId), str.parse(b.fieldId));
+        if (pressed.record) await afterContactWrite(pid(), pressed.record.id);
+        // Without a change of the record it is no edit of the database.
+        else edited = false;
+        result = pressed;
         break;
       }
       case "row.delete": {
@@ -6387,7 +6406,7 @@ async function runCommand(
       await recordPageEdit(user, b.pageId);
     // A changed record is a change of its database: "Recently updated" on
     // the start page and the page lists sort by the database's time (#369).
-    if (recordEditActions.has(action) && typeof b.pageId === "string")
+    if (recordEditActions.has(action) && typeof b.pageId === "string" && (action !== "row.button" || edited))
       await run("UPDATE pages SET updated_at=? WHERE id=? AND kind='database'", nowText(), b.pageId);
     // Workflows: a page's content or title changed (debounced, lib/workflows/hooks.ts).
     if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && edited)
@@ -6605,6 +6624,7 @@ const KEEPS_REFUSALS = new Map<string, (user: Identity, b: Record<string, unknow
 // Commands that change one record (`rowId`) under its version.
 const rowVersionActions = new Set([
   "row.update",
+  "row.button",
   "row.appearance",
   "row.recurrence",
   "row.repeat",
@@ -6619,6 +6639,7 @@ const rowVersionActions = new Set([
 const recordEditActions = new Set([
   "row.create",
   "row.update",
+  "row.button",
   "row.delete",
   "row.document.sync",
   "row.move",
@@ -6647,6 +6668,7 @@ export const editActions = new Set([
   "row.document.sync",
   "rows.import",
   "row.update",
+  "row.button",
   "row.delete",
   "whiteboard.sync",
   "notebook.sheet.add",
@@ -6694,7 +6716,9 @@ async function commandWebhooks(action: string, b: Record<string, unknown>, resul
       }, actor);
     return;
   }
-  const rowId = action === "row.create" ? created : action === "row.update" ? b.rowId : null;
+  // A pressed button (#2087): only when the record changed.
+  const changedByButton = action === "row.button" && !!(result as { record?: unknown } | null)?.record;
+  const rowId = action === "row.create" ? created : action === "row.update" || changedByButton ? b.rowId : null;
   if (typeof rowId !== "string") return;
   const row = await one<{ page_id: string; cells: string; workspace_id: string }>(
     "SELECT r.page_id,r.cells,p.workspace_id FROM rows r JOIN pages p ON p.id=r.page_id WHERE r.id=?",
@@ -6813,6 +6837,8 @@ import { deleteSticker, deleteTemplate, insertSticker, listStickers, listTemplat
 import { transferSheets } from "./notebook-organize";
 import { quotaCheckpoint, setWorkspaceQuota } from "./instance-ops";
 import { rowChanged, rowCreated } from "./automations";
+import { buttonWorkflowNames, cleanButtons, pressButton } from "./record-button-server";
+import { withoutButtonCells } from "./record-button";
 import { workflowCommand } from "./workflows/commands";
 import { commentEvent, pageChangedEvent, pageCreatedEvent, pageMovedEvent } from "./workflows/hooks";
 import { assertWorkflowsEnabled, createWorkflowRecord, restoreVersion, workflowState } from "./workflows/store";

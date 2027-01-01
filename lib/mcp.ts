@@ -416,6 +416,7 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   // Addresses shown as icons (#1079).
   ...(showsLinkIcon(f) ? { linkDisplay: "icon" } : {}),
   ...(f.type === "id" && f.prefix ? { prefix: f.prefix } : {}),
+  ...(f.type === "button" && f.buttonLabel ? { buttonLabel: f.buttonLabel } : {}),
   ...(f.ai ? { ai: true } : {}),
 });
 // Properties keyed by name, as an AI reads them; people by name.

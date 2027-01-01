@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Datenbanken: Mit der neuen Eigenschaft „Knopf“ startest du Automationen und Workflows von Hand, für genau einen Eintrag. Wer den Knopf drücken darf, legst du in seinen Einstellungen fest.",
+  "en": "Databases: with the new property type “Button” you start automations and workflows by hand, for exactly one record. Who may press the button is set in its settings.",
+  "fr": "Bases de données : avec la nouvelle propriété « Bouton », vous lancez à la main des automatisations et des workflows pour un seul enregistrement. Ses réglages définissent qui peut appuyer dessus.",
+  "zh": "数据库：使用新的“按钮”属性，可以为单条记录手动启动自动化和工作流。谁可以按下按钮，在该属性的设置中指定。",
+  "issues": [
+    2087
+  ]
+}

@@ -89,7 +89,7 @@ let running = 0,
   most = 0,
   delay = 0;
 function multipart(req: IncomingMessage, body: Buffer): Seen {
-  const boundary = /boundary=(.+)$/.exec(req.headers["content-type"] || "")![1];
+  const boundary = (req.headers["content-type"] || "").split("boundary=")[1];
   const fields: [string, string][] = [];
   let file = Buffer.alloc(0);
   const text = body.toString("latin1");

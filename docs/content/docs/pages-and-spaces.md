@@ -59,7 +59,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 **Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern …** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
-**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
+**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus** (beim Lesen **Bearbeiten**). Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
 
 ### Rechtsklick in der Seitenleiste
 
@@ -123,15 +123,15 @@ Andere Mitglieder sehen sie nach wenigen Sekunden. Beim Verschieben oder Teilen 
 - Neue Bereiche kommen ans Ende, ein **duplizierter** Bereich direkt hinter sein Original.
 - Ein Bereich aus dem **Papierkorb** kehrt an seinen alten Platz zurück.
 - Ein **Restore-Archiv** nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende.
-- Bereiche, die du nicht siehst (private Bereiche anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht.
+- Bereiche, die du nicht siehst (private anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz und bleiben verborgen.
 
 ### Seitenleiste ein- und ausklappen
 
-Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind es auch **Favoriten** und **Sammlungen**. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}
+Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Auf Handy und Tablet zählt auch das Symbol zum Pfeil, der Titel öffnet die Seite. {since=0.18.0} Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil daneben zu einer Symbolzeile zusammen. {since=0.11.4}
 
 Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
-- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf; anderes klappt dabei nicht zu. Nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur geöffneten Seite).
+- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch: Nach dem Neuladen ist offen, was du selbst aufgeklappt hast, und der Weg zur geöffneten Seite.
 - **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs unter **Mehr**, für alle Seiten des Bereichs.
 - Beim Filtern des Seitenbaums ist alles mit Treffern offen.
 - Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus.

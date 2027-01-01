@@ -41,6 +41,7 @@ const computed = [
   "sla",
   "last_contact",
   "next_step",
+  "button",
 ];
 export const isComputedField = (f: Pick<Field, "type">) => computed.includes(f.type);
 export const unknownProperty = (key: string) => `Unbekannte Eigenschaft: ${key.slice(0, 100)}`;

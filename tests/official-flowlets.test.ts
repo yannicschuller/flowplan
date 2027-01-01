@@ -107,7 +107,7 @@ test("installs once the marketplace has signed it, not before", async () => {
   for (const p of (await officialPackages("0.16.0")).filter((x) => x.kind === "flowlet")) {
     const slug = p.file.replace(".flowplan-template", "");
     const parsed = await pkgs.readPackage(p.bytes);
-    assert.equal(parsed.manifest.minVersion, "0.16.0");
+    assert.equal(parsed.manifest.minVersion, slug.endsWith("custom-calendar") ? "0.18.0" : "0.16.0");
     await assert.rejects(async () => pkgs.importPackage(owner, parsed, { workspaceId: wid }), (e: { status?: number }) => e.status === 403, p.file);
     const entries = await readZip(p.bytes, { foreign: true });
     const { hash } = await readBundle(entries.get("payload/flowlet.zip")!);

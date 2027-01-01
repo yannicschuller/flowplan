@@ -589,7 +589,8 @@ export async function flowletRecords(user: Identity, input: RecordsInput, option
   if (!consent.approved) throw new HttpError(403, "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.");
   if (!consent.approved.includes(grant)) throw new HttpError(403, `Dieses Flowlet hat die Berechtigung ${grant} nicht.`);
   const bound = await boundSource(user, row, manifest, b.source, b.binding);
-  if (b.op === "query") return await queryRecords(user, bound, b.query ?? {}, { state: b.view });
+  // In a record (the surface "record", #2092) only that one, as far as the reader sees it.
+  if (b.op === "query") return await queryRecords(user, bound, b.query ?? {}, b.recordId ? { only: b.recordId } : { state: b.view });
   const values = b.values ?? {};
   const cells: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {

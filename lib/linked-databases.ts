@@ -300,6 +300,7 @@ export async function mutateLinkedDatabase(
         "rows.bulk",
         "row.create",
         "row.update",
+        "row.button",
         "row.delete",
         // What a record's own dialog offers (#1838): icon and cover,
         // repeating, reminders and the star.

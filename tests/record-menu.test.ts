@@ -41,6 +41,18 @@ test("the first level is short and ends with the trash, the only red entry", () 
   }
 });
 
+test("reading mode names the way there and back in one place (#2100)", () => {
+  const entry = (on: boolean) => {
+    const first = recordMenu(t, { ...everywhere, reading: { on, run } }).first.flat();
+    const at = first.findIndex((e) => e.id === "reading");
+    return { at, label: first[at].label, checked: first[at].checked };
+  };
+  const [there, back] = [entry(false), entry(true)];
+  assert.deepEqual([there.label, back.label], ["Lesemodus", "Bearbeiten"]);
+  assert.equal(there.at, back.at);
+  assert.deepEqual([there.checked, back.checked], [undefined, undefined]);
+});
+
 test("several selected records: how many, and only what works for several", () => {
   const menu = recordMenu(t, { ...everywhere, count: 3, open: run });
   assert.deepEqual(labels(menu), ["3 duplizieren", "3 verschieben nach …", "3 kopieren nach …", "QR-Etiketten für 3 drucken …", "3 in den Papierkorb"]);

@@ -69,6 +69,7 @@ const IGNORED: Field["type"][] = [
   "formula",
   "rollup",
   "sprint",
+  "button",
 ];
 
 // Aliases share the title column (and its weight), after this separator; a

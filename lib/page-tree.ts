@@ -229,7 +229,7 @@ export async function readSources(
   const rewriteCells = (value: string, fields: Field[]) =>
     JSON.stringify(
       Object.fromEntries(
-        Object.entries(JSON.parse(value)).filter(([key]) => fields.some((f) => f.id === key && f.type !== "sla")).map(([key, cell]) => {
+        Object.entries(JSON.parse(value)).filter(([key]) => fields.some((f) => f.id === key && f.type !== "sla" && f.type !== "button")).map(([key, cell]) => {
           const field = fields.find((f) => f.id === key);
           if (field?.type === "relation" && Array.isArray(cell))
             return [key, cell.map((rid) => rowIds.get(rid) || rid)];

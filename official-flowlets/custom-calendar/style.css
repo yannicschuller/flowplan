@@ -57,6 +57,11 @@ td:first-child { border-left: 0; }
 .from { display: grid; gap: 4px; }
 .both { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 
+/* In a record: one line, as a property has. */
+body.in-record { padding: 4px 2px; }
+.event.in-record::before { content: none; }
+.event.in-record > strong { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+
 .date { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .date label { display: grid; gap: 2px; font-size: 12.5px; }
 .date label > span { color: var(--fp-muted); }
@@ -117,6 +122,7 @@ legend small { font-weight: 400; }
 .settings .search { max-width: 320px; margin-bottom: 8px; }
 .add { display: flex; flex-wrap: wrap; gap: 8px; }
 .add .kit-adder { flex: 1 1 260px; }
+.transfer { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12.5px; }
 .pieces li > span.style, .style { flex: none; width: 62px; }
 .settings .kit-icon:disabled { opacity: .3; cursor: default; }
 .settings .kit-icon { font-size: 15px; }
