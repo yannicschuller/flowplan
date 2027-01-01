@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { act, mount, pass, until } from "./helpers/react-page";
 
 const { createElement } = await import("react");
+const { followsEnd } = await import("../components/use-follow-text");
 const { JournalAiSummary } = await import("../components/journal-ai-summary");
 
 const HEIGHT = 100;
@@ -40,9 +41,14 @@ test("the newest text stays in view, unless one scrolled up, and nothing moves a
   write("b".repeat(400));
   await until(() => assert.equal(box().textContent!.trim().length, 800));
   atEnd();
+  // Up slowly, a few pixels at a time: not pulled back.
+  await scrollTo(690);
+  write("c".repeat(200));
+  await until(() => assert.equal(box().textContent!.trim().length, 1000));
+  assert.equal(box().scrollTop, 690);
   // Up to read: new text leaves the place alone.
   await scrollTo(200);
-  write("c".repeat(400));
+  write("c".repeat(200));
   await until(() => assert.equal(box().textContent!.trim().length, 1200));
   assert.equal(box().scrollTop, 200);
   // Down again: followed again.
@@ -57,6 +63,14 @@ test("the newest text stays in view, unless one scrolled up, and nothing moves a
   assert.equal(box().scrollTop, place);
   globalThis.fetch = realFetch;
   await page.end();
+});
+
+test("text that became shorter, or a scroll down to about the end, is followed", () => {
+  const at = (scrollTop: number, before: number, scrollHeight = 1000) => followsEnd({ scrollTop, scrollHeight, clientHeight: 100 } as HTMLElement, before);
+  assert.equal(at(900, 950), true);
+  assert.equal(at(870, 800), true);
+  assert.equal(at(870, 900), false);
+  assert.equal(at(700, 600), false);
 });
 
 test("the writing assistant and both summaries follow their text", () => {

@@ -37,6 +37,7 @@ import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
 import { AiMarkdown } from "./ai-markdown";
 import { SidebarResize } from "./sidebar-resize";
 import { SHEET_HANDLE, useSheetDrag } from "./sheet-drag";
+import { followsEnd } from "./use-follow-text";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { addBackCloser } from "@/lib/app-back";
@@ -192,7 +193,8 @@ export function AskPanel({
   const log = useRef<HTMLDivElement | null>(null);
   const field = useRef<HTMLTextAreaElement | null>(null);
   // Follows the newest text unless the person scrolled up to read.
-  const stick = useRef(true);
+  const stick = useRef(true),
+    lastTop = useRef(0);
   // Where focus was before the panel took it, for when it closes.
   const returnTo = useRef<HTMLElement | null>(null);
   // The offer to bring a cleared conversation back: of this workspace only.
@@ -225,7 +227,9 @@ export function AskPanel({
   useLayoutEffect(() => {
     const el = log.current;
     // Before the first question the greeting is read from the top.
-    if (el && visible && stick.current) el.scrollTop = messages.length ? el.scrollHeight : 0;
+    if (!el || !visible || !stick.current) return;
+    el.scrollTop = messages.length ? el.scrollHeight : 0;
+    lastTop.current = el.scrollTop;
   }, [messages, visible]);
   // Every request to open: the sheet comes up, the question (if any) is in
   // the field and focus moves into the panel.
@@ -562,7 +566,8 @@ export function AskPanel({
           ref={log}
           onScroll={(e) => {
             const el = e.currentTarget;
-            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            stick.current = followsEnd(el, lastTop.current);
+            lastTop.current = el.scrollTop;
           }}
         >
           {!messages.length && (
