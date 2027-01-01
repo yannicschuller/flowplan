@@ -2,6 +2,7 @@
 // drop (components/offline.ts). Pure functions over cache keys (path plus
 // query) so the plan is testable; public/sw.js repeats them for Periodic
 // Background Sync (tests/offline-plan.test.ts checks both agree).
+import { wholePictureKey } from "./offline-kind";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const PAGE_KEY = new RegExp(`^/api/pages/(${UUID})(?:[/?]|$)`, "i");
@@ -122,7 +123,8 @@ export function planFiles({ keys, referenced, includeRecords, cards = [], kept =
     const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
     if (!file) continue;
     if (!wanted.has(file)) drop.push(key);
-    else stored.add(file);
+    // A small version of a picture seen in a list is not the picture.
+    else if (!wholePictureKey(key)) stored.add(file);
   }
   const missing = [...wanted].filter((id) => !stored.has(id) && (includeRecords || always.has(id)));
   const add = [...missing.filter((id) => keep.has(id)), ...missing.filter((id) => !keep.has(id))].map(fileUrl);

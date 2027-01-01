@@ -444,6 +444,7 @@ import { usingKeyboard } from "./input-modality";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -3998,7 +3999,7 @@ function DatabaseViewBody({
                   ?.find((x) => x.url === url)
                   ?.mime.startsWith("image/") && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={url} alt="" />
+                  <img src={smallPictureUrl(url, 96)} alt="" loading="lazy" />
                 )}
                 <span className="file-chip-name">{fileLabel(url, names)}</span>
               </span>
@@ -4219,7 +4220,7 @@ function DatabaseViewBody({
           <a key={url} className="file-chip" href={url} target="_blank" rel="noreferrer noopener" {...fileImageProps(data.files?.find((x) => x.url === url)?.mime)}>
             {data.files?.find((x) => x.url === url)?.mime.startsWith("image/") && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={url} alt="" />
+              <img src={smallPictureUrl(url, 96)} alt="" loading="lazy" />
             )}
             <span className="file-chip-name">{fileLabel(url, names)}</span>
           </a>

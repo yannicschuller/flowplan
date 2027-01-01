@@ -18,6 +18,7 @@ import { EmptyState } from "./ui-kit";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { MediaItem, MediaKind } from "@/lib/media-library";
 import type { DuplicateGroup, MergeBlocker } from "@/lib/file-duplicates";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 type Result = { exact: DuplicateGroup[]; maybe: DuplicateGroup[]; duplicates: number; bytes: number; maybeCount: number };
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
@@ -252,7 +253,7 @@ function Group({
             <a className="media-thumb" href={file.url} target="_blank" rel="noopener noreferrer" aria-label={t(`${file.name} öffnen`, `Open ${file.name}`)}>
               {file.kind === "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={file.url} alt="" loading="lazy" />
+                <img src={smallPictureUrl(file.url, 480, file.name)} alt="" loading="lazy" decoding="async" />
               ) : file.kind === "pdf" ? (
                 <FilePdf size={32} />
               ) : (

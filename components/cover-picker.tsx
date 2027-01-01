@@ -35,6 +35,7 @@ import { COVER_DRAWING_NAME, inkFromPng, isCoverDrawing } from "@/lib/cover-draw
 import { coverCredit } from "@/lib/cover-credit";
 import { CoverCreditLine } from "./cover-credit";
 import type { InkDoc } from "@/lib/ink/model";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 
 // The drawing canvas, loaded only when "Zeichnen" is chosen.
 const CoverDraw = dynamic(() => loadView(() => import("./cover-draw")), { ssr: false });
@@ -463,7 +464,7 @@ export function CoverPicker({
                         setPosition(50);
                       }}
                     >
-                      <img src={item.url} alt="" loading="lazy" />
+                      <img src={smallPictureUrl(item.url, 480, item.name)} alt="" loading="lazy" decoding="async" />
                       <span className="cover-image-name" title={item.name}>
                         {item.name}
                       </span>

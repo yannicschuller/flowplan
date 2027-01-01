@@ -28,6 +28,9 @@
 // at any zoom. Nothing here changes the document.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PictureWait, modalOf } from "./expand-viewer-loading";
+import { useNextPictures, usePictureLoad } from "./expand-viewer-picture";
+import { LoadFailed } from "./load-state";
 import {
   ArrowSquareOut,
   CaretLeft,
@@ -51,14 +54,13 @@ import {
   actualView,
   clampPan,
   fitView,
+  itemTitle,
   opensOriginal,
   overflows,
   percent,
   pinchView,
   stepIndex,
   stepScale,
-  svgOfDataUrl,
-  svgSize,
   viewedContent,
   wheelScale,
   zoomAt,
@@ -67,9 +69,6 @@ import {
   type Size,
   type View,
 } from "@/lib/expand-viewer";
-
-// The modal dialog an element is in (not a popover inside it).
-export const modalOf = (el: Element | null | undefined) => el?.closest?.<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? null;
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 const PAN_KEY = 60;
@@ -104,10 +103,15 @@ export default function ExpandViewer({
   index: initial = 0,
   onClose,
   from,
+  still,
 }: {
   items: ExpandItem[];
   index?: number;
   onClose: () => void;
+  // The name of the frame when this could not load (components/load-view.tsx).
+  title?: string;
+  // The frame was there before (components/expand-viewer-loading.tsx).
+  still?: boolean;
   // Where it opened from: the element clicked, else the focus.
   from?: Element | null;
 }) {
@@ -124,7 +128,9 @@ export default function ExpandViewer({
   const close = useRef<HTMLButtonElement>(null);
   const [host] = useState(() => modalOf(from ?? document.activeElement) ?? document.body);
   // The picture's natural size, the stage's size and the view.
-  const [natural, setNatural] = useState<Size | null>(null);
+  const load = usePictureLoad(item, picture);
+  const natural = load.size;
+  useNextPictures(items, index, load.phase === "loaded");
   const [box, setBox] = useState<Size | null>(null);
   const [view, setView] = useState<View | null>(null);
   // What is zoomed and fitted: the picture as the page shows it (#1139).
@@ -172,7 +178,6 @@ export default function ExpandViewer({
     const next = stepIndex(index, delta, items.length);
     if (next === index) return;
     setIndex(next);
-    setNatural(null);
     setView(null);
     fitted.current = true;
   };
@@ -188,30 +193,19 @@ export default function ExpandViewer({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  // The picture's natural size once it is known; fitted.
-  const measured = useCallback(() => {
-    const img = picture.current;
-    if (!img) return;
-    const own = item.kind === "diagram" ? svgSize(svgOfDataUrl(item.url)) : null;
-    const size = own ?? { width: img.naturalWidth || 600, height: img.naturalHeight || 400 };
-    setNatural((current) => (current && current.width === size.width && current.height === size.height ? current : size));
-  }, [item]);
-  useEffect(() => {
-    if (picture.current?.complete) measured();
-  }, [measured]);
-  useEffect(() => {
+  // Fitted once the picture's size is known, before it is painted.
+  useLayoutEffect(() => {
     if (!content || !box) return;
     if (fitted.current || !view) fit();
     else setView((current) => (current ? clampPan(current, content, box) : current));
-    // Only when the sizes change.
+    // Only when the sizes change, or another picture is shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, box]);
+  }, [content, box, index]);
   // Size and place, through custom properties (no style attribute): the
   // frame's in the stage, the file's picture's in the frame.
   useLayoutEffect(() => {
-    const holder = frame.current,
-      img = picture.current;
-    if (!holder || !img) return;
+    const holder = frame.current;
+    if (!holder) return;
     const ready = !!(view && shown);
     holder.toggleAttribute("data-placed", ready);
     if (!view || !shown) return;
@@ -229,8 +223,8 @@ export default function ExpandViewer({
       ["--expand-view-sx", p.sx],
       ["--expand-view-sy", p.sy],
     ];
-    for (const [name, value] of values) img.style.setProperty(name, String(value));
-  }, [view, shown]);
+    for (const [name, value] of values) holder.style.setProperty(name, String(value));
+  }, [view, shown, load.attempt]);
 
   // The keys, the focus kept inside, the focus back on close.
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -384,7 +378,8 @@ export default function ExpandViewer({
     zoom(() => target, local(event));
   };
 
-  const title = item.title || (item.kind === "image" ? item.alt : "") || (item.kind === "image" ? t("Bild", "Image") : t("Diagramm", "Diagram"));
+  const title = itemTitle(item, t);
+  const failed = load.phase === "failed";
   const button = (label: string, icon: React.ReactNode, action: () => void, extra: Record<string, unknown> = {}) => (
     <button type="button" className="expand-viewer-button" aria-label={label} title={label} onClick={action} {...extra}>
       {icon}
@@ -400,6 +395,7 @@ export default function ExpandViewer({
       aria-modal="true"
       aria-label={title}
       data-layer=""
+      data-still={still || undefined}
       tabIndex={-1}
       onClick={(e) => {
         // Not on to the record or row below in React's tree.
@@ -513,7 +509,15 @@ export default function ExpandViewer({
             beside.current = false;
           }}
         >
-          <span key={item.kind === "image" ? item.src : item.url} ref={frame} className="expand-viewer-frame" data-kind={item.kind}>
+          <span
+            key={`${load.attempt} ${item.kind === "image" ? item.src : item.url}`}
+            ref={frame}
+            className="expand-viewer-frame"
+            data-kind={item.kind}
+            data-loading={load.phase !== "loaded" || undefined}
+            hidden={failed && !load.background}
+          >
+            {load.background && <span className="expand-viewer-content" aria-hidden style={{ backgroundImage: load.background, backgroundSize: "100% 100%" }} />}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={picture}
@@ -522,10 +526,18 @@ export default function ExpandViewer({
               src={item.kind === "image" ? item.src : item.url}
               alt={item.kind === "image" ? item.alt : title}
               draggable={false}
-              onLoad={measured}
-              onError={measured}
+              hidden={failed}
+              onLoad={load.onLoad}
+              onError={load.onError}
             />
           </span>
+          {load.phase === "waiting" && <PictureWait over={!!(load.background && view)} />}
+          {failed && (
+            // Not a press on the stage, which pans and closes.
+            <div className="expand-viewer-failed" data-over={(!!load.background && !!view) || undefined} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+              <LoadFailed error={null} size="sm" onRetry={load.retry} />
+            </div>
+          )}
         </div>
       </div>
     </div>,

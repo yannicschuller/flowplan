@@ -11,6 +11,13 @@
   background: rgba(15, 14, 20, 0.62);
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
+/* The same frame stood here while the viewer's code loaded. */
+.expand-viewer[data-still] {
+  animation: none;
+}
+.expand-viewer:focus {
+  outline: none;
+}
 .expand-viewer-panel {
   display: flex;
   flex: 1;
@@ -91,6 +98,51 @@
 .expand-viewer-stage:active {
   cursor: grabbing;
 }
+.expand-viewer-stage[data-loading] {
+  cursor: default;
+}
+/* While the picture is on its way, and only after a moment: in the middle
+   of the empty stage, or in the corner beside what stands in for it. */
+.expand-viewer-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: fade-in var(--motion-slow) var(--ease-standard) 0.3s both;
+}
+.expand-viewer-wait[data-over] {
+  inset: auto var(--space-3) var(--space-3) auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.expand-viewer-wait[data-over] .viewer-state-spinner {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+/* The picture did not come: in the middle, or as a card over the small
+   version that did. */
+.expand-viewer-failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  cursor: default;
+}
+.expand-viewer-failed[data-over] {
+  inset: auto var(--space-3) var(--space-3);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
 /* The frame is the picture as the page shows it (#1139): sized and placed
    in the stage; the file's picture inside it is cut, turned and mirrored
    like an image with a view in the page (.fp-view, app/globals.css),
@@ -109,6 +161,10 @@
 }
 .expand-viewer-frame[data-placed] {
   visibility: visible;
+}
+.expand-viewer-frame[hidden],
+.expand-viewer-content[hidden] {
+  display: none;
 }
 .expand-viewer-content {
   position: absolute;
@@ -130,6 +186,9 @@
   background-image: conic-gradient(var(--paint-grey-95-2) 25%, transparent 0 50%, var(--paint-grey-95-2) 0 75%, transparent 0);
   background-size: 16px 16px;
   box-shadow: 0 8px 30px -12px var(--shade-50);
+}
+.expand-viewer-frame[data-loading][data-kind="image"] {
+  background: var(--hover);
 }
 @media (max-width: 640px) {
   .expand-viewer {

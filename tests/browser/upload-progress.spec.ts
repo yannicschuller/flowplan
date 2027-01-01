@@ -162,3 +162,28 @@ test("a pasted image: cancel removes the placeholder without an error, the next 
   await expect(placeholder).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Forty photos unpacked at once took the tab down: two at a time go through,
+// every one has its placeholder from the start, and they keep their order.
+test("many photos dropped at once take turns and land in their order", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { text } = await openDocument(page, `Viele Fotos ${info.project.name} ${Date.now()}`);
+  await text.click();
+  await page.keyboard.type("Fotos:");
+  const uploads = await holdUploads(page);
+  await drop(page, Array.from({ length: 6 }, (_, i) => ({ name: `foto-${i + 1}.png`, type: "image/png", data: PNG })));
+  const placeholder = text.locator(".upload-placeholder");
+  await expect(placeholder).toHaveCount(6);
+  await expect.poll(() => uploads.waiting.length).toBe(2);
+  // One that still waits can be taken out.
+  await placeholder.getByRole("button", { name: "Hochladen von „foto-5.png“ abbrechen" }).click();
+  await expect(placeholder).toHaveCount(5);
+  expect(uploads.waiting.length).toBe(2);
+  uploads.release();
+  await expect(placeholder).toHaveCount(0, { timeout: 30_000 });
+  const names = await text.locator("img[alt^=foto-]").evaluateAll((list) => list.map((img) => img.getAttribute("alt")));
+  expect(names).toEqual(["foto-1.png", "foto-2.png", "foto-3.png", "foto-4.png", "foto-6.png"]);
+  expect(errors).toEqual([]);
+});

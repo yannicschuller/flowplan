@@ -49,11 +49,11 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
     .toMatch(/^\/api\/files\/[0-9a-f-]{36}$/);
   const icon = (await read()).page.icon;
   await expect(
-    page.locator(`img.page-image-icon[src="${icon}"]`).first(),
+    page.locator(`img.page-image-icon[src^="${icon}"]`).first(),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.locator(`img.page-image-icon[src="${icon}"]`).first(),
+    page.locator(`img.page-image-icon[src^="${icon}"]`).first(),
   ).toBeVisible();
   await page.screenshot({
     path: `test-results/page-icon-verification/${testInfo.project.name}-image-icon.png`,

@@ -334,7 +334,8 @@ import {
 } from "@/lib/document-schema";
 import { BlockCaptions, refreshCaptions } from "./block-captions-view";
 import { PageBreak } from "@/lib/page-break-node";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, isCompressibleImage, markedPicture } from "@/lib/image-compress";
+import { uploadTurn } from "@/lib/turns";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
 import { handlesWhileEditable, LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
@@ -367,7 +368,7 @@ import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ensureReadable } from "@/lib/unreadable-file";
-import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
+import { addPlaceholder, announce, placeholderAtCaret, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
 import { fileBlock } from "@/lib/file-blocks";
@@ -2483,6 +2484,7 @@ function DocumentEditor({
     // the caret moved on meanwhile.
     let request: ReturnType<typeof sendWithProgress<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>> | null = null;
     let cancelled = false;
+    let done: (() => void) | undefined;
     const slot =
       !queue && editor && !editor.isDestroyed
         ? addPlaceholder(
@@ -2510,6 +2512,9 @@ function DocumentEditor({
           onError((error as Error).message);
           return;
         }
+      // Many at once take turns; the placeholder stays, with its cancel button.
+      done = await uploadTurn(isCompressibleImage(original));
+      if (cancelled) return;
       // Photos shrink before upload; the alt text keeps the original name.
       const file = await compressImage(original);
       if (cancelled) return;
@@ -2565,7 +2570,7 @@ function DocumentEditor({
       beginUndoStep(editor.state);
       // Still where the file was dropped (or no placeholder): as before, at
       // the selection; moved on: at the placeholder, the caret stays.
-      if (at === null || editor.state.selection.from === at) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
+      if (at === null || (slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       beginUndoStep(editor.state);
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
@@ -2574,6 +2579,7 @@ function DocumentEditor({
       if (isCancelled(e)) return;
       onError((e as Error).message);
     } finally {
+      done?.();
       slot?.remove();
     }
   }
@@ -3687,7 +3693,7 @@ function DocumentEditor({
     requireConnection();
     const form = new FormData();
     form.set("pageId", pageId);
-    form.set("file", new File([result.blob], `${(current.attrs.alt || "bild").replace(/\.[a-z0-9]+$/i, "")}-markiert.${result.blob.type === "image/png" ? "png" : "jpg"}`, { type: result.blob.type }));
+    form.set("file", await markedPicture(result.blob, current.attrs.alt));
     const response = await postUpload(form, { headers: idempotencyHeaders() });
     const data = await response.json();
     if (!response.ok) throw new Error(serverMessage(data.error));

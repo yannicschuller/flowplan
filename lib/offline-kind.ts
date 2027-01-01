@@ -44,3 +44,10 @@ export function appRowsKeys(key: string): { keep: (rowsHeader: string | null) =>
     lookups: [path, `${path}?rows=slim`],
   };
 }
+
+// A small version of a picture (`?small=480`, lib/small-picture-address.ts)
+// that is not in the copy: the address of the picture itself, which the copy
+// may hold ("Also store record contents and files"). Mirrored in
+// public/sw.js. null: no such address.
+const SMALL_PICTURE = /^(\/api\/files\/[0-9a-f-]{36})\?small=\d+$/i;
+export const wholePictureKey = (key: string) => SMALL_PICTURE.exec(key)?.[1] ?? null;

@@ -187,10 +187,20 @@ function answered(response) {
 // Files may come from the browser's own cache: those say nothing about the
 // server.
 const fromServer = (key) => key === "/" || key.startsWith("/api/bootstrap") || key.startsWith("/api/pages/");
+// A small version of a picture (?small=480) that is not in the copy: the
+// picture itself may be. Mirrors lib/offline-kind.ts (tests/offline-app.test.ts).
+const SMALL_PICTURE = /^(\/api\/files\/[0-9a-f-]{36})\?small=\d+$/i;
+function wholePictureKey(key) {
+  return SMALL_PICTURE.exec(key)?.[1] ?? null;
+}
+// Where the copy may hold an answer to this address, the best one first.
+function copyKeys(key) {
+  const whole = wholePictureKey(key);
+  return appRows(key)?.lookups || (whole ? [key, whole] : [key]);
+}
 // The stored answer to a request; a page only with every file it loads.
 async function storedAnswer(request, cacheName, key, anyCache) {
-  const rows = appRows(key);
-  for (const lookup of rows ? rows.lookups : [key]) {
+  for (const lookup of copyKeys(key)) {
     const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
     if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
   }
@@ -249,7 +259,8 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     // unlocked – a copy kept earlier goes.
     if (response.headers.get("X-Flowplan-No-Copy") === "1") {
       try {
-        await (await caches.open(cacheName)).delete(key);
+        const copy = await caches.open(cacheName);
+        for (const kept of copyKeys(key)) await copy.delete(kept);
       } catch {}
       return response;
     }
@@ -472,7 +483,8 @@ const offlinePlan = {
       const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
       if (!file) continue;
       if (!wanted.has(file)) drop.push(key);
-      else stored.add(file);
+      // A small version of a picture seen in a list is not the picture.
+      else if (!wholePictureKey(key)) stored.add(file);
     }
     const missing = [...wanted].filter((id) => !stored.has(id) && (includeRecords || always.has(id)));
     const add = [...missing.filter((id) => keep.has(id)), ...missing.filter((id) => !keep.has(id))].map((id) => `/api/files/${id}`);

@@ -18,6 +18,7 @@ All data lives in one directory. With S3 storage, files are mirrored and the dat
 | `secrets.key` | Key for stored secrets, only without `FLOWPLAN_ENCRYPTION_KEY` and `FLOWPLAN_SECRETS_KEY` ([Configuration](/configuration-storage#stored-secrets)) |
 | `pre-restore-…`, `pre-move-…` | Previous state after a restore or a [move](/move-instance); delete after a few days |
 | `ocr/` | Language data for text recognition, recreated when needed |
+| `tmp/small-pictures/` | Small versions of pictures for lists and galleries (at most 512 MB, and at most a tenth of the free space). Made again when needed and not part of a backup; you can delete it at any time. {since=0.18.0} |
 
 ### How Flowplan uses the SQLite file {since=0.11.0}
 

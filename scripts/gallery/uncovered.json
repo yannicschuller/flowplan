@@ -13,7 +13,6 @@
     "components/dashboard-ai.tsx",
     "components/database-timeline.tsx",
     "components/dead-man-switch.tsx",
-    "components/expand-viewer.tsx",
     "components/html-viewer-dialog.tsx",
     "components/image-annotator.tsx",
     "components/inbox-sort.tsx",

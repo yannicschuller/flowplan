@@ -9,6 +9,7 @@
 // lib, not from the client module of the viewer).
 import type { CSSProperties } from "react";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE } from "@/lib/file-image-group";
+import { smallPictureUrl } from "@/lib/small-picture-address";
 import { fileThumbSize, fileThumbsWidth, splitCellFiles, type CellFile } from "@/lib/file-thumbnails";
 
 export function FileThumbnails({
@@ -46,11 +47,10 @@ export function FileThumbnails({
           title={file.name}
           {...{ [FILE_IMAGE_ATTRIBUTE]: "" }}
         >
-          {/* The file itself, as the cell's chips and the gallery covers
-              show it (there are no smaller versions); fixed in size, so
+          {/* The server's small version of the picture, fixed in size, so
               the row does not move while it loads. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={file.url} alt="" loading="lazy" decoding="async" width={size} height={size} />
+          <img src={smallPictureUrl(file.url, 480, file.name)} alt="" loading="lazy" decoding="async" width={size} height={size} />
         </a>
       ))}
       {hidden > 0 && (

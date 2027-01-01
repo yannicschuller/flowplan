@@ -13,7 +13,8 @@ import type * as Y from "yjs";
 import { LOCALE_TAG } from "./locale-tag";
 import { sizeText } from "./size-text";
 
-type Entry = { pos: number; anchor: Y.RelativePosition | null; element: HTMLElement };
+// `passed`: a file dropped after this one at the same place landed already.
+type Entry = { pos: number; anchor: Y.RelativePosition | null; element: HTMLElement; passed?: boolean };
 type Meta = { add: { id: string; pos: number; anchor: Y.RelativePosition | null; element: HTMLElement } } | { remove: string };
 const key = new PluginKey<Map<string, Entry>>("uploadPlaceholders");
 
@@ -46,6 +47,28 @@ function move(entry: Entry, tr: Transaction, state: EditorState): Entry {
   return { ...entry, pos: Math.max(0, Math.min(size, pos)) };
 }
 
+// Where a step wrote, in the document it left.
+function written(tr: Transaction) {
+  let from = Infinity,
+    to = 0;
+  tr.mapping.maps.forEach((map, i) => {
+    const rest = tr.mapping.slice(i + 1);
+    map.forEach((_oldStart, _oldEnd, start, end) => {
+      from = Math.min(from, rest.map(start, -1));
+      to = Math.max(to, rest.map(end, 1));
+    });
+  });
+  return { from, to };
+}
+// Files dropped together have one place and land there in any order: those
+// dropped before the one that lands now stay before it, the others after.
+function beside(entry: Entry, tr: Transaction, state: EditorState, range: { from: number; to: number }, before: boolean): Entry {
+  const moved = move(entry, tr, state);
+  const pos = before ? Math.min(tr.mapping.map(entry.pos, -1), range.from) : Math.max(moved.pos, range.to);
+  // The Yjs position still means the old place.
+  return { ...moved, pos, anchor: pos === moved.pos ? moved.anchor : null, passed: moved.passed || before };
+}
+
 export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
   key,
   state: {
@@ -54,7 +77,13 @@ export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
       const meta = tr.getMeta(key) as Meta | undefined;
       if (!tr.docChanged && !meta) return previous;
       const next = new Map<string, Entry>();
-      for (const [id, entry] of previous) next.set(id, tr.docChanged ? move(entry, tr, state) : entry);
+      const lands = tr.docChanged && meta && "remove" in meta ? previous.get(meta.remove) : undefined;
+      const range = lands && written(tr);
+      let before = true;
+      for (const [id, entry] of previous) {
+        if (entry === lands) before = false;
+        next.set(id, !tr.docChanged ? entry : range && entry.pos === lands.pos ? beside(entry, tr, state, range, before) : move(entry, tr, state));
+      }
       if (meta && "add" in meta) next.set(meta.add.id, { pos: meta.add.pos, anchor: meta.add.anchor, element: meta.add.element });
       if (meta && "remove" in meta) next.delete(meta.remove);
       return next;
@@ -78,6 +107,12 @@ export const UploadPlaceholders = Extension.create({ name: "uploadPlaceholders",
 // Where the file of this placeholder goes now (null: it is gone, e.g. the
 // editor was set up anew).
 export const placeholderPosition = (state: EditorState, id: string) => key.getState(state)?.get(id)?.pos ?? null;
+// Whether the caret is still where the file was dropped. Not at a picture
+// that landed there meanwhile: it is selected, and this one goes before it.
+export const placeholderAtCaret = (state: EditorState, id: string) => {
+  const entry = key.getState(state)?.get(id);
+  return !!entry && !entry.passed && state.selection.from === entry.pos;
+};
 export const removePlaceholder = (tr: Transaction, id: string) => tr.setMeta(key, { remove: id } satisfies Meta);
 
 export type PlaceholderTexts = {
