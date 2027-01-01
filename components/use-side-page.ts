@@ -32,7 +32,10 @@ export function askTogether<T>(url: string, tag: string | null): ReturnType<type
   if (known && Math.abs(Date.now() - known.at) < MOMENT_MS) return known.answer as ReturnType<typeof apiWithTag<T>>;
   const entry = { at: Date.now(), answer: apiWithTag<T>(url, tag) };
   asked.set(key, entry);
-  setTimeout(() => asked.get(key) === entry && asked.delete(key), 0);
+  // Not once it is there either: who asks after it wants the next one.
+  const over = () => void (asked.get(key) === entry && asked.delete(key));
+  entry.answer.then(over, over);
+  setTimeout(over, 0);
   return entry.answer;
 }
 

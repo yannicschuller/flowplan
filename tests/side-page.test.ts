@@ -75,7 +75,7 @@ const React = await import("react");
 const { act, createElement: h } = React;
 const { createRoot } = await import("react-dom/client");
 const { appCache, pageKey } = await import("../lib/swr-cache");
-const { useSidePage } = await import("../components/use-side-page");
+const { askTogether, useSidePage } = await import("../components/use-side-page");
 const { useInstantChanges } = await import("../components/use-instant-changes");
 
 const settle = () => act(async () => new Promise<void>((done) => setImmediate(() => setImmediate(() => setImmediate(done)))));
@@ -178,6 +178,16 @@ test("access taken away: nothing stays, neither on screen nor kept; a failed rel
   assert.equal(appCache().get(pageKey("db")), undefined);
   await close();
   appCache().clear();
+});
+
+test("an answer is shared only while it is on its way: asked after it, the server is asked again", async () => {
+  server.reset();
+  server.rows = [row("1", "A")];
+  await Promise.all([askTogether("/api/pages/db", null), askTogether("/api/pages/db", null)]);
+  assert.equal(asked.length, 1);
+  server.change("1", { title: "B" });
+  const next = await askTogether<{ rows: Row[] }>("/api/pages/db", null);
+  assert.equal(next!.data.rows[0].cells.title, "B");
 });
 
 // A view that changes records: what it drew, in order.
