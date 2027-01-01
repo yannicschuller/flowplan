@@ -51,7 +51,7 @@ test("sent while a copy still goes into the drafts: none is left there", { skip:
   const first = await runtime.saveDraft("one", message, null);
   assert.equal(drafts.length, 1);
   const slow = Promise.withResolvers<void>();
-  server.hold = (command) => (command === "APPEND" ? slow.promise : undefined);
+  server.hold = (command) => (/^APPEND /.test(command) ? slow.promise : undefined);
   const storing = runtime.saveDraft("one", message, first);
   const sent = new Promise<void>((done) => (runtime.onSent = () => done()));
   runtime.sendQueue.enqueue({ accountId: "one", message, draft: first, storing, answered: null }, 0);

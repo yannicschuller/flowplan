@@ -45,13 +45,13 @@ const runtime = mailRuntime(boot as never, "me");
 let close: () => Promise<void> = async () => {};
 afterEach(() => close());
 type Sent = Parameters<Parameters<typeof MailCompose>[0]["onSend"]>;
-async function writing(t: import("node:test").TestContext, attachment: number, takes = 0, to = "") {
+async function writing(t: import("node:test").TestContext, attachment: number, takes = 0, to = "", undone = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1e12 });
-  const saves: { at: number; text: string; files: number }[] = [];
+  const saves: { at: number; text: string; files: number; replaces?: number }[] = [];
   let now = 0;
   Object.assign(runtime, {
-    saveDraft: async (_account: string, message: { text: string; attachments?: unknown[] }) => {
-      saves.push({ at: now, text: message.text, files: message.attachments?.length ?? 0 });
+    saveDraft: async (_account: string, message: { text: string; attachments?: unknown[] }, previous: { uid: number } | null) => {
+      saves.push({ at: now, text: message.text, files: message.attachments?.length ?? 0, replaces: previous?.uid });
       if (takes) await new Promise((done) => setTimeout(done, takes * 1000));
       return { folder: "Drafts", uid: saves.length };
     },
@@ -61,7 +61,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
   const root = createRoot(host);
   const ctx = { boot, userId: "me", phone: false, dark: false, members: [], spaces: [], databases: [], notifyError() {}, navigate() {} };
   const sent: Sent[] = [];
-  const initial = { ...blankDraft(account as never), to, attachments: attachment ? [file(attachment)] : [] };
+  const initial = { ...blankDraft(account as never), to, attachments: attachment ? [file(attachment)] : [], ...undone };
   const props = { initial, onLost() {}, onReopen: () => false, onClose() {}, onSend: (...args: Sent) => void sent.push(args) };
   await act(async () => root.render(h(MailCtx.Provider, { value: ctx as never }, h(MailCompose, props))));
   close = async () => {
@@ -179,6 +179,19 @@ test("sent while a copy of it still goes up: the sender learns where that one is
   assert.equal(draft.saved?.uid, 1);
   await seconds(20);
   assert.equal((await storing)?.uid, 2);
+});
+
+test("taken back from sending while a copy still goes up: the next one waits for it and replaces it", async (t) => {
+  const up = Promise.withResolvers<{ folder: string; uid: number }>();
+  const { saves, sent, seconds, send, leaves } = await writing(t, 20 * MB, 0, "lena@x.test", { saved: { folder: "Drafts", uid: 70 }, storing: up.promise, unsaved: true });
+  await seconds(20);
+  assert.deepEqual([saves.length, leaves()], [0, false]);
+  up.resolve({ folder: "Drafts", uid: 71 });
+  await seconds(5);
+  assert.deepEqual(saves.map((s) => s.replaces), [71]);
+  // Sent again: nothing of the first time goes along.
+  await send();
+  assert.deepEqual([sent[0][0].saved?.uid, sent[0][0].storing, sent[0][3]], [1, undefined, undefined]);
 });
 
 test("the large file taken out again: saved as any other mail", async (t) => {
