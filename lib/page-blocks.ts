@@ -6,18 +6,27 @@
 //   <div data-toc-block="3"></div>              headings down to level 3
 //   <div data-sub-pages='{"depth":2,…}'></div>  this page's sub-pages
 //   <div data-recent-pages='{"scope":…}'></div> recently updated pages
+//   <div data-recent-pages='{"list":"backlinks"}'></div> "Verlinkt von" of this page (#2011)
+//   <div data-recent-pages='{"list":"mentions"}'></div>  its "Nicht verlinkte Erwähnungen"
 //   <div data-library-nav='{"view":…}'></div> a shelf or book of the library (#1980)
 //   <span data-status-badge="green">Done</span> an inline status badge
 //
 // The lists are worked out for whoever reads the page (lib/page-blocks-server.ts);
 // the stored HTML holds none of them.
+//
+// The two lists of #2011 are kinds of the "recently updated" block, not
+// blocks of their own: an editor left open across the update knows the node
+// and keeps it with its settings (it shows the pages changed last there),
+// where it would delete an unknown one (lib/document-format.ts).
 import { PAGE_TAG_COLORS, type PageTagColor } from "./page-properties";
 
 export const SUB_PAGE_SORTS = ["tree", "title", "updated"] as const;
 export type SubPagesConfig = { depth: 1 | 2 | 3; sort: (typeof SUB_PAGE_SORTS)[number]; tag: string };
 export const RECENT_SCOPES = ["space", "workspace"] as const;
 export const RECENT_LIMITS = [5, 10, 20, 50] as const;
-export type RecentConfig = { scope: (typeof RECENT_SCOPES)[number]; limit: number; journal: boolean };
+export const DISCOVERY_BLOCKS = ["backlinks", "mentions"] as const;
+export type DiscoveryBlock = (typeof DISCOVERY_BLOCKS)[number];
+export type RecentConfig = { scope: (typeof RECENT_SCOPES)[number]; limit: number; journal: boolean; list?: DiscoveryBlock };
 
 const object = (raw: unknown): Record<string, unknown> => {
   if (raw && typeof raw === "object") return raw as Record<string, unknown>;
@@ -51,9 +60,13 @@ export function recentConfig(raw: unknown): RecentConfig {
     scope: pick(RECENT_SCOPES, o.scope, "space"),
     limit: (RECENT_LIMITS as readonly number[]).includes(limit) ? limit : 10,
     journal: o.journal === true,
+    ...((DISCOVERY_BLOCKS as readonly unknown[]).includes(o.list) ? { list: o.list as DiscoveryBlock } : {}),
   };
 }
-export const recentAttribute = (raw: unknown) => JSON.stringify(recentConfig(raw));
+export const recentAttribute = (raw: unknown) => {
+  const c = recentConfig(raw);
+  return JSON.stringify(c.list ? { list: c.list } : c);
+};
 
 // A shelf (a space shown as a library) or one of its books as navigation
 // (#1980). A book is named by its page alone; without either it is the book

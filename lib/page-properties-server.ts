@@ -568,6 +568,7 @@ const tagSaveSchema = z.object({
 const renamedColor = (before: TagRow, name: string) => (before.color_auto !== 0 && before.name !== name ? tagColorForName(name) : null);
 const linkConfigInput = {
   relationPage: uuid.optional(),
+  showWithSubPages: z.boolean().optional(),
   relationField: uuid.optional(),
   rollupField: z.string().min(1).max(200).optional(),
   aggregate: z.enum(rollupAggregates).optional(),
@@ -775,7 +776,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       const b = z.object({ workspaceId: uuid, databaseId: uuid }).parse(input);
       return await propertyTarget(user, b.workspaceId, b.databaseId);
     }
-    // { workspaceId, propertyId?, name, type, options?, relationPage?, relationField?, rollupField?, aggregate? }
+    // { workspaceId, propertyId?, name, type, options?, relationPage?, showWithSubPages?, relationField?, rollupField?, aggregate? }
     case "property.save": {
       const b = z
         .object({
@@ -824,12 +825,12 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       }
       const before = asDef(stored);
       const type = b.type ?? before.type;
-      const { relationPage: _page, relationField: _relation, rollupField: _field, aggregate: _aggregate, ...rest } = before;
+      const { relationPage: _page, showWithSubPages: _shown, relationField: _relation, rollupField: _field, aggregate: _aggregate, ...rest } = before;
       const next: PagePropertyDef = {
         ...rest,
         // What is not given stays; a new database for the relation of a
         // rollup may leave it without its property, which it then says.
-        ...linkConfig({ ...before, ...Object.fromEntries(Object.entries({ relationPage: b.relationPage, relationField: b.relationField, rollupField: b.rollupField, aggregate: b.aggregate }).filter(([, v]) => v !== undefined)), type }),
+        ...linkConfig({ ...before, ...Object.fromEntries(Object.entries({ relationPage: b.relationPage, showWithSubPages: b.showWithSubPages, relationField: b.relationField, rollupField: b.rollupField, aggregate: b.aggregate }).filter(([, v]) => v !== undefined)), type }),
         name,
         type,
         options: ["select", "multiselect"].includes(type) ? cleanOptions(b.options ?? before.options) : [],
@@ -988,13 +989,14 @@ export async function portableMeta(pageId: string): Promise<PortableMeta | undef
   )).map((v): PortableProperty => {
     const def = asDef(v);
     if (def.type === "relation") relations.push(def);
-    return { name: def.name, type: def.type, ...(def.options.length ? { options: def.options } : {}), ...(def.relationPage ? { relationPage: def.relationPage } : {}), value: storedValue(v.value), ...(v.space_id ? { space: true } : {}) };
+    return { name: def.name, type: def.type, ...(def.options.length ? { options: def.options } : {}), ...(def.relationPage ? { relationPage: def.relationPage } : {}), ...(def.showWithSubPages ? { showWithSubPages: true } : {}), value: storedValue(v.value), ...(v.space_id ? { space: true } : {}) };
   });
   properties.push(...(await rollupsOver(relations)));
   return tags.length || properties.length ? { ...(tags.length ? { tags } : {}), ...(properties.length ? { properties } : {}) } : undefined;
 }
 export const portableLinkConfig = {
   relationPage: z.string().max(100).optional(),
+  showWithSubPages: z.boolean().optional(),
   relation: z.string().max(1000).optional(),
   rollupField: z.string().max(200).optional(),
   aggregate: z.enum(rollupAggregates).optional(),
@@ -1048,7 +1050,7 @@ export function movedLinks<P extends Pick<PortableProperty, "type" | "name" | "r
 export async function broughtConfig(user: Identity | null, workspaceId: string, spaceId: string | null, property: Omit<PortableProperty, "value" | "options">): Promise<LinkConfig | null> {
   if (property.type === "relation") {
     const target = property.relationPage ? await one<Page>("SELECT * FROM pages WHERE id=? AND workspace_id=? AND kind='database'", property.relationPage, workspaceId) : undefined;
-    return target && (!user || (await pageRole(user, target))) ? { relationPage: target.id } : null;
+    return target && (!user || (await pageRole(user, target))) ? { relationPage: target.id, ...(property.showWithSubPages ? { showWithSubPages: true } : {}) } : null;
   }
   if (property.type !== "rollup") return {};
   const relation = (await contextProperties(workspaceId, spaceId)).find((d) => d.type === "relation" && foldName(d.name) === foldName(property.relation ?? ""));

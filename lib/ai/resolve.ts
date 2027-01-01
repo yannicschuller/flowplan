@@ -23,6 +23,12 @@ import { moduleOff } from "../instance-modules";
 import { workspaceModulesOff } from "../workspace-modules";
 
 const workspaceAiOff = async (workspaceId?: string) => !!workspaceId && (await workspaceModulesOff(workspaceId)).includes("ai");
+// Whether anyone in the workspace can have AI at all, on the server or on
+// their device – whatever this person's own switches say.
+export async function aiInWorkspace(workspaceId: string) {
+  const instance = await instanceAiSettings();
+  return (instance.enabled || instance.device) && !(await moduleOff("ai")) && !(await workspaceAiOff(workspaceId));
+}
 import { modelChoiceView, modelPolicyFor } from "./model-policy";
 import type { ModelPolicy } from "./quota-shared";
 

@@ -8,6 +8,7 @@
 // <ri:url> for pictures, tables in a <tbody>. Links and pictures keep
 // absolute addresses of this instance.
 import { recentConfig, statusColor, statusText, subPagesConfig, tocLevel } from "./page-blocks";
+import { blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
 import { tabColorHex, withTabEmoji } from "./tab-look";
 import type { Node } from "@tiptap/pm/model";
@@ -103,6 +104,7 @@ export function documentConfluence(html: string, context: TextExportContext): st
         }
         case "recentPages": {
           const config = recentConfig(node.attrs.config);
+          if (config.list) return placeholder(blockOnly(node.type.name, node.attrs.config));
           return macro("recently-updated", parameter("max", String(config.limit)) + (config.scope === "workspace" ? parameter("spaces", "@all") : ""), "");
         }
         case "taskList":

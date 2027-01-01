@@ -105,7 +105,7 @@
 /* Not the accent (the global .selected): the row of the open place has the
    hover surface, the text colour and a medium weight, as ListRow's
    `active`. Selecting several pages keeps its tint (.multi-selected). */
-.sidebar :is(.main-nav > button, .page-nav, .favorite-nav, .collection-nav).selected {
+.sidebar :is(.main-nav > button, .page-nav, .favorite-nav, .collection-nav, .space-open).selected {
   background: var(--hover) !important;
   color: var(--text) !important;
 }
@@ -193,6 +193,35 @@
 .sidebar .space-toggle .space-icon svg {
   width: 13px;
   height: 13px;
+}
+/* A library's title (#2014): the arrow folds the tree, the name is a link to
+   the library. The arrow's box runs from the title's edge (21 px before its
+   content) to where the symbol of every space's title stands, so carets,
+   symbols and names keep their axes. */
+.sidebar .nav-section-title > .space-fold {
+  flex: none;
+  min-width: 0;
+  width: 24px;
+  margin: 0 -4px 0 -21px;
+}
+.sidebar .space-fold .space-caret {
+  margin-left: 8px;
+}
+.sidebar .nav-section-title > .space-open {
+  text-decoration: none;
+}
+/* On phones 44 px wide: over the symbol, the name stays the link's. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .sidebar .nav-section-title > .space-fold {
+    position: relative;
+    z-index: 1;
+    width: 44px;
+    margin-right: -24px;
+  }
+  /* The name stands at the foot of its row here: no pill around it. */
+  .sidebar .nav-section-title > .space-open.selected {
+    background: none !important;
+  }
 }
 .sidebar .nav-section-title .nav-section-tools .icon-button {
   color: var(--muted);

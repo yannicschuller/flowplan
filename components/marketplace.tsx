@@ -14,8 +14,9 @@
 //     shows what an import would create; also for `.flowplan-template`
 //     files (openTemplateFile).
 //
-// The instance never contacts the marketplace: everything goes through
-// this browser.
+// Templates never go through the instance: everything between it and the
+// marketplace is this browser (the server only looks for newer versions of
+// Flowlets when asked, lib/flowlet-updates.ts).
 import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
@@ -26,6 +27,7 @@ import { Modal } from "./ui";
 import { useChanged } from "./use-changed";
 import { Select } from "./select";
 import { showToast } from "./toast";
+import { flowletsChanged } from "./flowlet-editor-open";
 import { serverMessage } from "@/lib/server-message";
 import { templateCategoryLabels, templateCategoryIds } from "@/lib/template-categories";
 import {
@@ -36,6 +38,7 @@ import {
   instanceReady,
   isImportHash,
   isSubmitReady,
+  packageFile,
   packageFileName,
   packageMessage,
   packageTitle,
@@ -696,6 +699,13 @@ const FILE_EVENT = "flowplan:marketplace-file";
 export function openTemplateFile(file: File) {
   window.dispatchEvent(new CustomEvent(FILE_EVENT, { detail: file }));
 }
+// Gets the newest version of a template from the marketplace and opens its
+// preview, as "In Flowplan öffnen" there does.
+export async function openFromMarketplace(config: MarketplaceClientConfig, slug: string) {
+  const response = await fetch(`${config.origin}/api/templates/${encodeURIComponent(slug)}/download?via=open`, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+  if (!response.ok) throw new Error(`Marketplace: ${response.status}`);
+  openTemplateFile(new File([await response.blob()], `${slug}.flowplan-template`, { type: "application/zip" }));
+}
 export function TemplateFileButton({ config, className = "button compact" }: { config?: MarketplaceClientConfig | null; className?: string }) {
   const t = useT();
   if (!config) return null;
@@ -831,6 +841,34 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
     return () => window.removeEventListener(FILE_EVENT, onFile);
   }, [config, t]);
 
+  // A package dropped anywhere in the app opens the same preview. Fields that
+  // send files on (`data-takes-files`: chat, mail, comments, the import)
+  // keep it as a file.
+  const drops = !!config && signedIn && !guest;
+  useEffect(() => {
+    if (!drops) return;
+    // Without this the browser opens the file where nothing takes one.
+    const over = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      const file = packageFile(event.dataTransfer?.files ?? []);
+      const target = event.target instanceof Element ? event.target : null;
+      if (!file || target?.closest("[data-takes-files]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // What marked itself as a place to drop on lets go of the mark.
+      for (const type of ["dragleave", "dragend"]) target?.dispatchEvent(new DragEvent(type, { bubbles: true, dataTransfer: event.dataTransfer }));
+      openTemplateFile(file);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop, true);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop, true);
+    };
+  }, [drops]);
+
   if (!config) return null;
   if (!signedIn)
     return received !== null || rejected ? (
@@ -957,6 +995,7 @@ function ImportDialog({
                 : t("Vorlage übernommen.", "Template taken over."),
         tone: "info",
       });
+      if (result.kind === "flowlet") flowletsChanged();
       await onClose({ kind: result.kind, pageId: result.pageId });
     } catch (e) {
       setError((e as Error).message);

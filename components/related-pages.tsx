@@ -22,6 +22,8 @@ import { pageLocationHash } from "@/lib/page-location";
 import type { RelatedItem, RelatedReason, SimilarItem } from "@/lib/related-pages";
 import { recordPart } from "@/lib/record-context-client";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
+import { useDiscoveryListsSaved } from "@/lib/discovery-lists-client";
+import { DiscoveryGroups } from "./discovery-groups";
 
 const command = (body: Record<string, unknown>) => api("/api/command", body);
 
@@ -56,6 +58,8 @@ export function RelatedPages({
   const pageFolded = useDiscoveryFolds().related;
   const collapsed = fold ? (toggled ?? foldChoices.get(pageId) ?? fold.choice ?? true) : !!pageFold && pageFolded;
   const [data, setData] = useState<{ items: RelatedItem[]; semantic: boolean } | null>(null);
+  // Another choice of what is left out (#2011): asked for again.
+  const saved = useDiscoveryListsSaved();
   useEffect(() => {
     let live = true;
     setData(null);
@@ -67,7 +71,7 @@ export function RelatedPages({
     return () => {
       live = false;
     };
-  }, [pageId, rowId]);
+  }, [pageId, rowId, saved]);
   if (!data?.items.length) return null;
   const reason = (r: RelatedReason) =>
     ({
@@ -92,6 +96,24 @@ export function RelatedPages({
     void api("/api/command", { action: "database.collapseRelated", pageId, collapsed: next }).catch(() => {});
   };
   const heading = t("Verwandte Seiten", "Related pages");
+  const list = (
+    <DiscoveryGroups list="related" items={data.items}>
+      {(items, grouped) => (
+        <ul>
+          {items.map((item) => (
+            <li key={`${item.pageId}/${item.rowId || ""}`}>
+              <button type="button" className="related-page" onClick={() => onOpen(item.pageId, item.rowId)}>
+                <PageIcon name={shownPageIcon(item.icon, item.kind)} />
+                <span className="related-title">{item.title || t("Ohne Titel", "Untitled")}</span>
+                {item.pageTitle && grouped !== "database" && <small>{item.pageTitle}</small>}
+                <small className="muted">{item.reasons.slice(0, 2).map(reason).join(" · ")}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DiscoveryGroups>
+  );
   if (fold || pageFold)
     return (
       <section className={`related-pages foldable${collapsed ? " collapsed" : ""}`} aria-label={heading}>
@@ -114,18 +136,9 @@ export function RelatedPages({
             </small>
           )}
         </h2>
-        <ul id={bodyId} hidden={collapsed}>
-          {data.items.map((item) => (
-            <li key={`${item.pageId}/${item.rowId || ""}`}>
-              <button type="button" className="related-page" onClick={() => onOpen(item.pageId, item.rowId)}>
-                <PageIcon name={shownPageIcon(item.icon, item.kind)} />
-                <span className="related-title">{item.title || t("Ohne Titel", "Untitled")}</span>
-                {item.pageTitle && <small>{item.pageTitle}</small>}
-                <small className="muted">{item.reasons.slice(0, 2).map(reason).join(" · ")}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div id={bodyId} className="related-pages-body" hidden={collapsed}>
+          {list}
+        </div>
       </section>
     );
   return (
@@ -139,18 +152,7 @@ export function RelatedPages({
           </small>
         )}
       </h3>
-      <ul>
-        {data.items.map((item) => (
-          <li key={`${item.pageId}/${item.rowId || ""}`}>
-            <button type="button" className="related-page" onClick={() => onOpen(item.pageId, item.rowId)}>
-              <PageIcon name={shownPageIcon(item.icon, item.kind)} />
-              <span className="related-title">{item.title || t("Ohne Titel", "Untitled")}</span>
-              {item.pageTitle && <small>{item.pageTitle}</small>}
-              <small className="muted">{item.reasons.slice(0, 2).map(reason).join(" · ")}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {list}
     </section>
   );
 }

@@ -450,6 +450,44 @@
         ]
       },
       {
+        "id": "backlinks",
+        "group": "blocks",
+        "name": [
+          "Verlinkt von",
+          "Linked from"
+        ],
+        "keywords": [
+          "backlinks",
+          "rückverweise",
+          "verknüpft von",
+          "linked from",
+          "verlinkt"
+        ],
+        "description": [
+          "Seiten und Einträge, die hierher verlinken, immer aktuell",
+          "Pages and records that link here, always up to date"
+        ]
+      },
+      {
+        "id": "unlinked-mentions",
+        "group": "blocks",
+        "name": [
+          "Nicht verlinkte Erwähnungen",
+          "Unlinked mentions"
+        ],
+        "keywords": [
+          "erwähnungen",
+          "mentions",
+          "unlinked",
+          "backlinks",
+          "nennungen"
+        ],
+        "description": [
+          "Texte, die den Titel nennen, ohne zu verlinken",
+          "Texts that mention the title without linking to it"
+        ]
+      },
+      {
         "id": "library-nav",
         "group": "blocks",
         "name": [
