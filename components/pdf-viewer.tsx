@@ -5,7 +5,7 @@
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
 // when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
 // PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
@@ -21,6 +21,8 @@ import { fileIdOf } from "@/lib/file-cells";
 import { VERSION_QUERY } from "@/lib/file-address";
 import { onFileContent, useFileContent } from "./file-content";
 import { useViewerEntry } from "./use-viewer-entry";
+import { downloadBytes } from "@/lib/download-bytes";
+import type { Progress } from "@/lib/progress-fetch";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -70,13 +72,25 @@ const documents = new Map<string, Promise<PdfDocument>>();
 onFileContent((id) => {
   for (const src of documents.keys()) if (fileIdOf(src)?.toLowerCase() === id) documents.delete(src);
 });
+// How much of a file has arrived: of the one shared load, whoever started it
+// (a preview of the page before the viewer opened).
+const arriving = new Map<string, Progress>();
+const arrivals = new Set<() => void>();
+function setArriving(src: string, progress: Progress | null) {
+  if (progress) arriving.set(src, progress);
+  else arriving.delete(src);
+  for (const tell of arrivals) tell();
+}
+const onArrival = (tell: () => void) => (arrivals.add(tell), () => void arrivals.delete(tell));
+export const usePdfProgress = (src: string) => useSyncExternalStore(onArrival, () => arriving.get(src) ?? null, () => null);
 export function loadPdf(src: string) {
   let doc = documents.get(src);
   if (!doc) {
     doc = (async () => {
       const response = await fetch(src, { credentials: "same-origin" });
       if (!response.ok) throw new Error(String(response.status));
-      const data = new Uint8Array(await response.arrayBuffer());
+      const data = new Uint8Array(await downloadBytes(response, (progress) => setArriving(src, progress)));
+      setArriving(src, { loaded: data.length, total: data.length });
       const lib = await pdfjs();
       return lib.getDocument({
         data,
@@ -86,7 +100,7 @@ export function loadPdf(src: string) {
         wasmUrl: "/pdfjs/wasm/",
       }).promise;
     })();
-    doc.catch(() => documents.delete(src));
+    doc.catch(() => documents.delete(src)).finally(() => setArriving(src, null));
     documents.set(src, doc);
   }
   return doc;

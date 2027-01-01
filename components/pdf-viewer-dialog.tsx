@@ -18,10 +18,11 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { DownloadStatus } from "./download-status";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
-import { loadPdf, type PdfDocument } from "./pdf-viewer";
+import { loadPdf, usePdfProgress, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { currentPageOf } from "@/lib/pdf-current-page";
 import { useViewerDialog } from "./use-viewer-dialog";
@@ -98,6 +99,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     onClose();
     window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { file: { id: fileId, name: title || "PDF", pages } } }));
   }
+  const progress = usePdfProgress(src);
   useEffect(() => {
     let alive = true;
     loadPdf(src)
@@ -265,9 +267,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
             {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}
           </p>
         ) : !doc ? (
-          <p className="pdf-viewer-message" role="status">
-            {t("PDF wird geladen …", "Loading PDF …")}
-          </p>
+          <DownloadStatus className="pdf-viewer-message" progress={progress} loading={t("PDF wird geladen …", "Loading PDF …")} reading={t("PDF wird gelesen …", "Reading PDF …")} />
         ) : (
           <div className="pdf-viewer-sheets" ref={pagesBox}>
             {Array.from({ length: doc.numPages }, (_, i) => (
