@@ -24,9 +24,9 @@ import {
 import { useT } from "./i18n";
 import { LoadState } from "./load-state";
 import { useMasonry } from "./use-masonry";
-import { ApiError, Modal, PageIcon, api } from "./ui";
+import { Modal, PageIcon, api } from "./ui";
 import { showUndo } from "./toast";
-import { useWorkspaceChanges } from "./use-workspace-changes";
+import { sideRefused, useSidePage } from "./use-side-page";
 import { Select } from "./select";
 import { TagSymbol } from "./tag-symbol";
 import { TileLookFields, lookFromDraft, type LookDraft } from "./tile-look-fields";
@@ -643,34 +643,11 @@ function ViewTile({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const [source, setSource] = useState<(DatabaseData & { page: Page; role: Role }) | null>(null),
-    [failed, setFailed] = useState<unknown>(null);
-  const alive = useRef(true);
-  async function load() {
-    try {
-      const next = await api<DatabaseData & { page: Page; role: Role }>(`/api/pages/${tile.source}`);
-      if (!alive.current) return;
-      setSource(next);
-      setFailed(null);
-    } catch (error) {
-      // Offline or the server restarting: what is shown stays.
-      if (alive.current && (!source || (error instanceof ApiError && [403, 404, 423].includes(error.status)))) setFailed(error);
-    }
-  }
-  useEffect(() => {
-    alive.current = true;
-    void load();
-    return () => {
-      alive.current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tile.source]);
-  // Records, properties and views changed elsewhere.
-  useWorkspaceChanges(() => void load(), [tile.source]);
-  if (!data.available || (failed instanceof ApiError && [403, 404, 423].includes(failed.status))) return <Unavailable />;
+  const { data: source, failed, load, open, onRows } = useSidePage<DatabaseData & { page: Page; role: Role }>(tile.source, { rows: "window", pages, timer: false });
+  if (!data.available || sideRefused(failed)) return <Unavailable />;
   if (failed !== null || !source || !source.database)
     return (
-      <LoadState size="sm" error={failed} onRetry={() => void load()}>
+      <LoadState size="sm" error={failed} onRetry={open}>
         <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>
       </LoadState>
     );
@@ -690,10 +667,11 @@ function ViewTile({
         allowFieldChanges={false}
         mutate={async (body) => {
           const result = await api("/api/command", body);
-          await load();
+          await load().catch(() => {});
           return result;
         }}
         onRefresh={load}
+        onRows={onRows}
         onError={onError}
       />
     </div>

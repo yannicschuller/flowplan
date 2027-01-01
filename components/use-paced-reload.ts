@@ -12,7 +12,8 @@ import { noticesLive } from "./workspace-live";
 export function usePacedReload<T>(
   run: () => Promise<T>,
   // settled: nothing is missing; until then the timer asks at every tick.
-  { pages, settled = true, active = true }: { pages: readonly (string | undefined)[]; settled?: boolean; active?: boolean },
+  // timer: false for a view that only follows the signal.
+  { pages, settled = true, active = true, timer: timed = true }: { pages: readonly (string | undefined)[]; settled?: boolean; active?: boolean; timer?: boolean },
 ): () => Promise<T> {
   const latest = useRef({ run, settled });
   useEffect(() => {
@@ -21,11 +22,11 @@ export function usePacedReload<T>(
   const [reload] = useState(() => pacedReload(() => latest.current.run()));
   useWorkspaceChanges(() => void reload.ask().catch(() => {}), pages, active);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !timed) return;
     const timer = setInterval(() => {
       if (navigator.onLine && document.visibilityState === "visible") reload.tick(latest.current.settled ? (noticesLive() ? LIVE_PAUSE_MS : POLL_PAUSE_MS) : 0);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [active, reload]);
+  }, [active, timed, reload]);
   return reload.ask;
 }

@@ -1,9 +1,9 @@
 "use client";
 // A record of another database opened from a relation cell (#192): it shows
 // in that database's own record dialog on top of the current view, loaded
-// and saved exactly as there (GET /api/pages/<id> with the viewer's
-// permissions, changes through /api/command), so closing it returns to the
-// view it was opened from. "In Datenbank öffnen" (or a Ctrl/⌘-click on the
+// (components/use-side-page.ts) and saved as there, with the viewer's
+// permissions, so closing it returns to the view it was opened from.
+// "In Datenbank öffnen" (or a Ctrl/⌘-click on the
 // relation) goes to the record in its database instead. The overlay is an
 // entry of the tab's history with the same address (lib/related-record.ts):
 // Back closes it, closing it goes back to the entry before.
@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { useSidePage } from "./use-side-page";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
 import { loadView } from "./load-view";
@@ -114,40 +115,14 @@ export function RelatedRecord({
 }) {
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
-  const [data, setData] = useState<RecordData | null>(null),
-    [failed, setFailed] = useState<unknown>(null);
-  const pageId = target.pageId;
-  const reload = useCallback(async () => {
-    try {
-      const next = await api<RecordData>(`/api/pages/${pageId}`);
-      setData(next);
-      setFailed(null);
-    } catch (error) {
-      setFailed(error);
-      throw error;
-    }
-  }, [pageId]);
-  const load = useCallback(() => {
-    setData(null);
-    setFailed(null);
-    // The dialog says it (LoadFailed).
-    reload().catch(() => {});
-  }, [reload]);
-  useEffect(load, [load]);
-  // Changes made elsewhere meanwhile, as in the split view.
-  useEffect(() => {
-    if (!data?.database) return;
-    const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState === "visible") void reload().catch(() => {});
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [data?.database, reload]);
+  const { data, failed, load: reload, open: load } = useSidePage<RecordData>(target.pageId, { rows: "slim", pages, timer: true });
   const changed = useRef(onChanged);
   changed.current = onChanged;
   const mutate = useCallback(
     async (body: Record<string, unknown>) => {
       const result = await api("/api/command", body);
-      await reload();
+      // Saved: a reload that fails is made up for by the next one.
+      await reload().catch(() => {});
       void changed.current().catch(() => {});
       return result;
     },
