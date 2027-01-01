@@ -643,10 +643,11 @@ test("a run that loses its turn writes nothing more to the calendar", async () =
   // Taken over while it writes the first event, as after a long standstill.
   const clock = Date.now;
   let taken = false;
-  mock.options.beforeWrite = () => {
+  // (Awaited: the run's next look must find it, on PostgreSQL too.)
+  mock.options.beforeWrite = async () => {
     if (taken) return;
     taken = true;
-    void run("UPDATE calendar_sync_mappings SET lease=?,run_id='next' WHERE id=?", clock() + 600_000, mapping);
+    await run("UPDATE calendar_sync_mappings SET lease=?,run_id='next' WHERE id=?", clock() + 600_000, mapping);
     Date.now = () => clock() + 5000;
   };
   mock.requests.length = 0;
@@ -668,7 +669,7 @@ test("a run that loses its turn writes nothing more to the calendar", async () =
   // The sync ended while it runs: it stops, and reports no error.
   const t = await pair("Beendet", some(4));
   const ended = await t.map();
-  mock.options.beforeWrite = () => void run("DELETE FROM calendar_sync_mappings WHERE id=?", ended);
+  mock.options.beforeWrite = async () => void (await run("DELETE FROM calendar_sync_mappings WHERE id=?", ended));
   mock.requests.length = 0;
   await sync.syncCalendarMapping(ended);
   assert.equal(t.writes(), 1);
