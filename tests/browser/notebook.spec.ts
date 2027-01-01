@@ -624,7 +624,11 @@ test("tool panels: tap the pen again, favourites, eraser kinds and clearing the 
   await panel.getByRole("radio", { name: "Breit" }).click();
   await expect(panel.getByText("3,2 pt")).toBeVisible();
   // Kept as a favourite: a chip in the toolbar row too.
-  await panel.getByRole("button", { name: "Als Lieblingsstift speichern" }).click();
+  const keep = panel.getByRole("button", { name: "Als Lieblingsstift speichern" });
+  await keep.click();
+  // That button is off now: the new favourite has the focus.
+  await expect(keep).toBeDisabled();
+  await expect(panel.getByRole("button", { name: /^Lieblingsstift 4:/ })).toBeFocused();
   // (The panel's head lists the favourites too: the toolbar's own group. On
   // phones the panel is a sheet, and the toolbar behind it is not for
   // screen readers meanwhile.)
