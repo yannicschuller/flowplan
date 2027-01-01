@@ -41,9 +41,10 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page);
   await page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: false }).click();
-  // (On phones the sidebar is closed.)
+  // (On phones the sidebar is closed.) The open menu hides what is behind it
+  // from screen readers, and so from getByRole.
   if (info.project.name === "desktop")
-    await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().getByRole("img", { name: "Mit Passwort geschützt" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().getByRole("img", { name: "Mit Passwort geschützt", includeHidden: true })).toBeVisible({ timeout: 15_000 });
   // Who set the password has the space open in this session: "Passwort wieder verlangen".
   // The menu is still open (#2101).
   // The entry keeps its name and shows as on (#1833), beside "Schreibgeschützt", which is off.
