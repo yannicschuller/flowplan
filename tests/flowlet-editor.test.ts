@@ -369,7 +369,7 @@ test("the preview's records: a bound database, read only, with the author's own 
 });
 
 test("the colours of a select's values come with the records, only of values the answer names (#2076)", async () => {
-  const id = (await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ereignisse", kind: "database" })).id as string;
+  const id = ((await command(creator, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ereignisse", kind: "database" })) as { id: string }).id;
   const { version } = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", id))!;
   await command(creator, {
     action: "database.update",
