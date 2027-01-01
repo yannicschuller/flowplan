@@ -142,11 +142,11 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   await expect(zoom).toHaveText("100 %");
   await expect(fitButton).toBeDisabled();
   // A colour swatch under the pointer (or the hovering pen) keeps its colour – it did turn grey.
-  const green = dialog.getByRole("radio", { name: "Farbe #2f9e44" });
+  const green = dialog.getByRole("radio", { name: "Farbe Grün" });
   await green.hover();
   await expect(green).toHaveCSS("background-color", "rgb(47, 158, 68)");
-  await dialog.getByRole("radio", { name: "Farbe #e03131" }).hover();
-  await expect(dialog.getByRole("radio", { name: "Farbe #e03131" })).toHaveCSS("background-color", "rgb(224, 49, 49)");
+  await dialog.getByRole("radio", { name: "Farbe Rot" }).hover();
+  await expect(dialog.getByRole("radio", { name: "Farbe Rot" })).toHaveCSS("background-color", "rgb(224, 49, 49)");
   const box = (await canvas.boundingBox())!;
   const fit = box.width / W;
   const cdp = await page.context().newCDPSession(page);

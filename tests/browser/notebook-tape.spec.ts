@@ -50,9 +50,9 @@ test("stick tape on a sheet, tap to reveal and cover it", async ({ page }, info)
   const tape = sheet.getByRole("button", { name: "Klebeband 1 aufdecken" });
   await tape.click();
   const open = sheet.getByRole("button", { name: "Klebeband 1 verdecken" });
-  await expect(open).toHaveAttribute("aria-pressed", "true");
+  await expect(open).toBeVisible();
   await open.click();
-  await expect(sheet.getByRole("button", { name: "Klebeband 1 aufdecken" })).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByRole("button", { name: "Klebeband 1 aufdecken" })).toBeVisible();
   // "Alles aufdecken" in the menu opens every strip – only for this viewer.
   await controls.getByRole("button", { name: "Weitere Aktionen" }).click();
   await page.getByRole("menuitem", { name: "Klebeband: alles aufdecken" }).click();

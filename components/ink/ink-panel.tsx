@@ -12,9 +12,11 @@
 // (gear only): the ruler and the input settings.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
+import { choiceKeys } from "../choice-keys";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
 import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting, type PenStyle } from "@/lib/ink/presets";
+import { colorName } from "@/lib/color-names";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/ink/fonts";
 import { ERASER_SIZE, type EraserMode } from "@/lib/ink/eraser";
 import { MAX_FAVORITES, favoriteMark, type InkFavorite } from "@/lib/ink/favorites";
@@ -46,7 +48,7 @@ export const toolName = (t: T, tool: InkTool) =>
 
 export function favoriteLabel(t: T, fav: InkFavorite, number: (n: number) => string) {
   const face = fav.type === "text" ? (fav.font ? INK_FONT_NAMES[fav.font] : t("Standardschrift", "Default font")) : "";
-  return `${toolName(t, fav.type)}, ${fav.color}, ${number(fav.width)} pt${face ? `, ${face}` : ""}`;
+  return `${toolName(t, fav.type)}, ${colorName(fav.color, t)}, ${number(fav.width)} pt${face ? `, ${face}` : ""}`;
 }
 export function FavoriteMark({ fav }: { fav: InkFavorite }) {
   if (fav.type === "text")
@@ -212,11 +214,11 @@ function FontSection({ editor }: { editor: InkEditor }) {
   return (
     <section className="ink-panel-sec" aria-labelledby={id}>
       <SectionHead id={id} label={t("Schrift", "Font")} />
-      <div className="ink-panel-fonts" role="radiogroup" aria-labelledby={id}>
+      <div className="ink-panel-fonts" role="radiogroup" aria-labelledby={id} onKeyDown={choiceKeys}>
         {([undefined, ...INK_FONTS] as (InkFont | undefined)[]).map((font) => {
           const on = (editor.style.font || undefined) === font;
           return (
-            <button key={font || "default"} type="button" role="radio" aria-checked={on} className={on ? "active" : ""} onClick={() => editor.setStyle({ font })}>
+            <button key={font || "default"} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className={on ? "active" : ""} onClick={() => editor.setStyle({ font })}>
               <span className={`ink-panel-font-name font-${font || "default"}`} style={{ fontFamily: inkFontFamily(font) }}>
                 {font ? INK_FONT_NAMES[font] : t("Standard", "Default||font")}
               </span>
@@ -283,6 +285,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
       type="button"
       role="radio"
       aria-checked={color === c}
+      tabIndex={color === c ? 0 : -1}
       aria-label={label}
       title={c}
       className={`ink-swatch${color === c ? " active" : ""}`}
@@ -295,8 +298,8 @@ function ColorSection({ editor }: { editor: InkEditor }) {
     <section className="ink-panel-sec" aria-labelledby={id}>
       <SectionHead id={id} label={t("Farbe", "Colour")} value={color.toUpperCase()} />
       <div className="ink-panel-swatches">
-        <div role="radiogroup" aria-labelledby={id} className="ink-panel-swatches">
-          {editor.palette.map((c) => swatch(c, t(`Farbe ${c}`, `Colour ${c}`)))}
+        <div role="radiogroup" aria-labelledby={id} className="ink-panel-swatches" onKeyDown={choiceKeys}>
+          {editor.palette.map((c) => swatch(c, t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)))}
           {own && <span className="ink-panel-swatch-sep" aria-hidden="true" />}
           {own && swatch(own, t(`Eigene Farbe ${own}`, `Custom colour ${own}`))}
         </div>

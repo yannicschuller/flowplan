@@ -7,6 +7,7 @@
 import { counted } from "@/lib/counted";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
+import { choiceKeys, focusKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { confirmDanger, promptText } from "../confirm-dialog";
 import { Modal, api } from "../ui";
@@ -16,8 +17,10 @@ import { printDocument } from "../print-page";
 import { saveFile, exportFileName } from "./board-export";
 import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/lib/whiteboard-model";
+import { colorName } from "@/lib/color-names";
 import { serverMessage } from "@/lib/server-message";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { nextMenuIndex } from "@/lib/menu-keys";
 import {
   RACK_HEADER,
   RACK_MAX_U,
@@ -362,17 +365,19 @@ function RoleField({ roles, onChange, t }: { roles: string[]; onChange: (roles: 
   );
 }
 function Swatches({ colors, value, onChange, label, t, reset }: { colors: string[]; value?: string; onChange: (c: string | undefined) => void; label: string; t: T; reset?: boolean }) {
+  // The Tab stop (tabStop below): "Automatic" stands before the colours.
+  const chosen = value ? colors.indexOf(value) + (reset ? 1 : 0) : reset ? 0 : -1;
   return (
     <div className="wb-rack-field">
       <span>{label}</span>
-      <div className="wb-rack-swatches" role="radiogroup" aria-label={label}>
+      <div className="wb-rack-swatches" role="radiogroup" aria-label={label} onKeyDown={focusKeys}>
         {reset && (
-          <button type="button" role="radio" aria-checked={!value} className={`wb-rack-swatch auto${!value ? " active" : ""}`} onClick={() => onChange(undefined)} title={t("Automatisch", "Automatic")}>
+          <button type="button" role="radio" aria-checked={!value} tabIndex={tabStop(0, chosen)} aria-label={t("Automatisch", "Automatic")} className={`wb-rack-swatch auto${!value ? " active" : ""}`} onClick={() => onChange(undefined)} title={t("Automatisch", "Automatic")}>
             A
           </button>
         )}
-        {colors.map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} title={c} className={`wb-rack-swatch${value === c ? " active" : ""}`} style={{ background: c }} onClick={() => onChange(c)} />
+        {colors.map((c, i) => (
+          <button key={c} type="button" role="radio" aria-checked={value === c} tabIndex={tabStop(i + (reset ? 1 : 0), chosen)} aria-label={colorName(c, t)} title={colorName(c, t)} className={`wb-rack-swatch${value === c ? " active" : ""}`} style={{ background: c }} onClick={() => onChange(c)} />
         ))}
       </div>
     </div>
@@ -698,9 +703,9 @@ function RackForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; t
       </div>
       <div className="wb-rack-field">
         <span>{t("Ansicht", "View")}</span>
-        <div className="wb-rack-toggle" role="radiogroup" aria-label={t("Ansicht", "View")}>
+        <div className="wb-rack-toggle" role="radiogroup" aria-label={t("Ansicht", "View")} onKeyDown={focusKeys}>
           {(["front", "rear"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={(rack.face || "front") === f} className={(rack.face || "front") === f ? "active" : ""} onClick={() => setRack({ face: f })}>
+            <button key={f} type="button" role="radio" aria-checked={(rack.face || "front") === f} tabIndex={(rack.face || "front") === f ? 0 : -1} className={(rack.face || "front") === f ? "active" : ""} onClick={() => setRack({ face: f })}>
               {f === "front" ? t("Vorderseite", "Front") : t("Rückseite", "Rear")}
             </button>
           ))}
@@ -1221,7 +1226,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
             ))}
           </Select>
           {cableColors.slice(0, 8).map((c) => (
-            <button key={c} className={`wb-swatch line${cables[0].cable?.color === c ? " active" : ""}`} style={{ borderColor: c }} aria-label={t(`Kabelfarbe ${c}`, `Cable colour ${c}`)} onClick={() => setAll(cables, (i) => ({ cable: { ...(i.cable || { type: "other" }), color: c } }))} />
+            <button key={c} className={`wb-swatch line${cables[0].cable?.color === c ? " active" : ""}`} style={{ borderColor: c }} aria-label={t(`Kabelfarbe ${colorName(c, t)}`, `Cable colour ${colorName(c, t)}`)} aria-pressed={cables[0].cable?.color === c} onClick={() => setAll(cables, (i) => ({ cable: { ...(i.cable || { type: "other" }), color: c } }))} />
           ))}
         </>
       )}
@@ -1281,19 +1286,31 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
     board.select([id]);
     if (port) setRackFocus({ device: id, port });
     board.fit([item]);
-    if (board.dock) onClose();
+    // The dialog would lie over the place it shows.
+    onClose();
   };
+  // The rows are one Tab stop; arrow keys, Home and End go through them.
+  const [stop, setStop] = useState(0);
+  const rowKeys = (e: React.KeyboardEvent<HTMLTableSectionElement>) => {
+    const buttons = [...e.currentTarget.querySelectorAll("button")];
+    const next = nextMenuIndex(e.key, buttons.indexOf(e.target as HTMLButtonElement), buttons.length);
+    if (next === null) return;
+    e.preventDefault();
+    setStop(next);
+    buttons[next].focus();
+  };
+  const rowStop = (index: number, count: number) => (index === Math.min(stop, count - 1) ? 0 : -1);
   const csv = () => {
     const text = tab === "ports" ? portsCsv(shownPorts, t) : cablesCsv(shownCables, t);
     saveFile(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }), exportFileName(`${title} – ${tab === "ports" ? t("Ports", "Ports") : t("Kabel", "Cables")}`, "csv"));
   };
   return (
     <Modal open onClose={onClose} title={t("Ports und Kabel", "Ports & cables")} wide sheet className="wb-rack-table-dialog">
-      <div className="wb-rack-tabs" role="tablist" aria-label={t("Ansicht", "View")}>
-        <button type="button" role="tab" aria-selected={tab === "ports"} className={tab === "ports" ? "active" : ""} onClick={() => setTab("ports")}>
+      <div className="wb-rack-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={choiceKeys}>
+        <button type="button" role="tab" aria-selected={tab === "ports"} tabIndex={tab === "ports" ? 0 : -1} className={tab === "ports" ? "active" : ""} onClick={() => setTab("ports")}>
           {t("Ports", "Ports")} <small>{ports.length}</small>
         </button>
-        <button type="button" role="tab" aria-selected={tab === "cables"} className={tab === "cables" ? "active" : ""} onClick={() => setTab("cables")}>
+        <button type="button" role="tab" aria-selected={tab === "cables"} tabIndex={tab === "cables" ? 0 : -1} className={tab === "cables" ? "active" : ""} onClick={() => setTab("cables")}>
           {t("Kabel", "Cables")} <small>{cables.length}</small>
         </button>
       </div>
@@ -1331,11 +1348,16 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                   {head("vlan", "VLAN")}
                 </tr>
               </thead>
-              <tbody>
-                {shownPorts.slice(0, 2000).map((p) => (
-                  <tr key={`${p.deviceId}:${p.portId}`} tabIndex={0} onClick={() => go(p.deviceId, p.portId)} onKeyDown={(e) => e.key === "Enter" && go(p.deviceId, p.portId)}>
+              <tbody onKeyDown={rowKeys}>
+                {shownPorts.slice(0, 2000).map((p, i, rows) => (
+                  <tr key={`${p.deviceId}:${p.portId}`} onClick={() => go(p.deviceId, p.portId)}>
                     <td>{p.rack}</td>
-                    <td>{p.device}</td>
+                    <td>
+                      {/* Its click is the row's. */}
+                      <button type="button" tabIndex={rowStop(i, rows.length)} aria-label={`${p.device}, ${p.port}`}>
+                        {p.device}
+                      </button>
+                    </td>
                     <td>
                       {p.port}
                       {p.label && <small> · {p.label}</small>}
@@ -1371,11 +1393,13 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                 <th>VLAN</th>
               </tr>
             </thead>
-            <tbody>
-              {shownCables.map((c) => (
-                <tr key={c.id} tabIndex={0} onClick={() => go(c.id)} onKeyDown={(e) => e.key === "Enter" && go(c.id)}>
+            <tbody onKeyDown={rowKeys}>
+              {shownCables.map((c, i, rows) => (
+                <tr key={c.id} onClick={() => go(c.id)}>
                   <td>
-                    <span className="wb-rack-cable-chip" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
+                    <button type="button" tabIndex={rowStop(i, rows.length)} aria-label={c.label || `${c.from} – ${c.to}`}>
+                      <span className="wb-rack-cable-chip" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
+                    </button>
                   </td>
                   <td>{c.type === "power" ? t("Strom", "Power||supply") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
                   <td>{c.from}</td>

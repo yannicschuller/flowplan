@@ -86,6 +86,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     n === null || !report ? "–" : new Intl.NumberFormat(LOCALE_TAG, { style: "currency", currency: report.currency }).format(n);
   const decimal = (seconds: number) => hours(seconds).toLocaleString(LOCALE_TAG);
   const date = (ms: number) => new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const entryName = (e: TimeReportData["entries"][number]) => [e.restricted ? t("Eintrag ohne Zugriff", "Record without access") : e.title, e.person, date(e.start)].join(", ");
   const groupLabel = (key: string, label: string) =>
     report?.group === "week"
       ? t(`Woche ab ${date(new Date(`${key}T12:00:00`).getTime())}`, `Week of ${date(new Date(`${key}T12:00:00`).getTime())}`)
@@ -427,7 +428,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                               <>
                                 <span className="time-report-print-only">{statusLabel(e.billing)}</span>
                                 <Select
-                                  aria-label={t("Abrechnungsstatus", "Billing status")}
+                                  aria-label={t(`Abrechnungsstatus: ${entryName(e)}`, `Billing status: ${entryName(e)}`)}
                                   value={e.billing}
                                   disabled={busy}
                                   onChange={(event) => void billing(event.target.value as BillingState, [e.id])}

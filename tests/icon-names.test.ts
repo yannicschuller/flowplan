@@ -2,7 +2,8 @@
 // and the whiteboard showed German colour names and search words to everyone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iconColorLabel, libraryIconNames } from "../components/icon-names";
+import { libraryIconNames } from "../components/icon-names";
+import { colorName } from "../lib/color-names";
 import { libraryIcons } from "../components/library-icons";
 import { iconColors, iconLibrary } from "../lib/icon-library";
 import { translate } from "../lib/i18n";
@@ -30,6 +31,6 @@ test("symbols are found by the words of the interface's language and by their En
 });
 
 test("the colours are named in the interface's language", () => {
-  assert.deepEqual(iconColors.map(([, value]) => iconColorLabel(value, en)), ["Grey", "Blue", "Green", "Yellow", "Orange", "Red", "Pink", "Purple", "Brown", "Black"]);
-  assert.equal(iconColorLabel("#646c79", de), "Grau");
+  assert.deepEqual(iconColors.map(([, value]) => colorName(value, en)), ["Grey", "Blue", "Green", "Yellow", "Orange", "Red", "Pink", "Purple", "Brown", "Black"]);
+  assert.equal(colorName("#646c79", de), "Grau");
 });

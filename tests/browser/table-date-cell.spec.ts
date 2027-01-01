@@ -69,7 +69,7 @@ test("#607: a table's date opens in a popover beside the cell, keys as in the ot
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { tr, cell, due } = await setup(page, "Datumszelle");
+  const { cell, due } = await setup(page, "Datumszelle");
   const editor = page.getByRole("dialog", { name: "Fällig", exact: true });
   const date = editor.getByLabel("Fällig", { exact: true });
 
@@ -90,11 +90,11 @@ test("#607: a table's date opens in a popover beside the cell, keys as in the ot
   await expect(editor.getByText("Zeitzone: UTC")).toBeVisible();
   await fullyShown(page, editor, cell);
   await page.screenshot({ path: info.outputPath(`date-cell-time-${info.project.name}.png`) });
-  // Enter saves and closes; the row keeps the focus.
+  // Enter saves and closes; the cell keeps the focus (#2033).
   await time.fill("10:30");
   await time.press("Enter");
   await expect(editor).toHaveCount(0);
-  await expect(tr).toBeFocused();
+  await expect(cell).toBeFocused();
   await expect.poll(due).toBe("2026-11-03T10:30:00Z");
   await expect(cell).toContainText("10:30");
 
@@ -104,7 +104,7 @@ test("#607: a table's date opens in a popover beside the cell, keys as in the ot
   await date.fill("2026-12-24");
   await date.press("Escape");
   await expect(editor).toHaveCount(0);
-  await expect(tr).toBeFocused();
+  await expect(cell).toBeFocused();
   await page.waitForTimeout(400);
   expect(await due()).toBe("2026-11-03T10:30:00Z");
 

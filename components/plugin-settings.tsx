@@ -144,7 +144,7 @@ export function PluginSettings({
                     type="button"
                     className="icon-button ws-danger-icon"
                     title={t("Erweiterung entfernen", "Remove extension")}
-                    aria-label={t("Erweiterung entfernen", "Remove extension")}
+                    aria-label={`${t("Erweiterung entfernen", "Remove extension")}: ${plugin.name}`}
                     onClick={async () => {
                       if (await confirmDanger(t("Erweiterung entfernen? Ihre Blöcke zeigen danach nur noch ihren Text.", "Remove the extension? Its blocks then only show their text."), t("Entfernen", "Remove")))
                         void act({ action: "plugin.delete", pluginId: plugin.id });

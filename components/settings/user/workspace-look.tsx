@@ -35,6 +35,8 @@ import { useUserSettings } from "../user-context";
 import { PublishButton } from "../../marketplace";
 import { BrandMark } from "../../brand-mark";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+import { focusKeys, tabStop } from "../../choice-keys";
+import { colorName } from "@/lib/color-names";
 import { BrandAssetRow, uploadBrandFile } from "../brand-assets";
 
 // Flowplan's own colours (app/globals.css), for the preview of the default.
@@ -254,11 +256,11 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
   return (
     <SettingRow label={label} description={t("Für das Logo oben in der Seitenleiste und im Browser-Tab.", "For the logo at the top of the sidebar and in the browser tab.")} wide>
       <div className="look-accent">
-        <div className="look-swatches" role="radiogroup" aria-label={label}>
+        <div className="look-swatches" role="radiogroup" aria-label={label} onKeyDown={focusKeys}>
           <span className="look-logo-preview" style={preview} aria-hidden>
             <BrandMark size={28} />
           </span>
-          <button type="button" role="radio" aria-checked={!own} className={`button compact look-logo-follow${!own ? " active" : ""}`} disabled={!owner} onClick={() => onChange(null)}>
+          <button type="button" role="radio" aria-checked={!own} tabIndex={own && SWATCHES.includes(own) ? -1 : 0} className={`button compact look-logo-follow${!own ? " active" : ""}`} disabled={!owner} onClick={() => onChange(null)}>
             {!own && <Check size={14} weight="bold" aria-hidden />}
             {t("Folgt dem Akzent", "Follows the accent")}
           </button>
@@ -268,8 +270,9 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
               type="button"
               role="radio"
               aria-checked={own === c}
-              aria-label={c}
-              title={c}
+              tabIndex={own === c ? 0 : -1}
+              aria-label={colorName(c, t)}
+              title={`${colorName(c, t)} (${c})`}
               className={`look-swatch${own === c ? " active" : ""}`}
               style={{ "--swatch": c } as CSSProperties}
               disabled={!owner}

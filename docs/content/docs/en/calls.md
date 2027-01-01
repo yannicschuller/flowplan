@@ -25,10 +25,10 @@ Calls are a building block of their own and start switched off in every workspac
 
 When you click **Join** or **Start a call** on a page, in the chat or in a meeting, the call opens with a short check first:
 
-- **Camera:** switch **Without camera** to **With camera** to see your picture – the way you will appear in the call.
+- **Camera:** switch **Without camera** to **With camera** to see your picture.
 - **Microphone:** the level below the choice moves as soon as you speak. If it stays still, pick another microphone.
 - **Speaker:** **Test sound** plays three short notes on the chosen speaker (the choice is there where the browser offers it).
-- **How you join:** **Muted** or **With microphone**, **Without camera** or **With camera**. Change nothing and you join muted without camera, as before.
+- **How you join:** **Muted** or **With microphone**, **Without camera** or **With camera**.
 
 **Join** takes your choice along, and the browser remembers it for the next call on this device. **Join right away** joins at once – muted, without camera. Closing the column joins nothing. A call that rings you is accepted without the check. [Guests](/scheduled-meetings#guest-links-and-the-waiting-room) see the check on their start page too; for them the browser remembers nothing.
 
@@ -52,13 +52,13 @@ The controls sit in one row at the bottom of the call; point at a button to see 
 | **Unmute** / **Mute** | Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens **Devices and settings** at **Audio**. {since=0.17.0} |
 | **Camera on** / **Camera off** | Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens **Video and background**. {since=0.17.0} |
 | **Share screen** | Shares a screen, a window or a tab – with its sound where the browser can, up to three at once ([Sharing a screen with sound](/call-effects-and-privacy#sharing-a-screen-with-sound)). |
-| **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones **React** and **More** open from the bottom. {since=0.18.0} |
+| **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮, rising over the call for a few seconds, and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones **React** and **More** open from the bottom. {since=0.18.0} |
 | **More** (⋯) | **Blur background** (or **Virtual background**) on and off ([Blurring the background](/call-effects-and-privacy#blurring-the-background)), **Audio only**, **Devices and settings** and **Tools**. {since=0.14.1} |
 | **Leave** (red, on the right) | Leaves the call. When the last person leaves, the call is over. |
 
 **Devices and settings** opens a dialog over the page; people, chat and tools stay where they are. It has three sections: {since=0.17.0}
 
-- **Audio:** microphone and – where the browser can – speaker, the enhanced noise suppression and **Share sound**.
+- **Audio:** microphone, speaker (where the browser can), the enhanced noise suppression and **Share sound**.
 - **Video and background:** the camera with a preview, and the background.
 - **General:** **Audio only**, **Picture-in-picture** and where sound and picture go.
 
@@ -81,7 +81,7 @@ Live captions, polls, sharing a page with everyone, co-moderation and asking som
 
 ### Listening and getting the floor
 
-Whoever may read the page but not comment – guests of the workspace, or everyone with read access while comments are off – joins **listening**: hearing, watching, reacting and raising their hand, but not speaking, showing their camera or writing. Whoever may comment sees raised hands in the **People** tab (with their number on the tab) {since=0.14.1} and clicks **Let speak**; **Back to listening** takes it back. The server checks this with every message – not even a modified browser can send anything while listening.
+Whoever may read the page but not comment (guests of the workspace, or everyone with read access while comments are off) joins **listening**: hearing, watching, reacting and raising their hand, but not speaking, showing their camera or writing. Whoever may comment sees raised hands in the **People** tab (with their number on the tab) {since=0.14.1} and clicks **Let speak**; **Back to listening** takes it back. The server checks this with every message – not even a modified browser can send anything while listening.
 
 ### Chat in the call
 
@@ -94,8 +94,8 @@ In the call of a channel or direct message the chat writes into the conversation
 - **Speaker or gallery:** the **speaker view** shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The **gallery view** shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.
 - **Pin:** hover over a tile and **Pin for yourself** keeps it large – only for you. A second click unpins it.
 - **Spotlight for everyone:** whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads **Spotlit for everyone** until the moderator ends it. What you pin yourself still comes first.
-- **Shared screen:** when someone shares their screen, it fills the call with the people small beside it. A double-click or **Full screen** on the tile shows it full screen. On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.
-- **Show large:** the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There **Full screen** (<kbd>F</kbd>) goes into the browser's full screen; ++Esc++ goes back step by step to beside the page. The same works on a meeting's guest page.
+- **Shared screen:** when someone shares their screen, it fills the call with the people small beside it. A double-click or **Full screen** on the tile shows it full screen. **Zoom in** and **Zoom out** on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.
+- **Show large:** the arrows at the top of the call lay it over the whole workspace. There **Full screen** (<kbd>F</kbd>) goes into the browser's full screen; ++Esc++ goes back step by step to beside the page. The same works on a meeting's guest page.
 - **Picture-in-picture:** when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under **More → Devices and settings → General** you switch off **Picture-in-picture when you switch tabs**; the icon at the top of the call opens it any time.
 - **Connection:** each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests **Audio only**: no video is sent or received, the sound stays. **Video back on** switches back; **Audio only** is also under **More**. {since=0.14.1}
 
@@ -133,7 +133,7 @@ Good to know:
 
 - You can be in the same call with at most **3 devices**. Every device counts towards the call's maximum (12 without a media server); for the picture quality an added device counts only while it sends its microphone, camera or screen.
 - Your rights are the same on all devices. A moderator who removes you takes you out of the call on all of them.
-- If you hang up on the main device – or its connection drops – your most recently active added device takes over: you stay in the call, and the others see you neither leave nor join. Its microphone and sound stay as they were; the device asks **You're now in the call on this device – turn the sound on?**. Only when your last device hangs up do you leave the call. {since=0.14.0}
+- If you hang up on the main device, or its connection drops, your most recently active added device takes over: you stay in the call, and the others see you neither leave nor join. Its microphone and sound stay as they were; the device asks **You're now in the call on this device – turn the sound on?**. Only when your last device hangs up do you leave the call. {since=0.14.0}
 - When a call rings on several devices and you answer on one, it stops ringing on the others.
 
 ## Calls in the apps

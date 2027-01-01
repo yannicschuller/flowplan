@@ -50,6 +50,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { fadeAtEnd } from "../../scroll-fade";
@@ -125,7 +126,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
         {tints.flatMap((tint) => theme.colours.map((c, i) => swatch(tint ? mix(c, tint > 0 ? 255 : 0, Math.abs(tint)) : c, tint ? `${names[i]}, ${tint > 0 ? t(`${tint * 100} % heller`, `${tint * 100}% lighter`) : t(`${-tint * 100} % dunkler`, `${-tint * 100}% darker`)}` : names[i])))}
       </div>
       <Dropdown.Label className="menu-label">{t("Standardfarben", "Standard colours")}</Dropdown.Label>
-      <div className="os-swatches">{STANDARD.map((c) => swatch(c, c))}</div>
+      <div className="os-swatches">{STANDARD.map((c) => swatch(c, colorName(c, t)))}</div>
       <Dropdown.Item
         className="dropdown-item"
         onSelect={(event) => {

@@ -58,7 +58,7 @@ test("a table cell's editor takes the focus, Escape and leaving close it (#711)"
   await page.keyboard.type("9");
   await page.keyboard.press("Escape");
   await expect(amount).toBeHidden();
-  await expect(row).toBeFocused();
+  await expect(row.locator("td").nth(2)).toBeFocused();
   await expect(row.locator("td").nth(2)).toHaveText("2");
   await page.waitForTimeout(400);
   expect((await rows())[0].cells.amount).toBe(2);
@@ -82,6 +82,177 @@ test("a table cell's editor takes the focus, Escape and leaving close it (#711)"
   await page.keyboard.press("Tab");
   await expect(note).toBeHidden();
   await expect.poll(async () => (await rows())[0].cells.note, { timeout: 10_000 }).toBe("frisch");
+});
+
+// The whole table by keyboard (#2033): arrows between the cells, Enter and F2
+// edit, Escape and Enter come back to the cell, the sorted column says so.
+test("arrow keys reach every cell, Enter or F2 edits, the focus stays on the cell (#2033)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A keyboard and a table wider than the window.");
+  const wide = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, name: `Spalte ${i + 1}`, type: "text" }));
+  const { db, command, rows } = await setup(
+    page,
+    "Pfeiltasten 2033",
+    [
+      { id: "title", name: "Name", type: "text" },
+      { id: "amount", name: "Menge", type: "number" },
+      { id: "done", name: "Geprüft", type: "checkbox" },
+      { id: "twice", name: "Doppelt", type: "formula", formula: 'prop("Menge") * 2' },
+      { id: "note", name: "Notiz", type: "text" },
+      ...wide,
+    ],
+    [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [{ field: "title", direction: "desc" }, { field: "amount", direction: "asc" }], columnWidths: Object.fromEntries(wide.map((f) => [f.id, 300])) }],
+  );
+  await command({ action: "profile.onboarded" });
+  for (const title of ["Alpha", "Beta", "Gamma"]) await command({ action: "row.create", pageId: db.id, cells: { title, amount: 2 } });
+  await page.goto(`/#page=${db.id}`);
+  const row = (title: string) => page.locator(".data-table tbody tr[data-row-id]", { hasText: title });
+  // Selection, Name, Menge, Geprüft, Doppelt, Notiz, …
+  const cell = (title: string, n: number) => row(title).locator("> td").nth(n);
+  const stored = async (title: string) => (await rows()).find((r) => r.cells.title === title)!.cells;
+  await expect(row("Gamma")).toBeVisible({ timeout: 30_000 });
+
+  // Only the first sort is announced.
+  await expect(page.locator(".data-table th[aria-sort]")).toHaveCount(1);
+  await expect(page.locator(".data-table th[data-field-id=title]")).toHaveAttribute("aria-sort", "descending");
+  // The cells are no Tab stops.
+  await expect(page.locator(".data-table tbody td[tabindex='0']")).toHaveCount(0);
+
+  // Within the row, to the next one, and up to the column's heading and back.
+  const title = page.getByRole("button", { name: "Eintrag öffnen: Gamma" });
+  await title.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(row("Gamma").getByRole("checkbox", { name: "Gamma auswählen" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(cell("Gamma", 2)).toBeFocused();
+  expect(await cell("Gamma", 2).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("th[data-field-id=amount] > button")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(cell("Beta", 2)).toBeFocused();
+
+  // Enter edits; Enter saves and comes back, ready for the next key.
+  await page.keyboard.press("Enter");
+  const amount = row("Beta").getByRole("textbox", { name: "Menge" });
+  await expect(amount).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  await expect(amount).toBeHidden();
+  await expect(cell("Beta", 2)).toBeFocused();
+  await expect.poll(async () => (await stored("Beta")).amount).toBe(7);
+  await expect(cell("Beta", 4)).toHaveText("14");
+  await expect(cell("Beta", 2)).toBeFocused();
+  // F2 edits too, arrows stay in the field, Escape drops it.
+  await page.keyboard.press("F2");
+  await expect(amount).toBeFocused();
+  await page.keyboard.type("9");
+  await page.keyboard.press("ArrowLeft");
+  await expect(amount).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cell("Beta", 2)).toBeFocused();
+  await expect(cell("Beta", 2)).toHaveText("7");
+
+  // The checkbox without a value yet: ticked with Space, unticked with Enter.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await stored("Beta")).done).toBe(true);
+  await expect(cell("Beta", 3).getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
+  await expect(cell("Beta", 3)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await stored("Beta")).done).toBe(false);
+
+  // A formatted text; pressing elsewhere leaves the focus there.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const note = row("Beta").getByRole("textbox", { name: "Notiz" });
+  await expect(note).toBeFocused();
+  await page.keyboard.type("frisch");
+  await page.keyboard.press("Enter");
+  await expect(note).toBeHidden();
+  await expect(cell("Beta", 5)).toBeFocused();
+  await expect.poll(async () => (await stored("Beta")).note).toBe("frisch");
+  await page.keyboard.press("Enter");
+  await expect(note).toBeFocused();
+  await page.locator(".record-count").click();
+  await expect(note).toBeHidden();
+  await expect(cell("Beta", 5)).not.toBeFocused();
+
+  // The ends of the row and the table; nothing stays below the frozen title.
+  await title.focus();
+  await page.keyboard.press("End");
+  await expect(cell("Gamma", 11)).toBeFocused();
+  await expect(cell("Gamma", 11)).toBeInViewport();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(cell("Alpha", 11)).toBeFocused();
+  for (let n = 10; n >= 2; n--) {
+    await page.keyboard.press("ArrowLeft");
+    await expect(cell("Alpha", n)).toBeFocused();
+    const frozen = (await cell("Alpha", 1).boundingBox())!;
+    expect((await cell("Alpha", n).boundingBox())!.x).toBeGreaterThanOrEqual(frozen.x + frozen.width - 1);
+  }
+  await page.keyboard.press("ControlOrMeta+Home");
+  await expect(cell("Gamma", 2)).toBeFocused();
+  // A computed cell does what its click does: the record opens.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
+});
+
+test("a value that moves the record to another group takes the focus along (#2033)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A keyboard.");
+  const { db, command } = await setup(
+    page,
+    "Gruppen 2033",
+    [{ id: "title", name: "Name", type: "text" }, { id: "status", name: "Status", type: "select", options: ["Offen", "Fertig"] }, { id: "topics", name: "Themen", type: "multiselect", options: ["Rot", "Blau"] }],
+    [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], groupBy: "status" }],
+  );
+  await command({ action: "profile.onboarded" });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Eins", status: "Offen" } });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Zwei", status: "Fertig" } });
+  await page.goto(`/#page=${db.id}`);
+  const one = page.getByRole("button", { name: "Eintrag öffnen: Eins" });
+  await one.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", { name: /^Status: Option/ })).toBeFocused();
+  await page.keyboard.type("Fer");
+  await page.keyboard.press("Enter");
+  const moved = page.locator('.data-table tbody[aria-label="Gruppe Fertig"] tr[data-row-id]', { hasText: "Eins" });
+  await expect(moved).toBeVisible();
+  await expect(moved.locator("> td").nth(2)).toBeFocused();
+  // Enter picks and the search stays open; a press elsewhere then does not
+  // bring the focus back to the cell.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const topics = page.getByRole("combobox", { name: /^Themen: Option/ });
+  await expect(topics).toBeFocused();
+  await page.keyboard.type("Rot");
+  await page.keyboard.press("Enter");
+  await expect(moved.getByRole("button", { name: "„Rot“ entfernen" })).toBeVisible();
+  await expect(topics).toBeFocused();
+  await page.locator(".record-count").click();
+  await expect(topics).toBeHidden();
+  await expect(moved.locator("> td").nth(3)).not.toBeFocused();
+});
+
+test("Ctrl+End reaches the last record of a table drawn in steps (#2033)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A keyboard.");
+  const { db, command } = await setup(page, "Tabellenende 2033", [{ id: "title", name: "Name", type: "text" }]);
+  await command({ action: "profile.onboarded" });
+  await command({ action: "rows.import", pageId: db.id, rows: Array.from({ length: 350 }, (_, i) => ({ title: `Zeile ${i + 1}` })) });
+  await page.goto(`/#page=${db.id}`);
+  const open = (n: number) => page.getByRole("button", { name: `Eintrag öffnen: Zeile ${n}`, exact: true });
+  await open(1).focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(open(350)).toBeFocused();
+  await expect(open(350)).toBeInViewport();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await expect(open(1)).toBeFocused();
 });
 
 test("the file upload of a table cell works with the keyboard (#712)", async ({ page }, info) => {

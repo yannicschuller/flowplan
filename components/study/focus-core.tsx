@@ -56,6 +56,7 @@ import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
 import { CHOICE_KEYS, ChoiceOptions, Side, TypedVerdict, choiceOrder, type StudySide } from "./card-parts";
 import { OcclusionImage } from "./occlusion-image";
+import { singleKeyOff } from "@/lib/keymap";
 import type { OcclusionCard } from "@/lib/study-content";
 import { compareTyped, type TypedResult } from "@/lib/study-compare";
 import { fsrsCardId, intervalOf, preview, type FsrsParams, type Memory, type StudyRating } from "@/lib/fsrs";
@@ -546,6 +547,7 @@ export function FocusSession({
         } else closeRef.current();
         return;
       }
+      if (singleKeyOff(e)) return;
       if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && phase === "card") {
         e.preventDefault();
         e.stopPropagation();

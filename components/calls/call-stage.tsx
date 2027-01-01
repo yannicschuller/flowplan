@@ -5,12 +5,13 @@
 // even grid) – lib/calls/layout.ts decides. Each tile can be pinned for
 // oneself, spotlit for everyone (moderators, the call's state), and shown
 // in the browser's full screen (double-click or its button). A shared
-// screen: pinch to zoom on phones; pointers and fading strokes of the
+// screen: zoom with two fingers or the tile's buttons, then drag or the
+// arrow keys move it (lib/calls/screen-zoom.ts); pointers and fading strokes of the
 // others once the sharer lets them ("Andere dürfen zeigen"). With the
 // media server only the cameras on screen are received (#954); a
 // webinar shows its stage, the audience as a number. No inline styles:
 // positions and sizes go through CSS custom properties set from script.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import {
   CaretLeft,
   CaretRight,
@@ -23,6 +24,7 @@ import {
   Ear,
   HandPalm,
   MagnifyingGlassMinus,
+  MagnifyingGlassPlus,
   MicrophoneSlash,
   PushPin,
   PushPinSlash,
@@ -32,6 +34,7 @@ import {
 import { videoAllowed } from "@/lib/calls/limits";
 import { chooseLayout, galleryColumns, isScreenKey, screenPeer } from "@/lib/calls/layout";
 import type { LinkQuality } from "@/lib/calls/quality";
+import { arrowZoom, clampZoom, MAX_ZOOM, NO_ZOOM, stepZoom, type ScreenZoom } from "@/lib/calls/screen-zoom";
 import type { Participant } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
@@ -46,7 +49,7 @@ export const TILES_PER_PAGE = 12;
 export const POINT_SHOWN_MS = 2500;
 export const MARK_SHOWN_MS = 4000;
 
-export function Video({ stream, mirrored = false, className = "" }: { stream: MediaStream; mirrored?: boolean; className?: string }) {
+export function Video({ stream, mirrored = false, className = "", label }: { stream: MediaStream; mirrored?: boolean; className?: string; label?: string }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const el = ref.current;
@@ -54,7 +57,7 @@ export function Video({ stream, mirrored = false, className = "" }: { stream: Me
     if (el.srcObject !== stream) el.srcObject = stream;
     void el.play().catch(() => {});
   }, [stream]);
-  return <video ref={ref} className={`call-video${mirrored ? " mirrored" : ""} ${className}`.trim()} autoPlay playsInline muted />;
+  return <video ref={ref} className={`call-video${mirrored ? " mirrored" : ""} ${className}`.trim()} aria-label={label} autoPlay playsInline muted />;
 }
 
 // Whether the others may point on a share (the sharer's "Andere dürfen zeigen").
@@ -131,18 +134,7 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
       const share = byShare.get(peer);
       if (!share) return null;
       return (
-        <TileFrame
-          key={key}
-          tileKey={key}
-          size={size}
-          view={view}
-          session={session}
-          spotlit={spotlight === key}
-          pinned={prefs.pinned === key}
-          label={t(`Bildschirm von ${share.name}`, `${share.name}'s screen`)}
-        >
-          <ScreenTile view={view} session={session} share={share} stage={size === "stage"} />
-        </TileFrame>
+        <ScreenFrame key={key} tileKey={key} size={size} view={view} session={session} spotlit={spotlight === key} pinned={prefs.pinned === key} share={share} />
       );
     }
     const person = byPerson.get(key);
@@ -214,6 +206,63 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
   );
 }
 
+type FrameProps = {
+  tileKey: string;
+  size: "stage" | "small" | "grid";
+  view: SessionView;
+  session: CallSession;
+  spotlit: boolean;
+  pinned: boolean;
+};
+
+// The tile of a shared screen: with the zoom among its actions while it is
+// large, and the arrow keys moving the enlarged picture from anywhere in it.
+function ScreenFrame({ share, ...frame }: FrameProps & { share: ScreenShare }) {
+  const t = useT();
+  const stage = frame.size === "stage";
+  const box = useRef<HTMLDivElement | null>(null);
+  const zoomIn = useRef<HTMLButtonElement | null>(null);
+  const [zoom, setZoom] = useState(NO_ZOOM);
+  const size = () => box.current?.getBoundingClientRect() ?? { width: 0, height: 0 };
+  // At the end of the range a button stays focusable and does nothing.
+  const step = (direction: 1 | -1, end: boolean) => (
+    <button
+      ref={direction > 0 ? zoomIn : undefined}
+      type="button"
+      className="call-tile-action"
+      aria-disabled={end || undefined}
+      title={direction > 0 ? t("Vergrößern", "Zoom in") : t("Verkleinern", "Zoom out")}
+      aria-label={direction > 0 ? t("Vergrößern", "Zoom in") : t("Verkleinern", "Zoom out")}
+      onClick={() => setZoom((z) => stepZoom(z, direction, size()))}
+    >
+      {direction > 0 ? <MagnifyingGlassPlus size={14} /> : <MagnifyingGlassMinus size={14} />}
+    </button>
+  );
+  return (
+    <TileFrame
+      {...frame}
+      label={t(`Bildschirm von ${share.name}`, `${share.name}'s screen`)}
+      actions={
+        stage && (
+          <>
+            {step(1, zoom.scale >= MAX_ZOOM)}
+            {step(-1, zoom.scale <= 1)}
+          </>
+        )
+      }
+      onKeyDown={(e) => {
+        const moved = e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? null : arrowZoom(zoom, e.key, size());
+        if (!moved) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setZoom(moved);
+      }}
+    >
+      <ScreenTile view={frame.view} session={frame.session} share={share} stage={stage} box={box} zoom={zoom} setZoom={setZoom} onReset={() => zoomIn.current?.focus()} />
+    </TileFrame>
+  );
+}
+
 // A tile with its own actions: pin for oneself, spotlight for everyone
 // (moderators), the browser's full screen (also by double-click).
 function TileFrame({
@@ -224,15 +273,14 @@ function TileFrame({
   spotlit,
   pinned,
   label,
+  actions,
+  onKeyDown,
   children,
-}: {
-  tileKey: string;
-  size: "stage" | "small" | "grid";
-  view: SessionView;
-  session: CallSession;
-  spotlit: boolean;
-  pinned: boolean;
+}: FrameProps & {
   label: string;
+  // Further actions, before the full screen.
+  actions?: ReactNode;
+  onKeyDown?: (event: KeyboardEvent<HTMLLIElement>) => void;
   children: ReactNode;
 }) {
   const t = useT();
@@ -243,14 +291,14 @@ function TileFrame({
       ref={ref}
       className={`call-frame ${size}${screen ? " screen" : ""}${pinned ? " pinned" : ""}${spotlit ? " spotlit" : ""}`}
       data-tile={tileKey}
+      onKeyDown={onKeyDown}
       onDoubleClick={(e) => (e.target as Element).closest?.("button, input, label") || void toggleFullscreen(ref.current)}
     >
       {children}
       <span className="call-tile-actions" role="group" aria-label={t(`Aktionen für ${label}`, `Actions for ${label}`)}>
         <button
           type="button"
-          className="call-tile-action"
-          aria-pressed={pinned}
+          className={`call-tile-action${pinned ? " on" : ""}`}
           title={pinned ? t("Nicht mehr anheften", "Unpin") : t("Für dich anheften", "Pin for yourself")}
           aria-label={pinned ? t(`${label} nicht mehr anheften`, `Unpin ${label}`) : t(`${label} für dich anheften`, `Pin ${label} for yourself`)}
           onClick={() => togglePin(tileKey)}
@@ -260,8 +308,7 @@ function TileFrame({
         {view.moderator && (
           <button
             type="button"
-            className="call-tile-action"
-            aria-pressed={spotlit}
+            className={`call-tile-action${spotlit ? " on" : ""}`}
             title={spotlit ? t("Hervorheben beenden", "End the spotlight") : t("Für alle hervorheben", "Spotlight for everyone")}
             aria-label={spotlit ? t(`Hervorheben von ${label} beenden`, `End the spotlight on ${label}`) : t(`${label} für alle hervorheben`, `Spotlight ${label} for everyone`)}
             onClick={() => void session.spotlight(spotlit ? null : tileKey)}
@@ -269,6 +316,7 @@ function TileFrame({
             <Star size={14} weight={spotlit ? "fill" : "regular"} />
           </button>
         )}
+        {actions}
         <button
           type="button"
           className="call-tile-action"
@@ -363,7 +411,7 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
 
 // A shared screen: large with its caption (and, for the sharer, "Andere
 // dürfen zeigen"), small in the strip.
-function ScreenTile({ view, session, share, stage }: { view: SessionView; session: CallSession; share: ScreenShare; stage: boolean }) {
+function ScreenTile({ view, session, share, stage, ...zoom }: { view: SessionView; session: CallSession; share: ScreenShare; stage: boolean } & ZoomProps) {
   const t = useT();
   const allowed = pointersAllowed(view, share);
   const canMark = view.speaker && (share.mine || allowed);
@@ -372,7 +420,7 @@ function ScreenTile({ view, session, share, stage }: { view: SessionView; sessio
   const label = t(`Bildschirm von ${share.name}`, `${share.name}'s screen`);
   return (
     <figure className="call-stage" data-screen={share.peer} data-pointers={allowed ? "on" : "off"}>
-      <ScreenView stream={share.stream} sharer={share.peer} pointers={pointers} canMark={canMark && stage} onPoint={session.point} label={label} />
+      <ScreenView stream={share.stream} sharer={share.peer} pointers={pointers} canMark={canMark && stage} onPoint={session.point} label={label} {...zoom} />
       {stage ? (
         <figcaption>
           {share.mine ? (
@@ -402,9 +450,16 @@ function ScreenTile({ view, session, share, stage }: { view: SessionView; sessio
 }
 
 // The picture of a shared screen with the pointers and strokes on it.
-// Pinch (two fingers) zooms in, one finger then moves the picture; a
-// mouse or a single finger points (held: draws) where that is allowed.
-const MAX_ZOOM = 4;
+// Pinch (two fingers) or the tile's buttons zoom in, one finger then moves
+// the picture; a mouse or a single finger points (held: draws) where that is
+// allowed, otherwise dragging with the mouse moves the enlarged picture too.
+type ZoomProps = {
+  box: RefObject<HTMLDivElement | null>;
+  zoom: ScreenZoom;
+  setZoom: Dispatch<SetStateAction<ScreenZoom>>;
+  // Reset with the keyboard: the button is gone, the focus needs a place.
+  onReset: () => void;
+};
 export function ScreenView({
   stream,
   sharer,
@@ -412,7 +467,11 @@ export function ScreenView({
   canMark,
   onPoint,
   label,
-}: {
+  box,
+  zoom,
+  setZoom,
+  onReset,
+}: ZoomProps & {
   stream: MediaStream;
   sharer: string;
   pointers: PointerShown[];
@@ -421,7 +480,6 @@ export function ScreenView({
   label: string;
 }) {
   const t = useT();
-  const box = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);
   const held = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -431,7 +489,6 @@ export function ScreenView({
     mid: { x: number; y: number };
     pan: { x: number; y: number };
   } | null>(null);
-  const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
   useLayoutEffect(() => {
     const el = inner.current;
     if (!el) return;
@@ -441,15 +498,16 @@ export function ScreenView({
   }, [zoom]);
   const clampPan = (scale: number, x: number, y: number) => {
     const rect = box.current?.getBoundingClientRect();
-    if (!rect) return { scale, x, y };
-    const maxX = (rect.width * (scale - 1)) / 2,
-      maxY = (rect.height * (scale - 1)) / 2;
-    return {
-      scale,
-      x: Math.max(-maxX, Math.min(maxX, x)),
-      y: Math.max(-maxY, Math.min(maxY, y)),
-    };
+    return rect ? clampZoom({ scale, x, y }, rect) : { scale, x, y };
   };
+  // A smaller box (out of full screen): the picture stays in it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(() => setZoom((z) => (z.scale > 1 ? clampZoom(z, el.getBoundingClientRect()) : z)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [box, setZoom]);
   const at = (e: PointerEvent<HTMLDivElement>) => {
     const rect = inner.current!.getBoundingClientRect();
     return {
@@ -470,10 +528,15 @@ export function ScreenView({
     <div
       ref={box}
       className={`call-screen${canMark ? " can-mark" : ""}${zoom.scale > 1 ? " zoomed" : ""}`}
-      role="img"
-      aria-label={label}
+      // Enlarged it takes the focus, so the arrow keys move it after a drag.
+      role={zoom.scale > 1 ? "group" : undefined}
+      aria-label={zoom.scale > 1 ? label : undefined}
+      tabIndex={zoom.scale > 1 ? 0 : undefined}
       onPointerDown={(e) => {
-        if (e.pointerType === "touch") {
+        if ((e.target as Element).closest("button")) return;
+        const drags = e.pointerType !== "touch" && !canMark && zoom.scale > 1 && e.button === 0;
+        if (drags) e.currentTarget.setPointerCapture?.(e.pointerId);
+        if (e.pointerType === "touch" || drags) {
           touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (touches.current.size === 2) {
             held.current = false;
@@ -497,7 +560,7 @@ export function ScreenView({
         onPoint(sharer, p.x, p.y, true);
       }}
       onPointerMove={(e) => {
-        if (e.pointerType === "touch" && touches.current.has(e.pointerId)) {
+        if (touches.current.has(e.pointerId)) {
           touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           const g = gesture.current;
           if (g && touches.current.size === 2) {
@@ -528,7 +591,7 @@ export function ScreenView({
       }}
     >
       <div ref={inner} className="call-screen-inner">
-        <Video stream={stream} className="call-screen-video" />
+        <Video stream={stream} className="call-screen-video" label={label} />
         <Strokes pointers={pointers.filter((p) => p.mark)} />
         {pointers
           .filter((p) => !p.mark)
@@ -542,7 +605,10 @@ export function ScreenView({
           className="call-tile-action call-zoom-reset"
           title={t("Zoom zurücksetzen", "Reset the zoom")}
           aria-label={t("Zoom zurücksetzen", "Reset the zoom")}
-          onClick={() => setZoom({ scale: 1, x: 0, y: 0 })}
+          onClick={(e) => {
+            setZoom(NO_ZOOM);
+            if (!e.detail) onReset();
+          }}
         >
           <MagnifyingGlassMinus size={14} />
         </button>
@@ -582,7 +648,7 @@ function PointerDot({ pointer }: { pointer: PointerShown }) {
     [pointer.x, pointer.y],
   );
   return (
-    <span ref={ref} className="call-pointer" data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
+    <span ref={ref} className="call-pointer" aria-hidden data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
       <span className="call-pointer-name">{pointer.name}</span>
     </span>
   );

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Plus, X } from "@phosphor-icons/react";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { colorLabel } from "./color-label";
@@ -58,8 +59,8 @@ export function TileLookFields({ look, onChange }: { look: LookDraft; onChange: 
         </div>
         <div className="tile-look-field">
           <span>{t("Farbe", "Colour")}</span>
-          <div className="tile-look-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-            {([undefined, ...PAGE_TAG_COLORS] as (PageTagColor | undefined)[]).map((color) => {
+          <div className="tile-look-colors" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
+            {([undefined, ...PAGE_TAG_COLORS] as (PageTagColor | undefined)[]).map((color, i, all) => {
               const name = color ? colorLabel(color, t) : t("Ohne Farbe", "No colour");
               return (
                 <button
@@ -67,6 +68,7 @@ export function TileLookFields({ look, onChange }: { look: LookDraft; onChange: 
                   type="button"
                   role="radio"
                   aria-checked={look.color === color}
+                  tabIndex={tabStop(i, all.indexOf(look.color))}
                   aria-label={name}
                   title={name}
                   className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}

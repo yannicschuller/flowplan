@@ -52,9 +52,8 @@ test("a record this person only reads offers no change in any view", async () =>
   const wrong: string[] = [];
   for (const { at, view } of all)
     for (const c of controls(await draw(view)))
-      // The order is the view's, not the record's, where no group comes with
-      // it; an arrow from a record is written on the one it points to.
-      if (/Fremder/.test(c) && CHANGES.test(c) && !/^Abhängigkeit von/.test(c) && !(/^Eintrag verschieben/.test(c) && !("groupBy" in view))) wrong.push(`${at}: ${c}`);
+      // The order is the view's, not the record's, where no group comes with it.
+      if (/Fremder/.test(c) && CHANGES.test(c) && !(/^Eintrag verschieben/.test(c) && !("groupBy" in view))) wrong.push(`${at}: ${c}`);
   assert.deepEqual(wrong, []);
 });
 

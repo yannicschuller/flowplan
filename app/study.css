@@ -2332,7 +2332,7 @@ body:has(.modal.study-over) .modal-overlay {
 .study-speak:has(> :nth-child(2)) + .study-text {
   padding-inline: 72px;
 }
-.study-speak .icon-button[aria-pressed="true"] {
+.study-speak .icon-button.speaking {
   color: var(--blue);
 }
 /* A phone: each card a block of its own, the columns as labelled lines. */

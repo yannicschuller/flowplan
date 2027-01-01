@@ -227,11 +227,23 @@ test("holding the pen snaps a line; the lasso moves and recolours it; ⌘S saves
   // bar and handles (components/ink/shape-editor.tsx), not the selection bar.
   const bar = page.getByRole("toolbar", { name: "Form bearbeiten" });
   await expect(bar).toBeVisible();
+  // Its size as numbers (#2026): the dialog is above the viewer.
+  await bar.getByRole("button", { name: "Mehr", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Größe …" }).click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await expect(size.getByRole("spinbutton")).toHaveCount(2);
+  await size.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(size).toHaveCount(0);
+  // The keys are the line's again, in the viewer too.
+  await expect(page.locator(".pdf-viewer-pages-area")).toBeFocused();
+  const drawn = (await strokes(page, 1).getAttribute("d"))!;
+  await page.keyboard.press("ArrowDown");
+  await expect(strokes(page, 1)).not.toHaveAttribute("d", drawn);
   await page.mouse.move(start.x + 150, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 150, start.y + 100, { steps: 6 });
   await page.mouse.up();
-  await bar.getByRole("button", { name: "Farbe #e03131" }).click();
+  await bar.getByRole("button", { name: "Farbe Rot", exact: true }).click();
   await page.keyboard.press("Control+s");
   await expect(tools.getByRole("status")).toHaveText("Gespeichert");
   stored = await (await page.request.get(`${url}/ink`)).json();
@@ -381,7 +393,7 @@ test("screenshots: iPad and desktop", async ({ page }, info) => {
     await tools.getByRole("radio", { name: "Textmarker" }).click();
     await pen(cdp, path({ x: box.x + 64, y: box.y + 82 }, { x: box.x + 200, y: box.y + 82 }, 6).map((p) => ({ ...p, y: box.y + 84 })));
     await tools.getByRole("radio", { name: "Stift", exact: true }).click();
-    await tools.getByRole("radio", { name: "Farbe #1c5fd6" }).click();
+    await tools.getByRole("radio", { name: "Farbe Blau", exact: true }).click();
     await pen(cdp, path({ x: box.x + 80, y: box.y + 180 }, { x: box.x + 380, y: box.y + 220 }, 24));
     await pen(cdp, path({ x: box.x + 100, y: box.y + 260 }, { x: box.x + 300, y: box.y + 240 }, 24));
     await tools.getByRole("radio", { name: "Text", exact: true }).click();

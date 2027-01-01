@@ -8,6 +8,7 @@
 // carries the pickers.
 import { useState, type ReactNode } from "react";
 import EmojiPicker from "./emoji-picker";
+import { focusKeys, tabStop } from "./choice-keys";
 import { useT } from "./i18n";
 import { IconImagePicker } from "./icon-image-picker";
 import { IconLibraryPicker } from "./icon-library-picker";
@@ -52,13 +53,16 @@ export function IconChoice({
   return (
     <div className="icon-choice">
       <div className="icon-tabs">
-        <div className="icon-tabs-list" role="tablist" aria-label={label || t("Art des Symbols", "Kind of icon")}>
-          {tabs.map(([id, name]) => (
+        {/* The emoji search takes the focus when it shows: the arrow keys
+            only move, Enter opens. */}
+        <div className="icon-tabs-list" role="tablist" aria-label={label || t("Art des Symbols", "Kind of icon")} onKeyDown={focusKeys}>
+          {tabs.map(([id, name], i) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={tab === id}
+              tabIndex={tabStop(i, tabs.findIndex(([x]) => x === tab))}
               className={`chip${tab === id ? " active" : ""}`}
               onClick={() => setTab(id)}
             >

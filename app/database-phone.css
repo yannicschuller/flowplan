@@ -1146,7 +1146,7 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
 .phone-action-tile > svg {
   color: var(--secondary);
 }
-.phone-action-tile[aria-pressed="true"] > svg {
+.phone-action-tile > svg.starred {
   color: var(--warn);
 }
 .phone-action-tile:active {

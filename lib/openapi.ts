@@ -3127,13 +3127,14 @@ export const commandActions: ActionDoc[] = [
     action: "shortcuts.save",
     summary: "Save your own keyboard shortcuts",
     description:
-      "Replaces the whole set. Keys are actions (" + ALL_SHORTCUTS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); the digit shortcuts (" + DIGIT_ACTIONS.join(", ") + ") take a chord of modifiers alone such as `Mod+Shift`, held with the digits 1 … 9 (at least Mod, Ctrl, Meta or Alt); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
+      "Replaces the whole set. Keys are actions (" + ALL_SHORTCUTS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); the digit shortcuts (" + DIGIT_ACTIONS.join(", ") + ") take a chord of modifiers alone such as `Mod+Shift`, held with the digits 1 … 9 (at least Mod, Ctrl, Meta or Alt); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept. `singleKeys: false` switches off every shortcut of a single letter, digit or punctuation key without Ctrl, ⌘ or Alt (true: on, the default); it is sent alone or with either of the two, and `{}` leaves it as it is.",
     input: z.object({
       action: z.literal("shortcuts.save"),
       bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
       set: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
+      singleKeys: z.boolean().optional(),
     }),
-    result: z.object({ bindings: z.record(z.string(), z.array(z.string())) }),
+    result: z.object({ bindings: z.record(z.string(), z.array(z.string())), singleKeys: z.boolean() }),
   },
   {
     action: "home.save",

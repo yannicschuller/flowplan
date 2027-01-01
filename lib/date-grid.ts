@@ -28,6 +28,34 @@ export function addDays(day: string, days: number) {
   d.setUTCDate(d.getUTCDate() + days);
   return format(d);
 }
+// Where a key moves the focus in an overview with a column per week in which
+// only some days can be chosen (`days`, oldest first): Up and Down to the
+// entry before and after, Left and Right at least a week (the next entry from
+// there on), Home and End to the first and last. It stops at both ends; null
+// for any other key.
+export function nextEntryDay(key: string, from: string, days: string[]): string | null {
+  if (!days.length) return null;
+  const first = days[0],
+    last = days[days.length - 1];
+  const onward = (day: string) => days.find((d) => d >= day) ?? last,
+    back = (day: string) => days.findLast((d) => d <= day) ?? first;
+  switch (key) {
+    case "Home":
+      return first;
+    case "End":
+      return last;
+    case "ArrowDown":
+      return onward(addDays(from, 1));
+    case "ArrowUp":
+      return back(addDays(from, -1));
+    case "ArrowRight":
+      return onward(addDays(from, 7));
+    case "ArrowLeft":
+      return back(addDays(from, -7));
+    default:
+      return null;
+  }
+}
 // The same day of another month, or that month's last day (31 Jan + 1 → 28/29 Feb).
 export function addMonths(day: string, months: number) {
   const at = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + months;

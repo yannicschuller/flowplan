@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The own order of the workspaces (#991): dragged in the workspace menu or
-// moved with Alt + ↑/↓, on phones in "Anordnen" by the handles; saved for
+// moved with Alt + ↑/↓, on phones in "Anordnen" by the handles or by two
+// buttons, up and down (#2033); saved for
 // the person (the bootstrap lists them so). Ctrl + Shift + 1 … 9 open the
 // 1st … 9th; holding Ctrl + Shift shows the numbers, any other key hides
 // them.
@@ -131,7 +132,7 @@ test("desktop: drag and Alt + arrow to arrange, Ctrl + Shift + 2 to switch, numb
   await expect(sidebar(page).locator(".workspace-switch")).toContainText(third);
 });
 
-test("phone: arrange the workspaces by their handles", async ({ page }, info) => {
+test("phone: arrange the workspaces by their handles and by buttons", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "\"Anordnen\" is for touch screens.");
   const { first, second, third, names } = await setUp(page, "mobil");
   await page.goto("/#home");
@@ -148,13 +149,29 @@ test("phone: arrange the workspaces by their handles", async ({ page }, info) =>
   await expect.poll(() => entries(page)).toEqual([third, first, second]);
   await expect.poll(names).toEqual([third, first, second]);
 
+  // Up and down without dragging: the focus stays on the pressed button.
+  const button = (label: string) => menu.getByRole("menuitem", { name: label, exact: true });
+  const box = (await button(`Nach oben: ${second}`).boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await expect(button(`Nach oben: ${third}`)).toHaveAttribute("aria-disabled", "true");
+  await button(`Nach unten: ${third}`).click();
+  await expect.poll(() => entries(page)).toEqual([first, third, second]);
+  await expect.poll(names).toEqual([first, third, second]);
+  await expect(button(`Nach unten: ${third}`)).toBeFocused();
+  // At the top "up" has nothing left to do: the focus goes to its neighbour.
+  await button(`Nach oben: ${third}`).click();
+  await expect.poll(() => entries(page)).toEqual([third, first, second]);
+  await expect(button(`Nach unten: ${third}`)).toBeFocused();
+  await expect.poll(names).toEqual([third, first, second]);
+
   // A tap on an entry does not switch while arranging.
   await item(second).click();
   await expect(menu).toBeVisible();
   await expect(sidebar(page).locator(".workspace-switch")).toContainText(first);
 
-  // "Fertig": the handles go, a tap switches again.
+  // "Fertig": the handles and buttons go, a tap switches again.
   await menu.getByRole("menuitem", { name: "Fertig" }).click();
+  await expect(button(`Nach unten: ${third}`)).toHaveCount(0);
   await expect(menu.locator(".workspace-menu-handle")).toHaveCount(0);
   await item(second).click();
   await expect(sidebar(page).locator(".workspace-switch")).toContainText(second);

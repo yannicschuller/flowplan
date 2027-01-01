@@ -92,7 +92,7 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@/lib/edge-swipe";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
+import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, setSingleKeys, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
 import { CollectionView } from "./collection-view";
 import { BookNav, BookNext } from "./book-nav";
@@ -178,6 +178,7 @@ import { leftOverMessage } from "@/lib/transfer-left-over";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
+import { pageSteps } from "@/lib/page-steps";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "./page-link-icons-store";
 import { configureVocabulary } from "./vocabulary-store";
@@ -191,6 +192,7 @@ import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/l
 import type { UndoPlan } from "@/lib/undo";
 import { appCache, bootKey, clearAppCache, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey } from "@/lib/swr-cache";
 import { announceLock } from "@/lib/unlock-signal";
+import { announce } from "@/lib/announce";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { clearAccountData } from "./sign-out";
 import { workspaceCookie } from "@/lib/last-workspace";
@@ -1053,7 +1055,8 @@ export default function WorkspaceApp({
     [move, setMove] = useState(false),
     // Right click on a page in the sidebar: its actions at the pointer.
     // `today`: the menu of a journal's "Heute" favourite (#537).
-    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; favorite?: boolean; today?: boolean } | null>(null),
+    // tree: opened on a row of the page tree (not on a favourite).
+    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; favorite?: boolean; today?: boolean; tree?: boolean } | null>(null),
     // The same for a space's heading and a sub-space's row (#909, components/space-menu.tsx).
     [spaceMenu, setSpaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [templateName, setTemplateName] = useState(false),
@@ -1648,6 +1651,7 @@ export default function WorkspaceApp({
   }, [split]);
   // The own keyboard shortcuts (lib/keymap.ts) for every global handler.
   useEffect(() => setKeymapOverrides(boot.shortcuts), [boot.shortcuts]);
+  useEffect(() => setSingleKeys(boot.singleKeys !== false), [boot.singleKeys]);
   useSyncExternalStore(subscribeKeymap, activeKeymap, activeKeymap);
   // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
   const [selectedPages, setSelectedPages] = useState<string[]>([]),
@@ -5522,7 +5526,7 @@ export default function WorkspaceApp({
   }
   // Moves a page dropped onto a row of the tree (by the handle or the
   // browser's drag); "success" in the app once it has moved (#777).
-  function moveInTree(source: string, targetId: string, placement: "before" | "after" | "inside") {
+  function moveInTree(source: string, targetId: string, placement: "before" | "after" | "inside", moved?: () => void) {
     // Several selected pages: as the bulk move, inside or beside the target.
     if (draggedPages(source).length > 1) {
       if (selectedPages.includes(targetId)) return;
@@ -5532,8 +5536,37 @@ export default function WorkspaceApp({
     void movingChecked([source], { pageId: targetId }, async (meta) => {
       markTreeMove();
       const result = await act({ action: "page.move", pageId: source, targetId, placement, ...(meta ? { meta } : {}) });
-      if (result) treeHaptic("success");
+      if (result) {
+        treeHaptic("success");
+        moved?.();
+      }
       return result;
+    });
+  }
+  // The page's place among its siblings, for "Nach oben"/"Nach unten" in its
+  // menu and Alt/⌥ + ↑/↓ on its row (#2033); null where it cannot be
+  // reordered, as with sub-spaces also while filtering.
+  const pagePlace = (p: Page) =>
+    !writesIn(p.space_id) || filterMatches || branchRef.current === p.id || draggedPages(p.id).length > 1 ? null : pageSteps(activePages, p.id);
+  function stepPage(p: Page, delta: -1 | 1) {
+    const place = pagePlace(p),
+      sibling = delta < 0 ? place?.up : place?.down;
+    if (!place || !sibling) return;
+    const row = () => treeRoot.current?.querySelector<HTMLElement>(`.page-nav[data-page-id="${p.id}"]`);
+    const title = p.title || t("Ohne Titel", "Untitled"),
+      at = place.at + 1 + delta;
+    moveInTree(p.id, sibling, delta < 0 ? "before" : "after", () =>
+      announce(t(`„${title}“ ist jetzt an Position ${at} von ${place.of}.`, `“${title}” is now at position ${at} of ${place.of}.`), row()),
+    );
+    // On the moved page, also once its menu has closed; in view once it has
+    // glided to its place.
+    requestAnimationFrame(() => {
+      const el = row();
+      if (!el) return;
+      if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+      void Promise.allSettled(el.getAnimations().map((a) => a.finished)).then(() => {
+        if (el.contains(document.activeElement)) el.scrollIntoView({ block: "nearest" });
+      });
     });
   }
   // The heading of a space, the row of a sub-space or "Noch keine Seiten"
@@ -5789,12 +5822,12 @@ export default function WorkspaceApp({
   const treeRowActions = useStableActions<PageTreeRowActions>({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
-    menu: (page, x, y) => setPageMenu({ page, x, y }),
+    menu: (page, x, y) => setPageMenu({ page, x, y, tree: true }),
     // On a touch screen – a phone (#1082) or a tablet (#1607) – a held row
     // also shows its handle and "+", hidden until then for longer titles.
     press: (p) =>
       pressOpen((x, y) => {
-        setPageMenu({ page: p, x, y });
+        setPageMenu({ page: p, x, y, tree: true });
         if (coarsePointer) setTouchHandles(p.id);
       }),
     pointerDownCapture: (e) => {
@@ -6060,16 +6093,24 @@ export default function WorkspaceApp({
       fold: (fold) => !root && foldPage(p.id, fold),
       activate: () => (selecting ? toggleSelected(p.id, e.shiftKey) : void openPage(p.id)),
       space: selecting,
+      step: (delta) => stepPage(p, delta),
     });
   }
   function treeNavKey(
     e: React.KeyboardEvent<HTMLDivElement>,
-    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void; space?: boolean },
+    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void; space?: boolean; step?: (delta: -1 | 1) => void },
   ) {
     const row = e.currentTarget,
       items = [...(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') || [])],
       at = items.indexOf(row);
     const focusItem = (el?: HTMLElement) => el?.focus();
+    // Alt/⌥ + ↑/↓ moves the page itself.
+    if (item.step && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      item.step(e.key === "ArrowUp" ? -1 : 1);
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     switch (e.key) {
       case "ArrowDown":
         focusItem(items[at + 1]);
@@ -7251,6 +7292,7 @@ export default function WorkspaceApp({
         {favoritePageItems.map(({ p, today }, index) => today ? (
           <button
             className={`favorite-nav today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
+            aria-current={screen === "page" && todayOpen(p.id) ? "page" : undefined}
             key={`today:${p.id}`}
             data-today-favorite={p.id}
             onClick={() => {
@@ -7270,6 +7312,7 @@ export default function WorkspaceApp({
         ) : (
           <button
             className={`favorite-nav ${pageId === p.id && screen === "page" ? "selected" : ""}`}
+            aria-current={pageId === p.id && screen === "page" ? "page" : undefined}
             key={p.id}
             data-prefetch-page={p.id}
             data-open-place=""
@@ -7299,9 +7342,11 @@ export default function WorkspaceApp({
             a real link: ⌘/Ctrl or the middle button open a new tab. */}
         {boot.favoriteRows?.map((f, row) => {
           const target = { pageId: f.pageId, rowId: f.rowId, full: true };
+          const here = recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page";
           return (
             <a
-              className={`favorite-nav${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
+              className={`favorite-nav${here ? " selected" : ""}`}
+              aria-current={here ? "page" : undefined}
               key={f.rowId}
               href={pageLocationHash(target)}
               aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
@@ -7509,6 +7554,7 @@ export default function WorkspaceApp({
   const homeButton = (
       <button title={navCompact ? t("Startseite", "Home") : undefined}
         className={screen === "home" ? "selected" : ""}
+        aria-current={screen === "home" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
@@ -7518,7 +7564,7 @@ export default function WorkspaceApp({
       </button>
   );
   const meetingsButton = meetingsShown ? (
-        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
+        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
           <CalendarCheck size={19} />
           <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
         </button>
@@ -7557,6 +7603,7 @@ export default function WorkspaceApp({
       {!chipNav && !plainNav && (
       <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
         className={screen === "inbox" ? "selected" : ""}
+        aria-current={screen === "inbox" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
@@ -7572,6 +7619,7 @@ export default function WorkspaceApp({
       {(placeShown("tasks") || screen === "tasks") && (
       <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
         className={screen === "tasks" ? "selected" : ""}
+        aria-current={screen === "tasks" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
@@ -8618,7 +8666,6 @@ export default function WorkspaceApp({
                   className={`icon-button read-mode-toggle topbar-phone-hidden${reading ? " active" : ""}`}
                   title={(reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + hint("readMode")}
                   aria-label={reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-                  aria-pressed={reading}
                   onClick={toggleReading}
                 >
                   {reading ? <PencilSimple size={20} /> : <BookOpen size={20} />}
@@ -8631,6 +8678,7 @@ export default function WorkspaceApp({
                   title={t("Kommentare", "Comments")}
                   aria-label={openComments ? `${t("Kommentare", "Comments")}, ${openComments}` : t("Kommentare", "Comments")}
                   className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
+                  aria-expanded={comments}
                   onClick={() => setComments(!comments)}
                 >
                   <ChatCircle size={20} />
@@ -8655,7 +8703,9 @@ export default function WorkspaceApp({
               )}
               <button
                 className={`icon-button topbar-phone-hidden ${boot.favorites.includes(data.page.id) ? "starred" : ""}`}
-                title={t("Favorit", "Favourite")}
+                title={boot.favorites.includes(data.page.id) ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+                aria-label={t("Favorit", "Favourite")}
+                aria-pressed={boot.favorites.includes(data.page.id)}
                 onClick={() =>
                   act({
                     action: "favorite",
@@ -10088,7 +10138,7 @@ export default function WorkspaceApp({
                 const content = sideChat ? (
                   <section className="split-pane chat-pane" aria-label={t(`Geteilte Ansicht: ${describeTab(place).title}`, `Split view: ${describeTab(place).title}`)}>
                     {bar}
-                    <div className="split-pane-scroll" id={panelId} role="tabpanel">
+                    <div className="split-pane-scroll" id={panelId} role="tabpanel" aria-labelledby={`tab-${frame.active}`}>
                       <ChatView key={place} ctx={{ ...chatCtx, navigate: (hash) => void tabs.openPlace(hash, "here", i) }} place={sideChat} pane />
                     </div>
                   </section>
@@ -10100,6 +10150,7 @@ export default function WorkspaceApp({
                     title={describeTab(place).title}
                     stacked={!!main && main.y + main.h <= box.y + 1e-6}
                     panelId={panelId}
+                    tabId={`tab-${frame.active}`}
                     onOpenMain={() => tabs.move(i, frame.active, 0, Number.MAX_SAFE_INTEGER)}
                   />
                 ) : (
@@ -10107,6 +10158,7 @@ export default function WorkspaceApp({
                     key={`${frame.active}:${pageId}`}
                     pageId={pageId}
                     panelId={panelId}
+                    tabId={`tab-${frame.active}`}
                     tabBar={bar}
                     userId={boot.user.id}
                     userName={boot.user.name}
@@ -10292,10 +10344,12 @@ export default function WorkspaceApp({
         onClose={() => setShortcuts(false)}
         ai={!!uiAi?.features.write.ok}
         overrides={boot.shortcuts || {}}
+        singleKeys={boot.singleKeys !== false}
         onSave={async (change) => {
-          const result = await api<{ bindings: KeymapOverrides }>("/api/command", { action: "shortcuts.save", ...change });
-          setBoot((b) => ({ ...b, shortcuts: result.bindings }));
+          const result = await api<{ bindings: KeymapOverrides; singleKeys: boolean }>("/api/command", { action: "shortcuts.save", ...change });
+          setBoot((b) => ({ ...b, shortcuts: result.bindings, singleKeys: result.singleKeys }));
           setKeymapOverrides(result.bindings);
+          setSingleKeys(result.singleKeys);
         }}
       />}
       {spacePublish && <SpacePublishDialog spaceId={spacePublish} onClose={() => setSpacePublish(null)} onError={notifyError} />}
@@ -11393,6 +11447,22 @@ export default function WorkspaceApp({
                 const url = () =>
                   `${location.origin}${location.pathname}${pageLocationHash({ pageId: target.id })}`;
                 const starred = boot.favorites.includes(target.id);
+                // First under "Mehr": the first level stays short.
+                const place = pageMenu.tree ? pagePlace(target) : null;
+                const orderItems = place && (
+                  <>
+                    <Dropdown.Item className="dropdown-item" disabled={!!target.locked || !place.up} onSelect={() => stepPage(target, -1)}>
+                      <ArrowUp />
+                      {t("Nach oben", "Move up")}
+                      {readOnlyHint(target)}
+                    </Dropdown.Item>
+                    <Dropdown.Item className="dropdown-item" disabled={!!target.locked || !place.down} onSelect={() => stepPage(target, 1)}>
+                      <ArrowDown />
+                      {t("Nach unten", "Move down")}
+                      {readOnlyHint(target)}
+                    </Dropdown.Item>
+                  </>
+                );
                 return (
                   <>
                     {/* The same first entries in the same order as the page's
@@ -11493,6 +11563,7 @@ export default function WorkspaceApp({
                       </PageMenu.Sub>
                     )}
                     <PageMenu.More>
+                      {orderItems}
                       {sheetMenus && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
                           <LinkIcon />

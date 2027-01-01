@@ -45,9 +45,7 @@ test("follow a page, see changes since the last visit and recently viewed pages"
     await page.keyboard.press("Escape");
   } else {
     const follow = page.getByRole("button", { name: "Nicht mehr folgen" });
-    await expect(follow).toHaveAttribute("aria-pressed", "true");
     await follow.click();
-    await expect(page.getByRole("button", { name: "Seite folgen" })).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "Seite folgen" }).click();
     await expect(page.getByRole("button", { name: "Nicht mehr folgen" })).toBeVisible();
   }

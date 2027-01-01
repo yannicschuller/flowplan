@@ -797,7 +797,7 @@ export function useFacilitation(o: FacilitationOptions) {
       )}
       {musicOpen && !music.blocked && (
         <span className="wb-music-pop" role="group" aria-label={t("Musik", "Music")}>
-          <button type="button" aria-pressed={settings.muted} onClick={() => music.setSettings({ ...settings, muted: !settings.muted })}>
+          <button type="button" onClick={() => music.setSettings({ ...settings, muted: !settings.muted })}>
             {settings.muted ? t("Ton an", "Sound on") : t("Stumm", "Mute")}
           </button>
           <input

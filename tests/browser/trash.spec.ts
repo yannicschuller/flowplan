@@ -42,7 +42,7 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
   expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(1);
 
   // One page with its sub-page, after a confirmation naming both.
-  await row(`Rakete ${tag}`).getByRole("button", { name: `„Rakete ${tag}“ endgültig löschen` }).click();
+  await row(`Rakete ${tag}`).getByRole("button", { name: `Endgültig löschen: „Rakete ${tag}“` }).click();
   const confirm = page.getByRole("alertdialog", { name: "Endgültig löschen" });
   await expect(confirm.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await expect(confirm).toContainText(`„Rakete ${tag}“ und 1 Unterseite endgültig löschen?`);
@@ -100,12 +100,12 @@ test("trash: a restored page is named and opened, a record asks before it is gon
   const row = (title: string) => page.locator(".trash-row", { hasText: title });
   await expect(row(`Lena ${tag}`)).toBeVisible({ timeout: 30_000 });
   // The record: named in the question, kept by "Abbrechen".
-  await row(`Lena ${tag}`).getByRole("button", { name: `„Lena ${tag}“ endgültig löschen` }).click();
+  await row(`Lena ${tag}`).getByRole("button", { name: `Endgültig löschen: „Lena ${tag}“` }).click();
   const ask = page.getByRole("alertdialog", { name: new RegExp(`^„Lena ${tag}“ endgültig löschen\\?`) });
   await expect(ask.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await ask.getByRole("button", { name: "Abbrechen" }).click();
   await expect(row(`Lena ${tag}`)).toBeVisible();
-  await row(`Lena ${tag}`).getByRole("button", { name: `„Lena ${tag}“ endgültig löschen` }).click();
+  await row(`Lena ${tag}`).getByRole("button", { name: `Endgültig löschen: „Lena ${tag}“` }).click();
   await ask.getByRole("button", { name: "Endgültig löschen" }).click();
   await expect(row(`Lena ${tag}`)).toHaveCount(0);
 

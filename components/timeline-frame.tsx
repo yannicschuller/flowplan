@@ -8,6 +8,7 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CaretLeft, CaretRight, Minus, Plus } from "@phosphor-icons/react";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { singleKeyOff } from "@/lib/keymap";
 import { distance, midpoint, pinchFactor, wheelFactor } from "@/lib/pinch-zoom";
 import { readCollapsed, writeCollapsed } from "@/lib/timeline-tree";
 import {
@@ -607,7 +608,7 @@ export function BarText({ name, detail }: { name: string; detail?: string }) {
 // T, F, + and − while the timeline has the focus (not in fields).
 export function timelineKey(event: React.KeyboardEvent, frame: TimelineFrame) {
   const target = event.target as HTMLElement;
-  if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || singleKeyOff(event)) return;
   if (target.closest("input, select, textarea, [contenteditable='true'], .fp-select, [role='listbox'], [role='dialog']")) return;
   const key = event.key.toLowerCase();
   const run = key === "t" ? frame.showToday : key === "f" ? frame.fit : key === "+" || key === "=" ? frame.zoomIn : key === "-" ? frame.zoomOut : null;

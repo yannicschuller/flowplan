@@ -36,7 +36,7 @@ async function signIn(page: Page) {
 }
 async function openWizard(page: Page) {
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Importieren" });
   await expect(dialog).toBeVisible();
   return dialog;

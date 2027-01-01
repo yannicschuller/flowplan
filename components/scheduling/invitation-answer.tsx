@@ -59,6 +59,7 @@ export function InvitationAnswer({ token, footer }: { token: string; footer?: Re
       setError((e as Error).message);
     }
   };
+  const slotTime = (at: number) => formatWhen(at, inv!.duration, inv!.timeZone, LOCALE_TAG);
   return (
     <main className="meet-public">
       <div className="meet-card">
@@ -93,9 +94,9 @@ export function InvitationAnswer({ token, footer }: { token: string; footer?: Re
                 <tbody>
                   {inv.poll.map((s) => (
                     <tr key={s.id}>
-                      <td>{formatWhen(s.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)}</td>
+                      <th scope="row">{slotTime(s.startsAt)}</th>
                       <td>
-                        <Select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
+                        <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
                           <option value="" disabled>
                             –
                           </option>
@@ -116,9 +117,7 @@ export function InvitationAnswer({ token, footer }: { token: string; footer?: Re
                 </a>
               </p>
             )}
-            <p className={saved ? undefined : "sr-only"} role="status">
-              {saved}
-            </p>
+            <p role="status" className="meet-said">{saved}</p>
             {error && <p role="alert">{error}</p>}
           </>
         )}

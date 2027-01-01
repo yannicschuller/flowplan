@@ -8,6 +8,7 @@ import {
   addMonths,
   clampDay,
   columnOf,
+  nextEntryDay,
   dayPart,
   daysInMonth,
   endOfWeek,
@@ -154,4 +155,18 @@ test("a field's day part; a new day keeps the time", () => {
   assert.equal(withDayPart("2026-12-16T09:30", "2026-12-24"), "2026-12-24T09:30");
   assert.equal(withDayPart("2026-12-16", "2026-12-24"), "2026-12-24");
   assert.equal(withDayPart("", "2026-12-24"), "2026-12-24");
+});
+
+test("the year overview: arrows go from entry to entry, weeks to the side", () => {
+  const days = ["2026-01-05", "2026-01-06", "2026-01-20", "2026-03-02"];
+  assert.equal(nextEntryDay("ArrowDown", "2026-01-06", days), "2026-01-20");
+  assert.equal(nextEntryDay("ArrowUp", "2026-01-20", days), "2026-01-06");
+  assert.equal(nextEntryDay("ArrowRight", "2026-01-05", days), "2026-01-20", "a week on, or the first entry after it");
+  assert.equal(nextEntryDay("ArrowLeft", "2026-01-20", days), "2026-01-06");
+  assert.equal(nextEntryDay("ArrowLeft", "2026-01-05", days), "2026-01-05", "the first stays");
+  assert.equal(nextEntryDay("ArrowRight", "2026-03-02", days), "2026-03-02", "the last stays");
+  assert.equal(nextEntryDay("Home", "2026-01-20", days), "2026-01-05");
+  assert.equal(nextEntryDay("End", "2026-01-20", days), "2026-03-02");
+  assert.equal(nextEntryDay("Enter", "2026-01-20", days), null);
+  assert.equal(nextEntryDay("ArrowDown", "2026-01-20", []), null);
 });

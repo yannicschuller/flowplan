@@ -248,6 +248,8 @@ import {
   Table as TableIcon,
   PresentationChart,
   Scribble,
+  ArrowDown,
+  ArrowUp,
   ArrowUUpLeft,
   ArrowUUpRight,
   TextHOne,
@@ -4425,13 +4427,13 @@ function DocumentEditor({
                 ),
                 align: () => <AlignMenu editor={editor} />,
                 blockUp: () => (
-                  <button title={t("Block nach oben", "Move block up")} onClick={() => moveBlock(-1)}>
-                    ↑
+                  <button title={t("Block nach oben", "Move block up")} aria-label={t("Block nach oben", "Move block up")} onClick={() => moveBlock(-1)}>
+                    <ArrowUp />
                   </button>
                 ),
                 blockDown: () => (
-                  <button title={t("Block nach unten", "Move block down")} onClick={() => moveBlock(1)}>
-                    ↓
+                  <button title={t("Block nach unten", "Move block down")} aria-label={t("Block nach unten", "Move block down")} onClick={() => moveBlock(1)}>
+                    <ArrowDown />
                   </button>
                 ),
                 indent: () => (
@@ -4518,8 +4520,8 @@ function DocumentEditor({
                 bulletList: { label: t("Aufzählung", "Bulleted list"), icon: <ListBullets />, run: () => chain()?.toggleBulletList().run(), active: !!editor?.isActive("bulletList") },
                 orderedList: { label: t("Nummerierte Liste", "Numbered list"), icon: <ListNumbers />, run: () => chain()?.toggleOrderedList().run(), active: !!editor?.isActive("orderedList") },
                 taskList: { label: t("Aufgabenliste", "Task list"), icon: <CheckSquare />, run: () => chain()?.toggleTaskList().run(), active: !!editor?.isActive("taskList") },
-                blockUp: { label: t("Block nach oben", "Move block up"), icon: <span aria-hidden>↑</span>, run: () => moveBlock(-1) },
-                blockDown: { label: t("Block nach unten", "Move block down"), icon: <span aria-hidden>↓</span>, run: () => moveBlock(1) },
+                blockUp: { label: t("Block nach oben", "Move block up"), icon: <ArrowUp />, run: () => moveBlock(-1) },
+                blockDown: { label: t("Block nach unten", "Move block down"), icon: <ArrowDown />, run: () => moveBlock(1) },
                 indent: { label: t("Einrücken", "Indent"), icon: <TextIndent />, run: () => shiftText(false), disabled: !shiftable?.includes("i") },
                 outdent: { label: t("Ausrücken", "Outdent"), icon: <TextOutdent />, run: () => shiftText(true), disabled: !shiftable?.includes("o") },
                 inlineMath: { label: t("Inline-Formel", "Inline formula"), icon: <FunctionIcon />, run: openInlineMath },

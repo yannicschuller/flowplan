@@ -276,7 +276,6 @@ export function DrawioEditorDialog({
         <button
           type="button"
           className="icon-button drawio-size"
-          aria-pressed={maximized}
           aria-label={sizeLabel}
           title={sizeLabel}
           onClick={toggleSize}

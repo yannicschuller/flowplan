@@ -143,7 +143,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
               <button
                 type="button"
                 className="icon-button personal-filter-remove"
-                aria-label={t(`Filter ${index + 1} entfernen`, `Remove filter ${index + 1}`)}
+                aria-label={t(`Filter „${text}“ entfernen`, `Remove filter “${text}”`)}
                 title={t("Filter entfernen", "Remove filter")}
                 onClick={() => remove(index)}
               >

@@ -99,6 +99,13 @@ test("reading mode: a field, a checkbox and a board card change, the view stays 
   await alpha.locator("> td:nth-child(4)").click();
   await expect(alpha.locator("> td:nth-child(4) .check-display.checked")).toBeVisible();
   await expect.poll(async () => (await f.cells(f.rows.Alpha)).done, { timeout: 15_000 }).toBe(true);
+  // And with the keyboard, named and with its state (#2024).
+  const packed = alpha.getByRole("checkbox", { name: "Gepackt: Alpha" });
+  await expect(packed).toHaveAttribute("aria-checked", "true");
+  await packed.focus();
+  await page.keyboard.press("Space");
+  await expect(packed).toHaveAttribute("aria-checked", "false");
+  await expect.poll(async () => !!(await f.cells(f.rows.Alpha)).done, { timeout: 15_000 }).toBe(false);
   // A text field: opened by a click, saved on leaving it.
   await alpha.locator("> td:nth-child(3)").click();
   const input = alpha.getByRole("textbox", { name: "Notiz" });
@@ -216,7 +223,8 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
 
   // Removed from its badge: all records again, no highlight.
   await filter.click();
-  await bar.getByRole("button", { name: "Filter 1 entfernen", exact: true }).click();
+  await bar.getByRole("button", { name: /^Filter „.+“ entfernen$/ }).click();
+  await expect(bar.getByRole("button", { name: "Filter hinzufügen" })).toBeFocused();
   await expect(block.locator("tbody tr")).toHaveCount(2);
   await expect(filter).not.toHaveClass(/active/);
   await expect.poll(async () => JSON.stringify((await f.linked()).personalFilters), { timeout: 15_000 }).toBe("{}");

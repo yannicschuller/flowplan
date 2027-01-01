@@ -11,6 +11,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { serverMessage } from "@/lib/server-message";
 import type { SlackImportSummary, SlackPreview } from "@/lib/chat-slack-import";
+import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
 import { waitForJob } from "../../import-client";
 import { api, needsConnection } from "../../ui";
@@ -122,21 +123,10 @@ export function SlackImportRow() {
     >
       <div className="ws-stack slack-import">
         {(step.kind === "idle" || step.kind === "error" || step.kind === "done") && (
-          <label className={`button file-label ws-file${busy ? " disabled" : ""}`}>
+          <FileButton accept=".zip,application/zip" inputLabel={t("Slack-Export auswählen", "Choose Slack export")} disabled={busy} onFiles={([file]) => void choose(file)}>
             <UploadSimple aria-hidden />
             {t("ZIP auswählen", "Choose ZIP")}
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              hidden
-              aria-label={t("Slack-Export auswählen", "Choose Slack export")}
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (file) void choose(file);
-              }}
-            />
-          </label>
+          </FileButton>
         )}
         {(step.kind === "upload" || step.kind === "running") && (
           <div className="import-sources-progress">

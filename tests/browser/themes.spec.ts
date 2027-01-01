@@ -177,6 +177,10 @@ test("the theme editor's preview shows a whole window scaled to its column", asy
   await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Klar duplizieren und bearbeiten" }).click({ timeout: 30_000 });
   const pane = page.locator(".theme-editor .theme-preview-pane").first();
   await pane.waitFor();
+  // The chosen corners are told, not only shown (#2024).
+  const corners = page.getByRole("group", { name: "Ecken" });
+  await corners.getByRole("button", { name: "Rund", exact: true }).click();
+  await expect(corners.getByRole("button", { pressed: true })).toHaveText(["Rund"]);
   // The window keeps its proportions (1024 × 640) and fills the pane's width.
   await expect
     .poll(async () => {

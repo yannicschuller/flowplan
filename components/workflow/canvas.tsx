@@ -35,7 +35,7 @@ import { displayContext, issuesOf, nodeSummary, orderedNodes, portLabel, typeNam
 import { NodeCard, inlineNodes, type CardNode } from "./node-card";
 import { DRAG_TYPE } from "./palette";
 import { stepStatus } from "./node-panel";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { DURATION, prefersReducedMotion } from "@/lib/motion";
 
 export type NodeStatus = { status: string; duration: string };
@@ -201,7 +201,7 @@ function Flow(props: CanvasProps) {
       data: {
         onInsert: editable ? props.onInsert : undefined,
         onRemove: removeEdge,
-        label: t("Knoten dazwischen einfügen", "Insert a node in between"),
+        label: t(`Knoten zwischen „${labels.get(e.from.node)}“ und „${labels.get(e.to.node)}“ einfügen`, `Insert a node between “${labels.get(e.from.node)}” and “${labels.get(e.to.node)}”`),
         removeLabel: t("Trennen", "Disconnect"),
       },
     }));
@@ -238,7 +238,8 @@ function Flow(props: CanvasProps) {
       if (edgeId && (edge || !id)) removeEdge(edgeId);
       else if (id) props.onDeleteNode(id);
       else return;
-    } else if (k === "a" && editable) props.onAppend(id || null);
+    } else if (singleKeyOff(e)) return;
+    else if (k === "a" && editable) props.onAppend(id || null);
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });

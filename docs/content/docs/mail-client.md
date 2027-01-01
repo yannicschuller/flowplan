@@ -67,7 +67,7 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **In den Papierkorb**. Zurück beendet die Auswahl.
 
-Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails), [Kürzel aus einer Taste ausschalten](/settings#kuerzel-aus-einer-taste).
 
 ## Unterhaltungen {since=0.16.0}
 
@@ -123,7 +123,7 @@ Am Eintrag eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([
 
 ## Mail-Karten in Seiten {since=0.16.0}
 
-**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, zum Einfügen an beliebiger Stelle einer Seite mit Blöcken.
+**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen**; die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, für jede Seite mit Blöcken.
 
 Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für alle mit Zugriff auf die Seite sichtbar. Ordner und Message-ID speichert Flowplan nur als Prüfsumme. Wer das Postfach hat – das eigene oder ein geteiltes –, öffnet mit **Mail öffnen** die ganze Mail (ist Mail gesperrt, erst nach dem Entsperren). Alle anderen sehen nur die Karte mit dem Hinweis, dass die Mail im Postfach einer Person liegt. Im Markdown-Export wird die Karte ein Zitat mit Betreff, Absender und Datum.
 

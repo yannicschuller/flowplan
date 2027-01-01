@@ -21,8 +21,10 @@ import {
   Shapes,
   TextT,
 } from "@phosphor-icons/react";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { colorName } from "@/lib/color-names";
 import type { InkTool } from "@/lib/ink/presets";
 import { INK_TOOL_KEYS, type InkEditor } from "./use-ink-editor";
 import { InkCustomColor } from "./ink-style-picker";
@@ -128,7 +130,7 @@ export function InkToolbar({
       role="toolbar"
       aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}
     >
-      <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} className="ink-group">
+      <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} className="ink-group" onKeyDown={choiceKeys}>
         {tools.map(([id, label, icon]) => {
           const on = editor.tool === id;
           const hasPanel = on && PANEL_TOOLS.includes(id);
@@ -138,6 +140,7 @@ export function InkToolbar({
               type="button"
               role="radio"
               aria-checked={on}
+              tabIndex={on ? 0 : -1}
               aria-label={label}
               aria-haspopup={hasPanel ? "dialog" : undefined}
               title={label + toolKey(id) + (hasPanel ? ` – ${t("noch einmal tippen für Einstellungen", "tap again for settings")}` : "")}
@@ -152,16 +155,18 @@ export function InkToolbar({
               {icon}
             </button>
           );
-          return hasPanel ? (
+          // Also around a tool not in hand: its button keeps the focus when
+          // the arrow keys choose it.
+          return PANEL_TOOLS.includes(id) ? (
             <span
               key={id}
               className="ink-menu-anchor"
               ref={(el) => {
-                if (panel === "tool") anchor.current = el;
+                if (hasPanel && panel === "tool") anchor.current = el;
               }}
             >
               {button}
-              {panel === "tool" && panelFor("start")}
+              {hasPanel && panel === "tool" && panelFor("start")}
             </span>
           ) : (
             button
@@ -175,14 +180,15 @@ export function InkToolbar({
       )}
       {styled && (
         <div className="ink-group">
-          <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="ink-group">
-            {editor.palette.map((c) => (
+          <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="ink-group" onKeyDown={choiceKeys}>
+            {editor.palette.map((c, i) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={editor.style.color === c}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                tabIndex={tabStop(i, editor.palette.indexOf(editor.style.color))}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
                 className={`ink-swatch${editor.style.color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
                 onClick={() => editor.setStyle({ color: c })}
@@ -194,13 +200,14 @@ export function InkToolbar({
       )}
       {styled && (
         <div className="ink-group">
-          <div role="radiogroup" aria-label={editor.tool === "text" ? t("Schriftgröße", "Text size") : t("Strichstärke", "Line width")} className="ink-group">
+          <div role="radiogroup" aria-label={editor.tool === "text" ? t("Schriftgröße", "Text size") : t("Strichstärke", "Line width")} className="ink-group" onKeyDown={choiceKeys}>
             {editor.widths.map((w, i) => (
               <button
                 key={w}
                 type="button"
                 role="radio"
                 aria-checked={editor.style.width === w}
+                tabIndex={tabStop(i, editor.widths.indexOf(editor.style.width))}
                 aria-label={widthLabel(i)}
                 title={widthLabel(i)}
                 className={editor.style.width === w ? "active" : ""}

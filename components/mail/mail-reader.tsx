@@ -278,7 +278,7 @@ export function MailReader({
         <IconButton
           label={flagged ? t("Markierung entfernen", "Unflag") : t("Markieren", "Flag||action")}
           shortcut="S"
-          pressed={flagged}
+          active={flagged}
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
         />

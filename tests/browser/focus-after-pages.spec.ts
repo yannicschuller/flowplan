@@ -142,7 +142,7 @@ test("a record moved by key keeps the focus on its handle, and closing a record 
   await expect(opener).toBeFocused();
 });
 
-test("Enter in a table cell leads to its row, a closed search to its button, and the hits are said", async ({ page }, info) => {
+test("Enter in a table cell leads back to the cell, a closed search to its button, and the hits are said", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Cells and the search field of wide screens.");
   const { id, rows } = await database(page, [TABLE], ["Alpha", "Beta", "Alpenrose"], [
     { id: "note", name: "Notiz", type: "text" },
@@ -156,12 +156,13 @@ test("Enter in a table cell leads to its row, a closed search to its button, and
   await page.keyboard.type("frisch");
   await page.keyboard.press("Enter");
   await expect(row.locator("td").nth(2)).toHaveText("frisch");
-  await expect(row).toBeFocused();
-  // A cell with a pencil: that has the focus.
+  // The cell itself: the arrow keys go on from there (#2033).
+  await expect(row.locator("td").nth(2)).toBeFocused();
   await row.locator("td").nth(3).click();
   await page.keyboard.type("https://example.org");
   await page.keyboard.press("Enter");
-  await expect(row.locator("td").nth(3).locator(".link-cell-edit")).toBeFocused();
+  await expect(row.locator("td").nth(3).locator(".link-cell-edit")).toBeVisible();
+  await expect(row.locator("td").nth(3)).toBeFocused();
 
   const chip = page.locator("button.toolbar-chip", { hasText: "Suchen" }).first();
   await chip.focus();

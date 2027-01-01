@@ -54,9 +54,9 @@
   font-variant-numeric: tabular-nums;
 }
 .ink-text-size-label small {
-  margin-left: 2px;
   font-size: var(--badge-text);
   font-weight: 500;
+  color: inherit;
   opacity: 0.7;
 }
 .ink-text-sep {
@@ -243,4 +243,21 @@
     background: var(--blue-light);
     color: var(--blue);
   }
+}
+/* "Mehr" in the bars over a selection (components/ink/ink-size-menu.tsx). */
+.ink-selection-bar .ink-menu [role="menuitem"] {
+  justify-content: flex-start;
+}
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+/* "Größe …" (components/size-dialog.tsx) is also opened in the PDF viewer,
+   so above it. */
+.modal.size-dialog {
+  z-index: calc(var(--z-viewer) + 2);
+}
+body:has(.modal.size-dialog) .modal-overlay {
+  z-index: calc(var(--z-viewer) + 1);
 }

@@ -10,6 +10,7 @@ import "@/app/media-reuse.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { File as FileIcon, FilePdf, Images, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { Modal, api, deviceOffline } from "./ui";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -120,13 +121,14 @@ export function MediaPickerList({
     <div className="media-picker">
       <div className="media-picker-search">
         {filters.length > 1 && (
-          <div role="radiogroup" aria-label={t("Medientyp", "Media type")}>
-            {filters.map((value) => (
+          <div role="radiogroup" aria-label={t("Medientyp", "Media type")} onKeyDown={choiceKeys}>
+            {filters.map((value, i) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
                 aria-checked={filter === value}
+                tabIndex={tabStop(i, filters.indexOf(filter))}
                 className={`chip${filter === value ? " active" : ""}`}
                 onClick={() => setFilter(value)}
               >

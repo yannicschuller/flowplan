@@ -58,7 +58,13 @@ test("a personal accent and background replace the workspace's look for one pers
       // "Eigene", then a swatch and a background: applied at once.
       await choice.getByText("Eigene").click();
       await expect(choice.getByRole("radio", { name: "Eigene" })).toBeChecked();
-      await page.getByRole("radiogroup", { name: "Akzentfarbe" }).getByRole("radio", { name: "#0e7490" }).click();
+      const accents = page.getByRole("radiogroup", { name: "Akzentfarbe" });
+      await accents.getByRole("radio", { name: "Cyan", exact: true }).click();
+      // Choosing saves: the arrow keys only move the focus (#2024).
+      await expect(accents.getByRole("radio", { name: "Cyan", exact: true })).toBeChecked();
+      await page.keyboard.press("ArrowRight");
+      await expect(accents.getByRole("radio", { name: "Türkis", exact: true })).toBeFocused();
+      await expect(accents.getByRole("radio", { name: "Cyan", exact: true })).toBeChecked();
       await page.getByRole("radiogroup", { name: "Hintergrund" }).getByRole("radio", { name: "Kühl" }).click();
       await expect.poll(() => rootVar(page, "--blue")).toBe(ownBlue);
       await expect.poll(() => rootVar(page, "--bg")).toBe(backgroundPreset("cool").light.bg);

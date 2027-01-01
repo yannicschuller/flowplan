@@ -188,6 +188,7 @@ import {
   startTransition,
   ViewTransition,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   appear,
   FLIP_LIMIT,
@@ -442,7 +443,9 @@ import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
-import { VirtualRows, VIRTUAL_MIN, holdRow, revealRow, rowBeside, virtualDrawn, virtualKeys } from "./virtual-rows";
+import { VirtualRows, VIRTUAL_MIN, endRow, holdRow, revealRow, rowBeside, virtualDrawn, virtualKeys } from "./virtual-rows";
+import { cellTarget, columnOf, focusCell, focusHeading, moveInRow } from "./table-cell-keys";
+import { usingKeyboard } from "./input-modality";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
@@ -1023,10 +1026,18 @@ function DatabaseViewBody({
     rowId: string;
     fieldId: string;
     groupKey?: string;
+    // Opened with a finger: nothing has the focus once it closes, as on any
+    // phone (its keyboard's Enter is no sign of a real one).
+    touch?: boolean;
   } | null>(null);
+  const touched = () => !usingKeyboard() && window.matchMedia("(pointer: coarse)").matches;
   // A click opened the cell being edited: further clicks of the same
   // double-click land on its editor and are ignored (see tableRow).
   const cellOpenedByClick = useRef(false);
+  // The table cell with the focus (its editor's fields and lists count as the
+  // cell): what had it may go – the editor closes, the saved value moves the
+  // record to another group – and the focus goes back to the cell then (#2033).
+  const focusedCell = useRef<{ rowId: string; fieldId: string; groupKey?: string; el: Element } | null>(null);
   const [selection, setSelection] = useState<Map<string, number>>(new Map());
   // Right-click on records, and copying or moving them elsewhere.
   const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
@@ -1984,7 +1995,6 @@ function DatabaseViewBody({
             <button
               type="button"
               className="icon-button record-page-toggle active"
-              aria-pressed
               aria-label={backLabel}
               title={backLabel}
               // Back to the dialog it came from, or to a new one.
@@ -2027,7 +2037,6 @@ function DatabaseViewBody({
           <button
             type="button"
             className={`icon-button read-mode-toggle${rowReading(row) ? " active" : ""}`}
-            aria-pressed={rowReading(row)}
             aria-label={rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
             title={(rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + keyHints.suffix("Mod+Alt+E")}
             onClick={() => toggleRecordReading(row)}
@@ -2038,7 +2047,6 @@ function DatabaseViewBody({
         <button
           type="button"
           className={`icon-button record-star${starred ? " active" : ""}`}
-          aria-pressed={starred}
           aria-label={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
           title={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
           onClick={() =>
@@ -2122,9 +2130,8 @@ function DatabaseViewBody({
     const quick: SheetAction[] = [
       {
         id: "favorite",
-        icon: <Star size={22} weight={starred ? "fill" : "regular"} />,
-        label: starred ? t("Favorit", "Favourite") : t("Zu Favoriten", "Add to favourites"),
-        active: starred,
+        icon: <Star size={22} weight={starred ? "fill" : "regular"} className={starred ? "starred" : undefined} />,
+        label: starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"),
         run: () => void act({ action: "favorite.row", rowId: row.id, value: !starred }),
       },
       {
@@ -3732,6 +3739,23 @@ function DatabaseViewBody({
     if (result && !keepOpen) setEditingCell((open) => (open && open === session && open.rowId === row.id && open.fieldId === field.id ? null : open));
     return result;
   }
+  // Back to the cell once what had the focus is gone from the page; not after
+  // a press elsewhere, nor when something else took the focus.
+  useEffect(() => {
+    const at = focusedCell.current;
+    if (!at || editingCell || at.el.isConnected) return;
+    focusedCell.current = null;
+    // Drawing a row that is not drawn has to wait for the end of the effect.
+    queueMicrotask(() => {
+      const root = boardRef.current;
+      if (!root || !usingKeyboard() || (document.activeElement && document.activeElement !== document.body)) return;
+      const rows = () => [...root.querySelectorAll<HTMLTableRowElement>(`tr[data-row-id="${CSS.escape(at.rowId)}"]`)];
+      if (!rows().length) revealRow(root, at.rowId);
+      const row = rows().find((r) => r.dataset.rowGroup === at.groupKey) ?? rows()[0];
+      const index = visibleFields.findIndex((f) => f.id === at.fieldId);
+      if (row && index >= 0) focusCell(row, index + (editable ? 1 : 0));
+    });
+  });
   const setViewTemplate = viewEditable ? (template: string | undefined) => void updateView({ template }) : undefined;
   // "New" with the arrow that lists the record templates (#2004); without
   // templates there is nothing to list.
@@ -4080,7 +4104,7 @@ function DatabaseViewBody({
     if (f.type === "checkbox" && place === "button") return <CardCheck name={f.name} checked={v === true} state={v === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />;
     if (f.type === "checkbox")
       return (
-        <span className={`check-display ${v ? "checked" : ""}`}>
+        <span className={`check-display ${v ? "checked" : ""}`} role="img" aria-label={v ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")}>
           {/* Bold: a thin tick on the coloured box read poorly (#1347). */}
           {!!v && <Check size={12} weight="bold" />}
         </span>
@@ -5272,27 +5296,70 @@ function DatabaseViewBody({
       </div>
     );
   }
-  // Arrow up/down move between rows, Enter opens the focused row. Typing in
-  // a cell editor is left alone.
+  // The keys of the table (#2033): the arrows, Home and End move between the
+  // cells, Enter and F2 do what a click on the cell does, Space ticks a
+  // checkbox; on the row itself Enter opens it. Typing in a cell editor, also
+  // in a list it shows elsewhere on the page, is left alone.
   function rowKeyDown(e: React.KeyboardEvent<HTMLTableRowElement>, r: Row) {
-    const target = e.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable=true], .inline-cell")) return;
-    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
-      const by = e.key === "ArrowDown" ? 1 : -1;
+    const row = e.currentTarget,
+      target = e.target as HTMLElement;
+    if (e.defaultPrevented || e.altKey || !row.contains(target)) return;
+    // Only inside the row: a linked database stands in a document's editor.
+    if (row.contains(target.closest("input:not([type=checkbox]), textarea, select, [contenteditable=true], .inline-cell"))) return;
+    const { key } = e,
+      jump = e.ctrlKey || e.metaKey,
+      column = columnOf(row, target);
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const by = key === "ArrowDown" ? 1 : -1;
       // A long table draws only a part of its rows (#1417).
-      let next = rowBeside(boardRef.current, e.currentTarget, by);
+      let next = rowBeside(boardRef.current, row, by);
       if (next === undefined) {
-        const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>("tr[data-row-id]") || [])];
-        next = rows[rows.indexOf(e.currentTarget) + by];
+        const rows = drawnRows();
+        next = rows[rows.indexOf(row) + by];
       }
-      if (!next) return;
+      if (next) toRow(next, column);
+      else if (by > 0 || !focusHeading(row.closest("table")!, column)) return;
       e.preventDefault();
-      (next.querySelector<HTMLElement>(".row-title-link") || next).focus();
-      if (docked && next.dataset.rowId) setRowId(next.dataset.rowId);
-    } else if (e.key === "Enter" && target === e.currentTarget) {
+    } else if (jump && (key === "Home" || key === "End")) {
+      e.preventDefault();
+      toRow(endOfTable(key === "End") ?? row, column);
+    } else if (!jump && moveInRow(row, column, key)) e.preventDefault();
+    else if (key === "Enter" && target === row) {
       e.preventDefault();
       setRowId(r.id);
+    } else if (!jump && (key === "Enter" || key === "F2" || key === " ")) {
+      const cell = target.closest("td");
+      if (!cell) return;
+      const own = cellTarget(cell);
+      // Buttons and links in the cell keep their Enter and Space.
+      if (target !== cell && (key === "F2" ? own !== cell && target !== own : target !== own || own.matches("button"))) return;
+      if (key === " ") {
+        const f = own === cell ? visibleFields[column - (editable ? 1 : 0)] : undefined;
+        if (f?.type !== "checkbox" || !rowEditable(r) || fieldLocked(r, f)) return;
+      }
+      e.preventDefault();
+      if (!e.repeat) own.click();
     }
+  }
+  // From a column's heading down into the column.
+  function headKeyDown(e: React.KeyboardEvent<HTMLTableSectionElement>) {
+    const cell = (e.target as Element).closest("th");
+    if (e.key !== "ArrowDown" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !cell || !e.currentTarget.contains(cell)) return;
+    const first = endOfTable(false);
+    if (!first) return;
+    e.preventDefault();
+    toRow(first, cell.cellIndex);
+  }
+  const drawnRows = () => [...(boardRef.current?.querySelectorAll<HTMLElement>("tr[data-row-id]") || [])];
+  const endOfTable = (last: boolean) => {
+    // Drawn in steps (MoreRows): the last row needs all of them.
+    if (last && !virtual && !grouped && shown.length > rowLimit) flushSync(() => setRowLimit(shown.length));
+    return endRow(boardRef.current, last) ?? drawnRows().at(last ? -1 : 0);
+  };
+  // The docked record follows the row.
+  function toRow(row: HTMLElement, column: number) {
+    focusCell(row as HTMLTableRowElement, column);
+    if (docked && row.dataset.rowId) setRowId(row.dataset.rowId);
   }
   function tableRow(r: Row, groupKey?: string, tree?: { depth: number; children: number }, at?: number) {
     const title = cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
@@ -5328,6 +5395,8 @@ function DatabaseViewBody({
           <td
             key={f.id}
             role="gridcell"
+            tabIndex={-1}
+            onFocus={(e) => (focusedCell.current = editingCell?.touch ? null : { rowId: r.id, fieldId: f.id, groupKey, el: e.target })}
             className={`${stickyCell(f, i).className}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
             style={stickyCell(f, i).style}
             title={lockedTitle(f, r)}
@@ -5345,7 +5414,7 @@ function DatabaseViewBody({
                 void updateCell(r, f, !r.cells[f.id]);
               else {
                 cellOpenedByClick.current = true;
-                setEditingCell({ rowId: r.id, fieldId: f.id, groupKey });
+                setEditingCell({ rowId: r.id, fieldId: f.id, groupKey, touch: touched() });
               }
             }}
           >
@@ -5376,6 +5445,7 @@ function DatabaseViewBody({
               <InlineCellEditor
                 // Only this cell's edit ends (another may be open by now).
                 onClose={() => closeCell(r.id, f.id, groupKey)}
+                touch={editingCell.touch}
                 // The first click of a double-click opens the cell; the
                 // second one lands on the editor that is now under the
                 // pointer (an option of a multi-select) and must not pick it.
@@ -5471,11 +5541,16 @@ function DatabaseViewBody({
                     name={f.name}
                     value={cellText(r.cells[f.id])}
                     icon={showsLinkIcon(f)}
-                    onEdit={() => setEditingCell({ rowId: r.id, fieldId: f.id, groupKey })}
+                    onEdit={() => setEditingCell({ rowId: r.id, fieldId: f.id, groupKey, touch: touched() })}
                   />
                 ) : isMissing(f, r.cells, fields) ? (
                   // A required property without a value (#443).
                   <RequiredMissing />
+                ) : f.type === "checkbox" && rowEditable(r) && !fieldLocked(r, f) ? (
+                  // Its click reaches the cell, which ticks it.
+                  <button type="button" role="checkbox" aria-checked={!!r.cells[f.id]} aria-label={`${f.name}: ${title}`} className={`check-display ${r.cells[f.id] ? "checked" : ""}`}>
+                    {!!r.cells[f.id] && <Check size={12} weight="bold" aria-hidden />}
+                  </button>
                 ) : (
                   display(r, f, "cell", wrapCells ? undefined : CELL_VALUES)
                 )}
@@ -6610,6 +6685,10 @@ function DatabaseViewBody({
             // Rows are missing from the page (#1417): how many there are
             // (-1: not said, with the groups' rows between them).
             aria-rowcount={virtual ? (grouped ? -1 : 1 + (treeParent ? onPage(treeOrder(shown, treeParent, treeCollapsed)) : shown).length + unloaded) : undefined}
+            // Left on purpose: with a pointer or for something else.
+            onBlur={(e) => {
+              if (e.relatedTarget || !usingKeyboard()) focusedCell.current = null;
+            }}
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
             className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
@@ -6632,7 +6711,7 @@ function DatabaseViewBody({
               {/* The "+" column: 44 px, a whole touch target (app/mobile-ux.css). */}
               {editable && <col style={{ width: 44 }} />}
             </colgroup>
-            <thead>
+            <thead onKeyDown={headKeyDown}>
               <tr>
                 {editable && (
                   <th className="selection-cell sticky-col" style={{ left: 0 }}>
@@ -6663,6 +6742,7 @@ function DatabaseViewBody({
                   <th
                     key={f.id}
                     data-field-id={f.id}
+                    aria-sort={view.sorts?.[0]?.field === f.id ? (view.sorts[0].direction === "desc" ? "descending" : "ascending") : undefined}
                     className={stickyCell(f, index).className || undefined}
                     style={stickyCell(f, index).style}
                     data-field-drop={fieldDrop === f.id ? "" : undefined}

@@ -243,7 +243,9 @@ export function BannersSection() {
         </div>
       ) : (
         <ul className="admin-banner-list">
-          {banners.map((b) => (
+          {banners.map((b) => {
+            const name = b.title || b.message;
+            return (
             <li key={b.id}>
               <div className="admin-banner-head">
                 <span className="admin-banner-text">
@@ -263,6 +265,7 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button"
+                  aria-label={`${t("Bearbeiten", "Edit")}: ${name}`}
                   onClick={() =>
                     setDraft({
                       id: b.id,
@@ -285,6 +288,7 @@ export function BannersSection() {
                   <button
                     type="button"
                     className="text-button"
+                    aria-label={`${b.paused ? t("Fortsetzen", "Resume") : t("Pausieren", "Pause")}: ${name}`}
                     onClick={() =>
                       void act({
                         action: "banners.save",
@@ -299,6 +303,7 @@ export function BannersSection() {
                   <button
                     type="button"
                     className="text-button"
+                    aria-label={`${t("Wieder anzeigen", "Show again")}: ${name}`}
                     title={t("Auch wer ihn schon geschlossen hat, sieht ihn wieder.", "Also those who closed it see it again.")}
                     onClick={async () => {
                       if (await confirmAsk(b.closed === 1 ? t("Allen wieder anzeigen? 1 Person hat ihn geschlossen; sie sieht ihn beim nächsten Öffnen wieder.", "Show to everyone again? 1 person closed it; they see it again the next time they open Flowplan.") : t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`), t("Wieder anzeigen", "Show again")))
@@ -311,6 +316,7 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button admin-banner-delete"
+                  aria-label={`${t("Löschen", "Delete")}: ${name}`}
                   onClick={async () => {
                     if (await confirmDanger(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it."), t("Löschen", "Delete")))
                       void act({ action: "banners.delete", id: b.id });
@@ -320,7 +326,8 @@ export function BannersSection() {
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </SettingGroup>

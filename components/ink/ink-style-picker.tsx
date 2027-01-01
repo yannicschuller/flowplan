@@ -63,7 +63,8 @@ export function InkPopover({
       <button
         ref={trigger}
         type="button"
-        aria-label={label}
+        // With the value the button shows ("Schrift: Helvetica").
+        aria-label={title || label}
         title={title || label}
         aria-expanded={open}
         aria-haspopup="dialog"

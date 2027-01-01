@@ -3,7 +3,8 @@
 // the notebook's bar and the PDF's versions: placed by menu-placement.ts, its
 // keys and closing are components/menu-keys.ts. Mounted while it is open. On
 // phones a bottom sheet (ink-sheet.tsx).
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+// `opener`: what opened it, where that can be something else than the button.
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { MenuOrientation } from "@/lib/menu-keys";
 import { menuItems, useMenuKeys } from "../menu-keys";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
@@ -11,13 +12,13 @@ import { useMedia } from "../use-media";
 import { InkSheet } from "./ink-sheet";
 import { useMenuPlacement } from "./menu-placement";
 
-type Props = { label: string; className?: string; align?: "start" | "end"; orientation?: MenuOrientation; close: () => void; children: ReactNode };
+type Props = { label: string; className?: string; align?: "start" | "end"; orientation?: MenuOrientation; opener?: RefObject<HTMLElement | null>; close: () => void; children: ReactNode };
 
-export function InkMenu({ align, ...menu }: Props) {
-  return useMedia(SHEET_MEDIA) ? <InkSheet menu {...menu} /> : <FloatingMenu align={align} {...menu} />;
+export function InkMenu({ align, opener, ...menu }: Props) {
+  return useMedia(SHEET_MEDIA) ? <InkSheet menu {...menu} /> : <FloatingMenu align={align} opener={opener} {...menu} />;
 }
 
-function FloatingMenu({ label, className = "", align, orientation, close, children }: Props) {
+function FloatingMenu({ label, className = "", align, orientation, opener, close, children }: Props) {
   const place = useMenuPlacement(align);
   const trigger = useRef<HTMLElement | null>(null);
   const keys = useMenuKeys<HTMLDivElement>({ open: true, close, trigger, orientation });
@@ -25,10 +26,10 @@ function FloatingMenu({ label, className = "", align, orientation, close, childr
   const ref = useCallback(
     (el: HTMLDivElement | null) => {
       menu.current = el;
-      trigger.current = el?.parentElement?.querySelector<HTMLElement>(":scope > button") ?? null;
+      trigger.current = opener?.current ?? el?.parentElement?.querySelector<HTMLElement>(":scope > button") ?? null;
       return place(el);
     },
-    [menu, place],
+    [menu, opener, place],
   );
   useEffect(() => {
     // Nothing to choose from yet: Escape still belongs to the menu.

@@ -24,6 +24,7 @@ import { aiSummary, storageSummary } from "@/lib/limits-summary";
 import { useModuleShown } from "@/lib/feature-modules-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { QuotaStatus } from "@/lib/ai/quota-shared";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { SettingGroup } from "../settings-ui";
 import { useUserSettings } from "./user-context";
@@ -207,9 +208,9 @@ export function NotificationPreview() {
         </strong>
         <span className={`sv-state ${on ? "on" : "off"}`}>{on ? t("an", "on||switch") : t("aus", "off")}</span>
       </div>
-      <div className="sv-scope small" role="tablist" aria-label={t("Kanal", "Channel")}>
-        {channels.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={channel === c.id} onClick={() => setChannel(c.id)}>
+      <div className="sv-scope small" role="tablist" aria-label={t("Kanal", "Channel")} onKeyDown={choiceKeys}>
+        {channels.map((c, i) => (
+          <button key={c.id} type="button" role="tab" aria-selected={channel === c.id} tabIndex={tabStop(i, channels.findIndex((x) => x.id === channel))} onClick={() => setChannel(c.id)}>
             <c.Icon size={14} aria-hidden /> {c.label}
           </button>
         ))}

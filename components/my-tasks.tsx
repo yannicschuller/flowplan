@@ -207,7 +207,7 @@ import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type Fo
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showToast, showUndo, UNDO_COMBO } from "./toast";
-import { eventMatches, isMacPlatform } from "@/lib/keymap";
+import { eventMatches, isMacPlatform, singleKeyOff } from "@/lib/keymap";
 import { compareTimes, dueDay, dueMinutes } from "@/lib/task-order";
 import { valueOnDay } from "@/lib/postpone-options";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -545,7 +545,7 @@ export function MyTasks({
   useEffect(() => {
     if (compact) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || singleKeyOff(e)) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;

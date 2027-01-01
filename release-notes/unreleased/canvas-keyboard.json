@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Whiteboards, Notizbücher, Tabellen, PDFs, Kalender und der Graph lassen sich mit der Tastatur bedienen, und Screenreader lesen vor, was darauf steht. Der Graph hat Knöpfe zum Vergrößern und Verkleinern.",
+  "en": "Whiteboards, notebooks, spreadsheets, PDFs, calendars and the graph work with the keyboard, and screen readers read out what is on them. The graph has buttons to zoom in and out.",
+  "fr": "Tableaux blancs, carnets, feuilles de calcul, PDF, calendriers et graphe s’utilisent au clavier, et les lecteurs d’écran lisent ce qui s’y trouve. Le graphe a des boutons pour zoomer et dézoomer.",
+  "zh": "白板、笔记本、电子表格、PDF、日历和关系图都可以用键盘操作，屏幕阅读器会读出其中的内容。关系图新增放大和缩小按钮。",
+  "issues": [
+    2026
+  ]
+}

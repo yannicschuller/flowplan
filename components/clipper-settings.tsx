@@ -2,6 +2,7 @@
 // Settings → Web-Clipper: a bookmarklet for the browser's bookmarks bar, the
 // browser extension, the default capture database and importing the
 // bookmarks file browsers export.
+import { FileButton } from "./file-button";
 import { useT } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { BookmarkSimple, Key, PuzzlePiece, UploadSimple } from "@phosphor-icons/react";
@@ -101,39 +102,24 @@ export function ClipperSettings({
               {result.text}
             </span>
           )}
-          <label
-            className={`button file-label${canWrite && !busy ? "" : " disabled"}`}
-            tabIndex={canWrite ? 0 : -1}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.currentTarget.querySelector("input")?.click();
+          <FileButton
+            accept=".html,.htm"
+            disabled={!canWrite || !space || busy}
+            onFiles={async ([file]) => {
+              setBusy(true);
+              setResult(null);
+              try {
+                setResult({ text: await onImport(space, await file.text()) });
+              } catch (err) {
+                setResult({ text: (err as Error).message, error: true });
+              } finally {
+                setBusy(false);
               }
             }}
           >
             <UploadSimple aria-hidden />
             {t("Lesezeichen-Datei wählen", "Choose bookmarks file")}
-            <input
-              type="file"
-              accept=".html,.htm"
-              hidden
-              disabled={!canWrite || !space || busy}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                setBusy(true);
-                setResult(null);
-                try {
-                  setResult({ text: await onImport(space, await file.text()) });
-                } catch (err) {
-                  setResult({ text: (err as Error).message, error: true });
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </label>
+          </FileButton>
         </SettingRow>
       </SettingGroup>
     </div>

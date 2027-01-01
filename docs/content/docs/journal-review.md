@@ -9,7 +9,7 @@ Serie, Heatmap und Tracker-Verlauf auf der Journalseite, dazu der Rückblick auf
 ## Überblick auf der Journalseite
 
 - **Serie**: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.
-- **Heatmap**: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an. {since=0.18.0}
+- **Heatmap**: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an. Auf dem Handy zeigt ein Tipp den Monat als Kalender, dort öffnest du den Tag. Mit der Tastatur wandern <kbd>↑</kbd>/<kbd>↓</kbd> von Tag zu Tag, <kbd>←</kbd>/<kbd>→</kbd> um eine Woche, <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum ersten und letzten. {since=0.18.0}
 - **An diesem Tag**: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.
 - **Letzte 30 Tage**: der Verlauf jedes Trackers.
 - **Liste oder Kalender**: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.

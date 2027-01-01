@@ -110,17 +110,17 @@ test("table colours: rows, columns, header column, undo, export", async ({ page 
   await wb.getByRole("button", { name: "Farbe von Zeile oder Spalte" }).click();
   const colours = wb.getByRole("dialog", { name: "Tabellenfarben" });
   await expect(colours.locator("select")).toHaveValue("row:1");
-  await colours.getByRole("radio", { name: "Hintergrund #ffe3e3" }).click();
+  await colours.getByRole("radio", { name: "Hintergrund Hellrot" }).click();
   for (const c of ["1:0", "1:1", "1:2"]) await expect(table.locator(`[data-cell='${c}']`)).toHaveClass(/filled/);
   await expect.poll(() => background(table.locator("[data-cell='1:2']"))).toBe("rgb(255, 227, 227)");
   await expect(table.locator("[data-cell='2:2']")).not.toHaveClass(/filled/);
   // A whole column, header cell included; the row's colour goes first.
   await colours.locator("select").selectOption("col:2", { force: true });
-  await colours.getByRole("radio", { name: "Hintergrund #d3f9d8" }).click();
+  await colours.getByRole("radio", { name: "Hintergrund Hellgrün" }).click();
   await expect.poll(() => background(table.locator("[data-cell='0:2']"))).toBe("rgb(211, 249, 216)");
   await expect.poll(() => background(table.locator("[data-cell='2:2']"))).toBe("rgb(211, 249, 216)");
   await expect.poll(() => background(table.locator("[data-cell='1:2']"))).toBe("rgb(255, 227, 227)");
-  await expect(colours.getByRole("radio", { name: "Hintergrund #d3f9d8" })).toHaveAttribute("aria-checked", "true");
+  await expect(colours.getByRole("radio", { name: "Hintergrund Hellgrün" })).toHaveAttribute("aria-checked", "true");
   // Besides the palette, the colour wheel.
   await colours.getByRole("button", { name: "Eigene Hintergrundfarbe" }).click();
   await expect(colours.getByRole("group", { name: "Eigene Hintergrundfarbe" })).toBeVisible();
@@ -144,7 +144,7 @@ test("table colours: rows, columns, header column, undo, export", async ({ page 
   // Colours stay after a reload (stored with the board).
   await table.locator("[data-cell='1:1']").click();
   await wb.getByRole("button", { name: "Farbe von Zeile oder Spalte" }).click();
-  await colours.getByRole("radio", { name: "Hintergrund #e5dbff" }).click();
+  await colours.getByRole("radio", { name: "Hintergrund Helllila" }).click();
   await expect(wb.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 10000 });
   await page.reload();
   const again = wb.locator("[data-item]:has(.wb-table-grid)").last();

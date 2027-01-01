@@ -77,6 +77,10 @@ Hidden places stay reachable through the [quick search](/search-and-notification
 
 **Install the app:** in the browser, a small card at the bottom of the sidebar leads to **Settings → Offline & devices → Apps**. **×** closes it until your next visit; after three closes, or with **“Install the app” hint in the sidebar** off, it stays away. Not in the apps. {since=0.16.0}
 
+## Single-key shortcuts {since=0.18.0}
+
+With speech input or a slip, a single letter can trigger something, such as <kbd>E</kbd> in [Mail](/mail-client). Then switch off **Single-key shortcuts** in the [shortcut overview](/keyboard-shortcuts#your-own-shortcuts) under **Everywhere**: letters, digits and punctuation alone do nothing outside text fields, nor does <kbd>G</kbd>, then <kbd>T</kbd>. Combinations with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, the space bar, <kbd>Enter</kbd>, <kbd>Esc</kbd>, the arrow keys and <kbd>Delete</kbd> keep working. Applies on all devices.
+
 ## Help and feedback {since=0.13.0}
 
 The **?** at the bottom of the sidebar opens the help menu with **Keyboard shortcuts**, **Documentation** and **Feedback**:

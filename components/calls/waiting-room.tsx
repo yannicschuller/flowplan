@@ -44,10 +44,10 @@ export function WaitingBanner({ guests, onDecide, onAll, className = "" }: { gue
         {waiting.map((g) => (
           <li key={g.id}>
             <span className="waiting-banner-name">{g.name}</span>
-            <button type="button" className="button compact" onClick={() => void onDecide(g.id, false)}>
+            <button type="button" className="button compact" aria-label={`${t("Ablehnen", "Refuse")}: ${g.name}`} onClick={() => void onDecide(g.id, false)}>
               {t("Ablehnen", "Refuse")}
             </button>
-            <button type="button" className="button compact primary" onClick={() => void onDecide(g.id, true)}>
+            <button type="button" className="button compact primary" aria-label={`${t("Hereinlassen", "Admit")}: ${g.name}`} onClick={() => void onDecide(g.id, true)}>
               {t("Hereinlassen", "Admit")}
             </button>
           </li>

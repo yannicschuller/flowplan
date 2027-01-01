@@ -8,6 +8,7 @@
 import { confirmAsk } from "../../confirm-dialog";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
+import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
 import { SettingGroup } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -143,25 +144,19 @@ export function SettingsFile() {
             <DownloadSimple size={16} aria-hidden />
             {t("Exportieren", "Export")}
           </button>
-          <label className={`button file-label${busy ? " disabled" : ""}`}>
+          <FileButton
+            accept=".json,application/json"
+            inputLabel={t("Datei mit Einstellungen öffnen", "Open a file with settings")}
+            disabled={busy}
+            onFiles={async ([file]) => {
+              setText(await file.text());
+              setChecked(null);
+              setApplied(null);
+            }}
+          >
             <UploadSimple size={16} aria-hidden />
             {t("Datei öffnen", "Open file")}
-            <input
-              type="file"
-              accept=".json,application/json"
-              hidden
-              aria-label={t("Datei mit Einstellungen öffnen", "Open a file with settings")}
-              disabled={busy}
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (!file) return;
-                setText(await file.text());
-                setChecked(null);
-                setApplied(null);
-              }}
-            />
-          </label>
+          </FileButton>
         </div>
         <label className="limits-file-label">
           {t("Einstellungsdatei (JSON)", "Settings file (JSON)")}

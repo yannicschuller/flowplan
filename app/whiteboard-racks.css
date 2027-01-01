@@ -647,10 +647,14 @@
 .wb-rack-table tbody tr {
   cursor: pointer;
 }
-.wb-rack-table tbody tr:hover,
-.wb-rack-table tbody tr:focus-visible {
+.wb-rack-table tbody tr:is(:hover, :has(button:focus-visible)) {
   background: var(--hover);
-  outline: none;
+}
+.wb-rack-table td button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
 }
 .wb-rack-cable-chip {
   display: inline-block;

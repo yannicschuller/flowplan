@@ -155,7 +155,7 @@ label.theme-editor-number {
   display: flex;
   gap: var(--space-1);
 }
-.theme-editor-presets .button.active {
+.theme-editor-presets .button[aria-pressed="true"] {
   border-color: var(--blue);
   color: var(--blue);
 }

@@ -360,6 +360,7 @@ function MeetingDetailView({
   // Times are read where one is; the meeting's own zone is named when it is
   // another one.
   const zone = browserZone();
+  const slotTime = (at: number) => formatWhen(at, m.duration, zone, LOCALE_TAG);
   // A guest link belongs to the call.
   const guestsShown = m.guestLinks && (!place || !!m.callRunning || !!m.guest);
   const series = !!m.rule;
@@ -480,9 +481,9 @@ function MeetingDetailView({
         {m.poll && (
           <SettingsGroup title={t("Terminabstimmung", "Finding a time")}>
             {m.poll.map((s) => (
-              <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, zone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
+              <SettingsRow key={s.id} label={slotTime(s.startsAt)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
                 {m.me.attendee && (
-                  <Select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
+                  <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
                     <option value="" disabled>
                       –
                     </option>
@@ -492,7 +493,7 @@ function MeetingDetailView({
                   </Select>
                 )}
                 {m.me.moderator && (
-                  <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
+                  <button type="button" className="button compact" aria-label={t(`Diese Zeit nehmen: ${slotTime(s.startsAt)}`, `Take this time: ${slotTime(s.startsAt)}`)} onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
                     {t("Diese Zeit nehmen", "Take this time")}
                   </button>
                 )}
@@ -574,6 +575,7 @@ function MeetingDetailView({
                           <button
                             type="button"
                             className="button compact"
+                            aria-label={t(`Entfernen: ${g.name}`, `Remove: ${g.name}`)}
                             onClick={async () => {
                               if (await confirmAsk(t(`${g.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${g.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))) void guest(g.id, false);
                             }}

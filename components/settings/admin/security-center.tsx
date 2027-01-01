@@ -907,6 +907,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
   const [loading, setLoading] = useState(false);
   // The chosen filter's events could not be loaded: not "none".
   const [failed, setFailed] = useState<unknown>(null);
+  // The newest request counts: an older answer that arrives later is dropped.
   const asked = useRef(0);
   const filtered = severity !== "all" || kind !== "";
   // The first page follows the live overview; filters and "more" load their own.
@@ -1030,7 +1031,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
+              <button type="button" className="text-button" aria-label={`${t("Sitzungen beenden", "End sessions")}: ${s.name || s.email}`} disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -1072,7 +1073,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}: ${r.name}`} disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1093,7 +1094,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Widerrufen", "Revoke")}: ${r.owner || r.email}`} disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1115,7 +1116,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Löschen", "Delete")}: ${r.name}, ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                 {t("Löschen", "Delete")}
               </button>
             ),
@@ -1134,7 +1135,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Veröffentlichung beenden", "Stop publishing")}: ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                 {t("Veröffentlichung beenden", "Stop publishing")}
               </button>
             ),
@@ -1168,7 +1169,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (b) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
+              <button type="button" className="text-button" aria-label={`${t("Aufheben", "Lift")}: ${b.label}`} disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
                 {t("Aufheben", "Lift")}
               </button>
             ),

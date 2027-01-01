@@ -110,7 +110,7 @@ test("the sidebar's menus and a tile's menu work by keyboard", async ({ page }, 
 
   // The tile's sizes: a choice, the current one checked and not greyed out.
   await page.locator(".dashboard").getByRole("button", { name: "Bearbeiten", exact: true }).click();
-  const tile = page.getByRole("button", { name: "Kachel-Menü", exact: true });
+  const tile = page.getByRole("button", { name: /^Kachel-Menü: / });
   await tile.click();
   await expect(menu.getByRole("menuitemradio", { name: "Klein", exact: true })).toBeChecked();
   await expect(menu.getByRole("menuitemradio", { name: "Klein", exact: true })).toBeEnabled();

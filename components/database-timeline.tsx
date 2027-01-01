@@ -1155,9 +1155,12 @@ export default function DatabaseTimeline({
                 ),
               )}
             {linkable && !bar.clippedEnd && (
+              // Only for dragging; with the keyboard the record's dependency
+              // property sets what it waits for.
               <button
                 className="timeline-link-handle"
-                aria-label={t(`Abhängigkeit von ${name} auf einen anderen Eintrag ziehen`, `Drag a dependency from ${name} onto another record`)}
+                tabIndex={-1}
+                aria-hidden="true"
                 title={t("Auf einen anderen Balken ziehen: Er wartet dann auf diesen.", "Drag onto another bar: it then waits for this one.")}
                 disabled={busy}
                 onPointerDown={(event) => beginLink(event, row)}

@@ -958,16 +958,19 @@ function Recipients({ label, value, ctx, fields, onChange, t, addresses = false,
     <fieldset className="wf-group">
       <legend>{label}</legend>
       <ul className="wf-chips">
-        {value.map((r) => (
-          <li key={r}>
-            <span>{options.find((o) => o[0] === r)?.[1] || recipientName(r, ctx.ws, dctx, t)}</span>
-            {!ctx.disabled && (
-              <button type="button" className="icon-button" aria-label={t("Entfernen", "Remove")} onClick={() => onChange(value.filter((x) => x !== r))}>
-                <Trash />
-              </button>
-            )}
-          </li>
-        ))}
+        {value.map((r) => {
+          const name = options.find((o) => o[0] === r)?.[1] || recipientName(r, ctx.ws, dctx, t);
+          return (
+            <li key={r}>
+              <span>{name}</span>
+              {!ctx.disabled && (
+                <button type="button" className="icon-button" aria-label={t(`${name} entfernen`, `Remove ${name}`)} onClick={() => onChange(value.filter((x) => x !== r))}>
+                  <Trash />
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {adding && (
         <Select aria-label={single ? t("Person wählen", "Choose a person") : t("Empfänger hinzufügen", "Add a recipient")} value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>

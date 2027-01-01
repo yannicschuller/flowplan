@@ -62,6 +62,15 @@ test("the number of the chosen mask keeps 4.5:1 on its colour, light and dark", 
   }
 });
 
+test("the border of a focused field reaches 3:1, light and dark (#2024)", () => {
+  for (const [name, block] of [["light", light], ["dark", dark]] as const) {
+    for (const ground of ["bg", "surface", "sidebar", "hover", "border"]) {
+      const ratio = contrast(token(block, "focus-border"), token(block, ground));
+      assert.ok(ratio >= 3, `${name}: --focus-border on --${ground} ${ratio.toFixed(2)}`);
+    }
+  }
+});
+
 test("no style sheet uses the undefined --red or --background, nor a fallback for --danger (#678)", () => {
   for (const [file, text] of stylesheets()) {
     assert.ok(!/var\(--red\b/.test(text), `${file}: var(--red)`);

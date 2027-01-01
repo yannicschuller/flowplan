@@ -67,7 +67,7 @@ Right-clicking a mail in the list (phones: long press, then **More**; keyboard: 
 
 On phones, long-press a mail, tap others. Below: **Move**, **More**, **Move to trash**. Back ends the selection.
 
-See also: [new mail while locked](/mail-privacy#new-mail-checked-by-the-server), [Website icons](/mail-privacy#website-icons-beside-messages).
+See also: [new mail while locked](/mail-privacy#new-mail-checked-by-the-server), [Website icons](/mail-privacy#website-icons-beside-messages), [switching off single-key shortcuts](/settings#single-key-shortcuts).
 
 ## Conversations {since=0.16.0}
 
@@ -117,15 +117,15 @@ In a mail's **…** menu under **Add to Flowplan** {since=0.18.0}:
 - **As a record …** makes it a record of a database you choose.
 - **Insert into a page …** puts a mail card into a document (see below).
 
-What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.
+What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog always says so.
 
 A contact's record shows the mails with them; attach single ones on purpose ([CRM with Flowplan](/crm#mails-with-a-record)).
 
 ## Mail cards in pages {since=0.16.0}
 
-**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard for any block page.
+**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert**; the card lands at the end of the page. **Copy** puts it on the clipboard for any page with blocks.
 
-What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
+What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox (their own or a shared one) open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
 
 ## Sharing mailboxes {since=0.16.0}
 

@@ -7,7 +7,7 @@
 // default for members who have not set up their own.
 import dynamic from "next/dynamic";
 import { loadView } from "@/components/load-view";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
 import {
@@ -27,6 +27,8 @@ import {
 import { safeCollisionPadding } from "../safe-area";
 import { useT } from "../i18n";
 import { NumberInput } from "../number-field";
+import { choiceKeys, tabStop } from "../choice-keys";
+import { colorName } from "@/lib/color-names";
 import { HOME_WIDGET_MODULE, moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { HOME_WIDGET_PLACE, placeShownIn, type WorkspaceNavigation } from "@/lib/workspace-navigation";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -665,13 +667,14 @@ function useOptions<T>(workspaceId: string, kind: "calendar" | "habits" | "datab
 type DatabaseDetail = { database: { id: string; views?: { id: string; name: string; type: string }[]; properties?: { id: string; name: string; type: string }[]; locked?: true; encrypted?: true } | null };
 
 function Choice<V extends string>({ legend, value, options, onChange }: { legend: string; value: V; options: [V, string][]; onChange: (v: V) => void }) {
+  const name = useId();
   return (
     <fieldset className="home-choice">
       <legend>{legend}</legend>
       <div>
         {options.map(([v, label]) => (
           <label key={v}>
-            <input type="radio" checked={value === v} onChange={() => onChange(v)} />
+            <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} />
             <span>{label}</span>
           </label>
         ))}
@@ -1272,25 +1275,25 @@ function AppearanceDialog({ value, pages, onChange, onClose }: { value: HomeAppe
         }
       />
       {header.type === "color" && (
-        <div className="home-swatches" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-          {COLORS.map((color) => (
-            <button key={color} type="button" role="radio" aria-checked={header.value === color} aria-label={color} style={{ background: color }} onClick={() => setHeader({ value: color })} />
+        <div className="home-swatches" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
+          {COLORS.map((color, i) => (
+            <button key={color} type="button" role="radio" aria-checked={header.value === color} tabIndex={tabStop(i, COLORS.indexOf(header.value))} aria-label={colorName(color, t)} title={colorName(color, t)} style={{ background: color }} onClick={() => setHeader({ value: color })} />
           ))}
         </div>
       )}
       {header.type === "gradient" && (
-        <div className="home-swatches wide" role="radiogroup" aria-label={t("Verlauf", "Gradient")}>
-          {headerGradients.map((g) => (
-            <button key={g} type="button" role="radio" aria-checked={header.value === g} aria-label={gradientName[g]} title={gradientName[g]} style={{ background: GRADIENTS[g] }} onClick={() => setHeader({ value: g })} />
+        <div className="home-swatches wide" role="radiogroup" aria-label={t("Verlauf", "Gradient")} onKeyDown={choiceKeys}>
+          {headerGradients.map((g, i) => (
+            <button key={g} type="button" role="radio" aria-checked={header.value === g} tabIndex={tabStop(i, headerGradients.findIndex((x) => x === header.value))} aria-label={gradientName[g]} title={gradientName[g]} style={{ background: GRADIENTS[g] }} onClick={() => setHeader({ value: g })} />
           ))}
         </div>
       )}
       {header.type === "image" &&
         (images.length ? (
           <>
-            <div className="home-swatches images" role="radiogroup" aria-label={t("Bild", "Image")}>
-              {images.map((p) => (
-                <button key={p.cover} type="button" role="radio" aria-checked={header.value === p.cover} aria-label={t(`Cover von ${p.title}`, `Cover of ${p.title}`)} style={{ backgroundImage: `url("${p.cover}")` }} onClick={() => setHeader({ value: p.cover })} />
+            <div className="home-swatches images" role="radiogroup" aria-label={t("Bild", "Image")} onKeyDown={choiceKeys}>
+              {images.map((p, i) => (
+                <button key={p.cover} type="button" role="radio" aria-checked={header.value === p.cover} tabIndex={tabStop(i, images.findIndex((x) => x.cover === header.value))} aria-label={t(`Cover von ${p.title}`, `Cover of ${p.title}`)} style={{ backgroundImage: `url("${p.cover}")` }} onClick={() => setHeader({ value: p.cover })} />
               ))}
             </div>
             <label>

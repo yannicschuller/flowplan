@@ -2,13 +2,15 @@
 // Pictures and symbols for the board: openly licensed images (Openverse,
 // with credit), GIFs (GIPHY or Tenor, when the server has a key –
 // lib/gif-search.ts) and the icon library in any of its colours.
+import { choiceKeys, focusKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { useEffect, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { Modal, api } from "../ui";
 import { LibraryIcon } from "../library-icons";
+import { colorName } from "@/lib/color-names";
 import { iconColors, libraryIconValue } from "@/lib/icon-library";
-import { iconColorLabel, libraryIconNames } from "../icon-names";
+import { libraryIconNames } from "../icon-names";
 
 type Result = { id: string; title: string; thumbnail: string; url: string; width: number; height: number; credit: string; gif?: boolean };
 // Whether the server offers GIFs (asked once per page load).
@@ -81,9 +83,9 @@ export function MediaSearch({
             : t(`${found} Treffer`, `${found} matches`);
   return (
     <Modal open={open} onClose={onClose} title={title || t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
-      <div className="segmented" role="tablist" aria-label={t("Art", "Kind")}>
+      <div className="segmented" role="tablist" aria-label={t("Art", "Kind")} onKeyDown={focusKeys}>
         {canSearchImages && (
-          <button type="button" role="tab" aria-selected={tab === "images"} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "images"} tabIndex={tab === "images" ? 0 : -1} onClick={() => {
             setTab("images");
             setResults(null);
           }}>
@@ -91,7 +93,7 @@ export function MediaSearch({
           </button>
         )}
         {canSearchImages && gifs && (
-          <button type="button" role="tab" aria-selected={tab === "gifs"} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "gifs"} tabIndex={tab === "gifs" ? 0 : -1} onClick={() => {
             setTab("gifs");
             setResults(null);
           }}>
@@ -99,7 +101,7 @@ export function MediaSearch({
           </button>
         )}
         {onIcon && (
-          <button type="button" role="tab" aria-selected={tab === "icons"} onClick={() => setTab("icons")}>
+          <button type="button" role="tab" aria-selected={tab === "icons"} tabIndex={tab === "icons" ? 0 : -1} onClick={() => setTab("icons")}>
             {t("Symbole", "Icons")}
           </button>
         )}
@@ -167,15 +169,16 @@ export function MediaSearch({
             <MagnifyingGlass size={16} aria-hidden />
             <input aria-label={t("Symbole suchen", "Search icons")} placeholder={t("Symbol suchen …", "Search icon …")} value={iconQuery} onChange={(e) => setIconQuery(e.target.value)} />
           </div>
-          <div className="wb-icon-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
+          <div className="wb-icon-colors" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
             {iconColors.map(([, value]) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
                 aria-checked={color === value}
-                aria-label={iconColorLabel(value, t)}
-                title={iconColorLabel(value, t)}
+                tabIndex={color === value ? 0 : -1}
+                aria-label={colorName(value, t)}
+                title={colorName(value, t)}
                 className={color === value ? "active" : ""}
                 style={{ background: value }}
                 onClick={() => setColor(value)}

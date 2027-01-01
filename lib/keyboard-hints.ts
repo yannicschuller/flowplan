@@ -14,7 +14,7 @@
 // gives text hints for titles and sentences, written for this device's
 // system (⌘ ⌥ ⇧ ⌃ on Apple devices, Ctrl/Alt/Shift elsewhere).
 import { useSyncExternalStore } from "react";
-import { formatCombo, isMacPlatform, shortcutHint, type ShortcutAction } from "./keymap";
+import { formatCombo, isMacPlatform, shortcutHint, singleComboOff, type ShortcutAction } from "./keymap";
 
 export type HintEnvironment = {
   // (hover: none) and (pointer: coarse): the main input is a finger.
@@ -136,7 +136,7 @@ export function keyboardHints(): KeyboardHints {
 // aria-keyshortcuts wants it.
 export function useKeyboardHints() {
   const hints = useSyncExternalStore(subscribe, () => state, () => SERVER);
-  const keys = (combo: string) => (hints.visible && combo ? formatCombo(combo, hints.mac) : "");
+  const keys = (combo: string) => (hints.visible && combo && !singleComboOff(combo) ? formatCombo(combo, hints.mac) : "");
   const suffix = (combo: string) => {
     const text = keys(combo);
     return text ? ` (${text})` : "";

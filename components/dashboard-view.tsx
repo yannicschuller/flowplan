@@ -188,6 +188,7 @@ export default function DashboardView({
     void save(next);
   };
   const canEdit = editable && editing;
+  const titleOf = (tile: Tile) => tile.title || defaultTitle(tile, dashboard?.data[tile.id], typeNames);
   // Short tiles next to a tall one fill the gap below them (#218).
   const gridRef = useMasonry();
   const menuTile = menu && tiles.find((tile) => tile.id === menu.id);
@@ -219,7 +220,6 @@ export default function DashboardView({
           <button
             type="button"
             className={`button compact${editing ? " primary" : ""}`}
-            aria-pressed={editing}
             disabled={saving}
             onClick={() => setEditing(!editing)}
           >
@@ -284,13 +284,15 @@ export default function DashboardView({
             <header className="dashboard-tile-header">
               {canEdit && <DotsSixVertical size={16} className="dashboard-grip" aria-hidden="true" />}
               {tile.type === "number" && tile.look?.icon && <TagSymbol icon={tile.look.icon} size={18} />}
-              <h2>{tile.title || defaultTitle(tile, dashboard.data[tile.id], typeNames)}</h2>
+              <h2>{titleOf(tile)}</h2>
               {tile.type === "flowlet" && !canEdit && <FlowletMenu menu={flowletMenus[tile.id] ?? null} />}
               {canEdit && (
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={t("Kachel-Menü", "Tile menu")}
+                  aria-label={t(`Kachel-Menü: ${titleOf(tile)}`, `Tile menu: ${titleOf(tile)}`)}
+                  aria-haspopup="menu"
+                  aria-expanded={menu?.id === tile.id}
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     setMenu({ id: tile.id, x: rect.left, y: rect.bottom + 4 });

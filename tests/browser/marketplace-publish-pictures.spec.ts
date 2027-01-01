@@ -67,7 +67,7 @@ test("preview pictures keep their blob URLs while they are shown", async ({ page
     };
   });
   const { dialog } = await openPublish(page, "Ablauf Bilder");
-  const input = dialog.locator(".marketplace-add-picture input[type=file]");
+  const input = dialog.getByLabel("Bild hinzufügen").and(dialog.locator("input[type=file]"));
   const thumbs = dialog.locator(".marketplace-thumbs img");
   await input.setInputFiles({ name: "eins.png", mimeType: "image/png", buffer: png });
   await expect(thumbs).toHaveCount(1);

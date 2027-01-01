@@ -16,6 +16,7 @@ import { clockOptions } from "@/lib/clock";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { loadView } from "../load-view";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
+import { focusKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { UNDO_MS } from "../toast";
 import { Avatar, Modal } from "../ui";
@@ -115,7 +116,7 @@ function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: 
               e.preventDefault();
               e.stopPropagation();
               setOpen(false);
-            }
+            } else focusKeys(e);
           }}
         >
           {COMMENT_COLORS.map((color) => (
@@ -124,6 +125,7 @@ function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: 
               type="button"
               role="radio"
               aria-checked={color === value}
+              tabIndex={color === value ? 0 : -1}
               aria-label={labels[color]}
               title={labels[color]}
               className="comment-color-choice"
@@ -262,6 +264,10 @@ export function BoardCommentPopover({
     await notify(messageId, stored.content);
   }
   useBackLayer(!sheet, actions.close);
+  // Without a field to write in, the thread itself takes the focus.
+  useEffect(() => {
+    if (!editable && !sheet) root.current?.focus({ preventScroll: true });
+  }, [editable, sheet]);
   // Written and not sent: a sheet is swiped away easily, so it asks.
   const draft = editing ? editing.body !== (messages.find((m) => m.id === editing.id)?.text || "") : rich ? commentReady(body, content) : !!plain.trim();
   const title = item.resolved ? t("Erledigter Kommentar", "Resolved comment") : t("Kommentar", "Comment||noun");
@@ -387,6 +393,8 @@ export function BoardCommentPopover({
                 body={body}
                 content={content}
                 autoFocus
+                // A draft is not thrown away: Escape first leaves the text.
+                onEscape={() => (body.trim() || content?.attrs?.attachments?.length ? root.current?.focus({ preventScroll: true }) : actions.close())}
                 onChange={(text, next) => {
                   setBody(text);
                   setContent(next ?? null);
@@ -444,6 +452,7 @@ export function BoardCommentPopover({
       ref={root}
       className="wb-comment-popover"
       role="dialog"
+      tabIndex={-1}
       aria-label={t("Kommentar", "Comment||noun")}
       data-comment-color={boardCommentColor(item.commentColor)}
       onPointerDown={(e) => e.stopPropagation()}

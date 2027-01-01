@@ -22,6 +22,7 @@ import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Storefront, X } from "@phosphor-icons/react";
+import { FileButton } from "./file-button";
 import { useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
 import { useChanged } from "./use-changed";
@@ -296,10 +297,10 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.kind, source.workspaceId, source.id]);
 
-  function addPictures(files: FileList | null) {
+  function addPictures(files: File[]) {
     setPictureError("");
     const next = [...pictures];
-    for (const file of Array.from(files || [])) {
+    for (const file of files) {
       if (next.length >= 4) {
         setPictureError(t("Höchstens 4 Bilder.", "At most 4 pictures."));
         break;
@@ -561,19 +562,9 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
                 </figure>
               ))}
               {pictures.length < 4 && (
-                <label className="button compact marketplace-add-picture">
+                <FileButton className="button compact" accept="image/png,image/jpeg,image/webp" multiple inputLabel={t("Bild hinzufügen", "Add picture")} onFiles={addPictures}>
                   {t("Bild hinzufügen", "Add picture")}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    hidden
-                    onChange={(e) => {
-                      addPictures(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
+                </FileButton>
               )}
             </div>
             <p className="muted">
@@ -711,19 +702,9 @@ export function TemplateFileButton({ config, className = "button compact" }: { c
   const t = useT();
   if (!config) return null;
   return (
-    <label className={className}>
+    <FileButton className={className} accept=".flowplan-template,application/zip" inputLabel={t("Vorlage aus Datei importieren …", "Import template from file …")} onFiles={([file]) => openTemplateFile(file)}>
       {t("Vorlage aus Datei importieren …", "Import template from file …")}
-      <input
-        type="file"
-        accept=".flowplan-template,application/zip"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) openTemplateFile(file);
-        }}
-      />
-    </label>
+    </FileButton>
   );
 }
 

@@ -1,14 +1,8 @@
 // The names of the icon library's colours and symbols in the interface's
 // language, for the page icon dialog and the whiteboard's icons.
-import { iconColors, type LibraryIconName } from "@/lib/icon-library";
-import { colorLabel } from "./color-label";
+import { type LibraryIconName } from "@/lib/icon-library";
 
 type T = (de: string, en: string) => string;
-
-export function iconColorLabel(value: string, t: T) {
-  const color = iconColors.find(([, c]) => c === value)?.[0] ?? "gray";
-  return color === "brown" ? t("Braun", "Brown") : color === "black" ? t("Schwarz", "Black") : colorLabel(color, t);
-}
 
 // The name of a symbol first, then what it stands for: words to search by.
 const words = (t: T): Record<LibraryIconName, string> => ({
