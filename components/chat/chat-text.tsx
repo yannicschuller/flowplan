@@ -10,6 +10,7 @@ import { useT } from "../i18n";
 import { pageLocationHash } from "@/lib/page-location";
 import { protectTokens, restoreTokens } from "@/lib/chat-client";
 import { MentionLink } from "../page-link-icons-store";
+import { usePersonButton } from "../person-mentions";
 
 export type ChatRefs = { users: Record<string, string | null>; pages: Record<string, { title: string; icon: string; kind: string } | null> };
 export const NO_REFS: ChatRefs = { users: {}, pages: {} };
@@ -29,6 +30,7 @@ export function ChatText({
   pages: ReadonlyMap<string, { title: string }>;
 }) {
   const t = useT();
+  const personButton = usePersonButton();
   const { text: safe, tokens } = protectTokens(text);
   const render = (part: string, key: string): ReactNode => {
     if (!//.test(part)) return part;
@@ -44,7 +46,7 @@ export function ChatText({
       if (p.kind === "user") {
         const name = refs.users[p.id] ?? people.get(p.id) ?? t("Unbekannt", "Unknown");
         return (
-          <span key={k} className={`chat-mention${p.id === me ? " self" : ""}`} data-mention={p.id}>
+          <span key={k} className={`chat-mention${p.id === me ? " self" : ""}`} data-mention={p.id} {...personButton(p.id)}>
             @{name}
           </span>
         );

@@ -205,6 +205,8 @@ import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
 import { TaskDateSuggest, useTaskDateSuggest } from "./task-date-suggest";
 import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
+import { mentionPeople, PERSON_BUTTON } from "./person-mentions";
+import { PersonMentionButtons } from "@/lib/person-mention-buttons";
 import { RecordValueView } from "./record-value-view";
 import { RECORD_VALUE, recordValueHref, suitableProperty } from "@/lib/record-value-node";
 import { RecordValueInput, type OwnRecord } from "@/lib/record-value-input";
@@ -1333,6 +1335,8 @@ function DocumentEditor({
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => homeRef.current.workspace_id }),
         Mention,
+        // Read only, a button for the person's card (#2081).
+        PersonMentionButtons.configure({ people: mentionPeople, attributes: PERSON_BUTTON }),
         // Page links as chips (#466): one piece of the text.
         PageLink,
         // Tags in the text (#984): chips in the tag's look that open its pages.

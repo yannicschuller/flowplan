@@ -6,14 +6,15 @@
 //
 // - A page mention is a link to the page or record ("/#page=…"): the
 //   app's link handling opens it (⌘/Ctrl-click: a new tab) and shows its
-//   hover card (components/link-preview.tsx); the icon is the page's own
-//   (#96). Pages the reader may not read show "Kein Zugriff" only.
+//   hover card (components/link-preview.tsx), as a person's mention does;
+//   the icon is the page's own (#96). Pages the reader may not read show "Kein Zugriff" only.
 // - Images open in the image viewer, PDFs in the PDF viewer, videos play
 //   in place; other files are chips with name and size (a download).
 // - Links in plain comments (older ones, the API) become links as well.
 import { createElement, useState, type ReactNode } from "react";
 import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@phosphor-icons/react";
 import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
+import { usePersonButton } from "./person-mentions";
 import { ImageViewer } from "./image-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
 import { openPdf, PdfThumbnail } from "./pdf-viewer";
@@ -77,6 +78,7 @@ export function CommentBody({
   body: string;
 }) {
   const t = useT();
+  const personButton = usePersonButton();
   function render(node: CommentNode, index: number): ReactNode {
     let child: ReactNode =
       node.type === "text" ? node.text : (node.content || []).map(render);
@@ -88,6 +90,7 @@ export function CommentBody({
           title={
             node.attrs?.userId ? t("Erwähnte Person", "Mentioned person") : t("Historische Erwähnung", "Historic mention")
           }
+          {...personButton(node.attrs?.userId)}
         >
           @{node.attrs?.label}
         </span>

@@ -20,6 +20,7 @@ import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, decorateTabIcons, setLinkTargetPages } from "./page-link-icons-store";
 import { markVocabulary } from "./vocabulary-store";
+import { markPeople } from "./person-mentions";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
 import { decorateExpandImages } from "@/lib/expand-items";
@@ -85,6 +86,8 @@ export function ReadOnlyDocument({
     const undecorateTabs = decorateTabIcons(root);
     // Issue links (#654): their state once the app knows it (never on share links).
     const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
+    // Mentioned people open their card, in the app only.
+    if (!shareToken) markPeople(root);
     // Vocabulary terms (#1799): in the app only, never on share links.
     const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, textPage ?? pageId, rowId);
     const diagrams = Array.from(

@@ -2688,7 +2688,8 @@ span.large-page-icon {
 .document-editor ul[data-type="taskList"] > li > label,
 .document-editor ul[data-type="taskList"] > li > label input[type="checkbox"],
 [contenteditable="true"] a[href],
-[contenteditable="true"] span[data-mention] {
+[contenteditable="true"] span[data-mention],
+:is([data-mention], [data-comment-mention])[role="button"] {
   cursor: pointer;
 }
 .document-editor ul[data-type="taskList"] > li > label input[type="checkbox"]:disabled,
