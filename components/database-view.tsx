@@ -1674,8 +1674,9 @@ function DatabaseViewBody({
   const sprints = data.database.settings?.sprints;
   const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.ready, view, appliedQuery, searchField);
   // What the records shown were found by. Picked among those of the search or
-  // filter before, a record is not picked any more once the new ones are there.
-  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView), paging.failed !== null]);
+  // filter before, a record is not picked any more once the new ones are there,
+  // nor once there are none because they did not come.
+  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView), paging.ready || paging.stale]);
   const foundByNow = useRef(foundBy);
   foundByNow.current = foundBy;
   useEffect(() => setSelection(new Map()), [foundBy]);

@@ -131,7 +131,11 @@ export function useRowWindow({
   // Up to date: loaded for this view (and page) since the page's records
   // last changed; another page of the same view stays until it arrives.
   const { sameView, current, usable, fresh } = windowState(info, want, cursor);
-  const [failed, setFailed] = useState<unknown>(null);
+  // Why the records of exactly this view did not come: nothing any more once
+  // another search, filter or view is asked for, in the same drawing.
+  const wanted = JSON.stringify(want);
+  const [failure, setFailure] = useState<{ wanted: string; error: unknown } | null>(null);
+  const failed = failure?.wanted === wanted ? failure.error : null;
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   // The same view with another search, filter or sort: what it showed (its
@@ -203,7 +207,6 @@ export function useRowWindow({
       loading.current?.abort();
       asked.current = "";
       setBusy(false);
-      setFailed(null);
       return;
     }
     // The view changed: loaded once the server has it (another page of
@@ -220,7 +223,7 @@ export function useRowWindow({
     const before = infoRef.current;
     const again = current;
     setBusy(true);
-    setFailed(null);
+    setFailure(null);
     setPart(0);
     (async (): Promise<RowsUpdate> => {
       if (want.all) {
@@ -275,12 +278,12 @@ export function useRowWindow({
           if (info?.all && !want.all && everyone.current?.rows !== rows) keepEvery(rows, info);
           return update(rows, info);
         });
-        setFailed(null);
+        setFailure(null);
       })
       .catch((error) => {
         if (run !== generation.current) return;
         asked.current = "";
-        setFailed(error);
+        setFailure({ wanted, error });
       })
       .finally(() => {
         if (run === generation.current) setBusy(false);
@@ -348,8 +351,8 @@ export function useRowWindow({
         // The records drawn (and counted) before the next window.
         await new Promise((done) => setTimeout(done));
       }
-    } catch (error) {
-      setFailed(error);
+    } catch {
+      // The records there stay; scrolling on asks again.
     } finally {
       more.current = false;
     }
@@ -390,7 +393,7 @@ export function useRowWindow({
     failed,
     retry: () => {
       asked.current = "";
-      setFailed(null);
+      setFailure(null);
       setAttempt((n) => n + 1);
     },
     total: active && (usable || stale) ? info!.total : null,

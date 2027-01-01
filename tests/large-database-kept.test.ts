@@ -267,3 +267,35 @@ test("after a failure the table still has the records it had while it asks again
   assert.deepEqual([page.titles(), gone], [odd, 0]);
   await page.end();
 });
+
+test("further records that do not come leave the table and what is picked as they are", async () => {
+  const page = await large(table);
+  await (await next(window)).answer({ total: 500, offset: 0, rows: range(0, 200), cursor: `1.${PRINT}` });
+  await pass(60);
+  const before = page.titles();
+  const button = () => page.host.querySelector<HTMLElement>(".more-rows")!;
+  await act(async () => page.host.querySelector<HTMLInputElement>(`tr[data-row-id="${id(2)}"] .selection-cell input`)!.click());
+  await act(async () => button().click());
+  const further = (p: URLSearchParams) => p.get("offset") === "200";
+  await (await next(further)).answer({ error: "Kaputt." }, 500);
+  await pass(60);
+  assert.ok(page.host.querySelector(".bulk-toolbar"), "still picked");
+  // Asked for once more, they come.
+  await act(async () => button().click());
+  await (await next(further)).answer({ total: 500, offset: 200, rows: range(200, 400), cursor: `1.${PRINT}` });
+  await until(() => assert.equal(page.titles().length, 400));
+  assert.ok(page.host.querySelector(".bulk-toolbar"));
+  // And the failure does not stand in the way of another filter.
+  await act(async () => button().click());
+  await (await next((p) => p.get("offset") === "400")).answer({ error: "Kaputt." }, 500);
+  await pass(60);
+  let gone = 0;
+  const watch = new MutationObserver((changes) => void (gone += changes.flatMap((c) => [...c.removedNodes]).filter((n) => (n as Element).matches?.("tr[data-row-id]")).length));
+  watch.observe(page.host, { childList: true, subtree: true });
+  await page.draw({ views: [open] });
+  await pass(60);
+  watch.disconnect();
+  assert.equal(gone, 0);
+  assert.deepEqual(page.titles().slice(0, before.length), before);
+  await page.end();
+});
