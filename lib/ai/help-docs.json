@@ -2342,9 +2342,9 @@
     "– Direktnachricht: Der Anruf beginnt sofort und klingelt bei allen anderen der Unterhaltung.",
     "– Kanal: Zuerst fragt Flowplan nach einer Ankündigung (freiwillig). Im Kanal klingelt es nicht – alle sehen nur, dass ein Anruf läuft. Wen du in der Ankündigung mit @ erwähnst, bei dem klingelt es; @channel klingelt bei niemandem.",
     "– Ankündigung: Der Start erscheint als Nachricht „hat einen Anruf gestartet“ in der Unterhaltung, und über den Nachrichten steht Anruf läuft · 2 mit Beitreten, solange er läuft.",
-    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute lang, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
-    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und ohne Push.",
-    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und ohne Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
+    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
+    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und Push.",
+    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
    ]
   },
   {
@@ -2413,7 +2413,7 @@
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
     "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
-    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
+    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
     "Tastenkürzel Was es tut",
@@ -2421,8 +2421,8 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
-    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0}",
-    "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Klingelnden Anruf annehmen / ablehnen, auch beim Schreiben (änderbar); mit dem Fokus in seiner Karte lehnt auch Esc ab {since=0.18.0}",
+    "Auf Windows und Linux steht Strg für ⌘ und Alt für ⌥. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
   {
@@ -2675,8 +2675,8 @@
     "– Alle Nachrichten – jede neue Nachricht meldet sich.",
     "– Nur Erwähnungen – der Standard für Kanäle.",
     "– Stumm – gar nichts, auch keine Erwähnungen.",
-    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe.",
-    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du wie gewohnt unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
+    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe. Stumme Unterhaltungen zeigen in der Seitenleiste eine durchgestrichene Glocke statt einer Zahl. {since=0.18.0}",
+    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
     "In den Apps für iPhone, iPad und Android beantwortet Antworten eine Nachricht direkt aus ihrer Benachrichtigung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet Teilen in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die Desktop-App zeigt Chatnachrichten und Erwähnungen als Benachrichtigung, außer bei Nicht stören und in Ruhezeiten."
    ]
   },
@@ -2689,14 +2689,14 @@
     "Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten der Seitenleiste, im Kopf einer Direktnachricht, in den Personenlisten und in der Auswahl nach @:",
     "Punkt Bedeutung",
     "grün Online – Flowplan ist offen und die Person arbeitet gerade darin.",
-    "orange Ring Abwesend – Flowplan ist offen, aber seit ein paar Minuten unberührt, oder die Person war vor Kurzem da.",
+    "orange Ring Abwesend – Flowplan ist offen, aber seit Minuten unberührt, oder die Person war vor Kurzem da.",
     "rot Im Anruf (oder im Meeting).",
     "leerer Ring Offline.",
     "roter Rand Bitte nicht stören.",
-    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.",
-    "Aus Kalendern {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
+    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine Seiten, keine Anrufe. Gespeichert wird er nicht.",
+    "Aus Kalendern {since=0.16.0}: Wer belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt) – aus Meetings, verbundenen Kalendern und Kalendereinträgen, nie mit einem Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
     "Dein Status (das Smiley im Abschnitt Chat oder Status auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:",
-    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und ohne Push. Der Posteingang sammelt weiter alles.",
+    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und Push. Der Posteingang sammelt weiter alles.",
     "– Ruhezeit jeden Tag, etwa von 22 bis 7 Uhr in deiner Zeitzone – solange gilt „Bitte nicht stören“ von selbst."
    ]
   },
@@ -10261,7 +10261,8 @@
     "⌘ ⌥ O Alle Abschnitte ausklappen",
     "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
-    "– Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich)",
+    "⌘ ⌥ ⇧ A / D Eingehenden Anruf annehmen / ablehnen, auch beim Schreiben {since=0.18.0}",
+    "– Helles oder dunkles Design (nur mit eigenem Kürzel)",
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
@@ -10288,7 +10289,7 @@
    "heading": "Arbeitsbereiche wechseln",
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
-    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
+    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
     "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa {), bleibt es dabei. {since=0.14.1}"
    ]
   },
@@ -10298,14 +10299,14 @@
    "heading": "Eigene Tastenkürzel",
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
-    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
+    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort auf allen deinen Geräten.",
+    "Das Suchfeld filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
-    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her.",
+    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel, Alle zurücksetzen stellt alle Vorgaben wieder her.",
     "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.18.0}",
     "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
-    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) hältst du die neuen Tasten und drückst eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
+    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst. {since=0.14.0}",
     "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥, auch deine eigenen, wenn du ⌘ hältst.",
     "Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl shortcuts.save speichert dieselben Einstellungen (API und Webhooks)."
    ]
@@ -18026,7 +18027,7 @@
    "heading": "Auf Bildschirm zeigen",
    "anchor": "auf-bildschirm-zeigen",
    "paragraphs": [
-    "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.",
+    "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest. {since=0.18.0} Läuft schon eine Präsentation von dir, auch auf einem anderen Display oder von einem anderen Gerät aus, fragt Flowplan ebenfalls; nach Beenden und hier zeigen endet sie sofort.",
     "Auf deinem Gerät öffnet sich die Fernbedienung mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:",
     "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.",
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
@@ -25402,8 +25403,8 @@
     "– Channel: Flowplan first asks for an announcement (optional). Nothing rings in the channel – everyone just sees that a call is running. The people you mention with @ in the announcement are rung; @channel rings nobody.",
     "– Announcement: the start shows as a message “started a call” in the conversation, and Call running · 2 with Join sits above the messages while it runs.",
     "– It rings: “… is calling you” appears at the bottom with Decline and Accept, for half a minute, with your notification sound (a bell when it is off). Accept opens the conversation and joins. In the app the call arrives as a push.",
-    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound and without a push.",
-    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing and without an announcement; who is in it shows under the channel. {since=0.14.0}"
+    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound or push.",
+    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing or an announcement; who is in it shows under the channel. {since=0.14.0}"
    ]
   },
   {
@@ -25468,20 +25469,20 @@
    "heading": "The view in a call",
    "anchor": "the-view-in-a-call",
    "paragraphs": [
-    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
+    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
     "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
-    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
-    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
+    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top opens it any time.",
+    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is under More too. {since=0.14.1}",
     "Shortcut What it does",
     "⌘ D Microphone on or off",
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
-    "Esc Decline a ringing call – with the focus in its card {since=0.18.0}",
-    "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Accept / decline a ringing call, also while writing (changeable); with the focus in its card, Esc declines too {since=0.18.0}",
+    "On Windows and Linux Ctrl stands for ⌘ and Alt for ⌥. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
   {
@@ -25513,7 +25514,7 @@
    "anchor": "on-more-than-one-device",
    "paragraphs": [
     "If you are already in a call and join it with the same account on another device or in another tab, Flowplan asks there: You are already in this call on another device.",
-    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and without sound – so there is no echo when both are in the same room. It is handy for sharing a screen or for the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
+    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and sound, so there is no echo when both are in the same room. It is handy for sharing a screen or the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
     "– Transfer here: the call moves to the new device. The old one shows Transferred to another device. and offers Bring it back here.",
     "Good to know:",
     "– You can be in the same call with at most 3 devices. Every device counts towards the call's maximum (12 without a media server); for the picture quality an added device counts only while it sends its microphone, camera or screen.",
@@ -25616,7 +25617,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Channels in spaces, direct messages and threads – with the space's permissions, no permission model of its own."
+    "Channels in spaces, direct messages and threads, with the space's permissions and none of their own."
    ]
   },
   {
@@ -25637,7 +25638,7 @@
    "anchor": "channels",
    "paragraphs": [
     "Every space has its General channel. Whoever may edit the space creates more channels: in the sidebar with + → New channel, or on the Chat overview.",
-    "– Public channels can be read by everyone who may read the space. Whoever may comment may write – in Flowplan that is everyone who reads the space.",
+    "– Public channels can be read by everyone who may read the space. Whoever may comment may write; that is everyone who reads the space.",
     "– Private channels are seen by their members only. Members add more people who may read the space; whoever may edit the space removes people. Everyone can leave a private channel.",
     "– The gear in the channel's header opens its settings. Deleting it – with all its messages – is for whoever manages the space. General can't be renamed, archived, made private, left or deleted.",
     "A channel opens like a page: in the main area, with ⌘/Ctrl+Shift-click in the split view, with the middle mouse button in a new tab."
@@ -25679,7 +25680,7 @@
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
     "– The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.",
-    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– Upload there uploads files from your device into the conversation. Only you see them until you send. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
     "– The clock next to Send sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
@@ -25734,8 +25735,8 @@
     "– All messages – every new message notifies you.",
     "– Mentions only – the default for channels.",
     "– Muted – nothing at all, not even mentions.",
-    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again.",
-    "How notifications reach you (inbox, push, e-mail) is set as usual under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
+    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}",
+    "How notifications reach you (inbox, push, e-mail) is set under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
     "In the apps for iPhone, iPad and Android, Reply answers a message right from its notification – into its thread if it was a reply there. On Android, Share in another app also offers your conversations: text, links and files become a message there. The desktop app shows chat messages and mentions as notifications, except during do not disturb and quiet hours."
    ]
   },
@@ -25745,16 +25746,16 @@
    "heading": "Presence and status",
    "anchor": "presence-and-status",
    "paragraphs": [
-    "A dot next to a name shows who is around – in the sidebar's direct messages, in the header of a direct message, in the people lists and in the picker after @:",
+    "A dot next to a name shows who is around – in the sidebar, in a direct message's header, in the people lists and in the picker after @:",
     "Dot Meaning",
     "green Online – Flowplan is open and the person is working in it.",
     "orange ring Away – Flowplan is open but untouched for a few minutes, or the person was here recently.",
     "red In a call (or in a meeting).",
     "empty ring Offline.",
     "red edge Do not disturb.",
-    "Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.",
+    "Only workspace members see this, and only the state, no pages or calls. It is not stored.",
     "From calendars {since=0.16.0}: someone busy shows as In a meeting until 15:00, someone out of office as Away until … (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off Show when I'm busy in finding a time hides it.",
-    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:",
+    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:",
     "– Do not disturb from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.",
     "– Quiet hours every day, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then."
    ]
@@ -25765,7 +25766,7 @@
    "heading": "Calls in conversations",
    "anchor": "calls-in-conversations",
    "paragraphs": [
-    "With the Calls building block on as well, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; in a channel there is only a notice, and it rings for the people you mention with @ in the announcement. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
+    "With the Calls building block on, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; a channel only gets a notice, and it rings for the people you mention in it with @. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
     "The phone next to Your status in the sidebar opens the call log with past and missed calls; a missed call also comes as a notification (Who was there). {since=0.14.0}",
     "A call at a set time with an invitation, an agenda and minutes is a scheduled meeting; calls with more than twelve people, recordings and webinars need a media server. {since=0.14.0}"
    ]
@@ -33299,7 +33300,7 @@
    "paragraphs": [
     "Shortcut Effect",
     "⌘ K Quick search",
-    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
+    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
     "⌘ N New page",
     "⌘ ⌥ N Quick capture (record in the capture database)",
     "⇧ ⌘ Space / Ctrl Shift Space Desktop app: quick capture from any app (Quick capture (desktop))",
@@ -33317,7 +33318,8 @@
     "⌘ ⌥ O Expand all sections",
     "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
-    "– Light or dark theme (no default, your own shortcut possible)",
+    "⌘ ⌥ ⇧ A / D Accept / decline an incoming call, also while typing {since=0.18.0}",
+    "– Light or dark theme (own shortcut only)",
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
@@ -33331,7 +33333,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key follows within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33396,11 +33398,11 @@
     "Tab / ⇧ Tab Indent / outdent; right below a toggle: move into it / back out (in its title too)",
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
-    "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
+    "⌘ D Duplicate the block, selected blocks, a table row or column",
     "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.18.0}",
     "⌥ F10 Open the text menu, with table cells selected their menu {since=0.18.0}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -33484,7 +33486,7 @@
     "⌘ 1 … ⌘ 9 (desktop app only) Tab 1–8 / last tab",
     "Hold ⌘ (desktop app) Show the tabs' numbers {since=0.14.0}",
     "← → Home End (tab focused) Move between tabs; Enter opens, Delete closes, ⌥ ⇧ ←/⌥ ⇧ → moves",
-    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
+    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs. The tab shortcuts only act from two tabs on."
    ]
   },
   {
@@ -33590,7 +33592,7 @@
     "T Timeline (focused): jump to today {since=0.11.0}",
     "F Timeline (focused): fit everything {since=0.11.0}",
     "+ / − Timeline (focused): zoom in / out {since=0.11.0}",
-    "⌘ + mouse wheel Timeline: zoom around the pointer (on a touch screen with two fingers) {since=0.11.0}",
+    "⌘ + mouse wheel Timeline: zoom around the pointer (touch screen: two fingers) {since=0.11.0}",
     "⌥ ↑ / ↓ Month view: move a whole-day entry by one week",
     "Esc Cancel a drag in progress"
    ]
@@ -33601,7 +33603,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "All keys on a workflow's canvas are listed under Workflows → Keyboard."
+    "All keys on a workflow's canvas: Workflows → Keyboard."
    ]
   },
   {
@@ -41081,7 +41083,7 @@
    "heading": "Show on a display",
    "anchor": "show-on-a-display",
    "paragraphs": [
-    "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over.",
+    "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over. {since=0.18.0} It also asks when a presentation of your own already runs, on another display or from another device too; after End it and show here that one ends at once.",
     "On your device the remote opens, with the current and the next slide, the speaker notes and the time:",
     "– Next and Back, also with the arrow keys or the TV's own remote control.",
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",

@@ -40,8 +40,8 @@ With [Chat](/chat) on as well, the phone **Start a call** is also in the header 
 - **Channel:** Flowplan first asks for an announcement (optional). Nothing rings in the channel – everyone just sees that a call is running. The people you mention with **@** in the announcement are rung; **@channel** rings nobody.
 - **Announcement:** the start shows as a message “started a call” in the conversation, and **Call running · 2** with **Join** sits above the messages while it runs.
 - **It rings:** “… is calling you” appears at the bottom with **Decline** and **Accept**, for half a minute, with your notification sound (a bell when it is off). **Accept** opens the conversation and joins. In the app the call arrives as a push.
-- **Do not disturb:** with [do not disturb or quiet hours](/chat#presence-and-status) on, it rings without a sound and without a push.
-- **Voice rooms:** a channel can be a [voice room](/chat#voice-rooms) – its call is always open. The phone next to it in the sidebar joins with one click, without ringing and without an announcement; who is in it shows under the channel. {since=0.14.0}
+- **Do not disturb:** with [do not disturb or quiet hours](/chat#presence-and-status) on, it rings without a sound or push.
+- **Voice rooms:** a channel can be a [voice room](/chat#voice-rooms) – its call is always open. The phone next to it in the sidebar joins with one click, without ringing or an announcement; who is in it shows under the channel. {since=0.14.0}
 
 ## In the call {since=0.14.0}
 
@@ -91,13 +91,13 @@ In the call of a channel or direct message the chat writes into the conversation
 
 ## The view in a call {since=0.14.0}
 
-- **Speaker or gallery:** the **speaker view** shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The **gallery view** shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.
+- **Speaker or gallery:** the **speaker view** shows large whoever is speaking, everyone else below it. Only whoever is speaking gets a green ring. {since=0.14.1} The **gallery view** shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.
 - **Pin:** hover over a tile and **Pin for yourself** keeps it large – only for you. A second click unpins it.
 - **Spotlight for everyone:** whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads **Spotlit for everyone** until the moderator ends it. What you pin yourself still comes first.
 - **Shared screen:** when someone shares their screen, it fills the call with the people small beside it. A double-click or **Full screen** on the tile shows it full screen. **Zoom in** and **Zoom out** on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.
 - **Show large:** the arrows at the top of the call lay it over the whole workspace. There **Full screen** (<kbd>F</kbd>) goes into the browser's full screen; ++Esc++ goes back step by step to beside the page. The same works on a meeting's guest page.
-- **Picture-in-picture:** when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under **More → Devices and settings → General** you switch off **Picture-in-picture when you switch tabs**; the icon at the top of the call opens it any time.
-- **Connection:** each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests **Audio only**: no video is sent or received, the sound stays. **Video back on** switches back; **Audio only** is also under **More**. {since=0.14.1}
+- **Picture-in-picture:** when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under **More → Devices and settings → General** you switch off **Picture-in-picture when you switch tabs**; the icon at the top opens it any time.
+- **Connection:** each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests **Audio only**: no video is sent or received, the sound stays. **Video back on** switches back; **Audio only** is under **More** too. {since=0.14.1}
 
 | Shortcut | What it does |
 | --- | --- |
@@ -105,9 +105,9 @@ In the call of a channel or direct message the chat writes into the conversation
 | ++⌘ E++ | Camera on or off – not while writing, where it stays code |
 | Hold <kbd>Space</kbd> | Talk while muted; letting go mutes again |
 | <kbd>F</kbd> | Full screen in **Show large** |
-| <kbd>Esc</kbd> | Decline a ringing call – with the focus in its card {since=0.18.0} |
+| ++⌘ ⌥ ⇧ A++ / ++⌘ ⌥ ⇧ D++ | Accept / decline a ringing call, also while writing ([changeable](/keyboard-shortcuts#your-own-shortcuts)); with the focus in its card, <kbd>Esc</kbd> declines too {since=0.18.0} |
 
-On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
+On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd> and <kbd>Alt</kbd> for <kbd>⌥</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
 
 ## Video clips {since=0.14.0}
 
@@ -126,7 +126,7 @@ With the **Guest links** block on, whoever moderates the call creates a link to 
 
 If you are already in a call and join it with the same account on another device or in another tab, Flowplan asks there: **You are already in this call on another device.**
 
-- **Add this device:** both devices stay in the call. The added device comes in muted, without camera and without sound – so there is no echo when both are in the same room. It is handy for sharing a screen or for the whiteboard; switch its microphone and sound on there when you need them (**Sound on on this device**). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.
+- **Add this device:** both devices stay in the call. The added device comes in muted, without camera and sound, so there is no echo when both are in the same room. It is handy for sharing a screen or the whiteboard; switch its microphone and sound on there when you need them (**Sound on on this device**). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.
 - **Transfer here:** the call moves to the new device. The old one shows **Transferred to another device.** and offers **Bring it back here**.
 
 Good to know:

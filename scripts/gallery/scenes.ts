@@ -16,6 +16,7 @@ import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, gal
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
 import { diagramPng } from "../../tests/helpers/png";
+import { FIXED_TIME } from "../../tests/visual/shared";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
@@ -953,6 +954,20 @@ async function openMore(page: Page, name = "More") {
   await sub.focus();
   await page.keyboard.press("ArrowRight");
 }
+// The chat's list with three more channels in the seeded space: one with
+// unread messages, one muted for good and one for an hour. Only the answer
+// says so, the seeded workspace stays as it is.
+async function routeMutedChats(page: Page, ctx: SceneContext) {
+  await page.route("**/api/chat/channels?*", async (route) => {
+    const response = await route.fetch();
+    const data = (await response.json()) as { channels: Record<string, unknown>[] };
+    const like = data.channels.find((c) => c.spaceId === ctx.ids.spaceId)!;
+    const channel = (n: number, name: string, over: Record<string, unknown>) => ({ ...like, id: `00000000-0000-4000-8000-00000000209${n}`, general: false, name, unread: 3, mentions: 0, notify: "all", ...over });
+    data.channels.push(channel(1, "launch", {}), channel(2, "lunch", { notify: "muted" }), channel(3, "support", { mutedUntil: FIXED_TIME.getTime() + 3_600_000 }));
+    await route.fulfill({ response, json: data });
+  });
+}
+
 async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
@@ -2879,23 +2894,18 @@ const pages: Scene[] = [
       await ctx.open("#chat");
     },
   },
-  // A muted conversation is as grey here as in the sidebar. Only the
-  // answer says so: the seeded channel stays as it is.
+  // Muted conversations – for good, and for an hour with unread messages –
+  // show a crossed-out bell where the number would be (#2099).
   {
     id: "chat-overview-muted",
     group: "Pages",
-    title: "Chat – all conversations, one muted",
+    title: "Chat – all conversations, two of them muted",
     covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx", "app/chat.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      await page.route("**/api/chat/channels?*", async (route) => {
-        const response = await route.fetch();
-        const data = (await response.json()) as { channels: { spaceId: string | null; notify: string }[] };
-        for (const channel of data.channels) if (channel.spaceId === ctx.ids.spaceId) channel.notify = "muted";
-        await route.fulfill({ response, json: data });
-      });
+      await routeMutedChats(page, ctx);
       await ctx.open("#chat");
-      await page.locator(".chat-overview-row.muted").first().waitFor();
+      await page.locator(".chat-overview-row .chat-muted-mark").first().waitFor();
     },
   },
   {
@@ -3406,12 +3416,12 @@ const pages: Scene[] = [
   },
   // An incoming call (components/calls/call-host.tsx): the card at the
   // bottom, on phones above the tab bar and clear of the system's gesture
-  // bar (#1354).
+  // bar (#1354). Where a keyboard is, the buttons name their keys (#2099).
   {
     id: "call-ring",
     group: "Pages",
-    title: "Call – incoming call",
-    covers: ["app/call-button.css"],
+    title: "Call – incoming call, with its keys on the desktop",
+    covers: ["components/calls/call-host.tsx", "app/call-button.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
       await ctx.open("#home");
@@ -3778,6 +3788,20 @@ const pages: Scene[] = [
       if (ctx.phone) await openDrawer(page);
       await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
       await page.locator("aside.sidebar [data-chat-nav]").waitFor();
+    },
+  },
+  {
+    id: "sidebar-tab-chat-muted",
+    group: "Pages",
+    title: "Sidebar – Chat tab: one conversation with a number, two muted with a bell",
+    covers: ["components/chat/chat-nav.tsx", "components/chat/row-state.tsx", "components/chat/chat-store.ts", "app/chat.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await routeMutedChats(page, ctx);
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
+      await page.locator("aside.sidebar .chat-nav-row .chat-muted-mark").first().waitFor();
     },
   },
   // "Agenda first" (components/sidebar-calendar.tsx): the week strip and
@@ -10595,6 +10619,21 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Keyboard shortcuts");
     },
   },
+  // The two for an incoming call, to change or switch off like the others (#2099).
+  {
+    id: "keyboard-shortcuts-call",
+    group: "Dialogs",
+    title: "Keyboard shortcuts – the two for an incoming call",
+    path: "#home",
+    covers: ["components/keyboard-shortcuts.tsx", "components/shortcut-labels.ts"],
+    steps: async (page, ctx) => {
+      await sidebarTool(page, ctx, "Keyboard shortcuts");
+      await waitDialog(page, "Keyboard shortcuts");
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("searchbox").fill("incoming call");
+      await dialog.locator('[data-action="callDecline"]').waitFor();
+    },
+  },
   {
     id: "account-menu",
     group: "Dialogs",
@@ -12249,6 +12288,23 @@ const presentScenes: Scene[] = [
     covers: ["components/displays/present-dialog.tsx", "components/displays/present-host.tsx", "components/displays/show-on-display.ts", "app/present-remote.css"],
     steps: async (page, ctx) => {
       await (await onDisplay(page, ctx)).remove().catch(() => {});
+    },
+  },
+  // One of one's own runs already on another display: asked first (#2099).
+  {
+    id: "present-own-running",
+    group: "Dialogs",
+    title: "Show on a display: the question before one's own running presentation ends",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-dialog.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.route("**/api/displays/present", (route) =>
+        route.fulfill({ status: 409, json: { error: "You are already presenting on “Foyer”.", code: "own_running", running: { id: "00000000-0000-4000-8000-0000000000e2", display: "Foyer" } } }),
+      );
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.getByRole("alertdialog").getByText("You are already presenting").waitFor();
+      await display.remove().catch(() => {});
     },
   },
   {

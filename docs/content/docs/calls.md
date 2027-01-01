@@ -39,9 +39,9 @@ Ist auch der [Chat](/chat) eingeschaltet, steht das Telefon **Anruf starten** au
 - **Direktnachricht:** Der Anruf beginnt sofort und klingelt bei allen anderen der Unterhaltung.
 - **Kanal:** Zuerst fragt Flowplan nach einer Ankündigung (freiwillig). Im Kanal klingelt es nicht – alle sehen nur, dass ein Anruf läuft. Wen du in der Ankündigung mit **@** erwähnst, bei dem klingelt es; **@channel** klingelt bei niemandem.
 - **Ankündigung:** Der Start erscheint als Nachricht „hat einen Anruf gestartet“ in der Unterhaltung, und über den Nachrichten steht **Anruf läuft · 2** mit **Beitreten**, solange er läuft.
-- **Es klingelt:** Unten erscheint „… ruft dich an“ mit **Ablehnen** und **Annehmen**, eine halbe Minute lang, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). **Annehmen** öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.
-- **Bitte nicht stören:** Hast du [„Bitte nicht stören“ oder eine Ruhezeit](/chat#anwesenheit-und-status) an, klingelt es ohne Ton und ohne Push.
-- **Sprachräume:** Ein Kanal kann ein [Sprachraum](/chat#sprachraeume) sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und ohne Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}
+- **Es klingelt:** Unten erscheint „… ruft dich an“ mit **Ablehnen** und **Annehmen**, eine halbe Minute, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). **Annehmen** öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.
+- **Bitte nicht stören:** Hast du [„Bitte nicht stören“ oder eine Ruhezeit](/chat#anwesenheit-und-status) an, klingelt es ohne Ton und Push.
+- **Sprachräume:** Ein Kanal kann ein [Sprachraum](/chat#sprachraeume) sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}
 
 ## Im Anruf {since=0.14.0}
 
@@ -95,7 +95,7 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 - **Anheften:** Fährst du über eine Kachel, heftet **Für dich anheften** sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.
 - **Für alle hervorheben:** Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht **Für alle hervorgehoben**, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.
 - **Geteilter Bildschirm:** Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder **Vollbild** an der Kachel zeigt sie im Vollbild. **Vergrößern** und **Verkleinern** an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.
-- **Groß anzeigen:** Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht **Vollbild** (<kbd>F</kbd>) in den Vollbildmodus des Browsers; ++Esc++ führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.
+- **Groß anzeigen:** Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich. Dort geht **Vollbild** (<kbd>F</kbd>) in den Vollbildmodus des Browsers; ++Esc++ führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.
 - **Bild im Bild:** Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter **Mehr → Geräte und Einstellungen → Allgemein** schaltest du **Bild im Bild, wenn du den Tab wechselst** ab; das Symbol oben im Anruf öffnet es jederzeit.
 - **Verbindung:** Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann **Nur Ton** vor: Video wird weder gesendet noch empfangen, der Ton bleibt. **Video wieder an** schaltet zurück; **Nur Ton** gibt es auch unter **Mehr**. {since=0.14.1}
 
@@ -105,9 +105,9 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 | ++⌘ E++ | Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code |
 | <kbd>Leertaste</kbd> halten | Sprechen, solange du stumm bist; loslassen schaltet wieder stumm |
 | <kbd>F</kbd> | Vollbild in **Groß anzeigen** |
-| <kbd>Esc</kbd> | Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0} |
+| ++⌘ ⌥ ⇧ A++ / ++⌘ ⌥ ⇧ D++ | Klingelnden Anruf annehmen / ablehnen, auch beim Schreiben ([änderbar](/keyboard-shortcuts#eigene-tastenkuerzel)); mit dem Fokus in seiner Karte lehnt auch <kbd>Esc</kbd> ab {since=0.18.0} |
 
-Auf Windows und Linux steht <kbd>Strg</kbd> für <kbd>⌘</kbd>. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt.
+Auf Windows und Linux steht <kbd>Strg</kbd> für <kbd>⌘</kbd> und <kbd>Alt</kbd> für <kbd>⌥</kbd>. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt.
 
 ## Video-Clips {since=0.14.0}
 

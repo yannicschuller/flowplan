@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Auf Bildschirm zeigen: Läuft schon eine Präsentation von dir, auch auf einem anderen Display oder von einem anderen Gerät aus, fragt Flowplan zuerst. Nach „Beenden und hier zeigen“ endet die erste sofort statt nach zwei Minuten, und ihre Fernbedienung sagt es.",
+  "en": "Show on a display: if a presentation of your own already runs, on another display or from another device too, Flowplan asks first. After “End it and show here” the first one ends at once instead of after two minutes, and its remote says so.",
+  "fr": "Afficher sur un écran : si l’une de vos présentations est déjà en cours, même sur un autre écran ou depuis un autre appareil, Flowplan demande d’abord. Après confirmation, la première se termine aussitôt au lieu de deux minutes plus tard, et sa télécommande l’indique.",
+  "zh": "在显示屏上显示：如果你已有演示正在进行（包括在另一块显示屏上或从另一台设备发起的），Flowplan 会先询问。确认后，前一个演示会立即结束，而不是等两分钟，其遥控界面也会说明。",
+  "issues": [
+    2099
+  ]
+}

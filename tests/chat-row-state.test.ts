@@ -29,7 +29,11 @@ test("muted for good, or until a time that has not come", () => {
   // Said as well, its colour alone tells nobody who cannot see it.
   const words = (over: Partial<ChannelSummary>) => rowState(channel(over), en).stateText;
   assert.equal(words({ notify: "muted" }), "Muted");
-  assert.equal(words({ kind: "direct", unread: 2, mutedUntil: Date.now() + 60_000 }), "2 unread, Muted");
+  assert.equal(words({ kind: "direct", unread: 2, mutedUntil: Date.now() + 60_000 }), "Muted", "no number while muted, for a while as for good (#2099)");
+  // The bell in the number's place.
+  assert.equal(rowState(channel({ notify: "muted" }), en).muted, true);
+  assert.equal(rowState(channel({ unread: 3, mutedUntil: Date.now() + 60_000 }), en).muted, true);
+  assert.equal(rowState(channel({ unread: 3 }), en).muted, false);
 });
 
 test("a voice room has its own icon, before one that somebody chose", () => {

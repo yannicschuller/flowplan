@@ -9,17 +9,23 @@
 // person's notification sound (the bell when
 // it is off) – silent when they do not want to be disturbed now (`quiet`,
 // lib/chat-presence.ts). A conversation's call (#951) opens the
-// conversation beside it.
+// conversation beside it. Two shortcuts answer a ring from anywhere, also
+// while writing (#2099, lib/calls/ring-keys.ts); the buttons name them where
+// a keyboard is.
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
+import { answerRing, holdRing } from "@/lib/calls/ring-keys";
 import type { CallContextKind } from "@/lib/calls/rights";
 import { markFocus, returnFocus } from "../dialog-focus";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
+import { announce } from "@/lib/announce";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { matchAction } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
 import { notificationSound, playNotificationSound } from "@/lib/notification-sound-client";
 import "@/app/call-button.css";
@@ -46,6 +52,15 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   }, []);
   const ringRef = useRef(ring);
   ringRef.current = ring;
+  // A page's call: the page opens beside it; a conversation's call: the
+  // conversation.
+  const accept = useCallback(() => {
+    const [k, i] = ringRef.current?.context.split(":") ?? [];
+    setRing(null);
+    if (k === "page") window.location.hash = `page=${i}`;
+    else if (k === "channel" || k === "direct") window.location.hash = `chat/${i}`;
+    if (k && i) void joinCall({ kind: k as CallContextKind, id: i }, self);
+  }, [self]);
   useEffect(() => {
     const heard = (e: Event) => {
       const r = (e as CustomEvent<Ring>).detail;
@@ -82,16 +97,12 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
       } catch {}
       const current = ringRef.current;
       if (!answer || !current || answer.call !== current.call) return;
-      setRing(null);
-      if (answer.accept !== true) return;
-      const [k, i] = current.context.split(":");
-      if (k === "page") window.location.hash = `page=${i}`;
-      else if (k === "channel" || k === "direct") window.location.hash = `chat/${i}`;
-      if (k && i) void joinCall({ kind: k as CallContextKind, id: i }, self);
+      if (answer.accept === true) accept();
+      else setRing(null);
     };
     window.addEventListener("flowplan:call-answer", answered);
     return () => window.removeEventListener("flowplan:call-answer", answered);
-  }, [self]);
+  }, [accept]);
   useEffect(() => {
     if (!ring) return;
     const timer = window.setTimeout(endRing, RING_MS);
@@ -109,13 +120,44 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
     const timer = window.setInterval(() => playNotificationSound(sound), RING_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [audible, ring?.call]);
+  // The keys for it, only while it rings. Heard before anything else, so they
+  // work from the editor, a whiteboard, a dialog or a presentation alike.
+  // Keys without a modifier and sequences, which somebody may have chosen,
+  // come through the workspace's handler, which knows about typing.
+  const rings = !!ringing;
+  useEffect(() => {
+    if (!rings) return;
+    const release = holdRing((accepted) => {
+      if (accepted) return accept();
+      endRing();
+      // Away from the card, which just vanishes; near what has the focus,
+      // since an open dialog hides everything else.
+      announce(t("Anruf abgelehnt.", "Call declined."), document.activeElement);
+    });
+    const key = (e: KeyboardEvent) => {
+      // A new combination being recorded takes every key (components/keyboard-shortcuts.tsx).
+      if (e.repeat || e.isComposing || document.querySelector(".shortcut-recording")) return;
+      const action = matchAction(e, true);
+      if (!action || !answerRing(action)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => {
+      release();
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [rings, accept, endRing, t]);
+  const keyHints = useKeyboardHints();
+  const declineKeys = keyHints.action("callDecline"),
+    acceptKeys = keyHints.action("callAccept");
   return (
     <>
       {active && <CallScreen key={active.key} self={self} />}
       {ringing && (
         <div
           ref={card}
-          className="call-ring"
+          className={`call-ring${declineKeys || acceptKeys ? " with-keys" : ""}`}
           role="alert"
           onKeyDown={(e) => {
             if (e.key !== "Escape") return;
@@ -129,22 +171,21 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
             {t(`${ring.by} ruft dich an.`, `${ring.by} is calling you.`)}
             {ring.quiet && <small className="muted"> {t("(lautlos – bitte nicht stören)", "(silent – do not disturb)")}</small>}
           </span>
-          <button type="button" className="button compact" onClick={endRing}>
+          <button type="button" className="button compact" aria-keyshortcuts={keyHints.ariaAction("callDecline")} onClick={endRing}>
             {t("Ablehnen", "Decline")}
+            {declineKeys && (
+              <kbd className="button-kbd" aria-hidden>
+                {declineKeys}
+              </kbd>
+            )}
           </button>
-          <button
-            type="button"
-            className="button compact primary"
-            onClick={() => {
-              setRing(null);
-              // A page's call: the page opens beside it; a conversation's
-              // call: the conversation.
-              if (kind === "page") window.location.hash = `page=${id}`;
-              else if (kind === "channel" || kind === "direct") window.location.hash = `chat/${id}`;
-              void joinCall({ kind: kind as CallContextKind, id }, self);
-            }}
-          >
+          <button type="button" className="button compact primary" aria-keyshortcuts={keyHints.ariaAction("callAccept")} onClick={accept}>
             {t("Annehmen", "Accept")}
+            {acceptKeys && (
+              <kbd className="button-kbd" aria-hidden>
+                {acceptKeys}
+              </kbd>
+            )}
           </button>
         </div>
       )}

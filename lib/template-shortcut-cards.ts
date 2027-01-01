@@ -175,6 +175,22 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
+        "title": "Eingehenden Anruf annehmen",
+        "mac": "⌥ ⇧ ⌘ A",
+        "pc": "Ctrl + Alt + Shift + A",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Eingehenden Anruf ablehnen",
+        "mac": "⌥ ⇧ ⌘ D",
+        "pc": "Ctrl + Alt + Shift + D",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
         "title": "Blöcke und Befehle",
         "mac": "/",
         "pc": "/",
@@ -588,6 +604,22 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
         "title": "Go to: Inbox",
         "mac": "G dann I",
         "pc": "G dann I",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Accept an incoming call",
+        "mac": "⌥ ⇧ ⌘ A",
+        "pc": "Ctrl + Alt + Shift + A",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Decline an incoming call",
+        "mac": "⌥ ⇧ ⌘ D",
+        "pc": "Ctrl + Alt + Shift + D",
         "area": "App"
       }
     },

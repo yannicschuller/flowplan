@@ -66,6 +66,27 @@
 .call-ring-text small {
   color: var(--secondary);
 }
+/* With the keys in the buttons (lib/keymap.ts callAccept) these get a line
+   of their own, so who calls keeps its room. Up to 600 px a button shows no
+   keys (app/globals.css). */
+@media (min-width: 601px) {
+  .call-ring.with-keys {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .call-ring.with-keys > .call-ring-text {
+    flex: 1 1 calc(100% - 32px);
+  }
+  /* The button's own gap is enough. */
+  .call-ring > .button > .button-kbd {
+    margin-inline-start: 0;
+  }
+}
+@media (min-width: 768px) {
+  .call-ring.with-keys {
+    max-width: min(560px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+  }
+}
 /* On phones above the tab bar instead of over it, across the width. */
 @media (max-width: 767.98px) {
   .call-ring {

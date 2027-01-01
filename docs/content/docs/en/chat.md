@@ -4,7 +4,7 @@ keywords: chat, channel, channels, channel settings, channel admin, announcement
 
 # Chat
 
-Channels in spaces, direct messages and threads – with the space's permissions, no permission model of its own.
+Channels in spaces, direct messages and threads, with the space's permissions and none of their own.
 
 {{screenshot:chat-general-desktop}}
 
@@ -19,7 +19,7 @@ Chat is an optional building block and starts switched off in every workspace. O
 
 Every space has its **General** channel. Whoever may edit the space creates more channels: in the sidebar with **+ → New channel**, or on the **Chat** overview.
 
-- **Public channels** can be read by everyone who may read the space. Whoever may comment may write – in Flowplan that is everyone who reads the space.
+- **Public channels** can be read by everyone who may read the space. Whoever may comment may write; that is everyone who reads the space.
 - **Private channels** are seen by their members only. Members add more people who may read the space; whoever may edit the space removes people. Everyone can leave a private channel.
 - The gear in the channel's header opens its [settings](#channel-settings). Deleting it – with all its messages – is for whoever manages the space. **General** can't be renamed, archived, made private, left or deleted.
 
@@ -54,7 +54,7 @@ The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code
 - **@** opens the list of the conversation's people; **@channel** reaches everyone who reads the channel.
 - **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title – a link never gives away the title of a page someone can't open.
 - The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.
-- **Upload** there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
+- **Upload** there uploads files from your device into the conversation. Only you see them until you send. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
 - Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}
 - The camera **Record a clip** records a short video and attaches it, see [Video clips](#video-clips). {since=0.14.0}
 - The clock next to **Send** sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.
@@ -97,15 +97,15 @@ Direct messages and mentions notify you; channels are quiet by default. The bell
 - **Mentions only** – the default for channels.
 - **Muted** – nothing at all, not even mentions.
 
-In the [channel settings](#channel-settings) you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again.
+In the [channel settings](#channel-settings) you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}
 
-How notifications reach you (inbox, push, e-mail) is set as usual under [Notifications](/notifications). Chat messages come by push only by default, mentions also into the inbox.
+How notifications reach you (inbox, push, e-mail) is set under [Notifications](/notifications). Chat messages come by push only by default, mentions also into the inbox.
 
 In the [apps for iPhone, iPad and Android](/mobile-apps), **Reply** answers a message right from its notification – into its thread if it was a reply there. On Android, **Share** in another app also offers your conversations: text, links and files become a message there. The [desktop app](/desktop-app#calls-in-the-desktop-app) shows chat messages and mentions as notifications, except during do not disturb and quiet hours.
 
 ## Presence and status {since=0.14.0}
 
-A dot next to a name shows who is around – in the sidebar's direct messages, in the header of a direct message, in the people lists and in the picker after **@**:
+A dot next to a name shows who is around – in the sidebar, in a direct message's header, in the people lists and in the picker after **@**:
 
 | Dot | Meaning |
 |---|---|
@@ -115,18 +115,18 @@ A dot next to a name shows who is around – in the sidebar's direct messages, i
 | empty ring | **Offline**. |
 | red edge | **Do not disturb**. |
 
-Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.
+Only workspace members see this, and only the state, no pages or calls. It is not stored.
 
 **From calendars** {since=0.16.0}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
 
-**Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:
+**Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:
 
 - **Do not disturb** from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.
 - **Quiet hours every day**, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then.
 
 ## Calls in conversations {since=0.14.0}
 
-With the [Calls](/calls) building block on as well, the phone in the header of a channel or direct message starts a call ([Calls in the chat](/calls#calls-in-the-chat)). In a direct message it rings for everyone else; in a channel there is only a notice, and it rings for the people you mention with **@** in the announcement. While the call runs, **Call running** with **Join** shows above the messages. The call's chat writes into the conversation.
+With the [Calls](/calls) building block on, the phone in the header of a channel or direct message starts a call ([Calls in the chat](/calls#calls-in-the-chat)). In a direct message it rings for everyone else; a channel only gets a notice, and it rings for the people you mention in it with **@**. While the call runs, **Call running** with **Join** shows above the messages. The call's chat writes into the conversation.
 
 The phone next to **Your status** in the sidebar opens the **call log** with past and missed calls; a missed call also comes as a notification ([Who was there](/call-features#who-was-there)). {since=0.14.0}
 

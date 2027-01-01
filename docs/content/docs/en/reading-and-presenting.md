@@ -78,7 +78,7 @@ A **callout** (`/callout`, kind “Note”) as the last block of a slide holds t
 
 ### Show on a display {since=0.16.0}
 
-You can show documents and whiteboards on a TV instead of in your own full screen: on every [display you paired yourself](/displays#displays-of-your-own), and on displays in the office that the administration has [opened for presenting](/displays#presenting-on-a-display). Choose **Show on a display …** in the `…` menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over.
+You can show documents and whiteboards on a TV instead of in your own full screen: on every [display you paired yourself](/displays#displays-of-your-own), and on displays in the office that the administration has [opened for presenting](/displays#presenting-on-a-display). Choose **Show on a display …** in the `…` menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over. {since=0.18.0} It also asks when a presentation of your own already runs, on another display or from another device too; after **End it and show here** that one ends at once.
 
 On your device the **remote** opens, with the current and the next slide, the speaker notes and the time:
 
