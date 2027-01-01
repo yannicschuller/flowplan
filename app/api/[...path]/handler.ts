@@ -742,7 +742,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const ids = (name: string) => z.array(z.uuid()).max(GRAPH_MAX_PLACES).parse([...new Set((url.searchParams.get(name) || "").split(",").filter(Boolean))]);
       const on = (name: string) => url.searchParams.get(name) === "1";
       const options = { days, spaces: ids("spaces"), databases: ids("databases"), linked: on("linked"), relations: on("relations") };
-      return NextResponse.json(await withReadMemo(async () => await pageGraph(user, wid, options)), { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(
+        await offThread("page.graph", [user, wid, options], () => withReadMemo(async () => await pageGraph(user, wid, options)), { ifFree: true }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     // The page overview of a notebook (lib/notebook-organize.ts): pages for
     // its pickers, or its deleted sheets.
@@ -818,7 +821,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 3 && path[0] === "pages" && path[2] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page) }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ mentions: await offThread("page.mentions", [user, page], () => unlinkedMentions(user, page), { ifFree: true }) }, { headers: { "Cache-Control": "no-store" } });
     }
     // "Antwort an Anfragende" for the record's comment box (#1093,
     // lib/requester-mail.ts): whether it is offered, to whom, and whether
@@ -849,7 +852,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireUnlocked(user, page);
       const rowId = z.uuid().parse(path[3]);
       await requireRow(user, page.id, rowId);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page, rowId) }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ mentions: await offThread("page.mentions", [user, page, rowId], () => unlinkedMentions(user, page, rowId), { ifFree: true }) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Whether the person uses the iPhone/Android app or the desktop app –
     // the hint for "In der App öffnen" in the browser (#972, lib/app-usage.ts).

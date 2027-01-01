@@ -5,6 +5,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StatementSync } from "node:sqlite";
+import { sqliteOnly } from "./helpers/backend";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-related-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -81,6 +83,43 @@ test("without AI: links, shared links and titles – only what the person may re
   assert.ok(ids.indexOf(target) < ids.indexOf(similar));
   // The owner sees the private page (by its similar title).
   assert.ok((await relatedPages(admin, open)).items.some((i) => i.pageId === secret));
+});
+
+test("shared links come from the links table: pages and records, what was just written too", async () => {
+  const hub = await createPage(wid, space, admin.id, "Drehscheibe");
+  const from = await createPage(wid, space, admin.id, "Ausgangsort");
+  await html(from, `<p>${link(hub)} und <a href="/#page=${db}&amp;row=${r3}">Server</a></p>`);
+  const both = await createPage(wid, space, admin.id, "Doppelt");
+  await html(both, `<p>${link(hub)} <a href="/#page=${db}&amp;row=${r3}">Server</a></p>`);
+  const closed = await createPage(wid, privateSpace, admin.id, "Verschlossen");
+  await html(closed, `<p>${link(hub)}</p>`);
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", r4, new Uint8Array(), `<p>${link(hub)}</p>`, "1");
+  const { items } = await relatedPages(ben, from);
+  const shared = items.filter((i) => i.reasons.includes("shared-links")).map((i) => i.rowId || i.pageId);
+  assert.ok(shared.includes(both) && shared.includes(r4));
+  assert.ok(!shared.includes(closed) && !shared.includes(from));
+  // The one that shares more comes first.
+  assert.ok(shared.indexOf(both) < shared.indexOf(r4));
+  // Unlinked again: gone at once.
+  await html(both, "<p>Nichts mehr.</p>");
+  assert.ok(!(await relatedPages(ben, from)).items.some((i) => i.pageId === both));
+  await run("DELETE FROM row_documents WHERE row_id=?", r4);
+});
+
+test("no text of the workspace is searched for links", { skip: sqliteOnly }, async () => {
+  const statements: string[] = [];
+  const execute = StatementSync.prototype.all;
+  StatementSync.prototype.all = function (this: StatementSync, ...args: Parameters<typeof execute>) {
+    statements.push(this.sourceSQL);
+    return execute.apply(this, args);
+  } as typeof execute;
+  try {
+    await relatedPages(ben, open);
+  } finally {
+    StatementSync.prototype.all = execute;
+  }
+  assert.ok(statements.some((s) => s.includes("text_links")), "the statements are seen");
+  assert.deepEqual(statements.filter((s) => /html LIKE/i.test(s)), []);
 });
 
 test("records: same tags, hidden records stay hidden", async () => {

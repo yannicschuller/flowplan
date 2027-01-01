@@ -14,6 +14,7 @@ import { parseImportData } from "./importers/parse-transfer";
 import { searchWorkspace } from "./search-index";
 import { queryDatabase } from "./mcp";
 import { openedDatabaseJson } from "./page-open";
+import { pageGraph, unlinkedMentions } from "./page-graph";
 import { importedDocument } from "./document-import";
 import { storedCleanDocument } from "./document-server";
 import { checkBackupDatabase } from "./instance-backup";
@@ -41,6 +42,10 @@ export const workerJobs = {
   "mcp.query_database": queryDatabase,
   // Opening a database (#383 wave 3, lib/page-open.ts), the same way.
   "page.database": openedDatabaseJson,
+  // The page graph and the unlinked mentions, which read the texts of the
+  // whole workspace, the same way.
+  "page.graph": pageGraph,
+  "page.mentions": unlinkedMentions,
   // Converting an imported text or an imported document into the editor's
   // state (lib/document-import.ts).
   "document.import": importedDocument,

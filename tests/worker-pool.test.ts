@@ -398,6 +398,7 @@ test("the search gives in a worker thread what it gives on the request thread", 
 
 test("MCP query_database gives in a worker thread what it gives on the request thread", async () => {
   const { queryDatabase } = await import("../lib/mcp");
+  const { previewsKept } = await import("../lib/record-previews");
   const schema = await database(table);
   await command(owner, {
     action: "database.update",
@@ -415,11 +416,65 @@ test("MCP query_database gives in a worker thread what it gives on the request t
     assert.deepEqual(there, here, JSON.stringify(args));
   }
   assert.ok(((await queryDatabase(owner, { databaseId: table, viewId: "big" })) as { total: number }).total > 0);
+  // The previews a search there had to make are kept for the next one.
+  const record = ((await command(owner, { action: "row.create", pageId: table, cells: { title: "Walze" } })) as { id: string }).id;
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record, htmlState("<p>Lagerspiel</p>"), "<p>Lagerspiel</p>", "1");
+  assert.equal(((await inWorker(() => query(owner, { databaseId: table, query: "Lagerspiel" }))) as { total: number }).total, 1);
+  await previewsKept();
+  assert.ok(await one("SELECT 1 FROM row_previews p WHERE row_id=? AND NOT EXISTS(SELECT 1 FROM row_preview_dirty m WHERE m.row_id=p.row_id)", record));
   // No access: the same error from the worker.
   const refusal = async (fn: () => Promise<unknown>) => await fn().then(() => null, (e: unknown) => (e instanceof HttpError ? [e.status, e.message] : String(e)));
   const here = await inThread(() => refusal(() => queryDatabase(stranger, { databaseId: table })));
   assert.ok(here);
   assert.deepEqual(await refusal(() => query(stranger, { databaseId: table })), here);
+});
+
+// The page graph and the unlinked mentions read the texts of the whole
+// workspace: each person gets exactly what they may see, with a journal's
+// PIN and a protected page unlocked or not.
+test("the page graph and unlinked mentions give in a worker thread what they give on the request thread", async () => {
+  const { pageGraph, unlinkedMentions } = await import("../lib/page-graph");
+  const { sessionUnlockKey } = await import("../lib/auth");
+  const target = await page("Zahnradwerk");
+  const text = `<p>Im Zahnradwerk steht das <a href="/#page=${child}">Kapitel</a>.</p>`;
+  const open = await page("Offen"),
+    journal = await page("Tagebuch", "journal"),
+    guarded = await page("Geschützt");
+  const inJournal = await page("Notiz", "document", journal);
+  const own = id();
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", own, wid, "Eigenes", "private", owner.id);
+  const hidden = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: own, title: "Privat", kind: "document" })) as { id: string }).id;
+  for (const pageId of [open, inJournal, guarded, hidden]) await write(pageId, text);
+  const record = ((await command(owner, { action: "row.create", pageId: table, cells: { title: "Presse" } })) as { id: string }).id;
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record, htmlState(text), text, "1");
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, stranger.id, "editor");
+  const session = { ...owner, unlockKey: sessionUnlockKey("eine-sitzung") } as Identity;
+  await command(session, { action: "protection.set", spaceId: space, password: "geheim-123" });
+  await command(session, { action: "protection.page", pageId: guarded, protected: true });
+  await command(owner, { action: "journal.lock", pageId: journal, pin: "471108" });
+  const row = (await one("SELECT * FROM pages WHERE id=?", target)) as never;
+  const mentions = (person: Identity) => pool.offThread("page.mentions", [person, row], () => unlinkedMentions(person, row), { ifFree: true });
+  const graph = (person: Identity, options: Parameters<typeof pageGraph>[2]) => pool.offThread("page.graph", [person, wid, options], () => pageGraph(person, wid, options), { ifFree: true });
+  await exportJira(owner, { pageId: child });
+
+  const seen: string[][] = [];
+  const compare = async (person: Identity) => {
+    const here = await inThread(() => mentions(person));
+    assert.deepEqual(await inWorker(() => mentions(person)), here);
+    seen.push(here.map((m) => m.rowId || m.id));
+    for (const options of [{}, { relations: true, days: "show" as const }, { linked: true, databases: [table] }]) {
+      const graphHere = await inThread(() => graph(person, options));
+      assert.ok(graphHere.nodes.length);
+      assert.deepEqual(await inWorker(() => graph(person, options)), graphHere, JSON.stringify(options));
+    }
+  };
+  await run("DELETE FROM journal_unlocks WHERE page_id=?", journal);
+  await compare(owner);
+  await run("INSERT INTO journal_unlocks(page_id,user_id,until) VALUES(?,?,?)", journal, owner.id, Date.now() + 600_000);
+  await compare(session);
+  await compare(stranger);
+  assert.deepEqual(seen.map((ids) => ids.sort()), [[open, hidden, record].sort(), [open, hidden, record, inJournal, guarded].sort(), [open, record].sort()]);
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, stranger.id);
 });
 
 // #504: one account cannot fill the queue for everyone. Its jobs (running

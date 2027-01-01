@@ -3,8 +3,9 @@
 // imports run in worker threads, so the one event loop that answers every
 // request keeps turning while they work. A space export held it for 15–20 s
 // before – every other request of the instance waited. Shorter work of
-// busy requests – the search, MCP query_database, opening a database –
-// goes to a thread only when one is free (offThread ifFree, wave 3).
+// busy requests – the search, MCP query_database, opening a database, the
+// page graph, unlinked mentions – goes to a thread only when one is free
+// (offThread ifFree, wave 3).
 //
 // A small pool per process (cluster instances and the single container
 // alike): FLOWPLAN_WORKERS threads (default: the cores the process may use
@@ -121,7 +122,9 @@ export function transferables(value: unknown, into: ArrayBuffer[] = [], depth = 
 }
 
 export type JobMessage = { id: number; name: WorkerJobName; args: unknown[]; locale: string };
-export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[] } | { id: number; error: SerializedError } | { ready: true };
+// `unkept`: databases whose record previews the job made without being able
+// to keep them (lib/record-previews.ts).
+export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[]; unkept?: string[] } | { id: number; error: SerializedError } | { ready: true };
 
 type Job = {
   id: number;
@@ -184,8 +187,8 @@ function spawn(p: Pool): Slot | null {
     if ("error" in message && message.error.kind === "write") {
       // Some path of the job writes after all: done here, as before the
       // workers, and named in the log so that it can be fixed – unless
-      // the job expects it now and then (ifFree: a record preview made
-      // anew while a database opens).
+      // the job expects it now and then (ifFree: an index brought up to
+      // date while it is searched).
       if (!job.quiet) console.warn(`Worker job ${job.name} tried to write (${message.error.message}); it ran on the request thread instead.`);
       job.here().then(job.resolve, job.reject);
     } else if ("error" in message) job.reject(reviveError(message.error));
@@ -193,6 +196,7 @@ function spawn(p: Pool): Slot | null {
       void (async () => {
         const { writeAudits } = await import("./db");
         await writeAudits(message.audits);
+        if (message.unkept?.length) (await import("./record-previews")).keepRecordPreviews(message.unkept);
         return revive(message.value);
       })().then(job.resolve, job.reject);
     pump(p);
