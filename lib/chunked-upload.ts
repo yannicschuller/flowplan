@@ -45,7 +45,7 @@ import { resolve } from "node:path";
 import { HttpError } from "./auth";
 import { lockFor, transaction } from "./db";
 import { HEAD_BYTES } from "./multipart-stream";
-import { staging, stagingInBucket } from "./staging";
+import { ownerSegment, staging, stagingInBucket } from "./staging";
 
 const MB = 1024 * 1024;
 // Parts well below Cloudflare's 100 MB (and a proxy limit of 64 MB).
@@ -83,11 +83,9 @@ const GONE = "Dieser Upload ist nicht mehr vorhanden. Bitte wähle die Datei ern
 const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("uploads");
 const root = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "tmp", "uploads");
-// Ids are UUIDs; whatever else one is made of stays one part of the path.
-const owner = (userId: string) => encodeURIComponent(userId);
 const folderOf = (userId: string, id: string) => {
   if (!UPLOAD_ID.test(id)) throw new HttpError(404, GONE);
-  return `${owner(userId)}-${id}`;
+  return `${ownerSegment(userId)}-${id}`;
 };
 const localFile = (folder: string) => resolve(root(), folder, "file");
 const pieceName = (folder: string, index: number, piece: number) => `${folder}/d-${String(index).padStart(6, "0")}-${String(piece).padStart(4, "0")}`;
@@ -140,7 +138,7 @@ export async function sweepChunkedUploads(now = Date.now()) {
 // `at`: when it last got something.
 type OpenUpload = UploadMeta & { at: number };
 function openOnDisk(userId: string, now: number) {
-  const prefix = `${owner(userId)}-`;
+  const prefix = `${ownerSegment(userId)}-`;
   const out: OpenUpload[] = [];
   let names: string[] = [];
   try {
@@ -161,7 +159,7 @@ function openOnDisk(userId: string, now: number) {
 }
 export async function openUploads(userId: string, now = Date.now()) {
   if (!stagingInBucket()) return openOnDisk(userId, now);
-  const prefix = `${owner(userId)}-`;
+  const prefix = `${ownerSegment(userId)}-`;
   const out: OpenUpload[] = [];
   for (const folder of await area().folders("").catch(() => []))
     if (folder.name.startsWith(prefix) && now - folder.at <= KEEP_MS)
