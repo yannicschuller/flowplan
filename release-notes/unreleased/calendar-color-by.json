@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Kalender: Einträge nach einer Auswahl-Eigenschaft einfärben, zum Beispiel eine Farbe pro Person",
+  "en": "Calendar: colour records by a select property, for example one colour per person",
+  "fr": "Calendrier : colorer les entrées selon une propriété de sélection, par exemple une couleur par personne",
+  "zh": "日历：按选择属性为条目着色，例如每人一种颜色",
+  "issues": [
+    2093
+  ]
+}

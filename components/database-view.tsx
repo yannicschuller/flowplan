@@ -70,6 +70,7 @@ import { appCache, rowKey } from "@/lib/swr-cache";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
 import { tagByName, useTagOptions } from "./tag-options-context";
+import { timelineColorField } from "@/lib/timeline-groups";
 import { TagSymbol } from "./tag-symbol";
 import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
@@ -7965,6 +7966,31 @@ function DatabaseViewBody({
                     <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => void setDefaultView(view.id)} />
                   )}
                 </SettingsGroup>
+                {view.type === "calendar" && (
+                  <SettingsGroup title={t("Kalender", "Calendar")}>
+                    <SettingsRow
+                      label={t("Farbe nach", "Colour by")}
+                      hint={fields.some((f) => timelineColorField([f], f.id)) ? t("Einträge haben die Farbe ihrer Option.", "Records have their option's colour.") : t("Dafür eine Auswahl-Eigenschaft erstellen.", "Create a select property for that.")}
+                    >
+                      <Select
+                        aria-label={t("Farbe nach", "Colour by")}
+                        disabled={!viewEditable || !fields.some((f) => timelineColorField([f], f.id))}
+                        value={timelineColorField(fields, view.calendar?.colorField)?.id || ""}
+                        onChange={(e) => {
+                          const { colorField: _, ...rest } = view.calendar || { mode: "month" as const, timeZone: browserZone() };
+                          void updateView({ calendar: e.target.value ? { ...rest, colorField: e.target.value } : rest });
+                        }}
+                      >
+                        <option value="">{t("Einheitlich", "Uniform")}</option>
+                        {fields.filter((f) => timelineColorField([f], f.id)).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </SettingsRow>
+                  </SettingsGroup>
+                )}
                 {view.type === "flowlet" && (
                   <SettingsGroup title="Flowlet">
                     <SettingsRow label={t("Flowlet", "Flowlet")}>

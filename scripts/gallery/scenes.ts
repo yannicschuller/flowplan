@@ -595,6 +595,35 @@ async function formulaDateExample(ctx: SceneContext) {
     await ctx.command({ action: "row.create", pageId: db, cells: { title, birthday } });
   return db;
 }
+// A family's calendar coloured by person (#2093), on fixed days in 2031.
+async function familyCalendar(ctx: SceneContext, mode: "month" | "week" | "overview") {
+  const db = await ctx.fixture({ kind: "database", title: "Family calendar" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "date", name: "Date", type: "date" },
+      { id: "end", name: "End", type: "date" },
+      { id: "who", name: "Who", type: "select", options: ["Anna", "Ben", "Mia", "Everyone"], optionColors: { Anna: "pink", Ben: "green", Mia: "yellow", Everyone: "purple" } },
+    ],
+    views: [
+      { id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "date", endDateField: "end", default: true, calendar: { mode: mode === "month" ? "month" : "week", ...(mode === "overview" ? { overview: true } : {}), timeZone: "UTC", weekStart: "monday", colorField: "who" } },
+    ],
+  });
+  for (const [title, date, end, who] of [
+    ["Dentist", "2031-03-12T08:00:00Z", "2031-03-12T09:00:00Z", "Anna"],
+    ["Football", "2031-03-12T15:00:00Z", "2031-03-12T16:30:00Z", "Ben"],
+    ["Piano lesson", "2031-03-13T13:00:00Z", "2031-03-13T14:00:00Z", "Mia"],
+    ["School fair", "2031-03-14T13:00:00Z", "2031-03-14T16:00:00Z", "Everyone"],
+    ["Weekend trip", "2031-03-15", "2031-03-16", "Everyone"],
+    ["Plumber", "2031-03-11T09:00:00Z", "2031-03-11T10:00:00Z", ""],
+  ])
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, date, end, ...(who ? { who } : {}) } });
+  return db;
+}
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -7724,6 +7753,35 @@ const databaseScenes: Scene[] = [
       const { databaseId } = (await answer.json()) as { databaseId: string };
       await ctx.open(`#page=${databaseId}&view=table`);
       await page.locator(".device-calendar-notice").waitFor();
+    },
+  },
+  // Entries in their option's colour (#2093): a family calendar, one colour
+  // per person; the days are fixed.
+  ...(["month", "week", "overview"] as const).map((mode) => ({
+    id: `database-calendar-colors-${mode}`,
+    group: "Databases" as const,
+    title: `Calendar – ${mode} coloured by a property`,
+    covers: ["components/database-calendar.tsx", "lib/timeline-groups.ts", "components/calendar-overview.tsx"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const db = await familyCalendar(ctx, mode);
+      await ctx.open(`#page=${db}&view=cal`);
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.locator(".calendar-option").first().waitFor();
+    },
+  })),
+  {
+    id: "database-calendar-colors-setting",
+    group: "Databases",
+    title: "Calendar – Colour by in the view settings",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const db = await familyCalendar(ctx, "month");
+      await ctx.open(`#page=${db}&view=cal`);
+      await page.getByTitle("View and properties", { exact: true }).click();
+      await waitDialog(page, "Configure view");
+      await page.getByRole("dialog").getByLabel(/^Colou?r by$/).first().scrollIntoViewIfNeeded();
     },
   },
   // Its month and week in the calendar's own colour (#1737); the calendar is

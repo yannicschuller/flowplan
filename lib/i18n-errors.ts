@@ -102,6 +102,7 @@ const exact: Record<string, string> = {
   "Ein gewählter Bereich wurde nicht gefunden oder ist verschlüsselt.": "A chosen space was not found or is encrypted.",
   "Wähle mindestens einen Bereich.": "Choose at least one space.",
   "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.": "Terms can only be coloured by a select property.",
+  "Kalendereinträge lassen sich nur nach einer Auswahl-Eigenschaft färben.": "Calendar records can only be coloured by a select property.",
   "Flowlet nicht gefunden.": "Flowlet not found.",
   "Kachel nicht gefunden.": "Tile not found.",
   "Zu viele Personen haben dieses Flowlet offen.": "Too many people have this Flowlet open.",

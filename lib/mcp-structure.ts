@@ -16,6 +16,7 @@ import { all, one, transaction } from "./db";
 import { command, database } from "./api";
 import { view as viewSchema } from "./database-schema";
 import { calendarSchema } from "./database-calendar";
+import { timelineColorField } from "./timeline-groups";
 import { timelineSchema, NEW_TIMELINE, placeableBy } from "./database-timeline";
 import { defaultGallery, GALLERY_COVERS, newGallery } from "./database-gallery";
 import { feedSchema, defaultFeed } from "./database-feed";
@@ -76,6 +77,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
 // name or ID).
 const REFERENCES: Record<string, { one: string[]; many: string[] }> = {
   timeline: { one: ["milestoneField", "dependencyField", "hierarchyField", "colorField"], many: ["labelFields"] },
+  calendar: { one: ["colorField"], many: [] },
   chart: { one: ["xField", "yField", "seriesField", "targetField"], many: [] },
   gallery: { one: ["fieldId"], many: [] },
   checklist: { one: [], many: ["meta"] },
@@ -121,7 +123,7 @@ const settings = z.object({
   sidePanel: z.enum(["beside", "over"]).optional().describe("Side panel beside the view or over it"),
   hideEmptyGroups: z.boolean().optional(),
   groupSort: z.enum(["manual", "asc", "desc"]).optional().describe("Order of the groups"),
-  calendar: calendarSchema.partial().optional().describe("calendar: mode (month, week, day), overview (true with mode week: the week overview without an hour grid), timeZone, weekStart, showWeekends, weekNumbers"),
+  calendar: calendarSchema.partial().optional().describe("calendar: mode (month, week, day), overview (true with mode week: the week overview without an hour grid), timeZone, weekStart, showWeekends, weekNumbers, colorField (a select or multiselect property, name or ID, whose option colours the records; empty: none)"),
   timeline: timelineSchema.partial().optional().describe("timeline: scale, showWeekends, dependencyField, milestoneField, labelFields … (properties by name or ID)"),
   gallery: z
     .object({
@@ -249,7 +251,7 @@ export function viewInfo(view: View, fields: Field[]) {
     ...(view.recordOpen ? { recordOpen: view.recordOpen } : {}),
     ...(view.sidePanel ? { sidePanel: view.sidePanel } : {}),
     ...(view.groupSettings ? { hideEmptyGroups: view.groupSettings.hideEmpty, groupSort: view.groupSettings.sort } : {}),
-    ...(view.calendar ? { calendar: view.calendar } : {}),
+    ...(view.calendar ? { calendar: named(view.calendar, "calendar") } : {}),
     ...(view.timeline ? { timeline: named(view.timeline, "timeline") } : {}),
     ...(view.gallery ? { gallery: named(view.gallery, "gallery") } : {}),
     ...(view.chart ? { chart: named(view.chart, "chart") } : {}),
@@ -489,7 +491,13 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       next.groupSettings = { ...base, ...(s.hideEmptyGroups !== undefined ? { hideEmpty: s.hideEmptyGroups } : {}), ...(s.groupSort ? { sort: s.groupSort } : {}) };
     }
     if (s.calendar) {
-      next.calendar = { mode: "month", timeZone: "UTC", ...next.calendar, ...s.calendar };
+      const { colorField, ...given } = s.calendar;
+      next.calendar = { mode: "month", timeZone: "UTC", ...next.calendar, ...given };
+      if (colorField) {
+        const field = findProperty(fields, colorField);
+        if (!timelineColorField(fields, field.id)) throw new HttpError(400, "Kalendereinträge lassen sich nur nach einer Auswahl-Eigenschaft färben.");
+        next.calendar.colorField = field.id;
+      } else if (colorField === "") delete next.calendar.colorField;
       // The overview belongs to the mode it was set with.
       if (s.calendar.mode && s.calendar.overview === undefined) delete next.calendar.overview;
     }

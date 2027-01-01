@@ -813,6 +813,7 @@ export type View = {
     showWeekends?: boolean;
     overview?: boolean;
     weekNumbers?: boolean;
+    colorField?: string;
   };
   filters: FilterRule[];
   filterGroup?: {
@@ -5465,6 +5466,7 @@ export type CommandDatabaseUpdate = {
       showWeekends?: boolean;
       overview?: boolean;
       weekNumbers?: boolean;
+      colorField?: string;
     };
     filters: FilterRule[];
     filterGroup?: {
