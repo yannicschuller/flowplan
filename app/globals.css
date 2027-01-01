@@ -11653,6 +11653,14 @@ time.date-chip::before {
     padding-right: 261px;
   }
 }
+/* At full width the text has no margin beside it: it makes room for the
+   list at every width. */
+@media (min-width: 901px) {
+  .public-page.public-wide.with-outline {
+    max-width: none;
+    padding-right: 261px;
+  }
+}
 @media (max-width: 767.98px) {
   .outline-toggle {
     position: fixed;
@@ -12142,12 +12150,43 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-bottom: 0;
   min-width: 0;
 }
-.public-theme-toggle {
+.public-header-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.public-theme-toggle,
+.public-width-toggle {
   border-radius: var(--radius-md);
 }
 @media (hover: hover) {
-  .public-theme-toggle:hover {
+  .public-theme-toggle:hover,
+  .public-width-toggle:hover {
     background: var(--hover);
+  }
+}
+/* Normal or full width (#2084, components/public-width-toggle.tsx): only
+   where the window has room beside the reading column – more of it with the
+   side bar, the open table of contents or a record's properties there. */
+@media (max-width: 999.98px) {
+  .public-width-toggle {
+    display: none;
+  }
+}
+@media (max-width: 1199.98px) {
+  .public-page:is(.with-site-nav, .with-outline) .public-width-toggle {
+    display: none;
+  }
+}
+@media (max-width: 1279.98px) {
+  .public-page:has(> .public-record-columns) .public-width-toggle {
+    display: none;
+  }
+}
+@media (max-width: 1439.98px) {
+  .public-page.with-site-nav.with-outline .public-width-toggle {
+    display: none;
   }
 }
 .public-back {

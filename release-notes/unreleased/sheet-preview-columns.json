@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Tabellenvorschau: Spalten lassen sich breiter und schmaler ziehen, und ein Klick oder Tipp auf eine Zelle zeigt ihren ganzen Text.",
+  "en": "Spreadsheet preview: drag columns wider or narrower, and click or tap a cell to read its whole text.",
+  "fr": "Aperçu des feuilles de calcul : faites glisser les colonnes pour les élargir ou les réduire, et cliquez ou touchez une cellule pour lire tout son texte.",
+  "zh": "电子表格预览：可拖动调整列宽，单击或轻点单元格即可查看全部文字。",
+  "issues": [
+    2084
+  ]
+}

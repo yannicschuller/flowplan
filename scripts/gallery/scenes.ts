@@ -1886,7 +1886,7 @@ const officeScenes: Scene[] = [
     id: "office-sheet-viewer-edit",
     group: "Dialogs",
     title: "Preview of a spreadsheet, with Edit",
-    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
+    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx", "app/sheet-viewer.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
       await officeFiles(ctx, id);
@@ -1896,6 +1896,28 @@ const officeScenes: Scene[] = [
       const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
       await viewer.getByText("Tiles").waitFor();
       await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  // A cell's whole text below the table, a column made wider (#2084).
+  {
+    id: "sheet-viewer-cell",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet: the selected cell's whole text",
+    covers: ["components/sheet-viewer-dialog.tsx", "app/sheet-viewer.css"],
+    steps: async (page, ctx) => {
+      const note = "The tiler comes on the second Monday in May, if the delivery arrives in time. He needs the old tiles gone, the wall dry and the power switched off in the kitchen. Ask for the invoice in two parts: material now, work once it is done.";
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (cell)" });
+      const sheet = await excelWorkbook({ Plan: [["Item", "Amount", "Notes", "Who"], ["Paint", "240", "Two coats, white", "Robin"], ["Tiles", "1180", note, "Kim"], ["Worktop", "760", "Oak, 38 mm", "Robin"]] });
+      await officeUpload(ctx, id, "Plan.xlsx", OFFICE_XLSX, sheet);
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Plan.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Plan.xlsx" });
+      await viewer.getByText("Two coats, white").waitFor();
+      await viewer.getByRole("separator", { name: "Column A: width" }).focus();
+      await page.keyboard.press("Shift+ArrowRight");
+      await viewer.locator('tr[data-row="2"] [data-column="2"]').click({ position: { x: 20, y: 10 } });
+      await viewer.getByRole("region", { name: "Selected cell" }).waitFor();
     },
   },
   {
@@ -3762,6 +3784,41 @@ const pages: Scene[] = [
       }
     },
   })),
+  // "Week numbers" on (#1904, lib/week-numbers-pref.ts), into this browser's
+  // bootstrap only: the sidebar's strip and month, and the date picker.
+  ...([false, true] as const).map((month) => ({
+    id: month ? "week-numbers-sidebar-month" : "week-numbers-sidebar",
+    group: "Pages" as const,
+    title: month ? "Sidebar – Calendar tab, the month with week numbers" : "Sidebar – Calendar tab, the week strip with its number",
+    covers: ["components/sidebar-calendar.tsx", "components/week-number.tsx", "app/sidebar-calendar.css"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeSidebarAgenda(page);
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Week numbers" }), { weekNumbers: true });
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-week-number").waitFor();
+      if (month) {
+        await page.locator("aside.sidebar .sidebar-month-name").click();
+        await page.locator("aside.sidebar .sidebar-month-week").first().waitFor();
+      }
+    },
+  })),
+  {
+    id: "week-numbers-date-picker",
+    group: "Documents & editor",
+    title: "Date picker with week numbers",
+    covers: ["components/calendar-grid.tsx", "components/week-number.tsx", "components/date-picker.tsx", "app/date-picker.css"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Reminder", html: "<p>Call the landlord.</p>" }), { weekNumbers: true });
+      await pageAction(page, "Remind me …");
+      await waitDialog(page, "Remind me …");
+      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+      await button(page, "Open calendar: Date and time").click();
+      await waitDialog(page, "Calendar for Date and time");
+      await page.locator(".dp-week").first().waitFor();
+    },
+  },
   // The Tasks tab's destination menu, above the page beside it (#1735).
   {
     id: "sidebar-tab-tasks-target",
@@ -11476,6 +11533,16 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    id: "settings-week-numbers",
+    group: "Settings",
+    title: "Appearance: week numbers",
+    path: "#settings/appearance/week-numbers",
+    covers: ["components/settings/user/appearance.tsx"],
+    steps: async (page) => {
+      await page.getByRole("switch", { name: "Week numbers" }).waitFor();
+    },
+  },
+  {
     id: "settings-subpage-list",
     group: "Settings",
     title: "Appearance: sub-page list",
@@ -12757,6 +12824,21 @@ const publicScenes: Scene[] = [
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
+    },
+  },
+  // A reader's full width (#2084), beside the light/dark button; phones
+  // have no such button.
+  {
+    id: "public-full-width",
+    group: "Public",
+    title: "Published page at the reader's full width",
+    signedOut: true,
+    devices: ["desktop"],
+    covers: ["components/public-page.tsx", "components/public-width-toggle.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`/share/${ctx.ids.publicDocToken}`);
+      await page.getByRole("button", { name: "Full width" }).click();
+      await page.getByRole("button", { name: "Normal width" }).waitFor();
     },
   },
   // A published folder: its files read-only, the pages below it as links.
