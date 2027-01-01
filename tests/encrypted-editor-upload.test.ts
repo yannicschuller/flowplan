@@ -2,7 +2,7 @@
 // documents (components/encrypted-editor.tsx, components/editor-work.ts).
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { Editor } from "@tiptap/core";
 
 // Unlocked already: its key is in the test's hands.
@@ -83,8 +83,13 @@ test("leaving the page asks; staying, the file arrives in it", async () => {
 
 test("closed by itself meanwhile (locked): the message names the file", async () => {
   const { page, errors, arrive } = await uploading();
+  // The editor goes by a timer of its own after the page: later than the
+  // answer on a busy machine.
+  const real = globalThis.setTimeout;
+  const late = mock.method(globalThis, "setTimeout", (run: () => void, ms?: number) => real(run, ms === 1 ? 300 : ms));
   await page.end();
   await arrive();
+  late.mock.restore();
   await until(() => assert.match(String(currentToast()?.text), /„plan\.pdf“ wurde hochgeladen, aber nicht in die Seite eingefügt/));
   assert.deepEqual(errors, []);
 });

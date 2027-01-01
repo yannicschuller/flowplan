@@ -14,6 +14,7 @@ import { formatDuration, hours } from "@/lib/durations";
 import type { BillingState, ReportGroup, TimeReportData } from "@/lib/time-reports";
 import { confirmAsk } from "./confirm-dialog";
 import { focusSoon } from "./focus-after";
+import { beginWork } from "@/lib/pending-work";
 
 type Filters = {
   period: "this-week" | "this-month" | "last-month" | "custom";
@@ -70,6 +71,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
   const load = useCallback(async () => {
     const question = ++asked.current;
     if (!ready) return;
+    // The line at the top edge: the numbers stay, full and readable.
+    const done = beginWork();
     try {
       const data = await api<TimeReportData>(`/api/time-reports?${query}`);
       if (question !== asked.current) return;
@@ -84,6 +87,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
       setFailed(null);
     } catch (e) {
       if (question === asked.current) setFailed(e);
+    } finally {
+      done();
     }
   }, [query, ready]);
   // After a change that took a while: the report of the filter chosen by then.
@@ -284,7 +289,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         </LoadState>
       )}
       {report && (
-        <div ref={printable} className={`time-report-body${stale ? " stale" : ""}`} aria-busy={(stale && ready && failed === null) || undefined}>
+        <div ref={printable} className="time-report-body" aria-busy={(stale && ready && failed === null) || undefined}>
           <h2 className="time-report-print-title">
             {scope === "database" ? title : t("Zeiten im Arbeitsbereich", "Time in the workspace")} · {date(new Date(`${report.from}T12:00:00`).getTime())} – {date(new Date(`${report.to}T12:00:00`).getTime())}
           </h2>

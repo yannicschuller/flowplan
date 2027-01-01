@@ -42608,14 +42608,6 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
 .time-report-bar input[type="date"] {
   min-height: 32px;
 }
-/* The numbers of an earlier filter, until those of the chosen one are there. */
-.time-report-body {
-  transition: opacity var(--motion-base);
-}
-.time-report-body.stale {
-  opacity: 0.5;
-  transition-delay: 0.3s;
-}
 .time-report-print-title {
   margin: 0 0 12px;
   font-size: var(--text-base);

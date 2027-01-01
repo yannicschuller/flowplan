@@ -4769,6 +4769,19 @@ const pages: Scene[] = [
           await route.fulfill({ json: { ok: true } });
         },
       );
+      // Five more accounts, in this page only.
+      await page.route(
+        (url) => url.pathname === "/api/admin",
+        async (route) => {
+          const res = await route.fetch();
+          const json = await res.json();
+          const names = ["Mia Hoffmann", "Robin Weber", "Ada Brandt", "Jonas Keller", "Lena Vogt"];
+          const more = (json.users || []).slice(0, 1).flatMap((user: object) =>
+            names.map((name, i) => ({ ...user, id: `00000000-0000-4000-8000-00000000000${i}`, name, email: `${name.split(" ")[0].toLowerCase()}@example.test`, is_admin: 0, isAdmin: false })),
+          );
+          await route.fulfill({ response: res, json: { ...json, ...(json.users ? { users: [...json.users, ...more] } : {}) } });
+        },
+      );
       await ctx.open("#settings/instance/users");
       const boxes = page.locator(".admin-user-table tbody input[type=checkbox]");
       for (let i = 0; i < 5; i++) await boxes.nth(i).check();
@@ -5421,6 +5434,8 @@ const editorScenes: Scene[] = [
   {
     id: "voice-note-to-text",
     group: "Documents & editor",
+    // The recorder counts by the clock.
+    realTime: true,
     title: "Voice note: being turned into text",
     covers: ["lib/voice-text.ts", "lib/upload-placeholders.ts"],
     steps: async (page, ctx) => {
@@ -8706,8 +8721,8 @@ const databaseScenes: Scene[] = [
       await page.getByRole("button", { name: "Mark as billed" }).waitFor();
       await page.getByRole("combobox", { name: "Period" }).selectOption("last-month");
       await page.locator('.time-report-body[aria-busy="true"]').waitFor();
-      // The step back starts a moment later, so quick answers do not blink.
-      await page.waitForFunction(() => getComputedStyle(document.querySelector(".time-report-body")!).opacity === "0.5");
+      // The line at the top edge comes a moment later, so quick answers do not blink.
+      await page.locator(".progress-line").waitFor();
     },
   },
   // SLA tracking (#1264): the traffic light in a table – at risk, on track,
@@ -10813,7 +10828,7 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
       await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
-      await page.getByLabel("Choose ZIP archive").setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await page.locator('input[type=file][accept=".zip"]').last().setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
       await button(page, "Cancel").scrollIntoViewIfNeeded();
     },
   },
@@ -11316,7 +11331,7 @@ const dialogScenes: Scene[] = [
       await ctx.open(`#page=${db}`);
       await page.getByRole("checkbox", { name: "Select all visible records" }).check();
       await page.getByRole("toolbar", { name: "Selected records" }).getByRole("button", { name: "Move to trash", exact: true }).click();
-      await dialog(page, "Delete records").locator("button.danger").click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash", exact: true }).click();
       const undo = page.locator(".toast").getByRole("button", { name: /^Undo/ });
       await undo.waitFor();
       await ctx.command({ action: "row.trash.restore", trashId: rows[0].id });

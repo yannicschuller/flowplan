@@ -706,8 +706,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     // Formatted text (#126) is inline Markdown already; the CSV gets plain text.
     if (isFormattedText(field, data.schema.fields)) {
       const md = cellText(value);
-      // "|" would end the table cell.
-      return { plain: toPlain(md), md: md.replace(/\|/g, "\\|"), numeric: false };
+      // "|" would end the table cell; one that is escaped already stays.
+      return { plain: toPlain(md), md: md.replace(/\\[^]|\|/g, (m) => (m === "|" ? "\\|" : m)), numeric: false };
     }
     const names = rollupNames(field, value, { fields: data.schema.fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
     const plain =

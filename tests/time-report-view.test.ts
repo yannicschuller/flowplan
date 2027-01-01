@@ -90,11 +90,11 @@ test("until the chosen filter's numbers are there, the old ones say so and canno
   // An error leaves the old numbers, still marked and not billable.
   await calls[1].answer({ error: "boom" }, 500);
   assert.equal(view.bill().disabled, true);
-  assert.ok(view.body().classList.contains("stale"));
+  assert.ok(view.host.querySelector(".load-failed"), "the error stands above them");
   await view.period("this-month");
   await calls[2].answer(report(3600));
   assert.equal(view.bill().disabled, false);
-  assert.equal(view.body().classList.contains("stale"), false);
+  assert.equal(view.body().hasAttribute("aria-busy"), false);
 });
 
 test("after a change that took a while, the report of the filter chosen by then is loaded", async (t) => {

@@ -501,8 +501,9 @@ export default function EncryptedEditor({
       form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
       const result = await trayUpload<{ id: string }>(form, file.name, stop.signal);
       if (stop.signal.aborted) return;
-      // Closed meanwhile, e.g. locked by itself.
-      if (editor.isDestroyed)
+      // Closed meanwhile, e.g. locked by itself. The editor goes a moment
+      // after its page does: in between it would take the file and lose it.
+      if (editor.isDestroyed || !editor.view.dom.isConnected)
         return showNotice(t(`„${file.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${file.name}” was uploaded but not added to the page. Please add the file again.`));
       editor
         .chain()

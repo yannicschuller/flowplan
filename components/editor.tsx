@@ -2589,8 +2589,9 @@ function DocumentEditor({
       // with pages made from a file, #569).
       else if (as === "clip") content = { type: "media", attrs: { src: data.url, kind: "clip", title: file.name } };
       else content = fileBlock({ url: data.url, name: file.name, type: file.type }) as JSONContent;
-      // Gone meanwhile, e.g. another version of the page was restored.
-      if (!editor || editor.isDestroyed) {
+      // Gone meanwhile, e.g. another version of the page was restored. The
+      // editor goes a moment after its page does.
+      if (!editor || editor.isDestroyed || !editor.view.dom.isConnected) {
         showNotice(t(`„${original.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${original.name}” was uploaded but not added to the page. Please add the file again.`));
         return;
       }
