@@ -4917,8 +4917,8 @@ const pages: Scene[] = [
         ctx,
         [
           { id: "recent-cards", kind: "recent", size: "full", config: { mode: "edited", style: "cards", max: 4 } },
-          { id: "favorites", kind: "favorites", size: "s", config: { max: 5 } },
-          { id: "recent-list", kind: "recent", size: "m", config: { mode: "edited", style: "list", max: 6 } },
+          { id: "favorites", kind: "favorites", size: "s", config: { title: "Starred", max: 5 } },
+          { id: "recent-list", kind: "recent", size: "m", config: { title: "Recent, as a list", mode: "edited", style: "list", max: 6 } },
           { id: "pinned", kind: "pinned", size: "s", config: { pageId: locked, preview: true } },
         ],
         async () => {
