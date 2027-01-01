@@ -4,7 +4,9 @@
 // components/record-over-host.tsx shows it.
 import type { RelatedTarget } from "./related-record";
 
-export const RECORD_OVER = "flowplan:record-over";
+// Not "flowplan:record-over": that one is a record dragged over the sidebar
+// (components/pointer-drag.ts).
+export const RECORD_OVER = "flowplan:open-record-over";
 
 // Whether it opens here. False: nobody took it (a phone, the record's own
 // database on screen, a database that opens records beside or as a page) –
