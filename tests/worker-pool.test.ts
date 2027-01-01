@@ -268,6 +268,17 @@ test("the queue is bounded, a job over its time ends its thread, a write runs on
   // HttpError and ZodError keep their kind; a thread that ends fails its job only.
   await assert.rejects(job({ http: [404, "Seite nicht gefunden."] }), (e: unknown) => e instanceof HttpError && e.status === 404);
   await assert.rejects(job({ zod: true }), (e: unknown) => e instanceof z.ZodError);
+  // The bundle that started the thread is not always the one whose job it
+  // does: what the thread says goes to the job as it came, and only the
+  // job's own module makes an HttpError of it (else the route answers 500).
+  const refused = job({ sleep: 30, http: [400, "Nur als ZIP."] });
+  const { slots } = (globalThis as unknown as { flowplanWorkerPool: { slots: Set<{ job: { reject: (error: unknown) => void } | null }> } }).flowplanWorkerPool;
+  const given = [...slots].find((slot) => slot.job)!.job!;
+  const reject = given.reject;
+  let said: unknown;
+  given.reject = (error) => reject((said = error));
+  await assert.rejects(refused, (e: unknown) => e instanceof HttpError && e.status === 400);
+  assert.deepEqual(said, { kind: "http", status: 400, message: "Nur als ZIP." });
   await assert.rejects(job({ exit: true }), (e: unknown) => e instanceof Error && !(e instanceof HttpError));
   assert.equal(((await job({ echo: "danach" })) as { echo: string }).echo, "danach");
   // A job that tried to write runs again on the request thread.
