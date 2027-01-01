@@ -48,7 +48,9 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   await recordAction(page, entry, "Lesemodus");
   if (onPhone(page)) {
     const sheet = await recordSheet(page, entry);
-    await expect(sheet.getByRole("button", { name: "Lesemodus", exact: true })).toBeVisible();
+    // The way back stands where reading mode was, named as on a page (#2100).
+    await expect(sheet.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Lesemodus", exact: true })).toHaveCount(0);
     await expect(sheet.getByRole("button", { name: "In den Papierkorb", exact: true })).toHaveCount(0);
     await recordMore(page);
     await expect(sheet.getByRole("button", { name: "QR-Code", exact: true })).toBeVisible();

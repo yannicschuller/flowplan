@@ -8809,11 +8809,11 @@ export default function WorkspaceApp({
                           </PageMenu.Item>
                         </>
                       )}
-                      {/* While reading on a phone the way back to writing. */}
-                      {phone && reading && (
+                      {/* Both ways in one place, as in a record's menu (#2100). */}
+                      {phone && canRead && (
                         <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                          <PencilSimple />
-                          {t("Bearbeiten", "Edit")}
+                          {reading ? <PencilSimple /> : <BookOpen />}
+                          {reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
                         </PageMenu.Item>
                       )}
                       {mayEdit && !data.locked && !data.page.journal_date && (
@@ -8986,12 +8986,6 @@ export default function WorkspaceApp({
                       <LinkIcon />
                       {t("Link kopieren", "Copy link")}
                     </PageMenu.Item>
-                          {canRead && !reading && (
-                            <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                              <BookOpen />
-                              {t("Lesemodus", "Reading mode")}
-                            </PageMenu.Item>
-                          )}
                         </>
                       )}
                     {/* A journal and its days: the journal's "Heute" link as a

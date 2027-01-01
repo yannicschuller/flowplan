@@ -59,7 +59,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 **Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern …** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
-**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
+**Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus** (beim Lesen **Bearbeiten**). Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler.
 
 ### Rechtsklick in der Seitenleiste
 
