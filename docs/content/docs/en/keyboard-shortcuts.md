@@ -28,7 +28,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | [Present](/reading-and-presenting#present) the document |
 | <kbd>⌘</kbd> <kbd>P</kbd> | With a page open: [print options](/print-and-pdf#print-and-pdf), then print (<kbd>Enter</kbd>); otherwise the browser's print |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Y</kbd> | [Journal](/journal#from-day-to-day): open today (of the journal used last) |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | [Collapse all sections](/reading-and-presenting#collapsing-sections) (of the open document or record) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | [Collapse all sections](/reading-and-presenting#collapsing-sections) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Expand all sections |
 | <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing, there it moves by words) |
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
@@ -77,7 +77,7 @@ While changing, a letter or digit becomes a [key sequence](#go-to-key-sequences)
 
 In the [iPad app](/mobile-capture#ipad-windows-keyboard-and-handoff) with a hardware keyboard, holding <kbd>⌘</kbd> lists the shortcuts with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, your own included.
 
-The overview names the keys as your device does. The API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
+The overview names the keys as your device does; the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
 
 ## In a document
 
@@ -108,10 +108,10 @@ The overview names the keys as your device does. The API command `shortcuts.save
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | With a table column selected: move the column left / right |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, also selected blocks or a selected table row or column |
-| <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6} |
+| <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then <kbd>Tab</kbd> leaves the text {since=0.18.0} |
 | ++⌥ F10++ | Open the text menu, with table cells selected their menu {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | With blocks selected: copy / cut them; <kbd>⌘</kbd> <kbd>V</kbd> pastes them back as blocks, also in another page {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them as blocks, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Line break within the same block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Undo / redo |

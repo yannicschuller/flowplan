@@ -64,7 +64,7 @@ The same passage of the same web page is added only once: highlighting it again 
 
 A green check mark on the icon confirms the save, a red exclamation mark reports an error (such as an expired token).
 
-After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows **Saving …**, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}
+After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds (not while the pointer or the focus is in it; <kbd>Esc</kbd> closes it {since=0.18.0}) and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows **Saving …**, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}
 
 Change the shortcuts in Chrome at `chrome://extensions/shortcuts`, in Firefox under **Add-ons → gear → Manage Extension Shortcuts**.
 

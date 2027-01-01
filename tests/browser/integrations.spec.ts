@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("tokens, calendar subscriptions, e-mail channel and admin backup work from the interface", async ({ page, playwright }, info) => {
   test.skip(info.project.name !== "desktop", "Settings flows are the same on mobile.");
+  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   // Settings levels (#294): these settings are for experts.
@@ -39,13 +40,25 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
   await expect(revoke).toHaveCount(0);
   expect(await works()).toBe(401);
 
-  // E-mail channel per notification kind.
+  // E-mail channel per notification kind: offered where the instance sends any.
+  await page.route("**/api/bootstrap*", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    await route.fulfill({ response, json: { ...json, instance: { ...json.instance, mail: true } } });
+  });
+  // The timed refresh every 10 s, as without the live signal (#383): the page
+  // itself comes without the route, its next answer has it.
+  await page.route("**/api/live?*", (route) => route.abort());
   await page.goto("/#settings/notifications");
+  await page.reload();
   const mention = page.getByRole("switch", { name: "Erwähnungen per E-Mail" });
-  await expect(mention).toBeChecked();
+  await expect(mention).toBeChecked({ timeout: 30_000 });
   await mention.uncheck();
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).notificationPrefs.mention.email).toBe(false);
   await mention.check();
+  await page.unroute("**/api/bootstrap*");
+  await page.unroute("**/api/live?*");
 
   // Calendar subscription of a calendar view.
   const created = await page.request.post("/api/command", {

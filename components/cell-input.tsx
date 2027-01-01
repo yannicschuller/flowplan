@@ -172,7 +172,12 @@ function CellInputBody({
   relationCreate,
   relationFilter,
   keep = false,
+  describedBy,
+  autoComplete,
 }: {
+  // Forms: the explanation of the question, and what the browser may fill in.
+  describedBy?: string;
+  autoComplete?: string;
   // A required property's value that may not become empty (CellInput).
   keep?: boolean;
   // Select and multi-select values with the search (#423,
@@ -517,6 +522,8 @@ function CellInputBody({
   const input = (
     <input
       aria-label={unit ? `${f.name} (${unit})` : f.name}
+      aria-describedby={describedBy}
+      autoComplete={autoComplete}
       onPaste={
         unit
           ? (e) => {

@@ -3,11 +3,12 @@
 // lib/flowlets.ts): whether the instance allows them, which network
 // origins they may reach (FLOWLETS_NETWORK=off keeps them off the network
 // regardless) and a switch per Flowlet that blocks it everywhere.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { PuzzlePiece } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { EmptyState, SettingGroup, SettingRow, StatusBadge, useSaveButton, SaveActions } from "../../settings-ui";
+import { EmptyState, GroupLoading, SettingGroup, SettingRow, StatusBadge, useSaveButton, SaveActions } from "../../settings-ui";
+import { useLoad } from "../../use-load";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean; publisher: string | null };
@@ -20,16 +21,8 @@ export function FlowletAdminSettings() {
   const [draft, setDraft] = useState(stored);
   const [status, run] = useSaveButton();
   const [error, setError] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const { data: rows, error: failed, reload: load } = useLoad(async () => (await api<{ flowlets: Row[] }>("/api/admin/flowlets")).flowlets, { onError: setError });
   useEffect(() => setDraft(stored), [stored]);
-  const load = useCallback(async () => {
-    try {
-      setRows((await api<{ flowlets: Row[] }>("/api/admin/flowlets")).flowlets);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
   return (
     <SettingGroup
       id="flowlets"
@@ -65,15 +58,17 @@ export function FlowletAdminSettings() {
         <div className="admin-text-setting multiline">
           <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setDraft(e.target.value)} />
           <SaveActions dirty={draft !== stored} status={status} onDiscard={() => setDraft(stored)} onSave={() => void run(() => save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }))} />
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
         </div>
       </SettingRow>
       <SettingRow wide label={t("Flowlets dieser Instanz", "Flowlets of this instance")} description={t("Gesperrt lädt ein Flowlet nicht mehr. Eines aus dem Marketplace ist dann in allen Arbeitsbereichen gesperrt und lässt sich nicht neu installieren.", "Blocked, a Flowlet no longer loads. One from the Marketplace is then blocked in every workspace and can't be installed again.")}>
-        {rows.length ? (
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {!rows ? (
+          <GroupLoading error={failed} onRetry={load} />
+        ) : rows.length ? (
           <ul className="flowlet-versions">
             {rows.map((row) => (
               <li key={row.id} className="flowlet-version">
@@ -88,7 +83,10 @@ export function FlowletAdminSettings() {
                     type="button"
                     className="button"
                     aria-label={`${row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block||account")}: ${row.name}`}
-                    onClick={() => void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message))}
+                    onClick={() => {
+                      setError("");
+                      void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message));
+                    }}
                   >
                     {row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block||account")}
                   </button>

@@ -5,16 +5,19 @@
 // banners each person clicks away once (./banners.tsx), and where the
 // Feedback entries lead (./feedback.tsx, #846).
 import { clockOptions } from "@/lib/clock";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { OpsOverview } from "@/lib/admin-ops";
+import { LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { ConfirmButton } from "../../confirm-button";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminLoading, AdminPending } from "../shell";
 import { AdminStatus, InstanceText, type StatusItem } from "./parts";
 import { BannersSection } from "./banners";
 import { FeedbackSettings } from "./feedback";
@@ -34,16 +37,15 @@ const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset(
 export default function MaintenanceSection() {
   const t = useT();
   const { data, onError } = useAdminData();
-  // undefined while loading the stored notice.
-  const [notice, setNotice] = useState<Notice | undefined>(undefined);
-  const report = useRef(onError);
-  report.current = onError;
-  useEffect(() => {
-    api<OpsOverview>("/api/admin/operations")
-      .then((r) => setNotice(r.maintenance))
-      .catch((e: Error) => report.current(e.message));
-  }, []);
-  if (!data || notice === undefined) return <AdminLoading />;
+  const stored = useLoad(async () => ({ notice: (await api<OpsOverview>("/api/admin/operations")).maintenance }), { onError });
+  if (!data) return <AdminPending />;
+  if (!stored.data)
+    return (
+      <LoadState error={stored.error} onRetry={stored.reload}>
+        <AdminLoading />
+      </LoadState>
+    );
+  const { notice } = stored.data;
   const now = Date.now();
   const phase = !notice ? "none" : notice.end <= now ? "past" : notice.start > now ? "planned" : "now";
   const banner = data.settings.announcement.trim();
@@ -79,7 +81,7 @@ export default function MaintenanceSection() {
           placeholder={t("z. B. Ab Montag gilt die neue Ablage", "e.g. The new filing applies from Monday")}
         />
       </SettingGroup>
-      <MaintenanceWindow notice={notice} phase={phase} onSaved={setNotice} />
+      <MaintenanceWindow notice={notice} phase={phase} onSaved={(notice) => stored.set({ notice })} />
       <BannersSection />
       <FeedbackSettings />
     </>
@@ -92,6 +94,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
   const [start, setStart] = useState(notice ? localInput(notice.start) : "");
   const [end, setEnd] = useState(notice ? localInput(notice.end) : "");
   const [editing, setEditing] = useState(!!notice);
+  const inline = useInlineForm<HTMLFormElement>(editing);
   const [status, run] = useSaveButton();
   const send = (next: { message: string; start: number; end: number } | null) =>
     run(async () => {
@@ -126,7 +129,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
             icon={<Megaphone size={18} />}
             title={t("Keine Wartung geplant", "No maintenance planned")}
             action={
-              <button type="button" className="button" onClick={() => setEditing(true)}>
+              <button ref={inline.opener} type="button" className="button" onClick={() => setEditing(true)}>
                 {t("Wartung ankündigen", "Announce maintenance")}
               </button>
             }
@@ -136,6 +139,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
         </div>
       ) : (
         <form
+          ref={inline.form}
           className="admin-maintenance-form"
           aria-label={t("Wartungshinweis", "Maintenance notice")}
           onSubmit={(e) => {

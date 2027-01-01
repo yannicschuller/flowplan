@@ -39,7 +39,7 @@ test("⌘K runs commands; focus mode counts words towards a goal", async ({ page
   await page.keyboard.type("Eins zwei drei vier fünf");
   await (await openPalette(page)).fill(">fokus");
   await page.getByLabel("Suchen oder Befehl").press("Enter");
-  const bar = page.getByRole("status", { name: "Fokusmodus" });
+  const bar = page.getByRole("region", { name: "Fokusmodus" });
   await expect(bar).toContainText("5 Wörter");
   await expect(page.locator(".sidebar")).toBeHidden();
   await bar.getByLabel("Wortziel").fill("10");
@@ -47,8 +47,12 @@ test("⌘K runs commands; focus mode counts words towards a goal", async ({ page
   await page.keyboard.press("End");
   await page.keyboard.type(" sechs sieben acht neun zehn");
   await expect(bar).toContainText("Ziel erreicht");
+  // Said once, at the goal; the count itself is no live region (#2025).
+  await expect(page.locator('.sr-only[aria-live="polite"]', { hasText: "Ziel erreicht" })).toHaveCount(1);
+  await expect(bar.locator("[aria-live], [role=status]")).toHaveCount(0);
   await bar.getByRole("button", { name: "Fokusmodus beenden" }).click();
   await expect(bar).toHaveCount(0);
+  await expect(page.locator("main")).toBeFocused();
   if (info.project.name === "desktop") await expect(page.locator(".sidebar")).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Besprechungen: Im Dialog „Einwilligung“ liegen „Hochladen“ und „Aufnahme starten“ nicht mehr über dem Schließen-Knopf.",
+  "en": "Meetings: in the “Consent” dialog, “Upload” and “Start recording” no longer lie over the close button.",
+  "fr": "Réunions : dans la fenêtre de consentement, les boutons d’envoi et d’enregistrement ne recouvrent plus le bouton de fermeture.",
+  "zh": "会议：在同意对话框中，上传和开始录音按钮不再遮住关闭按钮。",
+  "issues": [
+    2027
+  ]
+}

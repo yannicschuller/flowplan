@@ -6906,7 +6906,7 @@ export type CommandChatRetentionResult = {
   retentionDays: number | null;
 };
 
-/** Pin a chat message to its conversation. Who may post there pins (`on: false` unpins); at most 50 per conversation. GET /api/chat/messages lists them in `pinned`. */
+/** Pin a chat message to its conversation. Who may post there pins (`on: false` unpins); at most 50 per conversation. GET /api/chat/messages lists their IDs in `pinned`, GET /api/chat/pins has the messages. */
 export type CommandChatPin = {
   action: "chat.pin";
   messageId: string;
@@ -7830,6 +7830,11 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/chat/messages`, { query }, options);
   }
 
+  /** The pinned messages of a chat conversation — Since 0.18.0. The messages `pinned` of `GET /api/chat/messages` names, wherever in the history or in a thread they are, oldest first. Answered with `Cache-Control: no-store`. (GET /api/chat/pins) */
+  async chatPins(query: { channel: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/chat/pins`, { query }, options);
+  }
+
   /** A chat thread — A message (or a reply's thread) with all its replies. Answered with `Cache-Control: no-store`. (GET /api/chat/thread) */
   async chatThread(query: { message: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/chat/thread`, { query }, options);
@@ -8295,7 +8300,7 @@ export class FlowplanClient {
   }
 
   /** Media library — Files of the pages you may read, 60 per call. (GET /api/media) */
-  async media(query: { workspace: string; kind?: "all" | "image" | "video" | "audio" | "pdf" | "model" | "other"; q?: string; page?: string; offset?: number; usage?: "all" | "unused" }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  async media(query: { workspace: string; kind?: "all" | "image" | "video" | "audio" | "pdf" | "model" | "document" | "other"; q?: string; page?: string; offset?: number; usage?: "all" | "unused" }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/media`, { query }, options);
   }
 

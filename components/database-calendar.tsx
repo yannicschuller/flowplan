@@ -72,6 +72,9 @@ import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
+import { announce } from "@/lib/announce";
+import { opensKeyboard } from "./dialog-focus";
+import { firstField, focusSoon } from "./focus-after";
 
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
@@ -750,7 +753,14 @@ export default function DatabaseCalendar({
         ? { months: delta }
         : { days: delta * (config.mode === "week" ? 7 : 1) },
     );
-    if (date.year >= 1 && date.year <= 9999) setAnchor(date.toString());
+    if (date.year >= 1 && date.year <= 9999) show(date.toString());
+  }
+  // The arrows and "Heute": the period is said as well, as nothing but the
+  // grid changes (within a month not even its heading).
+  function show(date: string) {
+    setAnchor(date);
+    const month = Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, { month: "long", year: "numeric" });
+    announce(config.mode === "month" ? month : config.mode === "week" ? `${t("Kalenderwoche", "Calendar week")} ${weekOf(date)}, ${month}` : dayLabel(date));
   }
   const undated = rows.filter((r) => !ranges.get(r.id));
   const unscheduleTarget =
@@ -766,19 +776,21 @@ export default function DatabaseCalendar({
           <button
             className="icon-button"
             aria-label={t("Vorheriger Zeitraum", "Previous period")}
+            title={t("Vorheriger Zeitraum", "Previous period")}
             onClick={() => navigate(-1)}
           >
             <CaretLeft />
           </button>
           <button
             className="button compact"
-            onClick={() => setAnchor(dateInZone(zone))}
+            onClick={() => show(dateInZone(zone))}
           >
             {t("Heute", "Today")}
           </button>
           <button
             className="icon-button"
             aria-label={t("Nächster Zeitraum", "Next period")}
+            title={t("Nächster Zeitraum", "Next period")}
             onClick={() => navigate(1)}
           >
             <CaretRight />
@@ -909,7 +921,17 @@ export default function DatabaseCalendar({
           className="calendar-zone"
           onSubmit={(e) => {
             e.preventDefault();
-            void configure({ ...config, timeZone: zoneDraft });
+            // The button is disabled once the zone is saved, and the row gone
+            // when it is the device's own again.
+            const form = e.currentTarget;
+            const area = form.parentElement;
+            void configure({ ...config, timeZone: zoneDraft }).then(() =>
+              focusSoon(() => {
+                if (!form.isConnected) return area?.querySelector(".calendar-zone-toggle");
+                const field = firstField(form);
+                return field && !opensKeyboard(field) ? field : null;
+              }, document.body),
+            );
           }}
         >
           <label>

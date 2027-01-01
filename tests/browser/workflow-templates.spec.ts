@@ -174,7 +174,10 @@ test("every template: created through its assistant, dry-run and activated", asy
       const dialog = page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Als Entwurf erstellen" })).toBeDisabled();
+      // What is missing stands beside the button.
+      await expect(dialog.getByText(/^Noch offen: /)).toBeVisible();
       await fill(dialog);
+      await expect(dialog.getByText(/^Noch offen: /)).toHaveCount(0);
       if (id === "form-triage") await shot(page, "templates-assistant");
       await dialog.getByRole("button", { name: "Als Entwurf erstellen" }).click();
       await expect(dialog).toBeHidden();

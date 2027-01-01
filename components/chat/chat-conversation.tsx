@@ -17,6 +17,8 @@ import { ArrowDown, ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
+import { focusSoon, useLiveWhen } from "../focus-after";
+import { useBackLayer } from "../use-back-layer";
 import { showToast, showUndo } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
@@ -25,6 +27,7 @@ import { ChatComposer } from "./chat-composer";
 import { useMessageKeys } from "./message-keys";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
+import { useLoad } from "../use-load";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { ThreadMessages } from "./thread-messages";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
@@ -57,6 +60,41 @@ function reading(box: HTMLElement) {
 
 // One's own message to be sent later (GET /api/chat/scheduled).
 type Scheduled = { id: string; text: string | null; cipher: string | null; threadId: string | null; alsoChannel: boolean; mentions?: string[]; mentionsChannel?: boolean; attachments: string[]; sendAt: number };
+
+// The list under the pin: the messages themselves, also from further back
+// than what the conversation has loaded.
+function PinnedMessages({ channelId, pinned, spaceId }: { channelId: string; pinned: string[]; spaceId: string | null }) {
+  const t = useT();
+  const { data: messages, error, reload } = useLoad(async () => (await api<{ messages: ChatMessage[] }>(`/api/chat/pins?channel=${channelId}`)).messages, { key: channelId });
+  const ids = pinned.join();
+  const seen = useRef(ids);
+  useEffect(() => {
+    if (seen.current === ids) return;
+    seen.current = ids;
+    void reload();
+  }, [ids, reload]);
+  useE2ee();
+  useEffect(() => {
+    if (spaceId && messages) void decryptChats(spaceId, channelId, messages);
+  }, [spaceId, channelId, messages]);
+  return (
+    <div className="chat-pins" role="group" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
+      {messages ? (
+        messages
+          .filter((m) => pinned.includes(m.id))
+          .map((m) => (
+            <a key={m.id} href={`#${chatHash(channelId, m.id)}`} className="chat-pin">
+              <PushPin size={12} aria-hidden="true" /> <strong>{m.author?.name}</strong> <span>{((m.cipher ? decryptedChat(m.id, m.cipher) : m.text) ?? "").slice(0, 120)}</span>
+            </a>
+          ))
+      ) : (
+        <LoadState error={error} onRetry={() => void reload()} size="sm">
+          <p className="muted">{t("Lädt …", "Loading …")}</p>
+        </LoadState>
+      )}
+    </div>
+  );
+}
 
 export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
   const t = useT();
@@ -99,6 +137,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [thread, setThread] = useState<string | null>(null);
   useEffect(() => setThread(null), [channelId]);
+  const root = useRef<HTMLDivElement>(null);
+  // In the thread first, where a message can stand a second time.
+  const messageEl = (id: string) => [...(root.current?.querySelectorAll<HTMLElement>(`[data-chat-message="${CSS.escape(id)}"]`) ?? [])].at(-1);
+  const closeThread = () => {
+    setThread(null);
+    if (thread) focusSoon(() => (root.current?.querySelector(".chat-thread") ? null : messageEl(thread)));
+  };
+  useBackLayer(!!thread, closeThread);
   const [settings, setSettings] = useState(false);
   const [makeOf, setMakeOf] = useState<{ m: ChatMessage; kind: "task" | "page" } | null>(null);
   const [remind, setRemind] = useState<ChatMessage | null>(null);
@@ -260,6 +306,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     return () => observer.disconnect();
   }, [conv.loaded, channelId, count]);
   // Older pages while the top is near.
+  const [olderComing, setOlderComing] = useState(false);
+  useEffect(() => setOlderComing(false), [conv.olderAnswers, conv.loaded]);
+  const live = useLiveWhen(conv.loaded && !olderComing);
   const answers = useRef(0);
   answers.current = conv.olderAnswers;
   useEffect(() => {
@@ -268,7 +317,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     if (!el || !box || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && conv.loadOlder()) anchor.current = { answers: answers.current, at: reading(box) };
+        if (!entry.isIntersecting || !conv.loadOlder()) return;
+        anchor.current = { answers: answers.current, at: reading(box) };
+        setOlderComing(true);
       },
       { root: box, rootMargin: "300px 0px 0px 0px" },
     );
@@ -435,9 +486,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     remove: (m) => {
       void confirmDanger(t("Diese Nachricht löschen?", "Delete this message?"), t("Löschen", "Delete")).then(async (ok) => {
         if (!ok) return;
+        const el = messageEl(m.id);
+        const from = el?.contains(document.activeElement) ? document.activeElement : document.body;
         try {
           await api("/api/command", { action: "chat.delete", messageId: m.id });
           await conv.catchUp();
+          // Its tools go away, the message itself stays.
+          focusSoon(() => (el?.querySelector(".chat-message-tools") ? null : el), from);
           if (thread) void threadState.reload();
         } catch (e) {
           reportError(e);
@@ -478,6 +533,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
   const threadState = useThread(channelId, thread);
+  const threadLive = useLiveWhen(!!threadState.parent);
   // One's own messages not confirmed yet: shown here again after leaving the
   // conversation or reloading, until they went out or were discarded.
   const { put: putMessages, messages: shownMessages, loaded } = conv;
@@ -632,7 +688,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         </LoadFailed>
       </div>
     );
-  const pinnedMessages = conv.messages.filter((m) => conv.pinned.includes(m.id));
   // Read receipts of a direct conversation: who read one's own last message.
   const lastStored = [...conv.messages].reverse().find((m) => !m.pending && !m.deleted);
   const seenBy =
@@ -640,7 +695,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       ? channel.receipts.filter((r) => r.seq >= lastStored.seq).map((r) => people.get(r.userId) ?? "")
       : [];
   return (
-    <div className={`chat-conversation${thread ? " with-thread" : ""}${pane ? " in-pane" : ""}`} data-chat-channel={channelId}>
+    <div ref={root} className={`chat-conversation${thread ? " with-thread" : ""}${pane ? " in-pane" : ""}`} data-chat-channel={channelId}>
       <section className="chat-main" aria-label={title}>
         <header className="chat-header">
           {onBack && (
@@ -729,15 +784,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         {channel && !channel.rules.voice && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
         {/* A voice room (schema 187): its call always open, one click in. */}
         {channel && channel.rules.voice && !channel.archived && <VoiceRoomBar ctx={ctx} channelId={channelId} mayStart={channel.mayCall} call={call} />}
-        {showPins && pinnedMessages.length > 0 && (
-          <div className="chat-pins" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
-            {pinnedMessages.map((m) => (
-              <a key={m.id} href={`#${chatHash(channelId, m.id)}`} className="chat-pin">
-                <PushPin size={12} aria-hidden="true" /> <strong>{m.author?.name}</strong> <span>{(textOf(m) ?? "").slice(0, 120)}</span>
-              </a>
-            ))}
-          </div>
-        )}
+        {showPins && conv.pinned.length > 0 && <PinnedMessages key={channelId} channelId={channelId} pinned={conv.pinned} spaceId={keyOpen ? spaceId : null} />}
         {encrypted && !keyOpen && (
           <div className="chat-locked" role="status">
             <Lock size={14} aria-hidden="true" />
@@ -752,7 +799,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           ref={listRef}
           onKeyDown={keys.onKeyDown}
           role="log"
-          aria-live="polite"
+          aria-live={live}
           aria-relevant="additions"
           aria-label={t("Nachrichten", "Messages")}
           onScroll={(e) => {
@@ -867,16 +914,26 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         )}
       </section>
       {thread && (
-        <aside className="chat-thread" aria-label={t("Thread", "Thread")}>
+        <aside
+          className="chat-thread"
+          aria-label={t("Thread", "Thread")}
+          onKeyDown={(e) => {
+            // What took the key itself (suggestions, an edit, a menu) keeps it.
+            if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            closeThread();
+          }}
+        >
           <header className="chat-header">
             <h2>{t("Thread", "Thread")}</h2>
-            <button type="button" className="icon-button" aria-label={t("Thread schließen", "Close thread")} onClick={() => setThread(null)}>
+            <button type="button" className="icon-button" aria-label={t("Thread schließen", "Close thread")} onClick={closeThread}>
               <X size={18} />
             </button>
           </header>
           <ThreadMessages
             key={thread}
             label={t("Antworten", "Replies")}
+            live={threadLive}
             last={threadState.parent ? (threadState.replies.at(-1)?.id ?? threadState.parent.id) : null}
             writing={!!threadState.replies.at(-1)?.pending}
             goal={target.thread === thread && target.id !== thread ? target.id : null}

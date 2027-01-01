@@ -128,15 +128,13 @@ export function SlackImportRow() {
           </FileButton>
         )}
         {(step.kind === "upload" || step.kind === "running") && (
-          <div className="import-sources-progress" role="status">
-            <progress max={1} value={step.share ?? undefined} />
-            <span>
-              {step.kind === "upload"
-                ? step.share === null
-                  ? t("Wird geprüft …", "Checking …")
-                  : t(`Hochladen … ${Math.round(step.share * 100)} %`, `Uploading … ${Math.round(step.share * 100)} %`)
-                : t("Import läuft …", "Importing …")}
+          <div className="import-sources-progress">
+            <progress max={1} value={step.share ?? undefined} aria-label={t("Fortschritt", "Progress")} />
+            {/* Only the phase is read out, not every percent. */}
+            <span role="status">
+              {step.kind === "upload" ? (step.share === null ? t("Wird geprüft …", "Checking …") : t("Wird hochgeladen …", "Uploading …")) : t("Import läuft …", "Importing …")}
             </span>
+            {step.kind === "upload" && step.share !== null && <span>{Math.round(step.share * 100)} %</span>}
           </div>
         )}
         {step.kind === "preview" && (

@@ -46,6 +46,8 @@ import {
   type SavedRange,
   type Scale,
 } from "@/lib/timeline-scale";
+import { announce } from "@/lib/announce";
+import { focusSoon } from "./focus-after";
 
 type Translate = (de: string, en: string) => string;
 const storage = () => {
@@ -488,15 +490,24 @@ export function GoToDate({ frame, t }: { frame: TimelineFrame; t: Translate }) {
 }
 // ‹ Heute › and the zoom: −, slider, +, Einpassen.
 export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; t: Translate; extra?: React.ReactNode }) {
+  // The days that are visible then (VisibleRange beside the buttons), said
+  // once after a press: they change with every scroll, so no live region.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const move = (event: React.MouseEvent<HTMLElement>, go: () => void) => {
+    const bar = event.currentTarget.parentElement;
+    go();
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => announce(bar?.querySelector(".timeline-visible")?.textContent || ""), 400);
+  };
   return (
     <>
-      <button className="icon-button" aria-label={t("Timeline: vorheriger Zeitraum", "Timeline: previous period")} title={t("Zurück", "Back")} onClick={() => frame.step(-1)}>
+      <button className="icon-button" aria-label={t("Timeline: vorheriger Zeitraum", "Timeline: previous period")} title={t("Zurück", "Back")} onClick={(e) => move(e, () => frame.step(-1))}>
         <span aria-hidden="true">‹</span>
       </button>
-      <button className="button compact" onClick={frame.showToday} title={t("Heute (T)", "Today (T)")}>
+      <button className="button compact" onClick={(e) => move(e, frame.showToday)} title={t("Heute (T)", "Today (T)")}>
         {t("Heute", "Today")}
       </button>
-      <button className="icon-button" aria-label={t("Timeline: nächster Zeitraum", "Timeline: next period")} title={t("Weiter", "Forward")} onClick={() => frame.step(1)}>
+      <button className="icon-button" aria-label={t("Timeline: nächster Zeitraum", "Timeline: next period")} title={t("Weiter", "Forward")} onClick={(e) => move(e, () => frame.step(1))}>
         <span aria-hidden="true">›</span>
       </button>
       {extra}
@@ -507,12 +518,17 @@ export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; 
 // the settings.
 export function TimelineZoom({ frame, t }: { frame: TimelineFrame; t: Translate }) {
   const { dayWidth } = frame;
+  // At a limit the button is disabled: the other one takes the focus.
+  const press = (button: HTMLButtonElement, zoom: () => void, other: Element | null) => {
+    zoom();
+    requestAnimationFrame(() => button.disabled && focusSoon(() => other, document.body));
+  };
   return (
     <span className="timeline-zoom" role="group" aria-label={t("Zoom", "Zoom")}>
-      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={frame.zoomOut}>
+      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomOut, e.currentTarget.nextElementSibling)}>
         <span aria-hidden="true">−</span>
       </button>
-      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={frame.zoomIn}>
+      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomIn, e.currentTarget.previousElementSibling)}>
         <span aria-hidden="true">+</span>
       </button>
       <button className="button compact" onClick={frame.fit} title={t("Alles einpassen (F)", "Fit everything (F)")}>

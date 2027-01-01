@@ -21,7 +21,9 @@ const viewOf = async (params: Props["params"]) => {
 };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { view } = await viewOf(params);
-  return { title: view.state === "open" ? view.page.title : "Flowplan", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const t = await serverT();
+  // Closed: app/collect/not-found.tsx has its own.
+  return { title: view.state === "open" ? view.page.title : t("Dieser Link ist geschützt", "This link is protected"), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function Page({ params }: Props) {

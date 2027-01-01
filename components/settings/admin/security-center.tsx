@@ -20,7 +20,7 @@ import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { showToast } from "../../toast";
 import { BarChart, Legend } from "../../charts";
-import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
+import { EmptyState, GroupLoading, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { Select } from "../../select";
@@ -572,7 +572,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
   }, [id, version, listed?.count, listed?.lastAt, listed?.resolvedAt]);
   useEffect(() => {
     document.getElementById("incident-title")?.focus({ preventScroll: false });
-  }, [id]);
+  }, [id, d?.incident.id]);
   // Actions answer with the overview; the page then loads the incident again.
   const actHere: Act = async (body, question, done) => {
     const worked = await act(body, question, done);
@@ -897,21 +897,27 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
   const [kind, setKind] = useState("");
   const [page, setPage] = useState<EventPage | null>(null);
   const [loading, setLoading] = useState(false);
+  // The chosen filter's events could not be loaded: not "none".
+  const [failed, setFailed] = useState<unknown>(null);
+  // The newest request counts: an older answer that arrives later is dropped.
+  const asked = useRef(0);
   const filtered = severity !== "all" || kind !== "";
   // The first page follows the live overview; filters and "more" load their own.
   const shown = page ?? (filtered ? { events: [], more: false } : first);
-  // The newest request counts: an older answer that arrives later is dropped.
-  const asked = useRef(0);
   const load = async (next: { severity: string; kind: string }, before?: number) => {
     const request = ++asked.current;
     setLoading(true);
+    setFailed(null);
+    if (!before) setPage(null);
     try {
       const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(before ? { before: String(before) } : {}) });
       const answer = await api<EventPage>(`${URL}?${query}`);
       if (request !== asked.current) return;
-      setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
+      setPage(before ? { events: [...shown.events, ...answer.events], more: answer.more } : answer);
     } catch (e) {
-      if (request === asked.current) onError((e as Error).message);
+      if (request !== asked.current) return;
+      if (before) onError((e as Error).message);
+      else setFailed(e);
     } finally {
       if (request === asked.current) setLoading(false);
     }
@@ -921,8 +927,9 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
     setKind(next.kind);
     if (next.severity === "all" && !next.kind) {
       asked.current++;
-      setLoading(false);
       setPage(null);
+      setFailed(null);
+      setLoading(false);
     } else void load(next);
   };
   return (
@@ -954,7 +961,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         label={t("Sicherheitsereignisse", "Security events")}
         rows={shown.events}
         rowKey={(e) => String(e.id)}
-        empty={loading ? <p className="muted">{t("Wird geladen …", "Loading …")}</p> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
+        empty={loading || failed ? <GroupLoading error={failed} onRetry={() => void load({ severity, kind })} /> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
         columns={[
           { key: "at", header: t("Zeit", "Time||moment"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {

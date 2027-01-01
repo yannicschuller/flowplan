@@ -46,28 +46,31 @@ export function useAppOfflineOffer(userId: string, workspaceId: string, guest: b
   }, [userId, workspaceId, guest, demo]);
   if (progress)
     return (
-      <div className="offline-refresh-status" role="status">
-        {`${t("Wird gespeichert …", "Saving …")} ${progress[0]} ${t("von", "of")} ${progress[1]}`}
+      <div className="offline-refresh-status">
+        {/* The count goes up page by page: it is not read out. */}
+        <span role="status">{t("Wird gespeichert …", "Saving …")}</span> {`${progress[0]} ${t("von", "of")} ${progress[1]}`}
       </div>
     );
   if (!outcome) return null;
   const n = outcome.pages ?? 0;
   const pagesText = n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`);
   return (
-    <div className="offline-refresh-status" role="status">
-      {outcome.result === "signed-out"
-        ? t(
-            "Du wurdest abgemeldet – melde dich erneut an, um die Offline-Kopie zu aktualisieren.",
-            "You were signed out – sign in again to update the offline copy.",
-          )
-        : outcome.result === "incomplete"
+    <div className="offline-refresh-status">
+      <span role="status">
+        {outcome.result === "signed-out"
           ? t(
-              "Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.",
-              "Not every page could be stored – they follow with the next update.",
+              "Du wurdest abgemeldet – melde dich erneut an, um die Offline-Kopie zu aktualisieren.",
+              "You were signed out – sign in again to update the offline copy.",
             )
-          : outcome.result === "failed"
-            ? t("Die Offline-Kopie konnte nicht gespeichert werden.", "The offline copy could not be stored.")
-            : t(`${pagesText} auf diesem Gerät offline verfügbar.`, `${pagesText} available offline on this device.`)}
+          : outcome.result === "incomplete"
+            ? t(
+                "Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.",
+                "Not every page could be stored – they follow with the next update.",
+              )
+            : outcome.result === "failed"
+              ? t("Die Offline-Kopie konnte nicht gespeichert werden.", "The offline copy could not be stored.")
+              : t(`${pagesText} auf diesem Gerät offline verfügbar.`, `${pagesText} available offline on this device.`)}
+      </span>
     </div>
   );
 }

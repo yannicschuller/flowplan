@@ -109,6 +109,7 @@ test("plan a meeting, check the devices, admit a waiting guest from the banner i
     await expect(guest.locator(".dc-video")).toBeVisible({ timeout: 15_000 });
     await guest.getByRole("button", { name: "In den Warteraum" }).click();
     await expect(guest.getByText("Du bist im Warteraum.")).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByRole("heading", { name: "Du bist im Warteraum." })).toBeFocused();
     await expect(guest.getByText("Du bist als Nächstes dran.")).toBeVisible({ timeout: 15_000 });
     expect((await guestContext.cookies()).filter((c) => c.name !== "flowplan-lang")).toEqual([]);
 

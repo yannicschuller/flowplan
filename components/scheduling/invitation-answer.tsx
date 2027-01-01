@@ -3,9 +3,12 @@
 // the meeting – title, time, organiser, agenda – and the answer, or the
 // poll's times to vote on. Nothing about the other people invited. An
 // answer is sent only with a click (POST), never by opening the link.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "../i18n";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { LoadState } from "../load-state";
+import { useLoad } from "../use-load";
+import { LOCALE_TAG, tr } from "@/lib/locale-tag";
+import { serverAsk } from "@/lib/server-fetch";
 import { formatWhen, formatWholeDay, type MeetingResponse } from "./meeting-format";
 import "@/app/scheduling.css";
 
@@ -22,25 +25,15 @@ type Invitation = {
   poll: { id: string; startsAt: number; vote: string | null }[] | null;
   join: string | null;
 };
-async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-  return data;
-}
+const ask = <T extends object>(url: string, body?: unknown) => serverAsk<T>(tr, url, body);
 
 export function InvitationAnswer({ token }: { token: string }) {
   const t = useT();
-  const [inv, setInv] = useState<Invitation | null>(null);
+  const { data: inv, error: failed, reload, set: setInv } = useLoad(() => ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`), { key: token });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`)
-      .then(setInv)
-      .catch((e) => setError((e as Error).message));
-  }, [token]);
-  // Each try starts afresh: an old error does not stay beside the new
-  // confirmation, and the same confirmation is said again.
+  // Emptied first: no old message beside the new one, and the same words
+  // are said again.
   const begin = () => {
     setError(null);
     setSaved(null);
@@ -49,7 +42,7 @@ export function InvitationAnswer({ token }: { token: string }) {
     begin();
     try {
       await ask("/api/meet/respond", { t: token, response });
-      setInv((i) => (i ? { ...i, response } : i));
+      setInv((i) => ({ ...i, response }));
       setSaved(t("Deine Antwort ist gespeichert.", "Your answer is saved."));
     } catch (e) {
       setError((e as Error).message);
@@ -59,7 +52,7 @@ export function InvitationAnswer({ token }: { token: string }) {
     begin();
     try {
       const { poll } = await ask<{ poll: Invitation["poll"] }>("/api/meet/vote", { t: token, votes: { [slot]: value } });
-      setInv((i) => (i ? { ...i, poll } : i));
+      setInv((i) => ({ ...i, poll }));
       setSaved(t("Deine Stimme ist gespeichert.", "Your vote is saved."));
     } catch (e) {
       setError((e as Error).message);
@@ -72,7 +65,9 @@ export function InvitationAnswer({ token }: { token: string }) {
         {!inv ? (
           <>
             <h1>{t("Einladung", "Invitation")}</h1>
-            <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+            <LoadState size="sm" error={failed} onRetry={reload}>
+              <p role="status">{t("Lädt …", "Loading …")}</p>
+            </LoadState>
           </>
         ) : (
           <>

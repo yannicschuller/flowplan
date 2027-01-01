@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/clock";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import {
@@ -49,6 +49,7 @@ import { notificationCategories, type NotificationCategory } from "@/lib/notific
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
+import { useNextRow } from "./focus-after";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
@@ -150,11 +151,16 @@ export function Inbox(props: InboxProps) {
         ? list.filter((n) => !ids.has(n.id))
         : list.map((n) => (ids.has(n.id) ? { ...n, read_at: op === "read" ? n.read_at || new Date().toISOString() : null } : n)),
     );
+  // The button that removed a row goes with it: on to the next one.
+  const root = useRef<HTMLDivElement>(null);
+  const leave = useNextRow(() => root.current?.querySelectorAll("button.notification-row, .notification-open"));
   // One or several at once: one command (notification.bulk).
   const change = (list: Item[], op: "read" | "unread" | "delete") => {
     const target = op === "read" ? list.filter((i) => i.unread) : op === "unread" ? list.filter((i) => !i.unread) : list;
     if (!target.length) return;
     const ids = target.map((i) => i.n.id);
+    if (op === "delete" || filter === "unread")
+      leave(root.current?.querySelector(list.length > 1 ? `[data-cluster="${list[0].n.id}"]` : `[data-notification="${ids[0]}"]`));
     patchOlder(new Set(ids), op);
     void props.act(
       ids.length === 1 && op !== "delete"
@@ -229,8 +235,10 @@ export function Inbox(props: InboxProps) {
     const workspace = added ? props.workspaces.find((w) => w.id === added) : undefined;
     // Someone asks for access for a person (#528): decided right here.
     const request = i.line.subtype === "share_request" && i.n.page_id ? notificationParams(i.n).email : undefined;
-    const decide = (decision: "approve" | "decline") =>
+    const decide = (decision: "approve" | "decline") => {
+      leave(root.current?.querySelector(`[data-notification="${i.n.id}"]`));
       void props.act({ action: "share.request.decide", pageId: i.n.page_id, email: request, decision }).then((done) => done && patchOlder(new Set([i.n.id]), "delete"));
+    };
     const face = (
       <span className="inbox-face" data-category={i.line.category} data-severity={i.line.severity}>
         {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={17} weight="bold" aria-hidden />}
@@ -398,7 +406,7 @@ export function Inbox(props: InboxProps) {
           : `${list.length}× ${first.line.title}`;
     return (
       <Fragment key={key}>
-        <li className={`notification-item inbox-cluster${unread ? " unread" : ""}`}>
+        <li className={`notification-item inbox-cluster${unread ? " unread" : ""}`} data-cluster={first.n.id}>
           <button type="button" className="notification-row" aria-expanded={isOpen} onClick={toggle}>
             <span className="inbox-dot" aria-hidden="true" />
             {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
@@ -466,7 +474,7 @@ export function Inbox(props: InboxProps) {
   const unreadTotal = Math.max(props.unread, items.filter((i) => i.unread).length);
 
   return (
-    <div className="inbox">
+    <div className="inbox" ref={root}>
       {props.onRefresh && <PullToRefresh onRefresh={props.onRefresh} />}
       <header className="inbox-header">
         <div>

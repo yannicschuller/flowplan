@@ -1460,6 +1460,15 @@ export async function channelMessages(user: Identity, input: { channelId: string
   };
 }
 
+// GET /api/chat/pins: the pinned messages, wherever in the history or in a
+// thread they are, oldest first.
+export async function pinnedMessages(user: Identity, channelId: string) {
+  const { channel, access } = await requireChannel(user, channelId);
+  const ids = await (await import("./chat-extras")).pinnedIds(channel.id);
+  const rows = await all<ChatMessageRow>(`SELECT * FROM chat_messages WHERE id IN ${sql.jsonValues()} ORDER BY seq`, JSON.stringify(ids));
+  return { messages: await messageViews(user, channel, access, rows) };
+}
+
 // GET /api/chat/thread: a message with all its replies.
 export async function threadMessages(user: Identity, messageId: string) {
   const { message, channel, access } = await requireMessage(user, messageId);

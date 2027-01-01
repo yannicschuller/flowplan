@@ -13,6 +13,7 @@
 import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { showNotice } from "./ui";
 import { usePhoneGroupFolds } from "./database-phone";
 import { cellText } from "@/lib/cell-text";
 import {
@@ -32,6 +33,7 @@ import {
 import { fieldWritable } from "@/lib/record-rights";
 import type { FeedFolds } from "@/lib/feed-folds";
 import type { Field, Row, User, View } from "@/lib/types";
+import { focusSoon } from "./focus-after";
 
 // The lines a paste into "+ Hinzufügen" turns into records, at most this many.
 const PASTE_MAX = 50;
@@ -74,7 +76,7 @@ export default function DatabaseChecklist({
   readOnlyFields?: string[];
   display: (row: Row, field: Field) => ReactNode;
   onOpen: (id: string) => void;
-  onTick: (row: Row, ticked: boolean) => void;
+  onTick: (row: Row, ticked: boolean) => Promise<unknown> | void;
   // A new record from a group's add line (title and group value).
   onAdd: (title: string, section: ChecklistSection | null) => void;
   onBulk: (kind: ChecklistBulk, rows: Row[]) => void;
@@ -84,6 +86,7 @@ export default function DatabaseChecklist({
   rowEvents: (row: Row, groupKey?: string) => HTMLAttributes<HTMLElement>;
 }) {
   const t = useT();
+  const root = useRef<HTMLElement>(null);
   const fold = usePhoneGroupFolds(databaseId, view.id, folds, checklistFoldedByDefault);
   if (!rule)
     return (
@@ -111,6 +114,22 @@ export default function DatabaseChecklist({
   const deletable = allDone.filter((r) => editable && r.role !== "viewer");
   const openCount = rows.length - allDone.length;
   const who = { editable, readOnlyFields };
+  // A ticked record goes to the other list, and its checkbox with it: the
+  // focus goes on to the next one (at the end the one before), without
+  // neighbours to the record in its new place.
+  const tick = async (row: Row, ticked: boolean, box: HTMLInputElement) => {
+    const item = box.closest("li");
+    const near = [item?.nextElementSibling, item?.previousElementSibling].map((li) => li?.querySelector<HTMLInputElement>(".checklist-check input"));
+    const group = box.closest(".checklist-group");
+    const next = () => {
+      if (box.isConnected) return null;
+      const moved = root.current?.querySelector(`[data-row-id="${CSS.escape(row.id)}"] .checklist-check input`);
+      return near.find((el) => el?.isConnected && !el.disabled) ?? moved ?? group?.querySelector(".checklist-done-toggle") ?? root.current?.querySelector(".checklist-done-toggle");
+    };
+    focusSoon(next, box);
+    await onTick(row, ticked);
+    focusSoon(next, box);
+  };
   const line = (row: Row, groupKey: string | undefined, ticked: boolean) => {
     const title = cellText(row.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled");
     const tickable = canTick(row, who, rule);
@@ -130,7 +149,7 @@ export default function DatabaseChecklist({
             checked={ticked}
             disabled={!tickable}
             aria-label={ticked ? t(`${title} wieder öffnen`, `Mark ${title} as open`) : t(`${title} abhaken`, `Tick off ${title}`)}
-            onChange={(e) => onTick(row, e.target.checked)}
+            onChange={(e) => void tick(row, e.target.checked, e.currentTarget)}
           />
         </label>
         <button type="button" className="checklist-title" onClick={() => onOpen(row.id)}>
@@ -174,7 +193,7 @@ export default function DatabaseChecklist({
     );
   };
   return (
-    <section className="database-checklist" aria-label={t("Checkliste", "Checklist")}>
+    <section ref={root} className="database-checklist" aria-label={t("Checkliste", "Checklist")}>
       <div className="checklist-toolbar">
         <p className="checklist-count muted" role="status">
           {t(`${openCount} offen · ${allDone.length} erledigt`, `${openCount} open · ${allDone.length} completed`)}
@@ -275,6 +294,9 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (title: string) => vo
           if (lines.length < 2) return;
           e.preventDefault();
           for (const title of lines.slice(0, PASTE_MAX)) onAdd(title);
+          const left = lines.length - PASTE_MAX;
+          if (left > 0)
+            showNotice(t(`${PASTE_MAX} von ${lines.length} Zeilen hinzugefügt, ${left} nicht: Höchstens ${PASTE_MAX} gehen auf einmal.`, `${PASTE_MAX} of ${lines.length} lines added, ${left} left out: at most ${PASTE_MAX} go in at once.`));
         }}
       />
     </form>

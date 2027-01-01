@@ -688,14 +688,16 @@ export function Chat({ view, session, active }: { view: SessionView; session: Ca
   return (
     <section className="call-chat" aria-label={t("Chat im Anruf", "Chat in the call")}>
       <p className="call-hint subtle">{t("Nur für diesen Anruf – wird nicht gespeichert.", "Only for this call – not stored.")}</p>
-      <ol ref={list} className="call-chat-list">
-        {view.chat.map((line) => (
-          <li key={line.id} className={line.mine ? "mine" : undefined}>
-            <span className="call-chat-name">{line.mine ? t("Du", "You") : line.name}</span>
-            <span className="call-chat-text">{line.text}</span>
-          </li>
-        ))}
-      </ol>
+      <div role="log" aria-label={t("Nachrichten", "Messages")}>
+        <ol ref={list} className="call-chat-list">
+          {view.chat.map((line) => (
+            <li key={line.id} className={line.mine ? "mine" : undefined}>
+              <span className="call-chat-name">{line.mine ? t("Du", "You") : line.name}</span>
+              <span className="call-chat-text">{line.text}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
       {view.speaker ? (
         <form
           className="call-chat-form"

@@ -1,5 +1,5 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 // The password of a protected share link (lib/share-access.ts). The right
 // one sets a cookie for this link; the page then loads with its content.
 import { useState, type FormEvent } from "react";
@@ -17,13 +17,7 @@ export function SharePasswordForm({ token, base = "share" }: { token: string; ba
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/${base}/${encodeURIComponent(token)}/unlock`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(serverMessage(data.error) || response.statusText);
+      await serverJson(t, `/api/${base}/${encodeURIComponent(token)}/unlock`, jsonPost({ password }));
       location.reload();
     } catch (e) {
       setError((e as Error).message);

@@ -85,6 +85,9 @@ test("reply to requester: the choice above the comment box, marks of sent replie
     expect(data.comments.find((c: { body: string }) => c.body.includes("Techniker"))).toMatchObject({ kind: "external_reply", locked: true });
   } else {
     await expect(choose).toBeDisabled();
+    // Why not is written there, not only in a tooltip (#2025).
+    await expect(record.locator(".record-comment-reply-note")).toBeVisible();
+    await expect(record.locator(".record-comment-reply-note")).not.toBeEmpty();
     await page.screenshot({ path: `test-results/requester-reply/${testInfo.project.name}-internal.png` });
   }
   expect(errors).toEqual([]);

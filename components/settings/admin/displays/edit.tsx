@@ -11,6 +11,7 @@ import type { DisplayWindow } from "@/lib/displays/schedule";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { LANGUAGES, LOCALES } from "@/lib/i18n";
 import { ConfirmButton } from "../../../confirm-button";
+import { useAfterMove } from "../../../focus-after";
 import { useT } from "../../../i18n";
 import { confirmDanger, confirmDiscard } from "../../../confirm-dialog";
 import { Select } from "../../../select";
@@ -233,12 +234,15 @@ function ContentTab({ value, onChange, onTyped, display, view, endpoint }: { end
   const slotOf = (item: Item) => (known.has(item.slot) ? item.slot : "");
   const playlists = [{ id: "", name: value.schedule.slots.length ? t("Sonst", "Otherwise") : t("Playlist", "Playlist") }, ...value.schedule.slots.map((s) => ({ id: s.id, name: `${s.name} · ${s.from}–${s.to}` }))];
   const put = (item: Item, patch: Partial<Item>) => onChange({ items: value.items.map((i) => (i.id === item.id ? { ...i, ...patch } : i)) });
+  const moved = useAfterMove();
   // Among the items of the same playlist.
-  const move = (item: Item, by: 1 | -1) => {
+  const move = (item: Item, by: 1 | -1, pressed: Element) => {
     const peers = value.items.filter((i) => slotOf(i) === slotOf(item));
-    const other = peers[peers.indexOf(item) + by];
+    const at = peers.indexOf(item) + by;
+    const other = peers[at];
     if (!other) return;
     onChange({ items: value.items.map((i) => (i === item ? other : i === other ? item : i)) });
+    moved(pressed, itemName(item, names, t), at, peers.length);
   };
   if (editing)
     return (
@@ -308,10 +312,10 @@ function ContentTab({ value, onChange, onTyped, display, view, endpoint }: { end
                       />
                       <span aria-hidden>{t("Sek.", "sec")}</span>
                     </span>
-                    <button type="button" className="icon-button" aria-label={t(`${name} nach oben`, `Move ${name} up`)} disabled={!index} onClick={() => move(item, -1)}>
+                    <button type="button" className="icon-button" aria-label={t(`${name} nach oben`, `Move ${name} up`)} disabled={!index} onClick={(e) => move(item, -1, e.currentTarget)}>
                       <ArrowUp size={16} aria-hidden />
                     </button>
-                    <button type="button" className="icon-button" aria-label={t(`${name} nach unten`, `Move ${name} down`)} disabled={index === items.length - 1} onClick={() => move(item, 1)}>
+                    <button type="button" className="icon-button" aria-label={t(`${name} nach unten`, `Move ${name} down`)} disabled={index === items.length - 1} onClick={(e) => move(item, 1, e.currentTarget)}>
                       <ArrowDown size={16} aria-hidden />
                     </button>
                     <button type="button" className="icon-button" aria-label={t(`${name} ändern`, `Change ${name}`)} disabled={!display.workspace?.member} onClick={() => setEditing({ slot: playlist.id, item })}>

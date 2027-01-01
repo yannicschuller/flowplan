@@ -1041,7 +1041,7 @@
   text-align: start;
 }
 @media (hover: hover) {
-  .wf-list-node:hover {
+  button.wf-list-node:hover {
     background: var(--hover);
   }
 }

@@ -16,6 +16,7 @@ import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import type { Page } from "@/lib/types";
 import { CopyButton } from "./confirm-button";
+import { useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
@@ -80,6 +81,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
     }
   };
   const [adding, setAdding] = useState(false);
+  const inline = useInlineForm<HTMLFormElement>(adding && (editing?.id ?? "new"));
   const reset = () => {
     setLabel("");
     setSenders("");
@@ -107,6 +109,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
   const emailFields = editing && editing.pageId === pageId ? editing.emailFields || [] : [];
   const form = (
     <form
+      ref={inline.form}
       method="post"
       action="/api/auth/no-script"
       className="ws-form"

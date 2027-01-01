@@ -31,8 +31,13 @@ test("a voice note is recorded and inserted as audio", async ({ page }, info) =>
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Sprachnotiz" });
   await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
-  await expect(dialog.locator(".voice-time")).toHaveText("00:02", { timeout: 5000 });
+  // The phase is said, the running clock is not (#2025).
+  const said = (text: string) => dialog.locator('.sr-only[aria-live="polite"]', { hasText: text });
+  await expect(said("Aufnahme läuft")).toHaveCount(1);
+  await expect(dialog.getByRole("timer")).toHaveText("00:02", { timeout: 5000 });
+  await expect(dialog.locator("[aria-live] .voice-time, .voice-time[aria-live]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
+  await expect(said("Aufnahme beendet")).toHaveCount(1);
   await expect(dialog.getByLabel("Aufnahme anhören")).toBeVisible();
   // Without WHISPER_URL there is no transcription, only the audio.
   await expect(dialog).toContainText("nicht eingerichtet");

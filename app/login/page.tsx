@@ -23,14 +23,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ authError?: string }>;
+  searchParams: Promise<{ authError?: string; forgot?: string }>;
 }) {
   if (await currentUser()) redirect("/");
+  const options = await loginOptions();
+  const { authError, forgot } = await searchParams;
   return (
     <Login
         legal={legalLinks()}
-      {...await loginOptions()}
-      error={(await searchParams).authError}
+      {...options}
+      // From a link that no longer works (components/reset-password.tsx).
+      mode={forgot && options.localLogin && options.mail ? "forgot" : undefined}
+      error={authError}
       instanceName={(await instanceSettings()).name}
       sourceUrl={sourceUrl()}
     />

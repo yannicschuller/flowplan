@@ -21,6 +21,24 @@ import {
   suggestionScope,
 } from "@/lib/form-settings";
 import type { Field, Row, User } from "@/lib/types";
+// The question above its field, in forms and surveys; screen readers hear
+// "required" instead of the star.
+export function QuestionLegend({ title, required }: { title: string; required: boolean }) {
+  const t = useT();
+  return (
+    <legend>
+      {title}
+      {required && (
+        <>
+          <span className="survey-required" aria-hidden> *</span>
+          <span className="sr-only"> ({t("Pflichtfeld", "Required")})</span>
+        </>
+      )}
+    </legend>
+  );
+}
+// The explanation, limits and error of a question for aria-describedby.
+export const describedBy = (...ids: (string | false | null | undefined)[]) => ids.filter(Boolean).join(" ") || undefined;
 export default function FormQuestions({
   fields,
   config,
@@ -52,6 +70,7 @@ export default function FormQuestions({
   disabled?: boolean;
 }) {
   const t = useT();
+  const described = (id: string) => describedBy(config.descriptions[id] && `question-${id}-text`, errors[id] && `question-${id}-error`);
   return (
     <>
       {orderedFormFields(fields, config, internal).filter((f) => !only || f.id === only).map((f) => (
@@ -61,19 +80,11 @@ export default function FormQuestions({
           className="form-question"
           key={f.id}
           aria-invalid={!!errors[f.id]}
-          aria-describedby={errors[f.id] ? `question-${f.id}-error` : undefined}
+          aria-describedby={described(f.id)}
         >
-          <legend>
-            {f.name}
-            {config.requiredFields.includes(f.id) && (
-              <>
-                <span className="survey-required" aria-hidden> *</span>
-                <span className="sr-only"> ({t("Pflichtfeld", "Required")})</span>
-              </>
-            )}
-          </legend>
+          <QuestionLegend title={f.name} required={config.requiredFields.includes(f.id)} />
           {config.descriptions[f.id] && (
-            <p className="question-description"><FormText value={config.descriptions[f.id]} /></p>
+            <p className="question-description" id={`question-${f.id}-text`}><FormText value={config.descriptions[f.id]} /></p>
           )}
           {richTarget(f, config) ? (
             // Formatting and pictures (#1269, lib/form-rich-text.ts).
@@ -83,12 +94,13 @@ export default function FormQuestions({
               pictures
               upload={upload}
               disabled={disabled}
-              describedBy={errors[f.id] ? `question-${f.id}-error` : undefined}
+              describedBy={described(f.id)}
               onChange={(v) => onChange(f.id, v)}
             />
           ) : questionStyle(f, config) === "long" ? (
             <textarea
               aria-label={f.name}
+              aria-describedby={described(f.id)}
               rows={5}
               maxLength={10000}
               disabled={disabled}
@@ -136,6 +148,7 @@ export default function FormQuestions({
           ) : f.type === "text" ? (
             <FormSuggestInput
               field={f}
+              describedBy={described(f.id)}
               value={values[f.id]}
               disabled={disabled}
               placeholder={t("Hier eingeben …", "Type here …")}
@@ -153,6 +166,9 @@ export default function FormQuestions({
           ) : (
             <CellInput
               field={f}
+              describedBy={described(f.id)}
+              // Visitors of a public form answer about themselves.
+              autoComplete={internal ? undefined : { email: "email", phone: "tel" }[f.type as string]}
               value={values[f.id]}
               members={members as unknown as User[]}
               related={related as unknown as Record<string, Row[]>}

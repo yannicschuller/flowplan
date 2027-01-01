@@ -38,6 +38,10 @@ test("subtasks in the record, as a tree and with progress", async ({ page }, inf
   await subtasks.getByLabel("Neue Unteraufgabe").fill("Bilder");
   await subtasks.getByRole("button", { name: "Hinzufügen" }).click();
   await expect(subtasks.getByText("1/2 erledigt")).toBeVisible();
+  // The next one can be typed at once (#2025); a phone keeps its keyboard down.
+  const input = subtasks.getByLabel("Neue Unteraufgabe");
+  await expect(input).toHaveValue("");
+  if (info.project.name === "desktop") await expect(input).toBeFocused();
   await page.keyboard.press("Escape");
 
   await page.goto(`/#page=${db.id}`);

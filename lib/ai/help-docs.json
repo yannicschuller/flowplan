@@ -2051,7 +2051,7 @@
     "Markierungen bekommen ebenfalls die Tags aus dem Fenster der Erweiterung: in einer Datenbank in der Eigenschaft Tags, auf einer Seite als Tags der Seite – die schon vorhandenen bleiben, fehlende kommen dazu. {since=0.14.0} Tags, die du nicht anlegen darfst, kommen unter das Zitat, wenn sie dort noch fehlen. {since=0.13.2}",
     "Dieselbe Stelle derselben Webseite wird nur einmal übernommen: Markierst du sie noch einmal in dieselbe Seite oder Datenbank, kommt nichts dazu, und die Erweiterung meldet Schon markiert. {since=0.13.2}",
     "Ein grünes Häkchen am Symbol bestätigt das Speichern, ein rotes Ausrufezeichen meldet einen Fehler (etwa ein abgelaufenes Token).",
-    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
+    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst (nicht, solange der Mauszeiger oder der Fokus darin ist; Esc schließt sie {since=0.18.0}) und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
     "Die Tastenkürzel änderst du in Chrome unter chrome://extensions/shortcuts, in Firefox unter Add-ons → Zahnrad → Tastenkombinationen für Erweiterungen verwalten."
    ]
   },
@@ -2409,6 +2409,7 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
+    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0}",
     "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
@@ -2607,7 +2608,7 @@
     "– @ öffnet die Liste der Personen der Unterhaltung; @channel erreicht alle, die den Kanal lesen.",
     "– # verlinkt eine Seite oder einen Eintrag. Wer die Seite nicht lesen darf, sieht statt des Titels nur „Kein Zugriff“ – ein Link verrät nie den Titel einer Seite, die jemand nicht öffnen darf.",
     "– Die Büroklammer hängt Dateien aus der Mediathek an. Die Datei wird nicht kopiert: Wer die Unterhaltung lesen darf, sieht sie darin.",
-    "– Hochladen im selben Fenster lädt Dateien von deinem Gerät direkt in die Unterhaltung. Sie gehören zur Unterhaltung: Bis du die Nachricht sendest, siehst nur du sie, danach alle, die die Unterhaltung lesen dürfen – sonst niemand. Löschst du die Nachricht, ist auch die Datei gelöscht. Hochgeladene Dateien zählen zum Speicher des Arbeitsbereichs und erscheinen in der Mediathek mit dem Namen ihrer Unterhaltung; ein Klick führt zur Nachricht.",
+    "– Hochladen im selben Fenster lädt Dateien von deinem Gerät in die Unterhaltung. Bis du die Nachricht sendest, siehst nur du sie, danach alle, die die Unterhaltung lesen dürfen. Löschst du die Nachricht, ist auch die Datei gelöscht. Hochgeladene Dateien zählen zum Speicher des Arbeitsbereichs und erscheinen in der Mediathek mit dem Namen ihrer Unterhaltung; ein Klick führt zur Nachricht.",
     "– Dateien und Bildschirmfotos kannst du auch in das Feld einfügen oder darauf ziehen, außer in verschlüsselten Bereichen. Angehängte Bilder zeigen vor dem Senden eine kleine Vorschau; ein Klick darauf öffnet sie groß. {since=0.17.0}",
     "– Die Kamera Clip aufnehmen nimmt ein kurzes Video auf – deine Kamera, deinen Bildschirm oder beides – und hängt es an, siehe Video-Clips. {since=0.14.0}",
     "– Die Uhr neben Senden schickt die Nachricht später: Wähle einen Zeitpunkt bis zu einem Jahr voraus. Geplante Nachrichten stehen über dem Eingabefeld und lassen sich bis dahin zurücknehmen. Sie gehen in deinem Namen und nur, wenn du dann noch schreiben darfst.",
@@ -2649,7 +2650,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
+    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; Esc schließt ihn {since=0.18.0}. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
    ]
   },
   {
@@ -10237,7 +10238,7 @@
     "⌘ ⌥ P Dokument präsentieren",
     "⌘ P Bei geöffneter Seite: Druckoptionen, dann drucken (Enter); sonst der Druck des Browsers",
     "⌘ ⌥ Y Journal: heutigen Tag öffnen (des zuletzt benutzten Journals)",
-    "⌘ ⌥ X Alle Abschnitte einklappen (im offenen Dokument oder Eintrag)",
+    "⌘ ⌥ X Alle Abschnitte einklappen",
     "⌘ ⌥ O Alle Abschnitte ausklappen",
     "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
@@ -10269,7 +10270,7 @@
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
     "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
-    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, in der gezeigten Reihenfolge, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
+    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, in der gezeigten Reihenfolge, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa {), bleibt es dabei. {since=0.14.1}"
    ]
   },
   {
@@ -10322,10 +10323,10 @@
     "⌘ ⇧ ↑ / ↓ Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); bei ausgewählter Tabellenzeile: Zeile nach oben / unten",
     "⌘ ⇧ ← / → Bei ausgewählter Tabellenspalte: Spalte nach links / rechts",
     "⌘ D Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte",
-    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}",
+    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt Tab den Text {since=0.18.0}",
     "⌥ F10 Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0}",
     "⌘ A Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6}",
-    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden; ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
+    "⌘ C / ⌘ X Ausgewählte Blöcke kopieren / ausschneiden – ⌘ V fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
     "⌘ ⌥ Enter In einer Überschrift: ihren Abschnitt ein- oder ausklappen; in einem aufklappbaren Block: ihn ein- oder ausklappen",
     "⇧ Enter Zeilenumbruch im selben Block",
     "⌘ Z / ⌘ ⇧ Z Rückgängig / Wiederholen",
@@ -13008,7 +13009,7 @@
     "Kopf des Blocks",
     "– Termin ▾: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter Weitere Einträge dieses Tages. Ein Termin übernimmt Titel, Datum und Teilnehmende.",
     "– Titel (Standard „Neue Besprechung“), Datum als Datums-Erwähnung, Teilnehmende (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile Gast „…“ hinzufügen die Person mit ihrem Namen hinzu.",
-    "– Ganze Seite vergrößert den Block. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
+    "– Ganze Seite vergrößert den Block, Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
     "– Weiter aufnehmen (roter Punkt), Zusammenfassung neu erstellen, Erneut transkribieren (solange das Audio aufbewahrt wird),",
     "– Sprache der Besprechung (für Transkription und Zusammenfassung; Automatisch = Sprache der Oberfläche), Anweisungen (Vorlagen oder Eigene Anweisung … mit eigenem Text), Einwilligung (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), Aufnahme hochladen …, Eine gemeinsame Tonspur (wenn der Ton der Besprechung mit aufgenommen wird),",
     "– Link zur Besprechung kopieren,",
@@ -15279,7 +15280,7 @@
    "paragraphs": [
     "Unter Einstellungen → Benachrichtigungen:",
     "– Push aktivieren – der Browser fragt nach der Erlaubnis. Das gilt pro Gerät.",
-    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit drei beschrifteten Schaltern.",
+    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail (wenn die Instanz E-Mails verschickt) setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit beschrifteten Schaltern.",
     "– Mit Testbenachrichtigung senden prüfen, ob alles ankommt (siehe unten).",
     "Push-Nachrichten öffnen die betroffene Seite. Auf dem Sperrbildschirm erscheinen keine Dokumentinhalte.",
     "> iPhone und iPad (ab iOS 16.4): Flowplan in Safari über HTTPS öffnen, Zum Home-Bildschirm hinzufügen und aus diesem Symbol starten. Erst dort lässt sich Push aktivieren.",
@@ -18008,6 +18009,7 @@
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
     "– Vergrößern zoomt an die Stelle, auf die du zeigst.",
     "– Mit dem Handy steuern zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.",
+    "– {since=0.18.0} Zurück zu Flowplan verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann Du präsentierst gerade.; Weiter steuern öffnet die Fernbedienung wieder.",
     "Der Bildschirm zeigt die Seite mit deinen Leserechten, Sprechernotizen nie. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.",
     "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist."
    ]
@@ -22606,7 +22608,7 @@
    "heading": "Läufe und Versionen",
    "anchor": "laeufe-und-versionen",
    "paragraphs": [
-    "Der Reiter Läufe listet jeden Lauf mit Status, Dauer und Version; filtern nach fehlgeschlagen, wartend, offen und Tests, suchen nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
+    "Der Reiter Läufe listet die neuesten 100 Läufe mit Status, Dauer und Version; ältere findest du über die Filter (fehlgeschlagen, wartend, offen, Tests) und die Suche nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
     "Ein- und Ausgaben eines Laufs sieht nur die Person, als die er lief; Kolleginnen sehen Status und Fehler und debuggen mit einem eigenen Testlauf.",
     "Versionen zeigt aktivierte Versionen und Entwurfsstände in einer Zeitleiste, vergleicht zwei Stände und stellt einen als Entwurf wieder her. Der bisherige Entwurf bleibt dabei unter den Versionen, auch bei Verwerfen. {since=0.18.0}"
    ]
@@ -25080,7 +25082,7 @@
     "Highlights get the tags from the extension's window as well: in a database in the Tags property, on a page as the page's tags – the ones it has stay, missing ones are added. {since=0.14.0} Tags you may not create are added below the quote if they aren't there yet. {since=0.13.2}",
     "The same passage of the same web page is added only once: highlighting it again into the same page or database adds nothing, and the extension says Already highlighted. {since=0.13.2}",
     "A green check mark on the icon confirms the save, a red exclamation mark reports an error (such as an expired token).",
-    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
+    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds (not while the pointer or the focus is in it; Esc closes it {since=0.18.0}) and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
     "Change the shortcuts in Chrome at chrome://extensions/shortcuts, in Firefox under Add-ons → gear → Manage Extension Shortcuts."
    ]
   },
@@ -25330,7 +25332,7 @@
     "– Work beside it: the call docks to the right of the page, and the page stays fully usable. On whiteboards the facilitation tools work as always – Follow me, voting, the timer and private mode (Working together on whiteboards).",
     "– As a small bar: × or Esc turn the call into a small bar at the bottom right; the call goes on, also while you open other pages or the column is needed for a record or a PDF. Open brings it back, To the page goes to the call's page.",
     "– Check first, then join: before you join, the column shows a short device check (below). Join right away skips it. {since=0.14.0}",
-    "– Muted at first: unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission the first time.",
+    "– Muted at first: unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission once.",
     "– One place per person: join in a second tab and the first one leaves the call.",
     "– In the chat: channels and direct messages have their own call (below)."
    ]
@@ -25342,10 +25344,10 @@
    "anchor": "before-you-join-the-device-check",
    "paragraphs": [
     "When you click Join or Start a call on a page, in the chat or in a meeting, the call opens with a short check first:",
-    "– Camera: switch Without camera to With camera to see your picture – the way you will appear in the call.",
+    "– Camera: switch Without camera to With camera to see your picture.",
     "– Microphone: the level below the choice moves as soon as you speak. If it stays still, pick another microphone.",
     "– Speaker: Test sound plays three short notes on the chosen speaker (the choice is there where the browser offers it).",
-    "– How you join: Muted or With microphone, Without camera or With camera. Change nothing and you join muted without camera, as before.",
+    "– How you join: Muted or With microphone, Without camera or With camera.",
     "Join takes your choice along, and the browser remembers it for the next call on this device. Join right away joins at once – muted, without camera. Closing the column joins nothing. A call that rings you is accepted without the check. Guests see the check on their start page too; for them the browser remembers nothing."
    ]
   },
@@ -25374,7 +25376,7 @@
     "Button What it does",
     "Unmute / Mute Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens Devices and settings at Audio. {since=0.17.0}",
     "Camera on / Camera off Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens Video and background. {since=0.17.0}",
-    "Share screen Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once (Sharing a screen with sound).",
+    "Share screen Shares a screen, a window or a tab – with its sound where the browser can, up to three at once (Sharing a screen with sound).",
     "React (smiley) A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮, rising over the call for a few seconds, and Raise hand / Lower hand: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones React and More open from the bottom. {since=0.18.0}",
     "More (⋯) Blur background (or Virtual background) on and off (Blurring the background), Audio only, Devices and settings and Tools. {since=0.14.1}",
     "Leave (red, on the right) Leaves the call. When the last person leaves, the call is over.",
@@ -25438,6 +25440,7 @@
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
+    "Esc Decline a ringing call – with the focus in its card {since=0.18.0}",
     "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
@@ -25635,11 +25638,11 @@
     "The field understands Markdown like the editor: bold, _italic_, ` code `, lists, quotes, code blocks and links. Enter sends, Shift+Enter starts a new line, ⌘/Ctrl+B and ⌘/Ctrl+I format the selection.",
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
-    "– The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.",
-    "– Upload in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.",
+    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
-    "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
+    "– The clock next to Send sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
     "Unsent text (no attachments) stays on the device for 30 days, or until you sign out – never in encrypted spaces. {since=0.17.1}"
    ]
   },
@@ -25678,7 +25681,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Reply in thread opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
+    "Reply in thread opens the thread beside the conversation, on a phone in its place; Esc closes it {since=0.18.0}. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
    ]
   },
   {
@@ -33263,7 +33266,7 @@
     "⌘ ⌥ P Present the document",
     "⌘ P With a page open: print options, then print (Enter); otherwise the browser's print",
     "⌘ ⌥ Y Journal: open today (of the journal used last)",
-    "⌘ ⌥ X Collapse all sections (of the open document or record)",
+    "⌘ ⌥ X Collapse all sections",
     "⌘ ⌥ O Expand all sections",
     "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
@@ -33312,7 +33315,7 @@
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press a digit. {since=0.14.1}",
     "While changing, a letter or digit becomes a key sequence if a second key follows right away. {since=0.14.0}",
     "In the iPad app with a hardware keyboard, holding ⌘ lists the shortcuts with ⌘, ⌃ or ⌥, your own included.",
-    "The overview names the keys as your device does. The API command shortcuts.save stores the same settings (API and webhooks)."
+    "The overview names the keys as your device does; the API command shortcuts.save stores the same settings (API and webhooks)."
    ]
   },
   {
@@ -33347,10 +33350,10 @@
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
     "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
-    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6}",
+    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.18.0}",
     "⌥ F10 Open the text menu, with table cells selected their menu {since=0.18.0}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X With blocks selected: copy / cut them; ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them as blocks, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -36033,7 +36036,7 @@
     "Header",
     "– Event ▾: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under Other entries of this day. An event fills in title, date and attendees.",
     "– Title (default \"New meeting\"), the date as a date mention, attendees (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row Add guest \"…\" adds the person by name.",
-    "– Full page enlarges the block. Settings (gear) opens a menu – a bottom sheet on phones:",
+    "– Full page enlarges the block, Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
     "– Continue recording (red dot), Re-generate summary, Transcribe again (while the audio is kept),",
     "– the meeting's Language (for transcription and summary; Automatic = the interface language), Instructions (presets or Custom … with your own text), Consent (confirm before recording, notice text, play the notice – applies to the whole workspace), Upload recording …, One combined track (when the meeting's sound is recorded too),",
     "– Copy link to meeting,",
@@ -38305,7 +38308,7 @@
    "paragraphs": [
     "Under Settings → Notifications:",
     "– Enable push – the browser asks for permission. This applies per device.",
-    "– In the card Notification kinds, set the switches Inbox, Push and E-mail per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.",
+    "– In the card Notification kinds, set the switches Inbox, Push and E-mail (if the instance sends any) per kind – every change is saved at once. On a phone every kind is a card of its own with labelled switches.",
     "– Use Send test notification to check that everything arrives (see below).",
     "Push notifications open the page concerned. No document content appears on the lock screen.",
     "> iPhone and iPad (iOS 16.4 or later): open Flowplan in Safari over HTTPS, Add to Home Screen and start it from that icon. Only there can push be enabled.",
@@ -41033,6 +41036,7 @@
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
     "– Zoom in enlarges the place you point at.",
     "– Control with a phone shows a QR code that opens the same remote on your phone. It obeys only you.",
+    "– {since=0.18.0} Back to Flowplan leaves the remote, the presentation goes on. You are presenting. then stands at the bottom; Go on controlling opens the remote again.",
     "The display shows the page with your read rights, and never the speaker notes. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.",
     "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes."
    ]
@@ -45620,7 +45624,7 @@
    "heading": "Runs and versions",
    "anchor": "runs-and-versions",
    "paragraphs": [
-    "The Runs tab lists every run with status, duration and version; filter by failed, waiting, open and tests, search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
+    "The Runs tab lists the latest 100 runs with status, duration and version; find older ones with the filters (failed, waiting, open, tests) and the search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
     "Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.",
     "Versions shows activated versions and draft states in one timeline, compares two of them and restores one as the draft. The previous draft stays among the versions, also with Discard. {since=0.18.0}"
    ]

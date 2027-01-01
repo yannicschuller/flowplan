@@ -1195,17 +1195,36 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const hostChanged = !!credential && (credential.host !== host.trim().toLowerCase() || credential.kind !== kind);
   const secret = kind === "bearer" ? { token: a } : kind === "basic" ? { username: a, password: b } : { name: a, value: b };
   const filled = kind === "bearer" ? !!a : kind === "basic" ? !!(a || b) : !!(a && b);
-  const save = async () => {
+  const run = async (command: () => Promise<string | null>) => {
     setError(null);
+    setBusy(true);
     try {
-      const r = await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled ? { secret } : {}) });
-      onSaved(r.id);
+      onSaved(await command());
     } catch (e) {
       setError((e as Error).message);
+      setBusy(false);
     }
+  };
+  const save = () =>
+    run(async () => (await api<{ id: string }>("/api/command", { action: "workflow.credential.set", pageId, id: credential?.id, name, kind, host: host.trim().toLowerCase(), ...(filled ? { secret } : {}) })).id);
+  const remove = async () => {
+    if (!credential) return;
+    const names = usedBy.join(", ");
+    const question = usedBy.length
+      ? t(
+          `Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht. Verwendet in: ${names}.`,
+          `Remove the credential “${credential.name}”? The secret is deleted permanently. Used in: ${names}.`,
+        )
+      : t(`Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht.`, `Remove the credential “${credential.name}”? The secret is deleted permanently.`);
+    if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
+    await run(async () => {
+      await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
+      return null;
+    });
   };
   return (
     <Modal sheet open onClose={onClose} title={credential ? t("Zugangsdaten ändern", "Change the credential") : t("Neue Zugangsdaten", "New credential")}>
@@ -1238,34 +1257,15 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
             <input id={ids.b} type="password" value={b} autoComplete="new-password" placeholder={credential ? t("unverändert", "unchanged") : ""} onChange={(e) => setB(e.target.value)} />
           </div>
         )}
-        {error && <p className="wf-step-error">{error}</p>}
+        {error && <p className="wf-step-error" role="alert">{error}</p>}
         <div className="modal-actions">
           {credential && (
-            <button
-              type="button"
-              className="button danger"
-              onClick={async () => {
-                const names = usedBy.join(", ");
-                const question = usedBy.length
-                  ? t(
-                      `Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht. Verwendet in: ${names}.`,
-                      `Remove the credential “${credential.name}”? The secret is deleted permanently. Used in: ${names}.`,
-                    )
-                  : t(`Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht.`, `Remove the credential “${credential.name}”? The secret is deleted permanently.`);
-                if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
-                try {
-                  await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
-                  onSaved(null);
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
+            <button type="button" className="button danger" disabled={busy} onClick={remove}>
               {t("Entfernen", "Remove")}
             </button>
           )}
           <button type="button" className="button" onClick={onClose}>{t("Abbrechen", "Cancel")}</button>
-          <button type="button" className="button primary" disabled={!name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
+          <button type="button" className="button primary" disabled={busy || !name.trim() || !host.trim() || ((!credential || hostChanged) && !filled)} onClick={save}>
             {t("Speichern", "Save")}
           </button>
         </div>

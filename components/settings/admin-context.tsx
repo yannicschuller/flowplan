@@ -17,6 +17,7 @@ import type { MarkdownExportStatus, SpaceGitOverview } from "../markdown-export-
 import type { EncryptionStatus } from "../encryption-settings";
 import type { SsoMappingRow } from "../sso-mappings";
 import { api } from "../ui";
+import { RefreshSignal } from "../use-load";
 import { adminOnlyAction } from "@/lib/admin-only-actions";
 import type { GroupLimitsView, LimitSource } from "@/lib/user-limits";
 
@@ -178,11 +179,15 @@ const BASE: readonly AdminView[] = ["base"];
 
 type Ctx = AdminProps & {
   data: AdminData | null;
+  // Why the parts that are missing did not come; null while they load.
+  failed: unknown;
   // The parts loaded so far.
   have: ReadonlySet<AdminView>;
-  // Loads the parts the open sections show again (after a change, or the
-  // refresh button).
+  // Loads the parts the open sections show again (after a change).
   load: () => Promise<void>;
+  // "Aktualisieren" and "Erneut versuchen": the same, and what a section
+  // loads on its own (components/use-load.ts).
+  refresh: () => void;
   // A command, then a reload of the open sections' parts; the command's
   // result, undefined when it failed.
   act: (body: Record<string, unknown>) => Promise<unknown>;
@@ -205,10 +210,10 @@ const FRESH_MS = 2000;
 // Settings opened again show the kept parts at once and load them anew in
 // the background, instead of an empty outline; a part reloaded after a
 // change updates what is kept.
-type Kept = { userId: string; data: AdminData | null; have: Set<AdminView>; loadedAt: Map<AdminView, number>; pending: Map<AdminView, Promise<void>> };
+type Kept = { userId: string; data: AdminData | null; have: Set<AdminView>; loadedAt: Map<AdminView, number>; pending: Map<AdminView, Promise<unknown>>; asked: number; shown: Map<AdminView, number> };
 let kept: Kept | null = null;
 function keptFor(userId: string): Kept {
-  if (kept?.userId !== userId) kept = { userId, data: null, have: new Set(), loadedAt: new Map(), pending: new Map() };
+  if (kept?.userId !== userId) kept = { userId, data: null, have: new Set(), loadedAt: new Map(), pending: new Map(), asked: 0, shown: new Map() };
   return kept;
 }
 
@@ -216,15 +221,23 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
   const store = keptFor(userId);
   const [data, setData] = useState<AdminData | null>(() => store.data);
   const [have, setHave] = useState<ReadonlySet<AdminView>>(() => new Set(store.have));
+  const [failed, setFailed] = useState<unknown>(null);
+  const [signal, setSignal] = useState(0);
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const watched = useRef(new Map<AdminView, number>());
   const fetchViews = useCallback(
     async (views: readonly AdminView[]) => {
       const own = keptFor(userId);
+      const request = ++own.asked;
+      // A newer request answered all of it already.
+      const late = () => views.every((v) => (own.shown.get(v) ?? 0) > request);
+      setFailed(null);
       const promise = api<Partial<AdminData>>(`/api/admin?view=${views.join(",")}`).then((answer) => {
+        if (late()) return;
         const at = Date.now();
         for (const v of views) {
+          own.shown.set(v, request);
           own.loadedAt.set(v, at);
           own.have.add(v);
         }
@@ -232,7 +245,7 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
         setData(own.data);
         setHave((before) => (views.every((v) => before.has(v)) ? before : new Set([...before, ...views])));
       });
-      const done = promise.catch(() => {});
+      const done = promise.then(() => null, (e: unknown) => e);
       for (const v of views) own.pending.set(v, done);
       void done.finally(() => {
         for (const v of views) if (own.pending.get(v) === done) own.pending.delete(v);
@@ -240,7 +253,10 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
       try {
         await promise;
       } catch (e) {
-        errorRef.current((e as Error).message);
+        if (late()) return;
+        // With nothing to show, the section says so in its place (AdminPending).
+        if (views.every((v) => own.have.has(v))) errorRef.current((e as Error).message);
+        else setFailed(e);
       }
     },
     [userId],
@@ -255,9 +271,10 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
       for (const v of views) {
         const on = own.pending.get(v);
         if (on)
-          void on.then(() => {
+          void on.then((error) => {
             setData(own.data);
             setHave(new Set(own.have));
+            if (error && !own.have.has(v)) setFailed(error);
           });
       }
       const missing = views.filter((v) => !own.pending.has(v) && now - (own.loadedAt.get(v) ?? 0) >= FRESH_MS);
@@ -277,11 +294,18 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
   }, []);
   // What the open sections show; at least the base. A change made meanwhile
   // needs a new answer, not the one in flight.
+  const openViews = () => [...new Set<AdminView>(["base", ...watched.current.keys()])];
   const load = useCallback(async () => {
-    const views = [...new Set<AdminView>(["base", ...watched.current.keys()])];
+    const views = openViews();
     await Promise.all(keptFor(userId).pending.values());
     await fetchViews(views);
   }, [userId, fetchViews]);
+  const refresh = useCallback(() => {
+    setSignal((n) => n + 1);
+    // Sections with data of their own only need no /api/admin. No waiting
+    // for a request on its way: it may be the one that hangs.
+    if (watched.current.size) void fetchViews(openViews());
+  }, [fetchViews]);
   const act = useCallback(
     async (b: Record<string, unknown>) => {
       try {
@@ -294,8 +318,12 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
     },
     [mutate, load],
   );
-  const value = useMemo(() => ({ mutate, onError, data, have, load, act, ensure, watch }), [mutate, onError, data, have, load, act, ensure, watch]);
-  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
+  const value = useMemo(() => ({ mutate, onError, data, failed, have, load, refresh, act, ensure, watch }), [mutate, onError, data, failed, have, load, refresh, act, ensure, watch]);
+  return (
+    <AdminContext.Provider value={value}>
+      <RefreshSignal.Provider value={signal}>{children}</RefreshSignal.Provider>
+    </AdminContext.Provider>
+  );
 }
 
 export function useAdmin() {
@@ -309,7 +337,7 @@ export function useAdmin() {
 export const useAdminOrNull = () => useContext(AdminContext);
 
 // /api/admin for a section, the parts it shows (default: the base): data is
-// null until all of them have loaded (show <AdminLoading/>); afterwards the
+// null until all of them have loaded (show <AdminPending/>); afterwards the
 // previous answer shows while a new one loads.
 export function useAdminData(...views: AdminView[]) {
   const ctx = useAdmin();

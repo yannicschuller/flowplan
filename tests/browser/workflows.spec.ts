@@ -209,6 +209,8 @@ test("phones: the flow as a list, the switch and the runs, no editor", async ({ 
   await expect(page.getByText("Bearbeiten auf Tablet oder Computer.")).toBeVisible();
   await expect(page.locator(".react-flow")).toHaveCount(0);
   await expect(page.locator(".wf-list-node")).toHaveCount(2);
+  // Only to look at: nothing that seems to open a step.
+  await expect(page.locator(".wf-list-view").getByRole("button")).toHaveCount(0);
   await page.getByRole("switch", { name: "Workflow aktiv" }).click();
   const activate = page.getByRole("dialog", { name: "Workflow aktivieren" });
   await activate.getByRole("button", { name: "Aktivieren", exact: true }).click();

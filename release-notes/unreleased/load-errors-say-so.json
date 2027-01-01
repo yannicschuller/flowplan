@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Lässt sich etwas nicht laden, steht das jetzt da, mit „Erneut versuchen“. Bisher sah es an vielen Stellen aus wie eine leere Liste.",
+  "en": "When something cannot be loaded, Flowplan now says so and offers “Try again”. In many places it used to look like an empty list.",
+  "fr": "Quand un contenu ne peut pas être chargé, Flowplan l’indique désormais et propose de réessayer. À de nombreux endroits, cela ressemblait à une liste vide.",
+  "zh": "内容无法加载时，Flowplan 现在会明确提示并提供重试。以前在许多地方看起来像是空列表。",
+  "issues": [
+    2027
+  ]
+}

@@ -265,7 +265,10 @@ export function FocusSession({
   closeRef.current = onClose;
   const zone = useMemo(studyZoneNow, []);
   const startTimer = () => (timer.current = { spent: 0, since: document.visibilityState === "visible" ? performance.now() : null });
-  const show = useCallback((card: StudyCard | undefined, waiting = false) => {
+  // What is said before the question of the next card ("Last rating undone.").
+  const lead = useRef("");
+  const show = useCallback((card: StudyCard | undefined, waiting = false, said = "") => {
+    lead.current = said;
     if (!card) {
       setShown(null);
       setPhase(waiting ? "wait" : "done");
@@ -342,9 +345,17 @@ export function FocusSession({
     });
   }, []);
   const order = useMemo(() => (shown?.card.choice ? choiceOrder(shown.card.choice.options, shown.reviewId) : []), [shown?.card.choice, shown?.reviewId]);
-  // A typed card's field has the focus when the card comes.
+  // The question of each card is said, and the card has the focus (a typed
+  // one its field): the button or the answer that had it is gone. Not taken
+  // from the bar above, where "Undo" may be pressed again.
   useEffect(() => {
-    if (shown && !shown.revealed && shown.card.typed) typedRef.current?.focus();
+    if (!shown || shown.revealed) return;
+    const { card } = shown;
+    const question = speechOf(card.front) || (card.occlusion ? t(`Bereich ${card.occlusion.index} von ${card.occlusion.total} verdeckt`, `Area ${card.occlusion.index} of ${card.occlusion.total} covered`) : "");
+    setAnnounce(`${lead.current} ${t(`Frage: ${question}`, `Question: ${question}`)}`.trim().slice(0, 400));
+    const now = document.activeElement;
+    if (card.typed) typedRef.current?.focus();
+    else if (!now || now === document.body || now === root.current || now.closest(".study-focus-main")) cardRef.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown?.reviewId]);
   useEffect(() => {
@@ -352,7 +363,7 @@ export function FocusSession({
     backRef.current?.focus();
     // Image occlusion: the labels of the masks asked, else which area opened.
     const occlusion = shown.card.occlusion;
-    const answer = sidePlain(shown.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
+    const answer = speechOf(shown.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
     setAnnounce(t(`Antwort: ${answer}`, `Answer: ${answer}`).slice(0, 400));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown?.revealed, shown?.reviewId]);
@@ -450,7 +461,7 @@ export function FocusSession({
           reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
           due: t("Fälligkeit festgelegt.", "Due date set."),
         };
-        setAnnounce(said[request.op]);
+        if (!LEAVES.has(request.op) || !answer.id || !queue.length) setAnnounce(said[request.op]);
         if (!answer.id) return;
         setHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
         if (request.op === "flag") {
@@ -459,7 +470,7 @@ export function FocusSession({
         }
         if (LEAVES.has(request.op)) {
           if (queue.length) {
-            show(queue[0]);
+            show(queue[0], false, said[request.op]);
             setQueue(queue.slice(1));
           } else await load();
         }
@@ -476,6 +487,7 @@ export function FocusSession({
     if (!last || busy.current) return;
     busy.current = true;
     if (last.action) {
+      const undone = t("Letzte Aktion rückgängig gemacht.", "Last action undone.");
       try {
         const answer = await backendRef.current.actions!.undo(last.action.id);
         if (answer.deck) {
@@ -486,11 +498,11 @@ export function FocusSession({
         if (last.action.op === "flag") {
           // The flag before: the card as it was when flagged.
           setShown((s) => (s && s.card.rowId === last.card.rowId && s.card.sub === last.card.sub ? { ...s, card: { ...s.card, flag: last.card.flag } } : s));
+          setAnnounce(undone);
         } else {
           if (shown && phase === "card") setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
-          show(last.card);
+          show(last.card, false, undone);
         }
-        setAnnounce(t("Letzte Aktion rückgängig gemacht.", "Last action undone."));
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -510,8 +522,7 @@ export function FocusSession({
       // The card again, unrated; the one shown waits behind it (unless it
       // is that card itself, back in the session – #814).
       if (shown && phase === "card" && !(shown.card.rowId === last.card.rowId && shown.card.sub === last.card.sub)) setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
-      show(answer.card ?? last.card);
-      setAnnounce(t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
+      show(answer.card ?? last.card, false, t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -525,7 +536,7 @@ export function FocusSession({
       const target = e.target as HTMLElement | null;
       // Dialogs and menus above the session and form fields keep their keys.
       if (dialog || menuOpen) return;
-      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true'], .find-bar")) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -826,6 +837,7 @@ export function FocusSession({
           <div
             className={`study-card${shown.revealed ? " revealed" : ""}${swipe ? ` swipe-${swipe} rating-${swipe}` : ""}${scratch ? " with-scratchpad" : ""}`}
             ref={cardRef}
+            tabIndex={-1}
             role="region"
             aria-label={t(`Karte ${position} von ${Math.max(position, position - 1 + left)}`, `Card ${position} of ${Math.max(position, position - 1 + left)}`)}
             onPointerDown={onPointerDown}

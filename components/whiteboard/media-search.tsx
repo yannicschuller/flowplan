@@ -68,6 +68,17 @@ export function MediaSearch({
       setBusy("");
     }
   };
+  const found = results?.length ?? 0;
+  const status =
+    busy === "search"
+      ? t("Wird gesucht …", "Searching …")
+      : !results
+        ? ""
+        : !found
+          ? t("Keine Bilder gefunden.", "No images found.")
+          : found === 1
+            ? t("1 Treffer", "1 match")
+            : t(`${found} Treffer`, `${found} matches`);
   const needle = iconQuery.trim().toLocaleLowerCase("de");
   const icons = Object.entries(iconLibrary).filter(
     ([name, words]) => !needle || name.toLowerCase().includes(needle) || words.includes(needle),
@@ -124,7 +135,9 @@ export function MediaSearch({
               : t("Frei lizenzierte Bilder von Openverse. Der Bildnachweis wird mitgespeichert.", "Openly licensed images from Openverse. The image credit is saved too.")}
           </p>
           {error && <p className="error" role="alert">{error}</p>}
-          {results && !results.length && <p className="muted">{t("Keine Bilder gefunden.", "No images found.")}</p>}
+          <p className={status ? "muted" : "sr-only"} role="status">
+            {status}
+          </p>
           <div className="wb-media-grid">
             {results?.map((r) => (
               <button

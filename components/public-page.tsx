@@ -264,6 +264,8 @@ async function renderPublishedPage({
             (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity) ||
             a.position - b.position,
         );
+  // Table, list, gallery and feed; the other views say it themselves.
+  const none = !records.length && <p className="muted">{t("Keine Einträge.", "No records.")}</p>;
   // Images are shown only when the publication serves them.
   const publicImage = async (url: unknown) => {
     const fid = typeof url === "string" ? imageFileId(url) : undefined;
@@ -416,6 +418,12 @@ async function renderPublishedPage({
     <main
       className={`${publicPageClass({ wide: !!page.full_width || (await folderWideFromAbove(page)), database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
     >
+      {/* Past the tree of pages: the first Tab stop of a published site. */}
+      {nodes && (
+        <a className="skip-link" href="#page-title">
+          {t("Zum Inhalt", "Skip to content")}
+        </a>
+      )}
       {/* The look of the workspace (#196) with the publication's own accent
           over it – its palette derived for light and dark (#732). */}
       <WorkspaceThemeStyle look={withPublicationAccent(await workspaceLook(root.workspace_id), theme?.accent)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
@@ -533,7 +541,7 @@ async function renderPublishedPage({
         // "Kompakter Kopf" (#1078): the title and the views in one row,
         // without icon and cover.
         <div className="public-compact-head">
-          <h1>{page.title}</h1>
+          <h1 id="page-title" tabIndex={-1}>{page.title}</h1>
           {publicViews.length > 1 && (
             <nav className="public-views" aria-label={t("Ansichten", "Views")}>
               {publicViews.map((v) => (
@@ -554,12 +562,12 @@ async function renderPublishedPage({
           <span className="public-title-icon">
             <PageIcon name={shownPageIcon(iconUrl, page.kind)} size={40} />
           </span>
-          <h1>{page.title}</h1>
+          <h1 id="page-title" tabIndex={-1}>{page.title}</h1>
         </div>
       ) : (
         <>
           {!record && <PageIcon name={shownPageIcon(iconUrl, page.kind)} size={40} />}
-          <h1>{record ? cellText(record.cells["title"]) : page.title}</h1>
+          <h1 id="page-title" tabIndex={-1}>{record ? cellText(record.cells["title"]) : page.title}</h1>
         </>
       )}
       {d && !record && !compactHead && publicViews.length > 1 && (
@@ -628,6 +636,7 @@ async function renderPublishedPage({
         />
       ) : d && !record && activeView?.type === "feed" ? (
         <div className="public-feed">
+          {none}
           {await mapAsync(records.slice(0, 50), async (r) => {
             const body = String(
               (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", r.id))?.html || r.content || "",
@@ -687,6 +696,7 @@ async function renderPublishedPage({
         />
       ) : d && !record && activeView?.type === "gallery" ? (
         <div className="gallery gallery-size-medium public-gallery">
+          {none}
           {await mapAsync(records, async (r) => {
             const image =
               await publicImage(r.cover) ||
@@ -721,6 +731,7 @@ async function renderPublishedPage({
         </div>
       ) : d && !record && activeView?.type === "list" ? (
         <div className="record-list public-list">
+          {none}
           {records.map((r) => (
             <a
               key={r.id}
@@ -774,6 +785,7 @@ async function renderPublishedPage({
               ))}
             </tbody>
           </table>
+          {none}
         </div>
       ) : (
         <>

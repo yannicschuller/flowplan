@@ -155,6 +155,10 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   await menu.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
   await expect(page.getByText("Kopiert", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Kopieren");
+  // Closing the toast by key leads back to the page (#2025).
+  await page.locator(".toast").getByRole("button", { name: "Meldung schließen" }).press("Enter");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(page.locator("main")).toBeFocused();
 });
 
 test("Escape that closes a menu keeps focus mode on (#709)", async ({ page }, info) => {
@@ -166,7 +170,7 @@ test("Escape that closes a menu keeps focus mode on (#709)", async ({ page }, in
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByLabel("Suchen oder Befehl").fill(">fokus");
   await page.getByLabel("Suchen oder Befehl").press("Enter");
-  const bar = page.getByRole("status", { name: "Fokusmodus" });
+  const bar = page.getByRole("region", { name: "Fokusmodus" });
   await expect(bar).toBeVisible();
   await expect(page.locator(".sidebar")).toBeHidden();
 
