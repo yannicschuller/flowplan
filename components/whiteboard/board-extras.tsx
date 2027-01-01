@@ -599,12 +599,14 @@ export function useBoardExtras(api: BoardApi) {
     const pick = pdfPick;
     if (!pick) return false;
     try {
-      const { url } = await api.upload(pick.file, watch);
-      if (watch.signal.aborted) return false;
-      primePdf(url, doc);
       const count = doc.numPages;
       const first = await doc.getPage(pages[0] || 1);
       const view = first.getViewport({ scale: 1 });
+      const { url } = await api.upload(pick.file, watch);
+      if (watch.signal.aborted) return false;
+      // Nothing is waited for from here on: closed now, the dialog would
+      // destroy the document kept for the address.
+      primePdf(url, doc);
       // The page's own proportions below the bar.
       const width = 360;
       const height = Math.round(28 + (width * view.height) / Math.max(1, view.width));
@@ -633,7 +635,7 @@ export function useBoardExtras(api: BoardApi) {
       setPdfPick(null);
       return true;
     } catch (e) {
-      if (!isCancelled(e)) api.onError((e as Error).message);
+      if (!isCancelled(e) && !watch.signal.aborted) api.onError((e as Error).message);
       return false;
     }
   };
