@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Checklisten: „Alle wieder öffnen“ und andere Aktionen für mehrere Einträge klappen jetzt auch direkt nach dem Abhaken. Bisher hieß es dann manchmal, ein Eintrag sei inzwischen geändert worden.",
+  "en": "Checklists: “Mark all as open” and other actions for several records now also work right after ticking off. Until now, Flowplan sometimes said a record had been changed in the meantime.",
+  "fr": "Listes de contrôle : « Tout marquer comme ouvert » et les autres actions sur plusieurs enregistrements fonctionnent maintenant aussi juste après avoir coché. Jusqu’ici, Flowplan signalait parfois qu’un enregistrement avait été modifié entre-temps.",
+  "zh": "清单：刚勾选完成后，“全部标为未完成”等针对多条记录的操作现在也能正常执行。此前有时会提示记录已被更改。",
+  "issues": []
+}
