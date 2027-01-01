@@ -171,11 +171,11 @@
   outline: none;
   border-right-color: var(--blue);
 }
-/* A finger needs more of it; the letter keeps the rest. A short line shows
-   where to take hold. */
+/* A finger needs more of it, but never the middle of a narrow column: there
+   is the letter, which sorts. A short line shows where to take hold. */
 @media (pointer: coarse) {
   .sheet-column-edge {
-    width: 24px;
+    width: min(24px, 40%);
   }
   .sheet-column-edge::after {
     content: "";
