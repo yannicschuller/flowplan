@@ -192,7 +192,7 @@ function Verdict({ d }: { d: Overview }) {
         {notes.map((note, i) => (
           <p key={i} className="mon-note">
             <Info size={16} aria-hidden />
-            {note}
+            <span>{note}</span>
           </p>
         ))}
       </div>
@@ -207,7 +207,7 @@ function SignInChart({ d }: { d: Overview }) {
     { key: "failures", label: t("fehlgeschlagen", "failed"), values: d.hourly.map((h) => h.failures), color: 1 },
   ];
   return (
-    <SettingGroup title={t("Anmeldungen je Stunde", "Sign-ins per hour")} description={t("Die letzten 24 Stunden – ein Berg roter Balken ist ein Angriff auf Passwörter.", "The last 24 hours – a mountain of red bars is an attack on passwords.")}>
+    <SettingGroup title={t("Anmeldungen je Stunde", "Sign-ins per hour")} description={t("Die letzten 24 Stunden – viele fehlgeschlagene auf einmal sind meist ein Angriff auf Passwörter.", "The last 24 hours – many failed ones at once are usually an attack on passwords.")}>
       <Legend items={series.map((s) => ({ label: s.label, color: s.color }))} />
       <BarChart
         title={t("Anmeldungen je Stunde", "Sign-ins per hour")}
@@ -449,7 +449,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
         </small>
       </p>
       <div className="security-actions">
-        <a className="button" href={incidentHref(i.id)}>
+        <a className="button compact" href={incidentHref(i.id)}>
           {t("Details & nächste Schritte", "Details & next steps")}
         </a>
         <IncidentActions i={i} act={act} busy={busy} />
@@ -464,28 +464,29 @@ function IncidentActions({ i, act, busy }: { i: Incident; act: Act; busy: boolea
   return (
     <>
       {i.resolvedAt ? (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.reopen", id: i.id })}>
+        <button type="button" className="button compact" disabled={busy} onClick={() => void act({ action: "incident.reopen", id: i.id })}>
           {t("Wieder öffnen", "Reopen")}
         </button>
       ) : (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.resolve", id: i.id })}>
-          {t("Erledigt", "Resolved")}
+        <button type="button" className="button compact" disabled={busy} onClick={() => void act({ action: "incident.resolve", id: i.id })}>
+          {t("Als erledigt markieren", "Mark as resolved")}
         </button>
       )}
-      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={act} busy={busy} />}
-      {!i.resolvedAt && i.actor && <EndSessions actor={i.actor} act={act} busy={busy} />}
-      {!i.resolvedAt && i.actor && <DisableAccount actor={i.actor} act={act} busy={busy} />}
+      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={act} busy={busy} look="button compact" />}
+      {!i.resolvedAt && i.actor && <EndSessions actor={i.actor} act={act} busy={busy} look="button compact" />}
+      {!i.resolvedAt && i.actor && <DisableAccount actor={i.actor} act={act} busy={busy} look="button compact" />}
     </>
   );
 }
 
 type Actor = NonNullable<Incident["actor"]>;
-function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boolean }) {
+// `look`: the class of the buttons – words in tables and steps, framed beside other buttons.
+function EndSessions({ actor, act, busy, look = "text-button" }: { actor: Actor; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   return (
     <button
       type="button"
-      className="text-button"
+      className={look}
       disabled={busy}
       onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End||sessions"), ask: true })}
     >
@@ -493,12 +494,12 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
     </button>
   );
 }
-function DisableAccount({ actor, act, busy }: { actor: Actor; act: Act; busy: boolean }) {
+function DisableAccount({ actor, act, busy, look = "text-button" }: { actor: Actor; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   return (
     <button
       type="button"
-      className="text-button"
+      className={look}
       disabled={busy}
       onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable"), ask: true })}
     >
@@ -787,10 +788,10 @@ type Blocked = Incident["blocked"];
 // The events table has no block state (`blocked` left out): there the
 // buttons stay, and the block shows under Sperren.
 const NOT_BLOCKED: Blocked = { address: null, network: null };
-function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { address: string; network: string; blocked?: Blocked; act: Act; busy: boolean }) {
+function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy, look = "text-button" }: { address: string; network: string; blocked?: Blocked; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   const lift = (id: string, done: string) => (
-    <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id }, undefined, done)}>
+    <button type="button" className={look} disabled={busy} onClick={() => void act({ action: "block.remove", id }, undefined, done)}>
       {t("Sperre aufheben", "Unblock")}
     </button>
   );
@@ -805,7 +806,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
       ) : (
         <button
           type="button"
-          className="text-button"
+          className={look}
           disabled={busy}
           onClick={() =>
             void act(
@@ -827,7 +828,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
         ) : (
           <button
             type="button"
-            className="text-button"
+            className={look}
             disabled={busy}
             onClick={() =>
               void act(

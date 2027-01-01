@@ -174,7 +174,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
         </div>
         {scim.requests.length > 0 && (
           <details className="setting-row wide admin-details">
-            <summary>{t(`Letzte SCIM-Anfragen (${scim.requests.length})`, `Last SCIM requests (${scim.requests.length})`)}</summary>
+            <summary className="fold-summary">{t(`Letzte SCIM-Anfragen (${scim.requests.length})`, `Last SCIM requests (${scim.requests.length})`)}</summary>
             <ResponsiveTable
               label={t("Letzte SCIM-Anfragen", "Last SCIM requests")}
               rows={scim.requests}

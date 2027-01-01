@@ -171,7 +171,7 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   // The same id in both areas stays apart (KI).
   await open(page, "#settings/instance/ai");
   await expect(page.getByRole("heading", { name: "KI", level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".settings-breadcrumb")).toContainText("Instanz › Dienste");
+  await expect(page.locator(".settings-breadcrumb > span")).toHaveText(["Instanz", "Dienste", "KI"]);
 
   // Old addresses: replaced in place, no step of their own.
   await open(page, "#home");

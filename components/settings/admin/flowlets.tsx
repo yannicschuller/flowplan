@@ -36,7 +36,7 @@ export function FlowletAdminSettings() {
       title="Flowlets"
       description={t(
         "Eigene Blöcke, deren Code Flowplan selbst ausliefert – abgeschottet, mit einer eigenen Sicherheitsrichtlinie und nur mit den Rechten der lesenden Person.",
-        "Own blocks whose code Flowplan serves itself – isolated, with a security policy of their own and only with the rights of the person reading.",
+        "Custom blocks whose code Flowplan serves itself – isolated, with a security policy of their own and only with the rights of the person reading.",
       )}
     >
       <InstanceSwitch

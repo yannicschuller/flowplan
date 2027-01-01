@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { loadView } from "../load-view";
 import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
@@ -394,8 +395,10 @@ function MeetingDetailView({
             {m.status !== "poll" && (
               <p className="mv-when">
                 <CalendarBlank size={16} aria-hidden />
-                <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
-                <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                <span className="mv-when-text">
+                  <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+                  <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                </span>
               </p>
             )}
             {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={() => void load()} />}
@@ -484,14 +487,14 @@ function MeetingDetailView({
             {m.poll.map((s) => (
               <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, zone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
                 {m.me.attendee && (
-                  <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
+                  <Select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
                     <option value="" disabled>
                       –
                     </option>
                     <option value="yes">{t("Ja", "Yes")}</option>
                     <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                     <option value="no">{t("Nein", "No")}</option>
-                  </select>
+                  </Select>
                 )}
                 {m.me.moderator && (
                   <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
@@ -653,13 +656,13 @@ function MeetingDetailView({
           <SettingsGroup title={t("Aufgaben übernehmen", "Take over action items")}>
             <SettingsRow label={t("In die Datenbank", "Into the database")} hint={t("Offene Aufgaben der Protokollseite werden Einträge der gewählten Datenbank – jede einmal.", "Open tasks of the minutes page become records of the chosen database – each once.")} wide>
               <div className="mv-actions-row">
-                <select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
+                <Select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
                   {databases.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.title}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className="button compact"
@@ -709,7 +712,7 @@ function MeetingDetailView({
                 if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate("#meetings");
               }}
             >
-              {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
+              {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Meeting absagen", "Cancel meeting")}
             </button>
           </footer>
         )}

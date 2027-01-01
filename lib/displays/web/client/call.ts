@@ -337,7 +337,7 @@ export class Call {
     const stage = new Stage();
     const question = h("div", "question"),
       asks = h("div", "question-text"),
-      caption = h("div", "caption"),
+      caption = h("div", "call-caption"),
       note = h("div", "call-note"),
       sender = h("div", "call-sender"),
       record = h("div", "recording"),

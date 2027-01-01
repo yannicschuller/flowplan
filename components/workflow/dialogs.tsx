@@ -337,7 +337,7 @@ export function TestDialog({
                 <option value="last">{t("Letztes echtes Ereignis", "Last real event")}</option>
                 {pageTrigger && <option value="page">{t("Seite wählen …", "Choose a page …")}</option>}
                 {recordTrigger && <option value="record">{t("Eintrag wählen …", "Choose a record …")}</option>}
-                <option value="custom">{["trigger.manual", "trigger.mail.received", "trigger.schedule"].includes(trigger?.type || "") ? t("Eigene Werte", "Own values") : t("Eigene Werte (JSON)", "Own values (JSON)")}</option>
+                <option value="custom">{["trigger.manual", "trigger.mail.received", "trigger.schedule"].includes(trigger?.type || "") ? t("Eigene Werte", "Custom values") : t("Eigene Werte (JSON)", "Custom values (JSON)")}</option>
               </Select>
             </div>
             {source === "page" && (

@@ -10,6 +10,7 @@ import { addMonths } from "@/lib/date-grid";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarGrid } from "../calendar-grid";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { localOf, timeZones } from "../scheduling/meeting-format";
 
 const DAY = 86_400_000;
@@ -117,13 +118,13 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, back = null, on
           <label htmlFor={`${id}-zone`}>
             <GlobeSimple size={16} aria-hidden /> {t("Zeitzone", "Time zone")}
           </label>
-          <select id={`${id}-zone`} value={zone} onChange={(e) => onZone(e.target.value)}>
+          <Select id={`${id}-zone`} value={zone} onChange={(e) => onZone(e.target.value)}>
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z.replaceAll("_", " ")}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <section className="booking-times" aria-labelledby={`${id}-day`}>

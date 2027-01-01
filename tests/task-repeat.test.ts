@@ -6,7 +6,7 @@ import { EditorState } from "@tiptap/pm/state";
 import { history, undo } from "@tiptap/pm/history";
 import type { Node } from "@tiptap/pm/model";
 import { documentSchema } from "../lib/document-schema";
-import { firstTaskDue, formatTaskRepeat, nextRepeatDay, nextTaskDue, parseTaskRepeat, taskRepeatText, taskRepeatValue, type TaskRepeat } from "../lib/task-repeat";
+import { firstTaskDue, formatTaskRepeat, nextRepeatDay, nextTaskDue, parseTaskRepeat, repeatUnit, taskRepeatText, taskRepeatValue, type TaskRepeat } from "../lib/task-repeat";
 import { findRepeatPhrase, repeatPhrase, withoutPhrase } from "../lib/task-repeat-parse";
 import { nextOccurrence } from "../lib/recurrence";
 import { repeatTicked, taskRepeatPlugin } from "../lib/task-repeat-plugin";
@@ -78,9 +78,19 @@ test("fixed schedule counts from the due date, 'after completion' from today", (
 test("the rule in words", () => {
   assert.equal(taskRepeatText({ freq: "weekly", interval: 1, weekdays: [1, 2, 3, 4, 5] }, en), "Every weekday");
   assert.equal(taskRepeatText({ freq: "weekly", interval: 1, weekdays: [1, 4] }, de), "Jeden Mo, Do");
-  assert.equal(taskRepeatText({ freq: "weekly", interval: 2, weekdays: [5] }, en), "Every 2 weeks: Fr");
+  // One weekday in full, several short; not the two letters of the buttons (#2060).
+  assert.equal(taskRepeatText({ freq: "weekly", interval: 1, weekdays: [4] }, en), "Every Thursday");
+  assert.equal(taskRepeatText({ freq: "weekly", interval: 1, weekdays: [2, 4] }, en), "Every Tue, Thu");
+  assert.equal(taskRepeatText({ freq: "weekly", interval: 2, weekdays: [5] }, en), "Every 2 weeks: Friday");
   assert.equal(taskRepeatText({ freq: "monthly", interval: 1, day: 31, done: true }, de), "Monatlich am letzten Tag · nach Erledigung");
   assert.equal(taskRepeatText({ freq: "daily", interval: 3 }, en), "Every 3 days");
+});
+
+test("the unit beside the interval is singular for one (#2060)", () => {
+  for (const [freq, one, many] of [["daily", "day", "days"], ["weekly", "week", "weeks"], ["monthly", "month", "months"], ["yearly", "year", "years"]] as const) {
+    assert.equal(repeatUnit(freq, 1, en), one);
+    assert.equal(repeatUnit(freq, 2, en), many);
+  }
 });
 
 test("the short syntax in German, English and French", () => {

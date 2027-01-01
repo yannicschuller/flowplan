@@ -281,14 +281,14 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     },
     harmless: {
       de: "Eine eigene Integration oder App mit abgelaufenem Token, oder ein Monitoring mit falscher Adresse. Ein offener Browser-Tab, dessen Sitzung abgelaufen ist, oder einer, der einen inzwischen gelöschten Eintrag immer wieder abfragt, zählt nicht: Derselbe Pfad zählt nur einmal.",
-      en: "An own integration or app with an expired token, or monitoring with a wrong address. An open browser tab whose session ended, or one that keeps asking for a record deleted meanwhile, does not count: the same path counts only once.",
+      en: "One of your own integrations or apps with an expired token, or monitoring with a wrong address. An open browser tab whose session ended, or one that keeps asking for a record deleted meanwhile, does not count: the same path counts only once.",
     },
     steps: [
       {
         de: "Die abgefragten Pfade ansehen: Gezielt auf Flowplan (z. B. /api/admin, /api/pages/:id) ist ernster als ein breiter Scan (wp-login, .env).",
         en: "Look at the requested paths: aimed at Flowplan (e.g. /api/admin, /api/pages/:id) is more serious than a broad scan (wp-login, .env).",
       },
-      { de: "Ist es eine eigene Integration (401 mit Token)? Dann dort Token oder Adresse korrigieren.", en: "Is it an own integration (401 with a token)? Then fix the token or address there." },
+      { de: "Ist es eine eigene Integration (401 mit Token)? Dann dort Token oder Adresse korrigieren.", en: "Is it one of your own integrations (401 with a token)? Then fix the token or address there." },
       { de: "Sonst die Adresse sperren; bei Scannern aus Rechenzentren auch das Netz.", en: "Otherwise block the address; for scanners from data centres the network too.", action: "block" },
       { de: "Dauerhaft hilft CrowdSec oder fail2ban vor dem Reverse Proxy – die Anleitung steht unter Anbindung.", en: "For good, CrowdSec or fail2ban in front of the reverse proxy helps – see Setup.", link: SETUP },
       RESOLVE,
@@ -301,7 +301,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     },
     harmless: {
       de: "Inhalte aus anderen Werkzeugen mit Skripten eingefügt, oder Links auf Dienste im eigenen Netz.",
-      en: "Content with scripts pasted from other tools, or links to services in the own network.",
+      en: "Content with scripts pasted from other tools, or links to services in your own network.",
     },
     steps: [
       { de: "Im Verlauf nachsehen, welches Konto es war und was eingefügt wurde.", en: "See in the timeline which account it was and what was inserted." },

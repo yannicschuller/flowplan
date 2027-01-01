@@ -87,7 +87,7 @@ export function DatabaseTools({
   const colorBy = mentionColorField(database.fields, settings);
   const colorChoices = editable ? mentionColorCandidates(database.fields) : [];
   const colorMentions = (field: string | null) => void act({ action: "database.settings", settings: { mentionColor: field } });
-  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // "Kommentare nach dem Absenden sperren" (#1090,
   // lib/comment-lock.ts): for whoever may change the database's settings.
   const commentsLocked = commentsLockedBy(settings);
   // "Adressen von Anfragenden löschen" (#1093, lib/requester-mail.ts): for
@@ -132,7 +132,7 @@ export function DatabaseTools({
                   onCheckedChange={(on) => void act({ action: "database.settings", settings: { lockComments: on === true ? true : null } })}
                 >
                   <LockSimple />
-                  <span>{t("Kommentare nach dem Absenden nicht mehr änderbar", "Comments can't be changed after sending")}</span>
+                  <span>{t("Kommentare nach dem Absenden sperren", "Lock comments after sending")}</span>
                   <Dropdown.ItemIndicator className="dropdown-hint">
                     <Check size={14} aria-hidden />
                   </Dropdown.ItemIndicator>

@@ -140,8 +140,8 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "channels.messenger": ["Chat-App", "Chat app"],
   "depth.children": ["Nur direkt darunter", "Directly below only"],
   "depth.all": ["Alles darunter", "Everything below"],
-  "join.and": ["Alle Bedingungen", "All conditions"],
-  "join.or": ["Eine der Bedingungen", "Any condition"],
+  "join.and": ["Alle Bedingungen (UND)", "All conditions (AND)"],
+  "join.or": ["Mindestens eine (ODER)", "Any condition (OR)"],
   "mode.sequential": ["Nacheinander", "One after the other"],
   "mode.parallel": ["Parallel (bis 5)", "In parallel (up to 5)"],
   "mode.duration": ["Eine Dauer", "For a duration"],
@@ -175,7 +175,7 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "senders.not_failed": ["Alle außer durchgefallenen", "All but failed ones"],
   "senders.any": ["Alle erlaubten Absender", "All allowed senders"],
   "target.page": ["In eine Seite", "Into a page"],
-  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the own task page (My tasks)"],
+  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the personal task page (My tasks)"],
   "day.today": ["Heute", "Today"],
   "day.yesterday": ["Gestern", "Yesterday"],
   "day.date": ["Ein bestimmtes Datum", "A given date"],
@@ -816,7 +816,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
     <div className={`wf-cond-group depth-${depth}`}>
       {(g.rules.length > 1 || depth > 0) && (
         <div className="wf-inline">
-          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
+          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung der Bedingungen", "How conditions combine")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
             <option value="and">{enumLabel("join", "and", t)}</option>
             <option value="or">{enumLabel("join", "or", t)}</option>
           </Select>
@@ -1209,7 +1209,7 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
           <Select id={ids.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="bearer">{t("Bearer-Token", "Bearer token")}</option>
             <option value="basic">{t("Benutzer und Passwort (Basic)", "User and password (Basic)")}</option>
-            <option value="header">{t("Eigener Header", "Own header")}</option>
+            <option value="header">{t("Eigener Header", "Custom header")}</option>
             <option value="query">{t("Query-Parameter", "Query parameter")}</option>
           </Select>
         </div>

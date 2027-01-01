@@ -797,7 +797,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         )}
         {scheduled.length > 0 && (
           <details className="chat-scheduled">
-            <summary>{scheduled.length === 1 ? t("1 Nachricht geplant", "1 message scheduled") : t(`${scheduled.length} Nachrichten geplant`, `${scheduled.length} messages scheduled`)}</summary>
+            <summary className="fold-summary">{scheduled.length === 1 ? t("1 Nachricht geplant", "1 message scheduled") : t(`${scheduled.length} Nachrichten geplant`, `${scheduled.length} messages scheduled`)}</summary>
             <ul>
               {scheduled.map((s) => (
                 <li key={s.id}>

@@ -1167,14 +1167,14 @@ export function ImageAnnotator({
             {error}
           </p>
         )}
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void save()}>
-            {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
-          </button>
-        </div>
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose}>
+          {t("Abbrechen", "Cancel")}
+        </button>
+        <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void save()}>
+          {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
+        </button>
       </div>
     </Modal>
   );

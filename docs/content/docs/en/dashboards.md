@@ -56,7 +56,7 @@ The settings of a tile offer only what you may read yourself: the databases and 
 | **Journal streak** | The **Journal**. A day counts once something is written or tracked in it. |
 | **Recently changed** | The **Number of pages** (1 to 20, six by default). The dashboard itself and pages you may not read are left out. |
 | **Text** | The **Text (Markdown)**. |
-| **Page links** {since=0.17.0} | The **pages** and, per link, an **own name**, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link. |
+| **Page links** {since=0.17.0} | The **pages** and, per link, a **custom name**, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link. |
 
 ### Appearance of a metric {since=0.17.0}
 

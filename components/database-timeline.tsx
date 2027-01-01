@@ -990,7 +990,7 @@ export default function DatabaseTimeline({
             <span
               className="timeline-baseline"
               aria-hidden="true"
-              title={t(`Eigene Daten: ${dayKey(own!.start)} – ${dayKey(own!.end)}`, `Own dates: ${dayKey(own!.start)} – ${dayKey(own!.end)}`)}
+              title={t(`Eigene Daten: ${dayKey(own!.start)} – ${dayKey(own!.end)}`, `Its own dates: ${dayKey(own!.start)} – ${dayKey(own!.end)}`)}
               style={{ left: baseline.left, width: baseline.width }}
             />
           )}
@@ -1517,7 +1517,7 @@ export default function DatabaseTimeline({
                   disabled={busy || !viewEditable}
                   onChange={(event) => void configure({ summaryBaseline: event.target.checked || undefined })}
                 />
-                {t("Eigene Daten als Grundlinie zeigen", "Show own dates as a baseline")}
+                {t("Eigene Daten als Grundlinie zeigen", "Show a parent's own dates as a baseline")}
               </label>
             )}
             <label>
@@ -1607,7 +1607,7 @@ export default function DatabaseTimeline({
             {dependencyField && (
               <>
                 <label>
-                  {t("Verknüpfung", "Link")}
+                  {t("Art der Abhängigkeit", "Kind of dependency")}
                   <Select
                     aria-label={t("Timeline: Art der Abhängigkeit", "Timeline: kind of dependency")}
                     value={dependencyType}

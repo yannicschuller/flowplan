@@ -80,7 +80,7 @@ export default function WorkspacesSection() {
         ]}
         action={<FixLink href="#settings/instance/limits/storage-limits">{t("Standard ändern", "Change default")}</FixLink>}
       >
-        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "An own quota applies instead of the default; empty = default, 0 = unlimited.")}
+        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "A separate quota applies instead of the default; empty = default, 0 = unlimited.")}
       </AdminStatus>
       <section className="admin-list-card" aria-labelledby="admin-workspaces-title">
         <header className="admin-users-head">
@@ -180,7 +180,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "quota",
-              header: t("Eigenes Kontingent", "Own quota"),
+              header: t("Eigenes Kontingent", "Separate quota"),
               align: "end",
               render: (w) => <Quota row={w} fallback={quota} />,
             },

@@ -12,6 +12,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { CalendarCheck, Check, ClockCounterClockwise, FileText, Folder, FolderSimple, MagnifyingGlass, Rows, Table } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { PageIcon } from "./ui";
 import { markMatches, queryWords, readRecent, recentTargets, searchMoveTargets, type MoveTarget } from "@/lib/move-targets";
 
 // A finger is the main input: no focus on opening (no keyboard popping up).
@@ -151,7 +152,7 @@ export function MoveTargetPicker({
           onChange(o.value);
         }}
       >
-        <Icon className="move-target-icon" size={16} aria-hidden="true" />
+        {o.icon ? <PageIcon name={o.icon} size={16} emojiSize={14} className="move-target-icon" /> : <Icon className="move-target-icon" size={16} aria-hidden="true" />}
         <span className="move-target-text">
           <span className="move-target-label">
             {marked(o.label)}

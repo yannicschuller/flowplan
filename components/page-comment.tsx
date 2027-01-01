@@ -20,6 +20,7 @@
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { ArrowBendUpLeft, EnvelopeSimple, GearSix, LockSimple, PencilSimple, Prohibit, Trash } from "@phosphor-icons/react";
+import { formatDateTime } from "@/lib/clock";
 import { sqlTimestampToIso } from "@/lib/date-values";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Comment } from "@/lib/types";
@@ -100,7 +101,7 @@ export function PageComment({
   const system = !!comment.system;
   // A system line shows its time also where the list shows none.
   const at = Date.parse(sqlTimestampToIso(comment.created_at || ""));
-  const when = time || (system && Number.isFinite(at) ? new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }) : undefined);
+  const when = time || (system && Number.isFinite(at) ? formatDateTime(at, LOCALE_TAG) : undefined);
   if (removed)
     return (
       <div className={`comment comment-removed ${comment.resolved ? "resolved" : ""}`}>
@@ -150,7 +151,7 @@ export function PageComment({
         {internal}
         {comment.external?.original && (
           <details className="comment-mail-original">
-            <summary>{t("Ganze E-Mail anzeigen", "Show full e-mail")}</summary>
+            <summary className="fold-summary">{t("Ganze E-Mail anzeigen", "Show full e-mail")}</summary>
             <pre>{comment.external.original}</pre>
           </details>
         )}

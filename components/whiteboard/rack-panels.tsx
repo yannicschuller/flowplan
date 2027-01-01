@@ -502,8 +502,8 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
           </section>
         ))}
         {!!ownFound.length && (
-          <section aria-label={t("Eigene Geräte", "Own devices")}>
-            <h2>{t("Eigene Geräte", "Own devices")}</h2>
+          <section aria-label={t("Eigene Geräte", "Custom devices")}>
+            <h2>{t("Eigene Geräte", "Custom devices")}</h2>
             <div className="wb-rack-lib-list">
               {ownFound.map((o) =>
                 deviceButton(
@@ -516,9 +516,9 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
                       type="button"
                       className="wb-rack-lib-delete"
                       aria-label={t(`„${o.name}“ löschen`, `Delete “${o.name}”`)}
-                      title={t("Eigenes Gerät löschen", "Delete own device")}
+                      title={t("Eigenes Gerät löschen", "Delete custom device")}
                       onClick={async () => {
-                        if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the own device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
+                        if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the custom device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
                         try {
                           await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "delete", templateId: o.id });
                           setOwn((list) => list.filter((x) => x.id !== o.id));
@@ -886,7 +886,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       <PortList board={board} item={item} device={device} setDevice={setDevice} focus={focus?.device === item.id ? focus.port : null} t={t} />
       {board.editable && (
         <details className="wb-rack-add-ports">
-          <summary>{t("Ports hinzufügen", "Add ports")}</summary>
+          <summary className="fold-summary">{t("Ports hinzufügen", "Add ports")}</summary>
           <div className="wb-rack-row">
             <NumberField label={t("Anzahl", "Count")} min={1} max={96} value={adding.count} onChange={(count) => count && setAdding({ ...adding, count: Math.round(count) })} />
             <label className="wb-rack-field">
@@ -928,7 +928,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           className="button"
           disabled={saving}
           onClick={async () => {
-            const name = await promptText(t("Name des eigenen Geräts in der Bibliothek:", "Name of the own device in the library:"), { value: item.text || kindName(device.kind, t), confirm: t("Speichern", "Save") });
+            const name = await promptText(t("Name des eigenen Geräts in der Bibliothek:", "Name of the custom device in the library:"), { value: item.text || kindName(device.kind, t), confirm: t("Speichern", "Save") });
             if (!name) return;
             setSaving(true);
             try {
@@ -942,7 +942,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             }
           }}
         >
-          <FloppyDisk size={14} aria-hidden="true" /> {t("Als eigenes Gerät speichern", "Save as own device")}
+          <FloppyDisk size={14} aria-hidden="true" /> {t("Als eigenes Gerät speichern", "Save as custom device")}
         </button>
       )}
     </fieldset>

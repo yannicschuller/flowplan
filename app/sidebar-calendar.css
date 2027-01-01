@@ -279,6 +279,10 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
+/* "12:30 PM": every title still starts in one line. */
+.sidebar-event-time.twelve-hour {
+  min-width: 4.5em;
+}
 .sidebar-event-title {
   flex: 1;
   min-width: 0;

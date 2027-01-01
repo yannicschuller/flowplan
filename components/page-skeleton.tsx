@@ -16,6 +16,8 @@ import { pageContentClass } from "./page-chrome";
 import { useT } from "./i18n";
 import { ListSkeleton, SettingsSkeleton, ViewShapeBody, type ViewShape } from "./skeleton";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
+import { showsFormattingToolbar } from "@/lib/toolbar-pref";
+import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { pageSkeletonVariant, skeletonBlockRoom, type PageSkeletonVariant } from "@/lib/page-skeleton";
 import type { PageKind } from "@/lib/types";
 
@@ -52,12 +54,15 @@ function HeadShape({ properties }: { properties: boolean }) {
 }
 
 // A document's text below the head: the formatting toolbar (where the page
-// can be edited) and a few paragraphs, in the editor's own type.
-function DocumentBodyShape({ toolbar }: { toolbar: boolean }) {
+// can be edited and the person shows it, lib/toolbar-pref.ts) and a few
+// paragraphs, in the editor's own type. `toolbar`: the person's choice where
+// the server already knows it.
+function DocumentBodyShape({ editable, toolbar }: { editable: boolean; toolbar?: boolean }) {
+  const shown = showsFormattingToolbar(useFormattingToolbar(), false);
   return (
     <div className="sk-editor" aria-hidden="true">
       <div className="document-writing-surface">
-        {toolbar && (
+        {editable && (toolbar ?? shown) && (
           <div className="sk-toolbar">
             <span className="sk" />
           </div>
@@ -143,7 +148,7 @@ function BoardTitleCardShape() {
   );
 }
 
-function BodyShape({ variant, view, editable }: { variant: Variant; view?: ViewShape; editable: boolean }) {
+function BodyShape({ variant, view, editable, toolbar }: { variant: Variant; view?: ViewShape; editable: boolean; toolbar?: boolean }) {
   switch (variant) {
     case "database":
       return <DatabaseBodyShape view={view} />;
@@ -158,7 +163,7 @@ function BodyShape({ variant, view, editable }: { variant: Variant; view?: ViewS
         </div>
       );
     default:
-      return <DocumentBodyShape toolbar={editable} />;
+      return <DocumentBodyShape editable={editable} toolbar={toolbar} />;
   }
 }
 
@@ -172,6 +177,9 @@ type PageLoadingProps = {
   variant?: Variant;
   fullWidth?: boolean;
   editable?: boolean;
+  // Whether the person shows the formatting toolbar, for the server's HTML
+  // (components/route-pending.tsx); left out: as the browser knows it.
+  toolbar?: boolean;
   view?: ViewShape;
   // false: not the page's placeholder for what looks for one (.page-skeleton)
   // – the server's copies of every shape before the first paint
@@ -189,7 +197,7 @@ export function pageLoadingLayoutClass(variant: Variant) {
 /** A page that opens, inside its .page-layout (pageLoadingLayoutClass):
  *  the page's column with the shape of its kind. `page`: what the page tree
  *  knows of it (kind, font, lock) – unknown: a document. */
-export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, view, marker = true }: PageLoadingProps) {
+export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, toolbar, view, marker = true }: PageLoadingProps) {
   const variant = given ?? pageSkeletonVariant(page?.kind);
   const label = useLabel(variant);
   const board = variant === "whiteboard";
@@ -211,7 +219,7 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, ed
       ) : (
         <>
           <HeadShape properties={writable} />
-          <BodyShape variant={variant} view={view} editable={writable} />
+          <BodyShape variant={variant} view={view} editable={writable} toolbar={toolbar} />
         </>
       )}
     </div>

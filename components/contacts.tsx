@@ -698,7 +698,7 @@ function LdapImportDialog({
         </section>
       </div>
       <details className="ldap-mapping">
-        <summary>{t("Zuordnung der Attribute", "Attribute mapping")}</summary>
+        <summary className="fold-summary">{t("Zuordnung der Attribute", "Attribute mapping")}</summary>
         <p className="muted small">{t("Je Eigenschaft die LDAP-Attribute, das erste mit Wert gilt.", "Per property the LDAP attributes; the first one with a value wins.")}</p>
         <p className="muted small ldap-allowed">
           {t("Freigegebene Attribute (weitere geben Administratoren frei):", "Allowed attributes (administrators can allow more):")} <code>{status.allowedAttributes.join(", ")}</code>

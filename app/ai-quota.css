@@ -94,7 +94,7 @@
    group's header and the tables' first column (22px). */
 .ai-quota-instance {
   margin: 0;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border-top: 1px solid var(--border);
   font-size: var(--text-base);
   font-weight: 600;
@@ -105,7 +105,7 @@
 }
 .ai-quota-sub {
   margin: 0;
-  padding: 16px 22px 8px;
+  padding: 16px var(--card-inset) 8px;
   border-top: 1px solid var(--border);
 }
 .ai-quota-people-head {
@@ -115,7 +115,7 @@
   justify-content: space-between;
   gap: 8px 16px;
   border-top: 1px solid var(--border);
-  padding: 10px 22px 4px;
+  padding: 10px var(--card-inset) 4px;
 }
 .ai-quota-people-head .ai-quota-sub {
   border-top: 0;
@@ -127,7 +127,7 @@
 }
 .ai-quota-empty {
   margin: 0;
-  padding: 2px 22px 16px;
+  padding: 2px var(--card-inset) 16px;
   font-size: var(--text-md);
 }
 .vz-limit {
@@ -159,7 +159,7 @@
 }
 .ai-quota-model-note {
   margin: 0;
-  padding: 12px 22px 4px;
+  padding: 12px var(--card-inset) 4px;
   font-size: var(--text-sm);
 }
 /* "KI" in a person's details (Administration → Benutzer) and in a group's
@@ -245,6 +245,8 @@
 .ai-rule-limits .ai-quota-limit {
   max-width: none;
   min-width: 0;
+  color: var(--text);
+  font-size: var(--text-md);
 }
 .ai-rule-usage {
   padding: 8px 0 2px;
@@ -315,7 +317,7 @@
 }
 .group-limits-note {
   margin: 0;
-  padding: 10px 22px 14px;
+  padding: 10px var(--card-inset) 14px;
 }
 .group-limits-mode {
   min-width: 120px;

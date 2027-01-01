@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { safeInsets } from "./safe-area";
 import { escapeForLayer, layerHost } from "./layer-host";
+import { fullscreenElement } from "@/lib/fullscreen";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { useBackLayer } from "./use-back-layer";
@@ -86,7 +87,10 @@ export function listPlacement(el: HTMLElement): ListPlacement {
   // was cut off at the dialog's bottom (#219). Where the dialog (or a box
   // around it) would hold fixed children itself – a transform, as in
   // popovers or while a dialog opens – it stays placed inside the host.
-  const host = layerHost(el);
+  // In the browser's full screen (a call) nothing outside of it shows.
+  const layer = layerHost(el);
+  const full = layer === document.body ? fullscreenElement() : null;
+  const host = full instanceof HTMLElement && full !== document.documentElement && full.contains(el) ? full : layer;
   const fixed = host !== document.body && !holdsFixed(host);
   const base = fixed
     ? { top: 0, left: 0 }

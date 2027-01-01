@@ -336,9 +336,10 @@
 .library-add:focus-visible {
   opacity: 1;
 }
+/* 12 px in from their chapter's icon: its fold button, number and gaps. */
 .library-pages {
   margin: -4px 0 0;
-  padding: 0 14px 10px 64px;
+  padding: 0 14px 10px 80px;
   list-style: none;
 }
 .library-pages li {
@@ -539,7 +540,7 @@ span.book-nav-step {
     max-width: none;
   }
   .library-pages {
-    padding-left: 44px;
+    padding-left: 56px;
   }
   .library-chapter-number {
     display: none;
@@ -966,7 +967,7 @@ span.book-nav-step {
 }
 .document-editor .library-nav-block .library-pages {
   margin: -4px 0 0;
-  padding: 0 14px 10px 64px;
+  padding: 0 14px 10px 80px;
   list-style: none;
 }
 .document-editor .library-nav-block .library-pages li {
@@ -980,7 +981,7 @@ span.book-nav-step {
   display: none;
 }
 .document-editor .library-nav-block[data-of="shelf"] .library-pages {
-  padding-inline-start: 42px;
+  padding-inline-start: 56px;
 }
 /* Where the reader is: the page itself filled, the way to it in the accent. */
 .library-nav-block a[aria-current] {
@@ -988,10 +989,15 @@ span.book-nav-step {
 }
 .library-nav-block .library-pages a[aria-current="page"],
 .library-nav-block .library-chapter-link[aria-current="page"] {
+  /* The ground reaches out, the text stays in line with the others. */
+  margin-inline: -6px;
   padding-inline: 6px;
   border-radius: var(--radius-sm);
   background: var(--blue-light);
   font-weight: 600;
+}
+.library-nav-block .library-chapter-link[aria-current="page"] {
+  margin-inline: -2px;
 }
 .library-nav-block .library-book[aria-current] {
   border-color: var(--blue);
@@ -1015,7 +1021,7 @@ span.book-nav-step {
   }
   .document-editor .library-nav-block .library-pages,
   .document-editor .library-nav-block[data-of="shelf"] .library-pages {
-    padding-inline-start: 56px;
+    padding-inline-start: 72px;
   }
   .document-editor .library-nav-block .library-pages li {
     padding: 0;

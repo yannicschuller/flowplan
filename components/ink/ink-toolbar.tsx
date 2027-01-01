@@ -28,10 +28,24 @@ import { INK_TOOL_KEYS, type InkEditor } from "./use-ink-editor";
 import { InkCustomColor } from "./ink-style-picker";
 import { FavoriteChips, InkPanel } from "./ink-panel";
 import { RulerToggle } from "./shape-panel";
+import { fadeAtEnd } from "../scroll-fade";
 import { useBackLayer } from "../use-back-layer";
 
 // Tools with a panel of their own (tap the tool in hand again).
 const PANEL_TOOLS: InkTool[] = ["pen", "highlighter", "text", "eraser", "shape"];
+
+// Phones: the row scrolls, its end (save, done) stays. A button pressed while
+// it lay half under that end or the fade before it comes out whole.
+function reveal(event: React.MouseEvent<HTMLElement>) {
+  const bar = event.currentTarget;
+  const button = (event.target as Element).closest("button");
+  if (!button || button.closest(".ink-menu, .ink-end")) return;
+  const { left, right } = button.getBoundingClientRect(),
+    row = bar.getBoundingClientRect();
+  const end = (bar.querySelector(":scope > .ink-end")?.getBoundingClientRect().left ?? row.right) - 28,
+    start = row.left + 8;
+  if (right > end || left < start) bar.scrollBy({ left: right > end ? right - end : left - start });
+}
 
 export function InkToolbar({
   editor,
@@ -97,7 +111,7 @@ export function InkToolbar({
       ? [t("Kleine Schrift", "Small text"), t("Mittlere Schrift", "Medium text"), t("Große Schrift", "Large text")][i]
       : [t("Fein", "Fine||pen width"), t("Mittel", "Medium"), t("Breit", "Bold||pen width")][i];
   return (
-    <div className="ink-toolbar" role="toolbar" aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}>
+    <div className="ink-toolbar" ref={fadeAtEnd} onClick={reveal} role="toolbar" aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}>
       <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} className="ink-group">
         {tools.map(([id, label, icon]) => {
           const on = editor.tool === id;

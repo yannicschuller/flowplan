@@ -5,7 +5,7 @@
   display: grid;
   gap: 10px;
   margin: 0;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border: 0;
   border-top: 1px solid var(--border);
   min-width: 0;
@@ -49,7 +49,7 @@
 }
 .link-rule-help {
   margin: 0;
-  padding: 12px 22px 16px;
+  padding: 12px var(--card-inset) 16px;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -79,10 +79,4 @@
   padding-left: 18px;
   color: var(--secondary);
   font-size: var(--text-sm);
-}
-@media (max-width: 700px) {
-  .link-rule,
-  .link-rule-help {
-    padding-inline: 16px;
-  }
 }

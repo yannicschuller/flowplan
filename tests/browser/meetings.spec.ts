@@ -157,7 +157,7 @@ test("the meeting view fits the screen on desktop and phone", async ({ page, bro
     await expect(org.locator(".mv-top h1")).toBeVisible({ timeout: 30_000 });
     await expect(org.locator(".mv-link-field")).toHaveValue(/\/meet\//, { timeout: 15_000 });
     await expect(org.locator(".mv-footer").getByRole("button", { name: "Bearbeiten" })).toBeVisible();
-    await expect(org.locator(".mv-footer").getByRole("button", { name: "Absagen" })).toBeVisible();
+    await expect(org.locator(".mv-footer").getByRole("button", { name: "Meeting absagen" })).toBeVisible();
     await expect(org.getByRole("group", { name: "Teilnehmende" })).toContainText("Meeting Orga");
     // Nothing sticks out on the right: the page does not scroll sideways,
     // every button lies inside the screen.

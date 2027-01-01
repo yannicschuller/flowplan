@@ -110,7 +110,7 @@ export function CitationDialog({
           <input
             autoFocus
             value={query}
-            placeholder={t("Suchen oder DOI einfügen (z. B. 10.1000/xyz123) …", "Search or paste a DOI (e.g. 10.1000/xyz123) …")}
+            placeholder={t("Suchen oder DOI einfügen …", "Search or paste a DOI …")}
             aria-label={t("Literatur suchen oder DOI", "Search sources or DOI")}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

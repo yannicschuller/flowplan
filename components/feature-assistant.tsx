@@ -895,7 +895,7 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
         a={a}
         className="sticky"
         leading={
-          <button type="button" className="text-button" onClick={onClose}>
+          <button type="button" className="button assistant-cancel" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
         }

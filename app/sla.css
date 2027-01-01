@@ -84,6 +84,7 @@
 .sla-day {
   position: relative;
   display: inline-flex;
+  margin: 0;
 }
 .sla-day input {
   position: absolute;
@@ -117,6 +118,18 @@
 .sla-settings .automation-row label:where(:not(.checkbox-label)) {
   display: grid;
   gap: 4px;
+}
+/* A button in a row of labelled fields stands beside the field, not between
+   it and its label; the room below is the row's, not the labels'. */
+.sla-settings fieldset > .automation-row {
+  align-items: flex-end;
+  gap: 14px 6px;
+}
+.sla-settings fieldset > .automation-row > label {
+  margin-bottom: 0;
+}
+.sla-settings fieldset > :is(.automation-row, .sla-days, .sla-targets) {
+  margin-bottom: 8px;
 }
 .sla-settings input[type="time"],
 .sla-settings input[type="date"],
@@ -160,7 +173,7 @@
   min-width: 0;
 }
 .sla-target-row input,
-.sla-target-row select {
+.sla-target-row .fp-select {
   width: 100%;
 }
 .sla-target-head {

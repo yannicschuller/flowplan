@@ -195,7 +195,7 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
   },
   marketplace: {
     icon: "Storefront",
-    description: { de: "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.", en: "Take templates from the marketplace and add own block types." },
+    description: { de: "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.", en: "Take templates from the marketplace and add custom block types." },
     content: { one: { de: "Block-Erweiterung", en: "plugin" }, other: { de: "Block-Erweiterungen", en: "plugins" } },
   },
   ai: {

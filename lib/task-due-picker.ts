@@ -6,9 +6,10 @@
 // (components/record-repeat.tsx): daily, every weekday, weekly on chosen
 // days, monthly on the due date's day or the last day, yearly, every N …,
 // counted from the due date or from when it was ticked off.
-import { tr } from "./locale-tag";
+import { isoWeekdayOrder } from "./date-grid";
+import { WEEK_START, tr } from "./locale-tag";
 import { localToday, dueLabel } from "./task-due";
-import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, type TaskRepeat } from "./task-repeat";
+import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, repeatUnit, type TaskRepeat } from "./task-repeat";
 import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
 import { addBackCloser } from "./back-layers";
@@ -20,14 +21,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
   if (text) node.textContent = text;
   return node;
 };
-// i18n-table: 2 4 – [value, German, English, German unit, English unit]
-const CHOICES: [string, string, string, string, string][] = [
-  ["", "Nicht wiederholen", "Does not repeat", "", ""],
-  ["daily", "Täglich", "Daily", "Tage", "days"],
-  ["weekdays", "Werktags (Mo–Fr)", "Every weekday (Mon–Fri)", "Wochen", "weeks"],
-  ["weekly", "Wöchentlich", "Weekly", "Wochen", "weeks"],
-  ["monthly", "Monatlich", "Monthly", "Monate", "months"],
-  ["yearly", "Jährlich", "Yearly", "Jahre", "years"],
+// i18n-table: 2 – [value, German, English]
+const CHOICES: [string, string, string][] = [
+  ["", "Nicht wiederholen", "Does not repeat"],
+  ["daily", "Täglich", "Daily"],
+  ["weekdays", "Werktags (Mo–Fr)", "Every weekday (Mon–Fri)"],
+  ["weekly", "Wöchentlich", "Weekly"],
+  ["monthly", "Monatlich", "Monthly"],
+  ["yearly", "Jährlich", "Yearly"],
 ];
 const isWorkweek = (rule: TaskRepeat) => rule.freq === "weekly" && rule.weekdays?.join() === "1,2,3,4,5";
 
@@ -149,8 +150,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
     head.append(icon, select);
     repeatBox.append(head);
     if (!rule) return;
-    const choice = CHOICES.find(([key]) => key === value)!;
-    // "alle [1] Wochen" (not for every weekday).
+    // "alle [2] Wochen" (not for every weekday).
     if (value !== "weekdays") {
       const every = el("label", "task-repeat-every", tr("alle", "every"));
       const number = el("input");
@@ -163,20 +163,20 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
         const interval = Math.min(99, Math.max(1, Math.round(Number(number.value) || 1)));
         if (interval !== rule.interval) saveRule({ ...rule, interval });
       });
-      every.append(number, tr(choice[3], choice[4]));
+      every.append(number, repeatUnit(rule.freq, rule.interval, tr));
       repeatBox.append(every);
     }
     if (value === "weekly") {
       const days = el("span", "record-repeat-days");
       days.setAttribute("role", "group");
       days.setAttribute("aria-label", tr("Wochentage", "Weekdays"));
-      REPEAT_WEEKDAYS.forEach(([de, en], i) => {
-        const on = rule.weekdays?.includes(i + 1) || false;
-        const chip = el("button", "chip", tr(de, en));
+      isoWeekdayOrder(WEEK_START).forEach((day) => {
+        const on = rule.weekdays?.includes(day) || false;
+        const chip = el("button", "chip", tr(...REPEAT_WEEKDAYS[day - 1]));
         chip.type = "button";
         chip.setAttribute("aria-pressed", String(on));
         chip.addEventListener("click", () =>
-          saveRule({ ...rule, weekdays: on ? (rule.weekdays || []).filter((d) => d !== i + 1) : [...(rule.weekdays || []), i + 1] }),
+          saveRule({ ...rule, weekdays: on ? (rule.weekdays || []).filter((d) => d !== day) : [...(rule.weekdays || []), day] }),
         );
         days.append(chip);
       });

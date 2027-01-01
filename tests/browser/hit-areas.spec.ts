@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { openShare } from "./page-top-bar";
+import { boardInsert } from "./whiteboard-ui";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -442,6 +443,8 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   await setup(page);
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const { id } = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Finger ${Date.now()}` });
+  await command(page, { action: "comment.create", pageId: id, body: "Passt so" });
+  await command(page, { action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
   const meeting = randomUUID();
   await page.route(`**/api/meetings/${meeting}`, (r) =>
     r.fulfill({ json: { id: meeting, status: "done", error: null, durationMs: 60_000, sessions: [], audio: [], audioUntil: null, summarizedAt: null, consentRequired: false, transcription: true } }),
@@ -456,6 +459,14 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
       `<div data-meeting="${meeting}" data-meeting-title="Runde" data-meeting-date="2026-11-11" data-meeting-attendees='[{"name":"Gast Grace"},{"name":"Gast Gustav"}]' class="meeting-block"><p class="meeting-title">Runde</p><div class="meeting-parts"><div data-meeting-part="agenda"><p>Budget</p></div></div></div><p></p>`,
   );
   const found: string[] = [];
+  // A comment's reaction, edit and delete, side by side.
+  const comments = page.locator(".topbar .comments-button");
+  await comments.tap();
+  await expect(page.locator(".comments-panel .page-comment-actions .icon-button")).toHaveCount(3);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  found.push(...report("comment", await smallTargets(page, ".comments-panel .page-comment-actions")));
+  await comments.tap();
+  await expect(page.locator(".comments-panel")).toHaveCount(0);
   await expect(page.locator(".meeting-person button")).toHaveCount(2);
   found.push(...report("meeting", await smallTargets(page, ".meeting-meta")), ...report("meeting", await smallTargets(page, ".meeting-tabs")));
 
@@ -473,7 +484,36 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   await expect(dialog.locator(".icon-color").first()).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   found.push(...report("icons", await smallTargets(page, ".icon-tabs")), ...report("icons", await smallTargets(page, ".icon-colors")));
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // The ordinary buttons of a dialog.
+  await page.getByRole("button", { name: "Cover ändern", exact: true }).tap();
+  await page.getByRole("dialog", { name: "Cover auswählen" }).getByRole("button", { name: "Zeichnen", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Cover zeichnen" })).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  found.push(...report("dialog", await smallTargets(page, ".cover-draw .modal-actions")));
   expect(found, found.join("\n")).toEqual([]);
+});
+
+test("a whiteboard's stamps reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(90_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const { id } = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: `Stempel ${Date.now()}` });
+  await page.goto(`/#page=${id}`);
+  const board = page.locator(".whiteboard");
+  await boardInsert(board, "Stempel");
+  await expect(board.locator(".wb-stamp-choice").first()).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const found = report("stamps", await smallTargets(page, ".wb-shape-menu"));
+  expect(found, found.join("\n")).toEqual([]);
+  await board.getByRole("button", { name: "Form", exact: true }).tap();
+  await board.getByRole("menuitem", { name: "Weitere Formen …" }).tap();
+  const names = page.locator(".wb-lib-shape span");
+  await expect(names.first()).toBeVisible();
+  expect(await names.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent))).toEqual([]);
 });
 
 test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", async ({ page, browser }, info) => {

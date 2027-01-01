@@ -97,7 +97,7 @@ export async function sortDestinations(user: Identity, inbox: Page): Promise<Mov
   const open = new Set(spaces.map((s) => s.id));
   const pages = (
     await all<Page>(
-      "SELECT id,space_id,parent_id,parent_row_id,title,kind,position,deleted_at,journal_date,locked,synced FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND synced=0",
+      "SELECT id,space_id,parent_id,parent_row_id,title,icon,kind,position,deleted_at,journal_date,locked,synced FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND synced=0",
       inbox.workspace_id,
     )
   ).filter((p) => open.has(p.space_id));

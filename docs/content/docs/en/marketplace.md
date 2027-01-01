@@ -15,7 +15,7 @@ Browsing and taking over need no marketplace account. To publish, you sign in th
 | --- | --- | --- | --- |
 | Document and database templates | Template gallery → **Your templates** | whoever created the template, owners | a template in the gallery (for the workspace, a space or only you) |
 | Workflows | Head of the workflow page (**Marketplace** icon) | whoever may edit the workflow | a new workflow page – **paused, as a draft** |
-| Whiteboard templates | Whiteboard → **Templates → Own templates** | whoever created the template, owners | an own whiteboard template of the workspace |
+| Whiteboard templates | Whiteboard → **Templates → Your templates** | whoever created the template, owners | a whiteboard template of the workspace |
 | Appearance | Settings → **Appearance** | owners | replaces the workspace's appearance (with its typefaces) |
 | Automatic links | Settings → **Automatic links** | owners | the rules are added to the existing ones |
 | Themes {since=0.16.0} | Settings → Appearance & language → **Themes** | whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) | a theme for you (**Only for me**) or the workspace (owners) – applied only once someone chooses it |

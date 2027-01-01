@@ -27,6 +27,7 @@
 // app/workspace-wizard.css.
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import {
+  Bell,
   BookOpen,
   Books,
   CalendarCheck,
@@ -45,7 +46,6 @@ import {
   Plus,
   Sparkle,
   Square,
-  Tray,
   User,
   UsersThree,
   X,
@@ -259,7 +259,7 @@ function NameStep({
   return (
     <div className="wizard-name">
       <label>
-        {t("Name", "Name")}
+        {t("Name des Arbeitsbereichs", "Workspace name")}
         <input
           ref={field}
           required
@@ -584,7 +584,7 @@ function SidebarPreview({ draft, instanceOff }: { draft: WorkspaceDraft; instanc
   const place = (p: WorkspacePlace) => !draft.hidden.includes(p);
   const items: { key: string; icon: Icon; label: string }[] = [
     { key: "home", icon: House, label: t("Startseite", "Home") },
-    { key: "inbox", icon: Tray, label: t("Posteingang", "Inbox") },
+    { key: "inbox", icon: Bell, label: t("Posteingang", "Inbox") },
     ...(place("tasks") ? [{ key: "tasks", icon: CheckSquare, label: t("Meine Aufgaben", "My tasks") }] : []),
     ...(shown.has("chat") ? [{ key: "chat", icon: ChatsCircle, label: blockLabel(t, "chat") }] : []),
     ...(shown.has("scheduling") ? [{ key: "meetings", icon: CalendarCheck, label: t("Meetings", "Meetings") }] : []),

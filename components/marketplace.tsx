@@ -979,7 +979,7 @@ function ImportDialog({
       : preview.kind === "database"
         ? t(`Eine Datenbankvorlage „${c.name}“ mit ${c.fields} Eigenschaften, ${c.views} Ansichten und ${c.rows} Beispieleinträgen.`, `A database template “${c.name}” with ${c.fields} properties, ${c.views} views and ${c.rows} sample records.`)
         : preview.kind === "whiteboard"
-          ? (c.items === 1 ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit 1 Element (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with 1 element (under “Own templates” of every whiteboard).`) : t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Own templates” of every whiteboard).`))
+          ? (c.items === 1 ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit 1 Element (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with 1 element (under “Your templates” of every whiteboard).`) : t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Your templates” of every whiteboard).`))
           : preview.kind === "workflow"
             ? t(`Eine neue Workflow-Seite „${c.name}“.`, `A new workflow page “${c.name}”.`)
             : preview.kind === "appearance"

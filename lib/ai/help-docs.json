@@ -2766,7 +2766,7 @@
     "– Unter Personen zuordnen ordnet Flowplan Slack-Personen über ihre E-Mail-Adresse Mitgliedern zu. Du kannst ein anderes Mitglied wählen oder Ohne Konto.",
     "– Importieren: Der Import läuft im Hintergrund und endet mit einer Zusammenfassung.",
     "Was daraus wird:",
-    "– Öffentliche Kanäle werden Kanäle im Zielbereich, private Kanäle private Kanäle mit ihren zugeordneten Mitgliedern. Gibt es den Namen dort schon, heißt der Kanal „Name (Slack)“.",
+    "– Öffentliche Kanäle werden Kanäle im Zielbereich, private Kanäle bleiben privat, mit ihren zugeordneten Mitgliedern. Gibt es den Namen dort schon, heißt der Kanal „Name (Slack)“.",
     "– Direkt- und Gruppennachrichten (nur in einem Export aller Unterhaltungen) werden Direktnachrichten, wenn alle Beteiligten zugeordnet sind – sonst werden sie übersprungen.",
     "– Nachrichten behalten Zeit und Reihenfolge, Threads bleiben Threads, Reaktionen zugeordneter Personen bleiben Reaktionen. Formatierung, Erwähnungen, Links und Emoji werden übernommen.",
     "– Wer kein Konto hat, erscheint als „Name (Slack)“ – Flowplan legt keine Konten an.",
@@ -3078,7 +3078,7 @@
    "heading": "Kommentare nach dem Absenden nicht mehr änderbar",
    "anchor": "kommentare-nach-dem-absenden-nicht-mehr-aenderbar",
    "paragraphs": [
-    "Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü ⋯ der Datenbank schaltet unter Regeln {since=0.18.0} Kommentare nach dem Absenden nicht mehr änderbar das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.",
+    "Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü ⋯ der Datenbank schaltet unter Regeln {since=0.18.0} Kommentare nach dem Absenden sperren das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.",
     "– Niemand bearbeitet oder löscht diese Kommentare, auch ihre Verfasser nicht. Statt Stift und Papierkorb steht ein Schloss; sein Hinweis erklärt, dass eine Korrektur ein neuer Kommentar ist. Neue Kommentare, Reaktionen und Als erledigt markieren gehen weiter.",
     "– API, App und eine offline begonnene Änderung, die erst nach dem Einschalten ankommt, werden mit derselben Meldung abgelehnt.",
     "– Eigentümer des Arbeitsbereichs können einen solchen Kommentar trotzdem entfernen, etwa aus rechtlichen Gründen: Das Verbotszeichen neben den Reaktionen fragt nach, dann verschwinden Text, Anhänge und Reaktionen. An seiner Stelle steht „Kommentar entfernt von “, und das Protokoll der Instanz vermerkt, wer welchen Kommentar von wem entfernt hat – ohne seinen Text.",
@@ -3119,7 +3119,7 @@
    "anchor": "am-rand-neben-dem-text",
    "paragraphs": [
     "Ist neben dem Text genug Platz – mit offener Seitenleiste etwa ab 1180 Pixel Fensterbreite –, stehen offene Textkommentare als Karten am rechten Rand, jeweils auf der Höhe ihrer Textstelle, auf Seiten wie auf als Seite geöffneten Einträgen. Eine Karte zeigt den Anfang des ersten Beitrags, wer ihn geschrieben hat, und wie viele Antworten es gibt. Karten dicht beieinander liegender Textstellen rücken untereinander. Kommentare zu Bildern und anderen Blöcken stehen neben ihrem Block.",
-    "– Ein Klick auf die Markierung oder die Karte öffnet den Thread direkt in der Karte, mit Antworten, Reaktionen, Erwähnungen und Thread erledigen; die Textstelle wird kräftiger markiert, die Seite springt nicht weg. Esc oder ein Klick in den Text klappt die Karte wieder zu.",
+    "– Ein Klick auf die Markierung oder die Karte öffnet den Thread direkt in der Karte, mit Antworten, Reaktionen, Erwähnungen und Als erledigt markieren; die Textstelle wird kräftiger markiert, die Seite springt nicht weg. Esc oder ein Klick in den Text klappt die Karte wieder zu.",
     "– Ein neuer Kommentar (⌘/Strg ⌥/Alt M oder Kommentieren im Textmenü) öffnet sein Eingabefeld gleich am Rand neben der Textstelle.",
     "– Antworten öffnet eine Zeile, hier wie neben der Textstelle: Enter sendet, ⇧ Enter beginnt eine neue Zeile, Esc schließt sie. {since=0.16.0}",
     "– Erledigte Threads verlassen den Rand; die Seitenkommentare listen sie unter Erledigt.",
@@ -3134,7 +3134,7 @@
    "heading": "Neben der Textstelle, wenn der Rand fehlt",
    "anchor": "neben-der-textstelle-wenn-der-rand-fehlt",
    "paragraphs": [
-    "Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit Antworten, Reaktionen und Thread erledigen. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es."
+    "Ist neben dem Text zu wenig Platz – ein schmales Fenster, ein Eintrag im Dialog, die Seitenkommentare sind offen –, öffnen ein Klick auf die Markierung und ein neuer Kommentar den Thread als Fenster direkt neben oder unter der Textstelle, mit Antworten, Reaktionen und Als erledigt markieren. Auf dem Telefon kommt der Thread als Blatt von unten: Die Textstelle bleibt darüber sichtbar, das Blatt sitzt beim Schreiben auf der Tastatur, und Wischen nach unten schließt es."
    ]
   },
   {
@@ -3143,7 +3143,7 @@
    "heading": "Farbe, Anzahl und Vorschau",
    "anchor": "farbe-anzahl-und-vorschau",
    "paragraphs": [
-    "– Farbe: Wer einen Textkommentar beginnt, wählt mit dem Farbpunkt neben Abbrechen die Farbe der Markierung – Gelb (Standard) oder eine der anderen Hintergrundfarben des Textmenüs. Ändern können sie später die Verfasserin oder der Verfasser und alle, die die Seite bearbeiten dürfen (Farbpunkt im Thread); alle sehen dieselbe Farbe.",
+    "– Farbe: Wer einen Textkommentar beginnt, wählt mit dem Farbpunkt neben Kommentar senden die Farbe der Markierung – Gelb (Standard) oder eine der anderen Hintergrundfarben des Textmenüs. Ändern können sie später die Verfasserin oder der Verfasser und alle, die die Seite bearbeiten dürfen (Farbpunkt im Thread); alle sehen dieselbe Farbe.",
     "– Anzahl: Eine kleine hochgestellte Zahl hinter der markierten Textstelle zeigt, wie viele Beiträge der Thread hat (bei Bildern und Blöcken an deren Ecke). Sie gehört nicht zum Text – beim Kopieren und in Exporten fehlt sie.",
     "– Vorschau: Bleibt der Mauszeiger kurz auf einer Markierung, zeigt eine kleine Karte, wer kommentiert hat, den Anfang des Kommentars, die Zahl der Antworten und ob der Thread erledigt ist. Ein Klick darauf öffnet den Thread; Esc schließt die Vorschau.",
     "– Antworten in den Seitenkommentaren: Antworten unter einem offenen Textkommentar öffnet sein Antwortfeld {since=0.16.0}; n Antworten zeigen blendet die bisherigen Antworten ein.",
@@ -6896,7 +6896,7 @@
     "– Darstellung: Kopfbereich mit Farbe, Verlauf oder dem Coverbild einer Seite, ein Emoji als Symbol, großzügige oder kompakte Abstände, ein dezenter Hintergrund (Punkte, Raster, getönt) und normale oder breite Seite.",
     "– Fertig speichert, Abbrechen verwirft. Im Menü … speicherst du die Startseite für alle deine Arbeitsbereiche (sonst gilt sie nur für diesen) oder setzt sie zurück.",
     "Meine Aktivität zeigt, wie viele Seiten du erstellt und bearbeitet hast – pro Woche, Monat oder Jahr (im Widget umschaltbar), mit einem Verlauf und dem Vergleich zum gleichen Abschnitt des vorigen Zeitraums. Eine bearbeitete Seite zählt höchstens einmal pro Tag, automatisches Speichern zählt nicht extra. Die Zahlen sieht nur du; Flowplan erfasst dafür nichts Neues und keine Zeiten, es zählt aus dem, was ohnehin gespeichert ist (Ersteller, Versionen, Aktivitätsprotokoll).",
-    "{since=0.10.0} Fällige Karten zeigt, was heute in deinen Lernkarten fällig ist: die Zahl der Karten, je Stapel neue und fällige, deine Serie und Lernen, das alle Stapel öffnet. In seinen Einstellungen wählst du alle Stapel oder bestimmte; die Zahlen sind deine eigenen.",
+    "{since=0.10.0} Karten für heute (bis 0.17.1 Fällige Karten) zeigt, was heute in deinen Lernkarten dran ist: die Zahl der Karten, je Stapel neue und fällige, deine Serie und Lernen, das alle Stapel öffnet. In seinen Einstellungen wählst du alle Stapel oder bestimmte; die Zahlen sind deine eigenen.",
     "Aufgaben hakst du direkt im Widget ab, Gewohnheiten ebenso; im Journal-Widget schreibst du ein paar Zeilen in den heutigen Eintrag, im Notizzettel notierst du, was nirgends sonst hinpasst – er wird beim Tippen gespeichert und ist auf allen Geräten gleich.",
     "Widgets zeigen nur, was du ohnehin sehen darfst: Seiten anderer Arbeitsbereiche erscheinen nicht, Journale hinter einer PIN zeigen nur ihren Namen, und von Ende-zu-Ende-verschlüsselten Bereichen sieht die Startseite keinen Inhalt.",
     "Was jedes Widget zeigt und wie Fokus & Zeit mit Fokuszeit und Stunden arbeitet, steht unter Widgets der Startseite.",
@@ -7689,7 +7689,7 @@
    "paragraphs": [
     "Lernen unten in der Seitenleiste (oder „Lernen: fällige Karten“ in der Schnellsuche, eine eigene Tastenkombination in den Tastenkürzeln) zeigt alle Stapel des Arbeitsbereichs mit dem, was heute noch übrig ist: neu, in der Lernphase, fällig – innerhalb deiner Tagesgrenzen. {since=0.11.0} Oben steht Heute dran: … Karten – alle drei zusammen; fällig meint nur die Wiederholungen. Lernen neben einem Stapel startet ihn, Alle Stapel lernen lernt die Stapel nacheinander, jeden mit seinen Grenzen; am Ende eines Stapels geht es mit Weiter mit … zum nächsten. Darunter steht die Statistik aller Stapel und oben deine Serie.",
     "Die Zahlen gelten für den ganzen Stapel. Eine Lernen-Ansicht mit Filtern lernt davon nur einen Teil, und Geschwister einer schon gelernten Karte warten bis morgen – eine Sitzung kann deshalb etwas weniger Karten zeigen.",
-    "Auf der Startseite zeigt das Widget Fällige Karten dasselbe: wie viele Karten heute fällig sind, die Stapel mit neuen und fälligen Karten, deine Serie und Lernen. In den Einstellungen des Widgets wählst du alle Stapel oder bestimmte.",
+    "Auf der Startseite zeigt das Widget Karten für heute dasselbe: wie viele Karten heute dran sind, die Stapel mit neuen und fälligen Karten, deine Serie und Lernen. In den Einstellungen des Widgets wählst du alle Stapel oder bestimmte.",
     "{since=0.10.0} Die Schnellsuche bietet jeden Stapel mit Karten für heute als Befehl an, etwa Lernen: Spanisch A1."
    ]
   },
@@ -9197,7 +9197,7 @@
     "Datenbankansicht Eine Ansicht als kompakte Liste, Tabelle oder Board.",
     "Gewohnheiten Die Gewohnheiten von heute zum Abhaken.",
     "Zähler Anzahl, Summe oder Durchschnitt einer Ansicht mit Verlauf.",
-    "Fällige Karten Was du heute in deinen Lernkarten-Stapeln wiederholen kannst, mit Serie und Start.",
+    "Karten für heute Was du heute in deinen Lernkarten-Stapeln wiederholen kannst, mit Serie und Start.",
     "Was hast du heute vor? Schnellstarts für eine neue Seite, eine Notiz oder ein Projekt.",
     "Journal heute Der heutige Eintrag mit Serie – und schnell ein paar Zeilen dazuschreiben.",
     "Angeheftete Seite Eine Seite mit Vorschau und Unterseiten.",
@@ -9504,7 +9504,7 @@
    "anchor": "",
    "paragraphs": [
     "Eigentümer eines Arbeitsbereichs legen unter Einstellungen → Allgemein → E-Mail-Eingang mit Adresse erstellen Adressen an, die eingehende E-Mails in Flowplan ablegen:",
-    "– Ziel Seite: Jede E-Mail wird eine neue Unterseite. Der Betreff ist der Titel, der Text (bereinigtes HTML oder reiner Text) der Inhalt, darüber Absender und Datum. Anhänge werden Dateien der neuen Seite; eingebettete Bilder (cid:) erscheinen an ihrer Stelle, alle übrigen Anhänge als Liste darunter.",
+    "– Ziel Seite: Jede E-Mail wird eine neue Unterseite. Der Betreff ist der Titel, der Text (bereinigtes HTML oder reiner Text) der Inhalt, darüber Absender und Datum. {since=0.18.0} Was Flowplan dazuschreibt, steht in der Sprache der Person, die die Adresse angelegt hat, das Datum in ihrer Zeitzone und Schreibweise. Anhänge werden Dateien der neuen Seite; eingebettete Bilder (cid:) erscheinen an ihrer Stelle, alle übrigen Anhänge als Liste darunter.",
     "– Ziel Datenbank: Jede E-Mail wird ein Eintrag. Der Betreff ist der Titel, der Text der Inhalt des Eintrags, die Absenderadresse kommt in die erste E-Mail-Eigenschaft (falls vorhanden), das Datum der E-Mail ist das Erstelldatum, Anhänge kommen in die erste Datei-Eigenschaft (sonst als Liste in den Inhalt).",
     "– Erlaubte Absender: Adressen (ada@example.org) oder Domains (example.org, nur genau diese Domain). E-Mails anderer Absender werden nicht gespeichert, sondern im Prüfprotokoll vermerkt.",
     "– Signaturschlüssel (optional): siehe unten.",
@@ -15801,7 +15801,7 @@
    "heading": "Lesezeichen",
    "anchor": "lesezeichen",
    "paragraphs": [
-    "Lesezeichen landen in der Datenbank Lesezeichen des gewählten Bereichs; sie entsteht beim ersten Mal von selbst, mit Link, Website, Ordner, Notiz, Datum und „Gelesen“ sowie den Ansichten Alle, Karten und Ungelesen. Der mitgenommene Artikeltext steht im Eintrag. Lesezeichen-Datei wählen importiert die HTML-Datei, die Chrome, Edge, Firefox und Safari beim Exportieren der Lesezeichen erzeugen – samt Ordnern und Datum; Links, die schon da sind, werden übersprungen. Tote Links findet Links prüfen."
+    "Lesezeichen landen in der Datenbank Lesezeichen des gewählten Bereichs; sie entsteht beim ersten Mal von selbst in deiner Sprache, mit Link, Website, Ordner, Notiz, Datum und „Gelesen“ sowie den Ansichten Alle, Karten und Ungelesen. Der mitgenommene Artikeltext steht im Eintrag. Lesezeichen-Datei wählen importiert die HTML-Datei, die Chrome, Edge, Firefox und Safari beim Exportieren der Lesezeichen erzeugen – samt Ordnern und Datum; vorhandene Links werden übersprungen. Tote Links findet Links prüfen."
    ]
   },
   {
@@ -18215,7 +18215,7 @@
    "anchor": "aendern-und-absagen",
    "paragraphs": [
     "Organisatorin oder Organisator und alle, die den Bereich des Meetings bearbeiten dürfen, ändern und sagen ab (ohne Bereich: Eigentümer und Bearbeiter des Arbeitsbereichs). Eine neue Zeit, ein neuer Titel oder eine neue Agenda gehen als Änderung derselben Einladung hinaus – Kalender-Apps ersetzen den Termin, statt einen zweiten anzulegen; bei einer neuen Zeit fragt Flowplan alle noch einmal nach ihrer Antwort. Wer von der Liste genommen wird, bekommt eine Absage.",
-    "Absagen schickt allen eine Absage und löscht das Meeting mit allen eingeladenen Adressen; die Protokollseiten bleiben. In einer Serie sagt Nächsten Termin absagen nur diesen einen Termin ab."
+    "Meeting absagen schickt allen eine Absage und löscht das Meeting mit allen eingeladenen Adressen; die Protokollseiten bleiben. In einer Serie sagt Nächsten Termin absagen nur diesen einen Termin ab."
    ]
   },
   {
@@ -18224,7 +18224,7 @@
    "heading": "Das Meeting im Überblick",
    "anchor": "das-meeting-im-ueberblick",
    "paragraphs": [
-    "Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stand (Geplant, Läuft gerade, Termin wird abgestimmt) und den beiden wichtigsten Knöpfen Beitreten und Protokoll. Darunter folgen Gruppen: deine Antwort, die Agenda, Teilnehmende mit ihren Rollen und Antworten, der Gastlink und Aufgaben übernehmen. Bearbeiten und Absagen stehen in einer Leiste, die beim Scrollen unten bleibt. Auf dem Handy passt alles in die Breite; die Knöpfe teilen sich die Zeile. {since=0.14.0}"
+    "Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stand (Geplant, Läuft gerade, Termin wird abgestimmt) und den beiden wichtigsten Knöpfen Beitreten und Protokoll. Darunter folgen Gruppen: deine Antwort, die Agenda, Teilnehmende mit ihren Rollen und Antworten, der Gastlink und Aufgaben übernehmen. Bearbeiten und Meeting absagen stehen in einer Leiste, die beim Scrollen unten bleibt. Auf dem Handy passt alles in die Breite; die Knöpfe teilen sich die Zeile. {since=0.14.0}"
    ]
   },
   {
@@ -18649,7 +18649,7 @@
    "paragraphs": [
     "Die Seite /#settings/instance/threats (Gruppe Sicherheit) fasst zusammen und aktualisiert sich alle 30 Sekunden – in drei Tabs: Übersicht (Zustand und Vorfälle), Ereignisse & Sitzungen (Ereignisse, angemeldete Personen, offene Zugänge) und Sperren & Regeln (Adressen mit Fehlversuchen, Sperren, Erkennung & Anbindung). {since=0.14.1}",
     "– Zustand: offene Vorfälle (kritische rot), Hinweise auf fehlende Anbindung, Kennzahlen der letzten 24 Stunden und die Anmeldungen je Stunde",
-    "– Vorfälle der Erkennungsregeln, mit Aktionen direkt daneben: erledigt, Adresse oder Netz 24 Stunden sperren, alle Sitzungen der Person beenden, Konto sperren. Details & nächste Schritte öffnet die eigene Seite eines Vorfalls (/#settings/instance/threats/incident/): links, was passiert ist – warum die Regel angeschlagen hat (mit ihren Schwellen), Zeitraum, Herkunft und ob sie schon gesperrt ist, die probierten Konten, erfolgreiche Anmeldungen im selben Zeitraum (rot, wenn danach ein Konto übernommen sein könnte), Netze, Länder, Geräte und der Verlauf aller zugehörigen Ereignisse; beim Abtasten zusätzlich die abgefragten Pfade mit Antwort und Anzahl (IDs und Tokens ersetzt durch :id, :n und :token). Rechts steht, was der Vorfall bedeutet, wann er harmlos ist und was du Schritt für Schritt tun solltest – mit der passenden Aktion (Adresse sperren, Sitzungen beenden, Konto sperren, erledigt) oder dem Link dorthin direkt am Schritt. Ist die Adresse oder das Netz gesperrt, steht an der Stelle des Knopfs Adresse gesperrt bzw. Netz gesperrt mit dem Ende der Sperre und Sperre aufheben – auf dem Vorfall, seiner Seite und unter Adressen mit Fehlversuchen. {since=0.16.0}",
+    "– Vorfälle der Erkennungsregeln, mit Aktionen direkt daneben: als erledigt markieren, Adresse oder Netz 24 Stunden sperren, alle Sitzungen der Person beenden, Konto sperren. Details & nächste Schritte öffnet die eigene Seite eines Vorfalls (/#settings/instance/threats/incident/): links, was passiert ist – warum die Regel angeschlagen hat (mit ihren Schwellen), Zeitraum, Herkunft und ob sie schon gesperrt ist, die probierten Konten, erfolgreiche Anmeldungen im selben Zeitraum (rot, wenn danach ein Konto übernommen sein könnte), Netze, Länder, Geräte und der Verlauf aller zugehörigen Ereignisse; beim Abtasten zusätzlich die abgefragten Pfade mit Antwort und Anzahl (IDs und Tokens ersetzt durch :id, :n und :token). Rechts steht, was der Vorfall bedeutet, wann er harmlos ist und was du Schritt für Schritt tun solltest – mit der passenden Aktion (Adresse sperren, Sitzungen beenden, Konto sperren, erledigt) oder dem Link dorthin direkt am Schritt. Ist die Adresse oder das Netz gesperrt, steht an der Stelle des Knopfs Adresse gesperrt bzw. Netz gesperrt mit dem Ende der Sperre und Sperre aufheben – auf dem Vorfall, seiner Seite und unter Adressen mit Fehlversuchen. {since=0.16.0}",
     "– Suchen und blättern {since=0.11.6}: Die Vorfälle kommen seitenweise (je 20, Weitere laden) und lassen sich durchsuchen – nach Regel, Details wie Pfad oder Ereignis (z. B. scim.token.create), Netz, Adresse und Person – und nach offen, erledigt und Schwere filtern; offene stehen immer zuerst. Erledigte Vorfälle bleiben ein Jahr in der Liste.",
     "– Adressen mit Fehlversuchen, Ereignisse mit Filtern (Schwere, Art) und Export als CSV oder JSON",
     "– Angemeldete Personen (Admins zuerst), offene Zugänge (API-Tokens, verbundene Apps {since=0.17.1}, App-Passwörter je Person mit Anzahl und letzter Nutzung {since=0.18.0}, Freigabelinks, öffentliche Seiten der ganzen Instanz) zum Widerrufen",
@@ -22948,7 +22948,7 @@
    "paragraphs": [
     "How much storage someone gets, how many workspaces they may own and how large a file they may upload – as the instance default, for the members of a group or for a single person.",
     "More on this topic: Managing users · AI quotas",
-    "You set the default under Settings → Instance → Limits & retention (Limits & retention), a person's own values in their side panel under Users: Storage limit and, under More, Own workspaces and Largest file. How much AI someone may use is set by the AI quotas – with the same choice of groups."
+    "You set the default under Settings → Instance → Limits & retention (Limits & retention), a person's own values in their side panel under Users: Storage limit and, under More, Owned workspaces and Largest file. How much AI someone may use is set by the AI quotas – with the same choice of groups."
    ]
   },
   {
@@ -22957,7 +22957,7 @@
    "heading": "Limits per group",
    "anchor": "limits-per-group",
    "paragraphs": [
-    "Under Limits & retention → Limits per group you give the members of a group more (or less) than the default: Storage, Own workspaces and Largest file. You choose the group under Add a group – the same choice as for the AI quotas:",
+    "Under Limits & retention → Limits per group you give the members of a group more (or less) than the default: Storage, Owned workspaces and Largest file. You choose the group under Add a group – the same choice as for the AI quotas:",
     "– Workspace groups: count for their members whichever workspace the group is in. Groups filled through the SSO mappings too.",
     "– Directory groups (SCIM, LDAP, SSO): a group of your identity provider directly by its name – a group provisioned over SCIM, an LDAP group or a group of the SSO sign-in. It needs neither a workspace nor a mapping and also applies to accounts with e-mail and password that the directory lists as members. Under Directory group by name you can also enter a group the directory has not sent yet.",
     "Empty means: the group does not set this limit. For a person, per limit:",
@@ -22976,7 +22976,7 @@
     "Next to a group's storage you choose Limit (as above) or Additional (add-on). The storage of an add-on group is not compared with the other groups but added on top – for example for a purchased \"+50 GB\":",
     "– Base: the most generous storage of their groups set to Limit, else the instance default,",
     "– plus the sum of all add-on groups the person is in.",
-    "Example: \"Flowplan Plus\" with 25 GB (25600 MB) and \"Flowplan +50 GB\" as an add-on with 50 GB (51200 MB) give 75 GB; the add-on alone gives the default plus 50 GB, two add-ons are added up. If the base is unlimited (0), it stays unlimited. If the person has an own value, exactly that applies – add-ons are not added (the side panel under Users then says \"group add-ons are not added\"). An add-on needs at least 1 MB. Own workspaces and Largest file have no add-on: the most generous value still applies there. Under Storage & AI the person then sees, for example, \"25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB\".",
+    "Example: \"Flowplan Plus\" with 25 GB (25600 MB) and \"Flowplan +50 GB\" as an add-on with 50 GB (51200 MB) give 75 GB; the add-on alone gives the default plus 50 GB, two add-ons are added up. If the base is unlimited (0), it stays unlimited. If the person has a value of their own, exactly that applies – add-ons are not added (the side panel under Users then says \"group add-ons are not added\"). An add-on needs at least 1 MB. Owned workspaces and Largest file have no add-on: the most generous value still applies there. Under Storage & AI the person then sees, for example, \"25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB\".",
     "Link for more storage or AI (under Storage and uploads): an address people see under Storage & AI and in the notice at 80 % as the button More storage or AI? – for example the page where they get more. A plain link without credentials; empty = no link."
    ]
   },
@@ -23000,7 +23000,7 @@
    "paragraphs": [
     "Everyone sees everything in one place under Settings → Storage & AI (the first tile under Personal, at every settings level). The tile already shows two bars – say \"4.2 of 25 GB\" storage and \"340 of 1,000 tokens this month\" AI – and where the storage comes from (\"Flowplan Plus\", \"Default\"). \"unlimited\" means no limit; \"AI off\": AI is switched off for you; without AI on the instance there is no AI bar.",
     "The page shows:",
-    "– Storage: used and limit with a bar and where it comes from (\"from group Flowplan Plus\", with add-ons \"25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB\"), By workspace (when your files lie in several), Largest upload and Own workspaces (\"1 of 3\").",
+    "– Storage: used and limit with a bar and where it comes from (\"from group Flowplan Plus\", with add-ons \"25 GB from group Flowplan Plus + 50 GB from group Flowplan +50 GB\"), By workspace (when your files lie in several), Largest upload and Owned workspaces (\"1 of 3\").",
     "– AI quota: per period what is left and when it starts again, and what happens afterwards – \"After that, AI goes on with ….\" or \"After that, AI is off – until …\". The whole instance's limit only appears when it is nearly reached. Plus Your AI models (the instance's model, one set for you or your own provider's). See AI quotas.",
     "– Calls: whether calls you start run over the media server – only when the instance has one. {since=0.14.0}",
     "– More storage or AI? as a button when the administrators entered a link.",
@@ -23065,7 +23065,7 @@
     "– aiDefault – only beside \"aiModels\": \"all\": what members start with until they choose themselves – \"smallest\" or \"largest\". Left out, the current setting stays (new rules: \"largest\"). {since=0.11.6}",
     "– transcribeMinutes, transcribeMaxMinutes, transcribeLive – the group's transcription minutes: minutes per calendar month (0 = unlimited), the longest recording in minutes (0 = unlimited; above 120 it is capped at 120 with a note) and live transcription (true/false, also as the strings \"true\"/\"false\" the billing service writes). publicMinAgeDays and publicDaily – the public-sharing limits (days of waiting, 0 = none; new public links per day, 0 = unlimited). Add-ons get them only when they give them. {since=0.13.1}",
     "– callsMediaServer – the group's media server for calls (true/false, also as strings like transcribeLive). Add-ons get it only when they give it. {since=0.14.0}",
-    "Under flowplan: defaults (storage per person, largest file, own workspaces), moreLimitsUrl (the link for more storage or AI), aiQuota with period (day, week, month – the default –, year), unit (tokens or cost; another unit clears the numbers of the other rules), defaultTokens or defaultActions (like aiTokens and aiActions) and defaultAfter with defaultAfterTokens (the default per person) and the whole instance's ceiling: instanceCapUsd (cost in USD), instanceCap (cost in the prices' currency) or instanceCapTokens. groups lists further groups with the same fields – also a workspace group as \"workspaceGroup\": { \"workspace\": \"…\", \"group\": \"…\" }.",
+    "Under flowplan: defaults (storage per person, largest file, owned workspaces), moreLimitsUrl (the link for more storage or AI), aiQuota with period (day, week, month – the default –, year), unit (tokens or cost; another unit clears the numbers of the other rules), defaultTokens or defaultActions (like aiTokens and aiActions) and defaultAfter with defaultAfterTokens (the default per person) and the whole instance's ceiling: instanceCapUsd (cost in USD), instanceCap (cost in the prices' currency) or instanceCapTokens. groups lists further groups with the same fields – also a workspace group as \"workspaceGroup\": { \"workspace\": \"…\", \"group\": \"…\" }.",
     "{",
     "\"version\": 1,",
     "\"plans\": [",
@@ -23174,7 +23174,7 @@
    "heading": "Workspaces",
    "anchor": "workspaces",
    "paragraphs": [
-    "All workspaces with members, pages, usage (a bar when there is a quota) and Own quota – saved when you leave the field. Empty = default, 0 = unlimited. The default is set under Limits & retention."
+    "All workspaces with members, pages, usage (a bar when there is a quota) and Separate quota – saved when you leave the field. Empty = default, 0 = unlimited. The default is set under Limits & retention."
    ]
   },
   {
@@ -23203,7 +23203,7 @@
     "Setting Effect",
     "Storage per workspace For workspaces without their own quota.",
     "Storage per person For people without their own limit; everything they upload or copy.",
-    "Own workspaces per person Workspaces a person may own.",
+    "Owned workspaces per person Workspaces a person may own.",
     "Largest upload Per file, in MB, at most 10 GB (large files) {since=0.11.3}. Also for importing an AFFiNE workspace file (100–1024 MB; FLOWPLAN_IMPORT_MAX_MB wins).",
     "Keep versions Days after which automatic versions are deleted.",
     "Versions per file How many earlier versions stay (default 20), for how many days (default 90). {since=0.17.0}",
@@ -23258,7 +23258,7 @@
    "paragraphs": [
     "Settings → Instance → Chat apps governs notifications to chat apps. At the top: allowed services, the instance's bot, active connections and those switched off after errors, and the deliveries of the last 24 hours.",
     "– Allowed services: Telegram, Gotify, ntfy and Matrix can be switched off one by one (default: FLOWPLAN_MESSENGERS). Services switched off get no more messages; people's connections stay stored and resume when the service is switched on again.",
-    "– Instance Telegram bot: bot token from @BotFather and optionally an own API address (Bot API server or relay/proxy, also in the own network). Check and save asks Telegram for the bot with getMe and stores the token only when it is accepted – encrypted, shown only as “…abcd”. Remove bot deletes it (a token from FLOWPLAN_TELEGRAM_BOT_TOKEN then applies again). A conflict with a webhook or another program polling the bot shows under Last error.",
+    "– Instance Telegram bot: bot token from @BotFather and optionally your own API address (Bot API server or relay/proxy, also in your own network). Check and save asks Telegram for the bot with getMe and stores the token only when it is accepted – encrypted, shown only as “…abcd”. Remove bot deletes it (a token from FLOWPLAN_TELEGRAM_BOT_TOKEN then applies again). A conflict with a webhook or another program polling the bot shows under Last error.",
     "– Server addresses: empty allows any public server; otherwise only the hosts listed, one per line (*.example.org for subdomains). api.telegram.org and ntfy.sh always work. Internal addresses need FLOWPLAN_MESSENGER_ALLOW_PRIVATE=true.",
     "Changing the bot is recorded as the security event “Instance Telegram bot changed”, changing services and hosts as “Security-relevant setting changed” – both also in the activity log."
    ]
@@ -23519,7 +23519,7 @@
    "anchor": "",
    "paragraphs": [
     "Administrators can limit how much AI is used through the instance's provider – for the whole instance, as a default per person, for roles and groups and for single accounts, per day, week, month and year. Everyone sees how much they have left.",
-    "> Only the instance's provider counts. An own provider with your own key and on-device AI never count and keep working when a quota is used up."
+    "> Only the instance's provider counts. A person's own provider with their own key and on-device AI never count and keep working when a quota is used up."
    ]
   },
   {
@@ -23558,7 +23558,7 @@
     "Which limit applies to a person: their own, else the highest of their groups and roles (per period; if one of their groups leaves a period open, there is no limit for it), else the default. Exempt – a person or a group – lifts the personal limits; the whole instance's limit stays.",
     "Afterwards – once the quota is reached: {since=0.11.1} In the Afterwards column (and in a person's AI section under Once the quota is reached) you choose per row what happens when the personal limit is used up: AI off (the default – requests are refused as before) or go on with … a model of the instance's provider (the default model, the models of the price list and of the model rules). Requests then go on with that model – counted, but no longer limited; the whole instance's limit still applies and refuses once it is reached. So a group can, for example, keep working with a small, inexpensive model after its monthly quota, while AI is off for everyone else until the next month. If a person belongs to several groups with a model for afterwards, the most capable one applies (as for the model); their own limit without a model means: AI off. If the instance switches to another provider, a model chosen for the old one no longer applies (the choice shows “other provider – does not apply”).",
     "At most … for afterwards: {since=0.11.3} Next to go on with …, at most limits the continuation per person – in the quotas' unit per day, week, month or year, for example 20,000,000 tokens a month; empty = unlimited as before. Only what ran with the model for afterwards counts. Once that is used up as well, AI is off until a period starts again (“AI off until …”); the instance's limit still applies on top. Which limit applies follows the other rules: the person's own rule, else the most generous of their groups and roles that go on (if one of them leaves the period open, it is open), else the default. When the unit changes, the limit starts empty. In the export / import it is aiAfterTokens (and defaultAfterTokens).",
-    "Right at the person or group: under Settings → Instance → Users every person has, in the section AI, their Quota – Inherited (with what applies now), Own limits per day, week, month and year, or Exempt – and below it their usage per period with what is left. Groups have the same in the workspace's Groups & permissions → Manage dialog (administrators only). These are the same limits as in the table here, no second store. There you also set the model; the Limits table shows it in the Model column, the By person table the model that applies to each person. {since=0.11.0}",
+    "Right at the person or group: under Settings → Instance → Users every person has, in the section AI, their Quota – Inherited (with what applies now), Custom limits per day, week, month and year, or Exempt – and below it their usage per period with what is left. Groups have the same in the workspace's Groups & permissions → Manage dialog (administrators only). These are the same limits as in the table here, no second store. There you also set the model; the Limits table shows it in the Model column, the By person table the model that applies to each person. {since=0.11.0}",
     "Under Usage and limits you see, for the chosen period, the usage of the whole instance, per person (sortable by usage, what is left or name, with the limit and where it comes from), per group and per model. The AI statistics show the instance's limit as a line.",
     "Notifications: when the whole instance reaches the note share and later 100 %, every administrator gets one message per period (kind AI quota of the instance under Settings → Notifications)."
    ]
@@ -23576,7 +23576,7 @@
     "– their own model (or the instance default, fixed),",
     "– else the most capable of their groups and roles – the one with the highest price per million tokens (input and output) by the price list; models without a price rank below priced ones, and among equals the name decides,",
     "– else the instance default.",
-    "This holds for every AI feature and is decided on the server. Workflows use the model of the person they run as (the role Administrators does not count there, since workflows never run with administrator rights). An own provider and on-device AI choose their own model. If the instance switches to another kind of provider (say from Anthropic to OpenAI), the models set so far no longer apply until you choose them again – the table marks them other provider – does not apply. Every change is in the log under Monitoring."
+    "This holds for every AI feature and is decided on the server. Workflows use the model of the person they run as (the role Administrators does not count there, since workflows never run with administrator rights). A person's own provider and on-device AI choose their own model. If the instance switches to another kind of provider (say from Anthropic to OpenAI), the models set so far no longer apply until you choose them again – the table marks them other provider – does not apply. Every change is in the log under Monitoring."
    ]
   },
   {
@@ -23718,7 +23718,7 @@
     "Image in a document the image's … → Use AI on this … below the image",
     "Notebook or drawing block select with the lasso → Use AI on this next to the selection; from a drawing block also below the drawing",
     "Whiteboard select elements → Use AI on this next to the selection",
-    "– Choose Recognise text or Own instruction and write what the AI should do.",
+    "– Choose Recognise text or Custom instruction and write what the AI should do.",
     "– The answer appears in the dialog. Check and correct it there.",
     "– Only the insert button puts it into the page – one ⌘ Z takes it back. Copy leaves the page as it is.",
     "If you ask for a diagram, you get Mermaid source with a preview: a diagram block in documents, a picture on notebook sheets, editable shapes on whiteboards. If the diagram cannot be drawn, the dialog says why; correct the source or choose Try again. draw.io files are not created.",
@@ -23873,7 +23873,7 @@
     "– Provider in use: which provider works for you and whether your text leaves the server (\"Your text is processed on this server and does not leave it.\" with Ollama).",
     "– Use AI features: switch AI off for yourself entirely – or single features.",
     "– On this device: whether the device's model is available here and whether Flowplan should use it – When possible (default), Only without AI on the server or Off (on-device AI).",
-    "– Set up own provider (if administrators allow it): provider, address, model and your key. Your own providers need public https addresses. If there is an instance provider too, choose under Which provider to use between The instance's and My own.",
+    "– Set up your own provider (if administrators allow it): provider, address, model and your key. Your own providers need public https addresses. If there is an instance provider too, choose under Which provider to use between The instance's and My own.",
     "– Add provider saves several and switches with one click, for you or the instance (details). {since=0.17.1}",
     "– My instructions (details). {since=0.16.0}",
     "Model: below Provider in use you see the model that works for you. If the administrators set it for you or your group, it says Set by the administration (model per person and group). {since=0.11.0}",
@@ -24907,7 +24907,7 @@
     "Click the extension's icon or press Alt+Shift+F. Choose the target – the extension remembers it – and optionally tags:",
     "– Whole page: the extension finds the actual article and leaves out navigation, ads, cookie notices, comments and sidebars. Links and images keep pointing to the original page. The link to the source sits at the top of the new page. On Wikipedia and on pages whose text is not in paragraphs, too, the article wins: references, navigation boxes, edit links and tiles of icons with short texts next to the article are no longer taken for it. Pictures a page loads only when you scroll come along with their real address. {since=0.14.0}",
     "– Selection: only the selected part of the page, with formatting and links.",
-    "– Bookmark only: title, address, description and favicon go into the space's Lesezeichen (bookmarks) database (see Web clipper). Duplicate links are refused. If the bookmarks database is locked or lies below a journal whose PIN you haven't entered, the extension refuses bookmarks into that space. {since=0.11.5} Sharing as a bookmark and the bookmarks import don't save into a locked bookmarks database either. {since=0.11.5}",
+    "– Bookmark only: title, address, description and favicon go into the space's Bookmarks database (see Web clipper). Duplicate links are refused. If the bookmarks database is locked or lies below a journal whose PIN you haven't entered, the extension refuses bookmarks into that space. {since=0.11.5} Sharing as a bookmark and the bookmarks import don't save into a locked bookmarks database either. {since=0.11.5}",
     "From the context menu: right-click an empty spot of a web page and choose Save page to Flowplan to save the whole page into the target chosen last, with the tags entered last – without opening the extension's window. If you haven't chosen a target yet, the extension's window opens where the browser allows it, and the page tells you to choose one. {since=0.13.2}",
     "Depending on the target you get:",
     "Target Whole page / selection Bookmark",
@@ -24979,7 +24979,7 @@
    "heading": "Blurring the background",
    "anchor": "blurring-the-background",
    "paragraphs": [
-    "Under More → Devices and settings → Video and background {since=0.17.0} you choose Off, Blur slightly or Blur strongly, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or an own picture. {since=0.14.0} More → Blur background switches the effect you chose last on and off (while it is on, More carries a dot); {since=0.14.1} the device remembers the choice.",
+    "Under More → Devices and settings → Video and background {since=0.17.0} you choose Off, Blur slightly or Blur strongly, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or your own picture. {since=0.14.0} More → Blur background switches the effect you chose last on and off (while it is on, More carries a dot); {since=0.14.1} the device remembers the choice.",
     "– If the camera offers a blur of its own (such as the studio effects on Windows or macOS), Flowplan uses it for blurring.",
     "– Otherwise a person detection (MediaPipe) in the browser finds where you are and blurs or replaces only the background – along the outline of your silhouette too. It is loaded only when you switch an effect on (once, about 4 MB, from your Flowplan instance, never from someone else's server) and runs on your device; no picture leaves the browser for it. On phones it works on a smaller picture to spare the battery. {since=0.14.0}",
     "– If it cannot be loaded, Flowplan blurs more simply: the middle of the picture – where you sit in front of the camera – stays sharp, and a picture instead of the background is not possible then. The call tells you. {since=0.14.0}",
@@ -25040,7 +25040,7 @@
     "– Hardly any data: stored only while the call runs: who is in it, whether microphone, camera and screen are on, and raised hands. With the call it is deleted. Flowplan does not store IP addresses.",
     "– Rights at every step: when you join, with every message between the browsers and every 15 seconds, the server checks that you may still read the page (or the conversation). Whoever loses the right is out of the call within 15 seconds. Whoever closes the tab is out at once; when the connection breaks off, after about a minute.",
     "– What the browsers learn about each other: for the direct connection the browsers exchange their network addresses – as in any browser-to-browser call. When the connection goes through a TURN server, the others only see its address.",
-    "– Effects on your device: the person detection, the background pictures and the enhanced noise suppression run in the browser and come from your Flowplan instance. An own background picture stays on the device; Flowplan gets nothing of it. {since=0.14.0}",
+    "– Effects on your device: the person detection, the background pictures and the enhanced noise suppression run in the browser and come from your Flowplan instance. Your own background picture stays on the device; Flowplan gets nothing of it. {since=0.14.0}",
     "– Google's STUN server: without the instance's own STUN or TURN server, the browsers find each other through Google's STUN server, which sees your IP address – the call says so under Devices and settings → General. Admins replace it with a server of their own or switch STUN off with STUN_URLS=none (STUN and TURN). {since=0.14.0}",
     "– Flowplan only: only Flowplan itself may ask for camera, microphone and screen sharing, never an embedded video or a block extension.",
     "– With a media server: sound and picture go encrypted to the instance's media server, which passes them on; it stores nothing itself. Flowplan grants access with a key that is valid for five minutes to connect and allows only what your right in the call allows – a listener cannot send anything. Only a recording everyone agreed to is stored, and a webinar's questions while it runs. {since=0.14.0}",
@@ -25665,7 +25665,7 @@
     "– Under Match people Flowplan matches Slack people to members by e-mail address. You can pick another member or No account.",
     "– Import: the import runs in the background and ends with a summary.",
     "What it becomes:",
-    "– Public channels become channels in the target space, private channels private channels with their matched members. If the name is taken there, the channel is called \"Name (Slack)\".",
+    "– Public channels become channels in the target space, private channels stay private, with their matched members. If the name is taken there, the channel is called \"Name (Slack)\".",
     "– Direct and group messages (only in an export of all conversations) become direct messages when everyone in them is matched – otherwise they are skipped.",
     "– Messages keep their time and order, threads stay threads, reactions of matched people stay reactions. Formatting, mentions, links and emoji are carried over.",
     "– Whoever has no account shows as \"Name (Slack)\" – Flowplan creates no accounts.",
@@ -25977,7 +25977,7 @@
    "heading": "Comments can't be changed after sending",
    "anchor": "comments-can-t-be-changed-after-sending",
    "paragraphs": [
-    "For tickets, approvals or minutes, a database can keep comments on its records as they were sent: in its ⋯ menu under Rules {since=0.18.0}, Comments can't be changed after sending switches this on or off. Everyone who may change its settings can do so; off by default.",
+    "For tickets, approvals or minutes, a database can keep comments on its records as they were sent: in its ⋯ menu under Rules {since=0.18.0}, Lock comments after sending switches this on or off. Everyone who may change its settings can do so; off by default.",
     "– Nobody edits or deletes these comments, not even their authors. A lock takes the place of the pencil and bin; its hint explains that a correction is a new comment. New comments, reactions and Mark as resolved still work.",
     "– The API, the app and a change started offline that only arrives after the switch is on are refused with the same message.",
     "– Owners of the workspace can still remove such a comment, for example for legal reasons: the prohibition sign next to the reactions asks first, then text, attachments and reactions go. “Comment removed by ” takes its place, and the instance's audit log records who removed which comment of whom – without its text.",
@@ -26018,7 +26018,7 @@
    "anchor": "in-the-margin-beside-the-text",
    "paragraphs": [
     "When there is enough room beside the text – with the sidebar open from a window about 1180 pixels wide – open text comments appear as cards in the right margin, each at the height of its passage, on pages and on records opened as a page. A card shows the first post's start, its author and the number of replies. Cards of nearby passages stack in text order. Comments on images and other blocks sit beside their block.",
-    "– A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and Resolve thread; the passage is highlighted more strongly and the page does not jump away. Esc or a click in the text collapses the card again.",
+    "– A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and Mark as resolved; the passage is highlighted more strongly and the page does not jump away. Esc or a click in the text collapses the card again.",
     "– A new comment (⌘/Ctrl ⌥/Alt M or Comment in the text menu) opens its field right in the margin beside the passage.",
     "– Reply opens one line, here and beside the passage: Enter sends, ⇧ Enter adds a line, Esc closes it. {since=0.16.0}",
     "– Resolved threads leave the margin; the page comments list them under Resolved.",
@@ -26033,7 +26033,7 @@
    "heading": "Beside the passage when there is no margin",
    "anchor": "beside-the-passage-when-there-is-no-margin",
    "paragraphs": [
-    "When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with replies, reactions and Resolve thread. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it."
+    "When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with replies, reactions and Mark as resolved. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it."
    ]
   },
   {
@@ -26042,7 +26042,7 @@
    "heading": "Colour, count and preview",
    "anchor": "colour-count-and-preview",
    "paragraphs": [
-    "– Colour: Whoever starts a text comment picks the highlight colour with the colour dot next to Cancel: yellow (the default) or another background colour of the text menu. The author and the page's editors can change it later in the thread; everyone sees the same colour.",
+    "– Colour: Whoever starts a text comment picks the highlight colour with the colour dot next to Send comment: yellow (the default) or another background colour of the text menu. The author and the page's editors can change it later in the thread; everyone sees the same colour.",
     "– Count: A small raised number after the passage (at the corner of images and blocks) counts the thread's posts; copying and exports leave it out.",
     "– Preview: Resting the pointer on a highlight shows a small card with who commented, the comment's start, the number of replies and whether it is resolved; a click opens the thread, Esc closes the card.",
     "– Replies in the page comments: Reply under an open text comment opens its reply field {since=0.16.0}; Show n replies shows the replies so far.",
@@ -26344,7 +26344,7 @@
     "SPACE_GIT_EXPORT empty true turns on the Git export of spaces: space owners push their space into a repository of their own, daily or weekly.",
     "SPACE_GIT_ALLOWED_HOSTS empty Allowed Git servers for it, comma-separated (e.g. git.example.org). Without it any public https:// server is allowed; internal addresses never.",
     "SPACE_GIT_ALLOW_PRIVATE empty true also allows internal addresses for the servers listed in SPACE_GIT_ALLOWED_HOSTS – for example a Forgejo on the same host that the container reaches via --add-host git.example.org:host-gateway. Only works together with the list; every other server stays limited to public addresses.",
-    "ISSUE_SYNC_ALLOWED_HOSTS empty Own servers for the GitHub, GitLab and Forgejo issue sync, comma-separated (e.g. gitlab.example.org). github.com, gitlab.com and codeberg.org are always allowed; other servers only when listed here.",
+    "ISSUE_SYNC_ALLOWED_HOSTS empty Self-hosted servers for the GitHub, GitLab and Forgejo issue sync, comma-separated (e.g. gitlab.example.org). github.com, gitlab.com and codeberg.org are always allowed; other servers only when listed here.",
     "ISSUE_SYNC_ALLOW_PRIVATE empty true also allows internal addresses for the servers listed in ISSUE_SYNC_ALLOWED_HOSTS – for example a GitLab in the same network. Only works together with the list.",
     "NETBOX_ALLOW_PRIVATE empty true also allows internal addresses and http:// for the NetBox import on whiteboards – for example a NetBox in the same network. Without it, only public HTTPS addresses. The address and token are never stored on the server.",
     "NEXTCLOUD_ALLOW_PRIVATE empty true allows internal addresses for the Nextcloud servers of Nextcloud embeds, e.g. a Nextcloud in the same network; still HTTPS only. {since=0.16.0}",
@@ -26399,12 +26399,12 @@
     "Notifications to Telegram, Gotify, ntfy and Matrix. Everything can also be set under Settings → Instance → Chat apps; values saved there take precedence.",
     "Variable Default Meaning",
     "FLOWPLAN_MESSENGERS all Services people may connect, comma-separated: telegram, gotify, ntfy, matrix; off for none.",
-    "FLOWPLAN_TELEGRAM_BOT_TOKEN empty Token of the instance's Telegram bot (from @BotFather). With it people connect Telegram through a link with a one-time code, without an own bot.",
-    "FLOWPLAN_TELEGRAM_API_URL https://api.telegram.org Address of the Bot API for the instance's bot – a self-hosted Telegram Bot API server or a relay/proxy. May be in the own network and http://.",
-    "FLOWPLAN_MESSENGER_ALLOW_PRIVATE as FLOWPLAN_WEBHOOK_ALLOW_PRIVATE true: people may name servers in the own network (internal addresses, http://) – e.g. Gotify or ntfy at home. Otherwise internal addresses are blocked, also when a name is later pointed at one.",
+    "FLOWPLAN_TELEGRAM_BOT_TOKEN empty Token of the instance's Telegram bot (from @BotFather). With it people connect Telegram through a link with a one-time code, without their own bot.",
+    "FLOWPLAN_TELEGRAM_API_URL https://api.telegram.org Address of the Bot API for the instance's bot – a self-hosted Telegram Bot API server or a relay/proxy. May be in your own network and http://.",
+    "FLOWPLAN_MESSENGER_ALLOW_PRIVATE as FLOWPLAN_WEBHOOK_ALLOW_PRIVATE true: people may name servers in your own network (internal addresses, http://) – e.g. Gotify or ntfy at home. Otherwise internal addresses are blocked, also when a name is later pointed at one.",
     "The instance's bot without a public address: Flowplan uses no webhook but reads the bot's messages with getUpdates – only while a connection code waits (at most 15 minutes). Outgoing HTTPS to the Bot API is enough. The bot must therefore not have a webhook at the same time or be polled by another program (Telegram then reports a conflict, Settings → Instance → Chat apps shows it) – use a separate bot just for Flowplan.",
-    "Outgoing connections: to api.telegram.org (or the own API address), ntfy.sh and the servers people name. They go through the same check as link previews and webhooks: resolve the address, refuse internal addresses, use exactly the checked address, no redirects. Refused attempts appear as the security event “Internal address refused (SSRF)”.",
-    "The tokens of people and of the bot are stored encrypted like other stored secrets. If the key is missing after a restore, the administration enters the bot token again; connections with an own token are switched off after three failed attempts, and their owners learn it in the inbox."
+    "Outgoing connections: to api.telegram.org (or your own API address), ntfy.sh and the servers people name. They go through the same check as link previews and webhooks: resolve the address, refuse internal addresses, use exactly the checked address, no redirects. Refused attempts appear as the security event “Internal address refused (SSRF)”.",
+    "The tokens of people and of the bot are stored encrypted like other stored secrets. If the key is missing after a restore, the administration enters the bot token again; connections with their own token are switched off after three failed attempts, and their owners learn it in the inbox."
    ]
   },
   {
@@ -26689,7 +26689,7 @@
     "Under Settings → Instance, admins set (see Administering the instance):",
     "– Instance: the instance name and whether the instance offers a public demo (running and total started demos are shown under Settings → Instance → Monitoring → Instance in numbers),",
     "– Sign-in & SSO: whether anyone may sign up with e-mail and password, whether everyone may create workspaces of their own, after how many days without sign-in accounts are blocked, required two-factor sign-in,",
-    "– Limits & retention: the default storage quota, storage and own workspaces per person, the maximum upload size, how long versions are kept,",
+    "– Limits & retention: the default storage quota, storage and owned workspaces per person, the maximum upload size, how long versions are kept,",
     "– Storage & backup: the daily or hourly database backup and how many copies are kept,",
     "– Maintenance & notices: a notice banner for everyone and the maintenance notice,",
     "– Extensions & domains: Custom domains for publications (off), Block extensions from any HTTPS address (off) and Allow Google embeds (on) – see Coolify and reverse proxies and Block extensions; Nextcloud servers (empty) for Nextcloud embeds, one HTTPS address per line {since=0.16.0},",
@@ -27540,7 +27540,7 @@
     "Journal streak The Journal. A day counts once something is written or tracked in it.",
     "Recently changed The Number of pages (1 to 20, six by default). The dashboard itself and pages you may not read are left out.",
     "Text The Text (Markdown).",
-    "Page links {since=0.17.0} The pages and, per link, an own name, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link."
+    "Page links {since=0.17.0} The pages and, per link, a custom name, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link."
    ]
   },
   {
@@ -27898,13 +27898,13 @@
    "heading": "Multi-select with the workspace tags",
    "anchor": "multi-select-with-the-workspace-tags",
    "paragraphs": [
-    "Instead of its own list, a multi-select can have the workspace's tags as its options – the same tags pages carry. In the property's settings (click the column header), under Options, choose between Own list and Workspace tags.",
+    "Instead of its own list, a multi-select can have the workspace's tags as its options – the same tags pages carry. In the property's settings (click the column header), under Options, choose between Custom list and Workspace tags.",
     "– The property offers the tags that apply in the database's space – those of the whole workspace and those of the space (see scope) –, with their colours and in their order; a new tag from a record belongs to the database's space; cells, board columns and cards show the tag colours. In a record you pick with + Tag as on pages: typing suggests matching tags, Enter takes one.",
     "– A value that is not a tag yet creates the tag – as on pages, members with edit rights may do that. Readers, guests and read tokens only pick existing tags. On a board, + Group creates a new tag for such a property.",
     "– It stays a multi-select: filters, sorting, grouping, board columns, formulas, automations, import and export (Markdown, CSV, Git), API and MCP work as usual. The tag names are stored.",
     "– Renaming, merging and deleting a tag (Settings → Tags & properties) changes every record with that tag as well: a renamed tag shows under its new name, merging turns the one tag into the other (without duplicates), a deleted tag disappears from the records. Filters and board columns of views follow; Flowplan first keeps a version of every database affected in its version history.",
     "– Records with tags appear in the tag view next to the pages and are found with #tag / -#tag in the search.",
-    "– Switching an existing multi-select to the tags: its options are matched to tags (ignoring case), missing tags are created; the records keep their values, now with the tag's exact name. Back to “Own list”, the tags become its own options – the ones in use first, at most 100; the values stay. The options keep the tags' colours.",
+    "– Switching an existing multi-select to the tags: its options are matched to tags (ignoring case), missing tags are created; the records keep their values, now with the tag's exact name. Back to “Custom list”, the tags become its own options – the ones in use first, at most 100; the values stay. The options keep the tags' colours.",
     "– Guests only see the tags used in the records shared with them as options and create none. Through share links a record only offers its own tags.",
     "– In encrypted spaces the option does not exist (like tags on pages).",
     "Nested tags such as Health/Skin also count for the tag above them when filtering with is any of, contains all and is none of (Nested tags). {since=0.14.2}"
@@ -28361,7 +28361,7 @@
     "– Back and forward: the Navigation menu → Back / Forward (⌘ [ / ⌘ ], Windows and Linux: Alt ← / Alt →), the mouse's side buttons and, on a Mac, a three-finger swipe take the same steps as the arrows at the top left; the menu items are greyed out when there is nothing in that direction. For the swipe, choose Swipe with two or three fingers under System Settings → Trackpad → More Gestures → Swipe between pages.",
     "– Without a mouse: after 1.6.3, F6 goes round page, profile rail and notices, Shift F6 back.",
     "– Zoom: from desktop app 1.4.5, Ctrl + mouse wheel or pinching on a touchpad zooms the whole window, like Zoom In in the View menu.",
-    "– Own title bar {since=0.16.0} (Windows, Linux, app 1.6.0): no system title bar (off: Use the system's title bar).",
+    "– Its own title bar {since=0.16.0} (Windows, Linux, app 1.6.0): no system title bar (off: Use the system's title bar).",
     "– Drop files: drop PDFs, images, Markdown and text files on the Dock icon, open them with Open With → Flowplan, or drop them on the window where Flowplan does not take them itself. The app asks where to: Into the Inbox (one record per file) or As New Pages (Markdown becomes a real page). Images and PDFs up to 50 MB, text up to 5 MB, at most 10 files at once.",
     "– Open at login: in the settings, optionally Start without a window.",
     "– Print and PDF: Print… shows a preview and prints through the system's dialog, Save as PDF… saves the page as a PDF – both without sidebar and tools, as when printing from the browser.",
@@ -29795,7 +29795,7 @@
     "– Appearance: a header with a colour, a gradient or a page's cover image, an emoji as icon, comfortable or compact spacing, a subtle background (dots, grid, tinted) and a normal or wide page.",
     "– Done saves, Cancel discards. In the … menu you save the home page for all your workspaces (otherwise it applies to this one only) or reset it.",
     "My activity shows how many pages you created and edited – per week, month or year (switchable in the widget), with a chart and the comparison with the same stretch of the previous period. An edited page counts at most once per day, and autosaves don't add to it. Only you see these numbers; Flowplan records nothing new for them and no times – it counts from what is stored anyway (creator, versions, activity log).",
-    "{since=0.10.0} Due cards shows what is due today in your flashcards: the number of cards, new and due ones per deck, your streak and Study, which opens all decks. In its settings you choose all decks or certain ones; the numbers are your own.",
+    "{since=0.10.0} Cards for today (until 0.17.1 Due cards) shows what you can study today in your flashcards: the number of cards, new and due ones per deck, your streak and Study, which opens all decks. In its settings you choose all decks or certain ones; the numbers are your own.",
     "You tick off tasks right in the widget, habits too; the journal widget adds a few lines to today's entry, and the scratchpad holds whatever fits nowhere else – it saves as you type and is the same on all devices.",
     "Widgets only show what you may see anyway: pages of other workspaces do not appear, journals behind a PIN only show their name, and the home page sees no content of end-to-end encrypted spaces.",
     "What each widget shows and how Focus & time works with focus sessions and hours is described under Home page widgets.",
@@ -30208,7 +30208,7 @@
     "Basic (type in the answer) type the answer",
     "Cloze cloze, {{c1::…}} is kept",
     "Image Occlusion {since=0.10.0} image occlusion with the masks; on request front/back with the image, without masks",
-    "own note type by its templates: fields of the question on the front, fields only of the answer on the back, {{hint:…}} as the hint",
+    "custom note type by its templates: fields of the question on the front, fields only of the answer on the back, {{hint:…}} as the hint",
     "tags the multi-select Tags",
     "images, sounds ([sound:…]) files of the deck, sounds as an audio block",
     "– Property or document: a side with simple formatting (bold, italic, links) becomes a property. If it has images, sounds, formulas (\\(…\\)), lists, tables or super- and subscript anywhere in the deck, it goes into the record's document – the front above a rule, the back below.",
@@ -30588,7 +30588,7 @@
    "paragraphs": [
     "Study at the bottom of the sidebar (or “Study: due cards” in quick search, a shortcut of your own in the keyboard shortcuts) shows all decks of the workspace with what is left today: new, learning, due – within your daily limits. {since=0.11.0} At the top, Today: … cards counts all three together; due means the reviews only. Study next to a deck starts it, Study all decks goes through the decks one after the other, each with its limits; at the end of a deck Continue with … moves on to the next. Below are the statistics of all decks, at the top your streak.",
     "The numbers are for the whole deck. A study view with filters studies only part of it, and siblings of a card studied today wait until tomorrow – so a session may show a few cards less.",
-    "On the home page the widget Due cards shows the same: how many cards are due today, the decks with new and due cards, your streak and Study. In the widget's settings you choose all decks or certain ones.",
+    "On the home page the widget Cards for today shows the same: how many cards are up today, the decks with new and due cards, your streak and Study. In the widget's settings you choose all decks or certain ones.",
     "{since=0.10.0} Quick search offers every deck with cards for today as a command, such as Study: Spanish A1."
    ]
   },
@@ -31585,7 +31585,7 @@
    "anchor": "earlier-answers-as-suggestions",
    "paragraphs": [
     "For questions that get the same answers again and again – a shopping or order list, a room, a project – Flowplan can suggest earlier answers while typing. Switch on Suggest earlier answers for a short text question in Design form and choose where they come from:",
-    "– Own answers: only values from records the person answering created.",
+    "– Only the person's own answers: values from records they created.",
     "– All answers: values from all records the person answering may see.",
     "From two letters on, up to eight distinct values appear under the field – those starting with the typed letters first, then those containing them, the frequent and recent ones first. ↑ and ↓ choose, Enter or a tap takes one, Esc closes the list.",
     "Privacy comes first:",
@@ -31770,7 +31770,7 @@
     "– Gitea / Forgejo: token with write:issue (plus read:repository for private repositories).",
     "When a pull/merge request names ticket numbers of this database, Flowplan writes one comment, e.g. Linked in Flowplan: WEB-123 Login form – one line per record, with a link to the record. Later events (edited title, merged, closed) update the same comment instead of writing new ones; if all numbers are gone, it says “No longer linked in Flowplan.”",
     "– The comment shows the ticket number and title. For private records and databases behind a journal PIN, only the ticket number; nothing is written for databases in the trash or in encrypted spaces.",
-    "– The token is stored encrypted, never shown again and only sent to the server it was entered for. A webhook from another provider or server does not get it. Own servers are allowed by the administrators with ISSUE_SYNC_ALLOWED_HOSTS, as for the issue sync; internal addresses are blocked.",
+    "– The token is stored encrypted, never shown again and only sent to the server it was entered for. A webhook from another provider or server does not get it. Self-hosted servers are allowed by the administrators with ISSUE_SYNC_ALLOWED_HOSTS, as for the issue sync; internal addresses are blocked.",
     "– The comment is written in the background – the webhook answers at once, even when the Git server is slow. Errors (e.g. 403 for a missing permission) show in the dialog under Last back-link failed. Flowplan writes at most 30 comments per minute and connection.",
     "– Without a token nothing changes: Flowplan writes nothing to the repository. Remove token switches the back-link off."
    ]
@@ -31784,7 +31784,7 @@
     "A database can keep itself in step with the issues of a GitHub, GitLab or Forgejo/Gitea repository – both ways or only one. Unlike the Git connection, which only links commits and pull requests, records and issues are created and updated on both sides here.",
     "Setting up the connection (workspace owners and administrators):",
     "– Settings → Calendars & issues → Connect GitHub, GitLab or Forgejo.",
-    "– Choose the provider; for an own server enter its address (empty for github.com or gitlab.com), the repository (owner/name) or project (group/project) and an access token that may read and write issues – on GitHub a fine-grained token with Issues: Read and write, on GitLab a token with the api scope. For Forgejo / Gitea the server address is required (e.g. https://codeberg.org); create the token there under Settings → Applications → Generate token with write:issue and read:repository (read:organization optional, so organisation labels are found too).",
+    "– Choose the provider; for a self-hosted server enter its address (empty for github.com or gitlab.com), the repository (owner/name) or project (group/project) and an access token that may read and write issues – on GitHub a fine-grained token with Issues: Read and write, on GitLab a token with the api scope. For Forgejo / Gitea the server address is required (e.g. https://codeberg.org); create the token there under Settings → Applications → Generate token with write:issue and read:repository (read:organization optional, so organisation labels are found too).",
     "– Test connection makes one call with the token; Save stores the token encrypted. It is never shown again.",
     "– Optional People: one login = e-mail of a member per line. Assignees are matched through it.",
     "– For immediate updates, add the shown webhook address with the secret in the repository – on GitHub with content type JSON and the events Issues and Issue comments, on GitLab as Secret token with Issues events and Comments, on Forgejo/Gitea under Settings → Webhooks → Add webhook → Forgejo (or Gitea) with POST, content type application/json, the secret and the custom events Issues and Issue comments. Without a webhook, Flowplan syncs every 10 minutes.",
@@ -31806,7 +31806,7 @@
     "Conflicts: if both the record and the issue changed since the last sync, the later change wins. The decision is written to the audit log. Each record is linked to at most one issue; the record then shows a chip like GitHub #123 with a link.",
     "Status: the dialog shows the last pull and push, conflicts, skipped records and errors; Sync now starts a run right away. When the provider reports a rate limit, Flowplan waits for the time it gives. A repository can only be connected to one database. Disconnect ends the sync; records and issues stay.",
     "Already connected: when the repository is already connected to another database, the dialog names it and links to it and its sync, if you may open it. Otherwise it only says that it is already connected to another database – Flowplan never reveals the name or place of a database you have no access to. {since=0.15.0}",
-    "Pull requests are not synced. Administrators allow own servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with ISSUE_SYNC_ALLOWED_HOSTS."
+    "Pull requests are not synced. Administrators allow self-hosted servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with ISSUE_SYNC_ALLOWED_HOSTS."
    ]
   },
   {
@@ -31832,7 +31832,7 @@
    "anchor": "issue-link-previews",
    "paragraphs": [
     "A link to an issue, pull request or merge request in a document or a record's document shows its status: a small icon right at the link – green for open, purple for closed or merged, red for a closed pull request, grey for a draft. Hover over the link for a card with the status, title, repository and number, author and date, the start of the description (as plain text) and the labels in their colours.",
-    "– Providers: github.com (issues and pull requests), gitlab.com (issues and merge requests) and codeberg.org (Forgejo). Own servers – GitHub Enterprise, GitLab, Forgejo or Gitea – only when the administrators allowed them with ISSUE_SYNC_ALLOWED_HOSTS, the same list as for the issue sync.",
+    "– Providers: github.com (issues and pull requests), gitlab.com (issues and merge requests) and codeberg.org (Forgejo). Self-hosted servers – GitHub Enterprise, GitLab, Forgejo or Gitea – only when the administrators allowed them with ISSUE_SYNC_ALLOWED_HOSTS, the same list as for the issue sync.",
     "– Public repositories are read without a token. Private repositories only through an issue sync connection in one of your workspaces (as a member, not as a guest) that uses exactly that repository – as the connection's repository or in a database's mapping. Other private repositories the token could read are not previewed. The token stays on the server and only goes to the server it was entered for. Without such a connection the card says “Private repository – not available”.",
     "– Flowplan only asks about links that are in view and keeps the status for five minutes. The provider only gets the issue's address, nothing about you. Shared and published pages show no previews."
    ]
@@ -32096,7 +32096,7 @@
     "Database view A view as a compact list, table or board.",
     "Habits Today's habits to tick off.",
     "Counter Count, sum or average of a view with its history.",
-    "Due cards What is due today in your flashcard decks, with your streak and a start button.",
+    "Cards for today What you can study today in your flashcard decks, with your streak and a start button.",
     "What are you up to today? Quick starts for a new page, a note or a project.",
     "Journal today Today's entry with your streak – and a few quick lines to add.",
     "Pinned page One page with a preview and its sub pages.",
@@ -32402,7 +32402,7 @@
    "anchor": "",
    "paragraphs": [
     "Workspace owners create addresses with Create address under Settings → General → Inbound e-mail that file incoming e-mail in Flowplan:",
-    "– Target page: every e-mail becomes a new subpage. The subject is the title, the text (cleaned HTML or plain text) the content, with sender and date above it. Attachments become files of the new page; embedded images (cid:) appear in place, all other attachments as a list below.",
+    "– Target page: every e-mail becomes a new subpage. The subject is the title, the text (cleaned HTML or plain text) the content, with sender and date above it. {since=0.18.0} What Flowplan adds is in the language of the person who created the address, the date in their time zone and clock format. Attachments become files of the new page; embedded images (cid:) appear in place, all other attachments as a list below.",
     "– Target database: every e-mail becomes a record. The subject is the title, the text the record's content, the sender address goes into the first e-mail property (if there is one), the e-mail's date is the creation date, and attachments go into the first files property (otherwise as a list into the content).",
     "– Allowed senders: addresses (ada@example.org) or domains (example.org, exactly that domain). E-mails from other senders are not stored but noted in the audit log.",
     "– Signing key (optional): see below.",
@@ -34554,7 +34554,7 @@
     "Kind Where in Flowplan Who may publish What taking it over creates",
     "Document and database templates Template gallery → Your templates whoever created the template, owners a template in the gallery (for the workspace, a space or only you)",
     "Workflows Head of the workflow page (Marketplace icon) whoever may edit the workflow a new workflow page – paused, as a draft",
-    "Whiteboard templates Whiteboard → Templates → Own templates whoever created the template, owners an own whiteboard template of the workspace",
+    "Whiteboard templates Whiteboard → Templates → Your templates whoever created the template, owners a whiteboard template of the workspace",
     "Appearance Settings → Appearance owners replaces the workspace's appearance (with its typefaces)",
     "Automatic links Settings → Automatic links owners the rules are added to the existing ones",
     "Themes {since=0.16.0} Settings → Appearance & language → Themes whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) a theme for you (Only for me) or the workspace (owners) – applied only once someone chooses it",
@@ -35849,7 +35849,7 @@
     "– Headphones work best. With loudspeakers the microphone hears the others too; Flowplan removes such duplicate passages from the microphone track (same time, nearly the same words).",
     "– One combined track (menu): microphone and meeting sound are mixed into one track instead of two. Speakers are then only told apart by the Whisper service (WHISPER_DIARIZE=on); separate tracks stay the default.",
     "– The recording goes to the server in 30-second pieces; when the connection drops, the pieces stay in the browser and are sent later. Up to 3 hours per meeting. The server transcribes the pieces while you record – after you stop, only the last piece and the summary are left, so the result is there much sooner. When that does not work (another format, the service briefly unavailable), the whole recording is transcribed at the end; the audio is never lost. Each person can record at most three meetings at the same time; Flowplan refuses a fourth. Pieces that are not fully uploaded yet already count against your storage – together with unfinished notebook recordings and transcriptions. {since=0.11.5}",
-    "– Own microphone recognised on the device: if the Flowplan app can recognise speech itself (this needs a version that supports it), your device writes down your track and the server only the others'. Your track then does not count towards the transcription minutes. The recording is uploaded as before. {since=0.16.0}",
+    "– Your own microphone recognised on the device: if the Flowplan app can recognise speech itself (this needs a version that supports it), your device writes down your track and the server only the others'. Your track then does not count towards the transcription minutes. The recording is uploaded as before. {since=0.16.0}",
     "– Upload recording … (menu): M4A, MP3, WAV, AAC or WebM – one file with everyone, or two files (the microphone first, then the meeting's sound).",
     "After the recording: the block goes quiet – no big button any more, just a line like \"41:21 recorded · transcribed · summarised\". When processing fails, the error shows there with Process again, which only processes what is missing – a track that was already transcribed is not sent again. Instance admins also see the exact cause below it (e.g. \"no answer within 504 s\", \"ECONNREFUSED\" or the Whisper service's answer). Transcribe again (menu, only while the audio is kept) sends the recording to speech recognition once more, e.g. after adding to the glossary or changing the Whisper service, and then writes the summary anew; the previous one stays in the page's version history. When passages were corrected, Flowplan asks whether to keep them (the default) or replace them.",
     "Summary: written after you stop, in the meeting's language, by your instance's AI provider. It needs at least one minute of recording and reads the transcript and the notes – including notes you add after the meeting: Re-generate summary always uses the current state. Instructions: Automatic, Status meeting, 1:1, Workshop, Customer call, or your own. Re-generate summary uses other instructions without transcribing again. Ask this meeting answers only from this block's transcript and notes, with source chips.",
@@ -37824,7 +37824,7 @@
    "anchor": "converting-handwriting-to-text",
    "paragraphs": [
     "When AI is set up on your instance and allowed for the page, \"Convert to text\" turns the selected handwriting into text with the instance's AI model (it must understand images, e.g. a vision model in Ollama). The selected snippet is sent to the model as a picture. You can edit the recognised text, then insert it in place of the handwriting or next to it, or copy it. The feature is not offered in journals with a PIN or on pages closed to the AI.",
-    "{since=0.16.1} With AI for pictures on, the button is called Use AI on this: it also reads pictures in the selection and takes an own instruction, e.g. to redraw a sketch as a diagram."
+    "{since=0.16.1} With AI for pictures on, the button is called Use AI on this: it also reads pictures in the selection and takes a custom instruction, e.g. to redraw a sketch as a diagram."
    ]
   },
   {
@@ -37834,7 +37834,7 @@
    "anchor": "pictures-stickers-and-own-paper-templates",
    "paragraphs": [
     "Pictures and stickers. Use Insert (picture icon) to put a picture from a file, straight from the camera, from the page's pictures, or a sticker on the sheet; you can also paste pictures (⌘ V) or drag them onto a sheet. A picture appears in a frame: drag to move, drag a corner to resize (Shift: freely), use the handle above to rotate. The frame offers crop, bring to front/send to back (over or under the handwriting), opacity, duplicate, delete and \"Save as sticker\". Tap a picture with the lasso to edit it again. Pictures are attachments of the page, included in search and in the PDF export. Your own stickers (from pictures or lasso selections) are visible only to you, in every notebook of the workspace.",
-    "Own paper templates. In the paper dialog, Own › Add template … turns a picture or a PDF page (a planner page, say) into paper, stretched or tiled. Templates belong to the workspace; whoever added one (or an owner) can rename or delete it. Sheets keep their paper even when the template is deleted."
+    "Custom paper templates. In the paper dialog, Custom › Add template … turns a picture or a PDF page (a planner page, say) into paper, stretched or tiled. Templates belong to the workspace; whoever added one (or an owner) can rename or delete it. Sheets keep their paper even when the template is deleted."
    ]
   },
   {
@@ -38136,7 +38136,7 @@
     "Instead of (or besides) push and e-mail, notifications arrive right away in a chat app: Telegram, Gotify, ntfy or Matrix. Under Settings → Notifications → Channels → Chat apps you connect one target per service; which kinds arrive there you choose in the Notification kinds card, column Chat apps. By default these are mentions, shared pages, comments, reminders and security notices – not guest comments, changes on pages you follow or automations. What is switched off for the inbox does not reach the chat app either.",
     "Service What you enter",
     "Telegram – the instance's bot Nothing: Create a connection link, open the link on the device with Telegram and tap Start (or send the bot /start ). The code is valid for 15 minutes and only once. Only available when the administration has set up a bot.",
-    "Telegram – own bot Bot token (from @BotFather), your chat ID (e.g. from @userinfobot) or @channelname, optionally an own API address – for a self-hosted Bot API server or a relay/proxy. Message your bot once so it may write to you.",
+    "Telegram – your own bot Bot token (from @BotFather), your chat ID (e.g. from @userinfobot) or @channelname, optionally your own API address – for a self-hosted Bot API server or a relay/proxy. Message your bot once so it may write to you.",
     "Gotify Server address and app token (create one in Gotify under Apps). Tapping the notification opens Flowplan.",
     "ntfy Server (empty: https://ntfy.sh), topic, optionally an access token or user and password. On ntfy.sh every topic is public – choose a name that is hard to guess, or your own server with authentication.",
     "Matrix Homeserver, room ID (!abc:example.org, in Element under Room settings → Advanced) and the access token of an account that is in the room – preferably a separate bot account.",
@@ -38698,7 +38698,7 @@
    "heading": "Bookmarks",
    "anchor": "bookmarks",
    "paragraphs": [
-    "Bookmarks land in the Bookmarks database of the chosen space; it is created the first time, with link, website, folder, note, date and \"read\" as well as the views All, Cards and Unread. The article text is in the record. Choose bookmarks file imports the HTML file that Chrome, Edge, Firefox and Safari create when exporting bookmarks – including folders and dates; links that already exist are skipped; Check links finds dead ones."
+    "Bookmarks land in the Bookmarks database of the chosen space (older ones: Lesezeichen); it is created the first time in your language, with link, website, folder, note, date and \"read\", and the views All, Cards and Unread. The article text is in the record. Choose bookmarks file imports the HTML file that Chrome, Edge, Firefox and Safari create when exporting bookmarks – including folders and dates; existing links are skipped; Check links finds dead ones."
    ]
   },
   {
@@ -41111,7 +41111,7 @@
    "anchor": "changing-and-cancelling",
    "paragraphs": [
     "The organiser and everyone who may edit the meeting's space change and cancel it (without a space: the workspace's owners and editors). A new time, title or agenda goes out as a change of the same invitation – calendar apps replace the event instead of adding a second one; with a new time Flowplan asks everyone for their answer again. Whoever is taken off the list gets a cancellation.",
-    "Cancel sends everyone a cancellation and deletes the meeting with all invited addresses; the minutes pages stay. In a series, Cancel the next meeting cancels only that one."
+    "Cancel meeting sends everyone a cancellation and deletes the meeting with all invited addresses; the minutes pages stay. In a series, Cancel the next meeting cancels only that one."
    ]
   },
   {
@@ -41120,7 +41120,7 @@
    "heading": "The meeting at a glance",
    "anchor": "the-meeting-at-a-glance",
    "paragraphs": [
-    "An opened meeting shows a card at the top with the title, the time, the time zone and the status (Planned, Running now, Time is being voted on) and the two main buttons Join and Minutes. Groups follow below: your answer, the agenda, Participants with their roles and answers, the Guest link and Take over action items. Edit and Cancel sit in a bar that stays at the bottom while you scroll. On a phone everything fits the width; the buttons share the line. {since=0.14.0}"
+    "An opened meeting shows a card at the top with the title, the time, the time zone and the status (Planned, Running now, Time is being voted on) and the two main buttons Join and Minutes. Groups follow below: your answer, the agenda, Participants with their roles and answers, the Guest link and Take over action items. Edit and Cancel meeting sit in a bar that stays at the bottom while you scroll. On a phone everything fits the width; the buttons share the line. {since=0.14.0}"
    ]
   },
   {
@@ -41545,7 +41545,7 @@
    "paragraphs": [
     "The page /#settings/instance/threats (group Security) sums it up and refreshes every 30 seconds – in three tabs: Overview (state and incidents), Events & sessions (events, signed-in people, open ways in) and Blocks & rules (addresses with failures, blocks, detection & connection). {since=0.14.1}",
     "– State: open incidents (critical ones in red), hints on missing connections, numbers of the last 24 hours and sign-ins per hour",
-    "– Incidents of the detection rules, with actions right next to them: resolved, block the address or network for 24 hours, end all sessions of the person, disable the account. Details & next steps opens an incident's own page (/#settings/instance/threats/incident/): on the left what happened – why the rule fired (with its thresholds), the period, the origin and whether it is already blocked, the accounts tried, successful sign-ins in the same period (red when an account may have been taken over afterwards), networks, countries, devices and the timeline of all its events; for probing also the requested paths with answer and count (IDs and tokens replaced by :id, :n and :token). On the right what the incident means, when it is harmless and what to do step by step – with the matching action (block the address, end sessions, disable the account, resolve) or the link to it right at the step. Once the address or network is blocked, Address blocked or Network blocked with the block's end and Unblock take the button's place – on the incident, its page and under Addresses with failures. {since=0.16.0}",
+    "– Incidents of the detection rules, with actions right next to them: mark as resolved, block the address or network for 24 hours, end all sessions of the person, disable the account. Details & next steps opens an incident's own page (/#settings/instance/threats/incident/): on the left what happened – why the rule fired (with its thresholds), the period, the origin and whether it is already blocked, the accounts tried, successful sign-ins in the same period (red when an account may have been taken over afterwards), networks, countries, devices and the timeline of all its events; for probing also the requested paths with answer and count (IDs and tokens replaced by :id, :n and :token). On the right what the incident means, when it is harmless and what to do step by step – with the matching action (block the address, end sessions, disable the account, resolve) or the link to it right at the step. Once the address or network is blocked, Address blocked or Network blocked with the block's end and Unblock take the button's place – on the incident, its page and under Addresses with failures. {since=0.16.0}",
     "– Search and pages {since=0.11.6}: incidents come in pages of 20 (Load more) and can be searched – by rule, details such as a path or an event (e.g. scim.token.create), network, address and person – and filtered by open, resolved and severity; open ones always come first. Resolved incidents stay in the list for a year.",
     "– Addresses with failures, events with filters (severity, kind) and export as CSV or JSON",
     "– Signed-in people (admins first), open ways in (API tokens, connected apps {since=0.17.1}, app passwords per person with their number and last use {since=0.18.0}, share links, public pages of the whole instance) to revoke",
@@ -42890,9 +42890,9 @@
    "paragraphs": [
     "Add sub-space is in the ⋯ menu of every space in the sidebar, in the menu of every sub-space (right click or ⋯) and on its overview page. Enter a name and choose who has access:",
     "– Like “Space” (the default): everyone who sees the parent space, with the same permissions. Changes there apply here too.",
-    "– Own access: only you and whoever you add in the sub-space's settings.",
+    "– Separate access: only you and whoever you add in the sub-space's settings.",
     "Sub-spaces go at most three levels deep: space → sub-space → sub-space → sub-space. Anyone who may edit in the parent space can create one. Encrypted spaces have no sub-spaces.",
-    "In the sidebar a sub-space shows as a folder with the number of its pages, its pages and sub-spaces below it. A lock marks own access. The arrow expands and collapses the folder, a click on the name opens the overview page. When you open a page in a sub-space, its folders expand and the path at the top shows Space / Sub-space / Page.",
+    "In the sidebar a sub-space shows as a folder with the number of its pages, its pages and sub-spaces below it. A lock marks separate access. The arrow expands and collapses the folder, a click on the name opens the overview page. When you open a page in a sub-space, its folders expand and the path at the top shows Space / Sub-space / Page.",
     "Give a sub-space an icon or a colour under ⋯ → Space settings … and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}",
     "> A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below."
    ]
@@ -42921,10 +42921,10 @@
    "paragraphs": [
     "Under ⋯ → Space settings … on the sub-space (or the gear on its overview page) you find Who has access?:",
     "– Like “Space”: the sub-space follows the parent space. If that is private, so is the sub-space.",
-    "– Own access: only the sub-space's owner and the people and groups in the list – each with View (read and comment) or Edit. This may be narrower than the space: someone who sees “Company” does not see “HR” because of that.",
+    "– Separate access: only the sub-space's owner and the people and groups in the list – each with View (read and comment) or Edit. This may be narrower than the space: someone who sees “Company” does not see “HR” because of that.",
     "Sub-spaces inside inherit this again, or have their own. The permissions apply wherever pages appear: the sidebar, search, links and “Linked from”, mentions, embedded pages, exports and restore archives, the API and the MCP server, the trash. Someone who may not see a sub-space does not even learn its name – unless a single page in it was shared with them under Share.",
     "The access is changed by whoever manages the sub-space: workspace owners and the owner of the sub-space or of a space above it. Switching back to “Like Space” or giving rights only works for someone who sees the sub-space themselves.",
-    "> Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces. Out of a private space or a sub-space with own access, only whoever manages it moves pages. {since=0.17.1}"
+    "> Moving a page into a sub-space with separate access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces. Out of a private space or a sub-space with separate access, only whoever manages it moves pages. {since=0.17.1}"
    ]
   },
   {
@@ -42946,7 +42946,7 @@
     "– Wiki home (the default): name and description at the top, then the pinned pages, under Pages every other page of the sub-space (with pinned pages the section is called More pages) {since=0.13.2}, under Sub-spaces the sub-spaces as cards with their first pages and “N pages →”, and on the right Recently changed (sub-spaces included). A recently changed page shows in both lists. {since=0.13.2}",
     "– Cards: all pages and sub-spaces as cards, filtered by documents, folders or databases. A page with a cover shows it at the top of its card as a thumbnail. {since=0.13.2}",
     "– List: a table with title, type, changed, created and sub-pages; click a column to sort.",
-    "– Own page: a page of the sub-space is the overview and opens directly.",
+    "– Custom page: a page of the sub-space is the overview and opens directly.",
     "Wiki home, Cards and List at the top of the overview switch the view; whoever may edit in the sub-space changes the overview for everyone this way. Pin pages with the pin in the list or under Pages."
    ]
   },
@@ -42971,7 +42971,7 @@
    "paragraphs": [
     "– ⋯ → Move to trash … {since=0.18.0} asks where the pages go: Move to “Space” (pages and sub-spaces stay and get its access; only for someone who sees the sub-space and may edit in the space) or Into the trash too.",
     "– A space in the trash takes its sub-spaces along; Restore brings back everything that went with it. A sub-space whose space is in the trash only comes back with it.",
-    "– Duplicate space copies the sub-spaces you may see. Own access is not copied: the copy of a sub-space with own access is visible only to you at first.",
+    "– Duplicate space copies the sub-spaces you may see. Separate access is not copied: the copy of a sub-space with separate access is visible only to you at first.",
     "> In the API a sub-space is a space with parent_id: space.create with parentId, space.move moves it, space.reorderChildren with parentId and order changes the order of a space's sub-spaces {since=0.13.2}, space.overview changes the description, overview, pinned pages and, with cards {since=0.13.2}, what the cards show; GET /api/space-cards returns the values of the chosen properties. Tags and properties of a space do not apply in its sub-spaces – create them for the whole workspace when they are needed everywhere."
    ]
   },
@@ -43480,7 +43480,7 @@
    "anchor": "whiteboard-templates",
    "paragraphs": [
     "On a whiteboard, Templates inserts a retrospective, a kanban board, a mind map, a SWOT analysis or a flowchart at the current spot.",
-    "Own whiteboard templates can be published to the marketplace with the marketplace icon under Own templates; uploaded pictures and record cards stay in the workspace."
+    "Your whiteboard templates can be published to the marketplace with the marketplace icon under Your templates; uploaded pictures and record cards stay in the workspace."
    ]
   },
   {
@@ -43541,7 +43541,7 @@
     "– Out of view: when one end of an arrow lies outside the visible area, the timeline draws only a short stub with the arrowhead at the edge. Rows whose bar lies outside on the left or right show a small ← or → at the edge that jumps to the bar.",
     "– Redundant links: when a link already follows from others (A → C when A → B → C exists), the settings list it as a hint. Only what you remove yourself is removed.",
     "– Hierarchy property: choose a relation of the database to itself that holds the parent record (say \"Parent\"). Sub-records are indented below their record; ▾/▸ collapses and expands them. The view remembers on this device which records are collapsed. Collapse all and Expand all above the title column show only the top level, or everything again, with one click. The hierarchy property and the dependencies are two different relations.",
-    "– Summary bars: a parent record shows a thin dark bar with points at both ends. It runs from the earliest start to the latest end of all records below it and follows them when they move – the record's own dates do not count for it. With Show own dates as a baseline, they show as a faint line below it when they differ.",
+    "– Summary bars: a parent record shows a thin dark bar with points at both ends. It runs from the earliest start to the latest end of all records below it and follows them when they move – the record's own dates do not count for it. With Show a parent's own dates as a baseline, they show as a faint line below it when they differ.",
     "– Expanding and collapsing is briefly animated: sub-records slide out from under their record, the rows below move along, the arrows follow. For collapsed records, the arrows of their sub-records attach to the summary bar. If \"reduce motion\" is set on your system, it happens at once.",
     "– Group by sorts the records into groups by a property (select, checkbox, text, number …), each with its own summary bar – the lighter option for databases without a hierarchy. Groups can be collapsed as well.",
     "– Colour by fills the bars in the colour of an option of a select property (say level or status), legible in the light and the dark theme. The bars take the same colour as the chips in the table and the board (option colours), for a tag property the tag's colour. {since=0.13.2}",
@@ -43907,10 +43907,10 @@
     "– E-mail address: Mark as confirmed for accounts that have not opened the link from the confirmation e-mail yet. Waiting invitations to the address then take effect right away. Also under ⋯ at the end of the row; it is recorded in the activity log. {since=0.16.1}",
     "– Changing the e-mail address (accounts with e-mail and password, only without e-mail sending): Change e-mail … sets the new address right away; the person stays signed in and then signs in with it. An address that already belongs to another account is refused. The change is recorded with the old and the new address in the activity log. When the instance sends e-mail, the person changes their address themselves and confirms it by link (Changing the e-mail address). {since=0.11.1}",
     "– Folded under More: … (the line names what is inside):",
-    "– Own workspaces and Largest file as further limits. Empty = the groups' value or the instance default {since=0.11.1}, 0 = unlimited; admins are not limited. When a value comes from a group, it says so below the field (\"From group …\") and below the storage bar (\"from group …\"). {since=0.11.1} As soon as you change one of these limits or the storage limit, the Save limits bar appears at the bottom.",
+    "– Owned workspaces and Largest file as further limits. Empty = the groups' value or the instance default {since=0.11.1}, 0 = unlimited; admins are not limited. When a value comes from a group, it says so below the field (\"From group …\") and below the storage bar (\"from group …\"). {since=0.11.1} As soon as you change one of these limits or the storage limit, the Save limits bar appears at the bottom.",
     "– What's new after updates: whether the person sees \"New in Flowplan\" once after an update – Instance default, Show all, Only breaking changes or Never; the choice shows the current value. It is the same setting the person has under Appearance & language: they see your choice and can change it again. With Instance default the account follows the setting for new accounts. {since=0.9.7}",
     "– Settings level: which settings the person sees – Instance default, Beginner, Normal or Expert (Settings levels). Here too the person can change their level at the top of Settings. {since=0.9.7}",
-    "– Features: which features the person has hidden – their own choice or the instance default. Instance default puts an own choice back on the default; only the person chooses themselves. {since=0.11.0}",
+    "– Features: which features the person has hidden – their own choice or the instance default. Instance default puts their own choice back on the default; only the person chooses themselves. {since=0.11.0}",
     "– AI features: if Settings → Instance → AI is set to \"Selected people\", you allow or deny AI per person here.",
     "– Two-factor sign-in (for accounts with an authenticator app): Reset (e.g. for a lost phone) turns off the account's authenticator app; this is recorded in the activity log, and the person gets an e-mail if the instance sends e-mail.",
     "– Sign-in methods: whether the account has a password (or removed it), whether it signs in through LDAP and which SSO identities are connected – with issuer, address, when connected and last used. The person connects and disconnects them under Settings → Account & security.",
@@ -44601,7 +44601,7 @@
     "– Group by theme (AI) – also in the Arrange menu once two notes are selected: the AI finds themes in the selected notes (without a selection: those in view) and arranges them in labelled columns, like Group by colour. Notes without text and those that fit nowhere go under \"Other\".",
     "– Summarise as a page – reads the board (or the selection or selected frame) and creates a page next to it: summary, themes, Decisions, Open questions and Action items, with a link back to the board. With Take over action items they become real tasks with person and due date where the board names them – they appear in My tasks. Frames become sections; the AI reads large boards in parts, and the page says what was left out beyond the limit of 2,000 elements.",
     "– Create with AI … – a mind map or a flowchart from a description, such as \"how a holiday request is approved\". It appears in the middle of the view (or to the right of it when something is already there) as normal shapes and connectors; the mind map uses the layout of Arrange mind map. At most 60 and 40 nodes respectively.",
-    "{since=0.16.1} Use AI on this (sparkle in the bar above a selection) sends just the selected elements as a picture: recognise their text or give an own instruction. Text lands next to the selection, a diagram as editable shapes.",
+    "{since=0.16.1} Use AI on this (sparkle in the bar above a selection) sends just the selected elements as a picture: recognise their text or give a custom instruction. Text lands next to the selection, a diagram as editable shapes.",
     "Every action shows its progress and can be cancelled; an error shows in the dialog with Try again. The result is an ordinary change to the board: everyone sees it live, and one ⌘ Z takes it all back. Hidden notes stay hidden from the AI; it reads linked pages and records only when it may read them."
    ]
   },
@@ -44657,7 +44657,7 @@
     "Diagrams Flowchart, decision tree, org chart",
     "Meetings Meeting agenda, icebreaker",
     "A template lands in the middle of the view and is ordinary board content afterwards.",
-    "Own templates: Save as template turns the whole board or the selection into a template – For the workspace or Only for me. Comments, votes and stamps stay out; images and PDFs remain files of the workspace. Own templates are in the Own templates tab; the person who saved one and owners can delete it. At most 500 templates per workspace.",
+    "Your templates: Save as template turns the whole board or the selection into a template – For the workspace or Only for me. Comments, votes and stamps stay out; images and PDFs remain files of the workspace. They are in the Your templates tab; the person who saved one and owners can delete it. At most 500 templates per workspace.",
     "You'll find more whiteboard templates from the community in the Flowplan Marketplace."
    ]
   },
@@ -44816,7 +44816,7 @@
    "paragraphs": [
     "Timeline under + (or in the shape library under “Planning”) adds a roadmap with a time scale, lanes and bars. While the timeline is selected, move bars right on the board – into another lane, too – and drag their ends to change the start or end. A red line marks today.",
     "A double click or Edit timeline opens the settings: title, scale (weeks, months, quarters), period (up to about three years), today marker, lanes and bars with title, lane, dates and colour (up to 40 lanes and 400 bars).",
-    "As the source you can choose a database instead of own bars: records with a date become bars (start, optional end), a select property provides the lanes. The timeline is live: it shows the current state, and anyone who may edit the records moves a record's dates by moving its bar (a time of day is kept). Everyone sees only the records they may read in the database; the records are not stored in the board and therefore do not appear in the board's exports or search."
+    "As the source you can choose a database instead of its own bars: records with a date become bars (start, optional end), a select property provides the lanes. The timeline is live: it shows the current state, and anyone who may edit the records moves a record's dates by moving its bar (a time of day is kept). Everyone sees only the records they may read in the database; the records are not stored in the board and therefore do not appear in the board's exports or search."
    ]
   },
   {
@@ -44856,8 +44856,8 @@
     "– IP addresses takes one or more IPv4 or IPv6 addresses (also with /24), separated by commas, spaces or line breaks. Invalid entries are not saved and are pointed out when you leave the field. The MAC address is always stored as aa:bb:cc:dd:ee:ff, whether you type it with -, . or no separators.",
     "– Network ports (RJ45, SFP/QSFP) also have their own MAC and IP address – every network card has its own.",
     "– Hovering over a device for a moment shows a card with everything at a glance: name, kind, roles, host name, IP and MAC addresses (each with a copy button), manufacturer and model, height and position, power, used ports and the start of the notes. On a phone or tablet a long press opens the card, with the keyboard I for the selected device; Esc closes it.",
-    "– Search, Markdown and CSV export and the NetBox import include host name, addresses and roles (from NetBox: the primary IP with its DNS name, MAC and IP of the interfaces, role and tags). Save as own device leaves out host name and addresses.",
-    "Save as own device stores the device with its ports and values in the workspace's library (section Own devices). The person who saved it and owners of the workspace can delete it."
+    "– Search, Markdown and CSV export and the NetBox import include host name, addresses and roles (from NetBox: the primary IP with its DNS name, MAC and IP of the interfaces, role and tags). Save as custom device leaves out host name and addresses.",
+    "Save as custom device stores the device with its ports and values in the workspace's library (section Custom devices). The person who saved it and owners of the workspace can delete it."
    ]
   },
   {
@@ -45186,7 +45186,7 @@
     "Append to journal day action.journal.append Writes Markdown with placeholders into today's, yesterday's or a given day of a journal – at the end or below a heading. A missing day is created as opening it would. out day, date, journal, created, completed {since=0.9.6}",
     "Generate PDF action.pdf.create Stores a PDF (details). {since=0.15.0} out file, pages",
     "Read journal day action.journal.read Reads today's, yesterday's or a given day of a journal – its text and what was \"Completed this day\" – for an AI step, for example. Changes nothing. out content, completed, day, date, journal, found {since=0.9.6}",
-    "Create task writes a task into a chosen page (or one from a placeholder) or into the own task page of the person the workflow runs as (the page \"Tasks\" from My tasks, created the first time). Text and due date may contain placeholders; the person is a single one – the person it runs as, whoever triggered it, a person property of the record or a member. With Below the heading, the task goes to the end of the section under that heading (created at the end when missing); consecutive tasks join the same list. The node acts with the rights of the person it runs as: the assignee must be able to open the target page, the own task page is private and only for the person it runs as; locked pages, journals with a PIN and encrypted spaces are refused.",
+    "Create task writes a task into a chosen page (or one from a placeholder) or into the personal task page of the person the workflow runs as (the page \"Tasks\" from My tasks, created the first time). Text and due date may contain placeholders; the person is a single one – the person it runs as, whoever triggered it, a person property of the record or a member. With Below the heading, the task goes to the end of the section under that heading (created at the end when missing); consecutive tasks join the same list. The node acts with the rights of the person it runs as: the assignee must be able to open the target page, the personal task page is private and only for the person it runs as; locked pages, journals with a PIN and encrypted spaces are refused.",
     "Append to journal day writes into a day of a journal. Day: Today or Yesterday – in the workflow's time zone (workflow settings), like $today – or A given date from a date or a placeholder (such as a date property of the record; for a moment in time, its day in that time zone counts). Future days are refused. Content is Markdown – headings, lists, tasks - [ ], bold, links – with placeholders. The placeholders' values go in as text, never as formatting: a value with ` or stays exactly as it is, page values become links to the page, line breaks in a value stay line breaks. Place: At the end of the day or Below a heading** – then at the end of the section under the heading with exactly that text, in order; without that heading, at the end of the day. If the day does not exist yet, the step creates it: the newest day the way opening it would – with the template and the open tasks of the day before where Carried-over tasks puts them (also with \"On the first write\"); a day before a later one with the template only, since its tasks have moved on already. A day in the trash stays there and the step fails. The step acts with the rights of the person it runs as: they must be able to edit the journal; journals with a PIN, locked pages and encrypted spaces are refused. Outputs: day (the day page, for links in later steps), date, journal and created` (whether the day was just created).",
     "{since=0.10.0} An empty day the journal moved to the trash by itself (see How a day comes about) is brought back by Append to journal day, which then writes into it; a day a person deleted makes the step fail.",
     "Read journal day hands a journal day to the next steps – useful when an AI step should know the day. Pick journal and day as in Append to journal day. Put {{…content}} into the prompt and the AI gets the day's text plus the \"Completed this day\" list, as shown below the day (Only mine/All). completed holds only the list; found is false when the day doesn't exist yet (the list still counts). The step reads with the rights of the person the workflow runs as; journals with a PIN and encrypted spaces are refused. New journal day and Append to journal day also output the list as completed, e.g. {{trigger.completed join: \"\\n\"}}. {since=0.9.6}",
@@ -45493,10 +45493,10 @@
     "– Logo and icon: your own logo (SVG, PNG or WebP up to 1 MB) and a square icon (SVG or PNG/WebP of at least 512 × 512 pixels, up to 2 MB). The logo replaces Flowplan's mark at the top of the sidebar and sits in the header of the workspace's shared links and publications; the icon is the browser tab's icon while the workspace is open and on its shared pages. Link previews name the workspace and show the icon when the page has no cover. A publication's own logo or favicon comes first. The note \"Published with Flowplan\" stays in the footer. {since=0.15.0}",
     "– Background: Standard (warm), Neutral, Cool or Sepia – each with a matching dark counterpart. There are no free background colours, so text stays readable everywhere.",
     "– Typefaces: one each for the interface, for large headings and for code. You can choose Flowplan's own typefaces, the system font and about fifteen others, among them Inter, Atkinson Hyperlegible Next, IBM Plex, Source Sans/Serif/Code, Lora, Literata, Merriweather, EB Garamond and Fira Code. All of them are on your Flowplan server: the browser loads only the chosen ones, and no request goes to an outside font service. Pages whose font was changed to serif use the heading typeface.",
-    "– Own fonts: a house font can be uploaded as WOFF2, WOFF, TTF or OTF (up to 5 MB, up to 20 per workspace) and then chosen for any of the three. It counts toward the workspace's storage quota and is deleted with the workspace. Only upload fonts whose licence allows use on the web.",
+    "– Custom fonts: a house font can be uploaded as WOFF2, WOFF, TTF or OTF (up to 5 MB, up to 20 per workspace) and then chosen for any of the three. It counts toward the workspace's storage quota and is deleted with the workspace. Only upload fonts whose licence allows use on the web.",
     "Light or dark stays each person's own choice. Under Settings → Appearance & language → Look in workspaces you choose which look you see: the Workspace's (the default), Flowplan's own (Flowplan) or Your own. This applies to your account in every workspace and on all devices.",
     "{since=0.17.1} If you don't see the appearance yourself because a theme, Flowplan's look or your own colours apply to you, the top of Settings → Appearance says so; Show it for me switches back.",
-    "Your own colours: With Your own you pick your accent colour – from the same swatches as above or with Own colour – and your background. They replace every workspace's accent colour, background, typefaces and logo colour, just for you; the logo follows your accent, and Flowplan adjusts the colour for light and dark for readability just like a workspace's. Your Font stays. Other members, published pages and forms still see the workspace's look. If you switch back, your colours stay saved for later. {since=0.12.4}",
+    "Your own colours: With Your own you pick your accent colour – from the same swatches as above or with Custom colour – and your background. They replace every workspace's accent colour, background, typefaces and logo colour, just for you; the logo follows your accent, and Flowplan adjusts the colour for light and dark for readability just like a workspace's. Your Font stays. Other members, published pages and forms still see the workspace's look. If you switch back, your colours stay saved for later. {since=0.12.4}",
     "Your own font: Under Settings → Appearance & language → Font you choose a different typeface for menus, text and pages, just for you – the system font or one of the bundled typefaces, sans serif or serif. Large headings, code and pages set in serif or mono keep theirs. Default is the workspace's typeface or Flowplan's own. The choice applies only to you, on all devices and in the apps; others, published pages and forms still see the workspace's typeface. {since=0.11.5}",
     "Text size: Under Settings → Appearance & language → Text size you choose how large you read the text of pages, records and comments: Small, Normal (the default), Large or Extra large. Headings, code and captions grow with it and the line spacing follows. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}",
     "{since=0.17.0} Large and Extra large also enlarge the sidebar, menus, toolbars, tables and dialogs. On a phone they grow by one step at most; what lies on a whiteboard or in a notebook keeps its size, so it looks the same to everybody.",

@@ -7,6 +7,7 @@
 // translated texts.
 import {
   Archive,
+  Bell,
   CalendarBlank,
   Copy,
   DotsThree,
@@ -22,7 +23,6 @@ import {
   Star,
   Tag as TagIcon,
   Trash,
-  Tray,
   CheckSquare,
 } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
@@ -181,7 +181,7 @@ export function UiKitGallery() {
           <div className="ui-kit-panel">
             <ListRow icon={<MagnifyingGlass />} title={t("Suchen", "Search")} count={<kbd>⌘K</kbd>} onClick={none} />
             <ListRow icon={<House />} title={t("Startseite", "Home")} active href="#ui-kit" />
-            <ListRow icon={<Tray />} title={t("Posteingang", "Inbox")} count={<CountBadge count={4} emphasis />} onClick={none} />
+            <ListRow icon={<Bell />} title={t("Posteingang", "Inbox")} count={<CountBadge count={4} emphasis />} onClick={none} />
             <ListRow icon={<CheckSquare />} title={t("Aufgaben", "Tasks")} count={12} onClick={none} />
             <SectionHeader
               label={t("Favoriten", "Favourites")}

@@ -44,7 +44,7 @@ export function changeText(t: T, c: LimitsChange): string {
     case "setting": {
       if (c.field === "defaultUserStorageMb") return t(`Standard: Speicher je Person ${mb(c.before)} → ${mb(c.after)}`, `Default: storage per person ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "maxUploadMb") return t(`Standard: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Default: largest file ${mb(c.before)} → ${mb(c.after)}`);
-      if (c.field === "defaultUserWorkspaces") return t(`Standard: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Default: own workspaces ${count(c.before)} → ${count(c.after)}`);
+      if (c.field === "defaultUserWorkspaces") return t(`Standard: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Default: owned workspaces ${count(c.before)} → ${count(c.after)}`);
       if (c.field === "unit") return t(`KI-Kontingente: Einheit ${unit(c.before)} → ${unit(c.after)}`, `AI quotas: unit ${unit(c.before)} → ${unit(c.after)}`);
       const link = (v: V) => (v ? String(v) : t("kein Link", "no link"));
       return t(`Link für mehr Speicher oder KI: ${link(c.before)} → ${link(c.after)}`, `Link for more storage or AI: ${link(c.before)} → ${link(c.after)}`);
@@ -52,7 +52,7 @@ export function changeText(t: T, c: LimitsChange): string {
     case "limits": {
       if (c.field === "storageMb") return t(`Gruppe ${c.name}: Speicher ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: storage ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "uploadMb") return t(`Gruppe ${c.name}: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: largest file ${mb(c.before)} → ${mb(c.after)}`);
-      if (c.field === "workspaces") return t(`Gruppe ${c.name}: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: own workspaces ${count(c.before)} → ${count(c.after)}`);
+      if (c.field === "workspaces") return t(`Gruppe ${c.name}: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: owned workspaces ${count(c.before)} → ${count(c.after)}`);
       if (c.field === "transcriptionMinutes") return t(`Gruppe ${c.name}: Transkriptionsminuten im Monat ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: transcription minutes a month ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "recordingMaxMinutes") return t(`Gruppe ${c.name}: längste Aufnahme ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: longest recording ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "liveTranscription") return t(`Gruppe ${c.name}: Live-Transkription ${onOff(c.before)} → ${onOff(c.after)}`, `Group ${c.name}: live transcription ${onOff(c.before)} → ${onOff(c.after)}`);

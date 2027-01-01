@@ -98,7 +98,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Speicher", en: "Storage" }, keywords: { de: "speicherplatz belegt voll dateien bilder", en: "space used full files images" }, anchor: "storage" },
       { title: { de: "Größte Datei beim Hochladen", en: "Largest upload" }, keywords: { de: "upload hochladen dateigröße", en: "upload file size" }, anchor: "upload" },
-      { title: { de: "Eigene Arbeitsbereiche", en: "Own workspaces" }, keywords: { de: "anzahl grenze", en: "number limit" }, anchor: "workspaces" },
+      { title: { de: "Eigene Arbeitsbereiche", en: "Owned workspaces" }, keywords: { de: "anzahl grenze", en: "number limit" }, anchor: "workspaces" },
       {
         title: { de: "KI-Kontingent", en: "AI quota" },
         keywords: { de: "kontingent limit grenze tokens kosten übrig verbraucht zurückgesetzt", en: "quota limit tokens cost left used remaining reset" },
@@ -435,7 +435,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "personal",
     icon: "Sparkle",
     title: { de: "KI", en: "AI" },
-    description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, an own provider and what the AI may access." },
+    description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, your own provider and what the AI may access." },
     keywords: { de: "ki künstliche intelligenz anbieter ollama openai schlüssel zugriff", en: "ai artificial intelligence provider ollama openai key access" },
     entries: [
       {
@@ -700,7 +700,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
       { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
-      { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
+      { title: { de: "Eigene Schriften", en: "Custom fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
     ],
   },
   {
@@ -811,7 +811,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "workspace",
     icon: "PuzzlePiece",
     title: { de: "Block-Erweiterungen", en: "Block extensions" },
-    description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and own block types from allowed web addresses." },
+    description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and custom block types from allowed web addresses." },
     keywords: { de: "erweiterungen plugins blöcke flowlets eigene blöcke zip", en: "extensions plugins blocks flowlets custom blocks zip" },
     entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }],
   },
@@ -973,7 +973,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "people",
     icon: "Stack",
     title: { de: "Arbeitsbereiche", en: "Workspaces" },
-    description: { de: "Alle Arbeitsbereiche mit Belegung und eigenem Speicherkontingent.", en: "All workspaces with usage and own storage quota." },
+    description: { de: "Alle Arbeitsbereiche mit Belegung und eigenem Speicherkontingent.", en: "All workspaces with usage and their own storage quota." },
     keywords: { de: "arbeitsbereiche kontingent speicher belegung voll", en: "workspaces quota storage usage full" },
   },
   {

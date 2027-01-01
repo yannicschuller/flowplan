@@ -134,6 +134,13 @@ test("every custom property read in app/*.css is defined in the style sheets or 
   assert.deepEqual(missing, [], "use an existing token (DESIGN.md, app/globals.css :root) or define it in :root and [data-theme=\"dark\"]");
 });
 
+// Only a workspace with a look of its own has them (lib/workspace-theme.ts):
+// without a fallback the whole declaration is void everywhere else.
+test("the look's own accent is read with a fallback, or as --blue", () => {
+  const found = sheets.flatMap(({ file, css }) => css.split("\n").flatMap((line, i) => (/var\(\s*--accent(?:-soft|-ink|-hover)?\s*\)/.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])));
+  assert.deepEqual(found, [], "use var(--blue), or var(--accent, <the place's own colour>)");
+});
+
 test("the runtime list is current: each property is set in its file and read in the style sheets", () => {
   const read = new Set(sheets.flatMap(({ css }) => [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1])));
   for (const [file, names] of RUNTIME) {

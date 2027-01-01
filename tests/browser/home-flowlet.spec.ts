@@ -95,6 +95,8 @@ test("a Flowlet as a start page widget: approved there, records in its frame, a 
   const frame = widget.locator("iframe.plugin-block-frame");
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
   await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').getByText("Record the demo video")).toBeVisible({ timeout: 20_000 });
+  // Its dates read as the person writes them, not as they are stored.
+  await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').getByText("12.03.2026")).toBeVisible();
   // The widget is the frame (#1730): no caption, its actions in the heading.
   await expect(widget.locator(".flowlet-caption")).toHaveCount(0);
   await expect(widget.locator(".plugin-block-body")).toHaveCSS("border-top-width", "0px");

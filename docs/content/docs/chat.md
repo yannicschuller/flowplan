@@ -182,7 +182,7 @@ Eigentümer übernehmen einen Slack-Workspace unter **Einstellungen → Arbeitsb
 
 Was daraus wird:
 
-- Öffentliche Kanäle werden Kanäle im Zielbereich, private Kanäle private Kanäle mit ihren zugeordneten Mitgliedern. Gibt es den Namen dort schon, heißt der Kanal „Name (Slack)“.
+- Öffentliche Kanäle werden Kanäle im Zielbereich, private Kanäle bleiben privat, mit ihren zugeordneten Mitgliedern. Gibt es den Namen dort schon, heißt der Kanal „Name (Slack)“.
 - Direkt- und Gruppennachrichten (nur in einem Export aller Unterhaltungen) werden Direktnachrichten, wenn alle Beteiligten zugeordnet sind – sonst werden sie übersprungen.
 - Nachrichten behalten Zeit und Reihenfolge, Threads bleiben Threads, Reaktionen zugeordneter Personen bleiben Reaktionen. Formatierung, Erwähnungen, Links und Emoji werden übernommen.
 - Wer kein Konto hat, erscheint als „Name (Slack)“ – Flowplan legt keine Konten an.

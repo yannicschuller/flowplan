@@ -88,7 +88,7 @@
 
 /* Administration → Meldungen */
 .content-report-body {
-  padding: 0 22px 20px;
+  padding: 0 var(--card-inset) 20px;
 }
 .content-report-filters {
   display: flex;
@@ -111,9 +111,10 @@
 .content-report-filters label:nth-child(2) {
   flex: 0 1 240px;
 }
-.content-report-filters select,
-.content-report-filters input {
+.content-report-filters :is(.fp-select, input) {
   width: 100%;
+  color: var(--text);
+  font-size: var(--text-md);
 }
 .content-report-search {
   flex: 1 1 240px;
@@ -151,11 +152,11 @@
   text-decoration: none;
 }
 .content-report-list a:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--blue);
 }
 @media (hover: hover) {
   .content-report-list a:hover {
-    border-color: var(--accent);
+    border-color: var(--blue);
   }
 }
 .content-report-list li.closed a {

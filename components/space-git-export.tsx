@@ -81,7 +81,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
   const last = status.last;
   return (
     <details className="space-git-export" open={status.configured || undefined}>
-      <summary>{t("Git-Export", "Git export")}</summary>
+      <summary className="fold-summary">{t("Git-Export", "Git export")}</summary>
       <p className="muted">
         {t(
           "Flowplan überträgt den Markdown-Export dieses Bereichs in ein Git-Repository – mit deinen Leserechten, ein Commit je Lauf und nur, wenn sich etwas geändert hat. Änderungen im Repository werden nicht zurück übernommen.",

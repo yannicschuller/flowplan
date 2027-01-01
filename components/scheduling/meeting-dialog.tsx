@@ -17,6 +17,7 @@ import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
+import { repeatUnit } from "@/lib/task-repeat";
 import { ALL_DAY_REMIND_CHOICES, DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, meetingProblems, minutesOf } from "@/lib/meeting-wizard";
 import { formatWhen, localOf, meetingProblemText, remindText, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
@@ -248,6 +249,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                   <label className="mp-inline">
                     <span>{t("alle", "every")}</span>
                     <NumberInput className="input mp-number" min={1} max={99} value={interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} onValue={setInterval} />
+                    <span>{repeatUnit(freq, interval, t)}</span>
                   </label>
                   <label className="mp-inline">
                     <span>{t("bis", "until")}</span>

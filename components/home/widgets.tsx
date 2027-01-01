@@ -502,7 +502,7 @@ function QuickWidget({ widget, config }: Props<"quick">) {
   } as const;
   return (
     <div className="quick-section">
-      <h2 id={`home-widget-${widget.id}`}>{widgetName(widget, t)}</h2>
+      <Heading widget={widget} />
       <div className="quick-actions">
         {config.actions.filter((key) => moduleShownIn(hiddenModules, QUICK_ACTION_MODULE[key])).map((key) => {
           const a = actions[key];
@@ -2060,7 +2060,7 @@ function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<str
   );
 }
 
-// "Fällige Karten" (docs/specs/flashcards.md §10.1): what is left today per
+// "Karten für heute" (docs/specs/flashcards.md §10.1): what is left today per
 // deck – new, in learning steps, due – the person's own, with the streak
 // and "Lernen", which opens the screen #study.
 type StudyDeckLine = { pageId: string; title: string; icon: string; new: number; learning: number; review: number };
@@ -2089,7 +2089,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
         )}
       </Heading>
       <p className="home-study-total">
-        <strong>{formatNumber(due)}</strong> {due === 1 ? t("Karte fällig", "card due") : t("Karten fällig", "cards due")}
+        <strong>{formatNumber(due)}</strong> {due === 1 ? t("Karte für heute", "card for today") : t("Karten für heute", "cards for today")}
       </p>
       <ul className="home-list home-study-decks">
         {decks.map((d) => (

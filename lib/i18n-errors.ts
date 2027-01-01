@@ -940,7 +940,7 @@ const exact: Record<string, string> = {
   "Eine Aufgabe bekommt höchstens eine Person.": "A task gets one person at most.",
   "Die Person ist kein Mitglied dieses Arbeitsbereichs.": "The person is not a member of this workspace.",
   "Die eigene Aufgabenseite ist privat: Der Workflow schreibt nur in die der Person, als die er läuft. Wähle für andere eine Seite, die sie öffnen können.":
-    "The own task page is private: the workflow only writes into the one of the person it runs as. For others, choose a page they can open.",
+    "The personal task page is private: the workflow only writes into the one of the person it runs as. For others, choose a page they can open.",
   "Die Seite liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.": "The page is in an encrypted space, where the server cannot write anything.",
   // Automatic link rules of a workspace (#202, lib/auto-link-rules.ts).
   "Das Muster fehlt.": "The pattern is missing.",
@@ -1293,7 +1293,7 @@ const exact: Record<string, string> = {
   "Ungültige Änderung.": "Invalid change.",
   // Racks on whiteboards (lib/whiteboard-rack-server.ts).
   "Ungültiges Gerät.": "Invalid device.",
-  "Dieser Arbeitsbereich hat schon 500 eigene Geräte.": "This workspace already has 500 own devices.",
+  "Dieser Arbeitsbereich hat schon 500 eigene Geräte.": "This workspace already has 500 custom devices.",
   "Ungültige NetBox-Adresse.": "Invalid NetBox address.",
   "NetBox ist nicht erreichbar.": "NetBox cannot be reached.",
   "NetBox hat den Token abgelehnt.": "NetBox refused the token.",
@@ -2057,7 +2057,7 @@ const exact: Record<string, string> = {
   "Die Tage dieses Zeitraums sind für die KI gesperrt.": "The days of this period are closed to the AI.",
   "Höchstens 500 Regeln für den KI-Zugriff.": "At most 500 rules for AI access.",
   "Nur Eigentümer des Arbeitsbereichs oder des Bereichs dürfen das ändern.": "Only owners of the workspace or the space may change this.",
-  "Eigene KI-Anbieter sind auf dieser Instanz nicht erlaubt.": "Own AI providers are not allowed on this instance.",
+  "Eigene KI-Anbieter sind auf dieser Instanz nicht erlaubt.": "Your own AI providers are not allowed on this instance.",
   // Several saved providers (#1912, lib/ai/saved-providers.ts).
   "Der KI-Anbieter wurde inzwischen geändert. Bitte lade die Einstellungen neu und versuche es noch einmal.": "The AI provider was changed in the meantime. Please reload the settings and try again.",
   "Es lassen sich höchstens 10 KI-Anbieter speichern.": "You can save at most 10 AI providers.",

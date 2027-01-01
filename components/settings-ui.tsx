@@ -341,17 +341,19 @@ export function EmptyState({ icon, title, children, action }: { icon?: ReactNode
 }
 
 // A table on wide screens, a list of cards on phones: the `primary` column
-// is the card's title, the others follow with their header as label.
+// is the card's title, the others follow with their header as label. One
+// without a header holds buttons, at the end of the row.
 export type Column<T> = { key: string; header: string; render: (row: T) => ReactNode; align?: "end"; primary?: boolean; hideOnPhone?: boolean };
 export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { label: string; columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; empty?: ReactNode }) {
   const t = useT();
   if (!rows.length && empty) return <>{empty}</>;
+  const atEnd = (c: Column<T>) => c.align === "end" || !c.header;
   return (
     <table className="responsive-table" aria-label={label}>
       <thead>
         <tr>
           {columns.map((c) => (
-            <th key={c.key} scope="col" className={c.align === "end" ? "end" : undefined}>
+            <th key={c.key} scope="col" className={atEnd(c) ? "end" : undefined}>
               {c.header || <span className="sr-only">{t("Aktionen", "Actions")}</span>}
             </th>
           ))}
@@ -361,7 +363,7 @@ export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { la
         {rows.map((row) => (
           <tr key={rowKey(row)}>
             {columns.map((c) => (
-              <td key={c.key} data-label={c.primary ? undefined : c.header} className={[c.primary ? "primary" : "", c.align === "end" ? "end" : "", c.hideOnPhone ? "hide-phone" : ""].filter(Boolean).join(" ") || undefined}>
+              <td key={c.key} data-label={c.primary ? undefined : c.header} className={[c.primary ? "primary" : "", atEnd(c) ? "end" : "", c.hideOnPhone ? "hide-phone" : ""].filter(Boolean).join(" ") || undefined}>
                 {c.render(row)}
               </td>
             ))}

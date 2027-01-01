@@ -180,7 +180,7 @@ export function NodePanel({
         </div>
         {step && (
           <details className="wf-io" open>
-            <summary>
+            <summary className="fold-summary">
               {t("Ein- und Ausgabe des Laufs", "Input and output of the run")} · {stepStatus(step.status, t)}
               {step.startedAt && step.finishedAt ? ` · ${duration(step.finishedAt - step.startedAt, locale)}` : ""}
             </summary>

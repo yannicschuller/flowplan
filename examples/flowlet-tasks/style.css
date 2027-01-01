@@ -6,7 +6,7 @@ body.in-card { padding: 2px; }
 .tasks li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 2px 6px; border-radius: var(--fp-radius); }
 .tasks li:hover { background: var(--fp-hover); }
 .tasks li.done span { color: var(--fp-muted); text-decoration: line-through; }
-.tasks li small { margin-left: auto; color: var(--fp-muted); }
+.tasks li small { flex: none; margin-left: auto; color: var(--fp-muted); }
 .tasks form { display: flex; gap: 8px; }
 .tasks form .fp-input { flex: 1; min-width: 0; }
 .tasks .empty, .tasks .hint { margin: 4px 6px; }

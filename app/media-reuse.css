@@ -49,15 +49,29 @@
   margin-bottom: 0;
   align-items: center;
   gap: 6px;
+  /* The field's frame goes around the magnifier too. */
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--secondary);
+}
+.media-picker-query:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .media-picker-query input {
   flex: 1;
   min-width: 0;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
+/* 4 px of room for the focus ring, which the list would cut off. */
 .media-picker-grid {
   list-style: none;
-  margin: 0;
+  margin: 0 -4px;
   padding: 4px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
@@ -211,6 +225,6 @@
   gap: 10px;
   min-width: 0;
 }
-.media-target select {
+.media-target .fp-select {
   max-width: 100%;
 }

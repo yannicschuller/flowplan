@@ -245,7 +245,7 @@ export function RunView({
           {steps.map((s) => (
             <li key={s.id} className={`status-${s.status}`}>
               <details>
-                <summary>
+                <summary className="fold-summary">
                   <strong>{labels.get(s.nodeId) || s.nodeId}</strong>
                   {s.iteration && <span className="wf-iteration">#{s.iteration.split(".").map((x) => Number(x) + 1).join(".")}</span>}
                   <span className="muted">

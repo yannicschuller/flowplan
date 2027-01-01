@@ -720,7 +720,7 @@ function SuggestionDesign({
             value={scope}
             onChange={(e) => onChange(e.target.value as SuggestionScope)}
           >
-            <option value="own">{t("Nur eigene Antworten", "Own answers")}</option>
+            <option value="own">{t("Nur eigene Antworten", "Only the person's own answers")}</option>
             <option value="all">{t("Alle Antworten", "All answers")}</option>
           </Select>
         </label>

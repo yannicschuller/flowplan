@@ -94,7 +94,8 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
       {value.off && <p className="setting-note">{t("Kalenderverbindungen sind auf dieser Instanz ausgeschaltet.", "Calendar connections are switched off on this instance.")}</p>}
       {closed && (
         <p className="setting-note booking-warning" role="note">
-          <WarningCircle size={16} aria-hidden /> {t("Ein Kalender ist seit über einer Stunde nicht erreichbar. Solange kann niemand bei dir buchen. Verbinde ihn neu oder nimm den Haken weg.", "A calendar could not be reached for more than an hour. Until it can, nobody can book with you. Connect it again or untick it.")}
+          <WarningCircle size={16} aria-hidden />
+          <span>{t("Ein Kalender ist seit über einer Stunde nicht erreichbar. Solange kann niemand bei dir buchen. Verbinde ihn neu oder nimm den Haken weg.", "A calendar could not be reached for more than an hour. Until it can, nobody can book with you. Connect it again or untick it.")}</span>
         </p>
       )}
       {value.accounts.map((a) => (
@@ -215,11 +216,11 @@ function CalDavForm({ onDone, onClose }: { onDone: (connectionId: string) => Pro
         </p>
       )}
       <div className="booking-actions">
-        <button type="submit" className="button primary" disabled={busy}>
-          {busy ? t("Verbinde …", "Connecting …") : t("Verbinden", "Connect")}
-        </button>
         <button type="button" className="button" disabled={busy} onClick={onClose}>
           {t("Abbrechen", "Cancel")}
+        </button>
+        <button type="submit" className="button primary" disabled={busy}>
+          {busy ? t("Verbinde …", "Connecting …") : t("Verbinden", "Connect")}
         </button>
       </div>
     </form>

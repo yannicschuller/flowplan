@@ -69,8 +69,9 @@
   background: var(--blue);
   flex: none;
 }
-.chat-nav-heading {
-  margin-top: 6px;
+/* On the axis of the section's own title (SectionHeader). */
+.chat-nav-group > .chat-nav-heading {
+  margin: 12px 18px 2px;
 }
 .chat-nav-empty,
 .chat-nav-more {
@@ -646,7 +647,7 @@ html[data-modality="keyboard"] .chat-message:focus-visible {
 /* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at the
    right above the keyboard; the row ends before it while it shows
    (app/globals.css), and the tools scroll sideways where they do not fit. */
-html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
+html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-announce *) .chat-composer-tools {
   flex-wrap: nowrap;
   min-width: 0;
   overflow-x: auto;
@@ -830,13 +831,6 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   display: flex;
   justify-content: flex-end;
   margin-top: 8px;
-}
-/* Waiting for input: a quiet button, not a pale, see-through primary. */
-.chat-dialog .button.primary:disabled {
-  opacity: 1;
-  background: var(--hover);
-  border-color: var(--border);
-  color: var(--muted);
 }
 /* ---- A conversation's settings (channel-settings.tsx, schema 185) ----
    The dialog's layout is shared (components/settings-dialog.tsx,
@@ -1382,9 +1376,6 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
 .chat-status-now {
   color: var(--danger);
   font-size: var(--text-sm);
-}
-.cs-buttons a.button {
-  color: var(--text);
 }
 .chat-direct-empty {
   margin-bottom: 16px;

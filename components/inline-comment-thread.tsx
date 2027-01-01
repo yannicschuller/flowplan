@@ -109,6 +109,7 @@ export default function InlineCommentThread({
           icon={<Link />}
           value={() => `${location.origin}/${pageLocationHash({ pageId, rowId, threadId: thread.id })}`}
           done={t("Link kopiert", "Link copied")}
+          title={compact ? t("Kommentarlink kopieren", "Copy comment link") : undefined}
         >
           {t("Kommentarlink kopieren", "Copy comment link")}
         </CopyButton>
@@ -130,7 +131,7 @@ export default function InlineCommentThread({
             }
           >
             {thread.resolved ? <ArrowCounterClockwise /> : <Check />}
-            {thread.resolved ? t("Wieder öffnen", "Reopen") : t("Thread erledigen", "Resolve thread")}
+            {thread.resolved ? t("Wieder öffnen", "Reopen") : t("Als erledigt markieren", "Mark as resolved")}
           </button>
         )}
         {/* The highlight's colour (#450): who may resolve may recolour. */}
@@ -378,11 +379,11 @@ export function InlineCommentDraft({
         onChange={(text, next) => onChange(text, next ?? null)}
       />
       <div className="inline-comment-actions">
-        <button className="button primary" disabled={busy || !commentReady(body, content)}>
-          {t("Kommentar senden", "Send comment")}
-        </button>
         <button type="button" className="button" disabled={busy} onClick={onCancel}>
           {t("Abbrechen", "Cancel")}
+        </button>
+        <button className="button primary" disabled={busy || !commentReady(body, content)}>
+          {t("Kommentar senden", "Send comment")}
         </button>
         {onColor && <CommentColorPicker value={color} disabled={busy} onChange={onColor} />}
       </div>

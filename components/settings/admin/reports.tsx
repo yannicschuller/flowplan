@@ -15,6 +15,7 @@ import { isReportReason, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecisio
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
+import { Select } from "../../select";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
@@ -62,7 +63,7 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
           : t("Freigabe deaktiviert", "Sharing disabled");
 const stateBadge = (i: Pick<Item, "status" | "decision" | "target" | "reason">, t: T) =>
   i.status === "open" ? (
-    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("offen", "open")}</StatusBadge>
+    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("Offen", "Open||task status")}</StatusBadge>
   ) : (
     <StatusBadge tone="off">{decisionText(i.decision, i.target, t)}</StatusBadge>
   );
@@ -134,22 +135,22 @@ function ReportList() {
       <div className="content-report-filters">
         <label>
           {t("Status", "Status")}
-          <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
+          <Select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
             <option value="open">{t("Offen", "Open||task status")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}
-          <select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
+          <Select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
             <option value="all">{t("Alle Gründe", "All reasons")}</option>
             {REPORT_REASONS.map((r) => (
               <option key={r} value={r}>
                 {reasonText(r, t)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="content-report-search">
           {t("Suchen", "Search")}

@@ -35,6 +35,7 @@ import {
   TextUnderline,
   TextStrikethrough,
   Code,
+  CodeBlock,
   ListBullets,
   ListNumbers,
   Quotes,
@@ -645,7 +646,7 @@ export function CommentComposer({
         },
         {
           name: t("Codeblock", "Code block"),
-          icon: Code,
+          icon: CodeBlock,
           active: editor.isActive("codeBlock"),
           run: () => editor.chain().focus().toggleCodeBlock().run(),
         },

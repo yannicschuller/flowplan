@@ -554,7 +554,7 @@ export const accountScenes: Scene[] = [
       await menu(page).getByRole("menuitem", { name: "Add sub-space" }).click();
       const sheet = dialog(page, "Add sub-space");
       await sheet.getByLabel("Name", { exact: true }).fill("Onboarding");
-      await sheet.getByRole("radio", { name: /^Own access/ }).check();
+      await sheet.getByRole("radio", { name: /^Separate access/ }).check();
     },
   },
   // Leaving hands one's own spaces over to another owner.

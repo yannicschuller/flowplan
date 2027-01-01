@@ -49,6 +49,7 @@ import { PeoplePicker } from "../people-picker";
 import { StepDialog, type StepDialogStep } from "../step-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
+import { repeatUnit } from "@/lib/task-repeat";
 import {
   ALL_DAY_REMIND_CHOICES,
   MEETING_LIMITS,
@@ -411,6 +412,7 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
               <label className="mp-inline">
                 <span>{t("alle", "every")}</span>
                 <NumberInput className="input mp-number" min={1} max={99} value={draft.interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} live onValue={(interval) => change({ interval })} />
+                <span>{repeatUnit(freq, draft.interval, t)}</span>
               </label>
               <label className="mp-inline">
                 <span>{t("bis", "until")}</span>

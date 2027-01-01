@@ -70,6 +70,14 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   }
   const bar = nav.getByRole("toolbar", { name: "Seitenauswahl" });
   await expect(bar).toContainText("2 ausgewählt");
+  // It pushes the first space down and does not lie on its title.
+  await nav.locator(".sidebar-scroll").evaluate((el) => el.scrollTo(0, 0));
+  const covered = () =>
+    bar.evaluate((el) => {
+      const title = [...document.querySelectorAll(".sidebar .nav-section-title")].find((t) => el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)!;
+      return el.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
+    });
+  await expect.poll(covered).toBeLessThanOrEqual(0);
   await page.screenshot({
     path: `test-results/page-tree-verification/${testInfo.project.name}-selection.png`,
   });

@@ -101,7 +101,7 @@ export function CropDialog({
           ))}
         </div>
       </div>
-      <div className="wb-crop-actions">
+      <div className="modal-actions wb-crop-actions">
         {crop && (
           <button type="button" className="button" onClick={() => onApply(null)}>
             {t("Ganzes Bild zeigen", "Show the whole image")}

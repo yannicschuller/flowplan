@@ -93,7 +93,7 @@ export function SpaceManager({
         },
         {
           value: "private",
-          title: t("Eigene Rechte", "Own access"),
+          title: t("Eigene Rechte", "Separate access"),
           hint: t(
             `Nur die unten Genannten – auch wer „${parentName ?? ""}“ sieht, sieht „${space.name}“ nicht`,
             `Only those listed below – even someone who sees “${parentName ?? ""}” does not see “${space.name}”`,
@@ -288,7 +288,7 @@ export function SpaceManager({
                             ["wiki", t("Wiki-Startseite", "Wiki home")],
                             ["cards", t("Karten", "Cards")],
                             ["list", t("Liste", "List")],
-                            ["page", t("Eigene Seite", "Own page")],
+                            ["page", t("Eigene Seite", "Custom page")],
                           ] as const
                         ).map(([key, label]) => (
                           <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>

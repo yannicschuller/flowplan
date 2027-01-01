@@ -95,7 +95,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
       ) : (
         <div className="setting-row wide">
           <details className="caldav-profile-details">
-            <summary>
+            <summary className="fold-summary">
               {t("Kalenderansichten wählen", "Choose calendar views")} <span className="muted">({t(`${chosen.size} gewählt`, `${chosen.size} chosen`)})</span>
             </summary>
             <div className="setting-control caldav-profile">

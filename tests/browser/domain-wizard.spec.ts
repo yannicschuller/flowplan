@@ -45,9 +45,11 @@ async function fullWay(page: Page, pageId: string, title: string, host: string, 
   await share.getByRole("button", { name: "Eigene Domain einrichten …" }).click();
   const dialog = page.getByRole("dialog", { name: "Eigene Domain einrichten" });
   await expect(dialog).toBeVisible();
-  // 1 Domain: refused names keep "Weiter einrichten" off.
+  // 1 Domain: a refused name stays here and says why.
   await domainField(dialog).fill("localhost");
-  await expect(dialog.getByRole("button", { name: "Weiter einrichten" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
+  await expect(dialog.getByText("Das ist kein gültiger Domainname")).toBeVisible();
+  await expect(domainField(dialog)).toBeFocused();
   await domainField(dialog).fill(`https://${host}/start`);
   await shot(page, `after-domain-1-name-${prefix}`);
   await dialog.getByRole("button", { name: "Weiter einrichten" }).click();

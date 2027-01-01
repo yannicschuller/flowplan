@@ -212,7 +212,7 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(css, /\[data-ui-starters="bottom"\] article/);
   assert.match(app, /\(ui\.documentListButton \|\| docList\) && <button/);
   assert.match(app, /editable && ui\.subpageButton \?/);
-  assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 2);
+  assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 3);
   assert.match(readFileSync("components/page-chrome.tsx", "utf8"), /noIcon && onIcon && \(/);
   // quietTree (#1704): no folder at a space, the arrow over the icon with a mouse only.
   assert.match(app, /\(!ui\.quietTree \|\| hasOwnSpaceIcon\(space\)\) && <SpaceIcon/);

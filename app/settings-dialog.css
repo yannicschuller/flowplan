@@ -383,7 +383,7 @@ input.sd-switch:focus-visible {
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  border: 1.5px solid var(--border);
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
   background: var(--bg);
 }

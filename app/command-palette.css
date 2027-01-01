@@ -28,10 +28,6 @@
 .command-palette > .search-filters {
   justify-content: flex-start;
 }
-/* The options' sheet and its scrim lie over the search. */
-.modal.command-palette ~ .modal-overlay {
-  z-index: var(--z-modal);
-}
 @media (pointer: coarse) {
   .modal.command-palette {
     --palette-top: 16px;

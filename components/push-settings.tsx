@@ -299,7 +299,7 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
         </p>
       ) : (
         <details className="push-ios-hint">
-          <summary>{t("Hinweis für iPhone und iPad", "Note for iPhone and iPad")}</summary>
+          <summary className="fold-summary">{t("Hinweis für iPhone und iPad", "Note for iPhone and iPad")}</summary>
           <p className="muted">
             {t("Auf iPhone und iPad: Flowplan in Safari über das Teilen-Menü zum Home-Bildschirm hinzufügen, von dort öffnen und Benachrichtigungen aktivieren. Benötigt iOS/iPadOS 16.4 oder neuer und HTTPS.", "On iPhone and iPad: add Flowplan to the Home Screen in Safari via the share menu, open it from there and enable notifications. Requires iOS/iPadOS 16.4 or newer and HTTPS.")}
           </p>

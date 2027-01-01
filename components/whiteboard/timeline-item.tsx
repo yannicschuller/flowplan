@@ -292,7 +292,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                 else save({ source: { pageId, startField: "" } as never });
               }}
             >
-              <option value="">{t("Eigene Balken auf dem Board", "Own bars on the board")}</option>
+              <option value="">{t("Eigene Balken auf dem Board", "Its own bars on the board")}</option>
               {databases.map((p) => (
                 <option key={p.id} value={p.id}>
                   {t("Datenbank", "Database")}: {p.title || t("Ohne Titel", "Untitled")}

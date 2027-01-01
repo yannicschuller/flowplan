@@ -179,6 +179,8 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   await expect(group.getByLabel("Code auf dem Display")).toHaveValue(`${pairing.code.slice(0, 4)} ${pairing.code.slice(4)}`);
   await group.getByRole("button", { name: "Weiter" }).click();
   await expect(group).toContainText("Apple TV · Apple TV 4K");
+  // The hint asks to compare the code: it is still there to compare (#2060).
+  await expect(group).toContainText(`${pairing.code.slice(0, 4)} ${pairing.code.slice(4)}`);
   await expect(group.getByLabel("Art", { exact: true })).toHaveCount(0);
   await expect(group.getByLabel("Raum", { exact: true })).toHaveCount(0);
   await group.getByLabel("Name").fill("Wohnzimmer");

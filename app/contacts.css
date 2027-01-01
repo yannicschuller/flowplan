@@ -481,7 +481,7 @@
   cursor: default;
 }
 .contact-duplicate-option.chosen {
-  border-color: var(--accent);
+  border-color: var(--blue);
 }
 /* The radio at its own size, not the width and padding of text fields. */
 .contact-duplicate-option input[type="radio"] {

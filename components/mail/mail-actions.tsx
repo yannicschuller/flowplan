@@ -254,7 +254,7 @@ export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Ex
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button type="submit" variant="primary" loading={busy} disabled={noDatabase || (action !== "task" && !space)}>
             {action === "task" ? t("Aufgabe erstellen", "Create task") : action === "page" ? t("Seite erstellen", "Create page") : t("Eintrag erstellen", "Create record")}
@@ -286,7 +286,25 @@ export function AiNotice({ onConfirm, onClose }: { onConfirm: () => void; onClos
   const { runtime } = useMail();
   const [skip, setSkip] = useState(false);
   return (
-    <Modal open onClose={onClose} title={t("KI für Mail", "AI for mail")}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t("KI für Mail", "AI for mail")}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (skip) void runtime.updateSettings({ aiNoticeSkip: true }).catch((e) => ctx.notifyError(mailErrorText(e, t)));
+              onConfirm();
+            }}
+          >
+            {t("Senden", "Send")}
+          </Button>
+        </>
+      }
+    >
       <div className="mail-form">
         <p className="mail-note">
           <Sparkle size={16} aria-hidden="true" />
@@ -302,18 +320,6 @@ export function AiNotice({ onConfirm, onClose }: { onConfirm: () => void; onClos
           <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
           {t("Nicht mehr fragen", "Don't ask again")}
         </label>
-        <div className="mail-actions-row">
-          <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              if (skip) void runtime.updateSettings({ aiNoticeSkip: true }).catch((e) => ctx.notifyError(mailErrorText(e, t)));
-              onConfirm();
-            }}
-          >
-            {t("Senden", "Send")}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

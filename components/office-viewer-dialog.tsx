@@ -224,7 +224,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
               </article>
               {slide.notes.length > 0 && (
                 <details className="office-notes" open={notesOpen} onToggle={(e) => setNotesOpen(e.currentTarget.open)}>
-                  <summary>{t("Notizen", "Notes")}</summary>
+                  <summary className="fold-summary">{t("Notizen", "Notes")}</summary>
                   {slide.notes.map((note, i) => (
                     <p key={i}>{note}</p>
                   ))}
