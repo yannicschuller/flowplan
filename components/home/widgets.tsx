@@ -10,6 +10,7 @@ import { loadView } from "../load-view";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
   ArrowUpRight,
+  Check,
   CheckSquare,
   ChatCircle,
   Fire,
@@ -69,6 +70,8 @@ import type { FlowletMenuState } from "../flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
 import { opensKeyboard } from "../dialog-focus";
 import { focusSoon, useInlineForm } from "../focus-after";
+import { cardValueText } from "../card-value";
+import { contextOf, isEmptyValue } from "@/lib/page-properties";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
 import { moveFocus } from "@/lib/date-grid";
 import { dayComplete, monthOfDay, shownDay, stepMonth } from "@/lib/home-month";
@@ -553,6 +556,32 @@ function PagesWidget({ widget, config }: Props<"pages">) {
   // A page shared on its own has no place above it one may see: it is a top one.
   const seen = new Set(env.pages.map((p) => p.id));
   const top = env.pages.filter((p) => (!p.parent_id || !seen.has(p.parent_id)) && (!config.spaceId || p.space_id === config.spaceId));
+  // The property chosen in the settings (#2121), one the pages here can have;
+  // its values come with the widgets' data, for readable pages only.
+  const def = config.propertyId ? contextOf(env.boot.taxonomy?.properties ?? [], config.spaceId).find((d) => d.id === config.propertyId) : undefined;
+  const result = useResult(widget);
+  const values: Record<string, unknown> = (def && result?.ok && result.data.values) || {};
+  const people = (id: string) => env.boot.members.find((m) => m.id === id)?.name;
+  const nameOf = (p: Page) => (
+    <strong>
+      <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+    </strong>
+  );
+  const rowOf = (p: Page) => {
+    const text = def && !isEmptyValue(values[p.id]) ? cardValueText(def, values[p.id], people) : "";
+    if (!def || !text) return nameOf(p);
+    return (
+      <span className="home-page-text">
+        {nameOf(p)}
+        {/* As on the cards of a space: a text alone, others with their name. */}
+        <span className="home-page-value" title={def.name}>
+          {def.type === "checkbox" && <Check size={12} aria-hidden />}
+          {def.type !== "text" && def.type !== "checkbox" && `${def.name}: `}
+          {text}
+        </span>
+      </span>
+    );
+  };
   return (
     <>
       <Heading
@@ -572,9 +601,7 @@ function PagesWidget({ widget, config }: Props<"pages">) {
           <span className="page-row-icon">
             <PageIcon name={shownPageIcon(p.icon, p.kind)} size={20} />
           </span>
-          <strong>
-            <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
-          </strong>
+          {rowOf(p)}
           <span>{kindLabel(p.kind, t)}</span>
           <ArrowUpRight size={17} />
         </button>
@@ -668,17 +695,29 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
   const env = useEnv();
   const [targets] = useCaptureTargets(env.boot.workspace.id);
   const [title, setTitle] = useState("");
+  // The text below the title (#2121): there as soon as there is a title, and
+  // for as long as it holds something or is being written in.
+  const [text, setText] = useState("");
+  const [writing, setWriting] = useState(false);
+  const textShown = !!title.trim() || !!text || writing;
+  const titleField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const target =
     (config.targetId && targets?.databases.find((d) => d.id === config.targetId)?.id) || targets?.default || targets?.databases[0]?.id || "";
   const [chosen, setChosen] = useState("");
   const database = chosen || target;
+  const ready = !!title.trim() || !!text.trim();
   const save = async () => {
-    if (!database || !title.trim()) return;
+    if (busy || !database || !ready) return;
+    const from = document.activeElement;
     setBusy(true);
     try {
-      const result = (await env.mutate({ action: "capture.record", pageId: database, rowId: crypto.randomUUID(), title: title.trim(), text: "" })) as { offline?: boolean } | null;
+      const result = (await env.mutate({ action: "capture.record", pageId: database, rowId: crypto.randomUUID(), title: title.trim(), text })) as { offline?: boolean } | null;
       setTitle("");
+      setText("");
+      setWriting(false);
+      // On to the next idea.
+      focusSoon(() => titleField.current, from ?? document.body);
       env.notify(result?.offline ? t("Erfasst – wird gesendet, sobald du online bist.", "Captured – sent once you are online.") : t("Erfasst.", "Captured."));
     } catch (e) {
       env.notifyError(e);
@@ -698,15 +737,38 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
             e.preventDefault();
             void save();
           }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+            e.preventDefault();
+            void save();
+          }}
         >
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t("Was geht dir durch den Kopf?", "What's on your mind?")}
-            aria-label={t("Neuer Eintrag", "New record")}
-            maxLength={300}
-            disabled={busy}
-          />
+          {/* One column: the choice and the button beside it stay where they
+              are when the text field appears. */}
+          <div className="home-capture-fields">
+            <input
+              ref={titleField}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t("Was geht dir durch den Kopf?", "What's on your mind?")}
+              aria-label={t("Neuer Eintrag", "New record")}
+              maxLength={300}
+              readOnly={busy}
+            />
+            {textShown && (
+              <textarea
+                rows={3}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onFocus={() => setWriting(true)}
+                onBlur={() => setWriting(false)}
+                placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
+                aria-label={t("Text", "Text")}
+                maxLength={20000}
+                readOnly={busy}
+              />
+            )}
+          </div>
           {targets && targets.databases.length > 1 && !config.targetId && (
             <Select aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setChosen(e.target.value)}>
               {targets.databases.map((d) => (
@@ -716,7 +778,7 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
               ))}
             </Select>
           )}
-          <button type="submit" className="button primary compact" disabled={busy || !title.trim() || !database}>
+          <button type="submit" className="button primary compact" disabled={busy || !ready || !database}>
             {t("Erfassen", "Capture")}
           </button>
         </form>

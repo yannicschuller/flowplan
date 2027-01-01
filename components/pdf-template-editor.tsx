@@ -18,7 +18,7 @@ import { useT } from "./i18n";
 import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
 import { confirmDanger, confirmDiscard } from "./confirm-dialog";
-import { loadPdfFile, renderPage } from "./pdf-viewer";
+import { loadPdfFile, renderPage } from "./pdf-document";
 import { serverMessage } from "@/lib/server-message";
 
 export type PdfTemplateItem = {

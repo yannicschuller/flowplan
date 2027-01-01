@@ -11,7 +11,7 @@ import { useT } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { studyZoneNow } from "../study/focus-core";
-import { loadPdf, renderPage } from "../pdf-viewer";
+import { loadPdf, renderPage } from "../pdf-document";
 import { uploadToPage } from "./notebook-media";
 import { isCancelled } from "@/lib/progress-fetch";
 import { inkFiles, type InkItem } from "@/lib/ink/model";

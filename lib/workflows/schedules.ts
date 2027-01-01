@@ -8,7 +8,7 @@ import { all, one, run, transaction } from "../db";
 import { leaderDuty } from "../cluster/leader";
 import { workersPaused } from "../instance-read-only";
 import { moduleOff } from "../instance-modules";
-import { latestSlot } from "../automation-schedule";
+import { hourlySlotTime, latestSlot } from "../automation-schedule";
 import { databaseSettings } from "../database-settings";
 import { doneRule, isDone } from "../database-settings-schema";
 import { Temporal } from "../date-values";
@@ -48,22 +48,30 @@ export async function processWorkflowSchedules(now = Date.now()) {
   for (const t of schedules) {
     const graph = await graphOf({ id: "", version_id: t.version_id });
     const c = JSON.parse(t.config) as Record<string, unknown>;
-    const trigger = {
-      type: "schedule" as const,
-      freq: (c.freq as "daily" | "weekly" | "monthly") || "daily",
-      interval: Number(c.interval || 1),
-      weekday: Number(c.weekday || 1),
-      day: Number(c.day || 1),
-      time: String(c.time || "09:00"),
-      timeZone: String(c.timeZone || graph?.settings.timeZone || "UTC"),
-    };
+    const rhythm = { interval: Number(c.interval || 1), timeZone: String(c.timeZone || graph?.settings.timeZone || "UTC") };
+    const trigger =
+      c.freq === "hourly"
+        ? { ...rhythm, freq: "hourly" as const, minute: Number(c.minute || 0) }
+        : {
+            ...rhythm,
+            type: "schedule" as const,
+            freq: (c.freq as "daily" | "weekly" | "monthly") || "daily",
+            weekday: Number(c.weekday || 1),
+            day: Number(c.day || 1),
+            time: String(c.time || "09:00"),
+          };
     // The rhythm ("every 2 weeks") counts from the last slot that fired, so
     // republishing or resuming keeps it; slots from before the activation
     // (while paused) are not made up.
     const activated = t.activated_at || now;
     const last = await one<{ key: string }>("SELECT key FROM automation_runs WHERE automation_id=? AND row_id='@schedule' ORDER BY key DESC LIMIT 1", `wf:${t.page_id}:${t.node_id}`);
     let since = activated;
-    if (last && /^\d{4}-\d{2}-\d{2}T/.test(last.key)) {
+    if (trigger.freq === "hourly") {
+      // "Every 3 hours" counts from the last hourly slot itself; after
+      // another rhythm it starts anew with the activation.
+      const at = last ? hourlySlotTime(last.key) : null;
+      if (at !== null && at <= now) since = at;
+    } else if (last && /^\d{4}-\d{2}-\d{2}T/.test(last.key)) {
       try {
         // The start of that day in the schedule's time zone.
         const start = Temporal.PlainDate.from(last.key.slice(0, 10)).toZonedDateTime(trigger.timeZone).epochMilliseconds;
@@ -79,7 +87,7 @@ export async function processWorkflowSchedules(now = Date.now()) {
       if (!(await once(t.page_id, t.node_id, "@schedule", slot.key, now))) return;
       await emitWorkflowEvent("schedule", {
         workspaceId: t.workspace_id,
-        payload: { workflow: t.page_id, node: t.node_id, slot: { date: slot.date, time: trigger.time, key: slot.key } },
+        payload: { workflow: t.page_id, node: t.node_id, slot: { date: slot.date, time: slot.time, key: slot.key } },
         dedupeKey: `wf:${t.page_id}:${t.node_id}:${slot.key}`,
         checked: true,
       });

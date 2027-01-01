@@ -1323,7 +1323,7 @@ export const Media = Node.create({
         return storedNextcloudShare(src) ? { src, kind: "nextcloud", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
       },
     },
-    // PDF with a preview of its first page (components/pdf-viewer.tsx).
+    // PDF with a preview of its first page (components/pdf-document.tsx).
     {
       tag: "div[data-pdf]",
       priority: 60,

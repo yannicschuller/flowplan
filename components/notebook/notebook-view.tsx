@@ -63,7 +63,7 @@ import { convertSelection } from "../ink/convert";
 import { PaperSvg, PdfBackground } from "./paper";
 import { PaperDialog, type PaperScope } from "./paper-dialog";
 import { takeNotebookImport } from "./pending-import";
-import { loadPdf } from "../pdf-viewer";
+import { loadPdf } from "../pdf-document";
 import { SheetPdfLinks } from "../pdf-links";
 import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/lib/pdf-links";
 import { useKeyboardHints } from "@/lib/keyboard-hints";

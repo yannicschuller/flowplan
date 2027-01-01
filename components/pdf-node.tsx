@@ -12,7 +12,8 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { Node as TiptapNode } from "@tiptap/core";
 import { Blueprint, Cube, FileHtml, FilePdf } from "@phosphor-icons/react";
-import { PdfInline, PdfThumbnail, openPdf } from "./pdf-viewer";
+import { PdfInline, PdfThumbnail } from "./pdf-document";
+import { openPdf } from "./pdf-viewer";
 import { fileBlockDisplay } from "@/lib/file-blocks";
 import { openModel } from "./model-viewer";
 import { openHtml } from "./html-viewer";

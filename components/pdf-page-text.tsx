@@ -2,7 +2,8 @@
 // The text of a PDF page for screen readers, beside the canvas it is drawn
 // on. Mounted once the page is near, so that a long PDF is not read whole.
 import { memo, useEffect, useState } from "react";
-import { loadPdf, pageText, type PdfDocument } from "./pdf-viewer";
+import { loadPdf, pageText } from "./pdf-document";
+import { type PdfDocument } from "./pdf-viewer";
 import { useT } from "./i18n";
 
 // `source`: the file's address, or the document already open.

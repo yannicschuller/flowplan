@@ -14,6 +14,7 @@ import { studyFieldIds } from "./study-content";
 import { rowAccessModes } from "./row-access-modes";
 import { journalOptionsSchema, trackerSchema } from "./journal-extras";
 import { parseLayout, layoutBytes, MAX_LAYOUT_BYTES } from "./home-layout-schema";
+import { workspaceProperties } from "./page-properties-server";
 import { parseInk, serializeInk, inkText, INK_LIMITS } from "./ink/model";
 import { cleanRecognizedMap, parseRecognizedMap } from "./ink/recognized";
 import { archivedEntries, archivedEntrySchema, importEntries, type ArchivedEntry } from "./record-entries";
@@ -281,6 +282,7 @@ export async function importHomeLayout(user: string, workspaceId: string, raw: u
   if (await one("SELECT 1 FROM home_layouts WHERE user_id=? AND workspace_id IN (?, '')", user, workspaceId)) return;
   const layout = parseLayout(raw);
   const pageKeys = ["pageId", "journalId", "targetId"];
+  const known = new Set((await workspaceProperties(workspaceId)).map((d) => d.id));
   layout.widgets = layout.widgets.flatMap((w) => {
     const config = { ...(w.config as Record<string, unknown>) };
     for (const key of pageKeys)
@@ -294,6 +296,9 @@ export async function importHomeLayout(user: string, workspaceId: string, raw: u
       if (!maps.spaces.has(config.spaceId)) delete config.spaceId;
       else config.spaceId = maps.spaces.get(config.spaceId);
     }
+    // The page property of "In your workspace" (#2121): only one of this
+    // workspace (an archive names properties, not their ids).
+    if (w.kind === "pages" && typeof config.propertyId === "string" && !known.has(config.propertyId)) delete config.propertyId;
     if (Array.isArray(config.sources))
       config.sources = (config.sources as { pageId: string; viewId?: string }[])
         .filter((s) => maps.pages.has(s.pageId))

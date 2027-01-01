@@ -41,6 +41,14 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 
 In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**. Flowlets des Arbeitsbereichs kommen als fünfte dazu, **Flowlets**. {since=0.16.0}
 
+## Eigenschaft unter dem Namen {since=0.18.0}
+
+**In deinem Arbeitsbereich** zeigt auf Wunsch unter jedem Seitennamen eine zweite Zeile, zum Beispiel eine Beschreibung. Im Zahnrad wählst du unter **Eigenschaft unter dem Namen** eine [Eigenschaft](/properties-and-formulas) der Seiten; ohne Wahl (**Keine**) bleibt es beim Namen. Seiten ohne Wert zeigen nur den Namen, lange Texte enden nach zwei Zeilen. Zur Wahl stehen die Eigenschaften des ganzen Arbeitsbereichs und, wenn oben ein einzelner **Bereich** gewählt ist, auch dessen eigene. Wie auf den [Karten eines Bereichs](/subspaces) siehst du nur Werte von Seiten, die du lesen darfst.
+
+## Schnell erfassen mit Text {since=0.18.0}
+
+Im Widget **Schnell erfassen** erscheint unter dem Titel ein Textfeld, sobald du einen Titel schreibst. Was du dort schreibst, wird der Inhalt des neuen Eintrags. <kbd>Enter</kbd> im Titel erfasst, im Textfeld beginnt es eine neue Zeile; <kbd>⌘</kbd> <kbd>Enter</kbd> oder <kbd>Strg</kbd> <kbd>Enter</kbd> erfasst aus beiden Feldern. Danach sind beide leer und du kannst den nächsten Titel schreiben.
+
 ## Flowlets {since=0.16.0}
 
 Jeder Block der [Flowlets](/flowlets#auf-der-startseite) des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter **Flowlets**. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst.

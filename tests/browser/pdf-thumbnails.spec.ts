@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 
-// Previews of PDFs (components/pdf-viewer.tsx PdfThumbnail): each needs the
+// Previews of PDFs (components/pdf-document.tsx PdfThumbnail): each needs the
 // whole file, so only those near the screen load, three at a time, and a
 // document nobody shows any more is closed again (lib/shared-documents.ts).
 // One that was closed opens in the viewer all the same.

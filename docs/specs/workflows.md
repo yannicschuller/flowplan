@@ -602,7 +602,7 @@ Gemeinsame Typen der Ausgaben:
 | `trigger.record.done` | Datenbank | `record`, `actor` | „Erledigt“ laut `doneRule()`; inline-fähig |
 | `trigger.record.date` | Datenbank, Datumsfeld, Versatz in Tagen (−30…+30), Uhrzeit; Modus „Datum erreicht“ oder „überfällig und offen“ | `record`, `date` | Leader-Takt jede Minute (Uhrzeit) bzw. wie heute alle 5 Min.; einmal je Eintrag+Datum+Knoten (`automation_runs`). Deckt „Erinnerung 2 Tage vor Fälligkeit“ ab |
 | `trigger.form.submitted` | Formular (Datenbank) | `record`, `answers` (Feldname → Wert), `respondent` (Person oder `null`) | inline-fähig |
-| `trigger.schedule` | `ScheduleTrigger` aus `lib/database-settings-schema.ts` (täglich/wöchentlich/monatlich, Intervall, Uhrzeit, Zeitzone) | `slot` (Datum, Zeit) | `latestSlot()` unverändert wiederverwendet; ab Aktivierung, verpasste nicht einzeln nachgeholt |
+| `trigger.schedule` | `ScheduleTrigger` aus `lib/database-settings-schema.ts` (täglich/wöchentlich/monatlich, Intervall, Uhrzeit, Zeitzone); dazu stündlich (alle 1–24 Stunden zur Minute, #2119) | `slot` (Datum, Zeit) | `latestSlot()` wiederverwendet; ab Aktivierung, verpasste nicht einzeln nachgeholt |
 | `trigger.page.created` | Bereich: Arbeitsbereich / Bereich / unter Seite X (nur direkte Unterseiten oder alle darunter); Seitentypen | `page`, `actor` | „Unterseite angelegt“ = unter Seite X, direkt |
 | `trigger.page.changed` | Bereich wie oben; „Titel“ und/oder „Inhalt“ | `page`, `actor`, `changes` (`title`/`content`) | entprellt: feuert 2 Min. nach der letzten Änderung (Abschnitt 8.2) |
 | `trigger.page.moved` | Bereich; optional Ziel-Eltern | `page`, `from`, `to`, `actor` | |

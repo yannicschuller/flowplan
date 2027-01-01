@@ -23,7 +23,8 @@ import { addAiFlashcards, proposeAiFlashcards } from "@/lib/ai/client";
 import { AI_CARDS_MAX, AI_CARD_TYPES, type AiCardType, type CardSuggestion, type FlashcardSourceInput, type ProposeCardsResult } from "@/lib/ai/flashcards-shared";
 import { parseClozeText } from "@/lib/study-cloze";
 import type { Space } from "@/lib/types";
-import { isPdfName, pdfPageCount, pdfPagesText } from "../pdf-viewer";
+import { pdfPageCount, pdfPagesText } from "../pdf-document";
+import { isPdfName } from "../pdf-viewer";
 
 // Where the dialog was opened from. `file`: a PDF or other attachment (the
 // PDF viewer's "Lernkarten erstellen", with the pages to take).

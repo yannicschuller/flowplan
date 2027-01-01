@@ -2451,7 +2451,7 @@ const uploadScenes: Scene[] = [
     id: "pdf-downloading",
     group: "Dialogs",
     title: "PDF viewer while a large file arrives",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/download-status.tsx", "app/download-status.css"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/download-status.tsx", "app/download-status.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Plans", html: "<p>The plans of the new building.</p>" });
       await ctx.open(`#page=${id}`);
@@ -2511,7 +2511,7 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-document.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
@@ -5346,8 +5346,8 @@ const pages: Scene[] = [
         ctx,
         [
           { id: "recent-cards", kind: "recent", size: "full", config: { mode: "edited", style: "cards", max: 4 } },
-          { id: "favorites", kind: "favorites", size: "s", config: { max: 5 } },
-          { id: "recent-list", kind: "recent", size: "m", config: { mode: "edited", style: "list", max: 6 } },
+          { id: "favorites", kind: "favorites", size: "s", config: { title: "Starred", max: 5 } },
+          { id: "recent-list", kind: "recent", size: "m", config: { title: "Recent, as a list", mode: "edited", style: "list", max: 6 } },
           { id: "pinned", kind: "pinned", size: "s", config: { pageId: locked, preview: true } },
         ],
         async () => {
@@ -5400,6 +5400,53 @@ const pages: Scene[] = [
           await page.locator('.home-month-grid [data-date="2026-10-16"]').click();
           await page.locator(".home-month-list").getByText("Release 2.4").waitFor();
           await page.locator('.home-month-grid [data-date="2026-10-16"]').blur();
+        },
+      );
+    },
+  })),
+  // "In your workspace" with a property below the names and "Quick capture"
+  // with its text field (#2121): one page has a long value, one none. The
+  // second scene shows the choice in the widget's settings.
+  ...([false, true] as const).map((settings) => ({
+    id: settings ? "home-pages-property-settings" : "home-pages-property",
+    group: settings ? ("Dialogs" as const) : ("Pages" as const),
+    title: settings ? "Start page: settings of “In your workspace” with the property" : "Start page: a property below the page names, quick capture with text",
+    covers: ["components/home/widgets.tsx", "components/home/home.tsx", "components/home/home-editor.tsx", "components/card-value.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const { workspaceId } = ctx.ids;
+      const create = async (body: Record<string, unknown>) => (await ctx.command({ workspaceId, ...body })).id as string;
+      const spaceId = await create({ action: "space.create", name: `The World ${ctx.variant.id}${settings ? " 2" : ""}`, parentId: ctx.ids.spaceId });
+      const property = await create({ action: "property.save", name: "Description", type: "text", spaceId });
+      for (const [title, text] of [
+        ["Macro Geography", "Worlds, Continents, Vastiers, Islands."],
+        ["Geographical Regions", ""],
+        ["Natural Features", "Mountains, Caves, Forests, Oceans, Rivers and Lakes, and everything else that was there before the first settlers came and gave it a name of their own."],
+      ]) {
+        const pageId = await create({ action: "page.create", spaceId, kind: "database", title });
+        if (text) await ctx.command({ action: "page.properties", pageId, values: { [property]: text } });
+      }
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "pages", kind: "pages", size: "s", config: { title: "The World", spaceId, propertyId: property } },
+          { id: "capture", kind: "capture", size: "m", config: {} },
+          { id: "capture-small", kind: "capture", size: "s", config: { title: "Ideas" } },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-page-value").first().waitFor();
+          if (settings) {
+            await button(page, "Customize").click();
+            await page.getByRole("button", { name: "Settings of The World" }).click();
+            await page.getByRole("dialog").getByText("Property below the name").waitFor();
+            return;
+          }
+          for (const id of ["capture", "capture-small"]) {
+            const widget = page.locator(`[data-widget-id="${id}"]`);
+            await widget.getByRole("textbox", { name: "New record" }).fill("A river that runs uphill");
+            await widget.getByRole("textbox", { name: "Text", exact: true }).fill("Only at night.\nWho noticed first?");
+            await widget.getByRole("textbox", { name: "Text", exact: true }).blur();
+          }
         },
       );
     },
@@ -12185,6 +12232,25 @@ const dialogScenes: Scene[] = [
       const step = page.locator(".wf-timeline summary").first();
       await step.waitFor();
       await step.click();
+    },
+  },
+  {
+    // An hourly schedule (#2119): the gap in hours and the minute, no time.
+    id: "workflow-hourly",
+    group: "Dialogs",
+    title: "Workflow: hourly schedule",
+    devices: ["desktop"],
+    covers: ["components/workflow/config-form.tsx", "components/workflow/node-panel.tsx", "components/workflow/model.ts"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "workflow", title: "Check the queue" });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: { nodes: [{ id: "n_hour0001", type: "trigger.schedule", typeVersion: 1, label: "Every two hours", note: "", position: { x: 0, y: 0 }, disabled: false, config: { freq: "hourly", interval: 2, minute: 15, timeZone: "UTC" } }], edges: [] },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: "Every two hours" }).click();
+      await page.locator(".wf-panel").getByLabel("At minute (0–59)").waitFor();
     },
   },
   {

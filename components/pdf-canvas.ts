@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { scrollParent } from "./block-autoscroll";
-import { loadPdf, renderPage, stopDrawing, type PdfDocument } from "./pdf-viewer";
+import { loadPdf, renderPage, stopDrawing } from "./pdf-document";
+import { type PdfDocument } from "./pdf-viewer";
 
 // A page only scrolled past is not drawn at all; one shown already waits
 // until its width rests (a pinch, the zoom keys, the side panel's edge being

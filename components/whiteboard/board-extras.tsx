@@ -20,7 +20,8 @@ import {
   PuzzlePiece,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { openPdf, primePdf } from "../pdf-viewer";
+import { primePdf } from "../pdf-document";
+import { openPdf } from "../pdf-viewer";
 import { PdfPagesDialog, type PdfPagesChoice } from "./pdf-pages-dialog";
 import { isCancelled, type Watch } from "@/lib/progress-fetch";
 import { currentPage, steppedPage, storedPages } from "@/lib/whiteboard-pdf-pages";

@@ -40,6 +40,7 @@ import { imageFileId } from "@/lib/page-appearance";
 import { reveal } from "@/lib/motion";
 import type { Page, Space, Workspace } from "@/lib/types";
 import { addChoice } from "@/lib/home-choice";
+import { contextOf, isInfoProperty, type PagePropertyDef } from "@/lib/page-properties";
 import type { HomeState } from "@/lib/home-layout";
 import { ownSettingSave } from "@/lib/own-setting-saves";
 import {
@@ -85,6 +86,7 @@ export default function HomeEditor({
   isAdmin,
   pages,
   spaces,
+  properties,
   navigation,
   onDone,
   onError,
@@ -96,6 +98,8 @@ export default function HomeEditor({
   isAdmin: boolean;
   pages: Page[];
   spaces: Space[];
+  // The page properties this person sees (the bootstrap's taxonomy).
+  properties: PagePropertyDef[];
   // The places the workspace hides (#564): their widgets are not offered.
   navigation?: WorkspaceNavigation;
   onDone: (home?: HomeState) => void;
@@ -524,6 +528,7 @@ export default function HomeEditor({
           workspaceId={workspace.id}
           pages={pages}
           spaces={spaces}
+          properties={properties}
           onClose={() => setSettings(null)}
           onSave={(next) => {
             setWidgets((list) => list.map((w) => (w.id === next.id ? next : w)));
@@ -735,7 +740,7 @@ function ViewPicker({ workspaceId, pageId, viewId, onChange, children }: { works
   );
 }
 
-function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }: { widget: HomeWidget; workspaceId: string; pages: Page[]; spaces: Space[]; onClose: () => void; onSave: (widget: HomeWidget) => void }) {
+function WidgetSettings({ widget, workspaceId, pages, spaces, properties, onClose, onSave }: { widget: HomeWidget; workspaceId: string; pages: Page[]; spaces: Space[]; properties: PagePropertyDef[]; onClose: () => void; onSave: (widget: HomeWidget) => void }) {
   const t = useT();
   const hiddenModules = useHiddenModules();
   const [config, setConfig] = useState<Record<string, unknown>>({ ...widget.config });
@@ -809,23 +814,51 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       );
       break;
     }
-    case "pages":
+    case "pages": {
+      // As on the cards of a space (#2121): the workspace's properties and,
+      // for one space, its own.
+      const offered = (spaceId?: string) => contextOf(properties, spaceId).filter((d) => !isInfoProperty(d.type));
+      const shown = offered(c.spaceId);
+      const gone = (spaceId?: string) => !!c.propertyId && !offered(spaceId).some((d) => d.id === c.propertyId);
       fields = (
-        <label>
-          {t("Bereich", "Space")}
-          <Select value={c.spaceId || ""} onChange={(e) => set({ spaceId: e.target.value || undefined })}>
-            <option value="">{t("Alle Bereiche", "All spaces")}</option>
-            {spaces
-              .filter((s) => !s.deleted_at)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
+        <>
+          <label>
+            {t("Bereich", "Space")}
+            <Select
+              value={c.spaceId || ""}
+              onChange={(e) => {
+                const spaceId = e.target.value || undefined;
+                set({ spaceId, ...(gone(spaceId) ? { propertyId: undefined } : {}) });
+              }}
+            >
+              <option value="">{t("Alle Bereiche", "All spaces")}</option>
+              {spaces
+                .filter((s) => !s.deleted_at)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </Select>
+          </label>
+          <label>
+            {t("Eigenschaft unter dem Namen", "Property below the name")}
+            <Select value={gone(c.spaceId) ? "" : c.propertyId || ""} onChange={(e) => set({ propertyId: e.target.value || undefined })}>
+              <option value="">{t("Keine", "None")}</option>
+              {shown.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
                 </option>
               ))}
-          </Select>
-        </label>
+            </Select>
+          </label>
+          {!c.spaceId && properties.some((d) => d.spaceId && !isInfoProperty(d.type)) && (
+            <p className="muted small">{t("Eigenschaften eines einzelnen Bereichs stehen zur Wahl, wenn oben dieser Bereich gewählt ist.", "Properties of a single space can be chosen once that space is selected above.")}</p>
+          )}
+        </>
       );
       break;
+    }
     case "favorites":
       fields = <Count label={t("Anzahl", "Number||count")} value={c.max} min={3} max={20} onChange={(v) => set({ max: v })} />;
       break;

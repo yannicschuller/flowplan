@@ -175,6 +175,59 @@ test("widget data stays in the workspace and follows permissions", async () => {
   await assert.rejects(async () => await homeOptions(owner, { workspaceId: wid, kind: "database", pageId: foreign }));
 });
 
+test("the property below the names of the workspace's pages (#2121): a stored choice, values of readable pages only", async () => {
+  const propertyId = id();
+  // Old layouts have none; a broken one falls back to none, the space stays.
+  assert.deepEqual(S.parseLayout([{ id: "p", kind: "pages", size: "s", config: { spaceId: sid } }]).widgets[0].config, { spaceId: sid });
+  assert.deepEqual(S.parseLayout([{ id: "p", kind: "pages", size: "s", config: { spaceId: sid, propertyId: "x" } }]).widgets[0].config, { spaceId: sid });
+  assert.deepEqual(S.makeWidget("pages", "p").config, {});
+  assert.equal(S.asksForData(S.makeWidget("pages", "p")), false);
+  assert.equal(S.asksForData(S.makeWidget("pages", "p", { propertyId })), true);
+  assert.equal(S.asksForData(S.makeWidget("tasks", "t")), true);
+  assert.equal(S.asksForData(S.makeWidget("notes", "n")), false);
+
+  const act = async (user: Identity, input: Record<string, unknown>) => ((await command(user, { workspaceId: wid, ...input })) as { id: string }).id;
+  const own = await act(owner, { action: "space.create", name: "Closed", private: true });
+  const description = await act(owner, { action: "property.save", name: "Description", type: "text" });
+  const ownOnly = await act(owner, { action: "property.save", name: "Closed note", type: "text", spaceId: own });
+  const shown = await page(owner, wid, sid, "Macro Geography");
+  const empty = await page(owner, wid, sid, "Regions");
+  const secret = await page(owner, wid, own, "Salaries");
+  const child = await act(owner, { action: "page.create", spaceId: sid, parentId: shown, title: "Below", kind: "document" });
+  const set = async (pageId: string, values: Record<string, unknown>) => await command(owner, { action: "page.properties", pageId, values });
+  await set(shown, { [description]: "Worlds, Continents" });
+  await set(child, { [description]: "not a top-level page" });
+  await set(secret, { [description]: "zebrasecret", [ownOnly]: "zebrasecret too" });
+  const values = async (user: Identity, config: Record<string, unknown>, workspaceId = wid) => {
+    const [result] = await data(user, [{ id: "p", kind: "pages", config }], workspaceId);
+    assert.equal(result.ok, true);
+    return (result.data as { values: Record<string, unknown> }).values;
+  };
+  assert.deepEqual(await values(owner, { propertyId: description }), { [shown]: "Worlds, Continents", [secret]: "zebrasecret" });
+  assert.deepEqual(await values(owner, { propertyId: description, spaceId: own }), { [secret]: "zebrasecret" });
+  assert.deepEqual(await values(owner, { propertyId: ownOnly }), { [secret]: "zebrasecret too" });
+  // The member reads neither the page nor the property of the closed space.
+  for (const config of [{ propertyId: description }, { propertyId: description, spaceId: own }, { propertyId: ownOnly }, { propertyId: ownOnly, spaceId: own }])
+    assert.ok(!JSON.stringify(await values(member, config)).includes("zebra"), JSON.stringify(config));
+  assert.deepEqual(await values(member, { propertyId: description }), { [shown]: "Worlds, Continents" });
+  assert.equal((await values(member, { propertyId: description }))[empty], undefined);
+  // None chosen, another workspace's layout, not a member, a broken id.
+  assert.deepEqual(await values(member, {}), {});
+  assert.deepEqual(await values(stranger, { propertyId: description }, otherWid), {});
+  await assert.rejects(async () => await data(stranger, [{ id: "p", kind: "pages", config: { propertyId: description } }]));
+  assert.equal((await data(member, [{ id: "p", kind: "pages", config: { propertyId: "x" } }]))[0].ok, false);
+  // Long texts are cut, in the trash nothing is shown.
+  await set(shown, { [description]: "word ".repeat(200) });
+  assert.ok(String((await values(member, { propertyId: description }))[shown]).length <= 300);
+  await command(owner, { action: "page.delete", pageId: shown });
+  assert.deepEqual(await values(member, { propertyId: description }), {});
+  // A deleted property: no values, no error, the layout stays valid.
+  await command(owner, { action: "property.delete", workspaceId: wid, propertyId: description });
+  assert.deepEqual(await values(owner, { propertyId: description }), {});
+  const state = await save(owner, { ...S.defaultLayout(), widgets: [S.makeWidget("pages", "p", { propertyId: description })] });
+  assert.deepEqual(state.layout.widgets[0].config, { propertyId: description });
+});
+
 test("ticking off a task and writing into the journal from the start page", async () => {
   const [before] = await data(owner, [{ id: "t", kind: "tasks", config: { filter: "open" } }]);
   const task = (before as { data: { items: { source: string; pageId: string; rowId: string | null; index: number; key: string }[] } }).data.items[0];

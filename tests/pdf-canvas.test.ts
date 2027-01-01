@@ -34,7 +34,7 @@ const { createElement: h } = await import("react");
 const { ViewerPage } = await import("../components/pdf-annotations");
 const { PdfBackground } = await import("../components/notebook/paper");
 const { PublicNotebook } = await import("../components/notebook/public-notebook");
-const { primePdf } = await import("../components/pdf-viewer");
+const { primePdf } = await import("../components/pdf-document");
 const { useInkEditor } = await import("../components/ink/use-ink-editor");
 const { emptyInk, parseInk } = await import("../lib/ink/model");
 
