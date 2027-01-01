@@ -4808,6 +4808,8 @@ export default function Whiteboard({
     : [];
   const moderationActive = meetingActions.some((a) => a.active);
   const altKey = keyHints.mac ? "⌥" : "Alt";
+  // A word for screen readers, which read "⌘" as "place of interest".
+  const modKey = keyHints.mac ? "Cmd" : "Ctrl";
   const offWhileHeld = keyHints.visible ? t(` (${altKey} beim Ziehen schaltet es kurz ab)`, ` (${altKey} while dragging turns it off for a moment)`) : "";
   const viewActions: BoardAction[] = [
     {
@@ -5261,8 +5263,8 @@ export default function Whiteboard({
       {systemUndo.element}
       <p id={`${readerId}-help`} hidden>
         {t(
-          "Strg oder ⌘ mit einer Pfeiltaste wählt ein Element, Enter öffnet es, Umschalt+F10 führt zu seinen Werkzeugen. Escape hebt die Auswahl auf, dann führt Tab weiter.",
-          "Ctrl or ⌘ with an arrow key selects an element, Enter opens it, Shift+F10 leads to its tools. Escape clears the selection, then Tab moves on.",
+          `${modKey} mit einer Pfeiltaste wählt ein Element, Enter öffnet es, Umschalt+F10 führt zu seinen Werkzeugen. Escape hebt die Auswahl auf, dann führt Tab weiter.`,
+          `${modKey} with an arrow key selects an element, Enter opens it, Shift+F10 leads to its tools. Escape clears the selection, then Tab moves on.`,
         )}
       </p>
       <svg
