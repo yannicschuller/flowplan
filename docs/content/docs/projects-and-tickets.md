@@ -69,7 +69,7 @@ Die Regeln gelten überall: in Tabelle und Board, bei Sammeländerungen, für G�
 - **Dann**: Eigenschaften setzen, benachrichtigen, eine **Vorlage anwenden** oder eine [Aufgabe erstellen](#aufgaben-erstellen).
   - Werte für Eigenschaften können fest sein oder *heute*, *jetzt*, *die auslösende Person* oder *der Ersteller* lauten.
   - Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.
-  - **Vorlage anwenden** setzt eine [Datensatzvorlage](/templates#datensatzvorlagen) auf den auslösenden Eintrag – mit ausgefüllten [Platzhaltern](/templates#platzhalter). Wahlweise **nur wenn der Inhalt leer ist** oder **unten anhängen**. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an.
+  - **Vorlage anwenden** setzt eine [Datensatzvorlage](/templates#datensatzvorlagen) auf den auslösenden Eintrag – mit ausgefüllten [Platzhaltern](/templates#platzhalter). Wahlweise **nur wenn der Inhalt leer ist** oder **unten anhängen**. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an, auch bei späterem Statuswechsel.
 
 Vorschläge legen die üblichen Regeln mit einem Klick an:
 - „Wenn Status → Erledigt, Datum setzen“,
