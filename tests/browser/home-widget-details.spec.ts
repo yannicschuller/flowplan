@@ -121,6 +121,9 @@ test("Schnell erfassen: a text below the title", async ({ page }, info) => {
   const button = widget.getByRole("button", { name: "Erfassen" });
   await expect(title).toBeVisible({ timeout: 30_000 });
   await expect(text).toHaveCount(0);
+  // The choice beside the title is there once the databases are known; the
+  // title is narrower from then on.
+  await expect(widget.getByLabel("Datenbank")).toBeVisible();
 
   // The field comes with the title, below it, and is next with the keyboard.
   const before = (await title.boundingBox())!;
