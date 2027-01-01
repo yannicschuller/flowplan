@@ -1902,7 +1902,7 @@ const officeScenes: Scene[] = [
     id: "office-sheet-viewer-edit",
     group: "Dialogs",
     title: "Preview of a spreadsheet, with Edit",
-    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
+    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx", "app/sheet-viewer.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
       await officeFiles(ctx, id);
@@ -1912,6 +1912,28 @@ const officeScenes: Scene[] = [
       const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
       await viewer.getByText("Tiles").waitFor();
       await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  // A cell's whole text below the table, a column made wider (#2084).
+  {
+    id: "sheet-viewer-cell",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet: the selected cell's whole text",
+    covers: ["components/sheet-viewer-dialog.tsx", "app/sheet-viewer.css"],
+    steps: async (page, ctx) => {
+      const note = "The tiler comes on the second Monday in May, if the delivery arrives in time. He needs the old tiles gone, the wall dry and the power switched off in the kitchen. Ask for the invoice in two parts: material now, work once it is done.";
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (cell)" });
+      const sheet = await excelWorkbook({ Plan: [["Item", "Amount", "Notes", "Who"], ["Paint", "240", "Two coats, white", "Robin"], ["Tiles", "1180", note, "Kim"], ["Worktop", "760", "Oak, 38 mm", "Robin"]] });
+      await officeUpload(ctx, id, "Plan.xlsx", OFFICE_XLSX, sheet);
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Plan.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Plan.xlsx" });
+      await viewer.getByText("Two coats, white").waitFor();
+      await viewer.getByRole("separator", { name: "Column A: width" }).focus();
+      await page.keyboard.press("Shift+ArrowRight");
+      await viewer.locator('tr[data-row="2"] [data-column="2"]').click({ position: { x: 20, y: 10 } });
+      await viewer.getByRole("region", { name: "Selected cell" }).waitFor();
     },
   },
   {
@@ -12190,6 +12212,21 @@ const publicScenes: Scene[] = [
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
+    },
+  },
+  // A reader's full width (#2084), beside the light/dark button; phones
+  // have no such button.
+  {
+    id: "public-full-width",
+    group: "Public",
+    title: "Published page at the reader's full width",
+    signedOut: true,
+    devices: ["desktop"],
+    covers: ["components/public-page.tsx", "components/public-width-toggle.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`/share/${ctx.ids.publicDocToken}`);
+      await page.getByRole("button", { name: "Full width" }).click();
+      await page.getByRole("button", { name: "Normal width" }).waitFor();
     },
   },
   // A published folder: its files read-only, the pages below it as links.

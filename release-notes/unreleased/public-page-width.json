@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Veröffentlichte Seiten: Leser schalten mit einem Knopf oben rechts zwischen normaler und voller Breite um. Ihre Wahl bleibt auf ihrem Gerät gespeichert.",
+  "en": "Published pages: readers switch between normal and full width with a button at the top right. Their choice stays on their device.",
+  "fr": "Pages publiées : un bouton en haut à droite permet aux lecteurs de passer de la largeur normale à la pleine largeur. Leur choix reste sur leur appareil.",
+  "zh": "已发布的页面：读者可用右上角的按钮在正常宽度和全宽之间切换，其选择保存在自己的设备上。",
+  "issues": [
+    2084
+  ]
+}
