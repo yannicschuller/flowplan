@@ -38,7 +38,7 @@
 //   transaction: an advisory lock on PostgreSQL, the single writer on
 //   SQLite), so parallel starts – also on other instances – take turns. No
 //   IP addresses, no database rows.
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -83,7 +83,8 @@ const GONE = "Dieser Upload ist nicht mehr vorhanden. Bitte wähle die Datei ern
 const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("uploads");
 const root = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "tmp", "uploads");
-const owner = (userId: string) => createHash("sha256").update(userId).digest("hex").slice(0, 16);
+// Ids are UUIDs; whatever else one is made of stays one part of the path.
+const owner = (userId: string) => encodeURIComponent(userId);
 const folderOf = (userId: string, id: string) => {
   if (!UPLOAD_ID.test(id)) throw new HttpError(404, GONE);
   return `${owner(userId)}-${id}`;
