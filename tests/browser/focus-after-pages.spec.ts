@@ -200,7 +200,7 @@ test("leaving the calendar of a date filter with Tab closes the filter's panel t
   const view = { ...TABLE, filters: [{ field: "due", op: "after", value: "2026-03-12" }] };
   const { id } = await database(page, [view], ["Alpha"], [{ id: "due", name: "Fällig", type: "date" }]);
   await page.goto(`/#page=${id}`);
-  const chip = page.locator("button.toolbar-chip", { hasText: "Fällig" });
+  const chip = page.getByRole("button", { name: /^Filtern/ });
   await expect(chip).toBeVisible({ timeout: LOAD });
   await chip.press("Enter");
   const panel = page.locator(".chip-popover"),
