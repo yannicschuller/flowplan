@@ -5501,6 +5501,7 @@ ImportZipForm = TypedDict("ImportZipForm", {
     "file": FormFile,
     "upload": str,
     "name": str,
+    "background": Literal["0", "1"],
 }, total=False)
 
 ImportSourceForm = TypedDict("ImportSourceForm", {
@@ -6612,7 +6613,7 @@ class FlowplanClient:
         return self._json("POST", "/api/uploads/" + _p(upload_id) + "/complete", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def import_zip(self, form: "ImportZipForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. (POST /api/import/zip)"""
+        """Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. `background=1` (since 0.18.0) answers at once with 202 and `job` (an id) and imports afterwards, so a large file does not outlast a reverse proxy's timeout; `GET /api/import/source/job?id=<job>` then reports it (`POST` cancels it while it only reads). Only one such import per person runs at a time (409). (POST /api/import/zip)"""
         return self._json("POST", "/api/import/zip", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def import_slack(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

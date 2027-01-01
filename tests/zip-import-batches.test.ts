@@ -32,6 +32,7 @@ const { importZip, MAX_IMPORT_ROWS } = await import("../lib/zip-import");
 const { writeImport } = await import("../lib/importers/write");
 const { importRun, sweepAbandonedImports, IMPORT_RUN_STALE_MS } = await import("../lib/importers/batches");
 const { uploadsDir } = await import("../lib/storage");
+const { cancelJob, jobOutcome, launchJob } = await import("../lib/background-jobs");
 const general = await import("../app/api/[...path]/handler");
 
 const APP = "https://flowplan.example.test";
@@ -72,9 +73,12 @@ async function postZip(path: string, fields: Record<string, string>, extraHeader
     body,
     headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": probe.headers.get("content-type")!, "content-length": String(body.length), ...extraHeaders },
   });
-  const { value } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["import", "zip"] }) }));
+  const { value, settled } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["import", "zip"] }) }));
+  after = settled;
   return value;
 }
+// What the last request left running after its answer.
+let after: Promise<unknown> = Promise.resolve();
 
 test("POST /api/import/zip streams the form to disk, imports from there and leaves no file behind", async () => {
   const path = await zipOnDisk("Notizen.zip", (zip) => {
@@ -104,6 +108,51 @@ test("POST /api/import/zip streams the form to disk, imports from there and leav
   const denied = await postZip(path, { workspaceId: wid, spaceId: "00000000-0000-4000-8000-000000000000" });
   assert.equal(denied.status, 403);
   assert.deepEqual(leftovers(), []);
+});
+
+test("with background=1 the answer is a job: progress, the result once, the same start sent again is the same import", async () => {
+  const path = await zipOnDisk("Hintergrund.zip", (zip) => {
+    for (let i = 0; i < 40; i++) zip.addBuffer(Buffer.from(`# Notiz ${i}\n\nText.\n`), `Notiz ${i}.md`);
+  });
+  const before = await pagesIn(space);
+  const fields = { workspaceId: wid, spaceId: space, background: "1" };
+  const key = { "idempotency-key": "zip-import-0001" };
+  const res = await postZip(path, fields, key);
+  assert.equal(res.status, 202, await res.clone().text());
+  const { job } = (await res.json()) as { job: string };
+  const first = after;
+  // The connection was lost before the answer arrived: sent again, as another
+  // form (its own boundary), it is still the same import.
+  const again = await postZip(path, fields, key);
+  assert.equal(again.status, 202);
+  assert.equal(((await again.json()) as { job: string }).job, job);
+  await first;
+  const outcome = await jobOutcome(owner, job);
+  assert.equal(outcome?.status, "done", JSON.stringify(outcome));
+  assert.equal((outcome as { value: { pages: number } }).value.pages, 40);
+  assert.equal(await pagesIn(space), before + 40, "imported once");
+  assert.equal(await jobOutcome({ id: id() }, job), null, "somebody else's job is unknown");
+  assert.deepEqual(leftovers(), [], "the upload is removed after the import");
+});
+
+test("a second ZIP import waits for the one that runs; cancelled while it reads, it leaves nothing", async () => {
+  const path = await zipOnDisk("Abbruch.zip", (zip) => zip.addBuffer(Buffer.from("# Nie\n"), "Nie.md"));
+  const before = await pagesIn(space);
+  let begin!: () => void;
+  const waiting = new Promise<void>((resolve) => (begin = resolve));
+  const job = await launchJob(owner, "import", "Abbruch.zip", async () => (await waiting, importZip(owner, wid, space, { path })), undefined, { cancellable: true });
+  const busy = await postZip(path, { workspaceId: wid, spaceId: space, background: "1" });
+  assert.equal(busy.status, 409);
+  assert.deepEqual(((await busy.json()) as { running: unknown }).running, { job, label: "Abbruch.zip" });
+  assert.deepEqual(leftovers(), [], "the refused upload goes at once");
+  assert.equal(await cancelJob(owner, job), true);
+  begin();
+  while ((await jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  const outcome = (await jobOutcome(owner, job)) as { status: string; error: { status: number } };
+  assert.equal(outcome.status, "failed");
+  assert.equal(outcome.error.status, 499);
+  assert.equal(await pagesIn(space), before);
+  assert.equal(await runRecords(), 0);
 });
 
 test("a Notion export of part ZIPs larger than 100 MB imports from disk with flat memory", async () => {

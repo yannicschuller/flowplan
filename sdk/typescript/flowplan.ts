@@ -10225,13 +10225,14 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/uploads/${encodeURIComponent(uploadId)}/complete`, { json: body, idempotent: true }, options);
   }
 
-  /** Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. (POST /api/import/zip) */
+  /** Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. `background=1` (since 0.18.0) answers at once with 202 and `job` (an id) and imports afterwards, so a large file does not outlast a reverse proxy's timeout; `GET /api/import/source/job?id=<job>` then reports it (`POST` cancels it while it only reads). Only one such import per person runs at a time (409). (POST /api/import/zip) */
   async importZip(form: {
     workspaceId: string;
     spaceId: string;
     file?: Blob;
     upload?: string;
     name?: string;
+    background?: "0" | "1";
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/import/zip`, { form, idempotent: true }, options);
   }

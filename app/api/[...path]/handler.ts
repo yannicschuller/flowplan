@@ -2746,6 +2746,11 @@ async function handlePOST(
       // A file that came in parts (/api/uploads, purpose "import", #862)
       // is named by its upload id instead of being sent.
       const staged = form.file ? null : form.fields.get("upload");
+      const discard = () => {
+        form.discard();
+        if (staged) upload.discardImportUpload(user.id, staged);
+      };
+      let launched = false;
       try {
         const { workspaceId, spaceId } = target(form.fields);
         let file: { name: string; path: string };
@@ -2758,13 +2763,25 @@ async function handlePOST(
           file = form.file;
         }
         await requirePlaintextSpace({ id: spaceId });
-        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
-        // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
-        await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
-        return NextResponse.json(result);
+        const work = async () => {
+          const result = await importZip(user, workspaceId, spaceId, { path: file.path });
+          // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
+          await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
+          return result;
+        };
+        // background=1 (the web app): as for /api/import/source above. The
+        // apps and scripts without it wait for the result.
+        if (form.fields.get("background") === "1") {
+          const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+          const running = await blockingJob(user, "import");
+          if (running) return importBusy(running);
+          const job = await launchJob(user, "import", file.name, () => work().finally(discard), (task) => after(task), { cancellable: true });
+          launched = true;
+          return NextResponse.json({ job }, { status: 202 });
+        }
+        return NextResponse.json(await trackJob(user, "import", file.name, work, "zip"));
       } finally {
-        form.discard();
-        if (staged) upload.discardImportUpload(user.id, staged);
+        if (!launched) discard();
       }
     }
     // A DOI as a citation: metadata via DOI content negotiation (cached),
