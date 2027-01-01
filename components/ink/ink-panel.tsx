@@ -12,9 +12,10 @@
 // clearing the page. Shapes: a preview, the kind, width, line style, colour,
 // fill and the ruler (components/ink/shape-panel.tsx). Lasso and laser
 // (gear only): the ruler and the input settings.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
 import { choiceKeys } from "../choice-keys";
+import { useAfterMove, useInlineForm, useNextRow } from "../focus-after";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
 import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting, type PenStyle } from "@/lib/ink/presets";
@@ -490,28 +491,46 @@ function EraserSection({ editor, page }: { editor: InkEditor; page: string }) {
   );
 }
 
-function FavoritesEditor({ editor, onDone }: { editor: InkEditor; onDone: () => void }) {
+function FavoritesEditor({ editor, form, onDone }: { editor: InkEditor; form: RefObject<HTMLElement | null>; onDone: () => void }) {
   const t = useT();
   const number = useNumber();
   const list = editor.favorites;
+  const moved = useAfterMove();
+  const move = (pressed: Element, from: number, to: number, label: string) => {
+    editor.moveFavorite(from, to);
+    moved(pressed, label, to, list.length);
+  };
+  // After the last one is removed: "Fertig".
+  const leaves = useNextRow(() => {
+    const rows = form.current?.querySelectorAll("li > button:last-child");
+    return rows?.length ? rows : form.current?.querySelectorAll(".ink-panel-fav-done button");
+  });
   return (
-    <section className="ink-panel-sec">
+    <section className="ink-panel-sec" ref={form}>
       <ul className="ink-panel-favs" aria-label={t("Lieblingsstifte", "Favourite pens")}>
         {list.map((fav, i) => {
           const label = favoriteLabel(t, fav, number);
           return (
-            <li key={`${i}-${fav.type}-${fav.color}-${fav.width}-${fav.font || ""}`}>
+            // None is in the list twice; without its place in the key a moved one keeps the focus.
+            <li key={`${fav.type}-${fav.color}-${fav.width}-${fav.font || fav.pen || ""}`}>
               <span className="ink-panel-fav-chip" aria-hidden="true">
                 <FavoriteMark fav={fav} />
               </span>
               <span className="ink-panel-fav-label">{label}</span>
-              <button type="button" aria-label={t(`${label} nach vorne`, `Move ${label} up`)} disabled={i === 0} onClick={() => editor.moveFavorite(i, i - 1)}>
+              <button type="button" aria-label={t(`${label} nach vorne`, `Move ${label} up`)} disabled={i === 0} onClick={(e) => move(e.currentTarget, i, i - 1, label)}>
                 <ArrowUp size={16} />
               </button>
-              <button type="button" aria-label={t(`${label} nach hinten`, `Move ${label} down`)} disabled={i === list.length - 1} onClick={() => editor.moveFavorite(i, i + 1)}>
+              <button type="button" aria-label={t(`${label} nach hinten`, `Move ${label} down`)} disabled={i === list.length - 1} onClick={(e) => move(e.currentTarget, i, i + 1, label)}>
                 <ArrowDown size={16} />
               </button>
-              <button type="button" aria-label={t(`${label} entfernen`, `Remove ${label}`)} onClick={() => editor.removeFavorite(i)}>
+              <button
+                type="button"
+                aria-label={t(`${label} entfernen`, `Remove ${label}`)}
+                onClick={(e) => {
+                  leaves(e.currentTarget.closest("li"));
+                  editor.removeFavorite(i);
+                }}
+              >
                 <Trash size={16} />
               </button>
             </li>
@@ -538,9 +557,11 @@ function usePanel({ tool }: InkEditor, fromGear: boolean) {
   const t = useT();
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [tool]);
+  // The list takes the focus from the pencil and gives it back.
+  const { form } = useInlineForm<HTMLElement>(editing);
   const named = STYLED.includes(tool) || tool === "shape" || tool === "eraser";
   const title = editing ? t("Lieblingsstifte", "Favourite pens") : fromGear && !named ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
-  return { title, editing, setEditing, favorites: STYLED.includes(tool) && !editing };
+  return { title, editing, setEditing, form, favorites: STYLED.includes(tool) && !editing };
 }
 
 // The favourite pens, keeping the one in hand and editing them.
@@ -601,18 +622,18 @@ function PanelSections({ editor, page, fromGear, sheet = false }: Omit<PanelProp
 
 // On phones: the sheet has the title and the button to close.
 export function InkPanelSheet({ editor, page, fromGear, onClose }: PanelProps) {
-  const { title, editing, setEditing, favorites } = usePanel(editor, fromGear);
+  const { title, editing, setEditing, form, favorites } = usePanel(editor, fromGear);
   return (
     <InkSheet label={title} className="ink-panel" close={onClose}>
       {favorites && <PanelFavorites editor={editor} onEdit={() => setEditing(true)} />}
-      {editing ? <FavoritesEditor editor={editor} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} sheet />}
+      {editing ? <FavoritesEditor editor={editor} form={form} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} sheet />}
     </InkSheet>
   );
 }
 
 export function InkPanel({ editor, page, fromGear, align, onClose }: PanelProps & { align: "start" | "end" }) {
   const t = useT();
-  const { title, editing, setEditing, favorites } = usePanel(editor, fromGear);
+  const { title, editing, setEditing, form, favorites } = usePanel(editor, fromGear);
   const panel = useRef<HTMLDivElement | null>(null);
   // Placed under its button (menu-placement.ts) and again whenever its
   // content changes size (a folded section opened, the eraser kind).
@@ -660,7 +681,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: PanelProps 
             <X size={16} />
           </button>
         </header>
-        {editing ? <FavoritesEditor editor={editor} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} />}
+        {editing ? <FavoritesEditor editor={editor} form={form} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} />}
       </div>
     </div>
   );

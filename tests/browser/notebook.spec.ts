@@ -632,8 +632,28 @@ test("tool panels: tap the pen again, favourites, eraser kinds and clearing the 
   // Removed again in the list; the sheet is called after what it shows.
   await panel.getByRole("button", { name: "Lieblingsstifte bearbeiten" }).click();
   const list = info.project.name === "mobile" ? page.getByRole("dialog", { name: "Lieblingsstifte" }) : panel;
-  await list.getByRole("button", { name: "Stift, Rot, 3,2 pt entfernen" }).click();
-  await list.getByRole("button", { name: "Fertig" }).click();
+  // By keyboard: the list takes the focus. A row that moves up keeps it, at
+  // the top, where "nach vorne" is off, on the button beside; the row that
+  // leaves hands it to the next one, and "Fertig" leads back to the pencil.
+  await expect(list.locator(".ink-panel-favs button:focus")).toHaveCount(1);
+  const rows = list.locator(".ink-panel-favs li");
+  const count = await rows.count();
+  const name = "Stift, Rot, 3,2 pt";
+  const up = list.getByRole("button", { name: `${name} nach vorne` });
+  await up.focus();
+  for (let i = count - 2; i > 0; i--) {
+    await page.keyboard.press("Enter");
+    await expect(rows.nth(i).getByRole("button", { name: `${name} nach vorne` })).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(rows.first().getByRole("button", { name: `${name} nach hinten` })).toBeFocused();
+  await list.getByRole("button", { name: `${name} entfernen` }).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(count - 1);
+  await expect(rows.first().getByRole("button", { name: /entfernen$/ })).toBeFocused();
+  await list.getByRole("button", { name: "Fertig" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("button", { name: "Lieblingsstifte bearbeiten" })).toBeFocused();
   await expect(panel.getByRole("slider", { name: "Strichstärke" })).toBeVisible();
   await expect(row.getByRole("button", { name: /Lieblingsstift 4/, includeHidden: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
