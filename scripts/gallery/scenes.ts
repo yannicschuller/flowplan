@@ -4656,8 +4656,8 @@ const editorScenes: Scene[] = [
       await editorWith(
         page,
         ctx,
-        `<p>The trip at a glance.</p>${columns("<h3>Friday</h3><p>Arrival</p>", "<h3>Saturday</h3><p>Museum</p>", "<h3>Sunday</h3><p>Hike</p>", "<h3>Monday</h3><p>Way home</p>")}` +
-          columns(`<h3>Packing</h3>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h3>Notes</h3><p>The hut has no shop.</p>"),
+        `<p>The trip at a glance.</p>${columns("<h2>Friday</h2><p>Arrival</p>", "<h2>Saturday</h2><p>Museum</p>", "<h2>Sunday</h2><p>Hike</p>", "<h2>Monday</h2><p>Way home</p>")}` +
+          columns(`<h2>Packing</h2>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h2>Notes</h2><p>The hut has no shop.</p>"),
       );
       // The caret in one: the dividing lines around it show.
       await caretAfter(page, "Passport");
