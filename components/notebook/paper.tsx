@@ -34,7 +34,7 @@ export function PdfBackground({ src, page, width, eager = false, text = false, k
   const near = useNear(canvas, "900px 0px", eager);
   const [visible, setVisible] = useState(near);
   if (near && !visible) setVisible(true);
-  usePageCanvas(canvas, { source: src, page, width, near: near || (keep && visible), atOnce: eager, onFail: () => setFailed(true) });
+  usePageCanvas(canvas, { source: src, page, width, near: near || (keep && visible), atOnce: eager, onFail: setFailed });
   return (
     <>
       <canvas ref={canvas} className={`notebook-pdf${failed ? " is-failed" : ""}`} aria-hidden="true" />

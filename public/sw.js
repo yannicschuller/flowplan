@@ -151,10 +151,11 @@ function fromProxy(response) {
 }
 // Keeps a copy of an answer. A copy the browser refuses (Cache.put fails
 // with a network error or a full quota, seen in the desktop app with a large
-// PDF) is skipped: the answer itself still goes to the page.
-async function store(cacheName, key, response) {
+// PDF) is skipped: the answer itself still goes to the page. `own`: the answer
+// is for the copy alone.
+async function store(cacheName, key, response, own = false) {
   try {
-    await (await caches.open(cacheName)).put(key, response.clone());
+    await (await caches.open(cacheName)).put(key, own ? response : response.clone());
   } catch {
     // Not kept; the network answer is used as it is.
   }
@@ -209,7 +210,7 @@ async function storedAnswer(request, cacheName, key, anyCache) {
 async function copyWhileUnanswered(event, cacheName, key, anyCache) {
   const { request } = event;
   const start = request.mode === "navigate";
-  const network = networkFirst(request, cacheName, key, anyCache);
+  const network = networkFirst(request, cacheName, key, anyCache, (work) => event.waitUntil(work));
   // The app's files are the same for every tab. A browser that does not name
   // the page a start opens (resultingClientId): the copy is for all tabs.
   const mine = anyCache || !opened.size || opened.has(event.clientId);
@@ -237,7 +238,8 @@ async function copyWhileUnanswered(event, cacheName, key, anyCache) {
 // Network first; the stored copy is used only when the network fails. The
 // app's files are looked up in every build's cache: unchanged files keep
 // their names across releases.
-async function networkFirst(request, cacheName, key, anyCache = false) {
+const LARGE_FILE = 2 * 1024 * 1024;
+async function networkFirst(request, cacheName, key, anyCache = false, later = null) {
   try {
     const response = await fetch(request);
     if (fromServer(key)) answered(response);
@@ -266,10 +268,23 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     }
     const rows = appRows(key);
     const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-    if (response.ok && response.type === "basic" && keptAs) {
+    // A piece of a file (206) is no copy of it.
+    if (response.ok && response.status !== 206 && response.type === "basic" && keptAs) {
       const out = await signedOut(request, response);
       if (request.mode === "navigate") await noteSignedOut(out);
-      if (!out) await store(cacheName, keptAs, response);
+      if (!out) {
+        // A large file goes to the page while it is being kept: a PDF shows
+        // its first page then, and takes no more of this answer.
+        if (later && key.startsWith("/api/files/") && Number(response.headers.get("content-length")) >= LARGE_FILE) {
+          later(store(cacheName, keptAs, response.clone(), true));
+          // Said to the page's own code: it need not load the rest as well.
+          if (request.destination === "") {
+            const headers = new Headers(response.headers);
+            headers.set("X-Flowplan-Kept", "1");
+            return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+          }
+        } else await store(cacheName, keptAs, response);
+      }
     }
     return response;
   } catch (error) {
@@ -321,9 +336,11 @@ async function drawioFile(request, url) {
 }
 // `v` in a file's address (components/file-live-names.ts) only makes an open
 // page load a new version (#1659): the copy is kept under the plain address.
+// So does `content` (lib/file-pieces.ts) say which content a piece is of: the
+// copy answers with the whole file, and that names its own.
 function fileKey(url) {
-  if (!url.pathname.startsWith("/api/files/") || !url.searchParams.has("v")) return url.pathname + url.search;
-  const search = url.search.slice(1).split("&").filter((part) => !part.startsWith("v=")).join("&");
+  if (!url.pathname.startsWith("/api/files/") || !(url.searchParams.has("v") || url.searchParams.has("content"))) return url.pathname + url.search;
+  const search = url.search.slice(1).split("&").filter((part) => !/^(v|content)=/.test(part)).join("&");
   return url.pathname + (search ? `?${search}` : "");
 }
 self.addEventListener("fetch", (event) => {

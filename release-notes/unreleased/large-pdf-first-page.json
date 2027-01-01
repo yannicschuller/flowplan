@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Große PDFs zeigen ihre erste Seite, lange bevor die ganze Datei geladen ist. Den Rest holt Flowplan beim Blättern oder im Hintergrund.",
+  "en": "Large PDFs show their first page long before the whole file is loaded. Flowplan fetches the rest as you read or in the background.",
+  "fr": "Les gros PDF affichent leur première page bien avant que le fichier entier soit chargé. Flowplan récupère le reste pendant la lecture ou en arrière-plan.",
+  "zh": "大型 PDF 在整个文件加载完成之前就会显示第一页，其余部分会在阅读时或在后台加载。",
+  "issues": []
+}
