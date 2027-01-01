@@ -127,10 +127,11 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   }
   if (request.all && request.limit) {
     const limit = Math.min(ALL_PART_MAX, Math.floor(request.limit));
-    const records = await recordsAfter(page.id, request.after, limit);
+    const hidden = await hiddenRowIds(user, page);
+    const records = await recordsAfter(page.id, hidden, request.after, limit);
     const last = records.length === limit ? records[limit - 1] : undefined;
     const shown = await presentRows(user, page, records, { only: true });
-    return { total: await visibleRowCount(page.id, await hiddenRowIds(user, page)), offset: 0, rows: slim(shown), cursor, ...(last ? { next: `${last.position}~${last.id}` } : {}) };
+    return { total: await visibleRowCount(page.id, hidden), offset: 0, rows: slim(shown), cursor, ...(last ? { next: `${last.position}~${last.id}` } : {}) };
   }
   if (request.all) {
     const shown = await presentRows(user, page, await allRows(page.id));
@@ -253,15 +254,16 @@ export async function viewOrder(user: Identity, pageId: string, viewId: string, 
   return found.rows.map((r) => ({ id: r.id, version: r.version }));
 }
 // A database's records in their order, from the one after `after`
-// ("position~id").
-async function recordsAfter(pageId: string, after: string | undefined, limit: number) {
+// ("position~id"), without the `hidden` ones: the next part's start names one.
+async function recordsAfter(pageId: string, hidden: Set<string>, after: string | undefined, limit: number) {
   const [, position, id] = /^(-?[\d.]+(?:e[+-]?\d+)?)~([\w-]{1,64})$/.exec(after ?? "") ?? [];
   if (after !== undefined && (!id || !Number.isFinite(Number(position)))) throw new HttpError(400, "Ungültiger Cursor.");
   return (
     await all<Row & { cells: string }>(
-      `SELECT * FROM rows WHERE page_id=?${id ? " AND position>=? AND (position>? OR id>?)" : ""} ORDER BY position,id LIMIT ?`,
+      `SELECT * FROM rows WHERE page_id=?${id ? " AND position>=? AND (position>? OR id>?)" : ""}${hidden.size ? ` AND id NOT IN ${sql.jsonValues()}` : ""} ORDER BY position,id LIMIT ?`,
       pageId,
       ...(id ? [Number(position), Number(position), id] : []),
+      ...(hidden.size ? [JSON.stringify([...hidden])] : []),
       limit,
     )
   ).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] }));

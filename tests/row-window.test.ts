@@ -169,6 +169,7 @@ test("every record in parts: the same records in the same order", async () => {
   await run("UPDATE rows SET position=? WHERE id=?", tenth.position, eleventh.id);
   for (const user of [ana, ben]) {
     const whole = (await windowRows(user, pid, { all: true })) as Window;
+    const seen = new Set(whole.rows.map((r) => String(r.id)));
     for (const limit of [10, 70, 230, 1000]) {
       const got: Record<string, unknown>[] = [];
       let after: string | undefined;
@@ -178,6 +179,8 @@ test("every record in parts: the same records in the same order", async () => {
         assert.ok(part.rows.length <= limit);
         got.push(...part.rows);
         after = part.next;
+        // A part is whole, and names no record hidden from this person.
+        if (after) assert.deepEqual([part.rows.length, seen.has(after.split("~")[1])], [limit, true]);
       } while (after);
       const byId = (list: Record<string, unknown>[]) => new Map(list.map((r) => [r.id, r]));
       assert.equal(got.length, whole.total, `${user.name} ${limit}`);
