@@ -1,13 +1,12 @@
-// KaTeX (lib/math-render.ts, 75 KB gzip) is loaded when a formula shows,
-// not with every document: until it is there a formula shows as its
-// LaTeX source and is set as soon as KaTeX arrived.
-export const MAX_MATH_LENGTH = 10000;
+// KaTeX (lib/math-render.ts, 75 KB gzip) is loaded with its styles when a
+// formula shows, not with every document: until both are there a formula
+// shows as its LaTeX source and is set as soon as they arrived.
 type MathRender = typeof import("./math-render");
 let loaded: MathRender | null = null;
 let loading: Promise<MathRender> | null = null;
 
 export function loadMath(): Promise<MathRender> {
-  loading ??= import("./math-render").then((m) => (loaded = m));
+  loading ??= import("./math-render-styled").then((m) => (loaded = m));
   loading.catch(() => (loading = null));
   return loading;
 }

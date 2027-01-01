@@ -34,7 +34,6 @@ import "./admin-users.css";
 import "./new-page-dialog.css";
 import "./move-target-picker.css";
 import "./inbox-sort.css";
-import "katex/dist/katex.min.css";
 import "./share-dialog.css";
 import "./notebook-panels.css";
 import "./notebook-text-style.css";
