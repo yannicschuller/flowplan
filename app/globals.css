@@ -3224,21 +3224,24 @@ span.task-status-icon[data-status="done"]::after {
 .block-caption[data-kind="table"] .block-caption-add {
   top: 2px;
 }
-/* The button sits inside the code block's bottom corner, past its 18 px
-   margin: neither on its edge nor over the first line of the block after it
-   (#241), and at the end, where the last line of code rarely reaches.
-   Images and tables have their own tools for it (#240). */
+/* The button sits on the code block's lower edge, in the margin below it:
+   neither over the last line of code nor over the first line of the block
+   after it (#241). Images and tables have their own tools for it (#240). */
 .block-caption[data-state="add"] .block-caption-add {
   top: auto;
-  bottom: 24px;
+  bottom: 0;
   left: auto;
   inset-inline-end: 6px;
 }
-/* On a phone the button is half as wide as the code: below the last line,
-   where a finger still reaches the code itself. */
+/* On a phone the button is half as wide as the code: inside the block, below
+   the last line, where a finger still reaches the code itself. Not where the
+   block ends with "Show all … lines", which it would cover. */
 @media (pointer: coarse) {
-  .document-editor .node-codeBlock:has(+ .block-caption[data-state="add"]) pre {
+  .document-editor .node-codeBlock:not(:has(.code-block-expand:not([hidden]))):has(+ .block-caption[data-state="add"]) pre {
     padding-bottom: 34px;
+  }
+  .node-codeBlock:not(:has(.code-block-expand:not([hidden]))) + .block-caption[data-state="add"] .block-caption-add {
+    bottom: 24px;
   }
 }
 *:hover + .block-caption[data-state="add"] .block-caption-add,
@@ -6581,12 +6584,13 @@ button.check-display {
 /* A dialog's buttons – a Modal's `footer` (components/ui.tsx) or the last
    row of its form – stay at its foot while longer content scrolls below them
    (a soft edge above says that there is more), so one always sees how to go
-   on. They reach into the dialog's bottom padding (a sheet's own is
+   on. What opens in the dialog, a select's list or a popover, comes after the
+   buttons and changes nothing. They reach into the dialog's bottom padding (a sheet's own is
    --dialog-foot, app/mobile-ux.css); what gets the focus stops above. Such a
    form is a block or a column, not a grid: there the buttons' place is their
    own row, and they would scroll away with it. */
 .modal > .modal-foot,
-.modal > .modal-actions:last-child,
+.modal > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))),
 .modal > form > .modal-actions:last-child {
   --foot: var(--dialog-foot, var(--modal-pad-bottom));
   position: sticky;
@@ -6596,7 +6600,7 @@ button.check-display {
   padding-bottom: var(--foot);
   background: var(--modal-bg);
 }
-:where(.modal > .modal-foot, .modal > .modal-actions:last-child, .modal > form > .modal-actions:last-child)::before {
+:where(.modal > .modal-foot, .modal > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))), .modal > form > .modal-actions:last-child)::before {
   content: "";
   position: absolute;
   inset: -24px 0 auto;
@@ -6608,7 +6612,7 @@ button.check-display {
 :is(.np-footer, .mp-plan-actions, .step-dialog-actions)::before {
   content: none;
 }
-.modal:has(> .modal-foot, > .modal-actions:last-child, > form > .modal-actions:last-child) {
+.modal:has(> .modal-foot, > .modal-actions, > form > .modal-actions:last-child) {
   scroll-padding-bottom: calc(var(--dialog-foot, var(--modal-pad-bottom)) + var(--control-touch) + var(--space-3));
 }
 .modal .settings-section {
@@ -9225,6 +9229,12 @@ mark[data-color],
   border-radius: var(--radius-full);
   background: var(--switch-off);
   transition: background var(--motion-base) var(--ease-out);
+}
+/* Not the highlight of a button: that is almost the page's colour. */
+@media (hover: hover) {
+  .switch:hover {
+    background: var(--switch-off);
+  }
 }
 .switch > span {
   position: absolute;
@@ -50618,34 +50628,17 @@ html.native-app body {
   stroke-width: 1;
 }
 .ink-shape-bar {
-  /* In the middle of the two sides shape-editor.tsx gives it. No transform:
-     its "Mehr" menu would be placed in the bar instead of the window, and
-     cut off at the edge of a drawing block. */
+  /* Centred on the shape by shape-editor.tsx, and inside the sheet. */
   width: max-content;
-  margin-inline: auto;
-  flex-wrap: nowrap;
-  /* The fill swatches open above the bar (.ink-shape-fills): the selection
-     bar's scrolling would clip them, and a click went to the shape below. */
-  overflow: visible;
 }
-.ink-shape-bar .ink-swatch {
+.ink-shape-bar .ink-bar-scroll > .ink-swatch {
   width: 22px;
   min-width: 22px;
   height: 22px;
 }
-.ink-shape-bar .ink-swatch.active {
+.ink-shape-bar .ink-bar-scroll > .ink-swatch.active {
   outline: 2px solid var(--paint-grey-95-2);
   outline-offset: 1px;
-}
-.ink-shape-fill-anchor {
-  position: relative;
-  display: grid;
-}
-.ink-shape-fills {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
 }
 .ink-swatch-none {
   background: linear-gradient(135deg, transparent 45%, var(--paint-red-60-2) 45% 55%, transparent 55%), var(--white) !important;

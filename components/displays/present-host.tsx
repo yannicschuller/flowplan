@@ -53,6 +53,8 @@ export function PresentHost({ available }: { available: boolean }) {
     return () => {
       if (app) app.inert = false;
       returnFocus(before, el);
+      // Opened from the bar: that is a new one now, with a new button.
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(".present-bar button")?.focus({ preventScroll: true });
     };
   }, [open]);
   // One that has ended meanwhile (the remote says so) leaves no bar.

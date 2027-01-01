@@ -96,6 +96,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
         placeholder={own ? String(defaults![key]) : undefined}
         // Own options: empty is the deck's.
         empty={own}
+        live
         onValue={(n: number | null) => {
           const next = { ...value };
           if (n === null) delete next[key];

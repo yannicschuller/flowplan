@@ -248,7 +248,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 <>
                   <label className="mp-inline">
                     <span>{t("alle", "every")}</span>
-                    <NumberInput className="input mp-number" min={1} max={99} value={interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} onValue={setInterval} />
+                    <NumberInput className="input mp-number" min={1} max={99} value={interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} live onValue={setInterval} />
                     <span>{repeatUnit(freq, interval, t)}</span>
                   </label>
                   <label className="mp-inline">
@@ -265,6 +265,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                       disabled={!!until}
                       aria-label={t("Oder Anzahl", "Or count")}
                       empty
+                      live
                       onValue={(n) => setCount(n ?? "")}
                     />
                     <span>{t("mal", "times")}</span>

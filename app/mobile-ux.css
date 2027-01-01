@@ -85,7 +85,7 @@
   .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > * {
     flex-shrink: 0;
   }
-  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > .modal-actions:last-child {
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))) {
     margin-top: auto;
     padding-top: var(--space-4);
   }

@@ -9326,6 +9326,7 @@ function DatabaseViewBody({
                     max={10}
                     required
                     value={ratingMax(fieldDraft)}
+                    live
                     onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                   />
                 </label>
@@ -9342,6 +9343,7 @@ function DatabaseViewBody({
                       whole={false}
                       required
                       value={fieldDraft.rollupMax || 100}
+                      live
                       onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                     />
                   </label>
@@ -9700,6 +9702,7 @@ function DatabaseViewBody({
                           whole={false}
                           required
                           value={fieldDraft.rollupMax || 100}
+                          live
                           onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                         />
                       </label>

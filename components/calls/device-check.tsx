@@ -186,8 +186,9 @@ export function DeviceCheck({
   }, [preview]);
 
   const of = (kind: Device["kind"]) => devices.filter((d) => d.kind === kind);
+  // A remembered device that is gone: the standard one is used.
   const select = (kind: Device["kind"], label: string) => (
-    <Select className="input dc-select" aria-label={label} value={choice[kind] ?? ""} onChange={(e) => pick(kind, e.target.value)}>
+    <Select className="input dc-select" aria-label={label} value={of(kind).find((d) => d.id === choice[kind])?.id ?? ""} onChange={(e) => pick(kind, e.target.value)}>
       <option value="">{t("Standard", "Default")}</option>
       {of(kind).map((d) => (
         <option key={d.id} value={d.id}>

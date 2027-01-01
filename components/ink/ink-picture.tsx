@@ -242,7 +242,13 @@ export function ImageFrame({
       </div>
       {!dragging && (
         <div className="ink-image-bar-row" style={bar}>
-          <div className="ink-ui ink-selection-bar ink-image-bar" role="toolbar" aria-label={label} onPointerDown={(e) => e.stopPropagation()}>
+          <div
+            className="ink-ui ink-selection-bar ink-image-bar"
+            role="toolbar"
+            aria-label={label}
+            // Not what comes from a sheet or dialog opened here (ink-selection-bar.tsx).
+            onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
+          >
             {cropping ? (
               <>
                 <button type="button" className="ink-image-text" onClick={() => change(replaceItem(items, uncropImage(item)))} disabled={!item.crop}>

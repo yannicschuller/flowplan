@@ -103,7 +103,7 @@ function DeviceRow({ view, session, kind, label }: { view: SessionView; session:
   if (!list.length) return null;
   return (
     <SettingsRow label={label} htmlFor={id} wide>
-      <Select id={id} className="input call-settings-select" value={view.choice[kind] ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
+      <Select id={id} className="input call-settings-select" value={list.find((d) => d.id === view.choice[kind])?.id ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
         <option value="">{t("Standard", "Default")}</option>
         {list.map((d) => (
           <option key={d.id} value={d.id}>

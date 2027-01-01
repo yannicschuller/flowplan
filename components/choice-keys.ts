@@ -70,10 +70,31 @@ export const focusKeys = (event: KeyboardEvent<HTMLElement>) => move(event, CHOI
 export const gridKeys = (event: KeyboardEvent<HTMLElement>) =>
   move(event, "button", (key, at, items) => nextGridIndex(key, at, items.length, columnsFromTops(items.map((item) => item.offsetTop))), false);
 
+// What has the focus from a press of the mouse or a finger. Noted when it
+// gets the focus: once a key goes down, browsers count every focused element
+// as :focus-visible, before any listener hears the key.
+let pressed: EventTarget | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("focusin", (event) => (pressed = (event.target as Element).matches?.(":focus-visible") ? null : event.target), true);
+  // Pressed while it had the focus already.
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && focused.contains(event.target as Node)) pressed = focused;
+    },
+    true,
+  );
+}
+
+// Whether the key goes to something that has the focus only because it was
+// clicked: a surface that listens on the window takes such a key for itself.
+export const afterPress = (event: globalThis.KeyboardEvent) => !!event.target && event.target === pressed;
+
 // Whether a key pressed on the window belongs to the option that has the
 // keyboard's focus (not to one just clicked: after choosing the laser with
 // the mouse the arrow keys still turn the sheet).
 export function ownChoiceKey(event: globalThis.KeyboardEvent) {
   if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End", "Enter", " "].includes(event.key)) return false;
-  return !!(event.target as Element | null)?.closest?.(CHOICES)?.matches(":focus-visible");
+  return !afterPress(event) && !!(event.target as Element | null)?.closest?.(CHOICES);
 }

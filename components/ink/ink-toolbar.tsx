@@ -125,7 +125,8 @@ export function InkToolbar({
       onClick={(e) => {
         pressed.current = true;
         const button = (e.target as Element).closest("button");
-        if (button && !button.closest(".ink-menu, .ink-end")) reveal(e.currentTarget, button);
+        // Not one in a sheet or dialog opened here.
+        if (button && e.currentTarget.contains(button) && !button.closest(".ink-menu, .ink-end")) reveal(e.currentTarget, button);
       }}
       role="toolbar"
       aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}
