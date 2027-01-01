@@ -7,8 +7,9 @@ import { createHash } from "node:crypto";
 
 export function withTextTag<T extends object>(data: T, since?: string | null): T {
   const { html, state } = data as { html?: unknown; state?: unknown };
-  // Documents and journals: the others have no editor state.
-  if (typeof html !== "string" || !("state" in data) || "locked" in data || "encrypted" in data) return data;
+  // Documents and journals: the others have no editor state. Nor one whose
+  // text was left out for its editor (PageRowsOptions.haveText).
+  if (typeof html !== "string" || !("state" in data) || "locked" in data || "encrypted" in data || "textLeftOut" in data) return data;
   const textTag = createHash("sha256").update(typeof state === "string" ? state : "").update("\n").update(html).digest("base64url").slice(0, 22);
   if (since !== textTag) return { ...data, textTag };
   const { html: _html, state: _state, ...rest } = data as T & { html: string; state: unknown };

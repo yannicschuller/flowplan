@@ -2371,6 +2371,7 @@ const exact: Record<string, string> = {
   "Transkription fehlgeschlagen.": "Transcription failed.",
   // Transcription minutes, the queue, parts for cloud services (#817).
   "Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.": "Your transcription minutes for this month are used up.",
+  "Die Umwandlung in Text wurde unterbrochen, zum Beispiel durch einen Neustart des Servers.": "Turning the recording into text was interrupted, for example by a restart of the server.",
   "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal.": "The transcription service is busy right now. Please try again later.",
   "Die Aufnahme ist zu groß für den Transkriptionsdienst und lässt sich in diesem Format nicht aufteilen.": "The recording is too large for the transcription service and cannot be split in this format.",
   "Die Anfrage konnte nicht verarbeitet werden.": "The request could not be processed.",

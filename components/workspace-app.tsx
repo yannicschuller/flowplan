@@ -506,7 +506,8 @@ import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
 import { DROPPED_RETRY_MS, LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
-import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
+import { keepInWindow, pageRequest, refreshRequest, withPageRows } from "./page-rows";
+import { textUnchanged } from "./page-text";
 import { preloadLinked } from "./linked-preload";
 import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
 import type { RowsUpdate } from "./row-window";
@@ -1929,7 +1930,7 @@ export default function WorkspaceApp({
       const pid = currentId.current;
       // A database's records: only what changed since the last answer
       // (components/page-rows.ts).
-      const p = await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
+      const p = await apiIfChanged<PageData>(refreshRequest(pid, dataRef.current));
       if (pid === currentId.current && version === navigationVersion.current && !navigationPending.current && count >= dataShown.current) {
         dataShown.current = count;
         setData((before) => withPageRows(p, before));
@@ -1944,7 +1945,7 @@ export default function WorkspaceApp({
     const pageAsked =
       only.page !== false && shownPage && screenRef.current === "page" && missingRef.current?.id !== shownPage &&
       dataRef.current?.page.id === shownPage && !dataRef.current.draft?.local && !dataRef.current.offlineNew
-        ? apiIfChanged<PageData>(pageRequest(shownPage, dataRef.current))
+        ? apiIfChanged<PageData>(refreshRequest(shownPage, dataRef.current))
         : null;
     pageAsked?.catch(() => {});
     let result: Bootstrap;
@@ -2023,7 +2024,7 @@ export default function WorkspaceApp({
       const first = dataRef.current?.page.id !== pid;
       const p = first
         ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
-        : await (pageAsked && pid === shownPage ? pageAsked : apiIfChanged<PageData>(pageRequest(pid, dataRef.current)));
+        : await (pageAsked && pid === shownPage ? pageAsked : apiIfChanged<PageData>(refreshRequest(pid, dataRef.current)));
       if (
         pid === currentId.current &&
         version === navigationVersion.current &&
@@ -2098,7 +2099,7 @@ export default function WorkspaceApp({
     cache.set(pageKey(dataState.page.id), dataState, {
       version: dataState.page.updated_at,
       policy: cachePolicy(dataState),
-      ...(dataState.page.kind === "document" ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}),
+      ...(dataState.page.kind === "document" ? { maxBytes: DOCUMENT_PERSIST_BYTES, storedStays: textUnchanged(dataState) } : {}),
     });
     // Records that are gone leave the cache too.
     if (dataState.page.kind === "database") {

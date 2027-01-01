@@ -50,6 +50,7 @@ export const singleRoutes: Routes = {
   "GET calendar-feed": mine({ query: "page=[plan]&view=days", ownerSeesNothingPrivate: "whether this person has a link of their own" }),
   "GET domains": read("page=[site]"),
   "GET documents/live": read(async (c) => `page=${c.text}&generation=${await generation(c.text)}&client=3f2b1c9e-5d47-4a7e-9c11-2f6a8b0d4e21`),
+  "GET documents/check": read(async (c) => `page=${c.text}&generation=${await generation(c.text)}`),
   "GET marketplace/draft": { as: OWNER, query: "workspace=[workspace]&kind=document&id=[template]", shows: "Shown template" },
   "GET templates/[template]/export": read("workspace=[workspace]", { shows: "Shown" }),
   "GET collections/[doc]": none(),

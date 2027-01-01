@@ -8,7 +8,8 @@
 // Lock of the workspace opens the stream and passes every message on over a
 // BroadcastChannel; the others listen there. When that tab closes, the lock
 // goes to the next one, which opens the stream anew. Without Web Locks or
-// BroadcastChannel each tab has its own.
+// BroadcastChannel each tab has its own; over plain http://, where there are
+// never Web Locks, those in the background share one (components/spare-stream.ts).
 //
 // `state(live)` says whether signals arrive: while they do, the timed
 // refresh is only a safety net; while not (no connection, signed out,
@@ -20,6 +21,9 @@
 // - the activity ping (components/activity-ping.tsx, joinActivity): the tab
 //   holding the stream sends it for the browser, the others tell it over the
 //   channel when they were last used.
+import { spareStream } from "./spare-stream";
+import { shownEnv, type ShownEnv } from "./while-shown";
+
 // "chat" (#951): conversations with new or changed messages (`chats`, only
 // those this person may read) – the chat asks for what is new.
 export type LivePart = "tree" | "notifications" | "profile" | "pages" | "chat" | "maintenance" | "calls";
@@ -57,6 +61,8 @@ export type LiveEnv = {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (t: unknown) => void;
   random?: () => number;
+  // Set where each tab's stream takes one of the few connections away.
+  spare?: { shown: ShownEnv; leaving: (left: () => void) => () => void };
   // The tab (tests run several in one process; a browser tab has one).
   scope?: object;
 };
@@ -84,6 +90,17 @@ function browserEnv(): LiveEnv {
     channel: typeof BroadcastChannel === "undefined" ? null : (name) => new BroadcastChannel(name) as unknown as ReturnType<NonNullable<LiveEnv["channel"]>>,
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
     clearTimeout: (t) => window.clearTimeout(t as number),
+    ...(location.protocol === "http:"
+      ? {
+          spare: {
+            shown: shownEnv,
+            leaving: (left) => {
+              window.addEventListener("pagehide", left);
+              return () => window.removeEventListener("pagehide", left);
+            },
+          },
+        }
+      : {}),
   };
 }
 
@@ -262,7 +279,21 @@ export function followWorkspace(userId: string, workspaceId: string, outer: Live
   const name = roomName(userId, workspaceId, env.scope);
   if (!env.locks || !env.channel) {
     setRole(name, "alone", null);
-    const close = openLiveSource(workspaceId, handlers, env);
+    const open = () => openLiveSource(workspaceId, handlers, env);
+    const { spare, channel: channelFor } = env;
+    const close =
+      spare && channelFor
+        ? spareStream(
+            {
+              open,
+              closed: () => handlers.state(false),
+              // As if the stream had just said "ready" (the tab has loaded
+              // everything): the real one then counts as a reconnect.
+              later: () => handlers.message({ type: "ready" }),
+            },
+            { ...spare, channel: () => channelFor(`${name.name}:spare`) as never, setTimeout: env.setTimeout, clearTimeout: env.clearTimeout, random: env.random ?? Math.random },
+          )
+        : open();
     return () => {
       close();
       noticeLive(self, false);

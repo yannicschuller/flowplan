@@ -9,7 +9,10 @@
 // page's data; a refresh keeps those until the view loads them anew.
 //
 // A document's text the same way (lib/text-since.ts): the request names the
-// one the tab has (`textSince`), and an answer without it gets it back.
+// one the tab has (`textSince`), and an answer without it gets it back. The
+// document open in the editor does without it even when it changed
+// (components/page-text.ts).
+import { textParam, withPageText } from "./page-text";
 import type { DocumentPreview } from "@/lib/document-preview";
 import type { Row, View } from "@/lib/types";
 
@@ -72,7 +75,7 @@ const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "
 const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 
 type AppRows = {
-  page: { id: string };
+  page: { id: string; kind?: string };
   role?: string;
   rows?: Row[];
   rowsCursor?: string;
@@ -86,6 +89,9 @@ type AppRows = {
   html?: string;
   state?: string | null;
   textTag?: string;
+  // Of the open document: without its text, whose editor has it.
+  generation?: string;
+  textLeftOut?: true;
 };
 
 // A slim record whole again (a full one stays as it is).
@@ -151,6 +157,10 @@ export function pageRequest(pageId: string, previous: AppRows | null | undefined
   return `/api/pages/${pageId}?rows=window${text ? `&textSince=${text}` : ""}${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
 }
 
+// The refresh of the open page: an open document comes without its text
+// (components/page-text.ts).
+export const refreshRequest = (pageId: string, open: AppRows | null | undefined) => pageRequest(pageId, open) + textParam(pageId, open);
+
 // The related records the answer left out because the tab has them. They
 // stay the same objects (and, when nothing is new, all together), so the
 // views' memos stay valid.
@@ -190,10 +200,11 @@ function withText<T extends AppRows>(answer: T, previous: AppRows | null | undef
 
 // The page's answer as the views use it: records whole, a delta merged
 // into the records the tab had, windows kept until the view loads anew.
-// An answer of the API's shape (no cursor) stays as it is.
+// An answer of the API's shape (no cursor) stays as it is; a document that
+// came without its text keeps the one it had.
 export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
   if (!answer || typeof answer !== "object") return answer;
-  if (!answer.rowsCursor) return withText(answer, previous);
+  if (!answer.rowsCursor) return answer.textLeftOut ? withPageText(answer, previous) : withText(answer, previous);
   answer = withRelated(answer, previous);
   const pageId = answer.page.id;
   const same = !!previous && previous.page.id === pageId;

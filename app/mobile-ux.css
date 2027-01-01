@@ -398,6 +398,7 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .upload-placeholder-cancel,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     )::after {
@@ -414,6 +415,7 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .upload-placeholder-cancel,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     ) {

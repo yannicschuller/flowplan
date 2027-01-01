@@ -32,7 +32,8 @@ import { hasPeers } from "./cluster/processes";
 import { captureJobError } from "./error-details";
 import { measureNative } from "./native-memory";
 
-export const jobKinds = ["import", "export", "archive", "git", "calendar"] as const;
+// "transcription": a voice note (lib/transcribe-job.ts). Only its page shows it.
+export const jobKinds = ["import", "export", "archive", "git", "calendar", "transcription"] as const;
 export type JobKind = (typeof jobKinds)[number];
 
 const KEEP_MS = 24 * 3_600_000;
@@ -267,6 +268,11 @@ export function restoredError(stored: StoredError | undefined): Error {
 export async function runningJob(user: Pick<Identity, "id">, kind: JobKind, now = Date.now()) {
   return !!(await blockingJob(user, kind, now));
 }
+// How many of this kind the person has open.
+export async function openJobs(user: Pick<Identity, "id">, kind: JobKind, now = Date.now()) {
+  const rows = await all<{ id: string; status: string; boot: string; updated_at: number }>("SELECT id,status,boot,updated_at FROM background_jobs WHERE user_id=? AND kind=? AND status='running'", user.id, kind);
+  return rows.filter((row) => !isInterrupted(row, now)).length;
+}
 // Which one it is, for whoever has to wait for it (#1819).
 export async function blockingJob(user: Pick<Identity, "id">, kind: JobKind, now = Date.now()): Promise<{ job: string; label: string } | null> {
   const rows = await all<{ id: string; label: string; status: string; boot: string; updated_at: number }>(
@@ -372,7 +378,7 @@ export async function personJobs(user: Pick<Identity, "id">, recentMs = 10 * 60_
     started_at: number;
     finished_at: number | null;
   }>(
-    "SELECT * FROM background_jobs WHERE user_id=? AND (status='running' OR finished_at>=?) ORDER BY started_at DESC LIMIT 20",
+    "SELECT * FROM background_jobs WHERE user_id=? AND kind<>'transcription' AND (status='running' OR finished_at>=?) ORDER BY started_at DESC LIMIT 20",
     user.id,
     now - recentMs,
   )).map((job) => {

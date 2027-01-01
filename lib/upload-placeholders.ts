@@ -133,23 +133,33 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return element;
 }
 const SVG = "http://www.w3.org/2000/svg";
-function crossIcon() {
+function icon(size: number, d: string) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 256 256");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
   const path = document.createElementNS(SVG, "path");
-  path.setAttribute("d", "M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z");
+  path.setAttribute("d", d);
   path.setAttribute("fill", "currentColor");
   svg.append(path);
   return svg;
 }
+function crossIcon() {
+  const svg = icon(14, "M205.66 194.34a8 8 0 0 1-11.32 11.32L128 139.31l-66.34 66.35a8 8 0 0 1-11.32-11.32L116.69 128 50.34 61.66a8 8 0 0 1 11.32-11.32L128 116.69l66.34-66.35a8 8 0 0 1 11.32 11.32L139.31 128Z");
+  svg.setAttribute("aria-hidden", "true");
+  return svg;
+}
+function spinnerIcon() {
+  const svg = icon(16, "M136,32V64a8,8,0,0,1-16,0V32a8,8,0,0,1,16,0Zm88,88H192a8,8,0,0,0,0,16h32a8,8,0,0,0,0-16Zm-45.09,47.6a8,8,0,0,0-11.31,11.31l22.62,22.63a8,8,0,0,0,11.32-11.32ZM128,184a8,8,0,0,0-8,8v32a8,8,0,0,0,16,0V192A8,8,0,0,0,128,184ZM77.09,167.6,54.46,190.22a8,8,0,0,0,11.32,11.32L88.4,178.91A8,8,0,0,0,77.09,167.6ZM72,128a8,8,0,0,0-8-8H32a8,8,0,0,0,0,16H64A8,8,0,0,0,72,128ZM65.78,54.46A8,8,0,0,0,54.46,65.78L77.09,88.4A8,8,0,0,0,88.4,77.09Z");
+  svg.setAttribute("class", "upload-placeholder-spinner spin");
+  return svg;
+}
 
-// One placeholder at the current selection; `progress` updates it in place
-// (no transaction), `remove` takes it out (also inside a transaction that
-// inserts the file).
-export function addPlaceholder(view: EditorView, name: string, size: number, texts: PlaceholderTexts, onCancel: () => void) {
+// One placeholder at `pos` (the current selection); `progress` updates it in
+// place (no transaction), `working` shows a spinner instead of the bar while
+// nobody can say how far it is, `remove` takes it out (also inside a
+// transaction that inserts the file).
+export function addPlaceholder(view: EditorView, name: string, size: number, texts: PlaceholderTexts, onCancel: () => void, pos = view.state.selection.from) {
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const element = make("span", "upload-placeholder");
   element.contentEditable = "false";
@@ -174,7 +184,24 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
     onCancel();
   });
   element.append(title, bar, status, cancel);
+  let spinner: SVGElement | null = null;
+  const working = () => {
+    if (spinner) return;
+    spinner = spinnerIcon();
+    spinner.setAttribute("role", "progressbar");
+    spinner.setAttribute("aria-label", texts.label(name));
+    status.textContent = "";
+    element.classList.add("is-working");
+    bar.remove();
+    element.prepend(spinner);
+  };
   const progress = (loaded: number, total: number) => {
+    if (spinner) {
+      element.classList.remove("is-working");
+      spinner.remove();
+      spinner = null;
+      title.after(bar);
+    }
     const share = total > 0 ? Math.min(1, loaded / total) : 0;
     const value = String(Math.round(share * 100));
     if (bar.getAttribute("aria-valuenow") === value && status.textContent) return;
@@ -187,7 +214,6 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
   };
   progress(0, size);
   const sync = syncOf(view.state);
-  const pos = view.state.selection.from;
   let anchor: Y.RelativePosition | null = null;
   if (sync)
     try {
@@ -199,6 +225,7 @@ export function addPlaceholder(view: EditorView, name: string, size: number, tex
   return {
     id,
     progress,
+    working,
     remove() {
       if (!view.isDestroyed && placeholderPosition(view.state, id) !== null) view.dispatch(removePlaceholder(view.state.tr, id).setMeta("addToHistory", false));
     },
