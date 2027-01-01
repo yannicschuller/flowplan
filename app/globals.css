@@ -275,6 +275,32 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 html[data-modality="pointer"] :is(button, a, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="button"]):focus-visible {
   outline: none !important;
 }
+/* The entry of a menu or list the arrow keys are on: the ring of the
+   buttons, inside its edge – the hover grey alone is hardly to be seen
+   (1.2:1). One rule for all of them; menus of real buttons without a style
+   of their own have the ring already. */
+html[data-modality="keyboard"] :is(
+    .dropdown-item[data-highlighted],
+    .fp-select-option.active,
+    .people-picker-option.active,
+    .move-target-option.active,
+    .code-language-option.active,
+    .palette-option.active,
+    .slash-menu-list > button[data-active="true"],
+    .reference-list button[data-active="true"],
+    .block-menu-item:focus-visible,
+    .ai-model-list [role="option"]:focus-visible,
+    .meeting-option:is(.active, :focus-visible),
+    .chat-suggest li.active,
+    .tag-picker-list li.active,
+    .viewer3d-menu button:focus-visible,
+    .wb-rack-table tbody tr:focus-visible,
+    .sheet-border[data-highlighted],
+    .os-shape[data-highlighted]
+  ) {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 
 /* ---------- Text selection ----------
    Only meaningful text can be selected and copied: a long press on the tab
@@ -1375,7 +1401,8 @@ a.icon-button {
 }
 /* A long press opens the page menu instead of the system callout. */
 .page-nav,
-.favorite-nav {
+.favorite-nav,
+.space-toggle {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -3517,6 +3544,27 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   .table-add.column {
     width: 20px;
   }
+  /* Their areas reach away from the table, not over the text of its cells.
+     The "+" bars have none: below is the next block's text (#52), at the
+     right the page's edge. */
+  .table-handle::after,
+  .table-cells-button::after {
+    content: "";
+    position: absolute;
+  }
+  .table-handle.row::after {
+    inset: -7px 7px -7px -23px;
+  }
+  /* The first row lies beside the handle of the whole table. */
+  .table-handle.row.first::after {
+    left: 0;
+  }
+  .table-handle.column::after {
+    inset: -23px -7px 7px;
+  }
+  .table-cells-button::after {
+    inset: -23px -11px 0;
+  }
 }
 .dropdown .dropdown-item.danger {
   color: var(--danger);
@@ -5424,6 +5472,14 @@ button.check-display {
 @media (hover: none), (any-pointer: coarse) {
   .timeline-link-handle {
     opacity: 1;
+  }
+}
+/* Its area reaches away from the bar, whose end resizes it. */
+@media (pointer: coarse) {
+  .timeline-link-handle::after {
+    content: "";
+    position: absolute;
+    inset: -18px -34px -18px -2px;
   }
 }
 .timeline-drag-warning {
@@ -7997,9 +8053,16 @@ td:hover .link-cell-edit,
   cursor: pointer;
   outline: none;
 }
+.color-swatch[aria-checked="true"] {
+  border-color: currentcolor;
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
 .color-swatch[data-highlighted] {
   border-color: var(--blue);
   box-shadow: 0 0 0 1px var(--blue);
+}
+.color-swatch[aria-checked="true"][data-highlighted] {
+  box-shadow: inset 0 0 0 1px currentcolor, 0 0 0 1px var(--blue);
 }
 .color-swatches .color-swatch {
   font-size: var(--text-base);
@@ -9668,6 +9731,89 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 }
 .cell-checklist > input {
   margin-top: 5px;
+}
+.cell-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.cell-check-tick {
+  flex: none;
+  min-height: 30px;
+  margin: 0;
+}
+.cell-check-tick > input {
+  width: 16px;
+  height: 16px;
+}
+/* The text's copy in ::after gives the field its height, so a long item is
+   there in full. */
+.cell-check-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cell-check-text::after {
+  content: attr(data-text) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.cell-check-text::after,
+.cell-check-text > textarea {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 20px;
+  /* Not a field's own: both break their lines at the same place. */
+  letter-spacing: inherit;
+  text-rendering: inherit;
+  overflow-wrap: anywhere;
+}
+.cell-check-text > textarea {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: inherit;
+  resize: none;
+  overflow: hidden;
+}
+@media (hover: hover) {
+  .cell-check-text > textarea:hover {
+    border-color: var(--border);
+  }
+}
+.cell-check-text > textarea:focus {
+  border-color: var(--blue);
+}
+/* 44 px to hit; 16 px letters, so iOS does not zoom into the field. */
+@media (pointer: coarse) {
+  .cell-check-item {
+    align-items: center;
+    gap: 0;
+  }
+  .cell-check-tick {
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .cell-check-text::after,
+  .cell-check-text > textarea {
+    min-height: var(--control-touch);
+    padding-block: 11px;
+    font-size: var(--text-lg);
+  }
+  .cell-check-item .cell-check-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
 }
 .loading-content {
   padding: 50px;
@@ -19914,14 +20060,25 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 }
 /* The selection's tools in one row that scrolls sideways (an arrow has
    colours, width, path, ends, dashes, link, copy, layers, lock, delete –
-   wrapped, that was four rows over the board). Targets stay 40 px; the
-   menus of its buttons (arrange, link, tags) hang from the bar itself, so
-   the scroller does not cut them off. */
+   wrapped, that was four rows over the board). Targets stay 40 px (44 px
+   by touch); the menus of its buttons (arrange, link, tags) hang from the
+   bar itself, so the scroller does not cut them off. */
 .wb-style-scroll {
   display: contents;
 }
 .whiteboard.wb-layout-dock .wb-style-bar {
+  flex-wrap: nowrap;
   padding: 2px;
+}
+/* Beside the scroller, always in view. */
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-delete {
+    flex: none;
+    justify-content: center;
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    color: var(--danger);
+  }
 }
 /* Moved: it would cover the selection up there (placeDockBar). */
 .whiteboard.wb-layout-dock .wb-style-bar:not([data-moved]) {
@@ -19945,27 +20102,39 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange > button {
   flex: none;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch), .fp-select) {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
   min-height: 40px;
   white-space: nowrap;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch) {
+.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button) {
   min-width: 40px;
   justify-content: center;
 }
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange-menu > button {
   justify-content: flex-start;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
   position: relative;
   width: 28px;
   height: 28px;
   margin: 6px;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch::after {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
   content: "";
   position: absolute;
   inset: -7px;
+}
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
+    margin: 8px;
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
 }
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange {
   position: static;
@@ -25143,7 +25312,7 @@ button.task-assignee {
 }
 .slash-menu-empty {
   margin: 0;
-  padding: 10px;
+  padding: 4px 16px 16px;
   font-size: var(--text-md);
   color: var(--muted);
 }
@@ -27989,7 +28158,7 @@ h3 .block-reactions {
   align-items: center;
   gap: 9px;
 }
-.text-menu-sub .text-menu-sub-item > span {
+.text-menu-sub .text-menu-sub-item > span:not(.text-menu-sub-check) {
   flex: 1;
 }
 .text-menu-sub .text-menu-sub-item.active {
@@ -29692,11 +29861,50 @@ h3 .block-reactions {
   scrollbar-width: none;
   z-index: 2;
 }
+/* The bar's tools scroll sideways, Delete beside them stays in view. Up to
+   the bar's edges, so a focus ring is not cut off. */
+.ink-bar-scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: -4px 0 -4px -4px;
+  padding: 4px 0 4px 4px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ink-bar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ink-bar-scroll > * {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-bar-delete {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+    color: var(--paint-red-75);
+  }
+}
 .ink-selection-bar button:disabled {
   opacity: var(--disabled-opacity);
 }
 .ink-selection-bar .ink-selection-style {
   width: 36px;
+}
+/* Made for the pen and the finger; the bar scrolls sideways. Not the
+   buttons in its menus (.ink-menu), which have sizes of their own. */
+@media (pointer: coarse) {
+  .ink-selection-bar button:not(:where(.ink-menu *)) {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .ink-selection-bar .ink-selection-style {
+    width: var(--control-touch);
+  }
 }
 .ink-selection-dot {
   display: block;
@@ -32634,7 +32842,14 @@ h3 .block-reactions {
 }
 .survey-scale {
   display: grid;
+  grid-template-columns: repeat(var(--scale-count), minmax(0, 1fr));
   gap: 4px;
+}
+/* A phone is too narrow for 0 to 10 side by side: two rows. */
+@media (pointer: coarse) and (max-width: 600px) {
+  .survey-scale {
+    grid-template-columns: repeat(var(--scale-half), minmax(0, 1fr));
+  }
 }
 .survey-scale button {
   min-width: 0;
@@ -35731,6 +35946,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   content: none;
 }
 .document-editor sup.footnote-ref.ProseMirror-selectednode,
+.document-editor sup.meeting-cite.ProseMirror-selectednode,
+.document-editor sup.meeting-cite:focus-visible,
 .document-editor sup.footnote-ref:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
@@ -35972,6 +36189,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     0 18px 40px -12px var(--shade-25);
   animation: ai-panel-in var(--motion-fast) var(--ease-standard) both;
 }
+/* The panel itself has the focus while the answer is written. */
+.ai-writer:focus-visible {
+  outline: none;
+}
 @keyframes ai-panel-in {
   from {
     opacity: 0;
@@ -36038,7 +36259,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
 }
-.ai-writer-actions button[role="menuitem"] {
+.ai-writer-actions button.ai-writer-action {
   display: grid;
   justify-content: start;
   justify-items: start;
@@ -36048,11 +36269,11 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   text-align: left;
   transition: background-color var(--motion-base) var(--ease-out, ease);
 }
-.ai-writer-actions button[role="menuitem"]:focus-visible {
+.ai-writer-actions button.ai-writer-action:focus-visible {
   background: var(--hover);
 }
 @media (hover: hover) {
-  .ai-writer-actions button[role="menuitem"]:hover {
+  .ai-writer-actions button.ai-writer-action:hover {
     background: var(--hover);
   }
 }
@@ -36580,7 +36801,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .ProseMirror .ai-inserted {
     background: none;
   }
-  .ai-writer-actions button[role="menuitem"] {
+  .ai-writer-actions button.ai-writer-action {
     transition: none;
   }
 }
@@ -44528,6 +44749,7 @@ label.ws-search input {
 .notebook-menu button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;
@@ -45052,6 +45274,11 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 @media (hover: hover) {
   .notebook-selection-actions button:hover:not(:disabled) {
     background: var(--bg);
+  }
+}
+@media (pointer: coarse) {
+  .notebook-selection-actions button {
+    min-height: var(--control-touch);
   }
 }
 .notebook-selection-actions button:disabled {

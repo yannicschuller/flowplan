@@ -140,6 +140,8 @@ test("on-device AI: checkboxes written as “☐ …” become task items", asyn
   await page.keyboard.press("Enter");
   await expect(writer.locator(".ai-device-chip")).toHaveText("Auf diesem Gerät");
   await expect(writer.locator('.ai-preview ul[data-type="taskList"] > li')).toHaveCount(2);
+  // The field went with the question: the focus is on the answer's first button (#2023).
+  await expect(writer.locator(".ai-writer-buttons button").first()).toBeFocused();
   const [request] = await page.evaluate(() => (window as unknown as { __devicePrompts: { instructions: string; prompt: string }[] }).__devicePrompts);
   expect(request.prompt).toContain("Text:\n- Milch\n- Brot");
   expect(request.instructions).toContain("„- [ ] Aufgabe“");
@@ -152,7 +154,7 @@ test("Umwandeln in → Aufgaben, then → Nummerierte Liste: locally, no AI requ
   test.skip(info.project.name === "mobile", "Desktop run (⌘J)");
   await stubDevice(page, "nicht benutzt");
   const { editor, writer, aiRequests } = await setup(page, { enabled: false });
-  await writer.getByRole("menuitem", { name: /Umwandeln in/ }).click();
+  await writer.getByRole("button", { name: /Umwandeln in/ }).click();
   await writer.getByRole("group", { name: "Umwandeln in" }).getByRole("button", { name: "Aufgaben" }).click();
   await expect(writer).toHaveCount(0);
   await expectTasks(editor);
@@ -163,7 +165,7 @@ test("Umwandeln in → Aufgaben, then → Nummerierte Liste: locally, no AI requ
   await page.keyboard.press("Shift+ArrowUp");
   await page.keyboard.press("Shift+Home");
   await page.keyboard.press("Control+j");
-  await writer.getByRole("menuitem", { name: /Umwandeln in/ }).click();
+  await writer.getByRole("button", { name: /Umwandeln in/ }).click();
   await writer.getByRole("group", { name: "Umwandeln in" }).getByRole("button", { name: "Nummerierte Liste" }).click();
   await expect(editor.locator("ol > li")).toHaveCount(2);
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(0);

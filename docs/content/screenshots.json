@@ -86,8 +86,8 @@
         "height": 670
       },
       "alt": {
-        "de": "Der Dialog „Bereich verwalten“ für den Teamspace: links Allgemein, Zugriff, Darstellung sowie Lesen und Bibliothek, rechts der Name, Inhaltspflege, Bereich duplizieren und in der Gefahrenzone Bereich löschen",
-        "en": "The Manage space dialog for the Teamspace: General, Access, Appearance and Reading and library on the left, the name, content upkeep, duplicate space and, in the danger zone, delete space on the right"
+        "de": "Der Dialog „Bereichseinstellungen“ für den Teamspace: links Allgemein, Zugriff, Darstellung sowie Lesen und Bibliothek, rechts der Name, Inhaltspflege, Bereich duplizieren und in der Gefahrenzone Bereich löschen",
+        "en": "The Space settings dialog for the Teamspace: General, Access, Appearance and Reading and library on the left, the name, content upkeep, duplicate space and, in the danger zone, delete space on the right"
       },
       "caption": {
         "de": "Einen Bereich verwalten: Name, Zugriff, Darstellung und mehr.",

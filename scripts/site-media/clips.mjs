@@ -255,7 +255,7 @@ const MIA = {
       await sleep(700);
       await clickOn(page, page.locator(".text-menu-ai").first(), 600);
       await sleep(700);
-      await clickOn(page, page.locator(".ai-writer-actions").getByRole("menuitem", { name: /^(Shorten|Kürzen)/ }).first(), 600);
+      await clickOn(page, page.locator(".ai-writer-actions").getByRole("button", { name: /^(Shorten|Kürzen)/ }).first(), 600);
       await sleep(6000);
       const accept = page.getByRole("button", { name: /^(Replace|Ersetzen)$/ }).first();
       await accept.waitFor({ timeout: 60_000 });

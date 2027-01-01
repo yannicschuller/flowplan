@@ -93,7 +93,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") onClose();
   });
   // Keys pressed in the frame never reach this page: the page in it has an

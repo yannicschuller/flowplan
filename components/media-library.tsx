@@ -5,6 +5,7 @@ import { useT } from "./i18n";
 import { choiceKeys, tabStop } from "./choice-keys";
 import { openPdfPanel } from "./pdf-viewer";
 import { FileThumb, fileViewerProps } from "./file-thumb";
+import { fileMenu, readableFile } from "./file-menu";
 import { useItemMenu } from "./item-menu";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { api, Modal } from "./ui";
@@ -20,21 +21,14 @@ import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowSquareIn,
-  ArrowSquareOut,
   ArrowsMerge,
-  Database,
-  CopySimple,
-  FileText,
   FolderSimple,
   Images,
   SidebarSimple,
   LockSimple,
   PencilSimple,
-  Rows,
   Trash,
   UploadSimple,
-  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import type { MediaItem, MediaKind, MediaUsage } from "@/lib/media-library";
 
@@ -126,35 +120,21 @@ export function MediaLibrary({
           ? `#${item.chat.name}`
           : t("Chat", "Chat");
   function menuItems(item: MediaItem, element: HTMLElement): ContextMenuItem[] {
-    const items: ContextMenuItem[] = [
-      { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".media-thumb")?.click() },
-      item.chat
-        ? { icon: <FileText />, label: t("Im Chat öffnen", "Open in the chat"), run: () => openChat(item) }
-        : item.folder
-          ? { icon: <FolderSimple />, label: t(`Ordner „${item.pageTitle}“ öffnen`, `Open folder “${item.pageTitle}”`), run: () => onOpen(item.pageId) }
-          : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
-    ];
-    if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
-    if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
-    if (spaces && pages && !item.chat)
-      items.push(
-        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
-        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
-        ...(pages.some((p) => p.kind === "folder")
-          ? [
-              ...(item.folder && item.canDelete ? [{ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setFolderTarget({ mode: "move", item }) }] : []),
-              { icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setFolderTarget({ mode: "copy", item }) },
-            ]
-          : []),
-      );
-    if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
-    if (item.canVersion)
-      items.push(
-        { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(item) },
-        { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(item) },
-      );
-    if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
-    return items;
+    // Into a page or a folder: with the workspace's pages, not from a chat.
+    const placeable = !!spaces && !!pages && !item.chat;
+    const folders = placeable && pages.some((p) => p.kind === "folder");
+    return fileMenu(t, {
+      // Of an encrypted space the browser only gets what nobody can read.
+      ...(!item.encrypted && readableFile(item, t)),
+      open: () => element.querySelector<HTMLElement>(".media-thumb")?.click(),
+      asDatabase: item.asDatabase ? () => void sheetAsDatabase(item.url, t) : undefined,
+      ...(placeable && { asRecord: () => setTarget({ mode: "record", item }), insert: () => setTarget({ mode: "page", item }) }),
+      ...(folders && { move: item.folder && item.canDelete ? () => setFolderTarget({ mode: "move", item }) : undefined, copyTo: () => setFolderTarget({ mode: "copy", item }) }),
+      rename: item.canRename ? () => setRenaming(item.id) : undefined,
+      ...(item.canVersion && { newVersion: () => uploadFileVersion(item), versions: () => openFileVersions(item) }),
+      place: item.chat ? { kind: "chat", title: "", run: () => openChat(item) } : { kind: item.folder ? "folder" : "page", title: item.pageTitle, run: () => onOpen(item.pageId) },
+      trash: item.canDelete ? { run: () => void trash([item.id]), disabled: busy } : undefined,
+    });
   }
   async function load(offset: number, signal?: AbortSignal) {
     const request = ++requested.current;

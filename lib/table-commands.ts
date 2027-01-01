@@ -125,6 +125,34 @@ export function selectedLines(state: EditorState): { tablePos: number; kind: Tab
   return null;
 }
 
+// The cell with the caret (or the head of a cell selection).
+export function currentCell(state: EditorState): { tablePos: number; row: number; column: number } | null {
+  const { selection } = state;
+  const pos = selection instanceof CellSelection ? selection.$headCell.pos : selection.from;
+  const table = tableAround(state.doc, pos);
+  if (!table) return null;
+  const at = (cell: number) => {
+    const rect = table.map.findCell(cell - table.start);
+    return { tablePos: table.pos, row: rect.top, column: rect.left };
+  };
+  const $pos = state.doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const role = $pos.node(depth).type.spec.tableRole;
+    if (role === "cell" || role === "header_cell") return at($pos.before(depth));
+  }
+  return selection instanceof CellSelection ? at(pos) : null;
+}
+// Sent to the editor's element: components/table-controls.tsx opens the menu
+// of the current row, column or cells (`detail`), without its handle.
+export const TABLE_MENU_EVENT = "flowplan:table-menu";
+export type TableMenuKind = TableLine | "cells";
+// The menu that fits a selection of cells; null without one.
+export function menuOfCells(state: EditorState): TableMenuKind | null {
+  if (!(state.selection instanceof CellSelection)) return null;
+  const lines = selectedLines(state);
+  return lines && lines.from === lines.to ? lines.kind : "cells";
+}
+
 // A row above or below, a column left or right of `index` (side "after":
 // below or right). The new line takes the colour of none of its
 // neighbours; the header stays the header.

@@ -144,6 +144,31 @@
 .call-tile-action.on {
   background: var(--accent-strong);
 }
+/* Touch: drawn as small over the picture, apart so that their areas touch;
+   a tile with three of them is wide enough for all. */
+@media (pointer: coarse) {
+  .call-tile-actions {
+    top: 9px;
+    right: 9px;
+    gap: 18px;
+  }
+  .call-frame.small .call-tile-actions {
+    top: 11px;
+    right: 11px;
+    gap: 22px;
+  }
+  .call-tile-action {
+    position: relative;
+  }
+  .call-tile-action::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+  .call-view-strip:not([data-count="1"], [data-count="2"], .call-full *):has(.call-tile-action:nth-child(3)) {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
 /* A small screen in the strip. */
 .call-frame.small .call-stage {
   margin: 0;
@@ -464,6 +489,11 @@
   .side-panel-call.call-full .side-panel-head {
     height: 44px;
     min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .call-full .call-view-strip:has(.call-tile-action:nth-child(3)) {
+    width: 140px;
   }
 }
 

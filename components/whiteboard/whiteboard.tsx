@@ -713,6 +713,8 @@ export default function Whiteboard({
     penWidth = penSettings[penSettings.mode].width;
   const plusButton = useRef<HTMLButtonElement>(null),
     moderationButton = useRef<HTMLButtonElement>(null),
+    moreButton = useRef<HTMLButtonElement>(null),
+    actionsButton = useRef<HTMLButtonElement>(null),
     arrangeButton = useRef<HTMLButtonElement>(null),
     shapeButton = useRef<HTMLButtonElement>(null);
   // The arrange menu and the shapes take the arrow keys, Home and End;
@@ -1532,7 +1534,7 @@ export default function Whiteboard({
       e.stopPropagation();
       close();
       // Back to the button that opened the popover, as with menus.
-      const trigger = plusOpen ? plusButton.current : moderationOpen ? moderationButton.current : null;
+      const trigger = (plusOpen ? plusButton : moderationOpen ? moderationButton : actionsOpen ? actionsButton : moreButton).current;
       (trigger || container.current)?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", down, true);
@@ -4431,19 +4433,23 @@ export default function Whiteboard({
               <LockSimple size={16} />
             )}
           </button>
-          <button
-            aria-label={t("Löschen", "Delete")}
-            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
-            onClick={() => {
-              removeSelected();
-              setSelection(new Set());
-            }}
-          >
-            <Trash size={16} />
-          </button>
           </>
           )}
           </div>
+          {/* Outside the scroller: in view on phones without swiping. */}
+          {(layout.dock || !mind.hidesStyle(selected)) && (
+            <button
+              className="wb-style-delete"
+              aria-label={t("Löschen", "Delete")}
+              title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
+              onClick={() => {
+                removeSelected();
+                setSelection(new Set());
+              }}
+            >
+              <Trash size={16} />
+            </button>
+          )}
         </div>
       );
     })();
@@ -4933,6 +4939,7 @@ export default function Whiteboard({
   );
   const actionsToggle = (
     <button
+      ref={actionsButton}
       className={`wb-actions-toggle${actionsOpen ? " active" : ""}`}
       aria-label={t("Ansicht und Aktionen", "View and actions")}
       title={t("Ansicht und Aktionen", "View and actions")}
@@ -4968,7 +4975,11 @@ export default function Whiteboard({
   // The tools sheet goes away with a swipe down as well.
   const [moreSheet, setMoreSheet] = useState<HTMLDivElement | null>(null);
   useSheetDrag(moreSheet, moreOpen, { onDismiss: closeMore });
-  const closeActions = () => setActionsOpen(false);
+  const closeActions = () => {
+    setActionsOpen(false);
+    // Not lost with the chosen entry; what the entry opens takes it from here.
+    actionsButton.current?.focus({ preventScroll: true });
+  };
   const closePopovers = () => {
     setMoreOpen(false);
     setActionsOpen(false);
@@ -5070,10 +5081,14 @@ export default function Whiteboard({
       {moderationActive && <i className="wb-live-dot" aria-hidden />}
     </button>
   );
-  // The menu takes the keyboard when it opens.
+  // The menu takes the keyboard when it opens; so do the view and actions,
+  // which stand before their button in the document.
   useEffect(() => {
     if (moderationOpen) container.current?.querySelector<HTMLButtonElement>(".wb-moderation > button")?.focus({ preventScroll: true });
   }, [moderationOpen]);
+  useEffect(() => {
+    if (actionsOpen) container.current?.querySelector<HTMLButtonElement>(".wb-actions button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [actionsOpen]);
   // Frame by frame through the board without presenting (bottom bar).
   const goFrame = (step: number) => {
     if (!slides.length) return;
@@ -5989,6 +6004,7 @@ export default function Whiteboard({
             {dockKeys.map(railButton)}
             {panelSections.length > 0 && (
               <button
+                ref={moreButton}
                 className={`wb-more${moreOpen || panelTool ? " active" : ""}`}
                 aria-label={t("Weitere Werkzeuge", "More tools")}
                 title={panelTool ? panelTool.label : t("Weitere Werkzeuge", "More tools")}

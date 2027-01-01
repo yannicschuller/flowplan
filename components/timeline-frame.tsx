@@ -190,6 +190,9 @@ export function useTimelineFrame({
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(el);
+    // The title column's width changes with the outline on touch screens
+    // (app/timeline.css), the scroller's does not.
+    if (el.firstElementChild) observer?.observe(el.firstElementChild);
     return () => observer?.disconnect();
   }, [scroller]);
   function leftDay() {

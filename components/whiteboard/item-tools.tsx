@@ -8,7 +8,7 @@
 // and saving it as a template.
 // While a text is being edited, headings, lists and links go into the text
 // itself.
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Crop,
   DotsThree,
@@ -36,7 +36,8 @@ import { frameSequence } from "@/lib/whiteboard-frames";
 import { elementEntries } from "@/lib/whiteboard-element-menu";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { useBackLayer } from "../use-back-layer";
+import { FOCUSABLE } from "../dialog-focus";
+import { useMenuKeys } from "../menu-keys";
 
 type Props = {
   selected: WhiteboardItem[];
@@ -105,6 +106,35 @@ export function fitBarMenu(menu: HTMLElement | null) {
   const left = Math.max(Math.max(b.left, 0) + margin, Math.min(a.left, right - menu.offsetWidth));
   menu.style.left = `${left - a.left}px`;
 }
+// A popover of the bar (a field, choices): it takes the focus when it opens –
+// while a text is being edited, the caret stays there (`takeFocus`) –, Escape
+// closes it and goes back to its button, and its keys are not the board's.
+export function useBarPopover(open: boolean, close: () => void, takeFocus = true) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const keys = useMenuKeys<HTMLElement>({ open, close, trigger, autoFocus: false, dismissOnOutside: false });
+  const panel = keys.ref;
+  const take = useRef(takeFocus);
+  useEffect(() => {
+    take.current = takeFocus;
+  });
+  useEffect(() => {
+    if (open && take.current && !panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+  }, [open, panel]);
+  const ref = useCallback(
+    (node: HTMLElement | null) => {
+      panel.current = node;
+      fitBarMenu(node);
+    },
+    [panel],
+  );
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // An open list in it (Select) took the key.
+    if (e.defaultPrevented) return;
+    keys.onKeyDown(e);
+    if (e.key !== "Tab" && !e.ctrlKey && !e.metaKey) e.stopPropagation();
+  };
+  return { trigger, panel: { ref, onKeyDown } };
+}
 // Buttons that must not take the focus from the text being edited.
 const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
 
@@ -113,7 +143,10 @@ export function ItemTools(props: Props) {
   const t = useT();
   const { selected, items } = props;
   const [open, setOpen] = useState<"link" | "tags" | "more" | null>(null);
-  useBackLayer(!!open, () => setOpen(null));
+  const shut = () => setOpen(null);
+  const morePopover = useBarPopover(open === "more", shut, !props.editingText);
+  const linkPopover = useBarPopover(open === "link", shut, !props.editingText);
+  const tagsPopover = useBarPopover(open === "tags", shut);
   const [link, setLink] = useState("");
   const [tag, setTag] = useState("");
   const first = selected[0];
@@ -202,6 +235,7 @@ export function ItemTools(props: Props) {
           <span className="wb-arrange">
             <button
               {...keep}
+              ref={morePopover.trigger}
               aria-label={t("Mehr", "More")}
               title={t("Mehr Textformate", "More text formats")}
               aria-expanded={open === "more"}
@@ -209,7 +243,7 @@ export function ItemTools(props: Props) {
             >
               <DotsThree size={16} weight="bold" />
             </button>
-            {open === "more" && <MoreMenu {...props} close={() => setOpen(null)} />}
+            {open === "more" && <MoreMenu {...props} panel={morePopover.panel} close={shut} />}
           </span>
         </>
       )}
@@ -217,6 +251,7 @@ export function ItemTools(props: Props) {
         <span className="wb-arrange">
           <button
             {...keep}
+            ref={linkPopover.trigger}
             className={single.link ? "active" : ""}
             aria-label={t("Link", "Link")}
             aria-expanded={open === "link"}
@@ -229,7 +264,7 @@ export function ItemTools(props: Props) {
             <LinkSimple size={16} />
           </button>
           {open === "link" && (
-            <span ref={fitBarMenu} className="wb-arrange-menu wb-link-menu" role="dialog" aria-label={t("Link", "Link")}>
+            <span {...linkPopover.panel} className="wb-arrange-menu wb-link-menu" role="dialog" aria-label={t("Link", "Link")}>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -241,8 +276,8 @@ export function ItemTools(props: Props) {
                   autoFocus={!props.editingText}
                   onChange={(e) => setLink(e.target.value)}
                   onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Escape") setOpen(null);
+                    // Escape is the popover's.
+                    if (e.key !== "Escape") e.stopPropagation();
                   }}
                   placeholder={t("https://… oder Element-Link", "https://… or element link")}
                   aria-label={t("Link-Adresse", "Link address")}
@@ -275,11 +310,11 @@ export function ItemTools(props: Props) {
       )}
       {single?.type === "sticky" && (
         <span className="wb-arrange">
-          <button className={tags.length ? "active" : ""} aria-label={t("Tags", "Tags")} aria-expanded={open === "tags"} title={t("Tags", "Tags")} onClick={() => setOpen(open === "tags" ? null : "tags")}>
+          <button ref={tagsPopover.trigger} className={tags.length ? "active" : ""} aria-label={t("Tags", "Tags")} aria-expanded={open === "tags"} title={t("Tags", "Tags")} onClick={() => setOpen(open === "tags" ? null : "tags")}>
             <Tag size={16} />
           </button>
           {open === "tags" && (
-            <span ref={fitBarMenu} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Tags", "Tags")}>
+            <span {...tagsPopover.panel} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Tags", "Tags")}>
               {tags.length > 0 && (
                 <span className="wb-tags-edit">
                   {tags.map((x) => {
@@ -311,8 +346,8 @@ export function ItemTools(props: Props) {
                   maxLength={40}
                   onChange={(e) => setTag(e.target.value)}
                   onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Escape") setOpen(null);
+                    // Escape is the popover's.
+                    if (e.key !== "Escape") e.stopPropagation();
                   }}
                   placeholder={t("Neuer Tag", "New tag")}
                   aria-label={t("Neuer Tag", "New tag")}
@@ -354,7 +389,7 @@ export function ItemTools(props: Props) {
 // the element's size (#2026).
 // Every choice closes it, as a menu does: left open, it stayed over the
 // board – over the text being written – after a size or a typeface.
-function MoreMenu(props: Props & { close: () => void }) {
+function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["panel"]; close: () => void }) {
   const t = useT();
   const { textStyle, selected } = props;
   const first = selected[0];
@@ -375,7 +410,7 @@ function MoreMenu(props: Props & { close: () => void }) {
   const cover = single?.type === "sticky" && !single.locked ? single : null;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <span ref={fitBarMenu} className="wb-arrange-menu wb-more-menu" role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
+    <span {...props.panel} className="wb-arrange-menu wb-more-menu" role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (

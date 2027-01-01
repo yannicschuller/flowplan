@@ -48,7 +48,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent } from "../menu-sheet";
+import * as PageMenu from "../page-menu";
+import { useMedia } from "../use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
@@ -247,6 +249,7 @@ export function FocusSession({
     [dialog, setDialog] = useState<null | "info" | "due">(null),
     [note, setNote] = useState(""),
     [menuOpen, setMenuOpen] = useState(false),
+    sheetMenu = useMedia(SHEET_MEDIA),
     // The scratchpad (#812): open until closed, blank with every card.
     [scratch, setScratch] = useState(false);
   const busy = useRef(false),
@@ -741,7 +744,8 @@ export function FocusSession({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <MenuContent
+              <PageMenu.Content
+                sheet={sheetMenu}
                 collisionPadding={safeCollisionPadding()}
                 className="dropdown study-over"
                 align="end"
@@ -763,7 +767,7 @@ export function FocusSession({
                     withKeys
                   />
                 )}
-              </MenuContent>
+              </PageMenu.Content>
             </Dropdown.Portal>
           </Dropdown.Root>
         )}

@@ -101,7 +101,7 @@ Guests are people outside the team, such as customers or freelancers. They see o
 
 **Rename and delete:** in a group's dialog (**Manage**) change its name with **Rename**. Shares, space permissions, SSO mappings, AI rules and limits belong to the group itself and keep applying; only an exported [limits file](/account-limits) still names the group by its old name – export it again. **Delete group …** first shows where the group is used – access to spaces, shares of pages and databases, permissions on records, property visibility, SSO mappings, the instance's AI rules and limits – and asks to confirm. What the group granted goes; people keep the access they have in other ways. Properties only this group could see are then visible to the database's owners only. Groups from SCIM, LDAP or SSO – such as the billing service's plan groups – are not workspace groups and cannot be renamed or deleted here: they are managed where they come from. {since=0.13.0}
 
-Who has extra permissions in a space can also be seen and changed in the space itself: `…` → **Edit space …** → **Who has access** (see [Manage spaces](/pages-and-spaces#manage-spaces)). {since=0.13.0}
+Who has extra permissions in a space can also be seen and changed in the space itself: `…` → **Space settings …** → **Who has access** (see [Manage spaces](/pages-and-spaces#manage-spaces)). {since=0.13.0}
 
 With single sign-on, groups from the identity provider can maintain members and groups automatically – see [Map SSO groups](/sso-oidc#map-sso-groups-to-workspaces).
 

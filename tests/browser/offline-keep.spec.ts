@@ -62,6 +62,7 @@ test("offline settings: budget, persistent storage, storage per space and keepin
   // The space's "⋯" menu and the database's page menu say so too.
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
+  await menuLevel(page);
   await expect(page.getByRole("menuitemcheckbox", { name: /Offline behalten/ })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
@@ -73,6 +74,7 @@ test("offline settings: budget, persistent storage, storage per space and keepin
 
   // Switched off from the space's menu: the record goes with the next refresh.
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitemcheckbox", { name: /Offline behalten/ }).click();
   await expect.poll(cached, { timeout: 120_000 }).not.toContain(rowKey);
   expect((await marker()).keep).toEqual([]);

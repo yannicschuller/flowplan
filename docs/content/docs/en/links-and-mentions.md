@@ -96,7 +96,7 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 
 ## Embedding pages {since=0.13.0}
 
-**Embed page** shows another page or one of its sections live in a document – like `![[Note]]` in Obsidian. Type `/embed` (or choose **Add block below** in the block menu and then **Embed page**), search for the page and choose **Whole page** or a heading under **Section**; **Embed** inserts the block. It is quicker with `![[Title]]` or `![[Title#Heading]]` alone on a line – typed or pasted: when there is a document of that title, it becomes the embed.
+**Embed page** shows another page or one of its sections live in a document – like `![[Note]]` in Obsidian. Type `/embed` (or in the block menu **More → Add block below**, then **Embed page**), search for the page and choose **Whole page** or a heading under **Section**; **Embed** inserts the block. It is quicker with `![[Title]]` or `![[Title#Heading]]` alone on a line – typed or pasted: when there is a document of that title, it becomes the embed.
 
 - **Always current:** the block shows the content as it is right now. When someone changes the source, the embed follows within seconds, without reloading.
 - **A section** runs from its heading to the next heading of the same or a higher level. Renaming the heading keeps the section embedded.

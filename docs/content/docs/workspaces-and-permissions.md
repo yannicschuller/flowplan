@@ -101,7 +101,7 @@ Gäste sind Personen außerhalb des Teams, etwa Kunden oder Freelancer. Sie sehe
 
 **Umbenennen und löschen:** Im Dialog einer Gruppe (**Verwalten**) änderst du den Namen mit **Umbenennen**. Freigaben, Bereichsrechte, SSO-Zuordnungen, KI-Regeln und Grenzen hängen an der Gruppe selbst und gelten weiter; nur eine exportierte [Grenzen-Datei](/account-limits) nennt die Gruppe beim alten Namen – exportiere sie neu. **Gruppe löschen …** zeigt vorher, wo die Gruppe verwendet wird – Zugriff auf Bereiche, Freigaben von Seiten und Datenbanken, Rechte auf Einträge, Sichtbarkeit von Eigenschaften, SSO-Zuordnungen, KI-Regeln und Grenzen der Instanz – und fragt nach. Was die Gruppe gewährt hat, fällt weg; Personen behalten den Zugriff, den sie auf anderem Weg haben. Eigenschaften, die nur diese Gruppe sehen durfte, sehen danach nur noch die Besitzer der Datenbank. Gruppen aus SCIM, LDAP oder SSO – etwa die Tarifgruppen des Abrechnungsdienstes – sind keine Gruppen des Arbeitsbereichs und lassen sich hier weder umbenennen noch löschen: Sie werden dort verwaltet, wo sie herkommen. {since=0.13.0}
 
-Wer in einem Bereich zusätzliche Rechte hat, siehst und änderst du auch direkt im Bereich: `…` → **Bereich bearbeiten …** → **Wer hat Zugriff** (siehe [Bereiche verwalten](/pages-and-spaces#bereiche-verwalten)). {since=0.13.0}
+Wer in einem Bereich zusätzliche Rechte hat, siehst und änderst du auch direkt im Bereich: `…` → **Bereichseinstellungen …** → **Wer hat Zugriff** (siehe [Bereiche verwalten](/pages-and-spaces#bereiche-verwalten)). {since=0.13.0}
 
 Mit Single Sign-on können Gruppen des Identitätsanbieters Mitglieder und Gruppen automatisch pflegen – siehe [SSO-Gruppen zuordnen](/sso-oidc#sso-gruppen-arbeitsbereichen-zuordnen).
 

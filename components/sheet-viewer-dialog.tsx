@@ -92,7 +92,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
     // Escape in a filled filter empties it first.
     const field = event.target as HTMLInputElement | null;
     if (field?.classList?.contains("sheet-viewer-search") && field.value) return;
@@ -215,6 +215,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
               onKeyDown={(e) => {
                 if (e.key === "Escape" && query) {
                   e.preventDefault();
+                  e.stopPropagation();
                   setQuery("");
                 }
               }}

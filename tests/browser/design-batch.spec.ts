@@ -114,12 +114,16 @@ test("the page menu is grouped in labelled sections, appearance as a submenu", a
   // The same first entries as in the page tree's own menu.
   const first = info.project.name === "mobile" ? ["Teilen", "Umbenennen …", "Verschieben"] : ["Zu Favoriten", "Teilen", "Link kopieren", "Umbenennen …", "Verschieben", "Duplizieren", "Exportieren"];
   expect((await menu.getByRole("menuitem").allInnerTexts()).slice(0, first.length)).toEqual(first);
+  // The first level ends with the trash, in sight without scrolling.
+  if (info.project.name !== "mobile") expect((await menu.getByRole("menuitem").allInnerTexts()).slice(first.length)).toEqual(["Darstellung", "Mehr", "In den Papierkorb"]);
+  await expect(page.getByRole("menuitem", { name: "In den Papierkorb" })).toBeInViewport({ ratio: 1 });
   await menuLevel(page);
   for (const name of ["Bearbeiten", "Teilen & Export", "Ansicht", "Verwaltung"]) await expect(menu.getByRole("group", { name, exact: true })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Bearbeiten", exact: true }).getByRole("menuitem", { name: "Als Vorlage speichern" })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Teilen & Export", exact: true }).getByRole("menuitem", { name: "Drucken / PDF" })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Verwaltung", exact: true }).getByRole("menuitem", { name: "Versionsverlauf" })).toBeVisible();
   if (info.project.name === "mobile") await menu.getByRole("menuitem", { name: "Zurück", exact: true }).click();
+  else await page.keyboard.press("ArrowLeft");
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeVisible();
   if (info.project.name === "mobile") {
     // The sheet: appearance is a level of its own.

@@ -9,22 +9,16 @@
 import "@/app/folder.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  ArrowSquareOut,
-  ClockCounterClockwise,
-  CopySimple,
   DotsThree,
-  DownloadSimple,
   FileImage,
   FileZip,
   FolderSimple,
   FolderSimplePlus,
   ListBullets,
   LockKey,
-  PencilSimple,
   SortAscending,
   SortDescending,
   SquaresFour,
-  Trash,
   TreeStructure,
   UploadSimple,
   X,
@@ -38,6 +32,7 @@ import { useLocalFileViewer } from "./local-file-viewer";
 import { SecretPreview, SecretVersionsDialog, type Preview } from "./encrypted-folder-dialogs";
 import { loadPictures, loadSecretFolder, pictureOf, readSecretFile, renameSecretFile, saveBlob, uploadSecretVersion, zipSecretFolder, type SecretListing } from "./encrypted-files";
 import { FileThumb } from "./file-thumb";
+import { fileMenu } from "./file-menu";
 import { acceptedFor } from "./file-versions";
 import { FOLDER_PICKER } from "./folder-tree-uploads";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
@@ -281,19 +276,19 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
   function menuItems(file: SecretFile): ContextMenuItem[] {
     const many = selected.size > 1 && selected.has(file.id) ? chosen : null;
     const them = many ?? [file];
-    const readable = them.every((f) => !f.broken);
-    const items: ContextMenuItem[] = many ? [] : [{ icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), disabled: !readable, run: () => void open(file) }];
-    items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: !readable, run: () => void download(them) });
-    if (!many && canEdit)
-      items.push(
-        { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), disabled: !readable, run: () => void rename(file) },
-        { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), disabled: !readable, run: () => pickVersion(file) },
-      );
-    if (!many) items.push({ icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), disabled: !readable, run: () => setVersions(file) });
-    if (canEdit) items.push({ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setTarget({ mode: "move", files: them }) });
-    items.push({ icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), disabled: !readable, run: () => setTarget({ mode: "copy", files: them }) });
-    if (canEdit) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash(them) });
-    return items;
+    const disabled = them.some((f) => f.broken);
+    return fileMenu(t, {
+      ...(many
+        ? { many: many.length }
+        : {
+            open: { run: () => void open(file), disabled },
+            versions: { run: () => setVersions(file), disabled },
+            ...(canEdit && { rename: { run: () => void rename(file), disabled }, newVersion: { run: () => pickVersion(file), disabled } }),
+          }),
+      download: { run: () => void download(them), disabled },
+      copyTo: { run: () => setTarget({ mode: "copy", files: them }), disabled },
+      ...(canEdit && { move: () => setTarget({ mode: "move", files: them }), trash: { run: () => void trash(them), disabled: busy } }),
+    });
   }
 
   // Files of this folder onto another one; files from the computer onto this

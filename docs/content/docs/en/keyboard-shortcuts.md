@@ -63,21 +63,21 @@ Two letters one after the other, first <kbd>G</kbd>, then the second, take you t
 
 ## Your own shortcuts
 
-<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> at the bottom of the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: then press the new combination; <kbd>Esc</kbd> cancels. It applies at once, for your account on all devices and browsers.
+<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> in the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: press the new combination; <kbd>Esc</kbd> cancels. It applies at once for your account on all devices.
 
-The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
+The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
-- The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default. Your own are marked **Custom**.
+- The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default.
 - **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.18.0}
 - The shortcuts of the editor, page tree, presentations and split view are fixed.
 
-For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press any digit. {since=0.14.1}
+For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press a digit. {since=0.14.1}
 
-While changing, a letter or digit becomes a [key sequence](#go-to-key-sequences) if you press a second key right away; otherwise it counts alone. {since=0.14.0}
+While changing, a letter or digit becomes a [key sequence](#go-to-key-sequences) if a second key follows right away. {since=0.14.0}
 
 In the [iPad app](/mobile-capture#ipad-windows-keyboard-and-handoff) with a hardware keyboard, holding <kbd>⌘</kbd> lists the shortcuts with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, your own included.
 
-The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> on a Mac, <kbd>Ctrl</kbd> <kbd>Alt</kbd> elsewhere); the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
+The overview names the keys as your device does. The API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
 
 ## In a document
 
@@ -109,6 +109,7 @@ The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> o
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | With a table column selected: move the column left / right |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, also selected blocks or a selected table row or column |
 | <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6} |
+| ++⌥ F10++ | Open the text menu, with table cells selected their menu {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | With blocks selected: copy / cut them; <kbd>⌘</kbd> <kbd>V</kbd> pastes them back as blocks, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |

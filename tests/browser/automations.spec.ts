@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // A suggested rule sets the completion date; a workflow blocks a skipped step.
 test("automations and workflow from the database menu", async ({ page }, info) => {
@@ -30,6 +31,7 @@ test("automations and workflow from the database menu", async ({ page }, info) =
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "A", status: "Offen" } });
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Automationen/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /Wenn Status → Erledigt, Datum setzen/ }).click();
@@ -46,6 +48,7 @@ test("automations and workflow from the database menu", async ({ page }, info) =
 
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
   // The tool is "Statusregeln und Erledigt" since workflows came (#168).
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Statusregeln und Erledigt/ }).click();
   await dialog.getByLabel("Erlaubte Wechsel und Pflichtfelder festlegen").check();
   await dialog.getByLabel("Von Offen nach Erledigt").uncheck();

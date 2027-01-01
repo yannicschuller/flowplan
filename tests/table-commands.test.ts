@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import * as Y from "yjs";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-table-commands-"));
@@ -217,4 +217,22 @@ test("cell colours survive storage, HTML cleaning and Markdown; anything else is
   const hand = roundTrip(markdownToHtml('<!-- flowplan:cells 0.0=red 0.1=teal -->\n| a | b |\n| --- | --- |\n| c | d |'));
   assert.match(hand, /<th[^>]* data-block-color="red"/);
   assert.doesNotMatch(hand, /teal/);
+});
+
+test("the menu that fits the caret or the selected cells", () => {
+  const state = make();
+  const table = commands.tableAt(state.doc, TABLE)!;
+  const at = (row: number, column: number) => table.start + table.map.map[row * table.map.width + column];
+  assert.equal(commands.currentCell(state), null);
+  // The caret in the text of "c1".
+  const caret = state.apply(state.tr.setSelection(TextSelection.create(state.doc, at(1, 2) + 2)));
+  assert.deepEqual(commands.currentCell(caret), { tablePos: TABLE, row: 1, column: 2 });
+  assert.equal(commands.menuOfCells(caret), null);
+  const row = apply(state, commands.selectLine(TABLE, "row", 1));
+  assert.equal(commands.currentCell(row)?.row, 1);
+  assert.equal(commands.menuOfCells(row), "row");
+  assert.equal(commands.menuOfCells(apply(state, commands.selectLine(TABLE, "column", 2))), "column");
+  const block = state.apply(state.tr.setSelection(CellSelection.create(state.doc, at(1, 0), at(2, 1))));
+  assert.equal(commands.menuOfCells(block), "cells");
+  assert.deepEqual(commands.currentCell(block), { tablePos: TABLE, row: 2, column: 1 });
 });

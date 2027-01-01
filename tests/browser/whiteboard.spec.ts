@@ -733,10 +733,16 @@ test("phones: tool options close by tapping, a tap on the board deselects, one r
   expect(bar.x).toBeGreaterThanOrEqual(0);
   expect(bar.x + bar.width).toBeLessThanOrEqual(boardBox.x + boardBox.width + 0.5);
   // Layout heights: the bar scales in (menu-in), its boxes are smaller meanwhile.
-  const small = await styleBar.locator("button:not(.wb-swatch)").evaluateAll((buttons) =>
+  const small = await styleBar.locator("button:not(.wb-swatch, .wb-own-color-button)").evaluateAll((buttons) =>
     buttons.filter((b) => (b as HTMLElement).offsetParent && (b as HTMLElement).offsetHeight < 40).length,
   );
   expect(small).toBe(0);
+  // The colours are circles; what takes the finger around them is larger.
+  const reach = await styleBar.locator(".wb-swatch, .wb-own-color-button").evaluateAll((buttons) =>
+    buttons.filter((b) => (b as HTMLElement).offsetParent).map((b) => parseFloat(getComputedStyle(b, "::after").height)),
+  );
+  expect(reach.length).toBeGreaterThan(0);
+  expect(Math.min(...reach)).toBeGreaterThanOrEqual(44);
   // A tap on the empty board lets go of it, like a click with the mouse.
   await dock.getByRole("button", { name: "Auswählen", exact: true }).tap();
   await expect(styleBar).toBeVisible();

@@ -7,8 +7,8 @@
 // actions: reply, reply all, forward, archive, delete, flag, unread, move,
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { loadView } from "../load-view";
 import {
   Archive,
@@ -17,13 +17,10 @@ import {
   ArrowBendUpRight,
   CaretLeft,
   CaretUp,
-  ClockCountdown,
   DotsThree,
   DownloadSimple,
   EnvelopeOpen,
-  EnvelopeSimple,
   Flag,
-  FolderSimple,
   ImageBroken,
   Paperclip,
   PencilSimple,
@@ -33,23 +30,24 @@ import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/lib/mail/mime";
 import { frameDocument, linkify } from "@/lib/mail-app/content";
 import { htmlWithoutQuote, splitQuote } from "@/lib/mail-app/quotes";
+import { finalRemoval } from "@/lib/mail-app/selection";
 import { attachmentView } from "@/lib/mail-app/attachment-view";
-import { isFlagged, isUnread, type ListedEnvelope } from "@/lib/mail-app/inbox";
+import { isFlagged, isUnread, threadRows, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
-import { MenuContent, MenuSubContent } from "../menu-sheet";
-import { safeCollisionPadding } from "../safe-area";
+import { layerHost } from "../layer-host";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { confirmRemoval } from "./confirm-removal";
-import { FolderIcon, folderName } from "./folder-icon";
 import { moving } from "./undo-move";
 import type { MovedMail } from "@/lib/mail-app/moved";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
-import { MailLinkMenuItems, MailAiBar, type MailLinkAction } from "./mail-actions";
+import { MailAiBar, type MailLinkAction } from "./mail-actions";
+import { removeText } from "./mail-menu";
+import { MailRowMenu } from "./mail-row-menu";
 
 export type ReplyKind = "reply" | "replyAll" | "forward";
 
@@ -114,6 +112,8 @@ export function MailReader({
   const [error, setError] = useState<unknown>(null);
   const [loadOnce, setLoadOnce] = useState(false);
   const [quoteShown, setQuoteShown] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
+  const wasOpen = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const ownId = useId();
   const headingId = embedded ? ownId : "mail-reader-subject";
@@ -191,7 +191,6 @@ export function MailReader({
   const date = mail?.date ?? new Date(envelope.date);
   const dateText = date.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const flagged = isFlagged(envelope);
-  const folders = snapshot.folders[account] ?? [];
   const archive = runtime.folderOf(account, "archive");
   const act = (work: () => Promise<unknown>, closes = false) => {
     if (closes) onClosed();
@@ -273,67 +272,44 @@ export function MailReader({
         {archive && archive.path !== folder && (
           <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
         )}
-        <IconButton label={t("Löschen (#)", "Delete (#)")} icon={<Trash size={18} />} onClick={() => void remove()} />
+        <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders), true)} icon={<Trash size={18} />} onClick={() => void remove()} />
         <IconButton
           label={flagged ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)")}
           active={flagged}
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
         />
-        <Dropdown.Root>
-          <Dropdown.Trigger asChild>
-            <IconButton label={t("Weitere Aktionen", "More actions")} icon={<DotsThree size={18} weight="bold" />} />
-          </Dropdown.Trigger>
-          <Dropdown.Portal>
-            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown mail-menu" align="end" sideOffset={4}>
-              <Dropdown.Item className="dropdown-item" onSelect={() => act(() => runtime.setFlag(account, folder, [uid], "\\Seen", false), true)}>
-                <EnvelopeSimple />
-                {t("Als ungelesen markieren (U)", "Mark as unread (U)")}
-              </Dropdown.Item>
-              {folders.length > 1 && (
-                <Dropdown.Sub>
-                  <Dropdown.SubTrigger className="dropdown-item">
-                    <FolderSimple />
-                    {t("Verschieben nach …", "Move to …")}
-                  </Dropdown.SubTrigger>
-                  <Dropdown.Portal>
-                    <MenuSubContent className="dropdown mail-menu" collisionPadding={safeCollisionPadding()}>
-                      {folders
-                        .filter((f) => f.selectable && f.path !== folder)
-                        .map((f) => (
-                          <Dropdown.Item key={f.path} className="dropdown-item" onSelect={() => leave(() => runtime.move(account, folder, [uid], f.path))}>
-                            <FolderIcon use={f.use} />
-                            {folderName(f, t)}
-                          </Dropdown.Item>
-                        ))}
-                    </MenuSubContent>
-                  </Dropdown.Portal>
-                </Dropdown.Sub>
-              )}
-              {onSnooze && (
-                <Dropdown.Item className="dropdown-item" onSelect={() => onSnooze([envelope])}>
-                  <ClockCountdown />
-                  {t("Zurückstellen …", "Snooze …")}
-                </Dropdown.Item>
-              )}
-              {mail && <MailLinkMenuItems onSelect={(action) => onLink(action, mail)} />}
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Item
-                className="dropdown-item"
-                disabled={!mail}
-                onSelect={() =>
-                  act(async () => {
-                    const raw = await runtime.raw(account, folder, uid);
-                    if (raw) downloadBlob(`${(mail?.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([raw as BlobPart], { type: "message/rfc822" }));
-                  })
-                }
-              >
-                <DownloadSimple />
-                {t("Als .eml herunterladen", "Download as .eml")}
-              </Dropdown.Item>
-            </MenuContent>
-          </Dropdown.Portal>
-        </Dropdown.Root>
+        <IconButton
+          label={t("Weitere Aktionen", "More actions")}
+          icon={<DotsThree size={18} weight="bold" />}
+          aria-haspopup="menu"
+          aria-expanded={!!menu}
+          // A press on it while its menu is open closes the menu, not more.
+          onPointerDown={() => void (wasOpen.current = !!menu)}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const from = e.currentTarget;
+            if (!(wasOpen.current && e.detail)) setMenu({ x: box.right - 230, y: box.bottom + 4, from });
+            wasOpen.current = false;
+          }}
+        />
+        {menu &&
+          createPortal(
+            <MailRowMenu
+              reader
+              row={threadRows([envelope], { threads: false })[0]}
+              x={menu.x}
+              y={menu.y}
+              onClose={() => {
+                setMenu(null);
+                menu.from.focus({ preventScroll: true });
+              }}
+              onLink={onLink}
+              onLeaves={onClosed}
+              onSnooze={onSnooze}
+            />,
+            layerHost(menu.from),
+          )}
       </div>
       {!embedded && head}
       {ctx.boot.ai && mail && <MailAiBar envelope={envelope} mail={mail} onDraftReply={(text) => onReply("reply", mail, text)} />}

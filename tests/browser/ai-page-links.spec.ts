@@ -120,7 +120,7 @@ test("the writing assistant links existing pages: preview, list, real links; swi
     await page.keyboard.press("Control+j");
     await expect(toggle).toBeChecked();
     if (shots) await page.screenshot({ path: `${shots}/selection.png` });
-    await writer.getByRole("menuitem", { name: /Umformulieren/ }).click();
+    await writer.getByRole("button", { name: /Umformulieren/ }).click();
     await expect(writer.locator(`.ai-preview a[href="/#page=${budget}"]`)).toHaveText(`Umzugsbudget ${tag}`);
     await expect(writer.locator(".ai-writer-linked")).toContainText(`Umzugsbudget ${tag}`);
     await writer.getByRole("button", { name: "Verwerfen" }).click();

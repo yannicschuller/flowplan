@@ -90,7 +90,7 @@ export function ShareDialog({
   space?: Space;
   // Members of a team space; null: not known (a private space, a guest).
   spaceMembers: number | null;
-  // "Bereich verwalten", for those who may.
+  // "Bereichseinstellungen …", for those who may.
   onManageSpace?: () => void;
   act: (input: Record<string, unknown>) => Promise<unknown>;
   onChanged: () => void;
@@ -262,7 +262,7 @@ export function ShareDialog({
                 </span>
                 {onManageSpace && (
                   <button type="button" className="sh-link-button" onClick={onManageSpace}>
-                    {t("Bereich verwalten", "Manage space")}
+                    {t("Bereichseinstellungen …", "Space settings …")}
                   </button>
                 )}
               </p>

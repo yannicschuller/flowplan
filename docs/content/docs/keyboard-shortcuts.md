@@ -68,9 +68,9 @@ Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Fa
 Das Suchfeld oben filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
-- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.
+- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
 - **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
-- Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.
+- Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
 
@@ -78,7 +78,7 @@ Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tast
 
 In der [iPad-App](/mobile-capture#ipad-fenster-tastatur-und-handoff) mit Hardware-Tastatur listet das iPad die Kürzel mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>, auch deine eigenen, wenn du <kbd>⌘</kbd> hältst.
 
-Die Übersicht nennt die Tasten wie dein Gerät: auf dem Mac <kbd>⌘</kbd> und <kbd>⌥</kbd>, sonst <kbd>Ctrl</kbd> und <kbd>Alt</kbd>. Der API-Befehl `shortcuts.save` speichert dieselben Einstellungen ([API und Webhooks](/api-and-webhooks)).
+Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl `shortcuts.save` speichert dieselben Einstellungen ([API und Webhooks](/api-and-webhooks)).
 
 ## Im Dokument
 
@@ -110,6 +110,7 @@ Die Übersicht nennt die Tasten wie dein Gerät: auf dem Mac <kbd>⌘</kbd> und 
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Bei ausgewählter Tabellenspalte: Spalte nach links / rechts |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte |
 | <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6} |
+| ++⌥ F10++ | Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden; <kbd>⌘</kbd> <kbd>V</kbd> fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In einer Überschrift: ihren [Abschnitt ein- oder ausklappen](/reading-and-presenting#abschnitte-einklappen); in einem [aufklappbaren Block](/documents#aufklappbare-bloecke): ihn ein- oder ausklappen |

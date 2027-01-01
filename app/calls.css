@@ -74,6 +74,16 @@
   margin: -3px 0;
   color: inherit;
 }
+@media (pointer: coarse) {
+  .call-notice .icon-button {
+    position: relative;
+  }
+  .call-notice .icon-button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+}
 
 /* A shared screen with the pointers on it. */
 .call-stage {
@@ -272,6 +282,12 @@
 .call-control.small {
   width: 32px;
   height: 32px;
+}
+@media (pointer: coarse) {
+  .call-control.small {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
 }
 @media (hover: hover) {
   .call-control:hover:not(:disabled) {
@@ -1004,6 +1020,26 @@
   visibility: visible;
 }
 
+/* The same menus on a phone: the bottom sheet's rows (app/mobile-ux.css). */
+.call-menu-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.call-menu-sheet-list .call-reactions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--control-touch), 1fr));
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.call-menu-sheet-list .call-reaction {
+  justify-content: center;
+  width: auto;
+  height: 48px;
+  font-size: var(--text-xl);
+  text-align: center;
+}
+
 /* Microphone and camera with the arrow to their settings beside them. */
 .call-split {
   display: flex;
@@ -1063,10 +1099,33 @@
 @media (pointer: coarse) {
   .call-split {
     flex-basis: 44px;
-    min-width: 30px;
+    min-width: 44px;
   }
   .call-split-arrow {
     display: none;
+  }
+  /* For a finger they keep 44 px; what does not fit goes on a second row. */
+  .call-toolbar {
+    gap: 8px;
+  }
+  .call-toolbar-main {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .call-toolbar .call-control {
+    min-width: var(--control-touch);
+  }
+  .call-toolbar .call-control.leave {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .call-toolbar .call-split .call-control {
+    min-width: 0;
+  }
+  .call-split .call-control::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
   }
 }
 
@@ -1248,6 +1307,17 @@
 .call-roster-actions .icon-button {
   width: 28px;
   height: 28px;
+}
+/* Touch: on a line of their own below the name. */
+@media (pointer: coarse) {
+  .call-roster-actions {
+    flex-wrap: wrap;
+    grid-column: 2 / -1;
+  }
+  .call-roster-actions .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
 }
 .call-roster-more {
   display: flex;

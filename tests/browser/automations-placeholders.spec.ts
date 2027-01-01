@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // The placeholder picker of a rule's "Aufgabe erstellen" (#413): the {}
 // button and typing "{{" open the workflow editor's picker with the
@@ -34,6 +35,7 @@ test("the placeholder picker fills a rule's task text and heading", async ({ pag
 
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Automationen/ }).click();
   const dialog = page.getByRole("dialog", { name: /^Automationen ·/ });
   await dialog.getByRole("button", { name: "Eigene Regel" }).click();

@@ -158,6 +158,7 @@ export function InkSelectionBar({
     >
       <MenuAvoid.Provider value={avoid}>
         <div className="ink-selection-row">
+        <div className="ink-bar-scroll">
         <InkPopover
           label={t("Farbe und Stärke", "Colour and width")}
           className="ink-selection-style"
@@ -211,8 +212,9 @@ export function InkSelectionBar({
           : pens && onConvert && button(t("In Text umwandeln", "Convert to text"), <TextAa size={17} />, onConvert, "", { className: "ink-convert" })}
         {onOutline && heading && button(t("Als Überschrift ins Inhaltsverzeichnis", "Add to the contents as a heading"), <TextHOne size={17} />, () => onOutline(heading, Math.max(0, box.y)), "", { className: "ink-outline" })}
         {onSticker && button(t("Als Sticker speichern", "Save as sticker"), <Sticker size={17} />, () => onSticker(items), "", { className: "ink-sticker" })}
+        </div>
         <InkSizeMenu items={items} onSave={(to) => editor.change(page, (list) => resizeInk(list, new Set(items.map((i) => i.id)), to))} />
-        {button(t("Auswahl löschen", "Delete selection"), <Trash size={17} />, () => editor.deleteSelection(), "Delete")}
+        {button(t("Auswahl löschen", "Delete selection"), <Trash size={17} />, () => editor.deleteSelection(), "Delete", { className: "ink-bar-delete" })}
       </div>
       {look && <TextStyleBar className="ink-selection-row" look={look} onChange={(patch, merge) => editor.styleSelectionText(patch, merge)} />}
       {converting && aiPageId && (

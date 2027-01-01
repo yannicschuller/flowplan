@@ -86,10 +86,12 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
   await image.dblclick({ position: { x: 40, y: 200 } });
   await expect(dialog.getByRole("button", { name: "Rückgängig" })).toBeEnabled();
   await dialog.getByRole("radio", { name: "Radierer" }).click();
-  // The arrow keys choose a colour (#2024).
+  // The bar is one Tab stop: the arrow keys move in it, Enter chooses.
   await dialog.getByRole("radio", { name: "Farbe Rot" }).click();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("radio", { name: "Farbe Orange" })).toBeFocused();
+  await expect(dialog.getByRole("radio", { name: "Farbe Rot" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
   await expect(dialog.getByRole("radio", { name: "Farbe Orange" })).toHaveAttribute("aria-checked", "true");
   const again = (await canvas.boundingBox())!;
   await page.mouse.move(again.x + 110, again.y + 150);

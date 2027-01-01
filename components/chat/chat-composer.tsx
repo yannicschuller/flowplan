@@ -464,13 +464,13 @@ export function ChatComposer({
         <span className="chat-composer-tools" role="group" aria-label={t("Formatieren und einfügen", "Format and insert")}>
           {tools === "all" && (
             <>
-              <button type="button" className="icon-button" disabled={disabled} aria-label={t("Fett", "Bold")} title={t("Fett", "Bold")} onClick={() => wrap("**")}>
+              <button type="button" className="icon-button chat-format" disabled={disabled} aria-label={t("Fett", "Bold")} title={t("Fett", "Bold")} onClick={() => wrap("**")}>
                 <TextB size={16} />
               </button>
-              <button type="button" className="icon-button" disabled={disabled} aria-label={t("Kursiv", "Italic")} title={t("Kursiv", "Italic")} onClick={() => wrap("_")}>
+              <button type="button" className="icon-button chat-format" disabled={disabled} aria-label={t("Kursiv", "Italic")} title={t("Kursiv", "Italic")} onClick={() => wrap("_")}>
                 <TextItalic size={16} />
               </button>
-              <button type="button" className="icon-button" disabled={disabled} aria-label={t("Code", "Code")} title={t("Code", "Code")} onClick={() => wrap("`")}>
+              <button type="button" className="icon-button chat-format" disabled={disabled} aria-label={t("Code", "Code")} title={t("Code", "Code")} onClick={() => wrap("`")}>
                 <Code size={16} />
               </button>
             </>

@@ -94,12 +94,13 @@ export function Menu({ label, icon, text, children, className, wide, disabled, o
     </ToolbarDropdown>
   );
 }
-export const Item = ({ icon, children, onSelect, checked, danger, disabled, shortcut }: { icon?: ReactNode; children: ReactNode; onSelect: () => void; checked?: boolean; danger?: boolean; disabled?: boolean; shortcut?: string }) => (
-  <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} onSelect={onSelect} disabled={disabled}>
+// With `checked` (also false) one of several choices, with `toggle` a switch.
+export const Item = ({ icon, children, onSelect, checked, toggle, danger, disabled, shortcut }: { icon?: ReactNode; children: ReactNode; onSelect: () => void; checked?: boolean; toggle?: boolean; danger?: boolean; disabled?: boolean; shortcut?: string }) => (
+  <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} {...(checked === undefined ? {} : { role: toggle ? "menuitemcheckbox" : "menuitemradio", "aria-checked": checked })} onSelect={onSelect} disabled={disabled}>
     {icon}
     <span className="os-item-name">{children}</span>
     {shortcut && <kbd>{shortcut}</kbd>}
-    {checked && <Check size={14} aria-hidden />}
+    {checked && <Check size={14} data-state="checked" aria-hidden />}
   </Dropdown.Item>
 );
 
@@ -113,7 +114,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
   const own = useRef<HTMLInputElement>(null);
   const names = [t("Hintergrund", "Background"), t("Text", "Text"), t("Hintergrund 2", "Background 2"), t("Text 2", "Text 2"), ...[1, 2, 3, 4, 5, 6].map((n) => t(`Akzent ${n}`, `Accent ${n}`))];
   const swatch = (colour: string, name: string) => (
-    <Dropdown.Item key={name + colour} role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} className="os-swatch" aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
+    <Dropdown.Item key={name + colour} className="os-swatch" role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
   );
   const tints = [0, 0.75, 0.5, -0.25];
   return (
@@ -328,10 +329,10 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
           <Button variant="ghost" icon={slide.hidden ? <Eye /> : <EyeSlash />} onClick={() => slide.setHidden(!slide.hidden)}>
             {slide.hidden ? t("Folie einblenden", "Show slide") : t("Folie ausblenden", "Hide slide")}
           </Button>
-          <Button variant="ghost" icon={<Trash />} onClick={() => slide.remove?.()} disabled={!slide.remove}>
-            {t("Folie löschen", "Delete slide")}
-          </Button>
         </div>
+        <Button variant="ghost" className="os-bar-delete" title={t("Folie löschen", "Delete slide")} aria-label={t("Folie löschen", "Delete slide")} icon={<Trash />} onClick={() => slide.remove?.()} disabled={!slide.remove}>
+          {t("Folie löschen", "Delete slide")}
+        </Button>
       </div>
     );
   const { text, fill, line, back } = format,
@@ -399,14 +400,14 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
                 <Dropdown.Label className="menu-label">{t("Stärke", "Width||line")}</Dropdown.Label>
                 <div className="os-widths">
                   {[1, 2, 3, 4.5, 6].map((pt) => (
-                    <Dropdown.Item key={pt} className="dropdown-item" data-on={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3 || undefined} onSelect={() => line.set({ ...line.value!, w: pt * 2 })}>
+                    <Dropdown.Item key={pt} className="dropdown-item" role="menuitemradio" aria-checked={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3} data-on={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3 || undefined} onSelect={() => line.set({ ...line.value!, w: pt * 2 })}>
                       {pt} pt
                     </Dropdown.Item>
                   ))}
                 </div>
                 <div className="os-widths">
                   {([["", t("Durchgezogen", "Solid")], ["dash", t("Gestrichelt", "Dashed")], ["sysDot", t("Gepunktet", "Dotted")]] as const).map(([d, name]) => (
-                    <Dropdown.Item key={d} className="dropdown-item" data-on={(line.value?.d ?? "") === d || undefined} onSelect={() => { const { d: _d, ...rest } = line.value!; line.set(d ? { ...rest, d } : rest); }}>
+                    <Dropdown.Item key={d} className="dropdown-item" role="menuitemradio" aria-checked={(line.value?.d ?? "") === d} data-on={(line.value?.d ?? "") === d || undefined} onSelect={() => { const { d: _d, ...rest } = line.value!; line.set(d ? { ...rest, d } : rest); }}>
                       {name}
                     </Dropdown.Item>
                   ))}
@@ -420,7 +421,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
             <Menu label={t("Zeilen", "Rows")} icon={<Rows aria-hidden />} onClosed={back}>
               <Item onSelect={() => format.table!.row("above")}>{t("Zeile darüber einfügen", "Insert row above")}</Item>
               <Item onSelect={() => format.table!.row("below")}>{t("Zeile darunter einfügen", "Insert row below")}</Item>
-              <Item checked={format.table.header} onSelect={() => format.table!.setHeader(!format.table!.header)}>
+              <Item toggle checked={format.table.header} onSelect={() => format.table!.setHeader(!format.table!.header)}>
                 {t("Kopfzeile", "Header row")}
               </Item>
               <Item danger onSelect={() => format.table!.row("delete")}>{t("Zeile löschen", "Delete row")}</Item>
@@ -452,8 +453,8 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
           </Menu>
         )}
         <IconButton label={t("Duplizieren", "Duplicate")} icon={<Copy />} onClick={format.duplicate} />
-        <IconButton label={t("Löschen", "Delete")} icon={<Trash />} onClick={format.remove} />
       </div>
+      <IconButton className="os-bar-delete" label={t("Löschen", "Delete")} icon={<Trash />} onClick={format.remove} />
     </div>
   );
 }

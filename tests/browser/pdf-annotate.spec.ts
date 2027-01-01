@@ -252,6 +252,18 @@ test("holding the pen snaps a line; the lasso moves and recolours it; ⌘S saves
   expect(moved.points[1]).toBeGreaterThan(y0 + 40);
   const versions = await (await page.request.get(`${url}/ink?versions=1`)).json();
   expect(versions.versions.length).toBe(2);
+  // Their menu: walked with the arrows; Escape closes it, not the viewer.
+  const button = tools.getByRole("button", { name: "Versionen" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Versionen" });
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem").nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(tools).toBeVisible();
 });
 
 // Two fingers zoom the pages as in notebooks (components/notebook/use-pinch-zoom.ts):

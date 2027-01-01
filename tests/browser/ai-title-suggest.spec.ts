@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { recordMore } from "./phone-record";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -193,8 +194,10 @@ test("a record: “Weitere Aktionen” suggests its title, applied to the title 
     // opens: open it (again) until the item holds still.
     await expect(async () => {
       const items = page.getByRole("menuitem").or(page.locator(".phone-action-sheet").getByRole("button"));
+      const suggest = items.filter({ hasText: "Titel mit KI vorschlagen" });
       if (!(await items.count())) await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-      await items.filter({ hasText: "Titel mit KI vorschlagen" }).click({ timeout: 3000 });
+      if (!(await suggest.count())) await recordMore(page);
+      await suggest.click({ timeout: 3000 });
     }).toPass({ timeout: 30_000 });
     const popover = page.getByRole("dialog", { name: "Titel mit KI vorschlagen" });
     await expect(popover.getByRole("button", { name: "Stromrechnung November 2026" })).toBeVisible({ timeout: 30_000 });

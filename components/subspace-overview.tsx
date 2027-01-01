@@ -125,7 +125,7 @@ export default function SubspaceOverview({ space, spaces, pages, taxonomy, membe
             ))}
           </div>
           {(canManage || canEdit) && (
-            <button type="button" className="icon-button" title={t("Unterbereich bearbeiten …", "Edit sub-space …")} aria-label={t("Unterbereich bearbeiten …", "Edit sub-space …")} onClick={onSettings}>
+            <button type="button" className="icon-button" title={t("Bereichseinstellungen …", "Space settings …")} aria-label={t("Bereichseinstellungen …", "Space settings …")} onClick={onSettings}>
               <GearSix size={18} />
             </button>
           )}
