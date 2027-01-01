@@ -207,6 +207,7 @@ import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { mentionPeople, PERSON_BUTTON } from "./person-mentions";
 import { PersonMentionButtons } from "@/lib/person-mention-buttons";
+import { WideTables } from "@/lib/wide-tables-editor";
 import { RecordValueView } from "./record-value-view";
 import { RECORD_VALUE, recordValueHref, suitableProperty } from "@/lib/record-value-node";
 import { RecordValueInput, type OwnRecord } from "@/lib/record-value-input";
@@ -1258,6 +1259,7 @@ function DocumentEditor({
           names: () => memberNames.current,
         }),
         CaptionedTable.configure({ resizable: true }),
+        WideTables,
         TableRow,
         TableCell,
         TableHeader,

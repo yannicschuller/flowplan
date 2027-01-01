@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Timer } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { ReadOnlyDocument } from "./read-only-document";
+import { scrollsTable } from "@/lib/wide-tables";
 import { FittedSlide, presenterChannel, type Deck, type PresenterMessage } from "./presentation";
 
 export function PresenterView({ deckId }: { deckId: string }) {
@@ -71,7 +72,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
         Home: 0,
         End: countRef.current - 1,
       };
-      if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
+      if (!(e.key in step) || scrollsTable(e) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
       e.preventDefault();
       goRef.current(step[e.key]);
     };

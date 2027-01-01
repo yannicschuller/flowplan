@@ -3133,6 +3133,11 @@ span.task-status-icon[data-status="done"]::after {
 .document-editor .tableWrapper {
   overflow: auto;
 }
+/* Read with the keyboard (lib/wide-tables.ts); inside, as boxes around cut. */
+.document-editor .tableWrapper:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 /* Wide tables grow past the text column and scroll inside their wrapper
    instead of squeezing every column to a character per line (the fixed
    layout shares the width out regardless of the cells' minimum). */

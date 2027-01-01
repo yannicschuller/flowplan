@@ -37,6 +37,40 @@ test("read-only tables get the editor's scroll box, once", () => {
   assert.equal(doc.innerHTML, before);
 });
 
+// #2081: where the text is only read, the keyboard scrolls a wide table.
+test("a box that scrolls is a Tab stop with the table's name, and only then", async () => {
+  const sizes: ((entries: { target: Element }[]) => void)[] = [];
+  const g = globalThis as Record<string, unknown>;
+  g.ResizeObserver = class {
+    constructor(changed: (entries: { target: Element }[]) => void) {
+      sizes.push(changed);
+    }
+    observe() {}
+    unobserve() {}
+  };
+  const { wideTables } = await import("../lib/wide-tables");
+  const doc = root(
+    `<table><caption>Preise</caption><tbody><tr><td>1</td></tr></tbody></table><table><tbody><tr><td>2</td></tr></tbody></table><div class="document-editor"><table><tbody><tr><td>fremd</td></tr></tbody></table></div>`,
+  );
+  doc.className = "document-editor";
+  wrapTables(doc);
+  const boxes = [...doc.querySelectorAll<HTMLElement>(".tableWrapper")];
+  let width = 300;
+  for (const box of boxes) Object.defineProperties(box, { clientWidth: { get: () => 300 }, scrollWidth: { get: () => width } });
+  const shown = () => boxes.map((box) => ["tabindex", "role", "aria-label"].map((name) => box.getAttribute(name)).join(" ").trim());
+  const tables = wideTables(doc);
+  assert.deepEqual(shown(), ["", "", ""]);
+  width = 900;
+  sizes[0](boxes.slice(0, 2).map((box) => ({ target: box.firstElementChild! })));
+  assert.deepEqual(shown(), ["0 group Preise", "0 group Tabelle", ""]);
+  // A page shown in this one looks after its own.
+  tables.look();
+  assert.equal(shown()[2], "");
+  tables.stop();
+  assert.deepEqual(shown(), ["", "", ""]);
+  delete g.ResizeObserver;
+});
+
 test("linked databases on public pages keep their own scroll frame", () => {
   const doc = root('<div class="public-embed"><p class="public-embed-title">DB</p><table><tbody><tr><td>x</td></tr></tbody></table></div>');
   wrapTables(doc);

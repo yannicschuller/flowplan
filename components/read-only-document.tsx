@@ -15,6 +15,7 @@ import { citedWorks, parseItemAttribute, referenceText } from "@/lib/citations";
 import { tr } from "@/lib/locale-tag";
 import { emptyBibliography, renderReferences } from "./references-list";
 import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
+import { wideTables } from "@/lib/wide-tables";
 import { applyHeadingLevels } from "@/lib/heading-levels-shown";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
@@ -79,6 +80,7 @@ export function ReadOnlyDocument({
     // Right-to-left blocks and footnotes (numbers, list at the end).
     finishDocumentHtml(root, { captionNumbers });
     wrapTables(root);
+    const tables = wideTables(root);
     applyHeadingLevels(root);
     // Page links: the target's own icon in front (#96).
     if (linkPages) setLinkTargetPages(linkPages, "share");
@@ -322,6 +324,7 @@ export function ReadOnlyDocument({
     );
     return () => {
       letGoPictures();
+      tables.stop();
       undecorate();
       undecorateTabs();
       unmountRecordValues();
