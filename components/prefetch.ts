@@ -27,7 +27,8 @@ const MAX_BYTES = 1_500_000;
 const MAX_ACTIVE = 2;
 const MAX_QUEUED = 8;
 
-type Job = { key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string };
+// `kept`: the page's copy so far, which the answer completes (components/page-rows.ts).
+type Job = { key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string; kept?: Parameters<typeof withPageRows>[1] };
 type Context = {
   // How a page's data may be kept (pageCachePolicy with the workspace's pages).
   policy: (value: unknown) => CachePolicy;
@@ -65,7 +66,7 @@ async function load(job: Job) {
   const text = await response.text();
   if (text.length > MAX_BYTES) return;
   // A database's records as the app loads them (components/page-rows.ts).
-  const value = withPageRows(JSON.parse(text), null);
+  const value = withPageRows(JSON.parse(text), job.kept);
   const isDocument = (value as { page?: { kind?: string } } | null)?.page?.kind === "document";
   appCache().set(job.key, value, { version: job.version, policy: job.policy(value), ...(isDocument ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}) });
   return value;
@@ -106,7 +107,8 @@ export function prefetchPage(pageId: string) {
   context.preload?.(info.kind);
   // Workflow pages are not kept for offline use: only their code loads ahead.
   if (info.kind === "workflow") return;
-  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, null), policy: context.policy, version: info.version });
+  const kept = appCache().get<NonNullable<Job["kept"]>>(pageKey(pageId))?.value;
+  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, kept), policy: context.policy, version: info.version, kept });
 }
 
 export function prefetchRecord(pageId: string, rowId: string) {

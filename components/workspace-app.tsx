@@ -2997,8 +2997,10 @@ export default function WorkspaceApp({
       setFailedPage(null);
       const asked = pageLoad.begin(place);
       try {
-        // A kept copy shown meanwhile gets only what changed since it.
-        const kept = keptShown ? dataRef.current : null;
+        // A kept copy gets only what changed since it. Not what is on screen:
+        // the copy may come in with the next frame only (transitionView).
+        const copy = appCache().get<PageData>(pageKey(id))?.value;
+        const kept = copy?.page.workspace_id === currentWorkspace.current ? copy : null;
         const p = withPageRows(
           await api<PageData>(pageRequest(id, kept), undefined, {
             "X-Flowplan-Visit": "1",

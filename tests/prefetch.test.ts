@@ -73,3 +73,16 @@ test("removing takes every listener off", () => {
   stop();
   assert.equal(root.count(), 0);
 });
+
+test("a page with a copy already is asked for what changed, and the copy is whole again", async () => {
+  const kept = { page: { id: "seen", kind: "document" }, html: "<p>long</p>", state: "s", textTag: "t1", readers: [] };
+  appCache().set("page:seen", kept, { version: "0", policy: "memory" });
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ page: { id: "seen", kind: "document" }, textTag: "t1", readers: ["ada"] }), { status: 200 });
+  }) as typeof fetch;
+  root.fire("pointerover", { pointerType: "mouse", target: row("seen") });
+  await later();
+  assert.match(asked[0], /textSince=t1/);
+  assert.deepEqual(appCache().get("page:seen")?.value, { ...kept, readers: ["ada"] });
+});

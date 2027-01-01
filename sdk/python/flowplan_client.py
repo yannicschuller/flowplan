@@ -603,6 +603,7 @@ PageData = TypedDict("PageData", {
     "rowsPaged": dict[str, Any],  # Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see.
     "related": dict[str, list["Row"]],  # Rows of related databases by page ID. With `relatedSince` without the databases that did not change.
     "relatedTags": dict[str, str],  # Since 0.18.0, only with `rows`: by page ID a tag of the state of a related database's records; pass them as `relatedSince` to get only the databases that changed. A database named here but not in `related` is unchanged.
+    "textTag": str,  # Since 0.18.0, only with `rows`: a tag of a document's text (`html` and `state`); pass it as `textSince` to get the text only when it changed.
     "relatedCreate": list[str],  # Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`)
     "files": list["FileInfo"],
     "whiteboard": dict[str, Any],
@@ -5099,6 +5100,7 @@ GetPageQuery = TypedDict("GetPageQuery", {
     "rows": Literal["slim", "window"],  # Databases, since 0.14.1: `slim` sends the records without what each one repeats or leaves empty – no `page_id`; `content`, `icon`, `cover`, `recurrence`, `repeat` only when not empty; `number` only when set; `access` only when not `inherit`; `role` only when it differs from your role on the page; `preview` only with content; `updated_at`/`updated_by` only when they differ from `created_at`/`created_by` – and adds `rowsCursor`. `window` does the same, but for a database above the threshold sends no records (`rowsPaged`). Without it, the records keep the full shape.
     "rowsSince": str,  # With `rows`: a `rowsCursor` of an earlier answer. The answer then carries `rowsDelta` instead of `rows` – or all records with a new cursor when the cursor is too old, unknown or what you may see changed.
     "relatedSince": str,  # Since 0.18.0, with `rows`: the `relatedTags` of an earlier answer, separated by commas. The records of related databases that still have one of these tags are left out of `related`.
+    "textSince": str,  # Since 0.18.0, documents, with `rows`: the `textTag` of an earlier answer. While the text is still that one, `html` and `state` are left out.
 }, total=False)
 
 FolderQuery = TypedDict("FolderQuery", {

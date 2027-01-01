@@ -171,3 +171,30 @@ test("trimming reads each entry's age without parsing it, and still trims old en
   assert.equal(storage.getItem(`${STORAGE_PREFIX}u1:${pageKey("old")}`), null, "the oldest goes first");
   assert.ok(storage.getItem(`${STORAGE_PREFIX}u1:${pageKey("b")}`));
 });
+
+test("the copy shown again is not written to the storage a second time", () => {
+  const storage = memoryStorage();
+  let writes = 0;
+  const set = storage.setItem;
+  storage.setItem = (key, value) => {
+    writes++;
+    set(key, value);
+  };
+  let now = 1000;
+  const cache = createSwrCache({ storage, maxEntries: 2, now: () => now });
+  cache.scope("u1");
+  writes = 0;
+  const a = page("a");
+  cache.set(pageKey("a"), a, { version: "1", policy: "persist" });
+  cache.set(pageKey("b"), page("b"), { version: "1", policy: "persist" });
+  assert.equal(writes, 2);
+  now = 5000;
+  cache.set(pageKey("a"), a, { version: "1", policy: "persist" });
+  assert.equal(writes, 2);
+  assert.equal(cache.get(pageKey("a"))?.at, 5000);
+  cache.set(pageKey("c"), page("c"), { policy: "memory" });
+  assert.ok(cache.get(pageKey("a")), "used last: another one goes");
+  // Another answer is no repetition.
+  cache.set(pageKey("a"), { ...a }, { version: "1", policy: "persist" });
+  assert.equal(writes, 3);
+});

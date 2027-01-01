@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 
 // What the workspace asks the server for, and when: a new page opens before
 // the workspace has been loaded again, a change loads the workspace and the
-// open page together, a page one has left stops loading, and a tap asks for
-// its page once. Requests are held back here, so nothing depends on speed.
+// open page together, a page one has left stops loading, a page opened again
+// comes without the text the tab has, and a tap asks for its page once. Requests are held back here, so nothing depends on speed.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function setup(page: Page) {
@@ -106,6 +106,37 @@ test("a page one has left stops loading", async ({ page }, info) => {
   await page.evaluate(() => (location.hash = "tasks"));
   await expect.poll(() => ended.filter((path) => path === `/api/pages/${slow}`).length).toBe(2);
   await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("a document opened again comes without the text the tab has", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same requests on phones.");
+  const { command, create } = await setup(page);
+  const [long, other] = [await create("Lang"), await create("Dazwischen")];
+  const open = async (id: string) => {
+    await page.evaluate((to) => (location.hash = `page=${to}`), id);
+    await expect(page.locator(`.ProseMirror`).first()).toBeVisible({ timeout: 20_000 });
+  };
+  await page.goto(`/#page=${long}`);
+  const text = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(text).toBeVisible({ timeout: 20_000 });
+  const answers: { url: string; body: { html?: string; textTag?: string } }[] = [];
+  page.on("response", async (response) => {
+    const url = new URL(response.url());
+    if (url.pathname === `/api/pages/${long}` && response.status() === 200) answers.push({ url: url.search, body: await response.json().catch(() => ({})) });
+  });
+  await open(other);
+  await open(long);
+  await expect.poll(() => answers.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(answers[0].url).toContain("textSince=");
+  expect(answers[0].body.textTag).toBeTruthy();
+  expect(answers[0].body.html).toBeUndefined();
+  await expect(text).toBeVisible();
+  // Renamed meanwhile: what is around the text is new, the editor stays.
+  await open(other);
+  await command({ action: "page.update", pageId: long, title: "Lang und neu" });
+  await open(long);
+  await expect(page.locator("textarea.page-title")).toHaveValue("Lang und neu", { timeout: 15_000 });
+  await expect(text).toBeVisible();
 });
 
 test("a tap asks for its page once, a finger that scrolls asks for none", async ({ page }, info) => {
