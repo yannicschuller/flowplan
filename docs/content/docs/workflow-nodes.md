@@ -20,7 +20,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | SLA gefährdet oder verpasst | `trigger.record.sla` | Eine [SLA](/projects-and-tickets#sla)-Frist eines Eintrags ist gefährdet oder verpasst. | out | `record`, `level`, `target` |
 | Knopf gedrückt ⚡ | `trigger.record.button` | Jemand drückt einen [Knopf](/workflows#knopf-eigenschaft-in-datenbanken). {since=0.18.0} | out | `record`, `actor` |
 | Formularantwort ⚡ | `trigger.form.submitted` | Jemand schickt das Formular einer Datenbank ab. | out | `record`, `answers`, `respondent` |
-| Zeitplan | `trigger.schedule` | Täglich, wöchentlich oder monatlich zu einer Uhrzeit. | out | `slot` |
+| Zeitplan | `trigger.schedule` | Alle N Stunden zu einer Minute; täglich, wöchentlich oder monatlich zu einer Uhrzeit. | out | `slot` |
 | Neue Seite | `trigger.page.created` | Eine Seite wird erstellt. | out | `page`, `actor` |
 | Seite geändert | `trigger.page.changed` | Titel oder Inhalt einer Seite ändert sich (Titel nach 10 Sekunden, Inhalt 2 Minuten nach der letzten Änderung; einstellbar). | out | `page`, `actor`, `changes` |
 | Seite verschoben | `trigger.page.moved` | Eine Seite bekommt eine neue Elternseite oder einen neuen Bereich. | out | `page`, `from`, `to`, `actor` |
@@ -80,9 +80,11 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 
 {since=0.10.0} Einen leeren Tag, den das Journal selbst in den Papierkorb gelegt hat (siehe [Wie ein Tag entsteht](/journal#wie-ein-tag-entsteht)), holt **An Journaltag anhängen** zurück und schreibt hinein; nur ein Tag, den eine Person gelöscht hat, lässt den Schritt fehlschlagen.
 
-**Journaltag lesen** gibt einen Journaltag an die folgenden Schritte weiter – praktisch, wenn ein KI-Schritt den Tag kennen soll. Journal und Tag wählst du wie bei **An Journaltag anhängen**. Setz `{{…content}}` in die Anweisung, dann bekommt die KI den Text des Tages und die Liste „An diesem Tag erledigt“, so wie du sie unter dem Tag siehst (Nur meine/Alle). `completed` enthält nur die Liste, `found` ist `false`, wenn es den Tag noch nicht gibt (die Liste zählt trotzdem). Der Schritt liest mit den Rechten der ausführenden Person; Journale mit PIN und verschlüsselte Bereiche lehnt er ab. **Neuer Journaltag** und **An Journaltag anhängen** liefern die Liste ebenfalls als `completed`, etwa `{{trigger.completed | join: "\n"}}`. {since=0.9.6}
+**Journaltag lesen** gibt einen Journaltag an die folgenden Schritte weiter, etwa an einen KI-Schritt. Journal und Tag wie bei **An Journaltag anhängen**. Setz `{{…content}}` in die Anweisung, dann kennt die KI den Text des Tages und die Liste „An diesem Tag erledigt“ wie unter dem Tag (Nur meine/Alle). `completed` enthält nur die Liste, `found` ist `false`, wenn es den Tag noch nicht gibt (die Liste zählt trotzdem). Der Schritt liest mit den Rechten der ausführenden Person; Journale mit PIN und verschlüsselte Bereiche lehnt er ab. **Neuer Journaltag** und **An Journaltag anhängen** liefern die Liste auch als `completed`: `{{trigger.completed | join: "\n"}}`. {since=0.9.6}
 
-**Zeitzone und „Heute“**: Uhrzeiten im **Zeitplan** gelten in der Zeitzone des Workflows – neue Workflows bekommen die Zeitzone der Person, die sie anlegt; ändern kannst du sie in den Workflow-Einstellungen unter **Zeitzone**. Weicht sie von deiner ab, zeigt der Zeitplan sie an, etwa „täglich · 23:55 (UTC)“. **Heute** ist bei allen Schritten eines Laufs derselbe Tag: der Tag, an dem der Lauf begann (nach einer Wartezeit oder Freigabe der Tag, an dem er weiterläuft) – auch wenn ein Schritt erst nach Mitternacht dran ist. Ältere Workflows stehen auf UTC, bis du die Zeitzone änderst. {since=0.10.0}
+**Stündlicher Zeitplan** {since=0.18.0}: alle 1 bis 24 Stunden zur gewählten Minute, gleichmäßig auch bei der Zeitumstellung. Nach einem Ausfall läuft nur der letzte verpasste nach.
+
+**Zeitzone und „Heute“**: Uhrzeiten im **Zeitplan** gelten in der Zeitzone des Workflows: anfangs die der Person, die ihn anlegt, änderbar in den Workflow-Einstellungen unter **Zeitzone**. Eine andere als deine zeigt der Zeitplan an: „täglich · 23:55 (UTC)“. **Heute** ist für alle Schritte eines Laufs der Tag, an dem er begann (nach einer Wartezeit oder Freigabe: weiterlief), auch nach Mitternacht. Ältere Workflows stehen auf UTC, bis du sie änderst. {since=0.10.0}
 
 ## Benachrichtigen
 

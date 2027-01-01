@@ -2031,8 +2031,8 @@
           "Schedule"
         ],
         "description": [
-          "Täglich, wöchentlich oder monatlich zu einer Uhrzeit.",
-          "Daily, weekly or monthly at a time."
+          "Alle N Stunden zu einer Minute; täglich, wöchentlich oder monatlich zu einer Uhrzeit.",
+          "Every N hours at a minute; daily, weekly or monthly at a time."
         ]
       },
       {

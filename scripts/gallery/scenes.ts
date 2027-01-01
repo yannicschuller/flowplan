@@ -11416,6 +11416,25 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // An hourly schedule (#2119): the gap in hours and the minute, no time.
+    id: "workflow-hourly",
+    group: "Dialogs",
+    title: "Workflow: hourly schedule",
+    devices: ["desktop"],
+    covers: ["components/workflow/config-form.tsx", "components/workflow/node-panel.tsx", "components/workflow/model.ts"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "workflow", title: "Check the queue" });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: { nodes: [{ id: "n_hour0001", type: "trigger.schedule", typeVersion: 1, label: "Every two hours", note: "", position: { x: 0, y: 0 }, disabled: false, config: { freq: "hourly", interval: 2, minute: 15, timeZone: "UTC" } }], edges: [] },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: "Every two hours" }).click();
+      await page.locator(".wf-panel").getByLabel("At minute (0–59)").waitFor();
+    },
+  },
+  {
     // Conditions of "Find records": several values, a range and a period.
     id: "workflow-conditions",
     group: "Dialogs",

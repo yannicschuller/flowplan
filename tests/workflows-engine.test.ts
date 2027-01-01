@@ -403,6 +403,101 @@ test("every two weeks keeps its rhythm when republished or resumed; slots while 
   await act({ action: "workflow.pause", pageId });
 });
 
+// Activates a workflow with an hourly schedule as if at `iso`; tick() tells
+// the slots that fired (date and time in the schedule's zone).
+async function hourly(title: string, config: Record<string, unknown>, iso: string) {
+  const trigger = node("trigger.schedule", { freq: "hourly", timeZone: "UTC", ...config });
+  const graph = chain(trigger, node("logic.stop", {}));
+  const { pageId } = await workflow(title, graph);
+  const activated = async (at: string) => await run("UPDATE workflows SET activated_at=? WHERE page_id=?", Date.parse(at), pageId);
+  await activated(iso);
+  const slots = async () =>
+    (await all<{ payload: string }>("SELECT payload FROM workflow_events WHERE kind='schedule' AND payload LIKE ?", `%${pageId}%`)).map((e) => JSON.parse(e.payload).slot as { date: string; time: string; key: string });
+  const seen = new Set<string>();
+  return {
+    pageId,
+    tick: async (at: string) => {
+      await processWorkflowSchedules(Date.parse(at));
+      const fresh = (await slots()).filter((s) => !seen.has(s.key));
+      for (const s of fresh) seen.add(s.key);
+      return fresh.map((s) => `${s.date} ${s.time}`);
+    },
+    // Published again with other settings of the schedule.
+    publish: async (next: Record<string, unknown>, at: string) => {
+      graph.nodes[0] = { ...graph.nodes[0], config: { ...graph.nodes[0].config, ...next } };
+      await act({ action: "workflow.draft", pageId, graph });
+      assert.equal((await act({ action: "workflow.activate", pageId })).ok, true);
+      await activated(at);
+    },
+    resume: async (at: string) => {
+      await act({ action: "workflow.pause", pageId });
+      await act({ action: "workflow.activate", pageId });
+      await activated(at);
+    },
+    done: async () => await act({ action: "workflow.pause", pageId }),
+  };
+}
+
+test("every three hours (#2119): once per slot, steady when republished or resumed, the latest missed one only", async () => {
+  const w = await hourly("Every three hours", { interval: 3, minute: 20 }, "2031-05-06T08:30:00Z");
+  assert.deepEqual(await w.tick("2031-05-06T09:19:59Z"), []);
+  assert.deepEqual(await w.tick("2031-05-06T09:20:00Z"), ["2031-05-06 09:20"]);
+  assert.deepEqual(await w.tick("2031-05-06T09:20:30Z"), []);
+  assert.deepEqual(await w.tick("2031-05-06T12:19:00Z"), []);
+  // Republished between two slots: the next stays at 12:20.
+  await w.publish({}, "2031-05-06T12:10:00Z");
+  assert.deepEqual(await w.tick("2031-05-06T12:21:00Z"), ["2031-05-06 12:20"]);
+  // The server was down over 15:20 and 18:20: only the latter runs.
+  assert.deepEqual(await w.tick("2031-05-06T20:00:00Z"), ["2031-05-06 18:20"]);
+  assert.deepEqual(await w.tick("2031-05-06T21:20:00Z"), ["2031-05-06 21:20"]);
+  // Paused over night: nothing made up, the same rhythm (00:20, 03:20 …).
+  await w.resume("2031-05-07T07:00:00Z");
+  assert.deepEqual(await w.tick("2031-05-07T07:01:00Z"), []);
+  assert.deepEqual(await w.tick("2031-05-07T08:20:00Z"), []);
+  assert.deepEqual(await w.tick("2031-05-07T09:20:00Z"), ["2031-05-07 09:20"]);
+  await w.done();
+});
+
+test("every hour over both clock changes in Berlin: no slot twice, none skipped", async () => {
+  const w = await hourly("Clock change", { interval: 1, minute: 0, timeZone: "Europe/Berlin" }, "2030-10-26T22:30:00Z");
+  const fired = [];
+  for (const utc of ["23", "00", "01", "02"]) {
+    const at = `2030-10-${utc === "23" ? 26 : 27}T${utc}`;
+    fired.push(...(await w.tick(`${at}:00:10Z`)), ...(await w.tick(`${at}:30:00Z`)));
+  }
+  assert.deepEqual(fired, ["2030-10-27 01:00", "2030-10-27 02:00", "2030-10-27 02:00", "2030-10-27 03:00"]);
+  await w.resume("2031-03-29T23:30:00Z");
+  const spring = [];
+  for (const utc of ["00", "01", "02"]) spring.push(...(await w.tick(`2031-03-30T${utc}:00:10Z`)), ...(await w.tick(`2031-03-30T${utc}:30:00Z`)));
+  assert.deepEqual(spring, ["2031-03-30 01:00", "2031-03-30 03:00", "2031-03-30 04:00"]);
+  await w.done();
+});
+
+test("from daily to hourly and back: no old slot fires, none is missed", async () => {
+  // Tokyo is ahead of UTC, New York behind: the keys of both rhythms sort by local time.
+  for (const [timeZone, offset] of [["Asia/Tokyo", 9], ["America/New_York", -4]] as const) {
+    const at = (day: number, clock: string) => new Date(Date.parse(`2031-07-0${day}T${clock}:00Z`) - offset * 3_600_000).toISOString();
+    const w = await hourly(`Switch ${timeZone}`, { freq: "daily", interval: 1, time: "09:00", timeZone }, at(1, "08:00"));
+    assert.deepEqual(await w.tick(at(1, "09:00")), ["2031-07-01 09:00"]);
+    await w.publish({ freq: "hourly", interval: 2, minute: 30 }, at(1, "10:00"));
+    assert.deepEqual(await w.tick(at(1, "10:10")), []);
+    assert.deepEqual(await w.tick(at(1, "10:30")), ["2031-07-01 10:30"]);
+    assert.deepEqual(await w.tick(at(1, "11:30")), []);
+    assert.deepEqual(await w.tick(at(1, "22:31")), ["2031-07-01 22:30"]);
+    assert.deepEqual(await w.tick(at(2, "08:31")), ["2031-07-02 08:30"]);
+    await w.publish({ freq: "daily", interval: 1 }, at(2, "08:40"));
+    assert.deepEqual(await w.tick(at(2, "08:50")), []);
+    assert.deepEqual(await w.tick(at(2, "09:00")), ["2031-07-02 09:00"]);
+    assert.deepEqual(await w.tick(at(3, "08:59")), []);
+    assert.deepEqual(await w.tick(at(3, "09:00")), ["2031-07-03 09:00"]);
+    // Hourly again: counted from now, not from the slots of two days ago.
+    await w.publish({ freq: "hourly" }, at(3, "11:00"));
+    assert.deepEqual(await w.tick(at(3, "11:10")), []);
+    assert.deepEqual(await w.tick(at(3, "11:30")), ["2031-07-03 11:30"]);
+    await w.done();
+  }
+});
+
 test("date triggers read a date with a time on the day of the workflow's time zone", async () => {
   const dateTrigger = node("trigger.record.date", { database: dbId, field: "due", offsetDays: 0, mode: "reached" });
   const notify = node("notify.person", { to: [owner.id], message: `Heute fällig: {{${dateTrigger.id}.record.title}}`, channels: ["inbox"] });

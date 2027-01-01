@@ -18,6 +18,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
   interval: ["Alle … (Abstand)", "Every … (interval)"],
   weekday: ["Wochentag", "Weekday"],
   day: ["Tag im Monat", "Day of the month"],
+  minute: ["Zur Minute (0–59)", "At minute (0–59)"],
   timeZone: ["Zeitzone", "Time zone"],
   scope: ["Wo", "Where"],
   kinds: ["Nur diese Seitentypen", "Only these page types"],
