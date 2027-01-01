@@ -1,3 +1,4 @@
+import { withoutButtons } from "./record-button";
 import { formulaFunctions, type FormulaFunction } from "./formula-catalog";
 import type { Field } from "./types";
 
@@ -52,7 +53,7 @@ export function formulaSuggestions(
       .normalize("NFD")
       .replace(/\p{Diacritic}/gu, "");
   const words = normalize(query).split(/\s+/).filter(Boolean);
-  const properties: FormulaSuggestion[] = fields.map((field) => ({
+  const properties: FormulaSuggestion[] = withoutButtons(fields).map((field) => ({
     kind: "property",
     name: field.name,
     field,

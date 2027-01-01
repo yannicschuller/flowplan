@@ -8,6 +8,7 @@ import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaDateText, f
 import { cellLabel } from "./cell-label";
 import { fileLabel, fileUrls } from "./file-cells";
 import { formatDuration } from "./durations";
+import { withoutButtons } from "./record-button";
 import type { Field, Row } from "./types";
 import { isFormattedText, toPlain } from "./inline-markdown";
 
@@ -104,7 +105,9 @@ export type ClipboardTable = { header: string[]; rows: string[][]; numeric: bool
 
 // The fields in view order and the rows in view order; `rows` carry their
 // computed cells (formulas, rollups, timestamps), as the table shows them.
-export function clipboardTable(fields: Field[], rows: Pick<Row, "cells">[], ctx: ClipboardContext): ClipboardTable {
+export function clipboardTable(all: Field[], rows: Pick<Row, "cells">[], ctx: ClipboardContext): ClipboardTable {
+  // A button has nothing to copy (#2087).
+  const fields = withoutButtons(all);
   return {
     header: fields.map((f) => f.name),
     rows: rows.map((r) => fields.map((f) => clipboardCell(f, r.cells[f.id], ctx, isFormattedText(f, fields)))),

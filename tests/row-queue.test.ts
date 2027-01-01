@@ -272,3 +272,22 @@ test("records whose creation was refused are not part of a command on several", 
   assert.equal(await bulk([{ id: "n", version: 1 }]), null);
   assert.deepEqual(sent, [[{ id: "a", version: 3 }]]);
 });
+
+// #2087: a pressed button's automations see what was typed before it.
+test("a pressed button waits for the record's edits, the next edit carries its version", async () => {
+  const changes = createRowChanges();
+  const sent: Record<string, unknown>[] = [];
+  let server = 1;
+  const send = async (body: Record<string, unknown>) => {
+    await new Promise((r) => setTimeout(r, 5));
+    sent.push(body);
+    return { ok: true, rowVersion: ++server };
+  };
+  const shown = () => 1;
+  await Promise.all([
+    changes.run({ action: "row.update", rowId: "r", version: 1, cells: { checked: true } }, shown, send),
+    changes.run({ action: "row.button", rowId: "r", fieldId: "b" }, shown, send),
+    changes.run({ action: "row.update", rowId: "r", version: 1, cells: { title: "x" } }, shown, send),
+  ]);
+  assert.deepEqual(sent.map((b) => [b.action, b.version]), [["row.update", 1], ["row.button", undefined], ["row.update", 3]]);
+});

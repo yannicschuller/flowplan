@@ -4,6 +4,7 @@
 // /api/files/<id> – with the same rights as the Markdown export
 // (lib/markdown-export.ts): readable pages only, PIN-locked journals and
 // hidden records stay out.
+import { withoutButtons } from "./record-button";
 import { folderExportHtml } from "./folder-export";
 import { linksFromChips } from "./page-chip";
 import { withLookups, type Awaitable } from "./resolve-ahead";
@@ -469,7 +470,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     // A database: its records as a table, then every record's document.
     // Properties hidden from this person are left out (lib/field-access.ts).
     const schema = await readableDatabase(user, page, await database(page.id)),
-      fields = schema.fields,
+      // Buttons have no value (#2087).
+      fields = withoutButtons(schema.fields),
       related = await relatedData(user, page),
       readableRecords = await visibleRows(user, page, await rows(page.id));
     // Only the chosen records, in the chosen order; records the person

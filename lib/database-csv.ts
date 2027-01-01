@@ -37,7 +37,9 @@ const list = (value: unknown) => (Array.isArray(value) ? value : value === null 
 // stays in their CSV even when it is hidden among the card properties.
 export function viewCsvFields(view: Pick<View, "type">, fields: Field[], visibleFields: Field[]) {
   const title = fields[0];
-  return view.type === "table" || !title || visibleFields.includes(title) ? visibleFields : [title, ...visibleFields];
+  // A button has no value (#2087).
+  const columns = visibleFields.filter((f) => f.type !== "button");
+  return view.type === "table" || !title || columns.includes(title) ? columns : [title, ...columns];
 }
 
 const recordTitle = (ctx: CsvContext, database: string, row: Pick<Row, "cells">) =>

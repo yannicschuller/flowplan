@@ -239,6 +239,7 @@ export function publicFormFields(fields: Field[], internal = false) {
         "sla",
         "last_contact",
         "next_step",
+        "button",
         ...(internal ? [] : ["person", "relation"]),
       ].includes(f.type),
   );

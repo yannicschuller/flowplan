@@ -29,6 +29,15 @@ const both = (item: Omit<Case, "as" | "body" | "before">, body: (c: Content, row
   { ...item, as: EDITORS, before: before && ((c) => before(c, c.first)), body: (c) => body(c, c.first) },
   { ...item, name: `${item.name ? `${item.name}, ` : ""}a record of the owner's own`, as: OWNER, before: before && ((c) => before(c, c.locked)), body: (c) => body(c, c.locked) },
 ];
+// Two button properties, one only owners may press, and a rule on each.
+const withButtons = async (c: Content) => {
+  const { database } = await import("../../lib/api");
+  const d = await database(c.plan);
+  const fields = [...d.fields, { id: "press", name: "Press", type: "button" }, { id: "ownersPress", name: "Owners press", type: "button", access: { write: "owners" } }];
+  await as(owner, { action: "database.update", pageId: c.plan, version: d.version, fields, views: d.views });
+  const automations = ["press", "ownersPress"].map((field) => ({ id: `on-${field}`, name: field, enabled: true, trigger: { type: "button", field }, conditions: [], actions: [{ type: "set", field: "title", value: "Pressed" }] }));
+  await as(owner, { action: "database.settings", pageId: c.plan, settings: { automations } });
+};
 // A schedule the owner reads by properties of theirs.
 const schedule = (viewId: string) => async (c: Content) => ({ pageId: c.plan, version: await version(c.plan), viewId, ...(await at(c.first)) });
 
@@ -42,6 +51,10 @@ export const rows: Area = {
     ...both({}, async (c, rowId) => ({ pageId: c.plan, rowId, version: await rowVersion(rowId), cells: { title: "Changed" } })),
     { name: "a value only owners set", as: OWNER, body: async (c) => ({ pageId: c.plan, rowId: c.first, version: await rowVersion(c.first), cells: { amount: 5 } }) },
     { name: "a relation to a record of the owner's own", as: OWNER, body: async (c) => ({ pageId: c.plan, rowId: c.first, version: await rowVersion(c.first), cells: { after: [c.locked] } }), refusal: { status: 400, why: "a record that is not there for the person is no valid value" } },
+  ],
+  "row.button": [
+    ...both({}, (c, rowId) => ({ pageId: c.plan, rowId, fieldId: "press" }), withButtons),
+    { name: "a button only owners press", as: OWNER, before: withButtons, body: (c) => ({ pageId: c.plan, rowId: c.first, fieldId: "ownersPress" }) },
   ],
   "row.delete": both({}, async (c, rowId) => ({ pageId: c.plan, rowId, version: await rowVersion(rowId) })),
   "row.appearance": both({}, async (c, rowId) => ({ pageId: c.plan, rowId, version: await rowVersion(rowId), icon: "📌" })),

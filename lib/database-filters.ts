@@ -500,6 +500,8 @@ export function operatorsFor(field?: Field): Filter["op"][] {
       "empty",
       "notempty",
     ];
+  // A button has no value (#2087).
+  if (field?.type === "button") return [];
   if (field?.type === "checkbox") return ["checked", "unchecked"];
   if (field?.type === "checklist")
     return ["complete", "incomplete", "empty", "notempty"];

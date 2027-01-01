@@ -38,6 +38,7 @@ import { localeTag } from "./i18n";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { fileUrls } from "./file-cells";
 import { personIds } from "./person-values";
+import { buttonLabel } from "./record-button";
 import { databaseSettings } from "./database-settings";
 import type { ActivityVia } from "./row-activity-context";
 import type { Field, Identity, Page } from "./types";
@@ -51,11 +52,12 @@ const LIST_MAX = 50;
 // Entries a deleted record takes to the trash.
 const TRASH_MAX = 1000;
 // Values Flowplan works out itself: no change of the person's.
-const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
+const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step", "button"]);
 
 // "reply_sent" / "reply_received": a reply to the requester went out by
-// e-mail, or their answer came in (#1093, lib/requester-mail.ts).
-export type ActivityKind = "change" | "created" | "duplicated" | "moved" | "imported" | "deleted" | "restored" | "tickets" | "reply_sent" | "reply_received";
+// e-mail, or their answer came in (#1093, lib/requester-mail.ts). "pressed":
+// a button property (#2087), named by its id like a changed one.
+export type ActivityKind = "change" | "created" | "duplicated" | "moved" | "imported" | "deleted" | "restored" | "tickets" | "reply_sent" | "reply_received" | "pressed";
 type Stored = { id: number; row_id: string; kind: ActivityKind; field_id: string; old_value: string | null; new_value: string | null; user_id: string | null; via: string | null; at: number };
 type Note = { id: number; row_id: string; page_id: string; old_page: string | null; old_cells: string | null; new_cells: string | null; editor: string | null; via: string | null; at: number };
 
@@ -95,8 +97,8 @@ async function insert(rowId: string, kind: ActivityKind, at: number, userId: str
 }
 
 // An event of the record that is no change of its cells (#1093).
-export async function noteRowEvent(rowId: string, kind: "reply_sent" | "reply_received", userId: string | null, at = Date.now()) {
-  await insert(rowId, kind, at, userId, null);
+export async function noteRowEvent(rowId: string, kind: "reply_sent" | "reply_received" | "pressed", userId: string | null, at = Date.now(), field = "") {
+  await insert(rowId, kind, at, userId, null, field);
 }
 
 // One changed property: merged into the same person's entry of the last
@@ -410,6 +412,10 @@ async function present(r: Reader, page: Page, fields: Map<string, Field>, hidden
     // A property removed since, or one this person may not read.
     if (!f || hidden.has(f.id)) return null;
     return { ...base, field: { id: f.id, name: f.name, type: f.type }, from: await display(r, f, e.old_value), to: await display(r, f, e.new_value) };
+  }
+  if (e.kind === "pressed") {
+    const f = fields.get(e.field_id);
+    return f && !hidden.has(f.id) ? { ...base, field: { id: f.id, name: buttonLabel(f), type: f.type } } : null;
   }
   if (e.kind === "duplicated") {
     const from = typeof e.old_value === "string" ? String(JSON.parse(e.old_value)) : "";

@@ -193,7 +193,7 @@ export const chartAggregates = {
   max: "Maximum",
 };
 export const chartGroupField = (f: Field) =>
-  !["files", "checklist"].includes(f.type);
+  !["files", "checklist", "button"].includes(f.type);
 export const chartNumberField = (f: Field) =>
   ["number", "formula", "rollup"].includes(f.type);
 export const chartDateField = (f?: Field) =>

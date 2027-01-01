@@ -98,6 +98,9 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
     // SLA (#1264): the level and, unless any, the target the event names.
     case "trigger.record.sla":
       return (config.level || "missed") === payload.level && (!config.target || config.target === "any" || config.target === payload.target);
+    // A button (#2087): the one of this trigger, which the runner may see.
+    case "trigger.record.button":
+      return config.field === payload.field && !(await hiddenFromRunner(runner, event.page_id)).has(String(config.field || ""));
     case "trigger.record.date":
       // Aimed at one trigger, as the ones below.
       return !(await hiddenFromRunner(runner, event.page_id)).has(String(config.field || ""));
@@ -214,6 +217,7 @@ export async function triggerOutput(
     case "trigger.record.created":
       return { record: await record(), actor, via: payload.via || "app" };
     case "trigger.record.done":
+    case "trigger.record.button":
       return { record: await record(), actor };
     case "trigger.record.changed": {
       const page = event.page_id ? await one<Page>("SELECT * FROM pages WHERE id=?", event.page_id) : undefined;

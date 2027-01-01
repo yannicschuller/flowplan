@@ -1,3 +1,4 @@
+import { withoutButtons } from "./record-button";
 import { expandQueryBlocks } from "./query-block-export";
 import { exportedFiles, sizeText } from "./folder-export";
 import { expandFlowletSnapshots } from "./flowlet-snapshots";
@@ -124,7 +125,7 @@ export type MarkdownExportOptions = {
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
 // Values the database computes; exported, but not read back on import.
-export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"];
+export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step", "button"];
 // What bounds a Markdown export is its size, not a count a large database
 // reaches: the scheduled backup export (lib/scheduled-markdown-export.ts)
 // takes whole databases, and it used to fail above 5,000 records. The text
@@ -340,8 +341,9 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       .filter((page) => page.kind === "database"), async (page) => [
         page.id,
         {
-          // Properties hidden from this person are left out (lib/field-access.ts).
-          schema: await readableDatabase(user, page, await database(page.id)),
+          // Properties hidden from this person are left out
+          // (lib/field-access.ts), buttons as well: they have no value.
+          schema: await readableDatabase(user, page, await database(page.id)).then((d) => ({ ...d, fields: withoutButtons(d.fields) })),
           rows: windowed(page, (await visibleRows(user, page, await rows(page.id))).filter((row) => !options.rowId || row.id === options.rowId)),
           ...(await relatedFor(page)),
         },

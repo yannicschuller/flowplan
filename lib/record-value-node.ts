@@ -35,7 +35,8 @@ const HIDDEN = /^\/share\/[\w-]+\/hidden\/[0-9a-f]{24}$/;
 
 // A line of file names says little in a sentence and names files the text
 // does not carry along.
-const UNSUITABLE = new Set<Field["type"]>(["files"]);
+// A button has nothing to say at all (#2087).
+const UNSUITABLE = new Set<Field["type"]>(["files", "button"]);
 export const suitableProperty = (field: Pick<Field, "id" | "type">) => !UNSUITABLE.has(field.type) && isRecordValueField(field.id);
 
 export const isRecordValueField = (value: unknown): value is string => typeof value === "string" && FIELD.test(value);

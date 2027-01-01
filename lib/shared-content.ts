@@ -55,6 +55,7 @@ export const publicField = (f: Field) =>
     "files",
     "formula",
     "rollup",
+    "button",
   ].includes(f.type);
 // Properties a publication may show. Formulas count when every property
 // they read is public as well (no relations, people or dynamic prop()).

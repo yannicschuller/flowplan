@@ -38,6 +38,8 @@ export const onlineOnlyActions: ReadonlySet<string> = new Set([
   "space.publish",
   // An answer of a database's form: its checks and defaults are the server's.
   "form.submit",
+  // A pressed button runs automations now or not at all (#2087).
+  "row.button",
 ]);
 export const needsServer = (body: { action?: unknown }) => typeof body.action === "string" && onlineOnlyActions.has(body.action);
 // Requests other than commands that need the server: flashcards made by

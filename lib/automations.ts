@@ -35,7 +35,7 @@ import { slaRowChanged, slaRowCreated } from "./sla-server";
 import { contactLinksChanged, contactRowCreated } from "./record-contact-server";
 
 type Cells = Record<string, unknown>;
-type Event = "created" | "form" | "updated" | "overdue" | "sla";
+type Event = "created" | "form" | "updated" | "overdue" | "sla" | "button";
 
 const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 const text = (v: unknown) => (typeof v === "boolean" ? String(v) : cellText(v));
@@ -113,7 +113,7 @@ async function checkWipLimits(page: Page, fields: Field[], before: Cells, after:
 // (lib/workflows/inline.ts, docs/specs/workflows.md §2) – with the same
 // results as always: the "set" values of all rules in one update, their
 // own changes trigger no further rules, templates last.
-export async function runAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: Event; before?: Cells | null; only?: string }) {
+export async function runAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: Event; before?: Cells | null; only?: string; field?: string }) {
   return await runRuleAutomations(input);
 }
 
@@ -173,6 +173,22 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   await contactLinksChanged(page.id, props, before, after);
   // The issue sync (lib/issue-sync.ts) pushes the change.
   await queueIssuePush(page.id, rowId);
+}
+// A button was pressed in a record (#2087, lib/record-button-server.ts): its
+// rules and workflows, and what follows a change they made. A column with a
+// locked limit takes no record by a button either.
+export async function rowPressed(user: Identity, page: Page, rowId: string, before: Cells, fields: Field[], field: string) {
+  await recordWorkflowEvents({ page, rowId, actor: user, event: "button", field });
+  const ran = await runAutomations({ page, rowId, actor: user, event: "button", field });
+  const started = await runInlineWorkflows({ page, rowId, actor: user, event: "button", field });
+  const after = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))?.cells || "{}") as Cells;
+  if (JSON.stringify(after) !== JSON.stringify(before)) {
+    await checkWipLimits(page, fields, before, after);
+    await slaRowChanged(page, rowId, before);
+    await contactLinksChanged(page.id, fields, before, after);
+    await queueIssuePush(page.id, rowId);
+  }
+  return { ran, started };
 }
 export async function rowCreated(user: Identity | null, page: Page, rowId: string, viaForm = false) {
   await recordWorkflowEvents({ page, rowId, actor: user, event: viaForm ? "form" : "created" });

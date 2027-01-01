@@ -134,6 +134,16 @@ export function createRowChanges() {
       }
       const several = bulkRows(body);
       if (several) return runBulk(body, several, send);
+      // A pressed button (#2087): its automations see what was typed before,
+      // and the next change carries the version they led to.
+      if (body.action === "row.button" && id)
+        return queue(id, async () => {
+          if (refused.has(id)) return null as T;
+          const result = await send(body);
+          const now = answeredVersion(result);
+          if (now !== undefined) answered.set(id, now);
+          return result;
+        });
       const key = rowVersionKey(body);
       if (!key) {
         if (!id || !creating.has(id)) return send(body);

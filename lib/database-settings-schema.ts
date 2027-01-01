@@ -50,6 +50,8 @@ export const automationTrigger = z.discriminatedUnion("type", [
   // SLA tracking (#1264, lib/sla.ts): a record's target is at risk or was
   // missed – once per record, target and level (lib/sla-server.ts).
   z.object({ type: z.literal("sla"), level: z.enum(["risk", "missed"]).default("missed"), target: z.enum(["any", "response", "resolution"]).default("any") }),
+  // A button property was pressed in a record (#2087, lib/record-button.ts).
+  z.object({ type: z.literal("button"), field: fid }),
 ]);
 export const automationAction = z.discriminatedUnion("type", [
   // A fixed value; "@today" / "@now" for dates, "@actor" / "@creator" for people.
