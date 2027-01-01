@@ -95,6 +95,13 @@
   text-align: left;
   color: var(--muted);
 }
+/* In two lines where a language needs more room, not cut (.favorite-nav span). */
+.favorite-nav.chat-nav-add > span {
+  white-space: normal;
+}
+.chat-nav-add > svg {
+  flex: none;
+}
 .chat-nav-row.chat-nav-add:focus-visible {
   color: var(--text);
 }
@@ -213,12 +220,23 @@
 .chat-overview-row.muted .chat-overview-name {
   color: var(--muted);
 }
+/* On phones "Not joined" beside it takes half the row in some languages: the
+   name in two lines there. */
 .chat-overview-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .chat-overview-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* ---- A conversation ---- */
