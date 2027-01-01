@@ -45370,6 +45370,11 @@ label.ws-search input {
   inset: 0;
   border-radius: var(--radius-md);
 }
+/* Pressed, it does not give like other buttons: a scaled button would hold
+   its own ::after, and a click on the picture would miss it. */
+.notebook-thumb-open:is(:active, [data-pressing]):not(:disabled) {
+  scale: none;
+}
 .notebook-thumb-open:focus-visible {
   outline: none;
 }
