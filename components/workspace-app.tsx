@@ -359,6 +359,7 @@ import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { localDay, localZone } from "./journal-day";
 import type { JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
+import { filterTree, TREE_FILTER_STEP } from "@/lib/tree-filter";
 import { childSpaces, hasOwnSpaceIcon, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
@@ -5996,21 +5997,29 @@ export default function WorkspaceApp({
   // the typing: one letter can match thousands of pages, and the next one
   // need not wait until all their rows were drawn.
   const treeQuery = useDeferredValue(treeFilter);
-  const filterMatches = useMemo(() => {
+  // The first ones only, in the tree's order; "Show more" below the tree adds
+  // as many again (of this filter: the next one starts anew).
+  const [treeMore, setTreeMore] = useState({ query: "", steps: 1 });
+  const treeLimit = TREE_FILTER_STEP * (treeMore.query === treeQuery ? treeMore.steps : 1);
+  const treeFiltered = useMemo(() => {
     const query = treeQuery.trim().toLocaleLowerCase("de");
     if (!query) return null;
-    const byId = activeById;
-    const shown = new Set<string>();
-    for (const p of activePages)
-      if ((p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query))
-        for (
-          let at: Page | undefined = p;
-          at && !shown.has(at.id);
-          at = at.parent_id ? byId.get(at.parent_id) : undefined
-        )
-          shown.add(at.id);
-    return shown;
-  }, [treeQuery, activePages, activeById, t]);
+    const pagesIn = (spaces: Space[]): Page[] => spaces.flatMap((sp) => [...(treeIndex.get(`space:${sp.id}`) || []), ...pagesIn(childSpaces(boot.spaces, sp.id))]);
+    return filterTree(
+      branchPage ? [branchPage] : pagesIn(rootSpaces(boot.spaces)),
+      (p) => [...(recordItems.get(p.id) || []).flatMap((r) => treeIndex.get(`row:${p.id}:${r.rowId}`) || []), ...(treeIndex.get(p.id) || [])],
+      (p) => (p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query),
+      treeLimit,
+    );
+  }, [treeQuery, treeLimit, boot.spaces, branchPage, treeIndex, recordItems, t]);
+  const filterMatches = treeFiltered && treeFiltered.shown;
+  // The focus goes on to the first row that came: the button may be gone.
+  const treeMoreFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const id = treeMoreFrom.current !== null && treeFiltered?.found[treeMoreFrom.current];
+    treeMoreFrom.current = null;
+    if (id) treeRoot.current?.querySelector<HTMLElement>(`[role="tree"] [data-tree-id="${id}"]`)?.focus({ preventScroll: true });
+  }, [treeFiltered]);
   // After a page is dropped elsewhere in the tree, the other pages move up
   // or down to make room smoothly instead of jumping (FLIP from the
   // positions measured at the drop).
@@ -8287,6 +8296,19 @@ export default function WorkspaceApp({
           <p className="sr-only" role="status" aria-live="polite">
             {branchNote || spaceMoveNote}
           </p>
+          {treeFiltered && treeFiltered.total > treeFiltered.found.length && (
+            <button
+              type="button"
+              className="add-space"
+              onClick={() => {
+                treeMoreFrom.current = treeFiltered.found.length;
+                setTreeMore({ query: treeQuery, steps: treeLimit / TREE_FILTER_STEP + 1 });
+              }}
+            >
+              <CaretDown size={15} />
+              {t(`Weitere ${Math.min(TREE_FILTER_STEP, treeFiltered.total - treeFiltered.found.length)} von ${treeFiltered.total - treeFiltered.found.length} anzeigen`, `Show ${Math.min(TREE_FILTER_STEP, treeFiltered.total - treeFiltered.found.length)} more of ${treeFiltered.total - treeFiltered.found.length}`)}
+            </button>
+          )}
           {canCreate && !branchPage && (
             <button className="add-space" onClick={() => setNewSpace(true)}>
               <Plus size={15} />

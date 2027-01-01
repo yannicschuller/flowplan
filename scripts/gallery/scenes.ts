@@ -10754,6 +10754,35 @@ const dialogScenes: Scene[] = [
       await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
     },
   },
+  // A filter that fits hundreds of pages shows the first ones, the rest under
+  // the tree. The pages are put into the server's answer.
+  {
+    id: "sidebar-filter-more",
+    group: "Pages",
+    title: "Sidebar – page filter with more matches than it shows",
+    path: "#home",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          const response = await route.fetch();
+          const data = await response.json();
+          const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
+          if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });
+          await route.fulfill({ response, json: data });
+        },
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+      if (ctx.phone) await openDrawer(page);
+      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
+      if (await toggle.count()) await toggle.first().click();
+      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("protocol");
+      const more = button(page, "Show 200 more of 440");
+      await more.waitFor();
+      await more.scrollIntoViewIfNeeded();
+    },
+  },
   // A sub-space's menu in the sidebar (#909): right click on its row.
   {
     id: "subspace-menu",
