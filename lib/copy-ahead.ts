@@ -79,9 +79,16 @@ async function planTree(user: Identity, plan: CopyPlan, tree: Page[], room: { te
     if (!from) continue;
     mkdirSync(dir, { recursive: true });
     const path = resolve(dir, `${id()}.copy`);
+    try {
+      // Shares the blocks where the file system can, else copies.
+      await copyFile(from, path, constants.COPYFILE_FICLONE);
+    } catch {
+      // Left the local cache meanwhile, or the disk is full: the command
+      // copies it itself, or says what is wrong.
+      rmSync(path, { force: true });
+      continue;
+    }
     plan.files.set(file, { key, path });
-    // Shares the blocks where the file system can, else copies.
-    await copyFile(from, path, constants.COPYFILE_FICLONE);
   }
 }
 

@@ -6,6 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import fsPromises from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
@@ -200,4 +202,28 @@ test("a refusal and a rollback leave nothing behind", async () => {
     /over/,
   );
   await unchanged();
+});
+
+test("a file that could not be copied ahead is copied by the command", async () => {
+  const e = await example();
+  let plans!: Plans;
+  const copyFile = fsPromises.copyFile;
+  fsPromises.copyFile = async () => {
+    throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+  };
+  syncBuiltinESMExports();
+  let made: { id: string };
+  try {
+    made = (await withCopiesAhead(ana, "space.duplicate", e.input, async () => {
+      plans = copyPlans.getStore()!;
+      return await transaction(async () => await duplicateSpace(ana, e.input), ana);
+    })) as { id: string };
+  } finally {
+    fsPromises.copyFile = copyFile;
+    syncBuiltinESMExports();
+  }
+  assert.equal(plans.trees.get(e.sid)!.files.size, 0);
+  const picture = (await one<{ id: string }>("SELECT id FROM files WHERE page_id=?", await copyOf(made.id, "Mit Verweisen")))!.id;
+  assert.equal(readFileSync(join(uploads, picture), "utf8"), "PICTURE");
+  assert.deepEqual(leftovers(), []);
 });
