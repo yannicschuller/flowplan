@@ -44425,7 +44425,7 @@
    "heading": "Checklist",
    "anchor": "checklist",
    "paragraphs": [
-    "Tick off tasks with large boxes, grouped: Checklist."
+    "Grouped tasks with large boxes: Checklist."
    ]
   },
   {
@@ -44456,7 +44456,7 @@
    "heading": "Linked databases",
    "anchor": "linked-databases",
    "paragraphs": [
-    "In a document, /db shows a view of an existing database with views, filters and sorting of its own; records and their changes belong to the source. The source name in the header opens the full database.",
+    "In a document, /db shows a view of an existing database with views, filters and sorting of its own; records belong to the source. The source name in the header opens the full database.",
     "Compact and Full width: see Blocks. {since=0.13.0}",
     "Reading it requires access to both the document and the source. The embed grants no additional permissions; Delete only removes the block."
    ]

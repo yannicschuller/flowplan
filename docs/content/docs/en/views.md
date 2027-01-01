@@ -159,7 +159,7 @@ Records with their document below each other, like a blog. Title, **Open record*
 
 ## Checklist {since=0.14.2}
 
-Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#checklist).
+Grouped tasks with large boxes: [Checklist](/databases-on-phones#checklist).
 
 ## Chart
 
@@ -178,7 +178,7 @@ Collects records through a form, also from people without an account. See [Forms
 
 ## Linked databases
 
-In a document, `/db` shows a view of an existing database with views, filters and sorting of its own; records and their changes belong to the source. The source name in the header opens the full database.
+In a document, `/db` shows a view of an existing database with views, filters and sorting of its own; records belong to the source. The source name in the header opens the full database.
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 
