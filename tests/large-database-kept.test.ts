@@ -231,3 +231,39 @@ test("back on the board, a record changed in the table is there as it was change
   assert.match(text(page.host.querySelector(".board")!), /Neu benannt/);
   await page.end();
 });
+
+test("after a failure the table still has the records it had while it asks again", async () => {
+  const page = await large(table, [table, board]);
+  await (await next(window)).answer({ total, offset: 0, rows: range(0, 200), cursor: `1.${PRINT}` });
+  await pass(60);
+  const before = page.titles();
+  const picked = `tr[data-row-id="${id(2)}"] .selection-cell input`;
+  await page.draw({ views: [open, board] });
+  await act(async () => page.host.querySelector<HTMLInputElement>(picked)!.click());
+  await (await next(window)).answer({ error: "Kaputt." }, 500);
+  const again = () => page.host.querySelector<HTMLElement>(".load-failed button");
+  await until(() => assert.ok(again()));
+  assert.equal(page.host.querySelector(".bulk-toolbar"), null, "nothing picked without a record in sight");
+  await act(async () => again()!.click());
+  await pass(60);
+  // All of them, not the few of the window the new filter would leave.
+  assert.deepEqual(page.titles(), before);
+  await (await next(window)).answer({ total, offset: 0, rows: range(0, 200).filter((r) => r.cells.state === "Offen"), cursor: `1.${PRINT}` });
+  await pass(60);
+
+  // A board that could not be loaded, and back: another filter keeps them too.
+  const odd = page.titles();
+  await page.tab("Board");
+  await (await next(every)).answer({ error: "Kaputt." }, 500);
+  await until(() => assert.ok(again()));
+  await page.tab("Tabelle");
+  assert.deepEqual(page.titles(), odd);
+  let gone = 0;
+  const watch = new MutationObserver((changes) => void (gone += changes.flatMap((c) => [...c.removedNodes]).filter((n) => (n as Element).matches?.("tr[data-row-id]")).length));
+  watch.observe(page.host, { childList: true, subtree: true });
+  await page.draw({ views: [table, board] });
+  await pass(60);
+  watch.disconnect();
+  assert.deepEqual([page.titles(), gone], [odd, 0]);
+  await page.end();
+});

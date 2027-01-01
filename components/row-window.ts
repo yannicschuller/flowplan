@@ -203,6 +203,7 @@ export function useRowWindow({
       loading.current?.abort();
       asked.current = "";
       setBusy(false);
+      setFailed(null);
       return;
     }
     // The view changed: loaded once the server has it (another page of

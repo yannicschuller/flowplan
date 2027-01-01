@@ -1672,10 +1672,10 @@ function DatabaseViewBody({
   // loads on scrolling), a page too.
   const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
   const sprints = data.database.settings?.sprints;
-  const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.stale, view, appliedQuery, searchField);
+  const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.ready, view, appliedQuery, searchField);
   // What the records shown were found by. Picked among those of the search or
   // filter before, a record is not picked any more once the new ones are there.
-  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView)]);
+  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView), paging.failed !== null]);
   const foundByNow = useRef(foundBy);
   foundByNow.current = foundBy;
   useEffect(() => setSelection(new Map()), [foundBy]);
@@ -1721,7 +1721,7 @@ function DatabaseViewBody({
   const longFor = JSON.stringify([view.id, view.type, view.groupBy, view.subGroupBy, view.filters, view.pageSize, phoneCards, appliedQuery, personalApplied]);
   const longNow = useRef({ key: "", long: false });
   // (While a changed filter loads its records: as it was.)
-  if (paging.stale) longNow.current.key = "";
+  if (!paging.ready) longNow.current.key = "";
   else if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
   // Far more at once (an import, a search cleared whose result arrives later).
   else if (long && !editingCell && shownCount >= VIRTUAL_MIN + ROW_STEP) longNow.current.long = true;
