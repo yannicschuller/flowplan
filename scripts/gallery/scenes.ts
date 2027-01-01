@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
-import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, secondLevel, waitDialog } from "./helpers";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
 import { whiteboardToolScenes } from "./scenes/whiteboard";
 import { notebookScenes } from "./scenes/notebook";
@@ -1063,6 +1063,26 @@ const folderScenes: Scene[] = [
       await folderDates(page);
       await button(page, "Actions for Offer kitchen.pdf").click();
       await page.getByRole("menuitem", { name: "Move …" }).waitFor();
+    },
+  },
+  {
+    id: "folder-to-record",
+    group: "Dialogs",
+    title: "Folder: a file as a record in a database",
+    covers: ["components/folder-view.tsx", "components/media-target-dialog.tsx", "app/media-reuse.css"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (record)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await folderDates(page);
+      // A page another scene makes now does not arrive: with a new list of
+      // pages the dialog's list jumps to the chosen one.
+      await page.route((url) => url.pathname === "/api/bootstrap", () => {});
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await menuEntry(page, "As a record in a database …");
+      const target = dialog(page, "As a record in a database");
+      await target.getByRole("option", { name: "Projects", exact: true }).first().click();
+      await target.getByRole("checkbox", { name: "Add a Files property" }).waitFor();
     },
   },
   {
@@ -2144,7 +2164,7 @@ const fileVersionScenes: Scene[] = [
     id: "pdf-side-panel",
     group: "Dialogs",
     title: "PDF side panel with annotations",
-    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "lib/ink/bar-rows.ts", "app/side-panel.css"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (side panel)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
@@ -6205,6 +6225,45 @@ const editorScenes: Scene[] = [
       await button(page, "Property").first().click();
     },
   },
+  // Several tags with their ✕, on phones in more than one line (#2099): on
+  // touch screens the chips stand a little further apart. The tags are only
+  // in the answers, so the other scenes' lists of tags stay as they are.
+  {
+    id: "properties-tags",
+    group: "Documents & editor",
+    title: "Page tags: several, with their remove buttons",
+    covers: ["components/page-properties.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ html: RICH_HTML, title: "Open day" });
+      const tags = ["Event", "Marketing", "Press release", "Q3", "Needs approval from the board", "Partners"].map((name, i) => ({
+        id: `00000000-0000-4000-8000-0000002099${String(i).padStart(2, "0")}`,
+        name,
+        color: ["teal", "purple", "orange", "gray", "pink", "blue"][i],
+        position: i,
+        spaceId: null,
+      }));
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          json.taxonomy.tags = [...json.taxonomy.tags, ...tags];
+          await route.fulfill({ response, json });
+        },
+      );
+      await page.route(
+        (url) => url.pathname === `/api/pages/${id}`,
+        async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          if (json.properties) json.properties.tags = tags.map((tag) => tag.id);
+          await route.fulfill({ response, json });
+        },
+      );
+      await ctx.open(`#page=${id}`);
+      await button(page, "Remove tag Partners").waitFor();
+    },
+  },
   // Records of a database as a page's property, and a rollup over them (#1972).
   {
     id: "properties-relation",
@@ -9322,6 +9381,25 @@ const databaseScenes: Scene[] = [
     steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "In progress" }).click();
       await page.keyboard.press("Enter");
+    },
+  },
+  // A record's multi-select open: the chosen values above the search, each
+  // with its ✕ (#2099) – on phones in the sheet, in more than one line.
+  {
+    id: "record-multi-select",
+    group: "Databases",
+    title: "Multi-select of a record: the chosen values",
+    covers: ["components/option-picker.tsx", "app/option-colors.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Campaign" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const options = ["Design", "Product", "Engineering", "Marketing", "Customer support", "Legal", "Sales"];
+      await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: [database.fields[0], { id: "teams", name: "Teams", type: "multiselect", options }], views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }] });
+      const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { [database.fields[0].id]: "Spring campaign", teams: options.slice(0, 6) } });
+      await ctx.open(`#page=${db}&row=${row}`);
+      await waitDialog(page, RECORD);
+      await page.getByRole("button", { name: /^Teams: .*, change$/ }).click();
+      await page.getByRole("group", { name: "Chosen: Teams" }).waitFor();
     },
   },
   // The cell the arrow keys reached, with its focus ring (#2033).

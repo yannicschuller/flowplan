@@ -30941,6 +30941,28 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+/* All the texts it may have, unseen: the width of the widest. */
+.ink-status[data-texts] {
+  text-align: end;
+}
+.ink-status[data-texts]::after {
+  content: attr(data-texts);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+/* The annotating bar of a PDF in more than one row (lib/ink/bar-rows.ts): its
+   end closes the first row, these groups come after it. Phones have one row. */
+@media (min-width: 601px) {
+  .ink-toolbar > [data-below] {
+    order: 2;
+  }
+  .ink-toolbar > [data-below] ~ .ink-end {
+    order: 1;
+  }
+}
 .ink-toolbar .ink-done {
   display: flex;
   align-items: center;
@@ -51275,12 +51297,25 @@ html.native-app body {
 }
 .meeting-block.meeting-expanded {
   position: fixed;
-  inset: 12px;
+  inset: calc(12px + var(--safe-top, 0px)) calc(12px + var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px));
   /* Over the page, under the dialogs and sheets it opens. */
   z-index: calc(var(--z-modal-overlay) - 1);
   margin: 0;
   overflow: auto;
   box-shadow: var(--shadow);
+  /* What gets the focus is not left under the bar below. */
+  scroll-padding-top: calc(var(--control-md) + var(--space-5));
+}
+/* The way back at the top left (#2099): it stays there while a long
+   transcript scrolls under it. Edge to edge, over the block's padding. */
+.meeting-back-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  margin: -10px -14px 0;
+  padding: var(--space-2) var(--space-1);
+  background: var(--bg);
 }
 .meeting-head {
   display: grid;

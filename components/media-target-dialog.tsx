@@ -1,8 +1,9 @@
 "use client";
-// The media library's "Als Eintrag in Datenbank …" and "In Seite einfügen …"
-// (#947, lib/media-reuse.ts): where the file goes – a database (with its
-// Files property, as files dropped onto a database, #905) or a page whose
-// end gets the file's block. The file is not copied.
+// "Als Eintrag in Datenbank …" and "In Seite einfügen …" of a file in the
+// media library or in a folder (#947, #2099, lib/media-reuse.ts): where the
+// file goes – a database (with its Files property, as files dropped onto a
+// database, #905) or a page whose end gets the file's block. The file is not
+// copied.
 import "@/app/media-reuse.css";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";

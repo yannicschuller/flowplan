@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Auf Touchscreens lässt sich das ✕ an Tags, an Optionen einer Mehrfachauswahl und an gespeicherten Ansichten leichter treffen: 44 px groß zum Tippen, gezeichnet wie bisher. Dafür stehen Tags dort etwas weiter auseinander.",
+  "en": "On touch screens the ✕ on tags, on multi-select options and on saved views is easier to hit: 44 px to tap, drawn as before. Tags stand a little further apart there for it.",
+  "fr": "Sur les écrans tactiles, le ✕ des tags, des options d’une sélection multiple et des vues enregistrées est plus facile à toucher : 44 px à toucher, dessiné comme avant. Les tags y sont un peu plus espacés.",
+  "zh": "在触摸屏上，标签、多选选项和已保存视图上的 ✕ 更容易点中：点击区域为 44 px，外观不变。为此标签之间的间距略微加大。",
+  "issues": [
+    2099
+  ]
+}

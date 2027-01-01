@@ -119,6 +119,35 @@ button.page-tag:focus-visible,
     background: color-mix(in srgb, var(--tag-fg) 15%, transparent);
   }
 }
+/* On touch screens 44 px to hit (#2099), the ✕ and its chip drawn as they
+   are. Up and down the lines of chips stand further apart for it, so no ✕
+   lies under the one above. To the side the area runs over the chip's own
+   name, where nothing can be tapped … */
+@media (pointer: coarse) {
+  .page-tag-remove {
+    position: relative;
+  }
+  .page-tag-remove::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--control-touch)) / 2));
+    inset-inline: min(0px, calc(100% - var(--control-touch))) 0;
+  }
+  /* … unless the name leads to the tag's pages: then it runs the other way,
+     into more room after the chip. It ends before the next chip's name and
+     before "+ Tag". */
+  button.page-tag-name + .page-tag-remove::after {
+    inset-inline: 0 min(0px, calc(100% - var(--control-touch)));
+  }
+  .page-tag:has(> button.page-tag-name + .page-tag-remove) {
+    max-width: calc(100% - var(--space-5));
+    margin-inline-end: var(--space-5);
+  }
+  .page-tag:has(> button.page-tag-name + .page-tag-remove):has(+ .page-tag) {
+    max-width: calc(100% - var(--space-3));
+    margin-inline-end: var(--space-3);
+  }
+}
 
 /* ---- The bar under the title ---- */
 .sk-page-properties,
@@ -139,6 +168,18 @@ button.page-tag:focus-visible,
 .page-properties-tags:has(> .page-properties-add + .page-properties-add) {
   column-gap: 2px;
   min-height: 26px;
+}
+/* Chips with a ✕ to hit (above): their lines 44 px apart. A single line
+   stays as high as it was. */
+@media (pointer: coarse) {
+  :is(.page-properties-tags, .tag-cell-input, .tag-view-filters):has(.page-tag-remove) {
+    row-gap: var(--space-5);
+  }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  :is(.page-properties-tags, .tag-cell-input, .tag-view-filters):has(.page-tag-remove) {
+    row-gap: var(--space-4);
+  }
 }
 .page-properties-icon {
   color: var(--muted);

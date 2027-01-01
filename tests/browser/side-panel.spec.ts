@@ -188,6 +188,29 @@ test("a PDF beside a document: shared annotations, page and zoom kept while writ
   await expect(panel.getByRole("button", { name: "Anmerken" })).toHaveAttribute("aria-pressed", "true");
   const tools = panel.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
   await expect(tools.getByRole("radio", { name: "Stift", exact: true })).toHaveAttribute("aria-checked", "true");
+  // The panel opens narrower than the bar: the state, versions and save close
+  // its first row, the tools go on below it (#2099) – with any tool in hand.
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(560);
+  const place = () =>
+    tools.evaluate((bar) => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const groups = [...bar.children].filter((el) => !el.classList.contains("ink-end"));
+      const end = box(bar.querySelector(":scope > .ink-end")!),
+        first = box(groups[0]);
+      return {
+        firstRow: Math.abs(end.top + end.height / 2 - first.top - first.height / 2) < 2,
+        atTheRight: box(bar).right - end.right < 16,
+        below: groups.some((el) => box(el).top >= first.bottom),
+      };
+    });
+  const closesFirstRow = { firstRow: true, atTheRight: true, below: true };
+  await expect.poll(place).toEqual(closesFirstRow);
+  await tools.getByRole("radio", { name: "Radierer" }).click();
+  await expect(tools.getByRole("radiogroup", { name: "Farbe" })).toHaveCount(0);
+  await expect.poll(place).toEqual(closesFirstRow);
+  await tools.getByRole("radio", { name: "Stift", exact: true }).click();
+  await expect(tools.getByRole("radiogroup", { name: "Farbe" })).toBeVisible();
+  await expect.poll(place).toEqual(closesFirstRow);
   const cdp = await page.context().newCDPSession(page);
   const first = (await panel.locator('.pdf-page-wrap[data-page="1"]').boundingBox())!;
   await pen(cdp, path({ x: first.x + 40, y: first.y + 80 }, { x: first.x + 220, y: first.y + 120 }));

@@ -16,13 +16,13 @@
 // (a failure: process again); "continue recording" lives in the menu.
 import { clockOptions } from "@/lib/clock";
 import { prefersReducedMotion } from "@/lib/motion";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import {
   ArrowClockwise,
+  ArrowLeft,
   ArrowsClockwise,
-  ArrowsIn,
   ArrowsOut,
   CalendarBlank,
   CaretDown,
@@ -55,6 +55,7 @@ import {
   ListChecks,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { Button } from "./ui-kit";
 import { choiceKeys, tabStop } from "./choice-keys";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { serverMessage } from "@/lib/server-message";
@@ -253,15 +254,22 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [focus, setFocus] = useState("");
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const root = useRef<HTMLDivElement>(null);
-  // As a full page the block covers everything: Escape and back make it small
-  // again, and the focus stays in it until then. Someone writing in it keeps
-  // the caret, else its button has the focus.
+  // As a full page the block covers everything: "Zurück" at its top left
+  // (#2099), Escape and back make it small again, and the focus stays in it
+  // until then.
   const sizeButton = useRef<HTMLButtonElement>(null);
-  const collapse = useCallback(() => {
-    setExpanded(false);
+  const backBar = useRef<HTMLDivElement>(null);
+  const collapse = useCallback(() => setExpanded(false), []);
+  // The button that was used goes with the change, the one for the way back
+  // has the focus then. Closing, someone writing in the block keeps the caret.
+  const wasExpanded = useRef(false);
+  useLayoutEffect(() => {
+    if (expanded === wasExpanded.current) return;
+    wasExpanded.current = expanded;
+    if (expanded) return backBar.current?.querySelector("button")?.focus({ preventScroll: true });
     const now = document.activeElement;
     if (!(now instanceof HTMLElement && (now.isContentEditable || now.matches("input, textarea")))) sizeButton.current?.focus();
-  }, []);
+  }, [expanded]);
   useBackLayer(expanded, collapse);
   useKeepFocus(root, expanded);
   useEffect(() => {
@@ -930,6 +938,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       ref={root}
       data-drag-handle=""
     >
+      {expanded && (
+        <div ref={backBar} className="meeting-back-bar" contentEditable={false}>
+          <Button variant="ghost" icon={<ArrowLeft aria-hidden />} onClick={collapse}>
+            {t("Zurück", "Back")}
+          </Button>
+        </div>
+      )}
       <div className="meeting-head" contentEditable={false}>
         <div className="meeting-head-row">
           <button
@@ -955,9 +970,11 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             onChange={(e) => updateAttributes({ title: e.target.value.slice(0, 300) })}
           />
           <div className="meeting-head-actions">
-            <button ref={sizeButton} type="button" className="icon-button" onClick={() => setExpanded(!expanded)} aria-label={expanded ? t("Verkleinern", "Collapse") : t("Als ganze Seite", "Expand to full page")}>
-              {expanded ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}
-            </button>
+            {!expanded && (
+              <button ref={sizeButton} type="button" className="icon-button" onClick={() => setExpanded(true)} aria-label={t("Als ganze Seite", "Expand to full page")}>
+                <ArrowsOut size={16} />
+              </button>
+            )}
             {(canEdit || context.copyLink) && (
               <button
                 ref={gear}
@@ -1583,7 +1600,7 @@ export const meetingNode = (context: () => MeetingContext) =>
     addNodeView() {
       return ReactNodeViewRenderer(MeetingView, {
         // The header's inputs and buttons handle their own events.
-        stopEvent: ({ event }) => !!(event.target as HTMLElement)?.closest?.(".meeting-head, .meeting-cite-popover, .meeting-audio"),
+        stopEvent: ({ event }) => !!(event.target as HTMLElement)?.closest?.(".meeting-back-bar, .meeting-head, .meeting-cite-popover, .meeting-audio"),
       });
     },
     addProseMirrorPlugins() {

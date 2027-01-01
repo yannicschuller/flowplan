@@ -8410,7 +8410,7 @@
    "heading": "Mit Dateien arbeiten",
    "anchor": "mit-dateien-arbeiten",
    "paragraphs": [
-    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren … und In Seite einfügen …. {since=0.18.0} Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
+    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren …, Als Eintrag in Datenbank … und In Seite einfügen …. {since=0.18.0} Die letzten beiden verwenden die Datei wieder: Sie bleibt im Ordner und wird nicht kopiert. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
     "Taste Wirkung",
     "Pfeiltasten Zur nächsten oder vorigen Datei",
     "Leertaste Auswählen, mit Umschalt bis hierher",
@@ -12731,7 +12731,7 @@
     "– In einem Dokument: Tippe /mediathek (oder /media) und wähle Aus der Mediathek. Suche nach dem Namen, filtere Bilder oder Dokumente und klicke eine Datei an: Sie erscheint als derselbe Block wie beim Hochladen – ein Bild, eine PDF-Karte, eine Dateikarte. Vom Gerät hochladen … im selben Dialog führt zum gewohnten Hochladen.",
     "– Als Cover: In Cover ändern listet der Reiter Mediathek die Bilder des Arbeitsbereichs.",
     "– Mit @: Der Erwähnen-Dialog findet auch Dateien nach ihrem Namen und fügt einen Link auf die Datei ein.",
-    "– Aus Medien: Das Menü jeder Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
+    "– Aus Medien oder einem Ordner: Das Menü einer Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
     "Bei Dateien aus einem Ordner nennt Medien den Ordner und öffnet ihn mit einem Klick. Ihr Menü hat Verschieben …, das Menü jeder Datei unter Mehr auch In Ordner kopieren …. {since=0.17.0}",
     "Beim Wiederverwenden wird die Datei nicht kopiert: Sie bleibt eine Datei ihrer Seite, belegt den Speicher einmal und behält ihre Adresse. Wer die Seite lesen kann, in die du sie eingefügt hast, sieht sie dort – solange die Seite sie zeigt, auch über einen Freigabelink oder eine Veröffentlichung dieser Seite. Sonst bekommt niemand so Zugriff: Eine Datei einer privaten Seite bleibt allen verborgen, die weder diese Seite noch eine Seite lesen können, die sie zeigt. In verschlüsselten Bereichen lassen sich Dateien nicht wiederverwenden. Eine Datei im Papierkorb fehlt überall, wo sie gezeigt wird."
    ]
@@ -13030,7 +13030,7 @@
     "Kopf des Blocks",
     "– Termin ▾: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter Weitere Einträge dieses Tages. Ein Termin übernimmt Titel, Datum und Teilnehmende.",
     "– Titel (Standard „Neue Besprechung“), Datum als Datums-Erwähnung, Teilnehmende (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile Gast „…“ hinzufügen die Person mit ihrem Namen hinzu.",
-    "– Ganze Seite vergrößert den Block, Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
+    "– Als ganze Seite vergrößert den Block, Zurück oben links oder Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
     "– Weiter aufnehmen (roter Punkt), Zusammenfassung neu erstellen, Erneut transkribieren (solange das Audio aufbewahrt wird),",
     "– Sprache der Besprechung (für Transkription und Zusammenfassung; Automatisch = Sprache der Oberfläche), Anweisungen (Vorlagen oder Eigene Anweisung … mit eigenem Text), Einwilligung (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), Aufnahme hochladen …, Eine gemeinsame Tonspur (wenn der Ton der Besprechung mit aufgenommen wird),",
     "– Link zur Besprechung kopieren,",
@@ -20879,7 +20879,7 @@
    "paragraphs": [
     "Flowplan versucht jede E-Mail acht Mal mit wachsenden Pausen und gibt sie dann auf. Einstellungen → Instanz → E-Mail → Aufgegebene E-Mails listet sie mit der gekürzten Adresse (nie Betreff oder Inhalt), dem Fehler und der Zeit. Bis du handelst, zählen sie auf der E-Mail-Kachel und im Zustand als Störung. Behebe zuerst die Ursache (Wenn keine E-Mail ankommt), dann:",
     "– Erneut senden stellt die E-Mail mit frischen Versuchen wieder in die Warteschlange.",
-    "– Erledigt quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
+    "– Als erledigt markieren quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
     "– Verwerfen löscht sie; sie wird nicht gesendet.",
     "Das geht für eine E-Mail oder oben für alle offenen. Geht später eine E-Mail an dieselbe Adresse raus, sind ältere Fehler an sie von selbst erledigt. Neue Fehler zählen wieder. Jede Aktion steht im Aktivitätsprotokoll."
    ]
@@ -31469,7 +31469,7 @@
    "heading": "Work with files",
    "anchor": "work-with-files",
    "paragraphs": [
-    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder … and Insert into page …. {since=0.18.0} Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
+    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder …, As a record in a database … and Insert into page …. {since=0.18.0} The last two reuse the file: it stays in the folder and isn't copied. Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
     "Key Effect",
     "Arrow keys To the next or previous file",
     "Space Select, with Shift up to here",
@@ -35786,7 +35786,7 @@
     "– In a document: type /media (or /mediathek) and choose From the media library. Search by name, filter Images or Documents and click a file: it appears as the same block as an upload – a picture, a PDF card, a file card. Upload from device … in the same dialog leads to the usual upload.",
     "– As a cover: in Change cover, the Media library tab lists the images of the workspace.",
     "– With @: the mention dialog also finds files by name and inserts a link to the file.",
-    "– From Media: every file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
+    "– From Media or a folder: a file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
     "For files from a folder, Media names the folder and opens it with a click. Their menu has Move …, and every file's menu has Copy to folder … under More. {since=0.17.0}",
     "Reusing doesn't copy the file: it stays a file of its page, takes up storage once and keeps its address. Whoever can read the page you inserted it into sees it there – as long as that page shows it, also through a share link or a publication of that page. Nobody else gets access this way: a file of a private page stays hidden from people who can read neither that page nor one that shows it. In encrypted spaces files can't be reused. A file moved to the trash is missing everywhere it is shown."
    ]
@@ -36085,7 +36085,7 @@
     "Header",
     "– Event ▾: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under Other entries of this day. An event fills in title, date and attendees.",
     "– Title (default \"New meeting\"), the date as a date mention, attendees (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row Add guest \"…\" adds the person by name.",
-    "– Full page enlarges the block, Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
+    "– Expand to full page enlarges the block, Back at the top left or Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
     "– Continue recording (red dot), Re-generate summary, Transcribe again (while the audio is kept),",
     "– the meeting's Language (for transcription and summary; Automatic = the interface language), Instructions (presets or Custom … with your own text), Consent (confirm before recording, notice text, play the notice – applies to the whole workspace), Upload recording …, One combined track (when the meeting's sound is recorded too),",
     "– Copy link to meeting,",
@@ -43932,7 +43932,7 @@
    "paragraphs": [
     "Flowplan tries every e-mail eight times with growing pauses, then gives it up. Settings → Instance → E-mail → Given-up e-mails lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause (When e-mail does not go out), then:",
     "– Send again puts the e-mail back into the queue with fresh attempts.",
-    "– Resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
+    "– Mark as resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
     "– Discard deletes it; it is not sent.",
     "Each works for one e-mail or, at the top, for all open ones. When a later e-mail to the same address is delivered, older failures to it are resolved by themselves. New failures count again. Every action is in the activity log."
    ]
