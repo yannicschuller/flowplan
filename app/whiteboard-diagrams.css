@@ -579,7 +579,7 @@
 }
 .wb-timeline-row.bar {
   display: grid;
-  grid-template-columns: minmax(100px, 1fr) minmax(84px, 0.7fr) 120px 120px auto auto;
+  grid-template-columns: minmax(88px, 1fr) minmax(104px, 0.8fr) 120px 120px auto auto;
 }
 .wb-timeline-row button {
   display: inline-flex;

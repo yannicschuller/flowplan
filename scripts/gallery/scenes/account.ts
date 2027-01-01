@@ -566,7 +566,7 @@ export const accountScenes: Scene[] = [
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await openDangerZone(page, ctx, withTeam);
-      await button(page, "Leave workspace").click();
+      await button(page, "Leave workspace …").click();
       await dialog(page, "Leave workspace").getByLabel("Workspace name to confirm").fill("My workspace");
       if (ctx.phone) await leaveField(page);
     },
@@ -581,7 +581,7 @@ export const accountScenes: Scene[] = [
       await openDangerZone(page, ctx, (boot) => ({
         workspaces: [...boot.workspaces, { ...boot.workspace, id: "00000000-0000-4000-8000-0000000000c1", name: "Garden club", icon: "G" }],
       }));
-      await button(page, "Delete workspace").click();
+      await button(page, "Delete workspace …").click();
       await dialog(page, "Delete workspace permanently").getByLabel("Workspace name to confirm").fill("My workspace");
       if (ctx.phone) await leaveField(page);
     },
