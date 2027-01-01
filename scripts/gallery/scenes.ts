@@ -6989,7 +6989,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}&view=calendar`);
-      await page.getByText("entries can't be moved here", { exact: false }).first().waitFor();
+      await page.getByText("records can't be moved here", { exact: false }).first().waitFor();
     },
   },
   {
