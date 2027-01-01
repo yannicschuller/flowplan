@@ -26,6 +26,7 @@ import { LoadState } from "./load-state";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api } from "./ui";
 import { showUndo } from "./toast";
+import { useInstantChanges } from "./use-instant-changes";
 import { sideRefused, useSidePage } from "./use-side-page";
 import { Select } from "./select";
 import { TagSymbol } from "./tag-symbol";
@@ -644,32 +645,29 @@ function ViewTile({
 }) {
   const t = useT();
   const { data: source, failed, load, open, onRows } = useSidePage<DatabaseData & { page: Page; role: Role }>(tile.source, { rows: "window", pages, timer: false });
+  const { shown, run } = useInstantChanges(source, { id: userId, name: members.find((m) => m.id === userId)?.name ?? "" });
   if (!data.available || sideRefused(failed)) return <Unavailable />;
-  if (failed !== null || !source || !source.database)
+  if (failed !== null || !source?.database || !shown?.database)
     return (
       <LoadState size="sm" error={failed} onRetry={open}>
         <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>
       </LoadState>
     );
-  const chosen = source.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
-  const views = chosen.length ? chosen : source.database.views.filter((v) => v.type !== "form").slice(0, 1);
+  const chosen = shown.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
+  const views = chosen.length ? chosen : shown.database.views.filter((v) => v.type !== "form").slice(0, 1);
   return (
     <div className="dashboard-view-embed">
       <DatabaseView
         key={`${tile.source}-${views[0]?.id}`}
-        data={{ ...source, database: { ...source.database, views } }}
-        page={source.page}
+        data={{ ...shown, database: { ...shown.database, views } }}
+        page={shown.page}
         userId={userId}
         members={members}
         pages={pages}
         editable={tile.interactive && source.role !== "viewer" && !source.page.locked}
         viewEditable={false}
         allowFieldChanges={false}
-        mutate={async (body) => {
-          const result = await api("/api/command", body);
-          await load().catch(() => {});
-          return result;
-        }}
+        mutate={(body) => run(body, () => api("/api/command", body), load)}
         onRefresh={load}
         onRows={onRows}
         onError={onError}

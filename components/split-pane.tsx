@@ -42,6 +42,7 @@ import { appCache, pageKey, type CachePolicy } from "@/lib/swr-cache";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { applyQueue, type QueuedChange } from "@/lib/offline-queue";
 import type { PageImage } from "@/lib/page-appearance";
+import { useInstantChanges } from "./use-instant-changes";
 import { showsFullWidth } from "@/lib/page-width-pref";
 import { pageLocationHash } from "@/lib/page-location";
 import type { WorkspaceTaxonomy } from "@/lib/page-properties";
@@ -304,14 +305,15 @@ export function SplitPane({
   }, [reload, reloadRef]);
   const changed = useRef(onChanged);
   changed.current = onChanged;
+  // A change in a database shows at once (components/use-instant-changes.ts).
+  const { shown: instant, run } = useInstantChanges(data, { id: userId, name: members.find((m) => m.id === userId)?.name ?? "" });
   const mutate = useCallback(
     async (body: Record<string, unknown>) => {
-      const result = await api("/api/command", body);
-      await reload();
+      const result = await run(body, () => api("/api/command", body), reload);
       changed.current();
       return result;
     },
-    [reload],
+    [reload, run],
   );
   const onError = useCallback((error: unknown) => void reportError(error), []);
   // For the page's head (title, tags, properties): a refusal shows as a toast.
@@ -435,7 +437,7 @@ export function SplitPane({
           userId={userId}
           onRefresh={reload}
           // With the changes made offline, as in the main frame.
-          data={{ ...data, rows: applyQueue(data.rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: userId }) }}
+          data={{ ...data, ...instant, rows: applyQueue((instant ?? data).rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: userId }) }}
           members={members}
           pages={pages}
           editable={editable}

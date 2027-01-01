@@ -28,10 +28,12 @@ const server = {
   seq: 1,
   refuse: 0,
   paged: false,
+  // Down after the next change is stored.
+  breaks: false,
   // Held until released.
   hold: null as null | ((answer: () => void) => void),
   reset() {
-    Object.assign(server, { rows: [], log: [], seq: 1, refuse: 0, paged: false, hold: null });
+    Object.assign(server, { rows: [], log: [], seq: 1, refuse: 0, paged: false, breaks: false, hold: null });
     asked.length = 0;
   },
   change(id: string, cells: Record<string, unknown>) {
@@ -49,6 +51,7 @@ globalThis.fetch = (async (input: string, init?: RequestInit) => {
   if (command) {
     if (!server.refuse) server.change(String(command.rowId), command.cells as Record<string, unknown>);
     body = server.refuse ? { error: "Nein." } : { ok: true };
+    if (server.breaks) server.refuse = 500;
   } else if (server.refuse) body = { error: "Nein." };
   else {
     const from = Number(url.searchParams.get("rowsSince")?.split(".")[0] ?? 0);
@@ -73,6 +76,7 @@ const { act, createElement: h } = React;
 const { createRoot } = await import("react-dom/client");
 const { appCache, pageKey } = await import("../lib/swr-cache");
 const { useSidePage } = await import("../components/use-side-page");
+const { useInstantChanges } = await import("../components/use-instant-changes");
 
 const settle = () => act(async () => new Promise<void>((done) => setImmediate(() => setImmediate(() => setImmediate(done)))));
 const clock = (t: TestContext) => t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1_800_000_000_000 });
@@ -172,6 +176,99 @@ test("access taken away: nothing stays, neither on screen nor kept; a failed rel
   assert.equal(seen[0].got.data, null);
   assert.ok(seen[0].got.failed);
   assert.equal(appCache().get(pageKey("db")), undefined);
+  await close();
+  appCache().clear();
+});
+
+// A view that changes records: what it drew, in order.
+async function changing(options: { rows: "window" | "slim"; timer: boolean }) {
+  type Data = { rows: Row[]; page: { id: string } };
+  const view = { side: null as unknown as Side, run: null as unknown as (title: string) => Promise<unknown>, drawn: [] as unknown[] };
+  function View() {
+    const side = useSidePage<never>("db", { ...options, pages: [] });
+    const { shown, run } = useInstantChanges(side.data as never, { id: "u1", name: "Ada" });
+    view.side = side;
+    view.run = (title) => {
+      const body = { action: "row.update", pageId: "db", rowId: "1", version: 1, cells: { title } };
+      return run(body, async () => {
+        const answer = await fetch("/api/command", { method: "POST", body: JSON.stringify(body) });
+        if (!answer.ok) throw new Error("Nein.");
+        return answer.json();
+      }, side.load);
+    };
+    const title = (shown as Data | null)?.rows?.find((r) => r.id === "1")?.cells.title;
+    if (view.drawn.at(-1) !== title) view.drawn.push(title);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(h(View)));
+  await settle();
+  return { view, close: () => act(async () => root.unmount()) };
+}
+
+test("an own change shows at once and stays until the stored one is there", async () => {
+  appCache().scope("u1");
+  server.reset();
+  server.rows = [row("1", "A"), row("2", "B")];
+  const { view, close } = await changing({ rows: "slim", timer: false });
+  const held: (() => void)[] = [];
+  server.hold = (done) => void held.push(done);
+  let saved!: Promise<unknown>;
+  await act(async () => void (saved = view.run("Neu")));
+  assert.deepEqual(view.drawn, ["A", "Neu"], "before any answer");
+  server.hold = null;
+  held.splice(0).forEach((done) => done());
+  await act(() => saved);
+  await settle();
+  assert.deepEqual(view.drawn, ["A", "Neu"], "the old value never came back");
+  assert.equal((view.side.data as unknown as { rows: Row[] }).rows[0].cells.title, "Neu");
+  // Somebody else's later change shows: the layer is gone.
+  server.change("1", { title: "Anders" });
+  await act(() => view.side.load());
+  assert.equal(view.drawn.at(-1), "Anders");
+  await close();
+  appCache().clear();
+});
+
+test("a refused change goes back; one that was saved stays although the reload failed", async () => {
+  appCache().scope("u1");
+  server.reset();
+  server.rows = [row("1", "A")];
+  const { view, close } = await changing({ rows: "slim", timer: false });
+  const held: (() => void)[] = [];
+  Object.assign(server, { refuse: 409, hold: (done: () => void) => void held.push(done) });
+  let refused!: Promise<unknown>;
+  await act(async () => void (refused = assert.rejects(view.run("Neu"), /Nein/)));
+  server.hold = null;
+  held.forEach((done) => done());
+  await act(() => refused);
+  assert.deepEqual(view.drawn, ["A", "Neu", "A"]);
+  // The change is taken, then the line goes.
+  Object.assign(server, { refuse: 0, breaks: true });
+  await act(() => view.run("Gespeichert"));
+  assert.equal(view.drawn.at(-1), "Gespeichert");
+  assert.equal((view.side.data as unknown as { rows: Row[] }).rows[0].cells.title, "A");
+  Object.assign(server, { refuse: 0, breaks: false });
+  server.change("1", { title: "Anders" });
+  await act(() => view.side.load());
+  assert.equal(view.drawn.at(-1), "Anders");
+  await close();
+  appCache().clear();
+});
+
+test("in a large database the change stays until the window of the new state is there", async () => {
+  appCache().scope("u1");
+  server.reset();
+  server.rows = [row("1", "A")];
+  server.paged = true;
+  const { view, close } = await changing({ rows: "window", timer: false });
+  const window_ = (title: string, cursor: string) => () => ({ rows: [{ ...row("1", title) }] as never, info: { viewId: "v", query: "", all: false, total: 1, cursor } });
+  await act(async () => view.side.onRows(window_("A", "1.p")));
+  await act(() => view.run("Neu"));
+  await settle();
+  assert.deepEqual(view.drawn, ["A", "Neu"]);
+  await act(async () => view.side.onRows(window_("Neu!", "2.p")));
+  assert.deepEqual(view.drawn, ["A", "Neu", "Neu!"]);
   await close();
   appCache().clear();
 });

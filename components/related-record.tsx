@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { useInstantChanges } from "./use-instant-changes";
 import { useSidePage } from "./use-side-page";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
@@ -116,26 +117,25 @@ export function RelatedRecord({
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
   const { data, failed, load: reload, open: load } = useSidePage<RecordData>(target.pageId, { rows: "slim", pages, timer: true });
+  const { shown, run } = useInstantChanges(data, { id: userId, name: members.find((m) => m.id === userId)?.name ?? "" });
   const changed = useRef(onChanged);
   changed.current = onChanged;
   const mutate = useCallback(
     async (body: Record<string, unknown>) => {
-      const result = await api("/api/command", body);
-      // Saved: a reload that fails is made up for by the next one.
-      await reload().catch(() => {});
+      const result = await run(body, () => api("/api/command", body), reload);
       void changed.current().catch(() => {});
       return result;
     },
-    [reload],
+    [reload, run],
   );
   const usable = !!data?.database && !data.locked && data.rows.some((r) => r.id === target.rowId);
-  if (data && usable)
+  if (data && shown && usable)
     return (
       <DatabaseView
         key={`${data.page.id}-${target.rowId}`}
         record={{ id: target.rowId, onClose, onOpenInDatabase }}
-        page={data.page}
-        data={data}
+        page={shown.page}
+        data={shown}
         userId={userId}
         members={members}
         pages={pages}

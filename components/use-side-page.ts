@@ -23,15 +23,17 @@ const KEPT_ROWS = 10_000;
 // Two views of one database ask in the same moment (the dashboard opens,
 // the signal comes): one request for both. Only then – an answer under way
 // for longer may be from before the change that is asked about.
-const asked = new Map<string, Promise<unknown>>();
+const MOMENT_MS = 50;
+const asked = new Map<string, { at: number; answer: Promise<unknown> }>();
 export function askTogether<T>(url: string, tag: string | null): ReturnType<typeof apiWithTag<T>> {
   const key = `${tag ?? ""}\n${url}`;
   const known = asked.get(key);
-  if (known) return known as ReturnType<typeof apiWithTag<T>>;
-  const answer = apiWithTag<T>(url, tag);
-  asked.set(key, answer);
-  setTimeout(() => asked.delete(key), 0);
-  return answer;
+  // The timer may come late (a tab in the background): by the clock as well.
+  if (known && Math.abs(Date.now() - known.at) < MOMENT_MS) return known.answer as ReturnType<typeof apiWithTag<T>>;
+  const entry = { at: Date.now(), answer: apiWithTag<T>(url, tag) };
+  asked.set(key, entry);
+  setTimeout(() => asked.get(key) === entry && asked.delete(key), 0);
+  return entry.answer;
 }
 
 export function useSidePage<T extends SideData>(

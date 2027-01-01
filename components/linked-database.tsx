@@ -17,6 +17,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
 import { useEditorEditable } from "./editor-editable";
+import { useInstantChanges } from "./use-instant-changes";
 import { usePacedReload } from "./use-paced-reload";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { linkedDatabaseAccess, readingAllows } from "@/lib/embed-access";
@@ -104,8 +105,12 @@ function LinkedDatabaseView({
     : null;
   const lockedRef = useRef(false);
   lockedRef.current = !!access?.reading;
+  const { shown, run } = useInstantChanges(data, { id: context().userId, name: context().members.find((m) => m.id === context().userId)?.name ?? "" });
   const sequence = useRef(0),
-    busy = useRef(false),
+    // Changes on their way to the server, one after the other: each answer
+    // brings the data, one overtaken by the next would take its change back.
+    busy = useRef(0),
+    sending = useRef<Promise<unknown>>(Promise.resolve()),
     // Asked for while a change was on its way: loaded after it.
     missed = useRef(false),
     alive = useRef(true),
@@ -202,10 +207,10 @@ function LinkedDatabaseView({
       await load();
       return created;
     }
-    busy.current = true;
+    busy.current++;
     ++sequence.current;
     setError("");
-    try {
+    const send = async () => {
       const current = context();
       const response = await api<{
         data: LinkedData;
@@ -228,9 +233,16 @@ function LinkedDatabaseView({
         tag.current = response.tag ?? null;
       }
       return response.result;
+    };
+    try {
+      return await run({ ...mutation, pageId: data.page.id }, () => {
+        const turn = sending.current.then(send);
+        sending.current = turn.catch(() => {});
+        return turn;
+      });
     } finally {
-      busy.current = false;
-      if (missed.current) {
+      busy.current--;
+      if (!busy.current && missed.current) {
         missed.current = false;
         void load();
       }
@@ -370,7 +382,7 @@ function LinkedDatabaseView({
       {data && access && (
         <div className="linked-database-body">
           <DatabaseView
-            data={data}
+            data={shown ?? data}
             page={data.page}
             userId={current.userId}
             members={current.members}
