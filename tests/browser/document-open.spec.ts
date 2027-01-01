@@ -147,7 +147,8 @@ test("writing in a long document does not download it again", async ({ page }, i
   await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
   const answer = await refreshed;
   expect(new URL(answer.url()).searchParams.get("text")).toBeTruthy();
-  expect((await answer.body()).length).toBeLessThan(20_000);
+  // 304: the live signal of one's own save had it refreshed already.
+  if (answer.status() !== 304) expect((await answer.body()).length).toBeLessThan(20_000);
   await expect(editor).toContainText("Neu getippt. Absatz 0");
   // Left and opened again: all of the text, with what was typed.
   await page.evaluate((id) => void (location.hash = `page=${id}`), other.id);
