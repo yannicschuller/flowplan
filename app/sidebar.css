@@ -233,6 +233,32 @@
 .sidebar .nav-section-title .nav-section-tools .icon-button {
   color: var(--muted);
 }
+/* The + and … in a page's row: the row already has the hover surface, and the
+   32 px button is higher than the row. Only a small field around the icon
+   answers, inside the row and darker (lighter in the dark) than it. */
+.sidebar .nav-add {
+  position: relative;
+  isolation: isolate;
+}
+.sidebar .nav-add::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 5px;
+  border-radius: var(--radius-sm);
+}
+@media (hover: hover) {
+  .sidebar .nav-add:hover {
+    background: none;
+    color: var(--text);
+  }
+  .sidebar .nav-add:hover::before {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+.sidebar .nav-add[aria-expanded="true"]::before {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
 /* With a mouse the + and … wait for the pointer or the focus (an open
    menu, page selection on, keep them); touch screens always show them,
    an iPad with a trackpad too (any-pointer: coarse, #1354).
