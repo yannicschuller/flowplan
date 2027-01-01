@@ -3650,14 +3650,9 @@ const pages: Scene[] = [
           cancel: () => undefined,
         },
       };`);
-      // A page and so a call of its own: the other variants' calls still run.
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      // A page and so a call of its own: the other variants' calls may still run.
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
       await panel.locator(".call-caption-device").waitFor();
       await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
@@ -3694,13 +3689,8 @@ const pages: Scene[] = [
     covers: ["components/calls/call-settings.tsx", "components/calls/call-panel.tsx", "components/calls/call-media-settings.tsx", "components/calls/call-view-controls.tsx", "app/calls.css", "app/call-view.css"],
     realTime: true,
     steps: async (page, ctx) => {
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("button", { name: /^(More|Mehr)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Devices and settings|Geräte und Einstellungen)$/ }).click();
       const dialog = page.getByRole("dialog", { name: /^(Devices and settings|Geräte und Einstellungen)$/ });
@@ -3751,13 +3741,8 @@ const pages: Scene[] = [
     covers: ["components/calls/call-panel.tsx", "app/calls.css"],
     realTime: true,
     steps: async (page, ctx) => {
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
+      await openSentCall(page, ctx);
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
     },
@@ -12751,13 +12736,22 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
-// A page's call of its own, joined.
+// A page's call of its own, joined. Left again once the picture is taken:
+// closing the window alone leaves it open for a while, and later scenes show
+// its page with a call going on.
 async function openSentCall(page: Page, ctx: SceneContext) {
   const pageId = await ctx.fixture({ title: "Weekly meeting" });
   await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
   await ctx.open(`#page=${pageId}`);
   // Phones do not show the button (they join from a meeting or a chat).
   await page.locator(".call-start").first().dispatchEvent("click");
+  ctx.later(async () => {
+    const leave = page.locator(".side-panel-call .call-toolbar .call-control.leave");
+    // Never joined (the scene failed before): nothing to end.
+    if (!(await leave.count())) return;
+    // Not a click: a dialog, a sheet or a menu of the scene may lie over it.
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/calls/leave")), leave.dispatchEvent("click")]);
+  });
   await page.locator(".side-panel-call").getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
 }
 // Paired displays (#1473): one online with a playlist and a schedule, one
