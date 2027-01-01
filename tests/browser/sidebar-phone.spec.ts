@@ -224,3 +224,36 @@ test("a page dragged by its handle with a finger lands where it is let go, witho
   await expect.poll(order).toEqual([c, a, b]);
   await cdp.detach();
 });
+
+test("a tap on the arrow or the icon of a page folds it, on the title it opens (#2095)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "mobile", "By touch only.");
+  const { boot, command, create } = await setUp(page);
+  const parent = await create("Ordner");
+  await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: parent, title: "Kind", kind: "document" });
+  await page.goto("/#home");
+  await expect(sidebar(page)).toBeAttached();
+  await openDrawer(page);
+  const row = sidebar(page).locator(`.page-nav[data-tree-id="${parent}"]`);
+  const child = sidebar(page).locator(".page-nav", { hasText: "Kind" });
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  // 44 px on the screen belong to the arrow, whatever lies outside it.
+  const edges = await row.evaluate((el) => {
+    const { top, height } = el.getBoundingClientRect();
+    const mine = Array.from({ length: 80 }, (_, x) => x).filter((x) => document.elementFromPoint(x + 0.5, top + height / 2)?.closest(".tree-toggle"));
+    return mine.length;
+  });
+  expect(edges).toBeGreaterThanOrEqual(43);
+  const icon = (await row.locator(".page-nav-title > :first-child").boundingBox())!;
+  const tap = () => page.touchscreen.tap(icon.x + icon.width / 2, icon.y + icon.height / 2);
+  await tap();
+  await expect(child).toBeVisible();
+  await expect(page).toHaveURL(/#home/);
+  await tap();
+  await expect(child).toHaveCount(0);
+  // A page without sub-pages opens from its icon as before.
+  await tap();
+  const leaf = (await child.locator(".page-nav-title > :first-child").boundingBox())!;
+  await page.touchscreen.tap(leaf.x + leaf.width / 2, leaf.y + leaf.height / 2);
+  await expect(page).not.toHaveURL(/#home/);
+});

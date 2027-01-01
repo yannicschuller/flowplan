@@ -5690,7 +5690,7 @@ export default function WorkspaceApp({
       // showed it did nothing, #1082).
       clearTimeout(press.current?.timer);
       press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle, .nav-section-tools")) return;
+      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .nav-section-tools")) return;
       const { clientX: x, clientY: y } = e;
       press.current = {
         x,
