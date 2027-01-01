@@ -12680,7 +12680,7 @@ const publicScenes: Scene[] = [
   },
   { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true, covers: ["app/templates/page.tsx", "components/public-brand.tsx"] },
-  { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },
+  { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/starter-meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true, covers: ["components/report-form.tsx", "app/content-reports.css", "app/report/page.tsx", "components/public-brand.tsx"] },

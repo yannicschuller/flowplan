@@ -445,7 +445,7 @@ export function NotebookOverview({
             onClose();
           }}
         >
-          <span className="notebook-cell-picture" style={{ height: pictureHeight }}>
+          <span className="notebook-cell-picture" style={{ height: pictureHeight }} aria-hidden="true">
             <span style={{ width: portraitWidth, maxWidth: "100%" }} className="notebook-cell-frame">
               <SheetPicture
                 sheet={sheet}

@@ -2177,6 +2177,10 @@ body:has(.modal.study-over) .modal-overlay {
   font-weight: 500;
   white-space: nowrap;
 }
+/* The date stays in one line; the table scrolls sideways on phones. */
+.study-info-table td:first-child {
+  white-space: nowrap;
+}
 .study-info-events {
   list-style: none;
   padding: 0;
