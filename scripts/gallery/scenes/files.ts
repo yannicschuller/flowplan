@@ -263,7 +263,7 @@ async function reportShown(page: Page, ctx: SceneContext, scripts = false) {
   const frame = page.locator("iframe.html-viewer-frame");
   await frame.contentFrame().getByRole("heading", { name: "Energy report, office building" }).waitFor();
   if (!ctx.phone) return;
-  await page.route("**/gallery-report", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: scripts ? ENERGY_REPORT : ENERGY_REPORT.replace(/<script>.*<\/script>/s, "") }));
+  await page.route("**/gallery-report", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: scripts ? ENERGY_REPORT : ENERGY_REPORT.replace(/<script>.*<\/script>/is, "") }));
   await frame.evaluate((shown: HTMLIFrameElement) => new Promise<void>((done) => {
     shown.addEventListener("load", () => done(), { once: true });
     shown.removeAttribute("sandbox");
