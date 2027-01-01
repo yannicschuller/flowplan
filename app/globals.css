@@ -8991,6 +8991,10 @@ mark[data-color],
 .setting-row.wide {
   grid-template-columns: minmax(0, 1fr);
 }
+/* A button of its own is as wide as its text. */
+.setting-row.wide > .button {
+  justify-self: start;
+}
 .setting-text {
   display: grid;
   gap: 3px;

@@ -12404,8 +12404,19 @@ const authScenes: Scene[] = [
     id: "reset-password",
     group: "Auth",
     title: "Reset password: the new password",
-    path: "/reset?token=gallery-example",
     signedOut: true,
+    // The page looks at its link first (app/reset): a real one. A newer link
+    // for the same account ends the one before, the other device's scene asks
+    // for one as well.
+    steps: async (page, ctx) => {
+      const { user } = await (await ctx.api.get("/api/bootstrap")).json();
+      const field = page.getByLabel(/^New password/).first();
+      for (let i = 0; i < 4 && !(await field.isVisible()); i++) {
+        const { url } = await ctx.command({ action: "admin.resetLink", userId: user.id });
+        await ctx.open(new URL(url).pathname + new URL(url).search);
+      }
+      await field.waitFor();
+    },
     covers: ["components/reset-password.tsx", "components/password-input.tsx"],
   },
   // The links of a change of the e-mail address (#405): nothing happens before the button.

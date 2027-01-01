@@ -1701,6 +1701,9 @@ label.mail-search-scope {
   font-size: var(--text-sm);
   color: var(--secondary);
 }
+.mail-team-field > span:first-child {
+  flex: none;
+}
 .mail-team-status {
   display: flex;
   gap: var(--space-1);
