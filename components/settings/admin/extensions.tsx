@@ -12,7 +12,7 @@
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
 import { ImageLibrarySettings, usedProvider } from "./image-library";
 import { NextcloudServers } from "./nextcloud-servers";
@@ -23,7 +23,7 @@ export default function ExtensionsSection() {
   const t = useT();
   const docs = useDocs();
   const { data } = useAdminData();
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const s = data.settings;
   return (
     <>

@@ -219,8 +219,19 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   await expect(prefs.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await steps.fill("5m 1h");
   await prefs.getByRole("combobox", { name: "Bei einer Lernbremse" }).selectOption("suspend");
+  // A failed save is said in the dialog, which keeps what was entered.
+  let refused = 0;
+  await page.route("**/api/command", (route) => {
+    if (refused || !route.request().postData()?.includes('"study.prefs"')) return route.continue();
+    refused++;
+    return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
+  });
+  await prefs.getByRole("button", { name: "Speichern" }).click();
+  await expect(prefs.getByRole("alert")).toBeVisible();
+  await expect(steps).toHaveValue("5m 1h");
   await prefs.getByRole("button", { name: "Speichern" }).click();
   await expect(prefs).toBeHidden();
+  expect(refused).toBe(1);
   const mine = await command({
     action: "study.queue",
     pageId,

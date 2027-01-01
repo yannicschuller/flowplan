@@ -4,9 +4,6 @@
     "components/ai-database.tsx": {
       "exhaustive-deps": 1
     },
-    "components/ai-settings.tsx": {
-      "exhaustive-deps": 2
-    },
     "components/block-menu.tsx": {
       "exhaustive-deps": 1
     },
@@ -41,13 +38,10 @@
       "exhaustive-deps": 7
     },
     "components/emergency-access.tsx": {
-      "exhaustive-deps": 3
+      "exhaustive-deps": 2
     },
     "components/encrypted-editor.tsx": {
       "exhaustive-deps": 4
-    },
-    "components/feature-assistant.tsx": {
-      "exhaustive-deps": 1
     },
     "components/form-rich-answer-editor.tsx": {
       "exhaustive-deps": 1
@@ -68,9 +62,6 @@
       "exhaustive-deps": 2
     },
     "components/issue-sync-database.tsx": {
-      "exhaustive-deps": 1
-    },
-    "components/issue-sync-settings.tsx": {
       "exhaustive-deps": 1
     },
     "components/link-preview.tsx": {

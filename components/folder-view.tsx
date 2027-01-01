@@ -40,6 +40,7 @@ import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
 import { FILE_RENAMED_EVENT, type FileRenamed } from "./file-rename";
 import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
+import { useNextRow } from "./focus-after";
 import { FOLDER_PICKER } from "./folder-tree-uploads";
 import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
@@ -156,6 +157,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const input = useRef<HTMLInputElement>(null),
     treeInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const leave = useNextRow(() => list.current?.querySelectorAll(".folder-file-link, .folder-page-link"));
   const last = useRef<string | null>(null);
   const files = useMemo(() => listing?.files ?? [], [listing]);
   const shown = useRef(0);
@@ -284,6 +286,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   };
   async function trash(gone: FolderFile[]) {
     if (!gone.length || busy) return;
+    leave(list.current?.querySelector(`[data-file-id="${CSS.escape(gone[0].id)}"]`));
     setBusy(true);
     try {
       await api("/api/command", { action: "file.delete", fileIds: gone.map((f) => f.id) });

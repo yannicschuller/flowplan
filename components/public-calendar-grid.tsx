@@ -1,10 +1,12 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "./i18n";
-import { Modal } from "./ui";
-import { Fragment, useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { announce } from "@/lib/announce";
+import { focusSoon } from "./focus-after";
+import { Modal } from "./ui";
 
 export type PublicCalendarEntry = {
   rowId: string;
@@ -67,17 +69,26 @@ export function PublicCalendarGrid({
     // the visitor's time zone, and the marker must not differ on hydration.
     [today, setToday] = useState("");
   useEffect(() => setToday(localToday()), []);
+  // The moved entry is drawn anew on its day: its button has the focus again.
+  const moved = useRef<string | null>(null);
+  // Closing, the dialog keeps its words.
+  const last = useRef(moving);
+  if (moving) last.current = moving;
+  const shown = last.current;
+  useEffect(() => {
+    if (!moved.current) return;
+    const button = `[data-move-row="${CSS.escape(moved.current)}"]`;
+    moved.current = null;
+    // The dialog may still be closing, with the focus in it.
+    focusSoon(() => document.querySelector(button), document.activeElement?.closest('[role="dialog"][data-state="closed"]') ? document.activeElement : document.body);
+  }, [entries]);
   async function move(entry: PublicCalendarEntry, day: string) {
-    if (entry.occurrence || day === entry.start) return;
+    if (entry.occurrence || day === entry.start) return setMoving(null);
     setBusy(true);
     setError("");
     try {
       const query = new URLSearchParams({ pageId, rowId: entry.rowId });
-      const current = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
-      });
-      const data = await current.json();
-      if (!current.ok) throw new Error(serverMessage(data.error));
+      const data = await serverJson<{ version: number; cells: Record<string, unknown> }>(t, `/api/share/${token}?${query}`, { cache: "no-store" });
       const offset = between(entry.start, day);
       const keep = (value: unknown) =>
         typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
@@ -88,19 +99,9 @@ export function PublicCalendarGrid({
       };
       if (endField && data.cells[endField])
         cells[endField] = keep(data.cells[endField]);
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "cells",
-          pageId,
-          rowId: entry.rowId,
-          version: data.version,
-          cells,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      await serverJson(t, `/api/share/${token}`, jsonPost({ action: "cells", pageId, rowId: entry.rowId, version: data.version, cells }));
+      announce(t(`„${entry.title}“ verschoben`, `Moved “${entry.title}”`));
+      moved.current = entry.rowId;
       setMoving(null);
       router.refresh();
     } catch (e) {
@@ -185,6 +186,7 @@ export function PublicCalendarGrid({
                     <button
                       type="button"
                       className="public-calendar-move"
+                      data-move-row={e.rowId}
                       aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
                       title={t("Verschieben", "Move")}
                       disabled={busy}
@@ -202,14 +204,14 @@ export function PublicCalendarGrid({
           </Fragment>
         ))}
       </div>
-      {moving && (
-        <Modal open onClose={close} title={t(`${moving.title} verschieben`, `Move ${moving.title}`)}>
+      <Modal open={!!moving} onClose={close} title={shown ? t(`${shown.title} verschieben`, `Move ${shown.title}`) : ""}>
+        {shown && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               const value = new FormData(e.currentTarget).get("day");
-              if (value === moving.start) close();
-              else if (typeof value === "string" && value) void move(moving, value);
+              if (value === shown.start) close();
+              else if (typeof value === "string" && value) void move(shown, value);
             }}
           >
             <label>
@@ -217,7 +219,8 @@ export function PublicCalendarGrid({
               <input
                 type="date"
                 name="day"
-                defaultValue={moving.start}
+                defaultValue={shown.start}
+                autoFocus
                 required
               />
             </label>
@@ -231,8 +234,8 @@ export function PublicCalendarGrid({
               </button>
             </div>
           </form>
-        </Modal>
-      )}
+        )}
+      </Modal>
       {!moving && failed}
     </>
   );

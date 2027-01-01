@@ -3,24 +3,29 @@
 // meetings are on): whether others who plan a meeting see when this person
 // is busy – only busy blocks, never titles (lib/scheduling/freebusy.ts) –
 // and the chat's automatic status (lib/scheduling/calendar-status.ts).
-import { useEffect, useState } from "react";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { useT } from "../i18n";
 import { SettingGroup, SwitchRow } from "../settings-ui";
+import { LoadFailed } from "../load-state";
 import { api, reportError } from "../ui";
+import { useLoad } from "../use-load";
 
 export function FreeBusySetting() {
+  return moduleShownIn(useHiddenModules(), "scheduling") ? <FreeBusy /> : null;
+}
+
+function FreeBusy() {
   const t = useT();
-  const shown = moduleShownIn(useHiddenModules(), "scheduling");
-  const [off, setOff] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!shown) return;
-    api<{ freebusyOff: boolean }>("/api/scheduling/settings")
-      .then((s) => setOff(s.freebusyOff))
-      .catch(() => setOff(null));
-  }, [shown]);
-  if (!shown || off === null) return null;
+  const { data: off, error, reload, set: setOff } = useLoad(async () => (await api<{ freebusyOff: boolean }>("/api/scheduling/settings")).freebusyOff);
+  if (off === null)
+    return error === null ? null : (
+      <SettingGroup id="freebusy" title={t("Meetings", "Meetings")}>
+        <div className="setting-row wide">
+          <LoadFailed error={error} onRetry={() => void reload()} size="sm" />
+        </div>
+      </SettingGroup>
+    );
   return (
     <SettingGroup id="freebusy" title={t("Meetings", "Meetings")}>
       <SwitchRow

@@ -16,7 +16,8 @@ const offerOf = async (params: Props["params"]) => {
 };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const offer = await offerOf(params);
-  return { ...(offer && { title: `${offer.type.name} · ${offer.page.name}` }), robots: { index: false, follow: false }, referrer: "no-referrer" };
+  if (!offer) notFound(); // app/book/not-found.tsx has its own title.
+  return { title: `${offer.type.name} · ${offer.page.name}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function Page({ params, searchParams }: Props) {

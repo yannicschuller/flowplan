@@ -11,6 +11,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowBendDownRight, CalendarBlank, ChatsCircle, CheckSquare, LockSimple, Note, PaperPlaneTilt, PencilSimple, Phone, Square, Trash, UsersThree } from "@phosphor-icons/react";
 import { confirmDanger, confirmDiscard } from "./confirm-dialog";
 import { useT } from "./i18n";
+import { LoadFailed } from "./load-state";
 import { reportError } from "./ui";
 import { useReportDirty } from "./settings-draft";
 import { useChanged } from "./use-changed";
@@ -25,7 +26,7 @@ import type { RecordEntry } from "@/lib/record-entries";
 import type { MailCardAttrs } from "@/lib/mail-card";
 import { clockTime } from "./home/format";
 import { FeedDays, type FeedItem } from "./record-activity";
-import { changeRecordEntries, useRecordHistory } from "./record-entries-store";
+import { changeRecordEntries, loadRecordHistory, useRecordHistory } from "./record-entries-store";
 import { useLiveMails } from "./record-mail-live";
 import { AttachedMail, LiveMailLine, openLiveMail } from "./record-mail";
 import "@/app/record-crm.css";
@@ -76,6 +77,8 @@ export default function RecordHistory({
   refreshKey,
   base,
   loaded,
+  baseFailed,
+  onRetryBase,
   addresses,
   editable,
 }: {
@@ -84,6 +87,9 @@ export default function RecordHistory({
   refreshKey: string | number;
   base: FeedItem[];
   loaded: boolean;
+  // Why the activity in `base` did not come (null: it did, or it loads).
+  baseFailed: unknown;
+  onRetryBase: () => void;
   addresses: string[];
   editable: boolean;
 }) {
@@ -233,7 +239,16 @@ export default function RecordHistory({
           </Button>
         </p>
       )}
-      {failed && <p className="muted">{t("Der Verlauf ließ sich nicht ganz laden.", "The history could not be loaded completely.")}</p>}
+      {(failed !== null || baseFailed !== null) && (
+        <LoadFailed
+          size="sm"
+          error={failed ?? baseFailed}
+          onRetry={() => {
+            if (baseFailed !== null) onRetryBase();
+            if (failed !== null) void loadRecordHistory(pageId, rowId);
+          }}
+        />
+      )}
       {loaded && data && !items.length && <p className="muted">{t("Noch nichts im Verlauf.", "Nothing in the history yet.")}</p>}
       <FeedDays items={items} />
       {editable && (

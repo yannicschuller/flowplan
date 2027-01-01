@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { DONE_MS, type ConfirmState } from "@/lib/confirmation";
+import { LoadState } from "./load-state";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { NumberInput } from "./number-field";
@@ -323,6 +324,19 @@ export function SaveState({ status, errorOnly }: { status: SaveStatus; errorOnly
         </>
       )}
     </span>
+  );
+}
+
+// Inside a group of settings until its content is there: loading, or what
+// failed with "Erneut versuchen" (`error` from components/use-load.ts).
+export function GroupLoading({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <LoadState size="sm" error={error} onRetry={onRetry}>
+      <p className="setting-note settings-loading" role="status">
+        {t("Wird geladen …", "Loading …")}
+      </p>
+    </LoadState>
   );
 }
 

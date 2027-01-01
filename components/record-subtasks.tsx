@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { opensKeyboard } from "./dialog-focus";
 import { cellText } from "@/lib/cell-text";
 import { pageLocationHash } from "@/lib/page-location";
 import { doneRule, isDone } from "@/lib/database-settings-schema";
@@ -30,6 +31,7 @@ export function RecordSubtasks({
   const t = useT();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const titleField = database.fields[0];
   // A title of another type than text (#529) reads as in the table.
@@ -72,24 +74,29 @@ export function RecordSubtasks({
           className="subtask-add"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!title.trim()) return;
+            if (busy || !title.trim()) return;
             // A date or number title is sent as its value (#529).
             const typed = parseTitleInput(titleField, title, { t });
             if (!typed.ok) return setError(typed.error);
             setBusy(true);
+            // The next one can be typed while this one is saved.
+            setTitle("");
+            if (input.current && !opensKeyboard(input.current)) input.current.focus();
+            let created: unknown = null;
             try {
-              if (await act({ action: "row.create", cells: { [titleField.id]: typed.value, [parent.id]: [row.id] } })) setTitle("");
+              created = await act({ action: "row.create", cells: { [titleField.id]: typed.value, [parent.id]: [row.id] } });
             } finally {
+              if (!created) setTitle((next) => next || title);
               setBusy(false);
             }
           }}
         >
           <input
+            ref={input}
             aria-label={t("Neue Unteraufgabe", "New subtask")}
             placeholder={t("Unteraufgabe hinzufügen …", "Add subtask …")}
             value={title}
             maxLength={500}
-            disabled={busy}
             aria-invalid={error ? true : undefined}
             onChange={(e) => {
               setTitle(e.target.value);

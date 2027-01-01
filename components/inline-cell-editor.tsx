@@ -7,6 +7,8 @@
 // with a change the editor saved on its blur first, without one nothing is
 // saved and the cell shows its value again instead of an editor stuck open.
 import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { lostFor } from "./focus-after";
+import { usingKeyboard } from "./input-modality";
 import { escapeForLayer } from "./layer-host";
 import { useBackLayer } from "./use-back-layer";
 
@@ -47,7 +49,18 @@ export function InlineCellEditor({
     // #625: the keyboard would cover its list) waits for a tap.
     const field = el && !el.contains(document.activeElement) ? (el.querySelector<HTMLElement>(TYPING) ?? el.querySelector<HTMLElement>(CONTROL)) : null;
     if (field && !field.hasAttribute("data-no-autofocus")) field.focus({ preventScroll: true });
-    return () => clearTimeout(timer.current);
+    const cell = el?.closest<HTMLElement>("td"),
+      row = el?.closest<HTMLElement>("tr");
+    return () => {
+      clearTimeout(timer.current);
+      // Ended with a key (Enter, Escape): the keyboard goes on at the cell's
+      // pencil, or on its row. Tab took the focus along already.
+      if (!usingKeyboard()) return;
+      requestAnimationFrame(() => {
+        const to = cell?.querySelector<HTMLElement>(".link-cell-edit") ?? row;
+        if (to?.isConnected && lostFor(to)) to.focus({ preventScroll: true });
+      });
+    };
   }, []);
   const outside = (node: Node | null) => {
     if (!node || box.current?.contains(node)) return false;
@@ -70,9 +83,7 @@ export function InlineCellEditor({
         if (e.defaultPrevented && !escapeForLayer(e.nativeEvent)) return;
         e.preventDefault();
         e.stopPropagation();
-        const row = box.current?.closest<HTMLElement>("tr");
         latestClose.current();
-        if (row) requestAnimationFrame(() => row.isConnected && row.focus({ preventScroll: true }));
       }}
       onBlur={(e) => {
         const to = e.relatedTarget as Node | null;

@@ -6,6 +6,7 @@
 // FLOWPLAN_SETUP_TOKEN is set) goes along with every request.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle, CloudArrowDown, ShieldCheck, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
@@ -96,10 +97,11 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
   };
 
   const post = async (body: Record<string, unknown>) => {
-    const r = await fetch(ENDPOINT, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || r.statusText), { needsKey: !!data.needsKey });
-    return data;
+    try {
+      return await serverJson<{ fingerprint?: string; progress: RestoreProgress | null }>(t, ENDPOINT, { ...jsonPost(body), headers: headers({ "Content-Type": "application/json" }) });
+    } catch (e) {
+      throw Object.assign(e as Error, { needsKey: !!(e as { data?: { needsKey?: boolean } }).data?.needsKey });
+    }
   };
   const target = (form: HTMLFormElement) => {
     const value = (name: string) => String(new FormData(form).get(name) ?? "");
@@ -198,7 +200,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           connect: t("Verbindet …", "Connecting …"),
           download: t("Lädt die Sicherung herunter …", "Downloading the backup …"),
           check: t("Wird geprüft …", "Checking …"),
-          files: t(`Dateien ${progress.filesDone} / ${progress.filesTotal}`, `Files ${progress.filesDone} / ${progress.filesTotal}`),
+          files: t("Dateien", "Files"),
           apply: t("Wird übernommen …", "Applying …"),
           done: t("Fertig", "Done||state"),
           error: t("Fehlgeschlagen", "Failed"),
@@ -358,9 +360,13 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
         </form>
       )}
       {(uploaded || running) && (
-        <div className="move-progress" role="status" aria-live="polite">
+        <div className="move-progress">
           <div className="move-progress-head">
-            <span>{phase}</span>
+            {/* Only the phase is read out, not the numbers. */}
+            <span>
+              <span role="status">{phase}</span>
+              {!uploaded && progress?.phase === "files" && ` ${progress.filesDone} / ${progress.filesTotal}`}
+            </span>
             {uploaded ? <span>{`${size(uploaded.done)} / ${size(uploaded.total)}`}</span> : progress && progress.bytesTotal ? <span>{`${size(progress.bytesDone)} / ${size(progress.bytesTotal)}`}</span> : null}
           </div>
           <span className="admin-usage-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Fortschritt", "Progress")}>

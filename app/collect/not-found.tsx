@@ -6,7 +6,10 @@ import { serverT } from "@/lib/i18n-server";
 
 // Every address under /collect that takes no files (#1661): one text for
 // all, so nobody learns which of them exist, or why one is closed.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await serverT();
+  return { title: t("Hier kannst du gerade nichts schicken", "You can't send anything here right now"), robots: { index: false, follow: false } };
+}
 
 export default async function NotFound() {
   const t = await serverT();

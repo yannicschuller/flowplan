@@ -261,6 +261,11 @@ button:disabled {
     background: var(--hover);
   }
 }
+/* A heading (or a part of the page) that script moved the focus to is where
+   one goes on, not a control. */
+:is(h1, h2, h3, section)[tabindex="-1"]:focus {
+  outline: none;
+}
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--blue);
@@ -7024,21 +7029,11 @@ kbd.shortcut-badge {
   margin: 4px 0 18px;
   font-size: var(--text-md);
 }
-.publication-copy form {
-  display: grid;
-  gap: 8px;
-  max-width: 360px;
-}
-.publication-copy p {
-  font-size: var(--text-sm);
-  margin: 0;
-}
 /* Copied with pages left out (#1414): the note, then "Open the copy". */
 .publication-copy-done {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
-  max-width: 360px;
 }
 .admin-page meter {
   display: block;
@@ -28722,6 +28717,21 @@ h3 .block-reactions {
     min-width: 32px;
   }
 }
+/* The consent before a recording (components/meeting-block.tsx): its two
+   buttons with words are wider than the room beside the title: a row
+   of their own on larger screens as well, not over the close button. */
+.meeting-consent .modal-heading {
+  flex-wrap: wrap;
+}
+.meeting-consent .modal-heading > .icon-button {
+  margin-left: auto;
+}
+.meeting-consent .modal-heading-actions {
+  order: 2;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  margin-left: 0;
+}
 .modal-heading-divider {
   width: 1px;
   height: 18px;
@@ -32118,8 +32128,9 @@ h3 .block-reactions {
 .sprint-setup svg {
   color: var(--blue);
 }
-.sprint-setup h3 {
+.sprint-setup h2 {
   margin: 0;
+  font-size: var(--text-base);
 }
 .sprints {
   display: grid;
@@ -32164,7 +32175,7 @@ h3 .block-reactions {
   gap: 8px;
   margin-bottom: 10px;
 }
-.sprint-section h3 {
+.sprint-section h2 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -32374,8 +32385,9 @@ h3 .block-reactions {
   display: flex;
   align-items: end;
   gap: 14px;
-  height: 140px;
-  padding: 0 4px 22px;
+  /* Two lines below each bar: the sprint and its numbers. */
+  height: 172px;
+  padding: 0 4px 54px;
 }
 .velocity-bar {
   position: relative;
@@ -32400,11 +32412,12 @@ h3 .block-reactions {
 }
 .velocity-bar small {
   position: absolute;
-  bottom: -20px;
+  top: calc(100% + 4px);
   overflow: hidden;
   max-width: 64px;
   color: var(--muted);
   font-size: var(--text-xs);
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -33176,6 +33189,10 @@ h3 .block-reactions {
 }
 .survey-slider input {
   accent-color: var(--survey);
+}
+/* Not answered: the handle in the middle is no answer yet. */
+.survey-slider input[data-empty] {
+  opacity: 0.45;
 }
 .survey-slider output {
   font-variant-numeric: tabular-nums;
@@ -34151,6 +34168,9 @@ h3 .block-reactions {
   max-height: 280px;
   overflow: auto;
 }
+.transfer-targets[hidden] {
+  display: none;
+}
 .transfer-target {
   position: relative;
   display: flex;
@@ -35083,6 +35103,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   text-align: center;
 }
 /* With chat apps (lib/messengers.ts): a fourth column. */
+.notif-matrix[data-columns="2"] :is(.notif-head, .notif-kind) {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 96px);
+}
 .notif-matrix[data-columns="4"] :is(.notif-head, .notif-kind) {
   grid-template-columns: minmax(0, 1fr) repeat(4, 84px);
 }
@@ -35186,6 +35209,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-4);
+}
+.api-token-option {
+  display: grid;
+  flex: 1 1 260px;
+}
+.api-token-option small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
 }
 .api-token-badges {
   display: inline-flex;
@@ -35484,7 +35516,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .notif-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .notif-matrix[data-columns="4"] .notif-kind {
+  .notif-matrix:is([data-columns="2"], [data-columns="4"]) .notif-kind {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .notif-kind > .setting-text {
@@ -35553,7 +35585,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .notif-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .notif-matrix[data-columns="4"] .notif-kind {
+  .notif-matrix:is([data-columns="2"], [data-columns="4"]) .notif-kind {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .notif-kind > .setting-text {
@@ -43606,8 +43638,16 @@ html.split-resizing.split-resizing-stacked * {
   border-radius: var(--radius-sm);
 }
 .e2ee-file.failed {
-  min-height: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border: 1px dashed var(--border);
+  color: var(--muted);
+}
+.e2ee-file.failed p {
+  margin: 0;
 }
 .e2ee-file-download {
   padding: 6px 10px;
@@ -48572,7 +48612,7 @@ svg.page-mark {
      when banners push it down (#706): its bottom edge is set from script
      (components/find-in-page.tsx); never into the safe area. */
   top: calc(max(var(--topbar-bottom, calc(57px + var(--safe-top, 0px))), var(--safe-top, 0px)) + 5px);
-  right: calc(16px + var(--safe-right, 0px));
+  right: calc(16px + max(var(--find-right, 0px), var(--safe-right, 0px)));
   display: flex;
   align-items: center;
   gap: 2px;

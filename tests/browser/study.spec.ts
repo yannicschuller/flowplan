@@ -96,6 +96,9 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   if (mobile) await swipe(page, 0, -300);
   else await page.keyboard.press("4");
   await expect(focus.getByRole("region", { name: /^Karte 2 von/ })).toContainText("perro");
+  // The next card is said and has the focus (#2025).
+  await expect(focus.locator(".sr-only[aria-live]", { hasText: "Frage: perro" })).toHaveCount(1);
+  if (!mobile) await expect(focus.getByRole("region", { name: /^Karte 2 von/ })).toBeFocused();
   await expect(focus.locator(".study-focus-count.new b")).toHaveText("1");
   // Undo: the first card again, unrated; the new count back to two.
   if (mobile) await focus.getByRole("button", { name: "Letzte Wertung rückgängig" }).click();

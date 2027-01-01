@@ -26,6 +26,7 @@
   "saved": { "message": "Gespeichert." },
   "openSaved": { "message": "In Flowplan öffnen" },
   "connectedAs": { "message": "Angemeldet als $NAME$", "placeholders": { "name": { "content": "$1" } } },
+  "errorAddress": { "message": "Gib die Adresse deiner Instanz ein, z. B. flowplan.example.org." },
   "errorHttps": { "message": "Bitte eine https://-Adresse verwenden." },
   "errorNotConnected": { "message": "Nicht mit Flowplan verbunden." },
   "errorNetwork": { "message": "Flowplan ist nicht erreichbar." },

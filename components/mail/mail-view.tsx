@@ -39,6 +39,7 @@ import { removeText } from "./mail-menu";
 import { MailRowMenu } from "./mail-row-menu";
 import { MailSelectBar } from "./mail-select-bar";
 import { useBackLayer } from "../use-back-layer";
+import { focusSoon } from "../focus-after";
 import { confirmRemoval } from "./confirm-removal";
 import { RowAvatar } from "./row-avatar";
 import { haptic } from "@/lib/haptics";
@@ -574,6 +575,39 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const last = opened?.key === selectedKey ? opened : null;
   const selected = listed ?? (last?.envelope ? (withChanges([last.envelope], snapshot.changes, last.since)[0] ?? null) : null);
 
+  // On a phone the list goes away under an open mail: back in it, it stands
+  // where it was.
+  const reading = ctx.phone && !!place.uid;
+  const listPlace = `${key} ${results?.query ?? ""}`;
+  const listTop = useRef({ place: "", top: 0 });
+  useLayoutEffect(() => {
+    if (!reading && listRef.current && listTop.current.place === listPlace) listRef.current.scrollTop = listTop.current.top;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading]);
+  // J and K: the list follows the open mail.
+  const openKey = selectedRow?.key;
+  const rowLink = (row: string) => listRef.current?.querySelector(`.mail-row[data-key="${CSS.escape(row)}"] > a`);
+  useEffect(() => {
+    if (openKey) rowLink(openKey)?.scrollIntoView({ block: "nearest" });
+  }, [openKey]);
+  // A mail that closes took the focus with it: on with its row, or the one
+  // that is in its place when it was archived or deleted.
+  const lastOpen = useRef<{ list: string; key: string; index: number } | null>(null);
+  useEffect(() => {
+    if (place.uid) {
+      if (openKey) lastOpen.current = { list: key, key: openKey, index: listRows.findIndex((r) => r.key === openKey) };
+      return;
+    }
+    const last = lastOpen.current;
+    lastOpen.current = null;
+    if (last?.list !== key) return;
+    focusSoon(() => {
+      const links = listRef.current?.querySelectorAll(".mail-row > a");
+      return rowLink(last.key) ?? links?.[Math.min(Math.max(0, last.index), links.length - 1)];
+    }, document.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place.uid, openKey]);
+
   // A message no row has (a link, an older one): its envelope alone. The open
   // one that leaves the rows (a search begins or ends, another device moved
   // it) stays as it was when it is still in its folder.
@@ -1023,7 +1057,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               text={teamView !== "all" && list?.more ? t("Gezählt werden die geladenen Mails.", "Only the loaded mail counts.") : undefined}
             />
           ) : (
-            <ul className="mail-list" ref={listRef} aria-busy={loading || undefined}>
+            <ul className="mail-list" ref={listRef} aria-busy={loading || undefined} onScroll={(e) => (listTop.current = { place: listPlace, top: e.currentTarget.scrollTop })}>
               {listRows.map((row) => (
                 <MessageRow
                   key={row.key}

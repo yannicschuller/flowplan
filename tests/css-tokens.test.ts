@@ -58,7 +58,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/date-picker.tsx", ["--date-picker-left", "--date-picker-top", "--date-picker-room"], "the shared date picker's measured position (#1137)"],
   ["components/option-picker.tsx", ["--option-list-left", "--option-list-top", "--option-list-width", "--option-list-max"], "a measured list position"],
   ["components/link-preview.tsx", ["--preview-left", "--preview-top"], "a measured preview position"],
-  ["components/find-in-page.tsx", ["--topbar-bottom"], "the top bar's measured bottom edge for the find bar"],
+  ["components/find-in-page.tsx", ["--topbar-bottom", "--find-right"], "the top bar's (or a dialog heading's) measured bottom edge and the dialog's right one for the find bar"],
   ["components/table-scroll-width.ts", ["--table-scroll-width"], "the visible width of a grouped table for its sticky group rows"],
   ["components/list-title-width.tsx", ["--list-title-edge", "--list-title-width"], "a list view's title width and the edge of its titles (#932)"],
   ["components/workspace-wizard.tsx", ["--wizard-accent"], "the accent colour chosen for a new workspace, in its sidebar preview"],

@@ -5,10 +5,12 @@
 import { useT } from "./i18n";
 import { NumberInput } from "./number-field";
 import { confirmDanger } from "./confirm-dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { PuzzlePiece, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
-import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
+import { settingsToSave } from "@/lib/plugin-settings-form";
+import { CONTROL, EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveState } from "./settings-ui";
+import { useLoad } from "./use-load";
 
 type SettingField = { type: "string" | "number" | "boolean"; label: string; default?: string | number | boolean };
 type Plugin = {
@@ -39,29 +41,29 @@ export function PluginSettings({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const [plugins, setPlugins] = useState<Plugin[]>([]),
-    [url, setUrl] = useState(""),
+  // Flowlets have their own section (components/flowlet-settings.tsx).
+  const { data, error, reload: load } = useLoad(
+    async () => (await api<{ plugins: (Plugin & { kind?: string })[] }>(`/api/plugins?workspace=${workspaceId}`)).plugins.filter((p) => p.kind !== "bundle"),
+    { key: workspaceId, onError },
+  );
+  const plugins = data ?? [];
+  // What saves right now, or did last: an extension's id, its settings form's
+  // with ":settings" behind it.
+  const [status, run] = useSaveState();
+  const [savedIn, setSavedIn] = useState("");
+  const [url, setUrl] = useState(""),
     [busy, setBusy] = useState(false),
     [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const databases = pages.filter((p) => p.kind === "database");
-  const load = useCallback(async () => {
-    try {
-      const r = await api<{ plugins: (Plugin & { kind?: string })[] }>(`/api/plugins?workspace=${workspaceId}`);
-      // Flowlets have their own section (components/flowlet-settings.tsx).
-      setPlugins(r.plugins.filter((p) => p.kind !== "bundle"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
-  const act = async (body: Record<string, unknown>) => {
-    try {
+  const act = (body: { action: string; pluginId: string } & Record<string, unknown>, place = body.pluginId) => {
+    setSavedIn(place);
+    return run(async () => {
       await api("/api/command", body);
       await load();
-    } catch (e) {
-      onError((e as Error).message);
-    }
+      return true;
+    });
   };
+  const saveState = (place: string) => savedIn === place && status.state !== "idle" && <SaveState status={status} />;
   const register = async () => {
     if (!url.trim()) return;
     setBusy(true);
@@ -109,7 +111,8 @@ export function PluginSettings({
             </SettingRow>
           </form>
         )}
-        {!plugins.length && (
+        {!data && <GroupLoading error={error} onRetry={load} />}
+        {data && !plugins.length && (
           <div className="setting-row wide">
             <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Block-Erweiterungen", "No block extensions yet")}>
               {owner ? t("Registriere eine Erweiterung über ihre Adresse.", "Register an extension by its address.") : t("Eigentümer des Arbeitsbereichs registrieren Erweiterungen.", "Owners of the workspace register extensions.")}
@@ -134,6 +137,7 @@ export function PluginSettings({
             }
             actions={
               <>
+                {saveState(plugin.id)}
                 <StatusBadge tone={plugin.enabled ? "ok" : "off"}>{plugin.enabled ? t("Aktiv", "Active") : t("Aus", "Off")}</StatusBadge>
                 {owner && (
                   <button
@@ -199,9 +203,11 @@ export function PluginSettings({
             {owner && Object.keys(plugin.settingsSchema).length > 0 && (
               <form
                 className="setting-row wide"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  void act({ action: "plugin.update", pluginId: plugin.id, settings: draft });
+                  if (await act({ action: "plugin.update", pluginId: plugin.id, settings: settingsToSave(plugin.settingsSchema, draft) }, `${plugin.id}:settings`))
+                    // What the server has now, unless it was typed on meanwhile.
+                    setDrafts(({ [plugin.id]: now, ...others }) => (now && now !== draft ? { ...others, [plugin.id]: now } : others));
                 }}
               >
                 <div className="setting-text">
@@ -230,7 +236,8 @@ export function PluginSettings({
                     );
                   })}
                   <div className="ws-form-actions">
-                    <button className="button" type="submit">
+                    {saveState(`${plugin.id}:settings`)}
+                    <button className="button" type="submit" disabled={savedIn === `${plugin.id}:settings` && status.state === "saving"}>
                       {t("Einstellungen speichern", "Save settings")}
                     </button>
                   </div>

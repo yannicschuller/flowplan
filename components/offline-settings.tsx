@@ -329,7 +329,8 @@ export function OfflineSettings({
         {!updated
           ? t("Offline-Kopie wird erstellt …", "Creating the offline copy …")
           : t("Offline-Kopie wird aktualisiert …", "Updating the offline copy …")}
-        {progress && ` ${progress[0]} ${t("von", "of")} ${progress[1]}`}
+        {/* Not in the live region: it would be read out at every file. */}
+        {progress && <span aria-hidden>{` ${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>}
       </span>
     </>
   );

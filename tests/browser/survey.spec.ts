@@ -85,7 +85,7 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await guest.getByText("Datenbanken", { exact: true }).click();
   await guest.getByRole("radio", { name: "4 von 5 Sternen" }).click();
   await send.click();
-  await expect(guest.getByRole("status")).toContainText("Danke für deine Antwort!");
+  await expect(guest.getByRole("heading", { name: "Danke für deine Antwort!" })).toBeFocused();
   await visitor.close();
 
   // Results in the builder.

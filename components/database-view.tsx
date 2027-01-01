@@ -256,6 +256,8 @@ import {
 import { CellInput, FieldLabel } from "./cell-input";
 import { CellPopover } from "./cell-popover";
 import { InlineCellEditor } from "./inline-cell-editor";
+import { focusSoon, lostFor } from "./focus-after";
+import { announce } from "@/lib/announce";
 import { useTableScrollWidth } from "./table-scroll-width";
 import { useStickyTableFoot } from "./sticky-table-foot";
 import { TablePager } from "./table-pager";
@@ -1682,6 +1684,20 @@ function DatabaseViewBody({
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
+  // What a search or a filter leaves is said once it rests (on phones the
+  // search sheet shows and says it).
+  const narrowed = JSON.stringify([appliedQuery.trim(), appliedQuery.trim() && searchField, view.filters, view.filterGroup, personalApplied]);
+  const toldNarrowed = useRef({ view: view.id, narrowed });
+  useEffect(() => {
+    const told = toldNarrowed.current;
+    if (told.view !== view.id) return void (toldNarrowed.current = { view: view.id, narrowed });
+    if (told.narrowed === narrowed || !paging.ready || paging.busy) return;
+    const timer = setTimeout(() => {
+      toldNarrowed.current = { view: view.id, narrowed };
+      if (!phoneBar) announce(shownCount === 0 ? t("Keine Einträge", "No records") : shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`), boardRef.current);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [view.id, narrowed, shownCount, paging.ready, paging.busy, phoneBar, t]);
   // A long table draws only the rows near the visible part (#1417,
   // components/virtual-rows.tsx); shorter ones and the other views draw in
   // steps. Decided when the view, its filters or the search change: a record
@@ -1850,6 +1866,22 @@ function DatabaseViewBody({
     const keep = () => void (viewScroll.current = scroller.scrollTop);
     scroller.addEventListener("scroll", keep, { passive: true });
     return () => scroller.removeEventListener("scroll", keep);
+  }, [pageRecord, selected?.id]);
+  // The row or card a record was opened from (not its handle for moving).
+  function recordOpener() {
+    const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
+    return row ? (row.querySelector<HTMLElement>(".row-title-link") ?? row.querySelector<HTMLElement>("button:not(.row-order-handle)")) : null;
+  }
+  // The record page takes the view's place: it has the focus the view's row
+  // lost (unless its title took it), and the row has it again afterwards.
+  const recordPage = useRef<HTMLElement>(null);
+  const pageOpen = useRef(pageRecord);
+  useEffect(() => {
+    const was = pageOpen.current;
+    pageOpen.current = pageRecord;
+    if (pageRecord && !was && lostFor(recordPage.current)) recordPage.current?.focus({ preventScroll: true });
+    else if (was && !selected) focusSoon(recordOpener, document.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the page opens, closes or shows another record, not with every change of the record
   }, [pageRecord, selected?.id]);
   // Subtasks: the parent property and, in tables, the tree.
   const subtaskParent = parentField(fields);
@@ -3604,16 +3636,20 @@ function DatabaseViewBody({
       targetId: slot.targetId,
       placement: slot.placement,
       groupKey: slot.list.key,
-    })?.then(() => {
-      // The handle was disabled while saving: the focus comes back to it.
-      setTimeout(() => {
-        revealRow(boardRef.current, row.id);
-        boardRef.current
-          ?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(row.id)}"] .row-order-handle`)
-          ?.focus();
-      });
-    });
+    })?.then(() => backToHandle(row.id, slot.list.key));
     return true;
+  }
+  // The handle was disabled while saving, and the row may stand elsewhere:
+  // the focus comes back to it, in sight – not from a question asked instead.
+  function backToHandle(id: string, groupKey?: string) {
+    setTimeout(() => {
+      if (!document.activeElement?.matches(".row-order-handle") && !lostFor()) return;
+      revealRow(boardRef.current, id);
+      const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`) ?? [])];
+      const handle = (rows.find((el) => el.dataset.rowGroup === groupKey) ?? rows[0])?.querySelector<HTMLElement>(".row-order-handle");
+      handle?.focus({ preventScroll: true });
+      handle?.scrollIntoView({ block: "nearest" });
+    });
   }
   function orderHandle(row: Row, groupKey?: string) {
     if (!viewEditable || !canMoveInGroups(row, groupKey)) return null;
@@ -3664,7 +3700,7 @@ function DatabaseViewBody({
                 target.id,
                 e.key === "ArrowUp" ? "before" : "after",
                 groupKey,
-              );
+              ).then(() => backToHandle(row.id, groupKey));
           }
         }}
       >
@@ -7286,7 +7322,7 @@ function DatabaseViewBody({
           titleText={recordTitleText}
           onOpen={setRowId}
           onTick={(r, ticked) => {
-            if (checklistRuleNow) void updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
+            if (checklistRuleNow) return updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
           }}
           onAdd={(title, section) => void createRow(checklistNewRecord(fields, view, title, section, data.readOnlyFields).cells, false)}
           onBulk={(kind, list) => void checklistBulk(kind, list)}
@@ -7538,21 +7574,23 @@ function DatabaseViewBody({
         // "Add your first record" is a button.
         <EmptyState
           className="database-empty"
-          icon={appliedQuery || activeFilterCount ? <Funnel /> : <Rows />}
+          icon={appliedQuery || activeFilterCount || personalActive ? <Funnel /> : <Rows />}
           title={t("Keine Einträge", "No records")}
           text={
-            appliedQuery || activeFilterCount
+            appliedQuery || activeFilterCount || personalActive
               ? t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")
               : editable
                 ? undefined
                 : t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")
           }
           action={
-            appliedQuery || activeFilterCount ? (
+            appliedQuery || activeFilterCount || personalActive ? (
               query ? (
                 <Button onClick={() => setQuery("")}>{t("Suche leeren", "Clear search")}</Button>
               ) : activeFilterCount && viewEditable ? (
                 <Button onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>{t("Filter entfernen", "Remove filters")}</Button>
+              ) : personalActive ? (
+                <Button onClick={() => changePersonal(EMPTY_PERSONAL)}>{t("Eigene Filter entfernen", "Remove your filters")}</Button>
               ) : undefined
             ) : editable ? (
               <Button variant="primary" size="sm" onClick={() => void createRow()}>
@@ -9937,6 +9975,7 @@ function DatabaseViewBody({
           );
         const recordComments = selected && commentsShown && (
           <RecordActivity
+            key={`activity-${selected.id}`}
             pageId={page.id}
             rowId={selected.id}
             refreshKey={selected.version}
@@ -10420,7 +10459,7 @@ function DatabaseViewBody({
           );
         if (pageRecord && selected)
           return (
-            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={recordName}>
+            <section ref={recordPage} tabIndex={-1} className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={recordName}>
               <div className="record-page-bar">
                 <div className="modal-heading-actions">{recordActions(selected)}</div>
               </div>
@@ -10439,8 +10478,7 @@ function DatabaseViewBody({
         }}
         // Back to the record's row or card, so the keyboard stays in the view.
         onCloseAutoFocus={(event) => {
-          const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
-          const opener = row && (row.querySelector<HTMLElement>(".row-title-link") || row.querySelector<HTMLElement>("button"));
+          const opener = recordOpener();
           if (!opener) return;
           event.preventDefault();
           opener.focus();

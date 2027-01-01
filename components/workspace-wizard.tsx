@@ -25,7 +25,7 @@
 // invitation link is shown once more to copy. No inline styles (strict
 // CSP): the preview's accent is a custom property set from script,
 // app/workspace-wizard.css.
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   Bell,
   BookOpen,
@@ -69,7 +69,7 @@ import {
   type Purpose,
   type WorkspaceDraft,
 } from "@/lib/workspace-presets";
-import { MAX_SETUP_INVITES, MAX_SETUP_SPACES, type WorkspaceSetup } from "@/lib/workspace-setup";
+import { MAX_SETUP_INVITES, MAX_SETUP_SPACES, withTypedInvite, type WorkspaceSetup } from "@/lib/workspace-setup";
 import { CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { aiLocale } from "@/lib/i18n";
@@ -142,8 +142,15 @@ export function WorkspaceWizard({
   const [created, setCreated] = useState<{ id: string; link: string } | null>(null);
   const [notes, setNotes] = useState<Partial<Record<string, CardNote[]>>>({});
   const nameField = useRef<HTMLInputElement>(null);
+  // An address typed but not added yet still belongs to the workspace.
+  const [typed, setTyped] = useState<TypedInvite>({ email: "", role: "editor" });
+  const inviteField = useRef<HTMLInputElement>(null);
+  // After the step's own focus (components/step-dialog.tsx).
+  useEffect(() => {
+    if (typed.wrong && step === STEPS.indexOf("spaces")) inviteField.current?.focus();
+  }, [typed.wrong, step]);
   // Changed anything: closing asks first.
-  const dirty = !!draft.name.trim() || JSON.stringify({ ...draft, name: "" }) !== JSON.stringify({ ...initial, name: "" });
+  const dirty = !!draft.name.trim() || !!typed.email.trim() || JSON.stringify({ ...draft, name: "" }) !== JSON.stringify({ ...initial, name: "" });
   // The person's own limit of workspaces (myLimits, 0: none).
   const limits = boot.myLimits;
   const full = !!limits && !limits.admin && limits.workspaces > 0 && (limits.ownedWorkspaces ?? 0) >= limits.workspaces;
@@ -165,10 +172,16 @@ export function WorkspaceWizard({
       nameField.current?.focus();
       return;
     }
+    const invites = withTypedInvite(draft.invites, typed);
+    if (!invites) {
+      setTyped((now) => ({ ...now, wrong: true }));
+      setStep(STEPS.indexOf("spaces"));
+      return;
+    }
     setBusy(true);
     setFailed(false);
     try {
-      const setup = setupOf(draft, t);
+      const setup = setupOf({ ...draft, invites }, t);
       const result = (await act({ action: "workspace.create", name, ...(setup ? { setup } : {}) })) as { id?: string; inviteLink?: string } | null;
       if (!result?.id) {
         setFailed(true);
@@ -206,7 +219,7 @@ export function WorkspaceWizard({
       skippable: true,
       content: <FeaturesStep boot={boot} draft={draft} change={change} instanceOff={instanceOff} notes={notes} setNotes={setNotes} />,
     },
-    { id: "spaces", label: stepTitle(t, "spaces"), skippable: true, content: <SpacesStep boot={boot} draft={draft} change={change} /> },
+    { id: "spaces", label: stepTitle(t, "spaces"), skippable: true, content: <SpacesStep boot={boot} draft={draft} change={change} typed={typed} setTyped={setTyped} field={inviteField} /> },
     { id: "look", label: stepTitle(t, "look"), content: <LookStep draft={draft} change={change} /> },
   ];
   return (
@@ -401,17 +414,23 @@ function FeaturesStep({
   );
 }
 
-function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
+type TypedInvite = { email: string; role: "editor" | "viewer"; wrong?: boolean };
+function SpacesStep({ boot, draft, change, typed, setTyped, field }: StepProps & { boot: Bootstrap; typed: TypedInvite; setTyped: Dispatch<SetStateAction<TypedInvite>>; field: RefObject<HTMLInputElement | null> }) {
   const t = useT();
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"editor" | "viewer">("editor");
+  const wrongId = useId();
+  const { email, role } = typed;
+  const allInvited = draft.invites.length >= MAX_SETUP_INVITES;
   const preset = workspacePreset(draft.purpose);
   const roleName = (r: string) => (r === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role"));
   const addInvite = () => {
-    const address = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return;
-    change({ invites: [...draft.invites.filter((i) => i.email !== address), { email: address, role }].slice(0, MAX_SETUP_INVITES) });
-    setEmail("");
+    if (!email.trim()) return;
+    const invites = withTypedInvite(draft.invites, typed);
+    if (!invites) {
+      setTyped((now) => ({ ...now, wrong: true }));
+      return field.current?.focus();
+    }
+    change({ invites });
+    setTyped({ email: "", role });
   };
   const linksOn = boot.instance?.inviteLinks !== false;
   const spaces = (
@@ -457,12 +476,16 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
       </p>
       <div className="wizard-invite">
         <input
+          ref={field}
           type="email"
           autoComplete="off"
+          disabled={allInvited}
           value={email}
+          aria-invalid={typed.wrong || undefined}
+          aria-describedby={typed.wrong ? wrongId : undefined}
           aria-label={t("E-Mail-Adresse", "E-mail address")}
           placeholder={t("name@unternehmen.de", "name@company.com")}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => setTyped({ email: e.target.value, role })}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -470,14 +493,19 @@ function SpacesStep({ boot, draft, change }: StepProps & { boot: Bootstrap }) {
             }
           }}
         />
-        <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
+        <Select aria-label={t("Rolle", "Role")} value={role} onChange={(e) => setTyped((now) => ({ ...now, role: e.target.value as TypedInvite["role"] }))}>
           <option value="editor">{t("Bearbeiten", "Edit")}</option>
           <option value="viewer">{t("Ansehen", "View||role")}</option>
         </Select>
-        <button type="button" className="button compact" disabled={!email.trim() || draft.invites.length >= MAX_SETUP_INVITES} onClick={addInvite}>
+        <button type="button" className="button compact" disabled={!email.trim() || allInvited} onClick={addInvite}>
           <EnvelopeSimple size={14} aria-hidden /> {t("Einladen", "Invite")}
         </button>
       </div>
+      {typed.wrong && (
+        <p id={wrongId} className="field-error" role="alert">
+          {t("Bitte eine gültige E-Mail-Adresse.", "Please enter a valid e-mail address.")}
+        </p>
+      )}
       {!!draft.invites.length && (
         <ul className="wizard-invites" aria-label={t("Einladungen", "Invitations")}>
           {draft.invites.map((i) => (

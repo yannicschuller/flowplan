@@ -27,7 +27,7 @@ import { NumberInput } from "./number-field";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { confirmDiscard } from "./confirm-dialog";
 import { DraftConflict, useStoredDraft } from "./settings-draft";
-import { Modal, api, needsConnection } from "./ui";
+import { Modal, api, needsConnection, reportError } from "./ui";
 import { Select } from "./select";
 import { SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { useAiAvailability } from "./ai-context";
@@ -363,7 +363,8 @@ export default function DatabaseStudy({
               setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: studyZoneNow(), ...b }));
               setPrefs(false);
             } catch (e) {
-              setError((e as Error).message);
+              // In the dialog, which stays open with what was entered.
+              reportError(e);
             }
           }}
           onOptimize={() => {
@@ -824,7 +825,8 @@ function StudyPrefs({
     options: (own.options ?? {}) as Partial<DeckOptions>,
   });
   const options = draft.options;
-  const [optionsValid, setOptionsValid] = useState(true);
+  const [optionsValid, setOptionsValid] = useState(true),
+    [saving, setSaving] = useState(false);
   const unsaved = dirty || !optionsValid;
   useEffect(() => {
     if (!open) return;
@@ -841,14 +843,15 @@ function StudyPrefs({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!optionsValid) return;
+          if (!optionsValid || saving) return;
           const retention = parsed(draft.retention, 70, 99);
+          setSaving(true);
           void onSave({
             newPerDay: parsed(draft.newPerDay, 0, 9999),
             reviewsPerDay: parsed(draft.reviewsPerDay, 0, 99999),
             retention: retention === null ? null : retention / 100,
             options: Object.fromEntries(DECK_OPTION_KEYS.map((key) => [key, options[key] ?? null])),
-          });
+          }).finally(() => setSaving(false));
         }}
       >
         <p className="muted">{t("Nur für dich. Leer lassen übernimmt die Vorgabe des Stapels.", "Only for you. Leave empty to use the deck's default.")}</p>
@@ -916,8 +919,8 @@ function StudyPrefs({
           >
             {t("Vorgaben des Stapels", "Deck defaults")}
           </button>
-          <button className="button primary" disabled={!optionsValid}>
-            {t("Speichern", "Save")}
+          <button className="button primary" disabled={!optionsValid || saving}>
+            {saving ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
           </button>
         </div>
       </form>

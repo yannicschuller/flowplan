@@ -11,7 +11,7 @@ import { api } from "../../ui";
 import { confirmDanger } from "../../confirm-dialog";
 import { EmptyState, ResponsiveTable, SaveState, SettingGroup, confirmOf, SettingRow, StatusBadge, useSaveButton, type Column } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { dateTime, num } from "./monitoring-format";
 import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
@@ -22,7 +22,7 @@ export default function MailSection() {
   const [to, setTo] = useState("");
   const [status, run] = useSaveButton();
   const [note, setNote] = useState("");
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const mail = data.mail;
   const guide = docs("configuration-integrations", "e-mail-smtp");
   const items: StatusItem[] = [

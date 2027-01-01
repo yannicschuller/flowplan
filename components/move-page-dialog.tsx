@@ -9,6 +9,7 @@ import type { Field, Page, Space } from "@/lib/types";
 import { cellText } from "@/lib/cell-text";
 import { allowedTargets, moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
+import { LoadFailed, SlowLoad } from "./load-state";
 
 type Workspace = { id: string; name: string; role: string; guest?: number };
 type Place = { spaces: Space[]; pages: Page[] };
@@ -48,7 +49,12 @@ export function MovePageDialog({
     // A record of the parent database, and the records to choose from.
     [rowId, setRowId] = useState(""),
     [records, setRecords] = useState<{ id: string; title: string }[] | null>(null),
+    [recordsError, setRecordsError] = useState<unknown>(null),
     [other, setOther] = useState<Place | null>(null),
+    [otherError, setOtherError] = useState<unknown>(null),
+    // Counts up with "Erneut versuchen".
+    [attempt, setAttempt] = useState(0),
+    [recordsAttempt, setRecordsAttempt] = useState(0),
     [busy, setBusy] = useState(false),
     // The second step: what the destination lacks, and the choices.
     [resolve, setResolve] = useState<ForeignMeta[] | null>(null),
@@ -88,16 +94,20 @@ export function MovePageDialog({
     if (!open || !foreign) return;
     let alive = true;
     setOther(null);
-    void api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then((b) => {
-      if (!alive) return;
-      setOther({ spaces: b.spaces, pages: b.pages });
-      setSpaceId(b.spaces.find((s) => !s.deleted_at)?.id || "");
-      setParentId("");
-    });
+    setOtherError(null);
+    void api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then(
+      (b) => {
+        if (!alive) return;
+        setOther({ spaces: b.spaces, pages: b.pages });
+        setSpaceId(b.spaces.find((s) => !s.deleted_at)?.id || "");
+        setParentId("");
+      },
+      (e) => alive && setOtherError(e),
+    );
     return () => {
       alive = false;
     };
-  }, [open, foreign, workspaceId]);
+  }, [open, foreign, workspaceId, attempt]);
   // What page.move accepts there (lib/move-places.ts); null until known.
   const [places, setPlaces] = useState<{ workspaceId: string; spaces: string[]; refused: string[] } | null>(null),
     [refusal, setRefusal] = useState("");
@@ -158,6 +168,7 @@ export function MovePageDialog({
   const parentDatabase = parents.find((p) => p.id === parentId && p.kind === "database");
   useEffect(() => {
     setRecords(null);
+    setRecordsError(null);
     if (!open || !parentDatabase) return;
     let alive = true;
     // The records the person may edit (only those take sub-pages).
@@ -172,11 +183,12 @@ export function MovePageDialog({
             .sort((a, b) => a.title.localeCompare(b.title)),
         );
       })
-      .catch(() => alive && setRecords([]));
+      .catch((e) => alive && setRecordsError(e));
     return () => {
       alive = false;
     };
-  }, [open, parentDatabase]);
+  }, [open, parentDatabase, recordsAttempt]);
+  const retry = () => setAttempt((n) => n + 1);
   type Destination = { spaceId: string; parentId: string; rowId: string };
   const chosen: Destination = { spaceId, parentId, rowId: parentDatabase ? rowId : "" };
   const move = async (meta?: MetaPlan, to: Destination = chosen) => {
@@ -290,30 +302,36 @@ export function MovePageDialog({
           <span className="move-page-label" aria-hidden="true">
             {t("Ziel", "Destination")}
           </span>
-          <MoveTargetPicker
-            options={targets}
-            value={target}
-            workspaceId={workspaceId}
-            // Until the page is known: a destination chosen now would be
-            // replaced by the page's place once it is.
-            disabled={!place || !page}
-            inputRef={search}
-            onChange={choose}
-            onConfirm={(value) => {
-              const next = placeOf(value);
-              if (!next || busy || !page) return;
-              // A database: first which record (or none).
-              if (next.database) requestAnimationFrame(() => recordSelect.current?.focus());
-              else void submit({ spaceId: next.spaceId, parentId: next.parentId, rowId: "" });
-            }}
-          />
+          {!place && otherError === null && <SlowLoad onRetry={retry} />}
+          {!place && otherError !== null ? (
+            <LoadFailed size="sm" error={otherError} onRetry={retry} />
+          ) : (
+            <MoveTargetPicker
+              options={targets}
+              value={target}
+              workspaceId={workspaceId}
+              // Until the page is known: a destination chosen now would be
+              // replaced by the page's place once it is.
+              disabled={!place || !page}
+              inputRef={search}
+              onChange={choose}
+              onConfirm={(value) => {
+                const next = placeOf(value);
+                if (!next || busy || !page) return;
+                // A database: first which record (or none).
+                if (next.database) requestAnimationFrame(() => recordSelect.current?.focus());
+                else void submit({ spaceId: next.spaceId, parentId: next.parentId, rowId: "" });
+              }}
+            />
+          )}
         </div>
         {refusal && (
           <p className="callout move-page-note" role="alert">
             {refusal}
           </p>
         )}
-        {parentDatabase && (
+        {parentDatabase && recordsError !== null && <LoadFailed size="sm" name={t("Einträge", "Records")} error={recordsError} onRetry={() => setRecordsAttempt((n) => n + 1)} />}
+        {parentDatabase && recordsError === null && (
           <label>
             {t("Unter Eintrag", "Below record")}
             <Select ref={recordSelect} value={rowId} disabled={!records} onChange={(e) => setRowId(e.target.value)}>

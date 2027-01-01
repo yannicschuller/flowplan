@@ -44,6 +44,7 @@ import { SETTINGS_LEVELS, isSettingsLevel } from "@/lib/settings-level";
 import { useLevelName } from "../../settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { moduleLabels } from "@/lib/feature-block-texts";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
@@ -58,7 +59,7 @@ import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
 import { NAME_MAX, useNameLockText } from "../../member-rename";
 import { fadeAtEnd } from "../../scroll-fade";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
@@ -164,7 +165,7 @@ export default function UsersSection() {
     setFilter("all");
     setPage(1);
   }, [found]);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
   const liveNow = live.now || now;
@@ -1212,7 +1213,7 @@ function UserDrawer({
   onConfirm: () => void;
 }) {
   const t = useT();
-  const { act, mutate, load } = useAdminData("base", "people");
+  const { act, mutate, load, onError } = useAdminData("base", "people");
   const local = data.localAccounts?.[u.id];
   const identities = (data.identities || []).filter((i) => i.user_id === u.id);
   const ssoGroups = data.ssoGroups?.find((r) => r.userId === u.id);
@@ -1232,12 +1233,14 @@ function UserDrawer({
   const [newEmail, setNewEmail] = useState<string | null>(null),
     [emailError, setEmailError] = useState(""),
     [emailBusy, setEmailBusy] = useState(false);
+  useInlineForm(newEmail !== null);
   // "Namen ändern …" (#975): locked where the name comes from SCIM, LDAP or SSO.
   const nameLock = data.managedNames?.[u.id] ?? null;
   const lockText = useNameLockText();
   const [newName, setNewName] = useState<string | null>(null),
     [nameError, setNameError] = useState(""),
     [nameBusy, setNameBusy] = useState(false);
+  useInlineForm(newName !== null);
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<{
     removed: { name: string }[];
@@ -1858,7 +1861,7 @@ function UserDrawer({
           </PanelRow>
           {ai && (
             <PanelRow label={t("KI-Funktionen", "AI features")} hint={t("Nur ausgewählte Personen dürfen KI nutzen (Einstellungen → Instanz → KI).", "Only selected people may use AI (Settings → Instance → AI).")}>
-              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} />
+              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} onError={onError} />
             </PanelRow>
           )}
           {local?.totp && (

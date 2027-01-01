@@ -5,7 +5,8 @@
 // live preview on the other (./theme-preview.tsx). Nothing changes in the
 // app until "Speichern und anwenden"; unreadable colours are named and
 // block saving (lib/ui-theme.ts contrastProblems). Loaded only when opened.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { firstField, focusOn } from "../../focus-after";
 import { useT } from "../../i18n";
 import { NumberInput } from "../../number-field";
 import { Select } from "../../select";
@@ -92,10 +93,16 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
   const number = (label: string, value: number | undefined, fallback: number, min: number, max: number, step: number, set: (v: number) => void, unit = "px") => (
     <NumberField label={label} value={value ?? fallback} min={min} max={max} step={step} unit={unit} onValue={set} />
   );
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const field = firstField(form.current);
+    if (field) focusOn(field);
+  }, []);
   const valid = !problems.length && !!theme.name.en?.trim();
   return (
     <div className="theme-editor">
       <form
+        ref={form}
         className="theme-editor-controls"
         onSubmit={(e) => {
           e.preventDefault();

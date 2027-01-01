@@ -1141,7 +1141,15 @@ test("one text comment button and panel; comments stay with blocks moved up and 
     await openThread(page);
     await expect(page.getByText("Textstelle nicht mehr verfügbar", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Textkommentare schließen", exact: true }).click();
-    await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
+    const panel = page.locator(".inline-comment-panel");
+    await expect(panel).toHaveCount(0);
+    // A filter without a match says so and leads back to all of them.
+    await toggle.click();
+    await expect(panel.locator(".inline-thread-link")).toHaveCount(1);
+    await panel.getByRole("combobox", { name: "Anzeigen" }).selectOption("resolved");
+    await expect(panel).toContainText("Keine erledigten Kommentare.");
+    await panel.getByRole("button", { name: "Alle anzeigen" }).click();
+    await expect(panel.locator(".inline-thread-link")).toHaveCount(1);
     expect(f.errors).toEqual([]);
   } finally {
     await f.context.close();

@@ -18,11 +18,14 @@ import type { LoginOptions } from "@/lib/local-auth";
 import { joinRefusalText } from "./join-refusal";
 import type { LegalLinks } from "@/lib/legal-links";
 import { GITHUB_URL } from "@/lib/about";
+import { tr } from "@/lib/locale-tag";
+import { jsonPost, serverFetch } from "@/lib/server-fetch";
 import { AppProfilesLink } from "./app-profiles-link";
 import { startAppSignIn } from "@/lib/app-sign-in";
 import { appDeviceKey, desktopOnMac, desktopPasskeySignIn, markSignedIn } from "@/lib/native-app";
 import { AuthLayout } from "./auth-layout";
 import { AuthFooter } from "./auth-screen";
+import { useFocusOnChange } from "./focus-after";
 import {
   availableSignInWays,
   chooseSignInWays,
@@ -33,6 +36,7 @@ import {
   type PasskeyPlace,
   type SignInWay,
 } from "@/lib/sign-in-ways";
+import { NoScriptNote } from "./no-script-note";
 import { PasswordInput } from "./password-input";
 import { isAccountTabKey } from "@/lib/tab-storage";
 
@@ -88,11 +92,7 @@ const DEVICE_PATHS = new Set(["password", "totp-login", "register", "passkey"]);
 async function post(path: string, body?: unknown) {
   const device = DEVICE_PATHS.has(path) ? appDeviceKey() : null;
   const payload = device && body && typeof body === "object" ? { ...body, device } : body;
-  const response = await fetch(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-  });
+  const response = await serverFetch(tr, `/api/auth/${path}`, jsonPost(payload));
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // The table of server messages is large and only needed after a failure:
@@ -267,13 +267,16 @@ export default function Login({
     return () => window.removeEventListener("hashchange", update);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // The form opened with "Mit E-Mail und Passwort": the cursor in the address.
+  // The form opened with "Mit E-Mail und Passwort", "Konto erstellen" or
+  // "Vergessen?": the cursor in its first field.
   useEffect(() => {
-    if (formOpen && focusEmail.current) {
+    if ((formOpen || mode !== "signin") && focusEmail.current) {
       focusEmail.current = false;
-      emailRef.current?.focus();
+      emailRef.current?.form?.querySelector<HTMLInputElement>("input:not([readonly])")?.focus();
     }
-  }, [formOpen]);
+  }, [formOpen, mode]);
+  // Any other step at its heading.
+  const heading = useFocusOnChange<HTMLHeadingElement>(restoring ? "restore" : mode, true);
   // Signed in: back to where the visitor wanted to go. A new account keeps
   // the invitation link it came with: signed in, the page takes the
   // invitation over (app/page.tsx), as the address is not confirmed yet.
@@ -428,6 +431,7 @@ export default function Login({
     if (how === "bridge") event.preventDefault();
   };
   const switchTo = (next: Mode) => {
+    focusEmail.current = next === "register" || next === "forgot";
     keepEmail();
     setMode(next);
     setMessage("");
@@ -678,7 +682,7 @@ export default function Login({
           <p className="sr-only" role="status" aria-live="polite">
             {entering ? (busy === "register" ? t("Konto wird erstellt …", "Creating account …") : t("Anmeldung läuft …", "Signing in …")) : ""}
           </p>
-          <h1>
+          <h1 ref={heading} tabIndex={-1}>
             {title[0]}
             {title[1] && (
               <>
@@ -708,6 +712,7 @@ export default function Login({
           ) : null}
         </header>
         <div className="login-body">
+          <NoScriptNote />
           {message && (
             <div role="alert" className="error">
               {message}

@@ -72,6 +72,8 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   const done = list.getByRole("button", { name: "Erledigt (1)" });
   await expect(done).toHaveAttribute("aria-expanded", "false");
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toHaveCount(0);
+  // The box is gone with the record: the focus goes on to what is left there.
+  await expect(done).toBeFocused();
   await done.click();
   await expect(list.getByRole("checkbox", { name: "Äpfel wieder öffnen" })).toBeChecked();
   await page.screenshot({ path: `test-results/checklist-view/${testInfo.project.name}-done.png` });
@@ -100,6 +102,8 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
 
   // "Alle wieder öffnen" after asking.
   await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
+  // The next open one has the focus.
+  await expect(list.getByRole("checkbox", { name: "Joghurt abhaken" })).toBeFocused();
   await list.getByRole("checkbox", { name: "Joghurt abhaken" }).click();
   await list.getByRole("button", { name: "Alle wieder öffnen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Wieder öffnen" }).click();

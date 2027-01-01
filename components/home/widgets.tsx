@@ -38,6 +38,7 @@ import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
 import { WidgetSkeleton } from "../skeleton";
+import { LoadFailed, LoadState, SearchFailed } from "../load-state";
 import { PageMarks } from "../page-marks";
 import { api, PageIcon } from "../ui";
 import { Sparkline } from "../sparkline";
@@ -64,6 +65,8 @@ import type { TimeTarget } from "@/lib/time-targets";
 import { FlowletMenu } from "../flowlet-menu";
 import type { FlowletMenuState } from "../flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
+import { opensKeyboard } from "../dialog-focus";
+import { focusSoon, useInlineForm } from "../focus-after";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
 import { moveFocus } from "@/lib/date-grid";
 import { dayComplete, monthOfDay, shownDay, stepMonth } from "@/lib/home-month";
@@ -83,6 +86,8 @@ export type HomeEnv = {
   canCreate: boolean;
   editing: boolean;
   data: Record<string, WidgetResult | undefined>;
+  // The last request for them failed (a widget without data says so).
+  dataError: unknown;
   openPage: (id: string, target?: PageLocation) => void;
   addPage: (kind?: PageKind) => void;
   openCapture: () => void;
@@ -285,11 +290,14 @@ export function WidgetBody({ widget }: { widget: HomeWidget }) {
 
 function ServerWidget({ widget }: { widget: HomeWidget }) {
   const result = useResult(widget);
+  const { dataError, reload } = useEnv();
   if (!result)
     return (
       <>
         <Heading widget={widget} />
-        <Loading />
+        <LoadState error={dataError} onRetry={reload} size="sm">
+          <Loading />
+        </LoadState>
       </>
     );
   if (!result.ok)
@@ -1064,7 +1072,14 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
               checked={checked}
               disabled={!task.canEdit || checked}
               aria-label={t(`${task.text} erledigt`, `${task.text} done||task`)}
-              onChange={() => void check(task)}
+              onChange={(e) => {
+                // A ticked box is done with: on to the next open one, or the one before.
+                const box = e.currentTarget;
+                const boxes = [...(box.closest("ul")?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? [])];
+                const at = boxes.indexOf(box);
+                focusSoon(() => [...boxes.slice(at + 1), ...boxes.slice(0, at).reverse()].find((el) => el.isConnected && !el.disabled) ?? box.nextElementSibling);
+                void check(task);
+              }}
             />
             <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(task.rowId ? { rowId: task.rowId } : {}) }))}>
               <span>{task.text || t("Ohne Text", "No text")}</span>
@@ -1084,6 +1099,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   const open = useOpen();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
   const journal = data.journal as Record<string, any> | null;
   if (!journal)
     return (
@@ -1120,6 +1136,8 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
       env.notify(t("Zum heutigen Eintrag hinzugefügt.", "Added to today's entry."));
     }
     setBusy(false);
+    // Without a text the button stays off.
+    focusSoon(() => (field.current && !opensKeyboard(field.current) ? field.current : null), document.body);
   };
   return (
     <>
@@ -1152,6 +1170,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
           }}
         >
           <textarea
+            ref={field}
             value={text}
             rows={2}
             maxLength={4000}
@@ -1350,6 +1369,11 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         : null;
   const failed = answer === "failed" || (!!day && fresh.days[day] === "failed");
 
+  const again = () => {
+    const kept = <T,>(all: Record<string, T | "failed">) => Object.fromEntries(Object.entries(all).filter(([, found]) => found !== "failed")) as Record<string, T>;
+    remember((c) => ({ months: kept(c.months), days: kept(c.days) }));
+  };
+
   const weeks = monthGrid(Number(month.slice(0, 4)), Number(month.slice(5, 7)), WEEK_START).weeks;
   const monthDaysShown = weeks.flat().filter((d): d is string => !!d);
   const tabStop = focusDay && monthDaysShown.includes(focusDay) ? focusDay : (day ?? monthDaysShown[0]);
@@ -1446,7 +1470,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         <div className="home-agenda-day home-month-list" aria-live="polite">
           {day && <h3>{dayHeading(day, env.today, t)}</h3>}
           {failed ? (
-            <Empty>{t("Der Kalender konnte nicht geladen werden.", "The calendar could not be loaded.")}</Empty>
+            <LoadFailed size="sm" error={null} onRetry={again} />
           ) : !day ? (
             <Empty>{t("Wähle einen Tag, um seine Termine zu sehen.", "Pick a day to see its events.")}</Empty>
           ) : !dayItems ? (
@@ -1664,6 +1688,20 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
     setBusy(false);
     return ok;
   };
+  // Start and stop take each other's place, once the new state is here.
+  const box = useRef<HTMLDivElement>(null);
+  const switched = useRef(false);
+  const press = (body: Record<string, unknown>) => {
+    switched.current = true;
+    void run(body).then((ok) => {
+      if (!ok) switched.current = false;
+    });
+  };
+  const state = `${phase === "idle"} ${!!timer}`;
+  useEffect(() => {
+    if (switched.current) focusSoon(() => box.current?.querySelector(".home-focus-start button, .home-focus-running button"), document.body);
+    switched.current = false;
+  }, [state]);
   // A focus session books to the record whose timer runs (#966): its time
   // is recorded there and the timer stops with the focus time.
   const linked = timer?.title && timer.pageId && timer.rowId && timer.fieldId ? { pageId: timer.pageId, rowId: timer.rowId, fieldId: timer.fieldId } : null;
@@ -1695,11 +1733,11 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
   return (
     <>
       <Heading widget={widget} />
-      <div className={`home-focus phase-${phase}`}>
+      <div ref={box} className={`home-focus phase-${phase}`}>
         {phase === "idle" ? (
           <div className="home-focus-start">
             {[...new Set([config.minutes, 25, 50])].slice(0, 3).map((minutes) => (
-              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.start", minutes, breakMinutes: 5, ...(linked ?? {}) })}>
+              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => press({ action: "focus.start", minutes, breakMinutes: 5, ...(linked ?? {}) })}>
                 <Play size={14} aria-hidden />
                 {t(`${minutes} Min.`, `${minutes} min`)}
               </button>
@@ -1711,7 +1749,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
             <strong className="home-focus-clock" aria-live="off">
               {countdown.text}
             </strong>
-            <button type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.stop" })}>
+            <button type="button" className="button compact" disabled={busy} onClick={() => press({ action: "focus.stop" })}>
               <Stop size={14} aria-hidden />
               {t("Beenden", "Stop")}
             </button>
@@ -1723,7 +1761,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
               {timer.title || t("Zeiterfassung", "Time tracking")}
             </button>
             <span>{elapsed}</span>
-            <button type="button" className="icon-button" aria-label={t("Zeiterfassung stoppen", "Stop time tracking")} disabled={busy} onClick={() => void run({ action: "timer.stop" })}>
+            <button type="button" className="icon-button" aria-label={t("Zeiterfassung stoppen", "Stop time tracking")} disabled={busy} onClick={() => press({ action: "timer.stop" })}>
               <Stop size={14} />
             </button>
           </div>
@@ -1757,11 +1795,12 @@ function TrackTime({
   onTrack: (target: TimeTarget) => void;
 }) {
   const t = useT();
+  const { form, opener } = useInlineForm(picking);
   const reasonText = (s: TimeTarget) =>
     s.reason === "now" ? t("Jetzt", "Now") : s.reason === "next" ? (s.startMs ? clockTime(new Date(s.startMs).toISOString()) : t("Heute", "Today")) : t("Zuletzt", "Recent");
   const ReasonIcon = (s: TimeTarget) => (s.reason === "now" ? Clock : s.reason === "next" ? CalendarBlank : ClockCounterClockwise);
   return (
-    <div className="home-track">
+    <div className="home-track" ref={form}>
       {suggestions.length > 0 && (
         <ul className="home-track-chips" aria-label={t("Vorschläge zum Buchen", "Suggestions to track")}>
           {suggestions.map((s) => {
@@ -1788,7 +1827,7 @@ function TrackTime({
       {picking ? (
         <TrackSearch busy={busy} onTrack={onTrack} onClose={() => setPicking(false)} />
       ) : (
-        <button type="button" className="text-button home-track-open" onClick={() => setPicking(true)}>
+        <button ref={opener} type="button" className="text-button home-track-open" onClick={() => setPicking(true)}>
           <MagnifyingGlass size={13} aria-hidden />
           {t("Worauf buchen?", "Track time on …")}
         </button>
@@ -1802,12 +1841,15 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
   const env = useEnv();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TimeTarget[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const workspaceId = env.boot.workspace.id;
   useEffect(() => input.current?.focus(), []);
   useEffect(() => {
     const q = query.trim();
+    setFailed(false);
     if (!q) {
       setResults(null);
       return;
@@ -1816,13 +1858,17 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
     const timer = setTimeout(() => {
       api<{ targets: TimeTarget[] }>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind: "time", q })}`)
         .then((r) => current && setResults(r.targets))
-        .catch(() => current && setResults([]));
+        .catch(() => {
+          if (!current) return;
+          setResults(null);
+          setFailed(true);
+        });
     }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [query, workspaceId]);
+  }, [query, workspaceId, round]);
   const buttons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
   return (
     <div
@@ -1859,6 +1905,7 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
           <X size={14} />
         </button>
       </div>
+      {failed && <SearchFailed onRetry={() => setRound((n) => n + 1)} />}
       {results !== null &&
         (results.length ? (
           <ul ref={list} className="home-track-results" aria-label={t("Gefundene Einträge", "Records found")}>

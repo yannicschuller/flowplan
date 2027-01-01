@@ -265,6 +265,7 @@ import { NEW_TEXT_FIT, fitProps, fontSizes, hasTextFit, shownFontSize, textFitOf
 import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
+import { announce } from "@/lib/announce";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
 import { fadeAtEnd } from "../scroll-fade";
@@ -1304,6 +1305,7 @@ export default function Whiteboard({
     const rect = container.current?.getBoundingClientRect();
     if (!frame || !rect) return setPresenting(null);
     setPresenting(index);
+    if (index !== presenting) announce(`${t(`Rahmen ${index + 1} von ${slides.length}`, `Frame ${index + 1} of ${slides.length}`)}${shown.text ? `: ${shown.text}` : ""}`);
     setSelection(new Set());
     setEditing(null);
     const zoom = Math.min(
@@ -1906,12 +1908,14 @@ export default function Whiteboard({
   }, [timer]);
   const rang = useRef(false);
   useEffect(() => {
-    if (!timer?.endsAt) {
+    if (!timer?.endsAt || remaining > 0) {
       rang.current = false;
       return;
     }
-    if (remaining > 0 || rang.current) return;
+    if (rang.current) return;
     rang.current = true;
+    // The clock itself is no live region: it would talk every second.
+    announce(t("Zeit abgelaufen", "Time is up"));
     try {
       const audio = new AudioContext();
       const tone = audio.createOscillator(),
@@ -1923,7 +1927,7 @@ export default function Whiteboard({
       tone.start();
       tone.stop(audio.currentTime + 0.8);
     } catch {}
-  }, [remaining, timer]);
+  }, [remaining, timer, t]);
   const startTimer = (ms: number) =>
     setMetaValue("timer", {
       endsAt: Date.now() + ms,

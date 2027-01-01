@@ -210,7 +210,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         </div>
       )}
       <p className="sr-only" aria-live="polite">
-        {ended ? "" : `${t(`Folie ${at + 1} von ${shown.length}`, `Slide ${at + 1} of ${shown.length}`)}. ${slideText(slide)}`}
+        {ended ? t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.") : `${t(`Folie ${at + 1} von ${shown.length}`, `Slide ${at + 1} of ${shown.length}`)}. ${slideText(slide)}`}
       </p>
       <div className="os-present-bar">
         <button type="button" onClick={() => go(-1)} disabled={!at && !ended} aria-label={t("Vorige Folie", "Previous slide")} title={t("Vorige Folie", "Previous slide")}>

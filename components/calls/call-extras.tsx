@@ -11,6 +11,8 @@ import { useEffect, useState } from "react";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour, Stop, Trash, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
+import { announce } from "@/lib/announce";
+import { useAnnounced } from "../focus-after";
 import { useT } from "../i18n";
 import { NumberInput } from "../number-field";
 import { Select } from "../select";
@@ -120,9 +122,18 @@ export function RecordingNotice({ view, session }: { view: SessionView; session:
   );
 }
 
-// Messages a moderator sent to all rooms.
+// Messages a moderator sent to all rooms. Said once each, also when the
+// panel is drawn anew (from the small bar).
+const said = new Set<string>();
 export function Broadcasts({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
+  useEffect(() => {
+    for (const b of view.broadcasts) {
+      if (said.has(b.id)) continue;
+      said.add(b.id);
+      announce(`${b.name}: ${b.text}`);
+    }
+  }, [view.broadcasts]);
   if (!view.broadcasts.length) return null;
   return (
     <ul className="call-broadcasts" aria-label={t("Nachrichten an alle", "Messages to everyone")}>
@@ -148,14 +159,19 @@ export function BreakoutBar({ view }: { view: SessionView }) {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [b?.endsAt]);
+  const left = b?.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
+  // Said once, without the clock beside it.
+  const place = !b ? "" : view.room > 0 ? t(`Du bist in Raum ${view.room}`, `You are in room ${view.room}`) : t("Breakout-Räume sind offen", "Breakout rooms are open");
+  useAnnounced(place);
+  useAnnounced(left !== null && left <= 60 && left > 0 ? t("Noch eine Minute in den Breakout-Räumen.", "One minute left in the breakout rooms.") : "");
   if (!b) return null;
-  const left = b.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
   const clock = left === null ? "" : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   // The rooms work on a whiteboard: a way there when it is not the call's own page.
   const board = b.board && view.call?.context !== `page:${b.board.pageId}` ? b.board : null;
   return (
-    <p className="call-hint call-breakout-bar" role="status">
-      <SquaresFour size={16} aria-hidden /> {view.room > 0 ? t(`Du bist in Raum ${view.room}${clock}`, `You are in room ${view.room}${clock}`) : t(`Breakout-Räume sind offen${clock}`, `Breakout rooms are open${clock}`)}
+    <p className="call-hint call-breakout-bar">
+      <SquaresFour size={16} aria-hidden /> {place}
+      {clock}
       {board && (
         <a className="call-breakout-board" href={`/#page=${board.pageId}`}>
           {view.room > 0 ? t("Zum Rahmen deines Raums", "To your room's frame") : t("Zum Whiteboard der Räume", "To the rooms' whiteboard")}

@@ -12,7 +12,7 @@ import { SsoMappings } from "../../sso-mappings";
 import { AdminDirectory, useDirectory } from "../../admin-directory";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { APP_DAY_CHOICES, REMEMBER_DAY_CHOICES, SESSION_HOUR_CHOICES } from "@/lib/session-choices";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSelect, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import dynamic from "next/dynamic";
@@ -27,7 +27,7 @@ export default function SigninSection() {
   const directory = useDirectory(onError);
   // "SSO / Verzeichnis einrichten …" (components/sso-wizard.tsx).
   const [wizard, setWizard] = useState(false);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const s = data.settings;
   const local = Object.values(data.localAccounts || {});
   const secured = local.filter((a) => a.totp || a.passkeys).length;

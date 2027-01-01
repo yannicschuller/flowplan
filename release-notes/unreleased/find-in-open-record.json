@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Die Suche auf der Seite (⌘F oder Strg+F) findet jetzt auch Text in einem geöffneten Eintrag.",
+  "en": "Find on page (⌘F or Ctrl+F) now also finds text in an open record.",
+  "fr": "La recherche dans la page (⌘F ou Ctrl+F) trouve désormais aussi le texte d’un enregistrement ouvert.",
+  "zh": "页面内查找（⌘F 或 Ctrl+F）现在也能找到已打开记录中的文本。",
+  "issues": [
+    2025
+  ]
+}

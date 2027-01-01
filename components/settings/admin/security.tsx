@@ -3,14 +3,14 @@
 import { useT } from "../../i18n";
 import { EncryptionSettings } from "../../encryption-settings";
 import { useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 export default function SecuritySection() {
   const t = useT();
   const docs = useDocs();
   const { data, load } = useAdminData();
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   const e = data.encryption;
   const items: StatusItem[] = [
     e.problem

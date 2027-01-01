@@ -27,12 +27,19 @@ test("a page moves into another workspace from the page menu", async ({ page }, 
   // the new workspace (and back again), with the dialog left open.
   let release = () => {};
   const held = new Promise<void>((done) => (release = done));
+  let failing = true;
   await page.route(`**/api/bootstrap?workspace=${target.id}`, async (route) => {
+    if (failing) return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
     await held;
     await route.fallback();
   });
   await dialog.getByLabel("Arbeitsbereich").selectOption({ label: `Ziel ${tag}` });
   await expect(dialog).toContainText("wechseln den Arbeitsbereich");
+  // Destinations that did not load are said, not shown as none.
+  await expect(dialog.locator(".load-failed")).toContainText("Konnte nicht geladen werden.");
+  failing = false;
+  await dialog.getByRole("button", { name: "Erneut versuchen" }).click();
+  await expect(dialog.locator(".load-failed")).toHaveCount(0);
   const confirm = dialog.getByRole("button", { name: "Verschieben", exact: true });
   await expect(confirm).toBeDisabled();
   release();

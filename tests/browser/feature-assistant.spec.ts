@@ -161,6 +161,8 @@ test("questions, the proposal with reasons, Übernehmen – settings and Neue Se
     await expect(intro.locator(".assistant-count", { hasText: "Frage 7 von 7" })).toBeVisible();
     await shot(page, info, "838-onboarding-q6");
     await answer(intro, ["Nein"], "Vorschlag ansehen");
+    // It starts at its heading, not on "Übernehmen" (#2025).
+    await expect(intro.getByRole("heading", { name: "Vorschlag", exact: true })).toBeFocused();
 
     // The proposal: as the rules compute it.
     const proposal = proposeFeatures({ purpose: ["study"], team: "alone", writing: ["pen"], planning: ["tasks"], mail: "no", automation: "none", ai: "no" });

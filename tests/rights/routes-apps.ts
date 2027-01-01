@@ -53,6 +53,7 @@ export const appRoutes: Routes = {
 
   "GET chat/channel": read("id=[channel]", { shows: "Shown channel" }),
   "GET chat/messages": read("channel=[channel]", { shows: "Shown message" }),
+  "GET chat/pins": read("channel=[channel]"),
   "GET chat/thread": read("message=[message]", { shows: "Shown message" }),
   "GET chat/export": read("channel=[channel]&format=json", { shows: "Shown message" }),
   "GET chat/people": read("channel=[channel]"),

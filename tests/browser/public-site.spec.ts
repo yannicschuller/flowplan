@@ -50,6 +50,13 @@ test("a publication with sub-pages: tree, search, drawer and the publisher's swi
     await menu.click();
   } else await expect(menu).toBeHidden();
   await expect(nav).toBeVisible();
+  if (!phone) {
+    // Past the tree with the first Tab stop (#2025).
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Zum Inhalt", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Unterseite Alpha", level: 1 })).toBeFocused();
+  }
   // The current page, two levels down: marked, its parents open.
   await expect(nav.getByRole("link", { name: "Unterseite Alpha" })).toHaveAttribute("aria-current", "page");
   const caret = nav.getByRole("button", { name: "Kapitel A zuklappen" });
@@ -90,12 +97,20 @@ test("a whole space published from its menu", async ({ page }, testInfo) => {
   const name = `Website ${Date.now()}`;
   const space = (await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: true })).id as string;
   for (const title of ["Willkommen", "Anleitungen", "Kontakt"]) await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title });
+  // The state fails to load once: the dialog says so and tries again.
+  let refused = 0;
+  await page.route("**/api/command", (route) => {
+    if (refused || !route.request().postData()?.includes('"space.publication"')) return route.continue();
+    refused++;
+    return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
+  });
   await page.goto("/#home");
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
   await menuLevel(page);
   await page.getByRole("menuitem", { name: "Im Web veröffentlichen …" }).click();
   const dialog = page.getByRole("dialog", { name: "Bereich im Web veröffentlichen" });
   await expect(dialog).toBeVisible();
+  await dialog.locator(".load-failed").getByRole("button", { name: "Erneut versuchen" }).click();
   await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
   const link = dialog.getByRole("textbox", { name: "Öffentlicher Link" });
   await expect(link).toHaveValue(/\/share\//);

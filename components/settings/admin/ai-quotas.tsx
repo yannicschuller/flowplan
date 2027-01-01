@@ -5,14 +5,15 @@
 // default per person, roles, workspace groups, single accounts – each per
 // day, week, month and year, or exempt); and the usage of a period per
 // person, group and model with each person's limit.
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Info, Trash } from "@phosphor-icons/react";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { showUndo } from "../../toast";
 import { api, reportError } from "../../ui";
 import { putBack, Select } from "../../select";
-import { ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
+import { GroupLoading, ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
 import { NumberInput } from "./parts";
 import { AfterLimitField, AfterSelect, choiceText, DefaultModelSelect, LimitInput, modelSource, PERIOD_NAMES, ROLE_NAMES } from "./ai-rule";
 import { upToLabel } from "../../ai-model-choice";
@@ -49,16 +50,8 @@ const zones = (() => {
 export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   const t = useT();
   const [period, setPeriod] = useState<QuotaPeriod>("month");
-  const [view, setView] = useState<AdminQuotaView | null>(null);
+  const { data: view, error, reload: load } = useLoad(() => api<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`), { key: period, keep: true, onError: reportError });
   const [status, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setView(await api<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`));
-    } catch (e) {
-      reportError(e);
-    }
-  }, [period]);
-  useEffect(() => void load(), [load]);
   const save = (patch: { settings?: Record<string, unknown>; rules?: QuotaRule[] }) =>
     run(async () => {
       await api("/api/command", { action: "admin.aiQuotas", ...patch });
@@ -75,9 +68,7 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   if (!view)
     return (
       <SettingGroup id={part === "limits" ? "quotas" : "quota-usage"} title={part === "limits" ? t("Kontingente", "Quotas") : t("Nutzung und Grenzen", "Usage and limits")}>
-        <p className="settings-loading" role="status">
-          {t("Wird geladen …", "Loading …")}
-        </p>
+        <GroupLoading error={error} onRetry={load} />
       </SettingGroup>
     );
   const amount = (n: number | null) =>

@@ -5,7 +5,7 @@
 // (components/appointments/type-editor.tsx), a team's page (#1656) in place
 // of one's own (components/appointments/team-page.tsx). What is booked is a meeting
 // like any other and is moved and cancelled there.
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { WarningCircle } from "@phosphor-icons/react";
 import type { OwnAppointments } from "@/lib/appointments/manage";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -23,8 +23,9 @@ import { TypeEditor } from "../../appointments/type-editor";
 import { HiddenFeatureHint } from "../../hidden-feature-hint";
 import { useT } from "../../i18n";
 import { browserZone, formatWhen, meetingHash } from "../../scheduling/meeting-format";
-import { SettingGroup, StatusBadge } from "../../settings-ui";
+import { GroupLoading, SettingGroup, StatusBadge } from "../../settings-ui";
 import { api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { useUserSettings } from "../user-context";
 import "@/app/appointments.css";
 import "@/app/option-colors.css";
@@ -39,20 +40,10 @@ function OwnPage() {
   const t = useT();
   const { boot, onError } = useUserSettings();
   const workspaceId = boot.workspace.id;
-  const [data, setData] = useState<OwnAppointments | null>(null);
+  const { data, error, reload: load } = useLoad(() => api<OwnAppointments>(`/api/scheduling/appointments?workspace=${encodeURIComponent(workspaceId)}`), { key: workspaceId, onError });
   const [editing, setEditing] = useState<{ id: string; fresh?: boolean } | null>(null);
   const [team, setTeam] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<OwnAppointments>(`/api/scheduling/appointments?workspace=${encodeURIComponent(workspaceId)}`));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [workspaceId, onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  if (!data) return <p className="setting-note">{t("Wird geladen …", "Loading …")}</p>;
+  if (!data) return <GroupLoading error={error} onRetry={load} />;
   if (team) return <TeamPage key={team} id={team} me={boot.user.id} workspaceId={workspaceId} onBack={() => { setTeam(null); void load(); }} onError={onError} />;
   // A question to this person comes first.
   const teams = <TeamList data={data} workspaceId={workspaceId} onOpen={setTeam} onChanged={load} />;

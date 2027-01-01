@@ -645,6 +645,12 @@ async function issueToken(userId: string, kind: TokenKind) {
   await run("INSERT INTO auth_tokens(id,user_id,kind,expires) VALUES(?,?,?,?)", hash(token), userId, kind, Date.now() + TOKEN_HOURS[kind] * 3600_000);
   return token;
 }
+// Whether a reset link still works, for the page behind it (app/reset). Only
+// reads: the link is used up when the password is set.
+export async function resetLinkWorks(token: unknown, now = Date.now()) {
+  if (typeof token !== "string" || !token || token.length > 200) return false;
+  return !!(await one("SELECT 1 ok FROM auth_tokens WHERE id=? AND kind='reset' AND expires>=?", hash(token), now));
+}
 async function takeToken(token: string, kind: TokenKind) {
   const row = await one<{ user_id: string; expires: number }>("SELECT user_id,expires FROM auth_tokens WHERE id=? AND kind=?", hash(token), kind);
   if (!row || row.expires < Date.now()) return null;

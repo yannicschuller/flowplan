@@ -17,7 +17,7 @@ Calls are a building block of their own and start switched off in every workspac
 - **Work beside it:** the call docks to the right of the page, and the page stays fully usable. On whiteboards the facilitation tools work as always – **Follow me**, voting, the timer and private mode ([Working together on whiteboards](/whiteboard-collaboration)).
 - **As a small bar:** × or ++Esc++ turn the call into a small bar at the bottom right; the call goes on, also while you open other pages or the column is needed for a record or a PDF. **Open** brings it back, **To the page** goes to the call's page.
 - **Check first, then join:** before you join, the column shows a short device check ([below](#before-you-join-the-device-check)). **Join right away** skips it. {since=0.14.0}
-- **Muted at first:** unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission the first time.
+- **Muted at first:** unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission once.
 - **One place per person:** join in a second tab and the first one leaves the call.
 - **In the chat:** channels and direct messages have their own call ([below](#calls-in-the-chat)).
 
@@ -51,7 +51,7 @@ The controls sit in one row at the bottom of the call; point at a button to see 
 | --- | --- |
 | **Unmute** / **Mute** | Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens **Devices and settings** at **Audio**. {since=0.17.0} |
 | **Camera on** / **Camera off** | Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens **Video and background**. {since=0.17.0} |
-| **Share screen** | Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once ([Sharing a screen with sound](/call-effects-and-privacy#sharing-a-screen-with-sound)). |
+| **Share screen** | Shares a screen, a window or a tab – with its sound where the browser can, up to three at once ([Sharing a screen with sound](/call-effects-and-privacy#sharing-a-screen-with-sound)). |
 | **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones **React** and **More** open from the bottom. {since=0.18.0} |
 | **More** (⋯) | **Blur background** (or **Virtual background**) on and off ([Blurring the background](/call-effects-and-privacy#blurring-the-background)), **Audio only**, **Devices and settings** and **Tools**. {since=0.14.1} |
 | **Leave** (red, on the right) | Leaves the call. When the last person leaves, the call is over. |
@@ -105,6 +105,7 @@ In the call of a channel or direct message the chat writes into the conversation
 | ++⌘ E++ | Camera on or off – not while writing, where it stays code |
 | Hold <kbd>Space</kbd> | Talk while muted; letting go mutes again |
 | <kbd>F</kbd> | Full screen in **Show large** |
+| <kbd>Esc</kbd> | Decline a ringing call – with the focus in its card {since=0.18.0} |
 
 On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
 

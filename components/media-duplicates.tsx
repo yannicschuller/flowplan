@@ -12,9 +12,9 @@ import "@/app/media-reuse.css";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowsMerge, File as FileIcon, FilePdf, LockSimple, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { Modal } from "./ui";
+import { LoadFailed } from "./load-state";
+import { Modal, api } from "./ui";
 import { EmptyState } from "./ui-kit";
-import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { MediaItem, MediaKind } from "@/lib/media-library";
 import type { DuplicateGroup, MergeBlocker } from "@/lib/file-duplicates";
@@ -46,28 +46,22 @@ export function MediaDuplicates({
 }) {
   const t = useT();
   const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState<unknown>(null);
   const [reload, setReload] = useState(0);
   const [keep, setKeep] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<DuplicateGroup | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    setFailed(null);
     const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await fetch(`/api/media/duplicates?${new URLSearchParams({ workspace: workspaceId, kind, q: query })}`, {
-            signal: controller.signal,
-            cache: "no-store",
-          });
-          const data = await response.json();
-          if (!response.ok) throw new Error(serverMessage(data.error));
-          setResult(data);
-          setError("");
-        } catch (e) {
-          if ((e as Error).name !== "AbortError") setError((e as Error).message);
-        }
-      })();
+      api<Result>(`/api/media/duplicates?${new URLSearchParams({ workspace: workspaceId, kind, q: query })}`, undefined, {}, controller.signal)
+        .then((found) => !controller.signal.aborted && setResult(found))
+        .catch((e) => {
+          if (controller.signal.aborted) return;
+          setResult(null);
+          setFailed(e);
+        });
     }, 200);
     return () => {
       clearTimeout(timer);
@@ -103,12 +97,7 @@ export function MediaDuplicates({
             ? t("Eine Seite, die du nicht lesen kannst, verwendet eine der Dateien.", "A page you can't read uses one of the files.")
             : t(`${unreadable} Seiten, die du nicht lesen kannst, verwenden die Dateien.`, `${unreadable} pages you can't read use the files.`);
 
-  if (error)
-    return (
-      <p role="alert" className="field-error">
-        {error}
-      </p>
-    );
+  if (failed !== null) return <LoadFailed error={failed} onRetry={() => setReload((n) => n + 1)} />;
   if (!result) return <p className="muted">{t("Duplikate werden gesucht …", "Looking for duplicates …")}</p>;
   if (!result.exact.length && !result.maybe.length)
     return (

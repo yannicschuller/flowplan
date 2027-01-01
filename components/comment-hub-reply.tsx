@@ -7,11 +7,12 @@
 // panel shows, not with the page. The reply field opens with "Antworten"
 // (#1332): a list of threads is not a row of empty editors. `compact` (the
 // comments above the text): the one-line composer, Enter sends.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PaperPlaneRight } from "@phosphor-icons/react";
 import { commentReady, type CommentNode } from "@/lib/comment-content";
 import type { InlineMessage, InlineThread } from "@/lib/inline-comment-types";
 import { CommentBody, CommentComposer } from "./comment-composer";
+import { focusSoon, useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { api } from "./ui";
 
@@ -36,6 +37,8 @@ export default function CommentHubReply({
     [replies, setReplies] = useState<InlineMessage[] | null>(null),
     [loading, setLoading] = useState(false),
     [replying, setReplying] = useState(false);
+  const { form, opener } = useInlineForm<HTMLFormElement>(replying);
+  const list = useRef<HTMLUListElement>(null);
   const ready = !busy && commentReady(body, content);
   const sendLabel = t("Antwort senden", "Send reply");
   const count = Math.max(0, thread.messageCount - 1);
@@ -55,7 +58,7 @@ export default function CommentHubReply({
     <div className="comment-hub-reply">
       {count > 0 &&
         (replies ? (
-          <ul className="comment-hub-replies" aria-label={t("Antworten", "Replies")}>
+          <ul ref={list} className="comment-hub-replies" aria-label={t("Antworten", "Replies")}>
             {replies.map((m) => (
               <li key={m.id}>
                 <strong>{m.name}</strong>
@@ -64,16 +67,17 @@ export default function CommentHubReply({
             ))}
           </ul>
         ) : (
-          <button type="button" className="text-button" aria-expanded={false} disabled={loading} onClick={() => void loadReplies()}>
+          <button type="button" className="text-button" aria-expanded={false} disabled={loading} onClick={() => void loadReplies().then(() => focusSoon(() => list.current, document.body))}>
             {count === 1 ? t("1 Antwort zeigen", "Show 1 reply") : t(`${count} Antworten zeigen`, `Show ${count} replies`)}
           </button>
         ))}
       {thread.resolved ? null : !replying ? (
-        <button type="button" className="text-button comment-hub-reply-open" onClick={() => setReplying(true)}>
+        <button ref={opener} type="button" className="text-button comment-hub-reply-open" onClick={() => setReplying(true)}>
           {t("Antworten", "Reply")}
         </button>
       ) : (
         <form
+          ref={form}
           className={compact ? "compact" : undefined}
           onSubmit={async (e) => {
             e.preventDefault();

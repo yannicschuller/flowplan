@@ -1,16 +1,19 @@
 "use client";
 import { formatDateTime } from "@/lib/clock";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { ConfirmButton, CopyButton } from "./confirm-button";
+import { useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
+import { LoadFailed } from "./load-state";
 import { Select } from "./select";
 import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { api } from "./ui";
+import { useLoad } from "./use-load";
 
 type MapState = { lastPull?: number; lastPush?: number; error?: string | null; pulled?: number; pushed?: number; conflicts?: number };
 type Connection = {
@@ -49,17 +52,17 @@ const when = (at?: number | null) => (at ? formatDateTime(new Date(at), LOCALE_T
 // administrators only; others see nothing.
 export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: string; onError: (message: string) => void }) {
   const t = useT();
-  const [overview, setOverview] = useState<Overview | null>(null);
+  const { data: overview, error, reload: load } = useLoad(() => api<Overview>(`/api/issue-sync?workspace=${workspaceId}`), { key: workspaceId, onError: (message) => onError(serverMessage(message)) });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const inline = useInlineForm(draft && (draft.id ?? "new"));
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState("");
-  const load = () =>
-    api<Overview>(`/api/issue-sync?workspace=${workspaceId}`)
-      .then(setOverview)
-      .catch(() => setOverview(null));
-  useEffect(() => {
-    void load();
-  }, [workspaceId]);
+  if (error)
+    return (
+      <SettingGroup id="issues" title={t("Issues aus GitHub, GitLab und Forgejo/Gitea", "GitHub, GitLab and Forgejo/Gitea issues")}>
+        <LoadFailed size="sm" error={error} onRetry={load} />
+      </SettingGroup>
+    );
   if (!overview?.available) return null;
   const work = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -90,9 +93,9 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
   const save = (d: Draft) =>
     work(async () => {
       await api("/api/command", { action: "issueSync.connect", workspaceId, ...input(d) });
+      await load();
       setDraft(null);
       setTested("");
-      await load();
     });
   const remove = async (c: Connection) => {
     if (!(await confirmDanger(t("Verbindung entfernen? Die Synchronisierung der verbundenen Datenbanken endet; Einträge und Issues bleiben.", "Remove the connection? The sync of the connected databases ends; records and issues stay."), t("Entfernen", "Remove")))) return;
@@ -209,7 +212,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
         );
       })}
       {draft && (
-        <div className="setting-row wide issue-sync-form" role="group" aria-label={draft.id ? t("Verbindung bearbeiten", "Edit connection") : t("Neue Verbindung", "New connection")}>
+        <div ref={inline.form} className="setting-row wide issue-sync-form" role="group" aria-label={draft.id ? t("Verbindung bearbeiten", "Edit connection") : t("Neue Verbindung", "New connection")}>
           <label>
             {t("Anbieter", "Provider")}
             <Select className={CONTROL.md} value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as Provider })} disabled={busy}>

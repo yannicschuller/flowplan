@@ -8,18 +8,19 @@
 // list the switch "Meldungen auf öffentlichen Seiten" and a contact line.
 // Anchors: #settings/instance/reports/<list|settings>; a report's page:
 // #settings/instance/reports/report/<id>.
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Flag, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Flag, MagnifyingGlass } from "@phosphor-icons/react";
 import type { ReportDetail, reportList } from "@/lib/content-reports";
 import { isReportReason, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportTarget } from "@/lib/content-report-reasons";
+import { LoadFailed, LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
-import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminLoading, AdminPending } from "../shell";
 import { dateTime } from "./monitoring-format";
 import { InstanceSwitch, InstanceText } from "./parts";
 
@@ -97,31 +98,16 @@ function ReportList() {
   const { onError } = useAdmin();
   const [filter, setFilter] = useState<Filter>({ status: "open", reason: "all", q: "" });
   const [query, setQuery] = useState("");
-  const [data, setData] = useState<List | null>(null);
-  const [more, setMore] = useState<Item[]>([]);
-  const load = useCallback(
-    async (offset = 0) => {
-      const params = new URLSearchParams({ status: filter.status, reason: filter.reason, q: filter.q, offset: String(offset), limit: String(PAGE) });
-      return await api<List>(`${URL}?${params}`);
-    },
-    [filter],
-  );
-  useEffect(() => {
-    let alive = true;
-    load().then(
-      (d) => alive && (setData(d), setMore([])),
-      (e) => alive && onError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [load, onError]);
+  const load = (offset = 0) => api<List>(`${URL}?${new URLSearchParams({ status: filter.status, reason: filter.reason, q: filter.q, offset: String(offset), limit: String(PAGE) })}`);
+  const { data, error, reload } = useLoad(() => load(), { key: JSON.stringify(filter), keep: true, onError });
+  // The further pages, and the list they continue.
+  const [more, setMore] = useState<{ of: List | null; items: Item[] }>({ of: null, items: [] });
   // The search follows typing after a moment.
   useEffect(() => {
     const timer = setTimeout(() => setFilter((f) => (f.q === query.trim() ? f : { ...f, q: query.trim() })), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const items = data ? [...data.items, ...more] : [];
+  const items = data ? [...data.items, ...(more.of === data ? more.items : [])] : [];
   return (
     <SettingGroup
       id="list"
@@ -161,7 +147,9 @@ function ReportList() {
         </label>
       </div>
       {!data ? (
-        <AdminLoading />
+        <LoadState error={error} onRetry={reload}>
+          <AdminLoading />
+        </LoadState>
       ) : !items.length ? (
         <EmptyState icon={<Flag size={20} />} title={filter.status === "open" && !filter.q && filter.reason === "all" ? t("Keine offenen Meldungen", "No open reports") : t("Keine Meldungen gefunden", "No reports found")}>
           {!data.enabled && t("Meldungen sind ausgeschaltet – unter öffentlichen Seiten steht kein Link „Inhalt melden“.", "Reports are switched off – public pages show no “Report content” link.")}
@@ -189,7 +177,7 @@ function ReportList() {
             {t(`${items.length} von ${data.total}`, `${items.length} of ${data.total}`)}
           </p>
           {items.length < data.total && (
-            <button type="button" className="button" onClick={() => void load(items.length).then((d) => setMore((m) => [...m, ...d.items]), (e) => onError((e as Error).message))}>
+            <button type="button" className="button" onClick={() => void load(items.length).then((d) => setMore((m) => ({ of: data, items: [...(m.of === data ? m.items : []), ...d.items] })), (e) => onError((e as Error).message))}>
               {t("Weitere laden", "Load more")}
             </button>
           )}
@@ -213,7 +201,7 @@ function ReportSettings() {
         "Under published and shared pages, shared records and public forms there is an unobtrusive “Report content” link. Every report arrives here and as a notification to all administrators (Settings → Notifications → Reports of public content).",
       )}
     >
-      {!data && <AdminLoading />}
+      {!data && <AdminPending />}
       <InstanceSwitch
         disabled={!data}
         field="contentReports"
@@ -241,22 +229,10 @@ function ReportSettings() {
 function ReportPage({ id }: { id: string }) {
   const t = useT();
   const { onError } = useAdmin();
-  const [d, setD] = useState<ReportDetail | null>(null);
-  const [error, setError] = useState("");
+  const { data: d, error, reload, set: setD } = useLoad(() => api<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`), { key: id, onError });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ notified: number; notifierMailed: boolean } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setD(null);
-    api<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`).then(
-      (x) => alive && (setD(x), setError("")),
-      (e) => alive && setError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id]);
   useEffect(() => {
     document.getElementById("report-title")?.focus({ preventScroll: false });
   }, [id, d?.id]);
@@ -269,9 +245,7 @@ function ReportPage({ id }: { id: string }) {
     return (
       <div className="content-report-page">
         {back}
-        <EmptyState icon={<WarningCircle size={20} />} title={t("Meldung nicht verfügbar", "Report not available")}>
-          {serverMessage(error)}
-        </EmptyState>
+        <LoadFailed error={error} name={t("Meldung nicht verfügbar", "Report not available")} onRetry={reload} />
       </div>
     );
   if (!d)

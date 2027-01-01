@@ -9,7 +9,10 @@ import { PublicBrand } from "@/components/public-brand";
 import TicketClient from "@/components/ticket-client";
 export const dynamic = "force-dynamic";
 // The link is private: no indexing, no referrer to other sites.
-export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await serverT();
+  return { title: t("Deine Anfrage", "Your request"), robots: { index: false, follow: false }, referrer: "no-referrer" };
+}
 
 export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
   const t = await serverT();

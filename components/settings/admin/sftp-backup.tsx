@@ -9,7 +9,8 @@
 // shows its phase and progress, polling every 2 s while the tab is visible.
 // The space on the target is shown here and in the "Usage" tab.
 import { formatDateTime } from "@/lib/clock";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLoad } from "../../use-load";
 import { loadView } from "../../load-view";
 import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -18,7 +19,7 @@ import { useT } from "../../i18n";
 import { NumberInput } from "../../number-field";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
-import { SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
+import { GroupLoading, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
 import { bytes } from "../../admin-storage";
 import { Select } from "../../select";
 import { useDocs } from "./parts";
@@ -71,7 +72,6 @@ const POLL_MS = 2000;
 export function SftpBackup({ onError, onChange }: { onError: (message: string) => void; onChange?: () => void | Promise<void> }) {
   const t = useT();
   const docs = useDocs();
-  const [state, setState] = useState<SftpState | null>(null);
   const [form, setForm] = useState<SftpSettings | null>(null);
   // Secrets: empty means "keep the stored one".
   const [password, setPassword] = useState("");
@@ -83,16 +83,19 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const saving = useConfirm();
   // "Sicherungsziel einrichten …" (components/backup-target-wizard.tsx).
   const [wizard, setWizard] = useState(false);
-  const load = useCallback(async () => {
-    try {
+  const {
+    data: state,
+    error,
+    reload: load,
+    set: setState,
+  } = useLoad(
+    async () => {
       const next = await api<SftpState>("/api/admin/sftp-backup");
-      setState(next);
       setForm(next.settings);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
+      return next;
+    },
+    { onError },
+  );
   const running = !!state?.status.run?.running;
   // While a run is going on: its progress every 2 s, only while the tab is
   // visible; at its end the outcome (and the status line of the page).
@@ -112,7 +115,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         const next = await api<SftpState>("/api/admin/sftp-backup");
         if (stopped) return;
         // Only the status: the form may hold what is being typed.
-        setState((before) => (before ? { ...before, status: next.status } : next));
+        setState((before) => ({ ...before, status: next.status }));
         if (!next.status.run?.running) {
           void changed.current?.();
           return;
@@ -135,7 +138,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [runId]);
+  }, [runId, setState]);
   const act = async (key: string, body: Record<string, unknown>) => {
     setBusy(key);
     setNote("");
@@ -150,7 +153,12 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       setBusy("");
     }
   };
-  if (!state || !form) return null;
+  if (!state || !form)
+    return (
+      <SettingGroup id="sftp-backup" title={t("SFTP-Ziel", "SFTP target")}>
+        <GroupLoading error={error} onRetry={load} />
+      </SettingGroup>
+    );
   const set = (patch: Partial<SftpSettings>) => setForm({ ...form, ...patch });
   const saved = !!state.settings.host;
   const last = state.status.last;

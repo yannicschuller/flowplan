@@ -75,7 +75,8 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     setStep("details");
   };
   const toTimes = () => (inForm.current ? window.history.back() : setStep("time"));
-  // A new step is read out from its heading.
+  // A new step is read out from its heading; back at the times it is the
+  // picker's, once they are loaded.
   useEffect(() => {
     if (step !== "time") heading.current?.focus();
   }, [step]);
@@ -148,6 +149,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     <>
       {head}
       {step === "time" && offer.type.description && <p className="booking-text">{offer.type.description}</p>}
+      {step === "time" && people}
       {error && (
         <p role="alert" className="booking-error">
           {error}

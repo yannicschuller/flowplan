@@ -15,6 +15,7 @@ import { useT } from "../../i18n";
 import { showUndo } from "../../toast";
 import { api } from "../../ui";
 import { EmptyState, StatusBadge, Switch } from "../../settings-ui";
+import { useAdmin } from "../admin-context";
 import { dateTime } from "./monitoring-format";
 
 type T = (de: string, en: string) => string;
@@ -73,12 +74,17 @@ const THRESHOLD_NAMES: Record<keyof Thresholds, [string, string]> = {
 
 export function Recommendations({ data, onChange }: { data: Recommendations; onChange: () => void }) {
   const t = useT();
+  const { onError } = useAdmin();
   const [busy, setBusy] = useState(false);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
       await api("/api/admin/monitoring", body);
       onChange();
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -152,7 +158,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
   );
 }
 
-function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: Record<string, unknown>) => Promise<void>; t: T }) {
+function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: Record<string, unknown>) => Promise<boolean>; t: T }) {
   const saving = useConfirm();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [off, setOff] = useState<RecommendationId[]>(data.off);
@@ -171,7 +177,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
               .filter(([, v]) => Number.isFinite(v)),
           );
           await saving.run(async () => {
-            await send({ action: "recommendations.settings", thresholds, off });
+            if (!(await send({ action: "recommendations.settings", thresholds, off }))) return false;
             setDraft({});
             return true;
           });
@@ -221,8 +227,8 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
             disabled={busy}
             onClick={async () => {
               const before = { thresholds: data.thresholds, off: data.off };
+              if (!(await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] }))) return;
               setDraft({});
-              await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] });
               showUndo(t("Standardwerte eingesetzt.", "Defaults applied."), () => send({ action: "recommendations.settings", ...before }));
             }}
           >

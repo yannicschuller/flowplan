@@ -21,8 +21,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
+import { focusSoon } from "../focus-after";
 import { useT } from "../i18n";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { LoadFailed } from "../load-state";
+import { LOCALE_TAG, tr } from "@/lib/locale-tag";
+import { serverAsk } from "@/lib/server-fetch";
 import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
 import type { JoinStart } from "../calls/call-session";
@@ -40,23 +43,22 @@ type Me = { guest: string; key: string; name: string };
 // "ended": the link no longer counts – the call ended, the link was withdrawn.
 type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
 
-async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
-  return data;
-}
+const ask = <T extends object>(url: string, body?: unknown) => serverAsk<T>(tr, url, body);
+const statusOf = (e: unknown) => (e as { status?: number }).status;
 
 // `footer`: the legal links under the card, away while the call runs.
 export function GuestMeeting({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
   const [landing, setLanding] = useState<Landing | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<State | null>(null);
   const [position, setPosition] = useState<number | null>(null);
   const [callRuns, setCallRuns] = useState(false);
+  // The waiting room got no answer: what it said last still counts.
+  const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   // How the guest joins (the device check): in this tab's memory only.
   const [media, setMedia] = useState<JoinStart>({ ...JOIN_DEFAULT, choice: {} });
@@ -70,26 +72,43 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
   // the link's page while it runs.
   const callShare = useGuestCallShare();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(null);
     ask<Landing>(`/api/meet/guest?t=${encodeURIComponent(token)}`)
       .then((l) => {
+        setFailed(null);
         setLanding(l);
         setCallRuns(l.call);
       })
-      .catch((e) => setError((e as Error).message));
+      .catch(setFailed);
   }, [token]);
+  useEffect(load, [load]);
 
+  // An answer that comes in after that of a newer request is dropped.
+  const polls = useRef({ sent: 0, answered: 0 });
   const poll = useCallback(async () => {
     if (!me) return;
+    const n = ++polls.current.sent;
+    const late = () => {
+      if (n < polls.current.answered) return true;
+      polls.current.answered = n;
+      return false;
+    };
     try {
       const q = new URLSearchParams({ t: token, guest: me.guest, key: me.key });
       const s = await ask<{ state: State; call: boolean; position?: number }>(`/api/meet/guest/wait?${q}`);
+      if (late()) return;
+      setLost(false);
       setState(s.state);
       setPosition(s.position ?? null);
       setCallRuns(s.call);
     } catch (e) {
-      setState((e as { status?: number }).status === 404 ? "ended" : "refused");
-      setError((e as Error).message);
+      if (late()) return;
+      // Only the server's own answer turns a guest away.
+      const status = statusOf(e);
+      setLost(status !== 403 && status !== 404);
+      if (status === 404) setState("ended");
+      else if (status === 403) setState("refused");
     }
   }, [me, token]);
   useEffect(() => {
@@ -119,6 +138,7 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
     return () => window.removeEventListener("pagehide", bye);
   }, [me, token]);
 
+  const waiting = useRef<HTMLHeadingElement>(null);
   async function knock() {
     setBusy(true);
     setError(null);
@@ -126,6 +146,7 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
       const answer = await ask<Me>("/api/meet/guest/knock", { t: token, name });
       setMe(answer);
       setState("waiting");
+      focusSoon(() => waiting.current);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -137,12 +158,14 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
     return (
       <main className="meet-public">
         <div className="meet-card meet-card-narrow">
-          {error ? (
+          {statusOf(failed ?? {}) === 404 ? (
             <div className="meet-state" data-tone="stop" role="alert">
               <XCircle size={36} aria-hidden />
               <h1>{t("Dieser Link gilt nicht mehr", "This link no longer works")}</h1>
-              <p>{error}</p>
+              <p>{(failed as Error).message}</p>
             </div>
+          ) : failed ? (
+            <LoadFailed error={failed} onRetry={load} size="sm" />
           ) : (
             <p className="meet-loading" role="status">
               {t("Wird geladen …", "Loading …")}
@@ -207,17 +230,17 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
             </form>
           )}
           {me && state === "waiting" && (
-            <div className="meet-state" data-tone="wait" role="status">
+            <div className="meet-state" data-tone="wait">
               <span className="meet-pulse" aria-hidden>
                 <span />
                 <span />
                 <span />
               </span>
-              <h2>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
+              <h2 ref={waiting}>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
               <p>{t("Gleich lässt dich jemand herein. Lass diese Seite offen.", "Someone will let you in shortly. Keep this page open.")}</p>
-              {position !== null && (
-                <p className="meet-position">{position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}</p>
-              )}
+              <p className={position === null ? "sr-only" : "meet-position"} role="status">
+                {position === null ? "" : position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}
+              </p>
             </div>
           )}
           {me && (state === "admitted" || state === "incall") && !callRuns && (
@@ -249,7 +272,11 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
               <p>{t("Der Anruf wurde beendet oder der Link gilt nicht mehr.", "The call ended or the link no longer works.")}</p>
             </div>
           )}
-          {me && error && state !== "refused" && state !== "ended" && <p className="meet-error" role="alert">{error}</p>}
+          {me && lost && state !== "refused" && state !== "ended" && (
+            <p className="meet-hint" role="status">
+              {t("Keine Verbindung. Es wird weiter versucht …", "No connection. Still trying …")}
+            </p>
+          )}
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />
           {active && <CallScreen self={{ id: me?.guest ?? "", name: me?.name ?? "" }} />}
         </section>

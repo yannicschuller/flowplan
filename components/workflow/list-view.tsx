@@ -32,7 +32,8 @@ export function ListView({
   statuses: Map<string, NodeStatus>;
   selected: string | null;
   editable: boolean;
-  onSelect: (id: string) => void;
+  // Without it the nodes are only looked at: plain rows, no buttons.
+  onSelect?: (id: string) => void;
   onDelete?: (id: string) => void;
   onAppend?: (id: string) => void;
   onConnect?: (id: string) => void;
@@ -65,6 +66,28 @@ export function ListView({
         const level = worstLevel(issuesOf(issues, node.id));
         const st = statuses.get(node.id);
         const summary = nodeSummary(node, ws, ctx, t);
+        const className = `wf-list-node${node.id === selected ? " selected" : ""}${st ? ` status-${st.status}` : ""}`;
+        const content = (
+          <>
+            <NodeIcon type={node.type} />
+            <span className="wf-list-text">
+              <strong>{node.label}</strong>
+              <span className="muted">
+                {typeName(node.type, t)}
+                {summary && ` · ${summary}`}
+                {node.disabled && ` · ${t("abgeschaltet", "switched off")}`}
+              </span>
+            </span>
+            {st && (
+              <span className="wf-list-status">
+                {stepStatus(st.status, t)}
+                {st.duration && ` · ${st.duration}`}
+              </span>
+            )}
+            {level === "error" && <WarningCircle weight="fill" className="wf-card-error" aria-label={t("Fehler", "Error")} />}
+            {level === "warning" && <Warning className="wf-card-warning" aria-label={t("Warnung", "Warning")} />}
+          </>
+        );
         return (
           <li key={node.id} style={{ marginInlineStart: depth * 22 }}>
             {port && via && (
@@ -72,32 +95,13 @@ export function ListView({
                 <ArrowElbowDownRight aria-hidden /> {`${labels.get(via)}: ${portLabel(port, t)}`}
               </span>
             )}
-            <button
-              type="button"
-              data-node={node.id}
-              className={`wf-list-node${node.id === selected ? " selected" : ""}${st ? ` status-${st.status}` : ""}`}
-              aria-current={node.id === selected || undefined}
-              onClick={() => onSelect(node.id)}
-              onKeyDown={(e) => key(e, node.id)}
-            >
-              <NodeIcon type={node.type} />
-              <span className="wf-list-text">
-                <strong>{node.label}</strong>
-                <span className="muted">
-                  {typeName(node.type, t)}
-                  {summary && ` · ${summary}`}
-                  {node.disabled && ` · ${t("abgeschaltet", "switched off")}`}
-                </span>
-              </span>
-              {st && (
-                <span className="wf-list-status">
-                  {stepStatus(st.status, t)}
-                  {st.duration && ` · ${st.duration}`}
-                </span>
-              )}
-              {level === "error" && <WarningCircle weight="fill" className="wf-card-error" aria-label={t("Fehler", "Error")} />}
-              {level === "warning" && <Warning className="wf-card-warning" aria-label={t("Warnung", "Warning")} />}
-            </button>
+            {onSelect ? (
+              <button type="button" data-node={node.id} className={className} aria-current={node.id === selected || undefined} onClick={() => onSelect(node.id)} onKeyDown={(e) => key(e, node.id)}>
+                {content}
+              </button>
+            ) : (
+              <div className={className}>{content}</div>
+            )}
           </li>
         );
       })}

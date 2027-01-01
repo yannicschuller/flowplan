@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { serverT } from "@/lib/i18n-server";
 import { moduleOff } from "@/lib/instance-modules";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
@@ -16,6 +17,13 @@ import { notFound, redirect } from "next/navigation";
 import { appOrigin, publicPagesOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 export const dynamic = "force-dynamic";
+// The form's title only for those who may fill it in.
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const t = await serverT();
+  const { token } = await params;
+  const form = await activeUser().then((user) => getForm(token, user)).catch(() => null);
+  return { title: form?.title || t("Formular", "Form") };
+}
 export default async function FormPage({
   params,
   searchParams,

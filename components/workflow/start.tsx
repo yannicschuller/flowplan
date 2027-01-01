@@ -199,6 +199,7 @@ function GapAssistant({
   const dbs = useMemo(() => [...new Set(gaps.map((g) => (g.kind === "database" ? String(answers[g.id] || "") : g.of ? dbOf(g) : "")).filter(Boolean))].sort(), [gaps, answers]); // eslint-disable-line react-hooks/exhaustive-deps
   const { fields } = useDatabases(dbs);
   const missing = optional ? [] : missingGaps(gaps, answers);
+  const missingId = useId();
   const set = (id: string, v: unknown) => setAnswers((a) => ({ ...a, [id]: v }));
   return (
     <Modal sheet open onClose={onClose} title={title} wide>
@@ -209,6 +210,11 @@ function GapAssistant({
             <GapField key={g.id} gap={g} value={answers[g.id]} answers={answers} database={dbOf(g)} fields={fields} pageId={pageId} ws={ws} onChange={(v) => set(g.id, v)} t={t} />
           ))}
         </div>
+        {missing.length > 0 && (
+          <p className="muted small" id={missingId}>
+            {t(`Noch offen: ${missing.map((m) => m.label).join(", ")}`, `Still open: ${missing.map((m) => m.label).join(", ")}`)}
+          </p>
+        )}
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
@@ -217,7 +223,7 @@ function GapAssistant({
             type="button"
             className="button primary"
             disabled={busy || missing.length > 0}
-            title={missing.length ? t(`Noch offen: ${missing.map((m) => m.label).join(", ")}`, `Still open: ${missing.map((m) => m.label).join(", ")}`) : undefined}
+            aria-describedby={missing.length ? missingId : undefined}
             onClick={async () => {
               setBusy(true);
               try {

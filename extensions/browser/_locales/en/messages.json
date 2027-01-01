@@ -26,6 +26,7 @@
   "saved": { "message": "Saved." },
   "openSaved": { "message": "Open in Flowplan" },
   "connectedAs": { "message": "Signed in as $NAME$", "placeholders": { "name": { "content": "$1" } } },
+  "errorAddress": { "message": "Enter the address of your instance, e.g. flowplan.example.org." },
   "errorHttps": { "message": "Please use an https:// address." },
   "errorNotConnected": { "message": "Not connected to Flowplan." },
   "errorNetwork": { "message": "Flowplan cannot be reached." },

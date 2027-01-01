@@ -353,6 +353,10 @@ test("a recording to upload waits for the consent, then uploads; no recording st
   const upload = dialog.getByRole("button", { name: "Hochladen" });
   await expect(upload).toBeDisabled();
   expect(sent).toEqual([]);
+  // Inside the dialog, and not over its close button.
+  const [area, button, close] = [(await dialog.boundingBox())!, (await upload.boundingBox())!, (await dialog.getByRole("button", { name: "Schließen" }).boundingBox())!];
+  expect(button.x + button.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(button.x + button.width <= close.x || button.y >= close.y + close.height).toBe(true);
   await dialog.getByRole("checkbox").check();
   await upload.click();
   await expect(dialog).toHaveCount(0);
@@ -386,4 +390,67 @@ test("phones: the settings menu is a bottom sheet", async ({ page }, testInfo) =
   await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+});
+
+test("a meeting as a full page: Tab stays in it, Escape and back make it small again", async ({ page }, testInfo) => {
+  const { block } = await openMeeting(page);
+  const size = block.locator(".meeting-head-actions .icon-button").first();
+  await expect(size).toHaveAccessibleName("Als ganze Seite");
+  await size.click();
+  await expect(block).toHaveClass(/meeting-expanded/);
+  await expect(size).toHaveAccessibleName("Verkleinern");
+  if (testInfo.project.name === "mobile") {
+    await page.goBack();
+    await expect(block).not.toHaveClass(/meeting-expanded/);
+    await expect(block).toBeVisible();
+    return;
+  }
+  const inside = () => block.evaluate((el) => el.contains(document.activeElement));
+  for (const key of ["Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Tab"]) {
+    await page.keyboard.press(key);
+    expect(await inside()).toBe(true);
+  }
+  // Its menu closes first.
+  await block.getByRole("button", { name: "Einstellungen der Besprechung" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(block).toHaveClass(/meeting-expanded/);
+  await page.keyboard.press("Escape");
+  await expect(block).not.toHaveClass(/meeting-expanded/);
+  await expect(size).toBeFocused();
+  // From its text as well; the caret stays there.
+  await size.click();
+  await block.getByText("Budget umsetzen").click();
+  await page.keyboard.press("Escape");
+  await expect(block).not.toHaveClass(/meeting-expanded/);
+});
+
+test("asking the meeting shows that it reads, and never the last answer below a new question", async ({ page }) => {
+  const { block } = await openMeeting(page);
+  let asked = 0,
+    release = () => {};
+  const answers = ["Das Budget ist **freigegeben** [S1].", "Herr Mayr."];
+  await page.route("**/api/meetings/*/ask", async (route) => {
+    asked++;
+    await new Promise<void>((done) => (release = done));
+    await route.fulfill({ contentType: "text/plain; charset=utf-8", headers: { "X-Flowplan-Segments": Buffer.from('["s2"]').toString("base64") }, body: answers.shift()! });
+  });
+  await block.getByRole("button", { name: "Frag diese Besprechung" }).click();
+  const field = block.getByRole("textbox", { name: "Frage zur Besprechung" });
+  const thinking = block.getByText("Liest das Transkript …");
+  await field.fill("Was ist mit dem Budget?");
+  await field.press("Enter");
+  await expect(thinking).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  release();
+  const answer = block.locator(".meeting-answer");
+  await expect(answer).toContainText("Das Budget ist freigegeben");
+  await expect(thinking).toHaveCount(0);
+  await field.fill("Wer war dabei?");
+  await field.press("Enter");
+  await expect(thinking).toBeVisible();
+  await expect(answer).toHaveCount(0);
+  await expect.poll(() => asked).toBe(2);
+  release();
+  await expect(answer).toHaveText("Herr Mayr.");
 });

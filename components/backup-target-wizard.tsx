@@ -50,6 +50,7 @@ import { Switch } from "./settings-ui";
 import { showToast } from "./toast";
 import { useAdminData } from "./settings/admin-context";
 import { RunProgress, SpaceText, type SftpState, type SftpTest } from "./settings/admin/sftp-backup";
+import { invalid } from "@/lib/field-error";
 import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, type SummaryRow } from "./setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
@@ -369,9 +370,11 @@ function KindStep({ draft, onChoose }: { draft: Draft; onChoose: (kind: BackupTa
 function ConnectionStep({ draft, change }: StepProps) {
   const t = useT();
   const box = draft.kind === "storagebox";
-  const problems = targetProblems(draft);
+  // A Storage Box has one field for server and user.
+  const problems = targetProblems(draft).filter((p) => !box || p === "storagebox" || p === "folder");
   const login = storageBoxLogin(draft.box);
   const touched = box ? !!draft.box.trim() : !!(draft.host.trim() || draft.username.trim());
+  const wrong = (p: TargetProblem) => invalid(`backup-problem-${p}`, touched && problems.includes(p));
   return (
     <div className="setup-step">
       {box ? (
@@ -379,6 +382,7 @@ function ConnectionStep({ draft, change }: StepProps) {
           <label className="setup-field">
             {t("Benutzer der Storage Box", "Storage Box user")}
             <input
+              {...wrong("storagebox")}
               value={draft.box}
               autoComplete="off"
               spellCheck={false}
@@ -416,26 +420,26 @@ function ConnectionStep({ draft, change }: StepProps) {
         <div className="setup-fields">
           <label>
             {t("Server", "Server")}
-            <input value={draft.host} autoComplete="off" spellCheck={false} placeholder="backup.example.org" onChange={(e) => change({ host: e.target.value })} />
+            <input {...wrong("host")} value={draft.host} autoComplete="off" spellCheck={false} placeholder="backup.example.org" onChange={(e) => change({ host: e.target.value })} />
           </label>
           <label>
             {t("Port", "Port")}
-            <NumberInput min={1} max={65535} value={draft.port} live onValue={(port) => change({ port })} />
+            <NumberInput {...wrong("port")} min={1} max={65535} value={draft.port} live onValue={(port) => change({ port })} />
           </label>
           <label className="wide">
             {t("Benutzer", "User")}
-            <input value={draft.username} autoComplete="off" spellCheck={false} onChange={(e) => change({ username: e.target.value })} />
+            <input {...wrong("user")} value={draft.username} autoComplete="off" spellCheck={false} onChange={(e) => change({ username: e.target.value })} />
           </label>
         </div>
       )}
       <label className="setup-field">
         {t("Ordner auf dem Server", "Folder on the server")}
-        <input value={draft.directory} spellCheck={false} placeholder={DEFAULT_BACKUP_FOLDER} onChange={(e) => change({ directory: e.target.value })} />
+        <input {...wrong("folder")} value={draft.directory} spellCheck={false} placeholder={DEFAULT_BACKUP_FOLDER} onChange={(e) => change({ directory: e.target.value })} />
         <small>{t("Relativ zum Anmeldeordner oder absolut (/srv/backups). Flowplan erstellt ihn.", "Relative to the login folder or absolute (/srv/backups). Flowplan creates it.")}</small>
       </label>
       {touched &&
         problems.map((p) => (
-          <p key={p} className="setup-field-error" role="status">
+          <p key={p} id={`backup-problem-${p}`} className="setup-field-error" role="status">
             {targetProblemText(t, p)}
           </p>
         ))}
@@ -447,6 +451,7 @@ function KeyStep({ draft, change }: StepProps) {
   const t = useT();
   const box = draft.kind === "storagebox";
   const commands = keyCommands(draft);
+  const noKey = !!draft.privateKey.trim() && !/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(draft.privateKey);
   return (
     <div className="setup-step">
       <SetupTiles
@@ -488,6 +493,7 @@ function KeyStep({ draft, change }: StepProps) {
               {t("Privater Schlüssel (OpenSSH oder PEM)", "Private key (OpenSSH or PEM)")}
               <textarea
                 className="setup-key"
+                {...invalid("backup-problem-key", noKey)}
                 rows={5}
                 value={draft.privateKey}
                 spellCheck={false}
@@ -501,8 +507,8 @@ function KeyStep({ draft, change }: StepProps) {
               {t("Passphrase (optional)", "Passphrase (optional)")}
               <input type="password" value={draft.passphrase} autoComplete="new-password" onChange={(e) => change({ passphrase: e.target.value })} />
             </label>
-            {draft.privateKey.trim() && !/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(draft.privateKey) && (
-              <p className="setup-field-error" role="status">
+            {noKey && (
+              <p id="backup-problem-key" className="setup-field-error" role="status">
                 {t("Das sieht nicht nach einem privaten Schlüssel aus: Er beginnt mit -----BEGIN … PRIVATE KEY-----. Die Datei mit .pub ist der öffentliche.", "This does not look like a private key: it starts with -----BEGIN … PRIVATE KEY-----. The file ending in .pub is the public one.")}
               </p>
             )}

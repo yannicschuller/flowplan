@@ -13,7 +13,7 @@ import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { NumberInput } from "./number-field";
 import { useStoredDraft } from "./settings-draft";
-import { SettingGroup, SettingRow, StatusBadge, CONTROL } from "./settings-ui";
+import { SaveState, SettingGroup, SettingRow, StatusBadge, CONTROL, useSaveState } from "./settings-ui";
 import { useLeaveGuard } from "./use-leave-guard";
 import { when } from "./settings/admin/format";
 import type { ContactsLdapStatus } from "@/lib/contacts-ldap";
@@ -44,6 +44,7 @@ export function AdminContactsLdap({
   const { draft, setDraft, dirty } = useStoredDraft(fieldsOf(status));
   const { baseDn, filter, interval, attributes } = draft;
   const set = (patch: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const [allowed, saveAllowed] = useSaveState();
   const [test, setTest] = useState<{ ok: boolean; ms: number; error: string; at: number } | null>(null);
   useLeaveGuard(dirty && !busy);
   const tone = !status.server || !status.enabled ? "off" : status.lastSync && !status.lastSync.ok ? "error" : "ok";
@@ -66,8 +67,20 @@ export function AdminContactsLdap({
       {status.server && (
         <>
           <SettingRow label={t("Kontakte aus dem Verzeichnis", "Contacts from the directory")} description={t("Ausgeschaltet können keine Personen importiert werden und der Abgleich ruht.", "Switched off, nobody can import people and the sync rests.")}>
+            {allowed.state !== "idle" && <SaveState status={allowed} />}
             <label className="checkbox-label">
-              <input type="checkbox" checked={status.enabled} disabled={!!busy} onChange={(e) => void act("contacts.ldap.save", { settings: { enabled: e.target.checked } })} />
+              <input
+                type="checkbox"
+                checked={status.enabled}
+                disabled={!!busy}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  void saveAllowed(async () => {
+                    // A refusal was said already (components/admin-directory.tsx act).
+                    if (!(await act("contacts.ldap.save", { settings: { enabled } }))) throw new Error("");
+                  });
+                }}
+              />
               {t("Erlaubt", "Allowed")}
             </label>
           </SettingRow>

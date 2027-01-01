@@ -12,6 +12,7 @@ import { defaultChart, type ChartPoint } from "@/lib/database-chart";
 import { formatDuration, hours } from "@/lib/durations";
 import type { BillingState, ReportGroup, TimeReportData } from "@/lib/time-reports";
 import { confirmAsk } from "./confirm-dialog";
+import { focusSoon } from "./focus-after";
 
 type Filters = {
   period: "this-week" | "this-month" | "last-month" | "custom";
@@ -315,7 +316,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 disabled={busy}
                 onClick={async () => {
                   if (await confirmAsk(t("Alle offenen Einträge dieser Auswahl als abgerechnet markieren?", "Mark all open entries of this selection as billed?"), t("Als abgerechnet markieren", "Mark as billed")))
-                    void billing("billed");
+                    void billing("billed").then(() => focusSoon(() => printable.current?.querySelector(".time-report-actions button"), document.body));
                 }}
               >
                 <CheckCircle aria-hidden /> {t("Als abgerechnet markieren", "Mark as billed")}
