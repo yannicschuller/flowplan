@@ -405,6 +405,9 @@ export type TranscribeOptions = {
   chargedUntil?: number;
   // Check the person's longest recording (default: yes).
   checkLength?: boolean;
+  // Before each part of a recording that is sent in parts
+  // (WHISPER_UPLOAD_MAX_MB): how many are done.
+  onPart?: (done: number, total: number) => Promise<void>;
   // Another OpenAI-compatible service than WHISPER_URL (call recordings,
   // #954, lib/calls/transcription.ts): its address, key and model. Only
   // the audio, the model, the language and the response format go there –
@@ -512,6 +515,7 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   try {
     const done: { transcript: Transcript; start: number }[] = [];
     for (const [i, part] of parts.entries()) {
+      await options.onPart?.(i, parts.length);
       const partName = parts.length > 1 ? name.replace(/(\.\w+)?$/, (ext) => `-${i + 1}${ext || ""}`) : name;
       done.push({ transcript: await transcribeOne(url, provider, part.blob, partName, options), start: part.start });
     }

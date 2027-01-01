@@ -247,6 +247,9 @@ export type MeetingSession = {
   // passages stay unless `keepEdited` is false.
   source?: "kept";
   keepEdited?: boolean;
+  // While it is transcribed: since when, and the share that is done where
+  // that is known (transcriptionProgress).
+  work?: { at: number; share?: number };
 };
 type KeptAudio = { session: number; track: MeetingTrack; fileId: string; mime: string };
 type MeetingRow = {
@@ -436,6 +439,15 @@ export async function meetingStatusOrNew(user: Identity, meetingId: string) {
     transcription: transcriptionEnabled(),
   };
 }
+// How far the transcription is. A service gets a track in one request and
+// says nothing until it is done, so most of the time all there is to tell is
+// how long it has been running on how much audio. A share only for a
+// recording sent in several parts (WHISPER_UPLOAD_MAX_MB).
+function transcriptionProgress(status: string, sessions: MeetingSession[]) {
+  const session = status === "transcribing" ? sessions.find((s) => s.state === "uploaded" && s.work) : undefined;
+  return session ? { share: session.work!.share ?? null, elapsedMs: Math.max(0, Date.now() - session.work!.at), audioMs: session.durationMs } : null;
+}
+const MIN_PARTS = 3;
 export async function meetingStatus(user: Identity, meetingId: string, options: { content?: boolean } = {}) {
   const { row, page } = await meetingFor(user, meetingId, false);
   const settings = await meetingSettings(row.workspace_id);
@@ -449,6 +461,7 @@ export async function meetingStatus(user: Identity, meetingId: string, options: 
     // What went wrong, for the instance's administrators only.
     errorDetail: user.isAdmin ? row.error_detail || null : null,
     durationMs: Number(row.duration_ms) || 0,
+    progress: transcriptionProgress(row.status, sessions),
     sessions: sessions.map((s) => ({ n: s.n, offsetMs: s.offsetMs, durationMs: s.durationMs, tracks: s.tracks, state: s.state, by: s.by, byName: s.byName, at: s.at })),
     audio: audioOf(row).map((a) => ({ session: a.session, track: a.track, url: `/api/files/${a.fileId}`, mime: a.mime })),
     audioUntil: row.audio_until,
@@ -960,7 +973,7 @@ async function liveStep(user: Identity, meetingId: string, n: number, track: Mee
 type TrackResult = { segments: TranscriptSegment[]; duration?: number };
 // One track's transcript: kept from an earlier attempt, from the live
 // windows (their last one now), or the whole track.
-async function trackTranscript(actor: Identity, row: MeetingRow, session: MeetingSession, track: MeetingTrack, hints: WhisperHints): Promise<TrackResult> {
+async function trackTranscript(actor: Identity, row: MeetingRow, session: MeetingSession, track: MeetingTrack, hints: WhisperHints, onPart: (done: number, total: number) => Promise<void>): Promise<TrackResult> {
   const cached = parse<TrackResult | null>(await readStaged(transcriptFile(row.id, session.n, track)).catch(() => ""), null);
   if (cached && Array.isArray(cached.segments)) return cached;
   let result: TrackResult | null = null;
@@ -979,6 +992,7 @@ async function trackTranscript(actor: Identity, row: MeetingRow, session: Meetin
     const transcript = await transcribe(await trackAudio(row, session, track), `besprechung-${session.n}-${track}.${extension(session.mime)}`, {
       ...hints,
       user: actor,
+      onPart,
       chargedUntil: live?.charged ?? 0,
       // The kept audio of an earlier recording is not refused for its length.
       checkLength: !session.source,
@@ -1088,9 +1102,13 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
         segments = textSegments(await readStaged(`${trackDir(row.id, session.n, "mixed")}/0`), session.n);
       } else {
         const results: Partial<Record<MeetingTrack, TranscriptSegment[]>> = {};
+        const at = Date.now();
+        await saveSession(row.id, session.n, (s) => (s.work = { at }));
         // One track after the other; a finished one is kept when the next fails.
-        for (const track of session.tracks) {
-          const transcript = await trackTranscript(actor, row, session, track, hints);
+        for (const [i, track] of session.tracks.entries()) {
+          const transcript = await trackTranscript(actor, row, session, track, hints, async (done, parts) => {
+            if (parts >= MIN_PARTS) await saveSession(meetingId, session.n, (s) => (s.work = { at, share: (i + done / parts) / session.tracks.length }));
+          });
           heardSeconds = Math.max(heardSeconds, transcript.duration ?? 0, ...transcript.segments.map((s) => s.end));
           results[track] = transcript.segments;
         }
@@ -1113,13 +1131,17 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
     } catch (error) {
       const { message, detail } = failure(error, "Die Transkription ist fehlgeschlagen.");
       if (!(error instanceof HttpError)) console.error("Besprechung: Transkription fehlgeschlagen", detail);
-      await saveSession(row.id, session.n, (s) => (s.state = "failed"));
+      await saveSession(row.id, session.n, (s) => {
+        s.state = "failed";
+        delete s.work;
+      });
       await setStatus(row.id, "failed", message, detail);
       return;
     }
     await keepOrDropAudio(actor, row, session, settings);
     await saveSession(row.id, session.n, (s) => {
       s.state = "done";
+      delete s.work;
       delete s.source;
       delete s.keepEdited;
       if (!s.durationMs && heardSeconds) s.durationMs = Math.round(Math.min(heardSeconds * 1000, MEETING_MAX_SECONDS * 1000 - s.offsetMs));

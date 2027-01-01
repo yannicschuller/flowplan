@@ -105,6 +105,18 @@ test("calm state: one quiet line after processing, the error with its action, an
   assert.equal(ui.calmState(open, { ...o, recordingHere: true }).kind, "done");
 });
 
+test("while it transcribes: the share when there is one, else how long it has been at it and on how much audio", () => {
+  const en = (_de: string, text: string) => text;
+  const text = (share: number | null, minutes: number, audio: number) => ui.transcribingText({ share, elapsedMs: minutes * 60_000 + 30_000, audioMs: audio * 60_000 }, en);
+  assert.equal(text(null, 0, 62), "Transcribing …");
+  assert.equal(text(null, 4, 62), "Transcribing a 62 min recording, for 4 min now");
+  // An uploaded file's length is known only from its transcript.
+  assert.equal(text(null, 4, 0), "Transcribing … for 4 min now");
+  assert.equal(text(0.4, 4, 62), "Transcribing … 40 %");
+  assert.equal(text(0, 0, 62), "Transcribing … 0 %");
+  assert.equal(ui.transcribingText(null, en), "Transcribing …");
+});
+
 test("adapters: error detail, re-transcription, glossary, levels and the silent source", () => {
   assert.equal(ui.errorDetail({ errorDetail: " RangeError: x " }), "RangeError: x");
   assert.equal(ui.errorDetail({ error_detail: "ECONNREFUSED" }), "ECONNREFUSED");

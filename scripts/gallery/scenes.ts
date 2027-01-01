@@ -4093,6 +4093,39 @@ const pages: Scene[] = [
       } else if (ctx.phone) await openDrawer(page);
     },
   })),
+  // A long recording is being transcribed (the status is answered here, no
+  // transcription service): how long the recording is and since when.
+  {
+    id: "meeting-transcribing",
+    group: "Documents & editor",
+    title: "Meeting block: a 62 minute recording is being transcribed",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      const meetingId = "0d000000-0000-4000-8000-000000000838";
+      await page.route(`**/api/meetings/${meetingId}`, (route) =>
+        route.fulfill({
+          json: {
+            id: meetingId,
+            status: "transcribing",
+            error: null,
+            durationMs: 62 * 60_000,
+            sessions: [{ n: 1, offsetMs: 0, durationMs: 62 * 60_000, state: "uploaded", byName: "Mara Lindqvist" }],
+            progress: { share: null, elapsedMs: 4.5 * 60_000, audioMs: 62 * 60_000 },
+            audio: [],
+            audioUntil: null,
+            consentRequired: false,
+            transcription: true,
+          },
+        }),
+      );
+      await page.route("**/api/meetings/settings?*", (route) => route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
+      const html =
+        `<div data-meeting="${meetingId}" data-meeting-title="Weekly product meeting" data-meeting-date="2026-10-15" data-meeting-attendees='[{"name":"Lena"},{"name":"Ben"}]' data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Weekly product meeting</p><div class="meeting-parts">` +
+        `<div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p>Release, tests</p></div><div data-meeting-part="transcript"></div></div></div><p></p>`;
+      await ctx.open(`#page=${await ctx.fixture({ title: "Weekly product meeting", html })}`);
+      await page.locator(".meeting-block").getByText("Transcribing a 62 min recording").waitFor();
+    },
+  },
   // A book and a shelf inside a page (#1980), the page itself marked.
   {
     id: "library-in-page",

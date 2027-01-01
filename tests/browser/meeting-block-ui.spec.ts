@@ -155,6 +155,19 @@ test("a failed meeting shows the error with its one action and the admin detail"
   await expect(block.locator(".meeting-error-detail")).toHaveText("Details für Admins: RangeError: Invalid array length");
 });
 
+test("while it is transcribed the line says on how much audio and for how long, and the share of a recording sent in parts", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run covers it.");
+  const progress = { share: null as number | null, elapsedMs: 20_000, audioMs: 62 * 60_000 };
+  const { block } = await openMeeting(page, { status: { status: "transcribing", durationMs: 62 * 60_000, sessions: [{ n: 1, offsetMs: 0, durationMs: 62 * 60_000, state: "uploaded", by: "someone", byName: "Ada" }], progress } });
+  const line = block.locator(".meeting-record-state");
+  await expect(line).toHaveText("Wird transkribiert …");
+  // The status is asked for every few seconds.
+  progress.elapsedMs = 4.5 * 60_000;
+  await expect(line).toHaveText("Aufnahme von 62 Min. wird transkribiert, seit 4 Min.");
+  progress.share = 0.4;
+  await expect(line).toHaveText("Wird transkribiert … 40 %");
+});
+
 test("attendees: search, keyboard, a guest from the typed text", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const { block, boot } = await openMeeting(page);
