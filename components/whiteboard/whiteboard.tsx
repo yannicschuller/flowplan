@@ -204,7 +204,6 @@ import {
   onPencilAction,
   palmLikely,
   penOnlySetting,
-  pushPressure,
   samples,
   setPenOnly,
   stillWriting,
@@ -251,6 +250,7 @@ import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
 import { boardPalette } from "@/lib/whiteboard-display-colors";
 // Pen and highlighter, own colours, collapsible frames (#455).
 import { HIGHLIGHTER_COLORS, loadPenSettings, savePenSettings, strokeProps, type PenSettings } from "@/lib/whiteboard-pen";
+import { PenDraft, usePen } from "./pen-draft";
 import { ownColorProps, ownColorSet, ownColorsFor, withOwnColors, type OwnColorProp } from "@/lib/whiteboard-own-colors";
 import { FoldButton, useFrameFolding } from "./frame-collapse";
 // Mind maps (docs/specs/mind-maps.md): view, keyboard, controls (mindmap.tsx).
@@ -379,7 +379,7 @@ type Gesture =
   // A line drawn from an arrow handle of a selected shape (#942): a click
   // adds a connected shape on that side, a drag connects or picks one.
   | { kind: "link"; source: string; side: AnchorSide; client: Point; moved: boolean }
-  | { kind: "pen"; id: string; points: Point[]; pressures: number[] | null; measured?: boolean }
+  | { kind: "pen" }
   | { kind: "erase" };
 // i18n-table: 1 – [German, English] pairs
 const shapeNames: Record<ShapeKind, [string, string]> = {
@@ -566,6 +566,7 @@ export default function Whiteboard({
       }),
     [itemsMap],
   );
+  const pen = usePen(doc, itemsMap, undo, LOCAL);
   // The shapes last created from an arrow handle, offered first (#942).
   const recentChoices = useRef<ConnectChoice[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
@@ -825,7 +826,7 @@ export default function Whiteboard({
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setItems(read()));
+      frame = requestAnimationFrame(() => setItems(pen.shown(read())));
     };
     itemsMap.observeDeep(update);
     const onUpdate = (_u: Uint8Array, origin: unknown) => {
@@ -844,7 +845,7 @@ export default function Whiteboard({
       itemsMap.unobserveDeep(update);
       doc.off("update", onUpdate);
     };
-  }, [doc, itemsMap, read, keep]);
+  }, [doc, itemsMap, read, keep, pen]);
   // Somebody else changed a text: an open field shows it, so that what is
   // typed next goes on from there; one's own text that went is told.
   const openText = useRef<string | null>(null);
@@ -2339,6 +2340,8 @@ export default function Whiteboard({
     return !!gesture.current && !!running && running.type === "pen" && running.id !== e.pointerId;
   };
   function onBackgroundDown(e: ReactPointerEvent<SVGSVGElement>) {
+    // Another finger, or a lift the browser did not tell: the stroke stays as drawn.
+    pen.finish();
     if (notePen(e)) setPenOnlyState(true);
     setHover(null);
     deviceCard.dismiss();
@@ -2413,6 +2416,13 @@ export default function Whiteboard({
     });
   }
   function create(kind: Tool, p: Point, e?: ReactPointerEvent) {
+    if (kind === "pen") {
+      const ownColors = ownColorsFor(penColor, penSettings.mode === "highlighter" ? HIGHLIGHTER_COLORS : strokeColors);
+      // A stylus stroke keeps its pressures (lib/stylus.ts pushPressure).
+      pen.start(p, { ...strokeProps(penSettings), ownColors }, e?.pointerType === "pen" ? e.pressure : null);
+      gesture.current = { kind: "pen" };
+      return;
+    }
     let id = "";
     change(() => {
       if (kind === "sticky")
@@ -2498,18 +2508,7 @@ export default function Whiteboard({
           h: 32,
         });
         itemsMap.get(id)?.set("messages", new Y.Array());
-      } else if (kind === "pen")
-        id = addItem({
-          type: "pen",
-          x: p.x,
-          y: p.y,
-          w: 1,
-          h: 1,
-          points: [0, 0],
-          ...strokeProps(penSettings),
-          ownColors: ownColorsFor(penColor, penSettings.mode === "highlighter" ? HIGHLIGHTER_COLORS : strokeColors),
-        });
-      else if (kind === "stamp") {
+      } else if (kind === "stamp") {
         // A stamp on an element: one per person, the same one again takes it back.
         const hit = hitItem(p);
         const map = hit ? itemsMap.get(hit.id) : undefined;
@@ -2553,17 +2552,6 @@ export default function Whiteboard({
       // before the pointer moves (#942).
       const start = (itemsMap.get(id)?.toJSON() as WhiteboardItem | undefined)?.from;
       setConnectTarget(start?.id ? { connector: id, end: "from", target: start.id } : null);
-    } else if (kind === "pen") {
-      // A stylus stroke keeps its pressures (lib/stylus.ts pushPressure).
-      const track = { pressures: [] as number[], measured: false };
-      if (e?.pointerType === "pen") pushPressure(track, e.pressure);
-      gesture.current = {
-        kind: "pen",
-        id,
-        points: [p],
-        pressures: e?.pointerType === "pen" ? track.pressures : null,
-        measured: track.measured,
-      };
     } else gesture.current = { kind: "create", id, start: p };
   }
   function onItemDown(e: ReactPointerEvent, item: WhiteboardItem) {
@@ -2921,29 +2909,7 @@ export default function Whiteboard({
       );
     } else if (g.kind === "pen") {
       // Every point the pen measured since the last event: smooth fast strokes.
-      for (const s of samples(e)) {
-        g.points.push(toWorld(s.clientX, s.clientY));
-        if (g.pressures) pushPressure(g as { pressures: number[]; measured?: boolean }, s.pressure);
-      }
-      const xs = g.points.map((q) => q.x),
-        ys = g.points.map((q) => q.y);
-      const x = Math.min(...xs),
-        y = Math.min(...ys),
-        w = Math.max(1, Math.max(...xs) - x),
-        h = Math.max(1, Math.max(...ys) - y);
-      change(() =>
-        setProps(g.id, {
-          x,
-          y,
-          w,
-          h,
-          points: g.points.flatMap((q) => [
-            Math.round(((q.x - x) / w) * 1000) / 1000,
-            Math.round(((q.y - y) / h) * 1000) / 1000,
-          ]),
-          ...(g.pressures ? { pressures: g.pressures } : {}),
-        }),
-      );
+      for (const q of samples(e)) pen.add(toWorld(q.clientX, q.clientY), q.pressure);
     }
   }
   function onUp(e: ReactPointerEvent<SVGSVGElement>) {
@@ -2983,12 +2949,12 @@ export default function Whiteboard({
     if (g.kind === "pen") {
       // Drawn lines, rectangles, ellipses, triangles and diamonds become
       // clean shapes (switch off in the pen menu); highlighter strokes stay.
-      const shape = recognize && !e.altKey && penSettings.mode !== "highlighter" ? recognizeStroke(g.points) : null;
-      const pen = byId.get(g.id) || itemsMap.get(g.id)?.toJSON();
-      if (shape && pen) {
+      const stroke = pen.running;
+      const shape = stroke && recognize && !e.altKey && penSettings.mode !== "highlighter" ? recognizeStroke([...stroke.points]) : null;
+      if (!shape) pen.finish();
+      else {
         let id = "";
-        change(() => {
-          itemsMap.delete(g.id);
+        const clean = () => {
           id =
             shape.kind === "line"
               ? addItem({
@@ -2999,8 +2965,8 @@ export default function Whiteboard({
                   h: 0,
                   from: { x: Math.round(shape.from.x), y: Math.round(shape.from.y) },
                   to: { x: Math.round(shape.to.x), y: Math.round(shape.to.y) },
-                  stroke: pen.stroke || penColor,
-                  strokeWidth: pen.strokeWidth ?? 3,
+                  stroke: stroke?.look.stroke || penColor,
+                  strokeWidth: stroke?.look.strokeWidth ?? 3,
                   endArrow: false,
                   route: "straight",
                 })
@@ -3012,12 +2978,13 @@ export default function Whiteboard({
                   w: Math.round(shape.box.w),
                   h: Math.round(shape.box.h),
                   fill: "transparent",
-                  stroke: pen.stroke || penColor,
-                  strokeWidth: pen.strokeWidth ?? 3,
+                  stroke: stroke?.look.stroke || penColor,
+                  strokeWidth: stroke?.look.strokeWidth ?? 3,
                   text: "",
                   textFit: NEW_TEXT_FIT,
                 });
-        });
+        };
+        pen.finish(() => change(clean));
         setSelection(new Set([id]));
       }
       return;
@@ -3239,6 +3206,7 @@ export default function Whiteboard({
     create(kind, kind === "text" ? { x: at.x - 120, y: at.y } : kind === "connector" ? { x: at.x - 80, y: at.y } : at);
     const drawn = gesture.current;
     gesture.current = null;
+    pen.finish();
     setConnectTarget(null);
     if (drawn) finishDrawn(drawn);
   }
@@ -5281,6 +5249,7 @@ export default function Whiteboard({
                 />
               </g>
             ))}
+          <PenDraft pen={pen} />
           <PrototypeBadges items={items} zoom={view.zoom} />
           {mind.world}
           {facilitation.world}

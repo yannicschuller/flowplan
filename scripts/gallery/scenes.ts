@@ -9382,7 +9382,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Pen options",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/pen-options.tsx"],
+    covers: ["components/whiteboard/pen-options.tsx", "components/whiteboard/pen-draft.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
     },
