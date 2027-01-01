@@ -3071,6 +3071,8 @@ const pages: Scene[] = [
         opened = true;
         return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'retry: 200\ndata: {"type":"ready"}\n\n' });
       });
+      // The other variants of this scene are in calls of the same account.
+      await page.route("**/api/calls/mine?*", (route) => route.fulfill({ json: { calls: [] } }));
       await openSentCall(page, ctx);
       await page.locator(".side-panel-call p.call-connecting").waitFor();
     },
