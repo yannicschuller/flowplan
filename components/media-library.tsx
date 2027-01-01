@@ -8,8 +8,9 @@ import { FileThumb, fileViewerProps } from "./file-thumb";
 import { fileMenu, readableFile } from "./file-menu";
 import { useItemMenu } from "./item-menu";
 import { LoadFailed, SlowLoad } from "./load-state";
-import { api, Modal } from "./ui";
+import { api, Modal, reportError } from "./ui";
 import { showUndo } from "./toast";
+import { runUndo } from "./run-undo";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
@@ -215,7 +216,11 @@ export function MediaLibrary({
         setNotice("");
         setReload((n) => n + 1);
         showUndo(name ? t(`„${name}“ in den Papierkorb verschoben.`, `“${name}” moved to the trash.`) : t(`${ids.length} Dateien in den Papierkorb verschoben.`, `${ids.length} files moved to the trash.`), async () => {
-          for (const fileId of ids) if (!(await act({ action: "file.restore", fileId }))) break;
+          try {
+            await runUndo(ids.map((fileId) => ({ action: "file.restore", fileId })), (command) => api("/api/command", command));
+          } catch (e) {
+            reportError(e);
+          }
           setReload((n) => n + 1);
         });
       }

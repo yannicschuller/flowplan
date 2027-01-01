@@ -8,3 +8,6 @@ export function isEmptyValue(value: unknown, fieldType?: string): boolean {
   if (fieldType === "checkbox") return value !== true;
   return false;
 }
+
+// The empty value of a property that holds `value`: most types take no null.
+export const emptyLike = (value: unknown) => (Array.isArray(value) ? [] : typeof value === "string" ? "" : typeof value === "boolean" ? false : null);

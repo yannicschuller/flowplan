@@ -614,7 +614,7 @@ function RecordsForm({
     setPreview(null);
     if (!target) return;
     let alive = true;
-    void api<{ database: { fields: DbField[] } }>(`/api/pages/${target}`)
+    void api<{ database: { fields: DbField[] } }>(`/api/pages/${target}?rows=none`)
       .then((data) => alive && setFields(data.database.fields))
       .catch((e) => alive && setError((e as Error).message));
     return () => {

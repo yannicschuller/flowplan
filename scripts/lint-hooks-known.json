@@ -67,9 +67,6 @@
     "components/link-preview.tsx": {
       "exhaustive-deps": 1
     },
-    "components/linked-database.tsx": {
-      "exhaustive-deps": 1
-    },
     "components/mail/mail-reader.tsx": {
       "exhaustive-deps": 1
     },

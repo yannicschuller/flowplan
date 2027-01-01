@@ -12,6 +12,7 @@ import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
+import { chosenRecords } from "@/lib/chosen-records";
 import { changedMeanwhile, patchBase, sameCell } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
@@ -436,7 +437,7 @@ import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { copyOrShow, showCopyRefused } from "./copy-refused";
 import { LoadState } from "./load-state";
-import { useRowWindow, type RowsUpdate } from "./row-window";
+import { useRowWindow, windowUrl, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
@@ -1505,14 +1506,14 @@ function DatabaseViewBody({
   };
   // Duplicate or delete the records of a record's menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
-    const list = data.rows.filter((r) => rowIds.includes(r.id));
+    const list = chosenRecords(rowIds, data.rows, data.rowsPaged ? selection : null);
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
     if (list.length > ROWS_BULK_MAX) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
     if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
     else await saveOpenRecord(rowIds);
-    const result = await act({ action: "rows.bulk", operation, rows: list.map((r) => ({ id: r.id, version: r.version })) });
+    const result = await act({ action: "rows.bulk", operation, rows: list });
     if (result) {
       setSelection(new Map());
       const [copy] = (result as { ids?: string[] }).ids || [];
@@ -2783,7 +2784,7 @@ function DatabaseViewBody({
     // Read again after a change elsewhere: what is known stays meanwhile.
     setRelationTarget((known) => (known?.id === targetId ? known : { id: targetId }));
     api<{ database: Database; page: Page; role: string }>(
-      `/api/pages/${targetId}`,
+      `/api/pages/${targetId}?rows=none`,
     )
       .then((target) => {
         if (active)
@@ -2915,7 +2916,7 @@ function DatabaseViewBody({
         return await send(body);
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 409) throw e;
-        const now = await api<{ rows?: Row[] }>(`/api/pages/${page.id}`).catch(() => null);
+        const now = await api<{ rows?: Row[] }>(windowUrl(page.id, { row: String(body.rowId) })).catch(() => null);
         const row = now?.rows?.find((r) => r.id === body.rowId);
         asked = row ? changedMeanwhile(row.cells, body.base as Record<string, unknown>, body.cells as Record<string, unknown>) : [];
         if (!row || !asked.length) throw e;

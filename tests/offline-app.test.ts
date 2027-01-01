@@ -111,11 +111,11 @@ test("the app's page requests are kept and found under the same keys as by the s
     assert.equal(!!ours, !!theirs, key);
     if (!ours || !theirs) continue;
     assert.deepEqual(ours.lookups, [...theirs.lookups], key);
-    for (const header of [null, "all", "delta", "window"]) assert.equal(ours.keep(header), theirs.keep(header), `${key} ${header}`);
+    for (const header of [null, "all", "delta", "window", "none"]) assert.equal(ours.keep(header), theirs.keep(header), `${key} ${header}`);
   }
   const keys = appRowsKeys(`${page}?rows=window`)!;
-  // A document (no header) under its plain address, every record as ?rows=slim, a delta or window never.
-  assert.deepEqual([keys.keep(null), keys.keep("all"), keys.keep("delta"), keys.keep("window")], [page, `${page}?rows=slim`, null, null]);
+  // A document (no header) under its plain address, every record as ?rows=slim, a delta, a window or the properties alone never.
+  assert.deepEqual([keys.keep(null), keys.keep("all"), keys.keep("delta"), keys.keep("window"), keys.keep("none")], [page, `${page}?rows=slim`, null, null, null]);
   assert.deepEqual(keys.lookups, [page, `${page}?rows=slim`]);
 });
 

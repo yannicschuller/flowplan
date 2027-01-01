@@ -615,6 +615,7 @@
   "{0} copied to “{1}”": "{0}: cópia para “{1}” concluída",
   "{0} copied to “{1}”.": "{0} copiados para “{1}”.",
   "{0} cores": "{0} núcleos",
+  "{0} could not be undone: {1}": "Não foi possível anular {0}: {1}",
   "{0} covered.": "{0} cobertos.",
   "{0} created {1}": "{0} criou {1}",
   "{0} critical": "{0} críticos",

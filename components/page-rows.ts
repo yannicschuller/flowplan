@@ -149,12 +149,13 @@ export const setOfflineCopy = (on: boolean) => void (offlineCopy = on);
 // The request for a page: the app's records, and only what changed when
 // the tab has this database's records with a cursor (not in windows); of
 // related databases only those whose records are not as the tab has them.
-export function pageRequest(pageId: string, previous: AppRows | null | undefined) {
+// `rows`: "slim" for a view that cannot load windows.
+export function pageRequest(pageId: string, previous: AppRows | null | undefined, rows: "window" | "slim" = "window") {
   const same = previous && previous.page.id === pageId && previous.rowsCursor ? previous : null;
   const since = same && !same.rowsPaged ? same.rowsCursor : null;
   const tags = Object.entries(same?.relatedTags || {}).flatMap(([id, tag]) => (same!.related?.[id] ? [tag] : []));
   const text = !offlineCopy && previous?.page.id === pageId && previous.textTag && typeof previous.html === "string" ? previous.textTag : null;
-  return `/api/pages/${pageId}?rows=window${text ? `&textSince=${text}` : ""}${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
+  return `/api/pages/${pageId}?rows=${rows}${text ? `&textSince=${text}` : ""}${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
 }
 
 // The refresh of the open page: an open document comes without its text

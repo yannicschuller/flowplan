@@ -334,10 +334,12 @@ function MeetingDetailView({
       window.removeEventListener("flowplan:calls-changed", changed);
     };
   }, [m, load]);
-  const command = async (body: Record<string, unknown>, done?: string) => {
+  const command = async (body: Record<string, unknown>, done?: string, more = false) => {
     try {
       const result = await api<Record<string, unknown>>("/api/command", body);
       if (done) showToast({ text: done });
+      // Others follow at once: the meeting loads after the last one.
+      if (more) return result;
       await load();
       onChanged();
       return result;
@@ -384,9 +386,11 @@ function MeetingDetailView({
   // A guest link belongs to the call.
   const guestsShown = m.guestLinks && (!place || !!m.callRunning || !!m.guest);
   const series = !!m.rule;
-  const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
+  const guest = (guestId: string, allow: boolean, more = false) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow }, undefined, more);
   const admitAll = async () => {
-    for (const g of m.waiting.filter((x) => x.state === "waiting")) await guest(g.id, true);
+    for (const g of m.waiting.filter((x) => x.state === "waiting")) await guest(g.id, true, true);
+    await load();
+    onChanged();
   };
   const minutes = async () => {
     if (!series) return openPage(m.pageId!);

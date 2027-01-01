@@ -21,10 +21,12 @@ import { useMedia } from "../use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { Modal, api } from "../ui";
+import { ApiError, Modal, api } from "../ui";
 import { Select } from "../select";
 import { safeCollisionPadding } from "../safe-area";
-import { FLAGS, FLAG_NAMES } from "@/lib/study-actions";
+import { inBatches } from "@/lib/batches";
+import { FLAGS, FLAG_NAMES, MAX_CARD_ACTION } from "@/lib/study-actions";
+import { UploadBar } from "../upload-bar";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { CardInfoDialog, DueDateDialog, dueText, useStateNames } from "./card-dialogs";
 import { studyZoneNow, type StudyOverview } from "./focus-core";
@@ -105,8 +107,9 @@ export default function StudyCardList({
     [shownCount, setShownCount] = useState(PAGE),
     [info, setInfo] = useState<ListedCard | null>(null),
     [due, setDue] = useState<ListedCard[] | null>(null),
-    [last, setLast] = useState<{ id: string; text: string } | null>(null),
+    [last, setLast] = useState<{ ids: string[]; changed: number; text: string } | null>(null),
     [busy, setBusy] = useState(false),
+    [progress, setProgress] = useState<{ done: number; total: number } | null>(null),
     [sort, setSort] = useState<{ column: SortColumn; descending: boolean }>({ column: "position", descending: false }),
     [extra, setExtra] = useState<Set<ExtraColumn>>(() => storedColumns());
   const load = useCallback(async () => {
@@ -173,10 +176,31 @@ export default function StudyCardList({
         return t(`Fälligkeit von ${cards} festgelegt.`, `Due date of ${cards} set.`);
     }
   };
+  // What takes several requests: the parts one after another with their
+  // progress, the list once at the end. Parts that went through before one
+  // failed stay done – and can be undone.
+  const inParts = async <T,>(items: T[], size: number, part: (some: T[]) => Promise<unknown>) => {
+    setBusy(true);
+    let failed = "";
+    try {
+      await inBatches(items, size, part);
+    } catch (e) {
+      failed = (e as Error).message;
+    }
+    await load();
+    if (failed) setError(failed);
+    setProgress(null);
+    setBusy(false);
+    return !failed;
+  };
   const run = async (cards: ListedCard[], request: CardOpRequest) => {
     if (!cards.length || busy) return;
-    setBusy(true);
-    try {
+    const ids: string[] = [];
+    let changed = 0,
+      sent = 0;
+    const at = (done: number) => setProgress(cards.length > MAX_CARD_ACTION ? { done, total: cards.length } : null);
+    at(0);
+    const through = await inParts(cards, MAX_CARD_ACTION, async (some) => {
       const answer = await api<
         StudyOverview & {
           action: { id: string | null; changed: number; skipped: number };
@@ -185,41 +209,50 @@ export default function StudyCardList({
         action: "study.card",
         pageId,
         op: request.op,
-        cards: cards.slice(0, 500).map((c) => ({ rowId: c.rowId, sub: c.sub })),
+        cards: some.map((c) => ({ rowId: c.rowId, sub: c.sub })),
         ...(request.flag !== undefined ? { flag: request.flag } : {}),
         ...(request.due ? { due: request.due } : {}),
         zone: studyZoneNow(),
         ...(viewId ? { viewId } : {}),
       });
       onChanged(answer);
-      setLast(answer.action.id ? { id: answer.action.id, text: said(request, answer.action.changed) } : { id: "", text: t("Nichts geändert.", "Nothing changed.") });
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      if (answer.action.id) ids.push(answer.action.id);
+      changed += answer.action.changed;
+      at((sent += some.length));
+    });
+    if (ids.length) setLast({ ids, changed, text: said(request, changed) });
+    else if (through) setLast({ ids: [], changed: 0, text: t("Nichts geändert.", "Nothing changed.") });
   };
   const undo = async () => {
-    if (!last?.id || busy) return;
-    setBusy(true);
-    try {
-      onChanged(
-        await api<StudyOverview>("/api/command", {
+    if (!last?.ids.length || busy) return;
+    const left = [...last.ids];
+    let undone = 0,
+      refusal = "";
+    const at = () => setProgress(last.ids.length > 1 ? { done: undone, total: last.changed } : null);
+    at();
+    await inParts([...left].reverse(), 1, async ([id]) => {
+      try {
+        const answer = await api<StudyOverview & { cards: unknown[] }>("/api/command", {
           action: "study.card.undo",
           pageId,
-          id: last.id,
+          id,
           zone: studyZoneNow(),
           ...(viewId ? { viewId } : {}),
-        }),
-      );
-      setLast({ id: "", text: t("Rückgängig gemacht.", "Undone.") });
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+        });
+        onChanged(answer);
+        undone += answer.cards.length;
+      } catch (e) {
+        // Taken back already (an answer that got lost) or too long ago:
+        // trying again changes nothing, and the other parts go on.
+        if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
+        refusal = e.message;
+      }
+      left.splice(left.indexOf(id), 1);
+      at();
+    });
+    if (refusal) setError(refusal);
+    // What could not be taken back can be tried again.
+    setLast(left.length ? { ids: left, changed: last.changed - undone, text: last.text } : undone || !refusal ? { ids: [], changed: 0, text: t("Rückgängig gemacht.", "Undone.") } : null);
   };
   const toggle = (c: ListedCard) =>
     setSelected((s) => {
@@ -228,6 +261,7 @@ export default function StudyCardList({
       else next.add(keyOf(c));
       return next;
     });
+  const progressText = progress ? t(`${progress.done.toLocaleString(LOCALE_TAG)} von ${progress.total.toLocaleString(LOCALE_TAG)} Karten`, `${progress.done.toLocaleString(LOCALE_TAG)} of ${progress.total.toLocaleString(LOCALE_TAG)} cards`) : "";
   const filters: [Filter, string][] = [
     ["all", t("Alle Karten", "All cards")],
     ["new", t("Neu", "New")],
@@ -327,10 +361,15 @@ export default function StudyCardList({
           {error}
         </p>
       )}
-      {last && (
+      {progress && (
+        <p className="study-list-notice study-list-progress" role="status">
+          <UploadBar share={progress.done / progress.total} label={t("Ausgewählte Karten", "Selected cards")} text={progressText} /> {progressText}
+        </p>
+      )}
+      {last && !progress && (
         <p className="study-notice study-list-notice" role="status">
           {last.text}{" "}
-          {last.id && (
+          {last.ids.length > 0 && (
             <button className="button compact" onClick={() => void undo()} disabled={busy}>
               {t("Rückgängig", "Undo")}
             </button>

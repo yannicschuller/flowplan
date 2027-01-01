@@ -27,6 +27,7 @@ import { clearedRequired, requiredMessage } from "./field-required";
 import type { Identity, Field, Page, Row } from "./types";
 import { IMPORT_NEW_OPTIONS_LIMIT } from "./import-batches";
 import { emptyImported, importedValueFits } from "./import-unread";
+import { emptyLike } from "./empty-value";
 const computed = [
   "formula",
   "rollup",
@@ -433,6 +434,14 @@ export async function databaseVersionJson(pageId: string) {
   });
   return `${head.slice(0, -1)},"rows":[${rows.join(",")}],${tail.slice(1)}`;
 }
+// With the versions after the change: an automation may have raised them
+// once more.
+async function withVersions(rows: { id: string; cells: Record<string, unknown> }[]) {
+  const versions = new Map(
+    (await all<{ id: string; version: number }>(`SELECT id,version FROM rows WHERE id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.id))).map((r) => [r.id, Number(r.version)]),
+  );
+  return rows.map((r) => ({ id: r.id, version: versions.get(r.id)!, cells: r.cells }));
+}
 export async function bulkRows(
   user: Identity,
   pageId: string,
@@ -503,6 +512,9 @@ export async function bulkRows(
     const ruled = await ruledFields(user, page, fields);
     for (const row of source) assertRequiredKept(ruled, patch, JSON.parse(row.cells));
   }
+  // What the changed properties held, for "Rückgängig" (lib/undo.ts): the
+  // browser does not have every record of a large database.
+  const previous: { id: string; cells: Record<string, unknown> }[] = [];
   for (const row of source) {
     if (operation === "update") {
       const cells = { ...JSON.parse(row.cells), ...patch };
@@ -514,7 +526,9 @@ export async function bulkRows(
         user.id,
         row.id,
       );
-      await rowChanged(user, page, row.id, JSON.parse(row.cells), cells, fields);
+      const before = JSON.parse(row.cells);
+      await rowChanged(user, page, row.id, before, cells, fields);
+      previous.push({ id: row.id, cells: Object.fromEntries(Object.keys(patch!).map((f) => [f, before[f] ?? emptyLike(patch![f])])) });
     } else if (operation === "delete") {
       await trashRow(user, page, row.id);
     } else {
@@ -571,6 +585,7 @@ export async function bulkRows(
     count: source.length,
     ...(snapshotId ? { snapshotId } : {}),
     ...(operation === "duplicate" ? { ids: [...mapping.values()] } : {}),
+    ...(operation === "update" ? { previous: await withVersions(previous) } : {}),
   };
 }
 import { exportInlineComments } from "./inline-comment-archive";

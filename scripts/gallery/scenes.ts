@@ -11043,6 +11043,28 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
     },
   },
+  // A record restored meanwhile: the others come back, the toast names why
+  // one did not.
+  {
+    id: "undo-partly",
+    group: "Dialogs",
+    title: "Toast: undone, except for one record",
+    covers: ["components/run-undo.ts"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("checkbox", { name: "Select all visible records" }).check();
+      await page.getByRole("toolbar", { name: "Selected records" }).getByRole("button", { name: "Move to trash", exact: true }).click();
+      await dialog(page, "Delete records").locator("button.danger").click();
+      const undo = page.locator(".toast").getByRole("button", { name: /^Undo/ });
+      await undo.waitFor();
+      await ctx.command({ action: "row.trash.restore", trashId: rows[0].id });
+      await undo.click();
+      await page.getByText("1 could not be undone", { exact: false }).first().waitFor();
+    },
+  },
   {
     id: "home-add-widget",
     group: "Dialogs",

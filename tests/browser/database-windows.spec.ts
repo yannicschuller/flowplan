@@ -136,6 +136,34 @@ test("above the threshold a table loads windows of the view from the server", as
   expect((await (await all).json()).rows).toHaveLength(450);
 });
 
+test("the record menu acts on the whole selection, not only on the records loaded", async ({ page }, info) => {
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  test.skip(info.project.name === "mobile", "a right click opens the menu");
+  writeFileSync(hook!, "50");
+  const db = await fixture(page, "Auswahl", 450);
+  await page.goto(`/#page=${db.id}`);
+  await expect(tableRows(page)).toHaveCount(200);
+  // 225 records are "Offen", 200 of them loaded.
+  await searchView(page, "Offen");
+  await expect(page.locator(".record-count")).toHaveText("225 Einträge");
+  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).check();
+  const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
+  await bar.getByRole("button", { name: "Alle 225 auswählen", exact: true }).click();
+  await expect(bar).toContainText("Alle 225 ausgewählt");
+  await tableRows(page).first().click({ button: "right" });
+  const sent = page.waitForRequest((r) => !!r.postData()?.includes('"rows.bulk"'));
+  await page.getByRole("menuitem", { name: "225 in den Papierkorb", exact: true }).click();
+  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  expect(JSON.parse((await sent).postData()!).rows).toHaveLength(225);
+  // All of them come back with one request.
+  const undone = page.waitForRequest((r) => !!r.postData()?.includes('"undo.batch"'));
+  await page.locator(".toast").getByRole("button", { name: /^Rückgängig/ }).click();
+  expect(JSON.parse((await undone).postData()!).steps).toHaveLength(225);
+  await expect(page.locator(".toast")).toContainText("Rückgängig gemacht", { timeout: 30_000 });
+  await searchView(page, "");
+  await expect(page.locator(".record-count")).toHaveText("450 Einträge", { timeout: 15_000 });
+});
+
 test("a filter set in the view loads its result from the server (#1169)", async ({ page }) => {
   test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
   writeFileSync(hook!, "50");

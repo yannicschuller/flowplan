@@ -615,6 +615,7 @@
   "{0} copied to “{1}”": "{0}: skopiowano do „{1}”",
   "{0} copied to “{1}”.": "{0} skopiowano do „{1}”.",
   "{0} cores": "{0} rdzeni",
+  "{0} could not be undone: {1}": "Nie udało się cofnąć {0}: {1}",
   "{0} covered.": "Zakryto {0}.",
   "{0} created {1}": "{0} utworzył(a) {1}",
   "{0} critical": "{0} krytyczny",
