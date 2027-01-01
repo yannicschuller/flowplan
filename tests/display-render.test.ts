@@ -403,7 +403,9 @@ test("every node type of the document schema has a form or a name", async () => 
   assert.match(text, /Be kind\./);
   assert.match(text, /Shared text/);
   assert.match(text, /Great Book/);
-  assert.doesNotMatch(text, /added|spoiled|Takeover|Hidden|Zoe|Old name|Old title|secret|Confidential|word for word|tracker\.example/);
+  // Without the pictures' ids: random letters, among them "Zoe" one day.
+  const words = JSON.stringify(blocks, (key, value) => (key === "imageUrl" ? undefined : value));
+  assert.doesNotMatch(words, /added|spoiled|Takeover|Hidden|Zoe|Old name|Old title|secret|Confidential|word for word|tracker\.example/);
   assert.doesNotMatch(text, new RegExp([fid, host, ben.id].join("|")), "no ids of files, pages or people");
   // Every picture can be fetched, and only for this item.
   for (const image of images) {

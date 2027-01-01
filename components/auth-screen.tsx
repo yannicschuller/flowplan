@@ -6,7 +6,7 @@
 // Inside AuthLayout: the panel on the left from 960 px.
 import type { ReactNode } from "react";
 import { BrandLogo, useBrand } from "./brand-logo";
-import { useFocusOnChange } from "./focus-after";
+import { useFocusOnChange } from "./keep-focus";
 import { AuthLayout } from "./auth-layout";
 import { LanguageSwitch, useLocale, useT } from "./i18n";
 import { LegalFooter } from "./legal-footer";
