@@ -379,3 +379,64 @@ test("a copy the browser refuses to keep doesn't fail the answer", async () => {
   const response = await networkFirst(request, "flowplan-data", "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f");
   assert.equal(await response.text(), body);
 });
+
+// A large PDF shows its first page before all of it is there
+// (lib/pdf-pieces.ts), also where an offline copy is kept: the answer goes to
+// the page while the copy takes all of it, and the page is told. A piece of a
+// file is never taken for the file, and finds the whole one offline.
+test("a large file goes to the page while it is being kept, and a piece of one is not kept", async () => {
+  const id = "0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  const size = 3 * 1024 * 1024;
+  const file = new Uint8Array(size).fill(7);
+  const kept: { key: string; bytes: number }[] = [];
+  let release = () => {};
+  const space = new Promise<void>((resolve) => (release = resolve));
+  let answer: () => Response = () => new Response(null);
+  const context: Record<string, unknown> = {
+    self: { addEventListener() {}, location: { origin: ORIGIN } },
+    URL,
+    Response,
+    Headers,
+    fetch: async () => Object.defineProperty(answer(), "type", { value: "basic" }),
+    caches: {
+      open: async () => ({
+        put: async (key: string, response: Response) => {
+          await space;
+          kept.push({ key, bytes: (await response.arrayBuffer()).byteLength });
+        },
+        match: async () => undefined,
+      }),
+      match: async () => undefined,
+    },
+  };
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.networkFirst = networkFirst; self.fileKey = fileKey;`, context);
+  const { networkFirst, fileKey } = context.self as { networkFirst: (r: unknown, c: string, k: string, a: boolean, later: (work: Promise<unknown>) => void) => Promise<Response>; fileKey: (url: URL) => string };
+  const later: Promise<unknown>[] = [];
+  const ask = (query = "", destination = "") => {
+    const url = new URL(`${ORIGIN}/api/files/${id}${query}`);
+    return networkFirst({ method: "GET", mode: "cors", destination, url: url.href }, "flowplan-data", fileKey(url), false, (work) => later.push(work));
+  };
+  answer = () => new Response(file, { headers: { "content-length": String(size), "x-flowplan-content": "c1" } });
+  const shown = await ask();
+  assert.equal(shown.headers.get("x-flowplan-kept"), "1");
+  assert.equal(shown.headers.get("x-flowplan-content"), "c1");
+  // The page takes the beginning and no more; the copy gets everything.
+  const reader = shown.body!.getReader();
+  assert.ok((await reader.read()).value!.length > 0);
+  // (Settles only once the copy is done as well.)
+  void reader.cancel();
+  assert.deepEqual(kept, []);
+  release();
+  await Promise.all(later);
+  assert.deepEqual(kept, [{ key: `/api/files/${id}`, bytes: size }]);
+  // A picture the page shows itself is not told.
+  assert.equal((await ask("", "image")).headers.get("x-flowplan-kept"), null);
+  await Promise.all(later);
+
+  answer = () => new Response(file.subarray(0, 100), { status: 206, headers: { "content-length": "100", "content-range": `bytes 0-99/${size}` } });
+  const before = kept.length;
+  assert.equal((await ask("?content=c1")).status, 206);
+  await Promise.all(later);
+  assert.equal(kept.length, before);
+  assert.equal(fileKey(new URL(`${ORIGIN}/api/files/${id}?content=c1&v=2&small=480`)), `/api/files/${id}?small=480`);
+});

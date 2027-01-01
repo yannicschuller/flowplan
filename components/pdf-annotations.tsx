@@ -24,11 +24,13 @@ import { fileIdOf } from "@/lib/file-cells";
 import { confirmDanger } from "./confirm-dialog";
 import { fileContentChanged, useFileContent } from "./file-content";
 import { PDF_INK_EVENT, type PdfDocument } from "./pdf-viewer";
+import { borrowPdf, holdParts, pdfData, restMeanwhile, retryParts, usePdfProgress, usePdfTrouble } from "./pdf-document";
 import { useNear, usePageCanvas } from "./pdf-canvas";
 import { PdfPageText } from "./pdf-page-text";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { keepEndInFirstRow } from "@/lib/ink/bar-rows";
 import type { PageSize } from "@/lib/ink/coords";
+import type { PieceTrouble } from "@/lib/pdf-pieces";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { moduleShown } from "@/lib/feature-modules-client";
 import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk } from "@/lib/ink/recognition";
@@ -70,7 +72,7 @@ export function ViewerPage({
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const near = useNear(canvas, "800px 0px", number <= 2);
-  usePageCanvas(canvas, { source: doc, page: number, width, near, atOnce: number <= 2 });
+  const slow = usePageCanvas(canvas, { source: doc, page: number, width, near, atOnce: number <= 2 });
   // The text and the ink stay once the page was near; only its pixels go.
   const [visible, setVisible] = useState(near);
   if (near && !visible) setVisible(true);
@@ -99,6 +101,11 @@ export function ViewerPage({
     <div className="pdf-page-wrap" data-page={number} role="group" aria-label={t(`Seite ${number} von ${doc.numPages}`, `Page ${number} of ${doc.numPages}`)} style={{ width }}>
       {visible && <PdfPageText source={doc} page={number} sayEmpty />}
       <canvas ref={canvas} aria-hidden="true" className="pdf-page" data-page={number} style={{ width, aspectRatio: aspectOf(size ?? placeholder) }} />
+      {slow && (
+        <span className="pdf-page-wait" aria-hidden="true">
+          {t("Wird geladen …", "Loading …")}
+        </span>
+      )}
       {size && ink.show && (
         <InkLayer
           page={String(number)}
@@ -280,7 +287,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     setExporting(true);
     try {
       const { flattenInk } = await import("@/lib/ink/pdf-export");
-      const bytes = await flattenInk(await shown.getData(), editor.docRef.current);
+      const bytes = await flattenInk(await pdfData(shown), editor.docRef.current);
       const base = (title || "document.pdf").replace(/\.pdf$/i, "");
       downloadBlob(`${base} (${t("mit Anmerkungen", "annotated")}).pdf`, new Blob([bytes as BlobPart], { type: "application/pdf" }));
     } catch (e) {
@@ -388,6 +395,15 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
 // an entry of their "…" (components/pdf-more-menu.tsx).
 export function useAnnotatedDownload(ann: PdfAnnotations, doc: PdfDocument | null, size = 18): ContextMenuAction | null {
   const t = useT();
+  // Written on: the file whole, so that it can be had with the annotations
+  // also when another version took its place meanwhile.
+  const written = ann.editor.dirty;
+  useEffect(() => {
+    if (!doc || !written) return;
+    const { done, release } = holdParts(doc);
+    done.catch(() => {});
+    return release;
+  }, [doc, written]);
   if (!ann.annotated || !doc) return null;
   return { icon: <FileArrowDown size={size} />, label: t("Mit Anmerkungen herunterladen", "Download with annotations"), disabled: ann.exporting, run: () => void ann.downloadAnnotated(doc) };
 }
@@ -408,6 +424,59 @@ export function PdfNotice({ notice, onDismiss }: { notice: PdfNoticeText | null;
       {notice.text}
       <button type="button" aria-label={t("Hinweis schließen", "Dismiss")} onClick={onDismiss}>
         <X size={14} />
+      </button>
+    </p>
+  );
+}
+
+// The document an open viewer shows: the file at `src`, opened again for
+// another version (`content`) and on request (`again`), and what is missing.
+// A large file shows its pages before all of it is there (lib/pdf-pieces.ts);
+// the rest comes meanwhile, so that turning its pages does not wait.
+export function useViewerPdf(src: string, content: string) {
+  const [doc, setDoc] = useState<PdfDocument | null>(null);
+  const [error, setError] = useState(false);
+  const [tries, setTries] = useState(0);
+  const progress = usePdfProgress(src);
+  useEffect(() => {
+    let alive = true;
+    const held = borrowPdf(src);
+    held.doc.then((d) => alive && setDoc(d)).catch(() => alive && setError(true));
+    return () => {
+      alive = false;
+      held.release();
+    };
+  }, [src, content, tries]);
+  useEffect(() => (doc ? restMeanwhile(doc) : undefined), [doc]);
+  const trouble = usePdfTrouble(doc);
+  const again = useCallback(() => {
+    setError(false);
+    if (!doc || !retryParts(doc)) setTries((n) => n + 1);
+  }, [doc]);
+  return { doc, error, progress, trouble, again };
+}
+export function PdfError({ again }: { again: () => void }) {
+  const t = useT();
+  return (
+    <div className="pdf-viewer-message pdf-viewer-error" role="alert">
+      <p>{t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}</p>
+      <button type="button" className="button compact" onClick={again}>
+        {t("Erneut versuchen", "Try again")}
+      </button>
+    </div>
+  );
+}
+// Parts of the file that are missing: the pages that are there stay.
+export function PdfTrouble({ src, trouble, again }: { src: string; trouble: PieceTrouble | null; again: () => void }) {
+  const t = useT();
+  // Another version of a file opens by itself (or usePdfAnnotations says why
+  // not); elsewhere nobody told of it.
+  if (!trouble || (trouble === "changed" && fileIdOf(src))) return null;
+  return (
+    <p className="pdf-viewer-notice is-error" role="alert">
+      {trouble === "changed" ? t("Die Datei hat inzwischen eine neue Version.", "The file has a new version by now.") : t("Ein Teil des PDFs ließ sich nicht laden.", "Part of the PDF could not be loaded.")}
+      <button type="button" className="pdf-viewer-again" onClick={again}>
+        {trouble === "changed" ? t("Neu laden", "Reload") : t("Erneut versuchen", "Try again")}
       </button>
     </p>
   );

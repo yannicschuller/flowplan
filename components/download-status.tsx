@@ -1,7 +1,9 @@
 "use client";
 // What a viewer says while its file is on its way: the sentence as ever, and
 // once that takes a moment and the size is known, the bar and "43 MB of
-// 100 MB". After it arrived: that the file is being read.
+// 100 MB". After it arrived: that the file is being read. Without a total
+// (a PDF in pieces: nobody knows how much its first page takes) what has
+// arrived so far.
 import "@/app/download-status.css";
 import { useEffect, useState } from "react";
 import type { Progress } from "@/lib/progress-fetch";
@@ -19,6 +21,7 @@ export function DownloadStatus({ className, progress, loading, reading }: { clas
     return () => clearTimeout(timer);
   }, []);
   const shown = slow && !!progress && progress.total > 0;
+  const soFar = slow && !!progress && !progress.total && progress.loaded > 0 ? sizeText(progress.loaded) : "";
   const arrived = shown && progress.loaded >= progress.total;
   const amount = shown ? t(`${sizeText(progress.loaded)} von ${sizeText(progress.total)}`, `${sizeText(progress.loaded)} of ${sizeText(progress.total)}`) : "";
   return (
@@ -32,6 +35,11 @@ export function DownloadStatus({ className, progress, loading, reading }: { clas
             {amount}
           </span>
         </>
+      )}
+      {soFar && (
+        <span className="download-status-count" aria-hidden="true">
+          {t(`${soFar} geladen`, `${soFar} loaded`)}
+        </span>
       )}
     </div>
   );

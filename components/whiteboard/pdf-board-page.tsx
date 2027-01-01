@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { loadPdf, renderPage } from "../pdf-document";
+import { loadPdf, renderPage, withParts } from "../pdf-document";
 import { PDF_INK_EVENT, type PdfDocument } from "../pdf-viewer";
 import { onFileContent, useFileContent } from "../file-content";
 import { fileIdOf } from "@/lib/file-cells";
@@ -268,7 +268,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
           pageCounts.set(src, doc.numPages);
           setCount(doc.numPages);
           const number = Math.min(page, doc.numPages);
-          const viewport = (await doc.getPage(number)).getViewport({ scale: 1 });
+          const viewport = (await withParts(doc, doc.getPage(number))).getViewport({ scale: 1 });
           const pageAspect = viewport.width / Math.max(1, viewport.height);
           if (alive) setAspect(pageAspect);
           // The width for this page's own proportions.

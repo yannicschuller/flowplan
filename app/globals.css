@@ -29977,6 +29977,16 @@ h3 .block-reactions {
   margin: auto;
   color: var(--paint-grey-95-2);
 }
+.pdf-viewer-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.pdf-viewer-error p {
+  margin: 0;
+}
 @media (max-width: 600px) {
   .pdf-viewer-pages {
     display: none;
@@ -31038,6 +31048,17 @@ h3 .block-reactions {
 .pdf-page-wrap .pdf-page {
   width: 100%;
 }
+/* On the white of a page that is still on its way (a large file). */
+.pdf-page-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--paint-grey-45);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  pointer-events: none;
+}
 .pdf-viewer.is-annotating .pdf-viewer-pages-area {
   -webkit-user-select: none;
   user-select: none;
@@ -31079,6 +31100,19 @@ h3 .block-reactions {
   margin-left: auto;
   padding: 4px;
   color: inherit;
+}
+.pdf-viewer-notice .pdf-viewer-again {
+  margin-left: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .pdf-viewer-notice .pdf-viewer-again {
+    min-height: var(--control-touch);
+  }
 }
 /* The sheet of the header's "…" (components/pdf-more-menu.tsx) lies over the
    viewer it belongs to, as does the 3D viewer's "Ansicht". */
