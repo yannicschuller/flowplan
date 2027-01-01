@@ -154,7 +154,7 @@ test("on touch screens columns have a handle of their own, not under their first
   await expect.poll(async () => (await free()).filter((handle) => !handle.enough)).toEqual([]);
   // A tap on it chooses the columns, not the block in them.
   await page.getByRole("button", { name: /^Blockaktionen: Spalten/ }).first().tap();
-  await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  await blockMenuLevel(page, "Verschieben");
   await page.getByRole("menuitem", { name: "Nach unten", exact: true }).tap();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator(":scope > :nth-child(2)")).toHaveText("Danach");
   await page.goto("/#home");

@@ -28,8 +28,11 @@ test("workspaces get an emoji or an image as their symbol", async ({
   });
   expect(bad.status()).toBe(400);
   await page.goto("/");
-  // Not "if it is visible": asked while the page is still coming, the drawer
-  // stayed shut (#1249).
+  // The sidebar comes from the server: pressed before the workspace has
+  // hydrated, "Einstellungen" and the drawer's button do nothing (#1249).
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
   if (info.project.name === "mobile") await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await openSidebarTool(page, "Einstellungen");
   // Name and icon of the workspace: Settings → Arbeitsbereich → Allgemein.
