@@ -27,3 +27,7 @@ export function smallPictureUrl<T extends string | null | undefined>(src: T, edg
   const own = src && !(name && AS_IT_IS.test(name)) ? OWN_PICTURE.exec(src) : null;
   return own ? (`${own[1]}?small=${edge}${own[2] ?? ""}` as T) : src;
 }
+
+// The picture itself behind such an address, as an <img> of the page has it.
+export const wholePictureUrl = (src: string) =>
+  src.replace(/^(\/api\/(?:share\/[^/?#]+\/)?files\/[^/?#]+)\?small=\d+(?:&([^#]+))?(?=#|$)/, (_, file, rest) => (rest ? `${file}?${rest}` : file));

@@ -5,6 +5,7 @@
 // is loaded on first use (components/expand-host.tsx).
 import { imageItem, imageViewOf, shouldExpandDiagram, shouldExpandImage, viewAttributesOf, type ExpandItem } from "./expand-viewer";
 import { viewSize } from "./image-view";
+import { wholePictureUrl } from "./small-picture-address";
 import { tr } from "./locale-tag";
 
 export const EXPAND_EVENT = "flowplan:expand";
@@ -88,8 +89,9 @@ export function itemOf(element: Element): ExpandItem | null {
   const img = element instanceof HTMLImageElement ? element : element.querySelector("img");
   if (!img || !isDocumentImage(img)) return null;
   const alt = img.getAttribute("alt") || "";
-  // With the view the page shows it in (#804, #1139).
-  return imageItem({ src: img.getAttribute("src") || "", alt, title: captionOf(img) || alt, mime: img.dataset.mime, attrs: viewAttributesOf(img) });
+  // With the view the page shows it in (#804, #1139); a cover of a gallery in
+  // the document shows its small version, the viewer the picture itself.
+  return imageItem({ src: wholePictureUrl(img.getAttribute("src") || ""), alt, title: captionOf(img) || alt, mime: img.dataset.mime, attrs: viewAttributesOf(img) });
 }
 
 // The document's expandable items in order, and which elements they are.

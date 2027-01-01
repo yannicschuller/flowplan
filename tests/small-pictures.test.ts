@@ -19,7 +19,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { createSession, cookieName } = await import("../lib/auth");
 const { inRequestScope } = await import("./helpers/next-request");
 const { fileResponse } = await import("../lib/file-response");
-const { smallPictureUrl } = await import("../lib/small-picture-address");
+const { smallPictureUrl, wholePictureUrl } = await import("../lib/small-picture-address");
 const { smallPicturePath, smallPicturesDir } = await import("../lib/small-picture-files");
 const { smallPicture, tidySmallPictures } = await import("../lib/small-pictures");
 const { replaceFileContent } = await import("../lib/file-versions");
@@ -81,6 +81,10 @@ test("the address: own files in the app and behind a link, nothing else", () => 
     assert.equal(smallPictureUrl(other, 480), other, String(other));
   assert.equal(smallPictureUrl(`/api/files/${fid}`, 480, "Katze.GIF"), `/api/files/${fid}`);
   assert.equal(smallPictureUrl(`/api/files/${fid}`, 480, "Logo.svg"), `/api/files/${fid}`);
+  // And back, for the viewer.
+  for (const whole of [`/api/files/${fid}`, `/api/share/abc-DEF/files/${fid}`, `/api/files/${fid}#rotate=90`, `/api/files/${fid}?rotate=90`, "https://example.test/a.jpg?small=480", "https://example.test/?"])
+    assert.equal(wholePictureUrl(smallPictureUrl(whole, 480)), whole);
+  assert.equal(wholePictureUrl(`/api/files/${fid}?small=480&v=x1#rotate=90`), `/api/files/${fid}?v=x1#rotate=90`);
 });
 
 test("a photo becomes a small WebP that fills a square of the edge; the file stays as it is", async () => {
