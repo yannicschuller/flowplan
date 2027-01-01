@@ -401,8 +401,8 @@ textarea,
   min-width: 0;
   outline: none;
 }
-/* Choices that stay the browser's own (a block outside React, a form that
-   works without scripts) with the thin arrow of components/select.tsx. */
+/* Choices that stay the browser's own (a block outside React, a form as it
+   is without scripts) with the thin arrow of components/select.tsx. */
 :is(.flowlet-binding-row, .report-form) select {
   padding-inline-end: 30px;
   appearance: none;

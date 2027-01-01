@@ -72,7 +72,19 @@ test("report a published page, the administrator ends the publication, the owner
   await expect(visitor.getByRole("heading", { name: "Inhalt melden" })).toBeVisible();
   // The reported page is shown, not editable.
   await expect(visitor.getByRole("link", { name: `${origin}/share/${token}` })).toBeVisible();
-  await visitor.getByRole("combobox", { name: "Grund" }).selectOption("copyright");
+  // The reason is chosen from the app's own list and has to be chosen.
+  const reason = visitor.getByRole("combobox", { name: "Grund" });
+  const field = visitor.locator(".report-form .fp-select");
+  await expect(field).toBeVisible();
+  await visitor.getByRole("button", { name: "Meldung senden" }).click();
+  await expect(reason).toBeFocused();
+  if (device === "desktop") {
+    await field.click();
+    await visitor.locator(".fp-select-list").getByText("Persönliche Daten ohne Einwilligung", { exact: true }).click();
+    await expect(reason).toHaveValue("privacy");
+    await expect(field).toContainText("Persönliche Daten ohne Einwilligung");
+  }
+  await reason.selectOption("copyright");
   await visitor.getByRole("textbox", { name: /Was ist an dem Inhalt nicht in Ordnung/ }).fill("Die Fotos im zweiten Abschnitt stammen aus meinem Portfolio, ohne Erlaubnis.");
   await visitor.getByRole("textbox", { name: "Name", exact: true }).fill("Nora Fotografin");
   await visitor.getByRole("textbox", { name: "E-Mail-Adresse", exact: true }).fill("nora@example.test");
@@ -88,6 +100,17 @@ test("report a published page, the administrator ends the publication, the owner
   const reference = (await visitor.locator(".report-reference").textContent())!.trim();
   expect(reference).toMatch(/^R-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   await visitor.screenshot({ path: join(shots, `report-sent-${device}.png`) });
+  // Without scripts the same field is the browser's own.
+  const plainContext = await browser.newContext({ javaScriptEnabled: false, locale: "de-DE" });
+  const plain = await plainContext.newPage();
+  await plain.goto(`${origin}/report?share=${token}`);
+  const plainReason = plain.getByRole("combobox", { name: "Grund" });
+  await expect(plainReason).toBeVisible();
+  await expect(plainReason).toHaveCSS("opacity", "1");
+  await expect(plain.locator(".report-form .fp-select")).toHaveCount(0);
+  await plainReason.selectOption("spam");
+  await expect(plainReason).toHaveValue("spam");
+  await plainContext.close();
   // No cookie for the visitor.
   expect((await visitorContext.cookies()).filter((c) => !c.name.startsWith("flowplan_locale"))).toEqual([]);
 
