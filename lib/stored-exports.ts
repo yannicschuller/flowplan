@@ -11,7 +11,7 @@
 // The file lies in pieces in lib/staging.ts (the data folder, in cluster
 // mode the bucket, so that any instance can hand it out), sealed like the
 // files, in a folder named after the person: nobody else finds it.
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { bodyLength } from "./body-length";
 import { HttpError } from "./auth";
 import { JOB_CANCELLED, jobProgress, jobStopPoint, jobWrites, launchJob } from "./background-jobs";
@@ -29,7 +29,7 @@ export const AGAIN_MS = 10 * 60_000;
 const HEADERS = ["content-type", "content-disposition", "content-security-policy", "referrer-policy", "x-robots-tag"];
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("exports");
-const folderOf = (userId: string, file: string) => `${createHash("sha256").update(userId).digest("hex").slice(0, 16)}-${file}`;
+const folderOf = (userId: string, file: string) => `${encodeURIComponent(userId)}-${file}`;
 const piece = (folder: string, index: number) => `${folder}/${String(index).padStart(6, "0")}`;
 // The bucket's staging seals by itself.
 const put = (path: string, data: Uint8Array) => area().put(path, stagingInBucket() ? data : seal(data));

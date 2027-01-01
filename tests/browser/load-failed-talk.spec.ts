@@ -186,7 +186,7 @@ test("start page: widgets offer another try, and a full choice cannot be added t
   await expect(page.locator(".home-grid .home-widget-head")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".home-grid .load-failed, .home-grid .home-failed")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   await page.getByRole("toolbar", { name: "Startseite anpassen" }).getByRole("button", { name: "Widget hinzufügen" }).click();
   await page.getByRole("dialog", { name: "Widget hinzufügen" }).getByRole("button", { name: /^Datenbankansicht/ }).click();
   // It needs a database: its settings open by themselves.

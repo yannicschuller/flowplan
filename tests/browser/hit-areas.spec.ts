@@ -186,6 +186,8 @@ async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   const doc = (boot.pages as { id: string; kind: string; title: string }[]).find((p) => p.kind === "document" && /Willkommen|Welcome/.test(p.title))!;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot schreiben" } });
+  // A favourite in the sidebar, as specs before this one may leave it.
+  await command({ action: "favorite.row", pageId: db.id, rowId: row.id, value: true });
   return { doc, db, row };
 }
 

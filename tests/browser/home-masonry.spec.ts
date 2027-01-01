@@ -123,7 +123,7 @@ test("widgets of different heights leave no gap larger than the gutter; the orde
 
   // Editing: the same arrangement with the tools; moving a widget re-packs.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   await expect(page.getByRole("toolbar", { name: "Startseite anpassen" })).toBeVisible();
   const editGrid = page.locator(".home-grid");
   await expect(editGrid).toHaveAttribute("data-masonry", /^[2-4]$/);

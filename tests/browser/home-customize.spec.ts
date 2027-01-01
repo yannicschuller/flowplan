@@ -21,7 +21,7 @@ test("customize the start page and tick off a task from it", async ({ page }, in
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // Customize: the bar, tools on each widget.
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   const bar = page.getByRole("toolbar", { name: "Startseite anpassen" });
   await expect(bar).toBeVisible();
   await expect(page.getByRole("button", { name: "Begrüßung verschieben" })).toBeVisible();
