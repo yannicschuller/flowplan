@@ -1,7 +1,8 @@
 /* ===== Ink tool panels (components/ink/ink-panel.tsx) =====
    Opened from the ink toolbar (.ink-toolbar), so its button rules reach in
    here: each control states its own size and colours. The panel is an
-   .ink-menu (placed by components/ink/menu-placement.ts). */
+   .ink-menu (placed by components/ink/menu-placement.ts); on phones it is
+   what a bottom sheet holds (.ink-sheet, at the end of this part). */
 .ink-menu.ink-panel {
   display: block;
   width: min(360px, calc(100vw - 16px - var(--safe-left, 0px) - var(--safe-right, 0px)));
@@ -46,18 +47,18 @@
   align-items: center;
   gap: 6px;
 }
-.ink-toolbar .ink-panel-head .ink-preset {
+.ink-panel .ink-panel-head .ink-preset {
   min-width: 40px;
   height: 30px;
   margin: 0;
 }
-.ink-toolbar :is(.ink-panel-fav-add, .ink-panel-fav-edit, .ink-panel-close) {
+.ink-panel :is(.ink-panel-fav-add, .ink-panel-fav-edit, .ink-panel-close) {
   min-width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
   color: var(--secondary);
 }
-.ink-toolbar .ink-panel-fav-add {
+.ink-panel .ink-panel-fav-add {
   border: 1px dashed var(--border);
 }
 .ink-preset-text {
@@ -129,7 +130,7 @@
 .ink-segmented.is-stacked {
   grid-auto-flow: row;
 }
-.ink-toolbar .ink-segmented button {
+.ink-panel .ink-segmented button {
   display: flex;
   gap: 8px;
   min-width: 0;
@@ -142,29 +143,29 @@
   white-space: nowrap;
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-segmented button:hover:not(:disabled) {
+  .ink-panel .ink-segmented button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--bg) 45%, transparent);
     color: var(--text);
   }
 }
-.ink-toolbar .ink-segmented button.active {
+.ink-panel .ink-segmented button.active {
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-14);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-segmented button.active:hover:not(:disabled) {
+  .ink-panel .ink-segmented button.active:hover:not(:disabled) {
     background: var(--bg);
     color: var(--text);
     box-shadow: 0 1px 3px var(--shade-14);
   }
 }
-[data-theme="dark"] .ink-toolbar .ink-segmented button.active {
+[data-theme="dark"] .ink-panel .ink-segmented button.active {
   background: var(--raised);
   box-shadow: 0 1px 2px var(--shade-40);
 }
 @media (hover: hover) {
-  [data-theme="dark"] .ink-toolbar .ink-segmented button.active:hover:not(:disabled) {
+  [data-theme="dark"] .ink-panel .ink-segmented button.active:hover:not(:disabled) {
     background: var(--raised);
     box-shadow: 0 1px 2px var(--shade-40);
   }
@@ -316,7 +317,7 @@
   margin: 0 2px;
   background: var(--border);
 }
-.ink-toolbar .ink-panel .ink-panel-rainbow {
+.ink-menu.ink-panel .ink-panel-rainbow {
   display: grid;
   place-items: center;
   background: conic-gradient(from 90deg, var(--paint-red-65-3), var(--paint-orange-80), var(--paint-yellow-80-2), var(--paint-green-70-4), var(--paint-teal-70-2), var(--paint-blue-60-3), var(--paint-purple-60), var(--paint-red-65-3)) !important;
@@ -375,7 +376,7 @@
   font-size: var(--text-md);
   font-weight: 600;
 }
-.ink-toolbar .ink-panel-flyout-head button {
+.ink-panel .ink-panel-flyout-head button {
   min-width: 28px;
   height: 28px;
   color: var(--secondary);
@@ -426,7 +427,7 @@
   grid-row: 1 / span 2;
   grid-column: 2;
 }
-.ink-toolbar .ink-panel button.switch {
+.ink-menu.ink-panel button.switch {
   display: block;
   min-width: 0;
   width: 38px;
@@ -436,15 +437,15 @@
   background: var(--switch-off);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-panel button.switch:hover:not(:disabled) {
+  .ink-menu.ink-panel button.switch:hover:not(:disabled) {
     background: var(--switch-off);
   }
 }
-.ink-toolbar .ink-panel button.switch[aria-checked="true"] {
+.ink-menu.ink-panel button.switch[aria-checked="true"] {
   background: var(--blue);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-panel button.switch[aria-checked="true"]:hover:not(:disabled) {
+  .ink-menu.ink-panel button.switch[aria-checked="true"]:hover:not(:disabled) {
     background: var(--blue);
   }
 }
@@ -458,7 +459,7 @@
 .ink-panel-sec.ink-panel-more-sec {
   padding: 0;
 }
-.ink-toolbar .ink-panel-more {
+.ink-panel .ink-panel-more {
   display: flex;
   justify-content: space-between;
   width: 100%;
@@ -475,7 +476,7 @@
   display: grid;
   gap: 4px;
 }
-.ink-toolbar .ink-panel-fonts button {
+.ink-panel .ink-panel-fonts button {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -485,13 +486,13 @@
   border-radius: var(--radius-md);
   color: var(--text);
 }
-.ink-toolbar .ink-panel-fonts button.active {
+.ink-panel .ink-panel-fonts button.active {
   border-color: var(--blue);
   background: var(--blue-light);
   color: var(--text);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-panel-fonts button.active:hover:not(:disabled) {
+  .ink-panel .ink-panel-fonts button.active:hover:not(:disabled) {
     border-color: var(--blue);
     background: var(--blue-light);
     color: var(--text);
@@ -531,7 +532,7 @@
   line-height: 1.4;
   color: var(--muted);
 }
-.ink-toolbar .ink-panel-clear {
+.ink-panel .ink-panel-clear {
   display: flex;
   justify-content: flex-start;
   gap: 8px;
@@ -542,7 +543,7 @@
   color: var(--paint-red-55-2);
   font-weight: 500;
 }
-[data-theme="dark"] .ink-toolbar .ink-panel-clear {
+[data-theme="dark"] .ink-panel .ink-panel-clear {
   color: var(--paint-red-75);
 }
 .ink-panel-confirm p {
@@ -553,7 +554,7 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.ink-toolbar .ink-panel button.button {
+.ink-menu.ink-panel button.button {
   display: inline-flex;
   min-width: 0;
   height: 34px;
@@ -561,14 +562,14 @@
   border-radius: var(--radius-sm);
   color: var(--text);
 }
-.ink-toolbar .ink-panel button.button.danger-solid {
+.ink-menu.ink-panel button.button.danger-solid {
   color: var(--on-danger);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-panel button.button:hover:not(:disabled) {
+  .ink-menu.ink-panel button.button:hover:not(:disabled) {
     background: var(--hover);
   }
-  .ink-toolbar .ink-panel button.button.danger-solid:hover:not(:disabled) {
+  .ink-menu.ink-panel button.button.danger-solid:hover:not(:disabled) {
     background: var(--danger-solid-hover);
     color: var(--on-danger);
   }
@@ -607,7 +608,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.ink-toolbar .ink-panel-favs button {
+.ink-panel .ink-panel-favs button {
   min-width: 32px;
   height: 32px;
 }
@@ -616,6 +617,44 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* On phones, in a bottom sheet (components/ink/ink-sheet.tsx): that has the
+   frame, the title, the button to close and the room at the sides; what a
+   finger hits is 44 px. */
+.ink-sheet > .ink-menu.ink-panel {
+  --ink-bar-active: var(--blue);
+  width: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.ink-sheet .ink-panel :is(.ink-panel-sec, .ink-panel-sec-head, .ink-panel-setting, .ink-panel-more, .ink-panel-fills) {
+  padding-inline: 0;
+}
+.ink-sheet .ink-panel-head-favs {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+}
+.ink-sheet .ink-panel :is(.ink-panel-head-favs, .ink-panel-favs, .ink-panel-flyout-head) button {
+  min-width: var(--control-touch);
+}
+.ink-sheet .ink-panel .ink-panel-select {
+  height: var(--control-touch);
+}
+/* These keep their look: the area around them belongs to them. */
+.ink-sheet .ink-menu .ink-panel-setting button.switch {
+  min-height: 0;
+}
+.ink-sheet .ink-panel .switch::after {
+  content: "";
+  position: absolute;
+  inset: calc((100% - var(--control-touch)) / 2);
+}
+.ink-sheet .ink-panel .ink-slider-track input[type="range"] {
+  inset: -8px 0;
+  height: var(--control-touch);
 }
 
 /* ===== Paper dialog (components/notebook/paper-dialog.tsx) =====
@@ -1067,7 +1106,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
 }
-.ink-toolbar .ink-segmented.ink-panel-kinds button {
+.ink-panel .ink-segmented.ink-panel-kinds button {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
@@ -1083,13 +1122,13 @@
 }
 /* Line style: the line samples alone (their names as tooltips and for
    screen readers) – the names do not fit in every language. */
-.ink-toolbar .ink-segmented.ink-panel-dashes button {
+.ink-panel .ink-segmented.ink-panel-dashes button {
   justify-content: center;
   padding: 0 4px;
 }
 /* Measuring tools: icon tiles like the kinds, names on up to two lines
    ("Équerre rapporteur"). */
-.ink-toolbar .ink-segmented.ink-panel-rulers button {
+.ink-panel .ink-segmented.ink-panel-rulers button {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
@@ -1101,13 +1140,13 @@
   white-space: normal;
   text-align: center;
 }
-.ink-toolbar .ink-segmented.ink-panel-rulers button span {
+.ink-panel .ink-segmented.ink-panel-rulers button span {
   max-width: 100%;
   overflow-wrap: break-word;
 }
 .ink-panel-fills {
   padding: 2px 16px 10px;
 }
-.ink-toolbar .ink-panel .ink-swatch.ink-swatch-same {
+.ink-menu.ink-panel .ink-swatch.ink-swatch-same {
   background: linear-gradient(135deg, var(--swatch) 50%, color-mix(in srgb, var(--swatch) 25%, var(--white)) 50%) !important;
 }

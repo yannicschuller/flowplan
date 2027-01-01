@@ -673,6 +673,37 @@ export const notebookScenes: Scene[] = [
       await page.mouse.click(box.x + box.width * 0.72, box.y + box.height * 0.3);
     },
   },
+  // The tool in hand, tapped again: its panel under the button, on phones a
+  // sheet with the tool's name. The pen's with the colour picker, beside the
+  // panel or in the sheet.
+  {
+    id: "notebook-pen-panel",
+    group: "Documents & editor",
+    title: "Notebook – the pen's panel with a colour of one's own",
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/color-picker.tsx", "app/notebook-panels.css"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await page.getByRole("toolbar", { name: "Writing tools" }).getByRole("radio", { name: "Pen", exact: true }).click();
+      const panel = page.getByRole("dialog", { name: "Pen", exact: true });
+      await button(panel, /^Custom colou?r …$/).click();
+      await dialog(page, /^Custom colou?r$/).getByRole("textbox").waitFor();
+    },
+  },
+  {
+    id: "notebook-text-panel",
+    group: "Documents & editor",
+    title: "Notebook – the text tool's panel",
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/text-style-bar.tsx", "app/notebook-text-style.css"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      const text = page.getByRole("toolbar", { name: "Writing tools" }).getByRole("radio", { name: "Text", exact: true });
+      await text.click();
+      await text.click();
+      const panel = page.getByRole("dialog", { name: "Text", exact: true });
+      await panel.getByRole("radio", { name: /Instrument Serif/ }).click();
+      await button(panel, "Bold").click();
+    },
+  },
   // Presenting a document: one slide per heading, the controls below.
   {
     id: "document-present",

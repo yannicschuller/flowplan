@@ -365,7 +365,11 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   // With fingers drawing too, two fingers zoom and leave no stroke.
   await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
   await page.getByLabel("Nur mit dem Stift zeichnen").uncheck();
-  await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
+  // On phones they are a sheet over the viewer.
+  if (phone) await page.locator(".ink-sheet").getByRole("button", { name: "Schließen", exact: true }).click();
+  else await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
+  await expect(page.locator(".ink-panel")).toHaveCount(0);
+  await expect(viewer).toBeVisible();
   await page.waitForTimeout(700);
   box = (await wrap.boundingBox())!;
   await pinch(cdp, { x: box.x + Math.min(box.width * 0.5, 180), y: Math.min(box.y + box.height * 0.5, page.viewportSize()!.height - 160) }, 160, 120);
