@@ -14,6 +14,7 @@ export default function ColumnHeaderMenu({
   x,
   y,
   name,
+  sortable,
   fieldChanges,
   viewEditable,
   canHide,
@@ -29,6 +30,8 @@ export default function ColumnHeaderMenu({
   x: number;
   y: number;
   name: string;
+  // Off for a button (#2087): nothing to sort or filter by.
+  sortable: boolean;
   fieldChanges: boolean;
   viewEditable: boolean;
   canHide: boolean;
@@ -46,7 +49,7 @@ export default function ColumnHeaderMenu({
   const can = headerMenuOptions({ fieldChanges, viewEditable, canHide });
   const items: ContextMenuItem[] = [];
   if (can.edit) items.push({ icon: <PencilSimple />, label: t("Eigenschaft bearbeiten", "Edit property"), run: onEdit });
-  if (can.sort) {
+  if (can.sort && sortable) {
     if (items.length) items.push("separator");
     items.push(
       { icon: <SortAscending />, label: t("Aufsteigend sortieren", "Sort ascending"), run: () => onSort("asc") },
@@ -54,7 +57,7 @@ export default function ColumnHeaderMenu({
     );
   }
   // Opens the filters with a condition on this column (#1793).
-  if (can.filter) items.push({ icon: <Funnel />, label: t("Filter hinzufügen", "Add filter"), run: onFilter });
+  if (can.filter && sortable) items.push({ icon: <Funnel />, label: t("Filter hinzufügen", "Add filter"), run: onFilter });
   if (can.freeze || can.hide) items.push("separator");
   // Several columns can be frozen; they stay at the left, in order (#1172).
   if (can.freeze)

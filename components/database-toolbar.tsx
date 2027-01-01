@@ -1,4 +1,5 @@
 "use client";
+import { withoutButtons } from "@/lib/record-button";
 import { useThisRecord } from "./this-record-context";
 import { resolveThisRecord } from "@/lib/this-record";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -546,6 +547,8 @@ export function SortChipBody({
   updateView: (patch: Partial<View>) => Promise<unknown>;
 }) {
   const t = useT();
+  // A button has no value to sort by (#2087).
+  fields = withoutButtons(fields);
   const unused = fields.find((f) => !view.sorts.some((s) => s.field === f.id)) || fields[0];
   return (
     <fieldset className="chip-panel" disabled={!editable}>

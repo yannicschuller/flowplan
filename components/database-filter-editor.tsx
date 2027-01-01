@@ -53,6 +53,7 @@ import type {
   View,
 } from "@/lib/types";
 import { comparesText, conditionOperators, recordTitle, rollupChoices, rollupDatabase } from "@/lib/rollup-records";
+import { withoutButtons } from "@/lib/record-button";
 import { serverMessage } from "@/lib/server-message";
 // A fresh condition on the first property (or the one named), with its first
 // operator.
@@ -219,7 +220,7 @@ export function FilterConditionFields({
           {!field && (
             <option value={node.field}>{t("Gelöschte Eigenschaft", "Deleted property")}</option>
           )}
-          {fields.map((f) => (
+          {withoutButtons(fields).map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
             </option>

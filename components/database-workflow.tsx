@@ -49,7 +49,7 @@ export function DatabaseWorkflow({
   const doneField = fields.find((f) => f.id === done?.field);
   const flowField = fields.find((f) => f.id === flow?.field);
   const options = flowField?.options || [];
-  const others = fields.filter((f) => f.id !== flow?.field && !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id"].includes(f.type));
+  const others = fields.filter((f) => f.id !== flow?.field && !["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "button"].includes(f.type));
   const allowed = (from: string, to: string) => !flow?.transitions[from] || flow.transitions[from].includes(to);
   const toggle = (from: string, to: string, on: boolean) => {
     if (!flow) return;

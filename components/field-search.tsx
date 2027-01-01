@@ -9,6 +9,8 @@ import { SettingsGroup, SettingsToggle } from "./settings-dialog";
 
 export function FieldSearchEditor({ draft, disabled, onChange }: { draft: Field; disabled: boolean; onChange: (searchable: boolean) => void }) {
   const t = useT();
+  // A button has nothing to find (#2087).
+  if (draft.type === "button") return null;
   return (
     <SettingsGroup className="field-search" title={t("Suche", "Search||noun")}>
       <SettingsToggle

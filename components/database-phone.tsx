@@ -226,6 +226,7 @@ export function PhoneCard({
   onOpen,
   onSelect,
   status,
+  buttons,
 }: {
   id: string;
   groupKey?: string;
@@ -244,6 +245,8 @@ export function PhoneCard({
   menu: RecordMenuActions;
   onOpen: () => void;
   onSelect: (selected: boolean) => void;
+  // The record's button properties (#2087), below its values.
+  buttons?: ReactNode;
 }) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null),
@@ -487,6 +490,7 @@ export function PhoneCard({
             />
           </Dropdown.Portal>
         </Dropdown.Root>
+        {buttons}
       </div>
       {choosing && status && (
         <Modal sheet open title={status.name} subtitle={title} onClose={() => setChoosing(false)} className="phone-quick-field-sheet">
