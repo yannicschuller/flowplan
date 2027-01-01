@@ -154,7 +154,7 @@ scrape_configs:
       - targets: ["flowplan:3000"]
 ```
 
-Without a token the endpoint is switched off. The same token unlocks the details of `/api/health` (see above).
+Without a token the endpoint is switched off. The same token unlocks the details of `/api/health` (see above) and [`/api/server-errors`](/operations#querying-server-errors). {since=0.18.0}
 
 > [!NOTE]
 > **For load tests:** `FLOWPLAN_METRICS_LOOP=1` also measures the delay and utilisation of the Node event loop and the time spent in SQLite, and adds them to `/api/metrics`. The values cover the time since the previous scrape – meant for a single scraper such as the load test script, not for a shared Prometheus. Off by default.

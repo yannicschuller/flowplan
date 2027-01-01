@@ -788,6 +788,13 @@ Health = TypedDict("Health", {
     "uptimeSeconds": int,
 }, total=False)
 
+ServerErrors = TypedDict("ServerErrors", {
+    "version": Required[Optional[str]],  # Flowplan's version, null when not known
+    "hours": Required[int],
+    "errors": Required[list[dict[str, Any]]],
+    "upstream": Required[list[dict[str, Any]]],
+}, total=False)
+
 # The backend part of the installation details for bug reports. Everyone signed in gets version, channel, build and build date; administrators (a browser session of the admin group – API tokens never carry admin rights) also Node.js, the install method, the database, the storage and the mode. Never host names, addresses or secrets.
 Diagnostics = TypedDict("Diagnostics", {
     "scope": Required[Literal["member", "admin"]],  # `admin`: the instance details are included
@@ -4792,6 +4799,10 @@ ToolbarLayout = TypedDict("ToolbarLayout", {
 
 # ---- Parameters of the operations ----
 
+ServerErrorsQuery = TypedDict("ServerErrorsQuery", {
+    "hours": int,  # How far back, in whole hours
+}, total=False)
+
 BootstrapQuery = TypedDict("BootstrapQuery", {
     "workspace": str,  # Workspace ID (default: the first)
 }, total=False)
@@ -5867,6 +5878,10 @@ class FlowplanClient:
     def metrics(self, headers: Optional[dict[str, str]] = None) -> bytes:
         """Prometheus metrics — Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off. (GET /api/metrics)"""
         return self._bytes("GET", "/api/metrics", headers=headers)
+
+    def server_errors(self, query: Optional["ServerErrorsQuery"] = None, headers: Optional[dict[str, str]] = None) -> "ServerErrors":
+        """Collected server errors — Since 0.18.0. For an outside monitoring tool, only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token; 404 when it is unset. The server errors (`errors`) and the failures of third-party services (`upstream`) seen in the last `hours`, newest first, at most 100 of each; `count` within these hours, `first` and `last` overall (at most 14 days are kept). Messages come as templates: quoted values, names of files and servers, paths and numbers are replaced. Nothing about people or workspaces. Answered with `Cache-Control: no-store`. (GET /api/server-errors)"""
+        return self._json("GET", "/api/server-errors", query=dict(query) if query else None, headers=headers)
 
     def bootstrap(self, query: Optional["BootstrapQuery"] = None, headers: Optional[dict[str, str]] = None) -> "Bootstrap":
         """Workspaces, spaces, pages and members — `workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs. (GET /api/bootstrap)"""

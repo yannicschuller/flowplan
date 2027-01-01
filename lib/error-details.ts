@@ -490,11 +490,20 @@ const RANGE_MS: Record<ErrorRange, number> = { "1h": HOUR, "24h": DAY, "7d": 7 *
 export type ErrorDetails = Awaited<ReturnType<typeof errorDetails>>;
 // The groups seen in the last 14 days, most recent first (at most `limit`).
 export async function errorDetails(now = Date.now(), range: ErrorRange = "24h", limit = 100) {
-  await flushErrorDetails(now).catch(() => {});
-  const since = now - RANGE_MS[range];
-  const step = range === "7d" ? HOUR : FIVE;
+  const { since, step, groups } = await errorGroups(now, RANGE_MS[range], now - ERROR_DETAILS_KEEP.days * DAY, limit);
   const total = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM error_groups WHERE last_seen>=?", now - ERROR_DETAILS_KEEP.days * DAY))?.n || 0);
-  const rows = await all<Row>("SELECT * FROM error_groups WHERE last_seen>=? ORDER BY last_seen DESC LIMIT ?", now - ERROR_DETAILS_KEEP.days * DAY, limit);
+  const build = buildInfo();
+  return { range, since, step, total, groups, keep: { ...ERROR_DETAILS_KEEP }, build: { version: build.version, commit: build.commit }, digest: null as { enabled: boolean } | null };
+}
+// The 5-minute counts as far as they reach back, the hourly ones beyond.
+const stepFor = (windowMs: number) => (windowMs <= ERROR_DETAILS_KEEP.fineHours * HOUR ? FIVE : HOUR);
+// The groups last seen since `seenSince`, most recent first, counted over
+// the last `windowMs` (also lib/server-errors.ts).
+export async function errorGroups(now: number, windowMs: number, seenSince: number, limit: number) {
+  await flushErrorDetails(now).catch(() => {});
+  const since = now - windowMs;
+  const step = stepFor(windowMs);
+  const rows = await all<Row>("SELECT * FROM error_groups WHERE last_seen>=? ORDER BY last_seen DESC LIMIT ?", seenSince, limit);
   const groups: ErrorGroupView[] = rows.map((r) => {
     const slots = parse<Slots>(r.slots, { f: [], h: [] });
     // The hourly counts where the 5-minute ones no longer reach back.
@@ -522,8 +531,7 @@ export async function errorDetails(now = Date.now(), range: ErrorRange = "24h", 
       occurrences: parse<ErrorOccurrence[]>(r.occurrences, []).reverse(),
     };
   });
-  const build = buildInfo();
-  return { range, since, step, total, groups, keep: { ...ERROR_DETAILS_KEEP }, build: { version: build.version, commit: build.commit }, digest: null as { enabled: boolean } | null };
+  return { since, step, groups };
 }
 
 /* ---------- Upstream failures (#514) ---------- */
@@ -601,10 +609,15 @@ export type UpstreamFailures = Awaited<ReturnType<typeof upstreamFailures>>;
 // The failing third-party services of the last 14 days, most recent first,
 // with their count in the range.
 export async function upstreamFailures(now = Date.now(), range: ErrorRange = "24h", limit = 100) {
+  const { since, items } = await upstreamRows(now, RANGE_MS[range], now - ERROR_DETAILS_KEEP.days * DAY, limit);
+  return { range, since, items, keep: { days: ERROR_DETAILS_KEEP.days, max: MAX_UPSTREAM } };
+}
+// As errorGroups, for the third-party services.
+export async function upstreamRows(now: number, windowMs: number, seenSince: number, limit: number) {
   await flushErrorDetails(now).catch(() => {});
-  const since = now - RANGE_MS[range];
-  const step = range === "7d" ? HOUR : FIVE;
-  const rows = await all<UpstreamRow>("SELECT * FROM upstream_failures WHERE last_seen>=? ORDER BY last_seen DESC LIMIT ?", now - ERROR_DETAILS_KEEP.days * DAY, limit);
+  const since = now - windowMs;
+  const step = stepFor(windowMs);
+  const rows = await all<UpstreamRow>("SELECT * FROM upstream_failures WHERE last_seen>=? ORDER BY last_seen DESC LIMIT ?", seenSince, limit);
   const items: UpstreamFailureView[] = rows.map((r) => {
     const slots = parse<Slots>(r.slots, { f: [], h: [] });
     const list = step === FIVE ? slots.f : slots.h;
@@ -623,5 +636,5 @@ export async function upstreamFailures(now = Date.now(), range: ErrorRange = "24
       lastSeen: Number(r.last_seen),
     };
   });
-  return { range, since, items, keep: { days: ERROR_DETAILS_KEEP.days, max: MAX_UPSTREAM } };
+  return { since, items };
 }
