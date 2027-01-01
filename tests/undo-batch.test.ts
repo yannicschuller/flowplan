@@ -8,10 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bootstrap, Identity, Row } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-undo-batch-"));
-const { all, id, one, run } = await import("../lib/db");
+const { all, id, one, run, transaction } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, pageData } = await import("../lib/api");
 const { undoFor } = await import("../lib/undo");
+const { undoBatch } = await import("../lib/undo-batch");
 const { commandOverlay } = await import("../lib/optimistic-commands");
 const { UNDO_STEPS_MAX } = await import("../lib/bulk-limits");
 const { tick, watchChanges } = await import("../lib/workspace-live");
@@ -98,6 +99,26 @@ test("deleted records come back together; one restored before does not hold up t
   assert.deepEqual(new Set((await rowsOf(db)).map((r) => r.id)), new Set(ids));
   assert.equal(((await pageData(ben, db)) as unknown as { rows: Row[] }).rows.length, 5);
   // Whoever has the database open hears of it.
+  for (let i = 0; i < 200 && !told.has(db); i++) {
+    await new Promise((r) => setTimeout(r, 10));
+    await tick();
+  }
+  stop();
+  assert.ok(told.has(db));
+});
+
+test("whoever has the database open hears of it once all of it is stored", async () => {
+  const { db } = await database(2);
+  const told = new Set<string>();
+  const stop = watchChanges(({ pages }) => pages.forEach((p) => told.add(p)));
+  const later: (() => unknown)[] = [];
+  const steps = (await rowsOf(db)).map((r) => ({ action: "row.update", pageId: db, rowId: r.id, version: r.version, cells: { state: "Fertig" } }));
+  await transaction(async () => await undoBatch(ben, { steps }, later));
+  // What the steps said on their way may be from before the commit.
+  await new Promise((r) => setTimeout(r, 50));
+  await tick();
+  told.clear();
+  for (const run of later) await run();
   for (let i = 0; i < 200 && !told.has(db); i++) {
     await new Promise((r) => setTimeout(r, 10));
     await tick();

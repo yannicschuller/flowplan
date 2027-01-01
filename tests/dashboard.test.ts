@@ -282,7 +282,7 @@ test("a chart tile carries only what the chart draws, with the names of its grou
   await act({
     action: "dashboard.save",
     pageId: dashboard,
-    tiles: [tile("names", { xField: "customer" }), tile("lists", { xField: "land", yField: "fees" }), tile("series", { xField: "title", aggregate: "count", seriesField: "customer" }), tile("self", { xField: "after", aggregate: "count" })],
+    tiles: [tile("names", { xField: "customer" }), tile("lists", { xField: "land", yField: "fees" }), tile("series", { xField: "title", aggregate: "count", seriesField: "customer" }), tile("self", { xField: "after", aggregate: "count" }), tile("money", { xField: "title", yField: "fees" })],
   });
   const answer = ((await pageData(owner, dashboard)) as any).dashboard.data;
   const points = (t: any) => chartPoints(t.rows, t.fields, t.view.chart, t.related, [], undefined, { schemas: t.schemas }).map((p) => [p.label, p.value]);
@@ -297,7 +297,56 @@ test("a chart tile carries only what the chart draws, with the names of its grou
   assert.deepEqual(answer.names.related, { [customers]: [{ id: acme, cells: { title: "Acme" } }, { id: zeta, cells: { title: "Zeta" } }] });
   assert.doesNotMatch(JSON.stringify(answer), /order memo|customer note|Unused/);
   // The rollup's numbers are written in the currency of what it sums up.
-  assert.equal(answer.lists.schemas[customers].find((f: Field) => f.id === "fee").format, "euro");
+  for (const key of ["lists", "money"]) assert.equal(answer[key].schemas[customers].find((f: Field) => f.id === "fee").format, "euro", key);
+  assert.deepEqual(answer.money.related, {}, "no record of the customers for a sum");
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("a chart tile tells nobody more than they may read: related databases, hidden properties, hidden records", async () => {
+  const row = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
+  const kind = async (title: string, own: Field[], spaceId = space) => {
+    const pid = (await act({ action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id as string;
+    await act({ action: "database.update", pageId: pid, version: (await database(pid)).version, fields: own, views: [{ id: "high", name: "High", type: "table", filters: [{ field: "pay", op: "gt", value: "50" }], sorts: [] }] });
+    return pid;
+  };
+  const closed = await kind("Closed", [{ id: "title", name: "Name", type: "text" }, { id: "pay", name: "Pay", type: "number" }], privateSpace);
+  const clients = await kind("Clients", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "pay", name: "Pay", type: "number", access: { read: "owners", write: "owners" } },
+  ]);
+  const boss = await row(closed, { title: "Secret boss", pay: 1234.5 });
+  const [open, hush] = [await row(clients, { title: "Open client", pay: 4321.5 }), await row(clients, { title: "Hush client", pay: 5 })];
+  await run("UPDATE rows SET access='private' WHERE id=?", hush);
+  const work = await kind("Work", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "boss", name: "Boss", type: "relation", relationPage: closed },
+    { id: "client", name: "Client", type: "relation", relationPage: clients },
+    { id: "pay", name: "Pay", type: "number", access: { read: "owners", write: "owners" } },
+    { id: "bossPay", name: "Boss pay", type: "rollup", relationField: "boss", rollupField: "pay", aggregate: "sum" },
+    { id: "clientPay", name: "Client pay", type: "rollup", relationField: "client", rollupField: "pay", aggregate: "sum" },
+    { id: "clientNames", name: "Client names", type: "rollup", relationField: "client", rollupField: "title", aggregate: "show_unique" },
+  ]);
+  await row(work, { title: "Job", boss: [boss], client: [open, hush], pay: 777.5 });
+  const tile = (pid: string, more: Record<string, unknown>) => ({ id: pid, type: "chart", source: work, view: "", aggregate: "sum", ...more });
+  await act({
+    action: "dashboard.save",
+    pageId: dashboard,
+    tiles: [
+      tile("boss", { xField: "boss", yField: "bossPay" }),
+      tile("client", { xField: "client", yField: "clientPay" }),
+      tile("names", { xField: "clientNames", yField: "pay" }),
+      tile("split", { xField: "pay", aggregate: "count", seriesField: "client" }),
+      tile("filtered", { view: "high", xField: "title", aggregate: "count" }),
+    ],
+  });
+  const tiles = async (who: Identity) => ((await pageData(who, dashboard)) as any).dashboard.data;
+  const all = JSON.stringify(await tiles(owner));
+  for (const seen of ["Secret boss", "1234\\.5", "Open client", "777\\.5"]) assert.match(all, new RegExp(seen));
+  const few = await tiles(viewer);
+  assert.doesNotMatch(JSON.stringify(few), /Secret boss|1234\.5|4321\.5|4326\.5|Hush client|777\.5|"pay"/);
+  assert.match(JSON.stringify(few), /Open client/);
+  assert.deepEqual(few.boss.related, {});
+  assert.deepEqual(few.filtered.rows, [], "a filter on a hidden property says nothing of its values");
   await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 

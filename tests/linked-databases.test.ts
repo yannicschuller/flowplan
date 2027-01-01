@@ -18,7 +18,7 @@ const { command, database, rows, bootstrap, pageData } =
 const { linkedDatabaseData } = await import("../lib/linked-databases");
 const { linkedAnswer } = await import("../lib/linked-answer");
 const { forgetKeptAnswers, keptAnswerStats } = await import("../lib/kept-answers");
-const { forgetPagePresence, pagePresence } = await import("../lib/page-presence");
+const { pagePresence } = await import("../lib/page-presence");
 const { tick, watchChanges } = await import("../lib/workspace-live");
 const { backend } = (await import("../lib/db-driver")).database();
 const { createWorkspace } = await import("../lib/seed");
@@ -815,16 +815,19 @@ test("the refresh after a change in an embed finds the answer of that change", a
   const again = await linkedAnswer(new Request("http://localhost/x", { headers: { "if-none-match": answer.tag } }), owner, { host, block: a });
   assert.equal(again.status, 304);
 });
-test("a 304 keeps the person present on the database as the full answer does", async () => {
-  const { host, source, a } = await fixture();
+test("a 304 keeps the person present on the database as the full answer does", async (t) => {
+  const { source, host, a } = await fixture();
+  // Right after a quarter of an hour: nothing is kept across one.
+  t.mock.timers.enable({ apis: ["Date"], now: Math.ceil(Date.now() / 900_000) * 900_000 + 1_000 });
   const get = (tag: string | null) => linkedAnswer(new Request("http://localhost/x", { headers: tag ? { "if-none-match": tag } : {} }), editor, { host, block: a });
+  forgetKeptAnswers();
   const tag = (await get((await get(null)).headers.get("etag"))).headers.get("etag");
-  forgetPagePresence(source);
-  await get(tag);
-  const kept = await get(tag);
-  assert.equal(kept.status, 304);
-  forgetPagePresence(source);
-  await get(tag);
+  t.mock.timers.tick(30_000);
+  const hits = keptAnswerStats().hits;
+  assert.equal((await get(tag)).status, 304);
+  if (backend === "sqlite") assert.equal(keptAnswerStats().hits, hits + 1);
+  // 45 s are over since the first answers, not since the last one.
+  t.mock.timers.tick(30_000);
   assert.deepEqual((await pagePresence(source)).map((p) => p.id), [editor.id]);
 });
 test("a record moved or changed in an embed is told to whoever shows the source", async () => {
