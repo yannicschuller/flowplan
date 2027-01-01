@@ -4371,6 +4371,8 @@ html {
 }
 .check-display {
   display: inline-flex;
+  /* Ticked or not, in the middle of the line. */
+  vertical-align: middle;
   width: 15px;
   height: 15px;
   /* Not ticked it is as clear as a checkbox one ticks (the browser's own). */
@@ -4635,7 +4637,10 @@ html {
    closer to its own box than to the next control. */
 .calendar-options > .checkbox-label {
   margin: 0;
-  margin-inline-end: 8px;
+  margin-inline: 4px 8px;
+}
+.calendar-options > .checkbox-label:last-child {
+  margin-inline-end: 0;
 }
 .calendar-options > .checkbox-label > input {
   margin: 0;
@@ -4851,6 +4856,10 @@ html {
   font-size: var(--badge-text);
   color: var(--muted);
   padding: 2px 0;
+}
+/* Where nothing can be added it still names its row. */
+.calendar-all-day-label:disabled {
+  opacity: 1;
 }
 .calendar-hours-day {
   position: relative;
@@ -6433,9 +6442,9 @@ html {
 :where(.modal > .modal-foot, .modal > .modal-actions:last-child, .modal > form > .modal-actions:last-child)::before {
   content: "";
   position: absolute;
-  inset: -20px 0 auto;
-  height: 20px;
-  background: linear-gradient(to top, var(--modal-bg), transparent);
+  inset: -24px 0 auto;
+  height: 24px;
+  background: linear-gradient(to top, var(--modal-bg) 8px, transparent);
   pointer-events: none;
 }
 /* These have a line of their own instead. */
@@ -16815,6 +16824,7 @@ img.inline-comment-mark {
   width: 100%;
   padding: 12px;
   border-top: 1px solid var(--border);
+  border-radius: 0;
 }
 .inline-thread-link > span {
   display: block;
@@ -21707,6 +21717,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   flex: 1 1 0;
 }
 .mon-note.security-my-alerts > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.security-my-alerts > span > span {
   flex: 1 1 200px;
 }
 .mon-note:has(> .mon-note-actions) {
@@ -35554,7 +35569,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: grid;
   justify-items: end;
   gap: 8px;
-  width: min(420px, 100%);
+  /* As wide as that also where the column asks for the content's width. */
+  width: 420px;
+  max-width: 100%;
 }
 .ai-model-row {
   display: flex;

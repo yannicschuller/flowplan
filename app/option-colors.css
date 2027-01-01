@@ -79,6 +79,7 @@
   font-size: var(--text-md);
 }
 #option-colors-label {
+  font-size: var(--text-base);
   font-weight: 500;
 }
 .option-colors-list {

@@ -846,7 +846,7 @@ function DeviceAiSettings({
         </SettingRow>
       ) : (
         <>
-          <SettingRow label={t(`${DEVICE_MODEL_NAME[model]} auf diesem Gerät`, `${DEVICE_MODEL_NAME[model]} on this device`)}>
+          <SettingRow label={state.bridge ? t(`${DEVICE_MODEL_NAME[model]} auf diesem Gerät`, `${DEVICE_MODEL_NAME[model]} on this device`) : t("KI auf diesem Gerät", "AI on this device")}>
             <span className="setting-value" data-device-ai={reason || "available"}>
               {t(lineDe, lineEn)}
             </span>

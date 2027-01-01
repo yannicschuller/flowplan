@@ -92,6 +92,12 @@
   text-align: left;
   cursor: pointer;
 }
+@media (hover: hover) {
+  /* The row has the colour; the button's own covered the mark of the open one. */
+  .meetings-item-open:hover {
+    background: none;
+  }
+}
 .meetings-item-time {
   display: flex;
   flex: none;
@@ -176,7 +182,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px 24px;
-  padding: 20px;
+  padding: 20px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);

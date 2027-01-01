@@ -85,7 +85,7 @@
 .chat-nav-row.chat-nav-add {
   border: 0;
   background: none;
-  font: inherit;
+  font-family: inherit;
   text-align: left;
   color: var(--muted);
 }

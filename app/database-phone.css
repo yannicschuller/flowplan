@@ -184,7 +184,12 @@
    its tabs scroll beside the tools, which stay on the same line. */
 .database-tab-row.phone-embed-row {
   flex-wrap: nowrap;
+  /* The chosen tab's line lies on the row's. */
+  align-items: flex-end;
   column-gap: var(--space-1);
+}
+.phone-embed-row > .scroll-fade::after {
+  width: 24px;
 }
 .database-tab-row.phone-embed-row > .scroll-fade {
   flex: 1 1 0;

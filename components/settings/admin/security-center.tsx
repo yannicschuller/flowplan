@@ -17,6 +17,7 @@ import { serverMessage } from "@/lib/server-message";
 import { securityPlaybooks, type PlaybookStep } from "@/lib/security-playbooks";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
+import { Select } from "../../select";
 import { api } from "../../ui";
 import { showToast } from "../../toast";
 import { BarChart, Legend } from "../../charts";
@@ -235,6 +236,11 @@ const kindTitle = (kind: string, t: T) => {
 const person = (p: { name: string; email: string } | null) => (p ? p.name || p.email : "");
 // An event's or incident's detail in the reader's language (#1016).
 const detailText = (detail: string, t: T, kind = "") => securityDetail(detail, t, kind, serverMessage);
+// The network once: some details name it with its count ("203.0.113.0/24: 5").
+const incidentLine = (i: Incident, t: T) => {
+  const detail = detailText(i.detail, t);
+  return [detail, person(i.actor), detail.includes(i.network || " ") ? null : i.network].filter(Boolean).join(" · ");
+};
 
 // A page of the incidents (#535): the first 20 come with the overview;
 // a search, a filter or "Weitere laden" ask the server for their own page,
@@ -337,11 +343,11 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             </button>
           ))}
         </div>
-        <select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
+        <Select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
           <option value="all">{t("Jede Schwere", "Any severity")}</option>
           <option value="critical">{t("Kritisch", "Critical")}</option>
           <option value="warn">{t("Warnung", "Warning")}</option>
-        </select>
+        </Select>
       </div>
       <p className="security-incident-count muted" role="status" aria-live="polite">
         {!list
@@ -416,11 +422,13 @@ function MyAlerts({ alerts }: { alerts: Overview["alerts"] }) {
     <p className="mon-note security-my-alerts">
       <Info size={16} aria-hidden />
       <span>
+        <span>
         {channels.length
           ? t(`Wie du benachrichtigt wirst: ${channels.join(", ")} – ${which}.`, `How you are notified: ${channels.join(", ")} – ${which}.`)
           : t("Wie du benachrichtigt wirst: gar nicht – Vorfälle siehst du nur hier.", "How you are notified: not at all – you only see incidents here.")}
+        </span>
+        <a href="#settings/notifications/kinds">{t("In den Benachrichtigungen ändern", "Change in notifications")}</a>
       </span>
-      <a href="#settings/notifications/kinds">{t("In den Benachrichtigungen ändern", "Change in notifications")}</a>
     </p>
   );
 }
@@ -433,7 +441,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
     <li className={`security-incident ${i.resolvedAt ? "resolved" : i.severity}`}>
       <div className="security-incident-head">
         <StatusBadge tone={i.resolvedAt ? "off" : tone(i.severity)}>
-          {i.resolvedAt ? t("erledigt", "resolved") : i.severity === "critical" ? t("kritisch", "critical") : t("Warnung", "warning")}
+          {i.resolvedAt ? t("Erledigt", "Resolved") : i.severity === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
         </StatusBadge>
         <a className="security-incident-title" href={incidentHref(i.id)}>
           {ruleTitle(i.rule, t)}
@@ -441,7 +449,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
         {i.count > 1 && <span className="muted">× {num(i.count)}</span>}
       </div>
       <p>
-        {[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}
+        {incidentLine(i, t)}
         <br />
         <small className="muted">
           {i.count > 1 ? t(`zuerst ${dateTime(i.firstAt)}, zuletzt ${ago(i.lastAt, t)}`, `first ${dateTime(i.firstAt)}, last ${ago(i.lastAt, t)}`) : dateTime(i.firstAt)}
@@ -629,12 +637,12 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
       {back}
       <header className="security-incident-page-head">
         <StatusBadge tone={i.resolvedAt ? "off" : tone(i.severity)}>
-          {i.resolvedAt ? t("erledigt", "resolved") : i.severity === "critical" ? t("kritisch", "critical") : t("Warnung", "warning")}
+          {i.resolvedAt ? t("Erledigt", "Resolved") : i.severity === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
         </StatusBadge>
         <h2 id="incident-title" tabIndex={-1}>
           {ruleTitle(i.rule, t)}
         </h2>
-        <p>{[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}</p>
+        <p>{incidentLine(i, t)}</p>
         <div className="security-actions">
           <IncidentActions i={i} act={actHere} busy={busy} />
         </div>
@@ -935,13 +943,13 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             </button>
           ))}
         </div>
-        <select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
+        <Select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
           {GROUPS.map(([value, deLabel, enLabel]) => (
             <option key={value} value={value}>
               {t(deLabel, enLabel)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <ResponsiveTable<SecurityEventRow>
         label={t("Sicherheitsereignisse", "Security events")}
@@ -1022,7 +1030,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
 
 function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view"), collect: t("Dateien schicken", "send files") };
+  const roles: Record<string, string> = { editor: t("Bearbeiten", "Edit"), commenter: t("Kommentieren", "Comment"), viewer: t("Ansehen", "View||role"), collect: t("Dateien schicken", "Send files") };
   return (
     <SettingGroup
       id="access"
@@ -1170,13 +1178,13 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </label>
         <label>
           {t("Dauer", "Duration")}
-          <select value={hours} onChange={(e) => setHours(e.target.value)}>
+          <Select value={hours} onChange={(e) => setHours(e.target.value)}>
             <option value="1">{t("1 Stunde", "1 hour")}</option>
             <option value="24">{t("24 Stunden", "24 hours")}</option>
             <option value="168">{t("7 Tage", "7 days")}</option>
             <option value="720">{t("30 Tage", "30 days")}</option>
             <option value="">{t("unbefristet", "indefinitely")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}

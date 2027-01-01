@@ -202,6 +202,7 @@ button.folder-file-link {
   min-height: 44px;
   padding: 0 var(--space-2);
   border-bottom: 1px solid var(--border);
+  border-radius: 0;
 }
 .folder-list.as-list > .folder-entry.is-public {
   grid-template-columns: minmax(0, 1fr) auto auto;

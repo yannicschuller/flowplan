@@ -44,8 +44,12 @@
 }
 .marketplace-pictures legend {
   font-size: var(--text-md);
+  font-weight: 500;
   color: var(--secondary);
   margin-bottom: 6px;
+}
+.marketplace-pictures p {
+  margin: 0;
 }
 .marketplace-thumbs {
   display: flex;
