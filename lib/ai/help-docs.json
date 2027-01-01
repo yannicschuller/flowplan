@@ -5359,7 +5359,7 @@
    "heading": "Datums-Erinnerungen",
    "anchor": "datums-erinnerungen",
    "paragraphs": [
-    "Im Eintrag kann jede Person für jedes gefüllte Datumsfeld eine persönliche Erinnerung setzen – bei Uhrzeiten zum Termin oder 5 Minuten bis 1 Woche vorher, bei ganztägigen Daten am Tag oder 1, 2 bzw. 7 Tage vorher um 09:00. Erinnerungen kommen in den Posteingang und als Push-Nachricht; der Eintrag bleibt unverändert."
+    "Für jedes gefüllte Datum kann jede Person eine eigene Erinnerung setzen: Datum antippen, + Erinnerung {since=0.18.0}. Mit Uhrzeit zum Termin oder 5 Minuten bis 1 Woche vorher, ganztägig am Tag oder 1, 2 bzw. 7 Tage vorher um 09:00. Sie kommt in den Posteingang und als Push-Nachricht."
    ]
   },
   {
@@ -28352,7 +28352,7 @@
    "heading": "Date reminders",
    "anchor": "date-reminders",
    "paragraphs": [
-    "In a record, everyone can set a personal reminder for each filled date field – with a time at the appointment or 5 minutes to 1 week before, for all-day dates on the day or 1, 2 or 7 days before at 09:00. Reminders arrive in the inbox and as push notifications; the record stays unchanged."
+    "Everyone can set their own reminder per filled date: click it, + Reminder {since=0.18.0}. With a time, at the appointment or 5 minutes to 1 week before; all-day, on the day or 1, 2 or 7 days before at 09:00. It arrives in the inbox and by push."
    ]
   },
   {
