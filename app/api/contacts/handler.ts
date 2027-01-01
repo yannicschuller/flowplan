@@ -9,6 +9,7 @@ import { contactCard, exportVCards, importVCards } from "@/lib/contacts-io";
 import { cardDavProperties, createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/lib/carddav";
 import { contactDuplicates, mergeContacts } from "@/lib/contact-duplicates";
 import { requireContactsDatabase } from "@/lib/contacts";
+import { withIdempotency } from "@/lib/idempotency";
 import { requirePage } from "@/lib/permissions";
 import { exportName } from "@/lib/export-name";
 
@@ -103,7 +104,11 @@ async function handlePOST(req: Request) {
       case "ldap.unsubscribe":
         return NextResponse.json({ status: await unsubscribeUnit(user, pageId, z.string().max(1000).parse(b.unit)) }, { headers });
       case "vcard.import":
-        return NextResponse.json(await importVCards(user, pageId, z.string().parse(b.text), { createCompanies: b.createCompanies !== false }), { headers });
+        // Sent again because its answer got lost, it is one import. Only this
+        // action: others answer with secrets, which are not kept.
+        return await withIdempotency(async () => NextResponse.json(await importVCards(user, pageId, z.string().parse(b.text), { createCompanies: b.createCompanies !== false }), { headers }))(
+          new Request(req.url, { method: "POST", headers: req.headers, body: text }),
+        );
       case "vcard.export": {
         const rowIds = b.rowIds === undefined ? undefined : z.array(uuid).max(5000).parse(b.rowIds);
         const version = b.version === "4.0" ? "4.0" : "3.0";
