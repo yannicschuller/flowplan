@@ -128,6 +128,25 @@ Mit **/Workflow-Knopf** kommt ein Knopf in ein Dokument, der einen Workflow mit 
 
 Wer drücken darf, legt der Auslöser fest: standardmäßig die **Bearbeitenden des Workflows**, umschaltbar auf **alle Mitglieder**, die die Seite mit dem Knopf sehen. Gäste und Freigabelinks sehen den Knopf nie. Der Lauf läuft immer als die ausführende Person; die klickende Person steht als „Gestartet von“ im Lauf.
 
+## Knopf-Eigenschaft in Datenbanken {since=0.18.0}
+
+Mit dem Eigenschaftstyp **Knopf** startest du eine Automation von Hand, für genau einen Eintrag. Das hilft, wenn Einträge erst erfasst, später geprüft und dann freigegeben werden:
+
+::: steps
+
+1. In der Datenbank eine Eigenschaft vom Typ **Knopf** anlegen, zum Beispiel „Freigeben“. Die **Beschriftung** ist optional; ohne sie steht der Name auf dem Knopf.
+2. In den Einstellungen der Eigenschaft **Automation einrichten** wählen. Die neue Regel hat den Knopf schon als Auslöser.
+3. Bedingung und Aktion festlegen: *nur wenn* „Geprüft“ angehakt ist, *dann* Status auf „Freigegeben“ setzen.
+4. Den Eintrag prüfen und **Freigeben** drücken.
+
+:::
+
+Der Knopf steht in Tabellen, auf Karten, in Listen und im Eintrag. Danach sagt Flowplan kurz, ob etwas ausgeführt wurde oder die Bedingungen nicht zutrafen. Ein Knopf kann mehrere [Regeln](/projects-and-tickets#automationen) und Workflows (Auslöser **Knopf gedrückt**) starten; sie laufen mit den Rechten der Person, für die sie eingerichtet sind.
+
+**Wer drücken darf**: wer den Eintrag bearbeiten darf. In den Einstellungen der Eigenschaft schränkst du das unter **Sichtbarkeit → Drücken** auf Besitzer oder Gruppen ein. Jeder Druck steht in der Aktivität des Eintrags. Ohne Verbindung ist der Knopf gesperrt.
+
+Ein Knopf hat keinen Wert: Er fehlt in Filtern, Sortierung, Formeln, Formularen und Exporten, und Freigabelinks und veröffentlichte Seiten zeigen ihn nie. Andere Eigenschaften lassen sich nicht in einen Knopf umwandeln.
+
 ## Export und Import
 
 **Als JSON exportieren** (Pfeil oben rechts) speichert den Ablauf als `.flowplan-workflow.json`: Bearbeitende bekommen den Entwurf, Lesende die aktive Version. Die Datei nennt die verwendeten Seiten, Datenbanken (mit Eigenschaften) und Personen mit Titel. **Zugangsdaten, Webhook-Adressen und Läufe sind nie enthalten** – Zugangsdaten nur mit Name, Art und Host, damit du sie neu verknüpfen kannst.
