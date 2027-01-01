@@ -28,9 +28,11 @@
 //   column ("Inhalt", "Content" …, lib/row-window.ts) goes there unless a
 //   property has its name. Empty values make no content.
 import { foldName } from "./page-properties";
-import { detectColumnType, headerNames } from "./table-database";
+import { detectColumnType, headerNames, TABLE_DATABASE_LIMITS } from "./table-database";
 import { parseTicketNumber, planTicketNumbers } from "./ticket-takeover";
 import { contactColumnField, contactNoteColumn, hasContactFields } from "./contact-csv";
+import { mapInSlices } from "./import-batches";
+import { fingerprint } from "./unfinished-imports";
 import type { Field, FieldType } from "./types";
 
 // What Flowplan fills in itself: never a column's target.
@@ -221,4 +223,16 @@ export function applyMapping(
     ...(contents ? { contents } : {}),
     ...(ticketMapping && ticketTarget ? { ticket: { fieldId: ticketTarget.id, values: data.rows.map((row) => row[ticketMapping.column] ?? "") } } : {}),
   };
+}
+
+// Tells one import from another (lib/unfinished-imports.ts): the file, where
+// its columns go and what else was chosen. By names, not ids: a property the
+// first, broken try made has its column's name by now and stands for it.
+const plainName = (name: string) => foldName(name.replace(/\s+/g, " ").trim().slice(0, TABLE_DATABASE_LIMITS.name));
+export async function importIdentity(mappings: readonly ColumnMapping[], data: ImportRows, fields: readonly Field[], choice: unknown): Promise<string> {
+  const places = mappings.map(({ column, target }) =>
+    target.kind === "new" ? plainName(column) : target.kind === "field" ? plainName(fields.find((f) => f.id === target.fieldId)?.name ?? "") : `:${target.kind}`,
+  );
+  const rows = await mapInSlices(data.rows, (row) => fingerprint(JSON.stringify(mappings.map((m) => row[m.column] ?? ""))));
+  return fingerprint(JSON.stringify([mappings.map((m) => m.column), places, choice, rows]));
 }

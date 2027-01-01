@@ -6,14 +6,15 @@
 // preview shows the first cards and every line that cannot become one, and
 // the records are created through rows.import – the database's own import,
 // which checks each value on the server – in batches of 1000.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import { Select } from "../select";
 import { browserZone } from "@/lib/date-values";
 import { toPlain } from "@/lib/inline-markdown";
-import { sendOnce } from "@/lib/upload-retry";
+import { importRun } from "@/lib/upload-retry";
+import { fingerprint, rowsImport } from "@/lib/unfinished-imports";
 import {
   IMPORTABLE,
   MAX_IMPORT_BYTES,
@@ -46,14 +47,15 @@ export function StudyImport({
   onClose,
   database,
   settings,
-  act,
+  send,
   onDone,
 }: {
   open: boolean;
   onClose: () => void;
   database: Database;
   settings: StudySettings;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  // Sends a command; throws what went wrong.
+  send: (b: Record<string, unknown>) => Promise<unknown>;
   onDone: (count: number) => void;
 }) {
   const t = useT();
@@ -63,6 +65,8 @@ export function StudyImport({
     [header, setHeader] = useState(false),
     [mapping, setMapping] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
+    [stopping, setStopping] = useState(false),
+    [waiting, setWaiting] = useState(false),
     [progress, setProgress] = useState(0),
     [error, setError] = useState("");
   // The cards that are in the deck already when a later batch failed.
@@ -110,30 +114,46 @@ export function StudyImport({
   const sideField = (s: StudySettings["front"] | StudySettings["back"]) => ("field" in s ? s.field : null);
   const front = sideField(settings.front),
     back = sideField(settings.back);
+  const stop = useRef<AbortController | null>(null);
+  // While it imports, that ends first, with what is in by then.
+  const leave = () => {
+    if (!busy) return onClose();
+    setStopping(true);
+    stop.current?.abort();
+  };
   const run = async () => {
     setBusy(true);
     setError("");
     const total = plan.records.length;
     const now = new Set(imported);
+    const controller = (stop.current = new AbortController());
+    const { signal } = controller;
+    const attempt = importRun(rowsImport(database.page_id, fingerprint(JSON.stringify(plan.records))));
+    let complete = false;
     try {
       await importCards(
         plan.records,
         now,
         async (rows) => {
-          await sendOnce(`cards:${database.page_id}`, { action: "rows.import", rows, timeZone: browserZone() }, async (batch) => {
-            if (!(await act(batch))) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
-          });
+          await attempt.send({ action: "rows.import", rows, timeZone: browserZone() }, send, { signal, onWait: () => setWaiting(true) });
+          setWaiting(false);
         },
         setProgress,
       );
+      complete = true;
+      setImported(new Set());
       onDone(total);
     } catch (e) {
       const done = total - cardsLeft(plan.records, now).length;
+      if (signal.aborted && !done) return onClose();
       const saved = done ? t(`${done} von ${total} Karten sind schon importiert, der nächste Versuch macht mit dem Rest weiter.`, `${done} of ${total} cards are already imported; the next try continues with the rest.`) : "";
-      setError(`${(e as Error).message} ${saved}`.trim());
+      setError(`${signal.aborted ? t("Der Import wurde abgebrochen.", "The import was stopped.") : (e as Error).message} ${saved}`.trim());
       setImported(now);
     } finally {
+      attempt.end(complete);
       setBusy(false);
+      setStopping(false);
+      setWaiting(false);
     }
   };
   const preview = plan.records.slice(0, 5);
@@ -144,7 +164,7 @@ export function StudyImport({
     return Array.isArray(value) ? value.join(", ") : toPlain(String(value ?? ""));
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Karten importieren", "Import cards")} wide sheet className="study-import">
+    <Modal open={open} onClose={leave} title={t("Karten importieren", "Import cards")} wide sheet className="study-import">
       <div className="study-import-body">
         <p className="muted">
           {t(
@@ -295,11 +315,16 @@ export function StudyImport({
             {error}
           </p>
         )}
+        {waiting && (
+          <p className="muted" role="status">
+            {t("Keine Verbindung zum Server. Der Import versucht es weiter.", "No connection to the server. The import keeps trying.")}
+          </p>
+        )}
         <p className="muted">{t(`Höchstens ${MAX_IMPORT_CARDS} Zeilen auf einmal.`, `At most ${MAX_IMPORT_CARDS} lines at once.`)}</p>
       </div>
       <div className="modal-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy}>
-          {t("Abbrechen", "Cancel")}
+        <button type="button" className="button" onClick={leave} disabled={stopping}>
+          {stopping ? t("Wird abgebrochen …", "Cancelling …") : t("Abbrechen", "Cancel")}
         </button>
         <button type="button" className="button primary" disabled={busy || !left} onClick={() => void run()}>
           {busy

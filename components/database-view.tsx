@@ -35,7 +35,7 @@ import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboar
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
-import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
+import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type FileKeys, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
 import type { AskUnread, MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
@@ -44,7 +44,8 @@ import { fieldWritable, recordWritable, scheduleWritable, selectionWritable } fr
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
-import { sendOnce } from "@/lib/upload-retry";
+import { importRun } from "@/lib/upload-retry";
+import { rowsImport } from "@/lib/unfinished-imports";
 import { useClockVersion } from "@/lib/use-clock";
 import { rowsSummary } from "./rows-summary";
 import { useKeptView } from "./kept-view";
@@ -2500,30 +2501,22 @@ function DatabaseViewBody({
     untitled: t("Ohne Titel", "Untitled"),
     unavailable: t("Nicht verfügbar", "Not available"),
   });
-  // The import of a CSV's rows by column name – also an Excel sheet's
-  // (#779, lib/sheet-records.ts): properties with a column in the file;
-  // names become ids again; rows.import checks and adds missing options –
-  // and first the new properties the mapping step asked for
-  // (components/import-mapping.tsx). A large file goes in batches of 5,000
-  // (lib/import-batches.ts) with its progress in the dialog; the view
-  // reloads once at the end. Refused before anything was imported: throws
-  // (the dialog stays open with the message).
-  // With `match` (#1175, lib/import-keys.ts): rows whose key matches a
-  // record update it. Rows without a key and keys the file has more than
-  // once stay here (counted as skipped); with "Leere Zellen leeren" off,
-  // empty cells are left out, so the records keep those values.
-  async function importCsvRows(
-    result: MappedImport,
-    progress: (p: ImportProgress) => void,
-    signal: AbortSignal,
-    // Asks about values that cannot be read; null: do not import.
-    askUnread: AskUnread,
-  ) {
+  // What rows.import gets: the records with their content, and what goes with
+  // every batch. `file`: the keys of an update by key. Undefined when it was
+  // cancelled, false when the person does not want it after all.
+  type PreparedRows = {
+    records: Record<string, unknown>[];
+    contents?: (string | null)[];
+    newFields: Field[];
+    file: FileKeys | null;
+    options: Record<string, unknown>;
+  };
+  async function prepareCsvRows(result: MappedImport, signal: AbortSignal, askUnread: AskUnread): Promise<PreparedRows | false | undefined> {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
     const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext(), result.rows), 2000, signal);
-    if (!mapped) return;
+    if (!mapped) return undefined;
     // Relations matched by another property (#1268): their cells go as the
     // file has them; the server finds the records (rows.import).
     const relationMatch = result.relationMatch;
@@ -2564,29 +2557,68 @@ function DatabaseViewBody({
     // anything is sent.
     const skip = await askUnread(all, records, (i) => (file ? file.unique[i] : i));
     if (skip === null) return false;
-    const timeZone = browserZone();
-    const outcome = await importInBatches({
+    return {
       records,
       contents: result.contents,
       newFields: result.newFields,
+      file,
+      options: {
+        timeZone: browserZone(),
+        ...(ticket ? { ticketFloor: ticket.floor } : {}),
+        ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
+        ...(relationMatch ? { relationMatch } : {}),
+        ...(skip ? { skipUnreadable: true } : {}),
+      },
+    };
+  }
+  // The import of a CSV's rows by column name – also an Excel sheet's
+  // (#779, lib/sheet-records.ts): properties with a column in the file;
+  // names become ids again; rows.import checks and adds missing options –
+  // and first the new properties the mapping step asked for
+  // (components/import-mapping.tsx). A large file goes in batches of 5,000
+  // (lib/import-batches.ts) with its progress in the dialog; the view
+  // reloads once at the end. Refused before anything was imported: throws
+  // (the dialog stays open with the message).
+  // With `match` (#1175, lib/import-keys.ts): rows whose key matches a
+  // record update it. Rows without a key and keys the file has more than
+  // once stay here (counted as skipped); with "Leere Zellen leeren" off,
+  // empty cells are left out, so the records keep those values.
+  async function importCsvRows(
+    result: MappedImport,
+    progress: (p: ImportProgress) => void,
+    signal: AbortSignal,
+    // Asks about values that cannot be read; null: do not import.
+    askUnread: AskUnread,
+    identity: string,
+  ) {
+    // Started once more after it broke off, the import goes on with the
+    // batches it was made of then (lib/upload-retry.ts importRun).
+    const run = importRun(rowsImport(page.id, identity));
+    const batches = run.prepared<PreparedRows>() ?? (await prepareCsvRows(result, signal, askUnread));
+    if (!batches) return batches;
+    run.prepare(batches);
+    const { records, contents, newFields, file, options } = batches;
+    let unanswered = false;
+    const outcome = await importInBatches({
+      records,
+      contents,
+      newFields,
       onProgress: progress,
       signal,
-      send: async (batch) =>
-        (await sendOnce(
-          `rows.import:${page.id}`,
-          {
-            action: "rows.import",
-            ...batch,
-            timeZone,
-            ...(ticket ? { ticketFloor: ticket.floor } : {}),
-            ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
-            ...(relationMatch ? { relationMatch } : {}),
-            ...(skip ? { skipUnreadable: true } : {}),
-          },
-          (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })),
-          { signal },
-        )) as BatchAnswer,
+      send: async (batch, onWait) => {
+        unanswered = false;
+        return (await run.send({ action: "rows.import", ...batch, ...options }, (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })), {
+          signal,
+          onWait: () => ((unanswered = true), onWait()),
+        })) as BatchAnswer;
+      },
     });
+    run.end(!outcome.failed && !outcome.cancelled);
+    // A refused batch is refused again: there the message says what is wrong.
+    const goOn =
+      (outcome.cancelled && outcome.processed) || (outcome.failed && unanswered)
+        ? ` ${t("Importiere dieselbe Datei noch einmal mit denselben Zuordnungen, dann geht es mit dem Rest weiter.", "Import the same file again with the columns matched the same way, and it continues with the rest.")}`
+        : "";
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     // The result of an update by key: updated, added, skipped and why.
     if (file) {
@@ -2606,7 +2638,7 @@ function DatabaseViewBody({
         : outcome.cancelled
           ? t(`Import abgebrochen nach ${count(outcome.processed ?? 0)} von ${count(outcome.total)} Zeilen.`, `Import cancelled after ${count(outcome.processed ?? 0)} of ${count(outcome.total)} rows.`)
           : t("Import fertig.", "Import finished.");
-      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim();
+      const text = `${head} ${summaryLine(t, summary)}.${unchanged} ${skippedReasons(t, summary).join(" ")}`.trim() + goOn;
       if (outcome.failed) onError(text);
       else showToast({ text });
     } else {
@@ -2618,14 +2650,14 @@ function DatabaseViewBody({
           t(
             `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert. Die Einträge ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
             `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
-          ),
+          ) + goOn,
         );
       } else if (outcome.cancelled)
         showToast({
           text: t(
             `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert.`,
             `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
-          ),
+          ) + goOn,
         });
       else if (outcome.total > IMPORT_BATCH_ROWS)
         showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Einträge importiert.`, `${count(outcome.imported)} records imported.`) });
@@ -7470,6 +7502,7 @@ function DatabaseViewBody({
           rows={data.rows}
           editable={editable}
           act={act}
+          send={(b) => rowChange(b, sendCommand)}
           onOpenRow={setRowId}
           startSession={studyRequest === view.id}
           onSessionStarted={() => setStudyRequest(null)}
@@ -7869,8 +7902,8 @@ function DatabaseViewBody({
             relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
-            onImport={async (mapped, progress, signal, askUnread) => {
-              if ((await importCsvRows(mapped, progress, signal, askUnread)) === false) return;
+            onImport={async (mapped, progress, signal, askUnread, identity) => {
+              if ((await importCsvRows(mapped, progress, signal, askUnread, identity)) === false) return;
               const max = IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG);
               if (importing.truncated)
                 showToast({

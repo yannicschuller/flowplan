@@ -173,13 +173,13 @@ export default function SheetRecordsImport({
 
 type Answer = { id?: string; title?: string; sheets?: string[] };
 
-async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Promise<Answer> {
+async function sendSheet(file: File, place: FilePagePlace, signal: AbortSignal, sheet?: number): Promise<Answer> {
   const body = new FormData();
   body.set("spaceId", place.spaceId);
   if (place.parentId) body.set("parentId", place.parentId);
   if (sheet !== undefined) body.set("sheet", String(sheet));
   body.set("file", file);
-  const response = await postOnce("/api/import/sheet-database", body);
+  const response = await postOnce("/api/import/sheet-database", body, { signal });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
   return result as Answer;
@@ -205,6 +205,8 @@ export function SheetDatabaseUpload({
   // The sheets of the current workbook, once the server asks which one.
   const [sheets, setSheets] = useState<string[] | null>(null);
   const file = files[index];
+  // Cancelled, the file is not sent again.
+  const passed = useRef<AbortSignal | null>(null);
   const latest = useRef({ onCreated, onDone, onError });
   latest.current = { onCreated, onDone, onError };
   const next = () => {
@@ -219,10 +221,11 @@ export function SheetDatabaseUpload({
       latest.current.onDone();
       return;
     }
-    let current = true;
-    sendSheet(file, place)
+    const controller = new AbortController();
+    const signal = (passed.current = controller.signal);
+    sendSheet(file, place, signal)
       .then((answer) => {
-        if (!current) return;
+        if (signal.aborted) return;
         if (answer.sheets) setSheets(answer.sheets);
         else {
           created(answer);
@@ -230,13 +233,11 @@ export function SheetDatabaseUpload({
         }
       })
       .catch((e) => {
-        if (!current) return;
+        if (signal.aborted) return;
         latest.current.onError((e as Error).message);
         next();
       });
-    return () => {
-      current = false;
-    };
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   if (!file) return null;
@@ -252,12 +253,13 @@ export function SheetDatabaseUpload({
       )}
       onClose={next}
       onChoose={async (sheet) => {
+        const signal = passed.current!;
         try {
-          created(await sendSheet(file, place, sheet));
+          created(await sendSheet(file, place, signal, sheet));
         } catch (e) {
-          onError((e as Error).message);
+          if (!signal.aborted) onError((e as Error).message);
         }
-        next();
+        if (!signal.aborted) next();
       }}
     />
   );

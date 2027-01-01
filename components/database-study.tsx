@@ -73,6 +73,7 @@ export default function DatabaseStudy({
   rows,
   editable,
   act,
+  send,
   onOpenRow,
   startSession,
   onSessionStarted,
@@ -83,6 +84,8 @@ export default function DatabaseStudy({
   rows: Row[];
   editable: boolean;
   act: (b: Record<string, unknown>) => Promise<unknown>;
+  // The same, but throws what went wrong instead of showing it.
+  send: (b: Record<string, unknown>) => Promise<unknown>;
   onOpenRow?: (rowId: string) => void;
   // Opened by a link that starts the session (#340): once the deck is there.
   startSession?: boolean;
@@ -344,7 +347,7 @@ export default function DatabaseStudy({
           onClose={() => setImporting(false)}
           database={database}
           settings={mapping}
-          act={act}
+          send={send}
           onDone={(count) => {
             setImporting(false);
             setNotice(count === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count} Einträge importiert.`, `${count} records imported.`));
