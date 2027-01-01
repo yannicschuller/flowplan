@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { Bell, CheckCircle, Eye, X } from "@phosphor-icons/react";
 import { AnchoredPopover } from "./meeting-popover";
 import { Avatar, Modal } from "./ui";
-import { TextChanges } from "./version-changes";
+import { TextChanges } from "./text-changes";
 import type { TextChange } from "@/lib/text-diff";
 
 export type Reader = {

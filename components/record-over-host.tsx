@@ -2,6 +2,7 @@
 // Shows the records opened with openRecordOver() (components/record-over.ts,
 // #2075) in their database's own dialog over the current screen
 // (components/related-record.tsx): closing it or Back returns there.
+import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { parsePageLocation } from "@/lib/page-location";
@@ -9,9 +10,13 @@ import { recordsOpenOver } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { RECORD_OVER } from "./record-over";
-import { RelatedRecord, useRelatedRecord, type RecordData, type RelatedTarget } from "./related-record";
+import { loadView } from "./load-view";
+import type { RecordData } from "./related-record";
+import { useRelatedRecord, type RelatedTarget } from "./use-related-record";
 import type { AiStatus } from "@/lib/ai/features";
 import type { Page, User } from "@/lib/types";
+
+const RelatedRecord = dynamic(() => loadView(() => import("./related-record").then((m) => m.RelatedRecord)), { ssr: false });
 
 export function RecordOverHost(props: {
   onChanged: () => Promise<unknown>;
