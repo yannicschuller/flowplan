@@ -132,7 +132,7 @@ test("a record over the start page asks before a file on its way is lost, and it
   const widget = page.locator('[data-widget-id="trips"]');
   await widget.getByRole("button", { name: /Lisbon/ }).first().click({ timeout: 30_000 });
   const record = page.locator(".record-dialog");
-  const title = record.getByRole("textbox", { name: "Title" });
+  const title = record.getByRole("textbox", { name: "Titel des Eintrags" });
   await title.fill("Porto");
   const text = record.getByLabel("Dokumentinhalt", { exact: true });
   await text.click({ timeout: 30_000 });
