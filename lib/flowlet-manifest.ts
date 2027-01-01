@@ -58,7 +58,7 @@ export type DataSource = z.infer<typeof dataSourceSchema>;
 export const BUNDLE_PATH = /^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}){0,7}$/;
 const bundlePath = z.string().trim().regex(BUNDLE_PATH, "Der Einstieg muss ein Pfad im Paket sein.");
 // Where a block type can be used (docs/specs/flowlets.md "Surfaces").
-export const FLOWLET_SURFACES = ["page", "home", "dashboard", "database", "whiteboard"] as const;
+export const FLOWLET_SURFACES = ["page", "home", "dashboard", "database", "record", "whiteboard"] as const;
 export type FlowletSurface = (typeof FLOWLET_SURFACES)[number];
 // A live message (lib/flowlet-live.ts): its size as JSON, and how many one
 // frame sends per second.

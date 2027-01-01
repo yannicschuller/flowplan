@@ -192,12 +192,16 @@ async function sharingExample(ctx: SceneContext) {
 // approval itself.
 function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   const dir = join(process.cwd(), folder);
+  return zipBuffer(
+    readdirSync(dir).map((file): [string, Buffer] => {
+      const bytes = readFileSync(join(dir, file));
+      return [file, file === "flowplan-plugin.json" ? Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name })) : bytes];
+    }),
+  );
+}
+function zipBuffer(files: [string, Buffer][]): Promise<Buffer> {
   const zip = new ZipFile();
-  for (const file of readdirSync(dir)) {
-    let bytes = readFileSync(join(dir, file));
-    if (file === "flowplan-plugin.json") bytes = Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name }));
-    zip.addBuffer(bytes, file);
-  }
+  for (const [name, bytes] of files) zip.addBuffer(bytes, name);
   zip.end();
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -258,6 +262,46 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "e
   }
   if (!flowlet) throw new Error(`flowlet ${name}: not uploaded`);
   return flowlet;
+}
+// Events of an invented world with the official calendar as a view that also
+// stands in the records.
+async function inventedEvents(ctx: SceneContext) {
+  const { flowletFiles } = await import("../../lib/marketplace-official-extra/flowlets");
+  const name = "Custom calendar";
+  const find = async () => ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
+  if (!(await find()))
+    await ctx.api.post("/api/flowlets", {
+      headers: { origin: ctx.origin },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "custom-calendar.zip", mimeType: "application/zip", buffer: await zipBuffer(flowletFiles("custom-calendar")) } },
+    });
+  const flowlet = (await find())!;
+  const db = await ctx.fixture({ kind: "database", title: "Chronicle" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const cal = {
+    week: Array.from({ length: 10 }, (_, i) => `${i + 1}-ten`),
+    start: 0,
+    months: ["Tethmarifrin", "Solverin", "Averstrand", "Kelmorin", "Dunmarra"].map((n) => ({ n, d: 40 })),
+    first: 1,
+    era: "",
+    before: "",
+    format: [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ", year " }, { p: "year" }],
+  };
+  const properties = { title: "title", day: "day", category: "kind", dateText: "text" };
+  await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: db });
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Event", type: "text" },
+      { id: "kind", name: "Kind", type: "select", options: ["Battle", "Council"], optionColors: { Battle: "red", Council: "blue" } },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
+    ],
+    views: [{ id: "flowlet", name: "Calendar", type: "flowlet", filters: [], sorts: [], flowlet: { pluginId: flowlet.id, blockType: "custom-calendar", label: name, bindings: JSON.stringify({ events: { database: db, properties } }), data: JSON.stringify({ cal }) }, flowletInRecords: true }],
+  });
+  const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Council of Nine", kind: "Council", day: 12, text: "3-ten of 2nd, Tethmarifrin, year 1" } });
+  return { db, row };
 }
 // A task database for the example (fixed dates, nothing depends on today),
 // with the example's binding to it.
@@ -8640,6 +8684,33 @@ const databaseScenes: Scene[] = [
       await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
     },
   },
+  // The view's Flowlet in the records too (#2092): the custom calendar's date.
+  ...(["flowlet-in-record", "flowlet-in-record-change", "flowlet-in-record-setting"] as const).map((id): Scene => ({
+    id,
+    group: "Databases",
+    title: id === "flowlet-in-record" ? "A Flowlet in a record" : id === "flowlet-in-record-change" ? "A Flowlet in a record: changing the date" : "Flowlet view: in every record",
+    covers: ["components/flowlet-host.tsx", "components/flowlet-block.ts", "components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const { db, row } = await inventedEvents(ctx);
+      if (id === "flowlet-in-record-setting") {
+        await ctx.open(`#page=${db}&view=flowlet`);
+        await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByRole("button", { name: "Council of Nine" }).first().waitFor();
+        await page.getByTitle("View and properties", { exact: true }).click();
+        await waitDialog(page, "Configure view");
+        await dialog(page, "Configure view").getByLabel("Show in every record too").scrollIntoViewIfNeeded();
+        return;
+      }
+      await ctx.open(`#page=${db}&row=${row}`);
+      const frame = page.frameLocator(".flowlet-host.is-record .plugin-block-frame");
+      const change = frame.getByRole("button", { name: "Change date" });
+      await change.waitFor();
+      if (id === "flowlet-in-record-change") {
+        await change.click();
+        await frame.getByRole("button", { name: "Save date" }).waitFor();
+      }
+      await page.locator(".flowlet-host.is-record").scrollIntoViewIfNeeded();
+    },
+  })),
   {
     id: "flowlet-whiteboard",
     group: "Whiteboard",

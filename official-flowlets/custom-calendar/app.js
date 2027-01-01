@@ -4,7 +4,8 @@
 // as year, month and day; what is typed there counts. The
 // block's state is { cal: the calendar, today: the story's today }, so
 // everybody on the page sees the same one. Without a database it is a
-// calendar on its own.
+// calendar on its own. In a record of its database (the surface "record") it is
+// that record's date, to be changed there.
 (function () {
   "use strict";
   const { h, t, state } = kit;
@@ -346,6 +347,28 @@
       moving?.id === event.id && canChange() && moveForm(event),
     );
 
+  // ---- In a record: its date ----
+  // Typed numbers go into its other properties at once, as in the calendar.
+  const inRecord = () => kit.info?.context?.surface === "record";
+  function record() {
+    if (!current()) return h("p", { class: "fp-muted" }, t("Das Datum des Kalenders steht hier, sobald der Kalender in seiner Ansicht eingerichtet ist.", "The calendar's date shows here once the calendar is set up in its view."));
+    if (!list || missing.length || list.error || !list.rows.length) return source();
+    const found = events();
+    const event = found.dated[0] ?? found.undated[0];
+    const name = t("Datum", "Date");
+    return [
+      h(
+        "div",
+        { key: "date", class: "event in-record" },
+        h("span", { class: "fp-muted" }, name),
+        h("strong", { role: "status" }, event.start === null ? t("Noch keines", "None yet") : C.period(cal, event.start, event.end)),
+        canChange() && moving?.id !== event.id && button(event.start === null ? t("Datum setzen", "Set date") : t("Datum ändern", "Change date"), () => startMoving(event, storyToday() ?? 0), { "data-focus": `event-${event.id}` }),
+      ),
+      moving?.id === event.id && canChange() && moveForm(event),
+      ...(moving ? [] : outdated(found.dated)),
+    ];
+  }
+
   // ---- The month ----
   function select(n, focus) {
     if (focus) kit.focus(focus);
@@ -679,7 +702,44 @@
     if (n !== null && C.shifts(cal, next, n)) lines.push(t(`Das Heute der Geschichte ist danach: ${C.format(next, n)}.`, `The story's today will be: ${C.format(next, n)}.`));
     return lines;
   }
+  // The settings as a text, to have the same calendar in another block too: on
+  // a page and as a view of the database, say. Only what a calendar knows is
+  // taken from a pasted one.
+  function pasted(value) {
+    try {
+      const { week, start, months, first, era, before, format, years, eras, zero } = JSON.parse(value);
+      const next = { week, start, months, first, era, before, format, ...(years ? { years } : {}), ...(eras ? { eras, zero } : {}) };
+      return C.make(next) ? next : null;
+    } catch {
+      return null;
+    }
+  }
+  let unread = false; // what was pasted is no calendar
+  const transfer = (own, take) =>
+    h(
+      "details",
+      { key: "transfer" },
+      h("summary", null, own ? t("Einstellungen in einen anderen Kalender übernehmen", "Take these settings to another calendar") : t("Einstellungen aus einem anderen Kalender übernehmen", "Take the settings of another calendar")),
+      h("p", { class: "fp-muted kit-small" }, own ? t("Kopiere diesen Text in dasselbe Feld des anderen Kalenders. Oder füge hier den Text von dort ein.", "Copy this text into the same field of the other calendar. Or paste the text from there here.") : t("Im anderen Kalender steht der Text unter „Einrichten“. Füge ihn hier ein.", "In the other calendar the text is under “Set up”. Paste it here.")),
+      h("textarea", {
+        class: "fp-input transfer",
+        rows: 4,
+        spellcheck: "false",
+        "aria-label": t("Einstellungen als Text", "Settings as text"),
+        value: own ? JSON.stringify(own) : "",
+        onfocus: (e) => e.target.select(),
+        oninput: (e) => {
+          const next = pasted(e.target.value);
+          // What cannot be read stays in the field.
+          unread = e.target.dirty = !next && !!e.target.value.trim();
+          if (next) take(next);
+          else kit.draw();
+        },
+      }),
+      h("p", { class: "wrong", role: "status" }, unread ? t("Das ist kein vollständiger Text eines Kalenders.", "This is not the complete text of a calendar.") : ""),
+    );
   function openSettings() {
+    unread = false;
     draft = structuredClone(state.data.cal);
     selected = going = namesFound = null;
     namesOpen = false;
@@ -817,6 +877,7 @@
       { key: "settings", class: "settings", "aria-label": t("Kalender einrichten", "Set up the calendar") },
       h("h2", { tabindex: "-1", "data-focus": "settings" }, t("Kalender einrichten", "Set up the calendar")),
       h("details", { key: "presets" }, h("summary", null, t("Mit einem fertigen Kalender neu anfangen", "Start over from a ready-made calendar")), presetButtons((p) => edit(() => (draft = structuredClone(p.cal))))),
+      transfer(draft, (next) => edit(() => (draft = next))),
       h(
         "fieldset",
         { key: "week" },
@@ -999,7 +1060,7 @@
   }
   function outdated(dated) {
     const wrong = dated.filter((e) => e.wrong);
-    const hints = wrong.slice(0, 3).map((e) => h("div", { key: `wrong-${e.id}`, class: "kit-row hint" }, h("span", null, t(`Das Datum im Eintrag ${quoted(kit.clip(e.title, 60))} gibt es nicht. Im Kalender bleibt es bei: ${C.format(cal, e.start)}.`, `The date in the record ${quoted(kit.clip(e.title, 60))} does not exist. The calendar keeps: ${C.format(cal, e.start)}.`)), button(t("Eintrag öffnen", "Open the record"), () => openRecord(e.id))));
+    const hints = wrong.slice(0, 3).map((e) => h("div", { key: `wrong-${e.id}`, class: "kit-row hint" }, h("span", null, t(`Das Datum im Eintrag ${quoted(kit.clip(e.title, 60))} gibt es nicht. Im Kalender bleibt es bei: ${C.format(cal, e.start)}.`, `The date in the record ${quoted(kit.clip(e.title, 60))} does not exist. The calendar keeps: ${C.format(cal, e.start)}.`)), !inRecord() && button(t("Eintrag öffnen", "Open the record"), () => openRecord(e.id))));
     if (!canChange()) return hints;
     if (lost.size && linked().includes("era")) {
       const names = [...lost].map((n) => quoted(kit.clip(n, 40))).join(", ");
@@ -1021,15 +1082,17 @@
       busy = false;
       kit.draw();
     };
-    return [...hints, h("div", { key: "outdated", class: "kit-row hint" }, h("span", null, t(`Bei ${count(old.length, "1 Ereignis", "# Ereignissen")} fehlt das Datum im Eintrag oder es passt nicht zum Kalender.`, `The date in the record of ${count(old.length, "1 event", "# events")} is missing or does not match the calendar.`)), button(busy ? t("Wird übernommen …", "Updating …") : t("Datum eintragen", "Write the date"), run, { disabled: busy }))];
+    return [...hints, h("div", { key: "outdated", class: "kit-row hint" }, h("span", null, inRecord() ? t("Die anderen Angaben zum Datum in diesem Eintrag fehlen oder passen nicht dazu.", "The other date properties of this record are missing or do not match it.") : t(`Bei ${count(old.length, "1 Ereignis", "# Ereignissen")} fehlt das Datum im Eintrag oder es passt nicht zum Kalender.`, `The date in the record of ${count(old.length, "1 event", "# events")} is missing or does not match the calendar.`)), button(busy ? t("Wird übernommen …", "Updating …") : t("Datum eintragen", "Write the date"), run, { disabled: busy }))];
   }
   function draws() {
+    if (inRecord()) return record();
     if (!current()) {
       if (kit.readOnly) return kit.message(t("Noch nicht eingerichtet", "Not set up yet"), h("p", null, t("Wer die Seite bearbeiten darf, legt hier einen Kalender an.", "Somebody who may edit this page sets up a calendar here.")));
       return kit.message(
         t("Wie zählt deine Welt die Tage?", "How does your world count its days?"),
         h("p", { class: "fp-muted" }, t("Fang mit einem Kalender an. Namen, Längen und die Schreibweise änderst du danach, wie du willst.", "Start with a calendar. Change names, lengths and the way dates are written as you like afterwards.")),
         presetButtons((p) => state.change((d) => (d.cal = p.cal))),
+        transfer(null, (next) => state.change((d) => (d.cal = next))),
       );
     }
     const found = events();
@@ -1056,6 +1119,7 @@
   // are followed next to it.
   kit.start({ text: (d) => (d.cal?.months || []).map((m) => m.n).join(" "), view: draws });
   flowlet.ready.then((info) => {
+    document.body.classList.toggle("in-record", inRecord());
     if (!info.bindings[SOURCE]?.bound) return;
     missing = [["title", "Event"], ["day", "Day"]].filter(([key]) => !mapped(key)).map(([, name]) => name);
     list = kit.follow(SOURCE, mapped("day") ? [{ property: "day", direction: "asc" }] : undefined);

@@ -1,11 +1,11 @@
 {
   "manifestVersion": 2,
   "name": "Custom calendar",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Ein Kalender für erfundene Welten: eigene Wochen, Monate und Jahre, mit Ereignissen aus einer Datenbank. / A calendar for invented worlds: weeks, months and years of your own, with events from a database.",
   "entry": "index.html",
   "blocks": [
-    { "type": "custom-calendar", "label": "Eigener Kalender", "icon": "🌙", "description": "Kalender einer erfundenen Welt, mit Ereignissen aus einer Datenbank", "dataSources": ["events"], "surfaces": ["page", "home", "dashboard", "database"] }
+    { "type": "custom-calendar", "label": "Eigener Kalender", "icon": "🌙", "description": "Kalender einer erfundenen Welt, mit Ereignissen aus einer Datenbank", "dataSources": ["events"], "surfaces": ["page", "home", "dashboard", "database", "record"] }
   ],
   "dataSources": {
     "events": {

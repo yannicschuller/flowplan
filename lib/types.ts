@@ -352,6 +352,8 @@ export type View = {
     | "flowlet";
   // A Flowlet's block (#1318, lib/flowlet-surfaces.ts).
   flowlet?: import("./flowlet-surfaces").FlowletPlacement;
+  // The Flowlet also stands in every record, with only that record (#2092).
+  flowletInRecords?: boolean;
   study?: import("./study-schema").StudyViewConfig;
   // "Checkliste" (#1050, lib/checklist-view.ts).
   checklist?: import("./checklist-schema").ChecklistConfig;

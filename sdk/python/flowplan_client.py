@@ -470,6 +470,7 @@ View = TypedDict("View", {
     "name": Required[str],
     "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist", "flowlet"]],
     "flowlet": dict[str, Any],
+    "flowletInRecords": bool,
     "chart": dict[str, Any],
     "checklist": dict[str, Any],
     "study": dict[str, Any],

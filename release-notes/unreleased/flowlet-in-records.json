@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Flowlets: Eine Flowlet-Ansicht kann auch in jedem Eintrag der Datenbank stehen, direkt unter den Eigenschaften",
+  "en": "Flowlets: a Flowlet view can also stand in every record of the database, right below the properties",
+  "fr": "Flowlets : une vue Flowlet peut aussi s’afficher dans chaque enregistrement de la base de données, juste sous les propriétés",
+  "zh": "Flowlet：Flowlet 视图也可以显示在数据库的每条记录中，位于属性下方",
+  "issues": [
+    2092
+  ]
+}
