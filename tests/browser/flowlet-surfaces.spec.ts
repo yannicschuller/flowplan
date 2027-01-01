@@ -325,8 +325,10 @@ test("record: a Flowlet view stands in every record, switched on in the view's s
   await settings.getByLabel("Auch in jedem Eintrag zeigen").check();
   await expect.poll(async () => (await read()).database.views.find((v: { id: string }) => v.id === "flow").flowletInRecords, { timeout: 15_000 }).toBe(true);
 
-  await page.goto("/");
+  // Opened afresh by its link, not by a new hash in an app that still starts.
+  await page.goto("about:blank");
   await page.goto(`/#page=${db}&row=${rowId}`);
+  await expect(page.locator(".row-properties")).toBeVisible({ timeout: 20_000 });
   const frame = page.frameLocator(".flowlet-host.is-record iframe");
   await expect(frame.getByText('surface record state {"n":1}')).toBeVisible({ timeout: 20_000 });
   await expect(frame.locator("#seen")).toHaveText("Battle 7");

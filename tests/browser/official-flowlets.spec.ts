@@ -377,7 +377,7 @@ test("Custom calendar: the date picked in the record, with the settings of anoth
 
   // The calendar as the database's view: no settings yet, so a record says so.
   await view("custom-calendar", events, "events", properties);
-  await page.goto("/");
+  await page.goto("about:blank");
   await page.goto(`/#page=${events}&view=flow`);
   const calendar = page.frameLocator(".flowlet-host.is-database iframe.plugin-block-frame").locator("#app");
   await calendar.getByText("Einstellungen aus einem anderen Kalender übernehmen").click(SLOW);
@@ -390,7 +390,7 @@ test("Custom calendar: the date picked in the record, with the settings of anoth
   await expect.poll(async () => JSON.parse((await (await page.request.get(`/api/pages/${events}`)).json()).database.views.find((v: { id: string }) => v.id === "flow").flowlet.data)?.cal?.months.length, SLOW).toBe(15);
 
   const openRecord = async (title: string) => {
-    await page.goto("/");
+    await page.goto("about:blank");
     await page.goto(`/#page=${events}&row=${(await row(title)).id}`);
     return page.frameLocator(".flowlet-host.is-record iframe.plugin-block-frame").locator("#app");
   };
