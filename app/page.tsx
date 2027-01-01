@@ -5,6 +5,7 @@ import { one } from "@/lib/db";
 import type { Bootstrap, User } from "@/lib/types";
 import { legalLinks } from "@/lib/legal-links";
 import { bootstrap } from "@/lib/api";
+import { slimBootstrap } from "@/lib/bootstrap-pages";
 import { ensureWorkspace } from "@/lib/seed";
 import { withContentLocale } from "@/lib/content-locale";
 import { rememberLocale } from "@/lib/user-locale";
@@ -92,7 +93,9 @@ export default async function Home({
         // A scheduled maintenance announced in Administration → Operations:
         // a bar in the page above the top bar (#683).
         maintenance={await maintenanceNotice()}
-        initial={initial as never}
+        // The page list slim, the largest part of a large workspace's HTML
+        // (components/app-entry.tsx puts it back).
+        initial={slimBootstrap(initial) as never}
         invitePage={invited ? invitePage : undefined}
         inviteResult={invite ? (invited ? "accepted" : "invalid") : undefined}
         joinResult={joined ? (joined.status === "refused" ? joined.reason : joined.status) : undefined}

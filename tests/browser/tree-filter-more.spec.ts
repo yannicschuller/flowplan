@@ -20,7 +20,9 @@ test("a filter that fits hundreds of pages shows them in steps", async ({ page }
   await page.route(
     (url) => url.pathname === "/api/bootstrap",
     async (route) => {
-      const response = await route.fetch();
+      // The whole list, not what changed in it (lib/page-list.ts).
+      const { "if-none-match": _tag, ...headers } = route.request().headers();
+      const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
       if (response.status() !== 200) return route.fulfill({ response });
       const data = await response.json();
       const like = data.pages.find((p: { id: string }) => p.id === id);

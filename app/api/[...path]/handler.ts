@@ -667,7 +667,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
       if (unchanged) return unchanged;
       const tracked = await trackedAnswer(() => bootstrap(user, wid, agent, zone));
-      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value));
+      // The app's own reload gets the page list slim, or what changed in it (lib/page-list.ts).
+      const app = url.searchParams.get("pages") === "slim" ? { since: req.headers.get("x-flowplan-pages-since") } : null;
+      return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value, app));
     }
     // Offline copies on a device: readable pages and what changed since.
     if (path.length === 2 && path[0] === "offline" && path[1] === "changes") {

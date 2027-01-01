@@ -10766,7 +10766,9 @@ const dialogScenes: Scene[] = [
       await page.route(
         (url) => url.pathname === "/api/bootstrap",
         async (route) => {
-          const response = await route.fetch();
+          // The whole list, not what changed in it (lib/page-list.ts).
+          const { "if-none-match": _tag, ...headers } = route.request().headers();
+          const response = await route.fetch({ url: route.request().url().replace("&pages=slim", ""), headers });
           const data = await response.json();
           const like = data.pages?.find((p: { parent_id: string | null; kind: string }) => !p.parent_id && p.kind === "document");
           if (like) for (let i = 0; i < 640; i++) data.pages.push({ ...like, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, title: `Protocol ${i + 1}`, icon: "", position: 1000 + i });

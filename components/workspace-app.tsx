@@ -200,6 +200,7 @@ import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { pageOpening } from "./page-opening";
 import { duplicatePage } from "./duplicate-page";
+import { bootstrapRequests, type PageListBase } from "./bootstrap-request";
 import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
@@ -849,8 +850,11 @@ type Screen =
 function openQuickCapture(open: (on: boolean) => void) {
   if (!nativeQuickCapture()) open(true);
 }
+// The workspace's reloads (components/bootstrap-request.ts).
+const bootRequests = bootstrapRequests(apiIfChanged, offlineMarker);
 export default function WorkspaceApp({
   initial,
+  pageList = null,
   useTemplate,
   inviteResult,
   invitePage,
@@ -859,6 +863,9 @@ export default function WorkspaceApp({
   maintenance = null,
 }: {
   initial: Bootstrap;
+  // Its page list as the server knows it: the next reload asks for what
+  // changed since (components/app-entry.tsx).
+  pageList?: PageListBase | null;
   // A scheduled maintenance (Administration → Operations), read by the
   // server with the page; later changes come over the live stream.
   maintenance?: MaintenanceNotice | null;
@@ -913,6 +920,7 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (initial.language) writeLocaleCookie(initial.language);
   }, [initial.language]);
+  useEffect(() => bootRequests.begin(pageList), [pageList]);
   const [clock, setClock] = useState<number | null>(null);
   useEffect(() => {
     // The server and initial browser render must not depend on different clocks.
@@ -1939,7 +1947,7 @@ export default function WorkspaceApp({
     try {
       // Unchanged (304): the same object, setBoot changes nothing.
       // Never one from before an own setting was saved: it would undo it.
-      result = await afterOwnSaves(() => apiIfChanged<Bootstrap>(`/api/bootstrap?workspace=${currentWorkspace.current}`));
+      result = await afterOwnSaves(() => bootRequests.load(currentWorkspace.current));
     } catch (error) {
       if (version !== navigationVersion.current || navigationPending.current)
         return false;

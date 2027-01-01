@@ -4774,6 +4774,7 @@ ToolbarLayout = TypedDict("ToolbarLayout", {
 
 BootstrapQuery = TypedDict("BootstrapQuery", {
     "workspace": str,  # Workspace ID (default: the first)
+    "pages": Literal["slim"],  # Since 0.18.0: `slim` sends the page list in a smaller form instead of `pages`, as the app reloads it: `pagesSlim` with `base` (the values most pages share) and `pages` (of each page only what differs from `base`), and `pagesCursor`. With that cursor in the header `X-Flowplan-Pages-Since` the next answer has `pagesDelta` instead when little changed: `changed` (whole pages, or only the ID of one that merely moved), `at` (the place of each in the new list) and `removed` (IDs). A cursor the server no longer knows is answered with `pagesSlim`.
 }, total=False)
 
 ChatChannelsQuery = TypedDict("ChatChannelsQuery", {

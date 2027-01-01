@@ -7815,7 +7815,7 @@ export class FlowplanClient {
   }
 
   /** Workspaces, spaces, pages and members — `workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs. (GET /api/bootstrap) */
-  async bootstrap(query?: { workspace?: string }, options?: RequestOptions): Promise<Bootstrap> {
+  async bootstrap(query?: { workspace?: string; pages?: "slim" }, options?: RequestOptions): Promise<Bootstrap> {
     return this.json<Bootstrap>("GET", `/api/bootstrap`, { query }, options);
   }
 
