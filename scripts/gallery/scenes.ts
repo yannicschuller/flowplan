@@ -4,7 +4,14 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, secondLevel, waitDialog } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
+import { whiteboardToolScenes } from "./scenes/whiteboard";
+import { notebookScenes } from "./scenes/notebook";
+import { aiScenes } from "./scenes/ai";
+import { recordScenes } from "./scenes/records";
+import { fileScenes } from "./scenes/files";
+import { accountScenes } from "./scenes/account";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
@@ -26,6 +33,9 @@ const adminData = (url: URL) => url.pathname === "/api/admin";
 //
 // The gallery is recorded in English (#438): the locators use the English
 // half of the t("Deutsch", "English") pairs, the example content is English.
+//
+// New scenes go into the file of their area in scenes/, what several files
+// need into helpers.ts.
 //
 // `covers` names the component files whose dialog, menu or popover the
 // scene shows; tests/gallery-coverage.test.ts checks that every such file
@@ -83,49 +93,6 @@ async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { 
   await ctx.open(`#page=${journal}`);
 }
 
-// ------------------------------------------------------------------ helpers
-
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
-const waitDialog = (page: Page, name: string | RegExp) => dialog(page, name).first().waitFor();
-// An open record; the dialog carries the record's title.
-const RECORD = /^Record “/;
-const menu = (page: Page) => page.getByRole("menu").last();
-// An entry of a context menu with a second level (beside it, a level of the sheet on phones).
-const secondLevel = (page: Page, name = "More") => page.getByRole("menuitem", { name: new RegExp(`^${name}( …)?$`) }).click();
-const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
-const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
-// Until no part of the page is still loading – no "Opening document …" or
-// "Opening whiteboard …" (the skeleton) left on screen.
-async function loaded(page: Page) {
-  await page.waitForFunction(() => !document.querySelector(".page-skeleton"), undefined, { timeout: 20_000 });
-}
-// A document's editor, ready.
-async function documentReady(page: Page) {
-  await editor(page).waitFor({ timeout: 20_000 });
-  await loaded(page);
-}
-
-// A chat channel by its name, with what belongs in it: the first scene or
-// variant that asks makes it, the others wait for that one instead of
-// making it a second time.
-const channelsMade = new Map<string, Promise<{ id: string }>>();
-async function chatChannel(ctx: SceneContext, name: string, topic?: string, fill?: (id: string) => Promise<unknown>) {
-  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-  const known = channelsMade.get(name);
-  if (known) return known;
-  const make = async () => {
-    const { channels } = (await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json()) as { channels: { id: string; name: string | null }[] };
-    const there = channels.find((c) => c.name === name);
-    if (there) return { id: there.id };
-    const { id } = (await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name, topic })) as { id: string };
-    await fill?.(id);
-    return { id };
-  };
-  const made = make();
-  channelsMade.set(name, made);
-  return made;
-}
-
 // A small glossary (#1799), a vocabulary with three terms: made once, every
 // variant and scene of a run uses it.
 let glossaryMade: Promise<string> | null = null;
@@ -154,17 +121,6 @@ async function makeGlossary(ctx: SceneContext) {
   await ctx.command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted", colorField: "area" } } });
   return db;
 }
-// Elements put on a whiteboard.
-async function boardItems(ctx: SceneContext, id: string, items: Record<string, Record<string, unknown>>) {
-  const Y = await import("yjs");
-  const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
-  const before = Y.encodeStateVector(doc);
-  for (const [key, props] of Object.entries(items)) doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
-  await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
-}
-
 // The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
 async function sharingExample(ctx: SceneContext) {
   const title = "Partner handbook";
@@ -13914,4 +13870,10 @@ export const SCENES: Scene[] = [
   ...presentScenes,
   ...themeScenes,
   ...secretScenes,
+  ...whiteboardToolScenes,
+  ...notebookScenes,
+  ...aiScenes,
+  ...recordScenes,
+  ...fileScenes,
+  ...accountScenes,
 ];
