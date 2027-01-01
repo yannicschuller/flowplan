@@ -311,6 +311,20 @@ test("a frame watches its page, the related databases and what a dashboard's til
   assert.deepEqual(watchedPages("p", { page: {} as never, related: { r: [] }, dashboard: { tiles: [{ source: "d" }, { text: "" }] } }), ["p", "r", "d"]);
 });
 
+test("what is asked for again and again keeps its tag while other pages come and go", async () => {
+  const { apiIfChanged } = await import("../components/ui");
+  answerOf = (url) => ({ page: url.pathname });
+  const open = await apiIfChanged("/api/pages/open");
+  for (let i = 0; i < 30; i++) {
+    await apiIfChanged(`/api/pages/other-${i}`);
+    if (i % 5 === 0) assert.equal(await apiIfChanged("/api/pages/open"), open, String(i));
+  }
+  // The others do not stay for good.
+  asked.length = 0;
+  await apiIfChanged("/api/pages/other-0");
+  assert.equal(asked[0].tag, null);
+});
+
 const record = (props: object = {}) =>
   h(RowDocument, { pageId: "db", rowId: "r1", place: { id: "db" } as never, userId: "u1", pages: [], members: [], editable: true, onError: () => {}, onChanged: async () => {}, ...props });
 const text = (over: object = {}) => ({ html: "<p>Hallo</p>", state: "AAA=", generation: "g1", snapshots: [{ id: "v1", created_at: "2026-01-01 10:00:00" }], ...over });

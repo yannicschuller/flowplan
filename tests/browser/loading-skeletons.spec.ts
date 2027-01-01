@@ -116,6 +116,8 @@ test("a quick answer shows no bars: they fade in only after a moment", async ({ 
   const pending = await hold(page, new RegExp(`/api/pages/${id}(\\?[^/]*)?$`));
   await page.goto("/#home");
   await expect(page.locator(".home-screen")).toBeVisible({ timeout: 20_000 });
+  // The widgets are there: one that follows their placeholder shows at once.
+  await expect(page.locator(".skeleton, .page-skeleton")).toHaveCount(0, { timeout: 20_000 });
   await openInApp(page, `page=${id}`);
   const text = page.locator('.page-skeleton[data-skeleton="document"] > .sk-editor');
   await text.waitFor({ state: "attached" });
