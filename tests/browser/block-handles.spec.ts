@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 import { pageErrors } from "./engines";
 
 // Fewer block handles (#138): with a mouse the ⠿ handle shows at the block
@@ -121,7 +122,7 @@ test("on touch screens every block has a faint handle, at least 44 px to tap, wi
   // no focus (no keyboard).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).tap();
-  await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  await blockMenuLevel(page, "Verschieben");
   await expect(editor).not.toBeFocused();
   await page.getByRole("menuitem", { name: "Nach unten", exact: true }).tap();
   await expect(editor.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["Bravo", "Alpha", "Charlie"]);

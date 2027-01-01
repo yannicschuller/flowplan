@@ -47,7 +47,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 
 **Page actions → Download PDF** makes a real PDF file on the server and downloads it – without the browser's print dialog, the same in every browser, in the desktop app and in the apps. First the same window asks for the [print options](#print-and-pdf) and presets; **Print / PDF** through the browser stays next to it.
 
-- **A page or a record:** in the page actions, or for a record under **⋯ → Download PDF**.
+- **A page or a record:** in the page actions under **More**, or for a record under **⋯ → Download PDF**.
 - **Records of a database:** **Export → PDF (current view)** takes the view's records with its filters, sorting and search; with records selected the entry reads **PDF of the … selected records**. Every record becomes a chapter with its properties and content.
 - **With sub-pages or a whole space:** **Page actions → Export → As PDF file (.pdf)** (with **Include accessible sub-pages**), or **Space as PDF file (.pdf)** in a space's export.
 
@@ -104,7 +104,7 @@ A **page break** (`/page break`, also `/pagebreak`) sets where a new page starts
 
 ## QR codes and labels {since=0.11.4}
 
-**Page actions → QR code** shows the page's link as a QR code; for a record, **⋯ → QR code** at the top of the record (or right-click the record). Scanned, the code opens the page or record for everyone who is signed in and may see it – for example as a label on a box of inventory. As with [forms](/forms), you can download the code as SVG or PNG, or **Print** it on a sheet with the title and link.
+**Page actions → More → QR code** shows the page's link as a QR code; for a record, **⋯ → More → QR code** at the top of the record (or by right-click) {since=0.18.0}. Scanned, the code opens the page or record for everyone who is signed in and may see it – for example as a label on a box of inventory. As with [forms](/forms), you can download the code as SVG or PNG, or **Print** it on a sheet with the title and link.
 
 **Print QR labels**: in a database under **Export → Print QR labels …**, in the selection bar, or by right-clicking several selected records. It prints the selected records, otherwise those of the current view – with its filters, in its order.
 

@@ -154,6 +154,7 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await page.locator(".mail-list .mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     await page.getByRole("button", { name: "Weitere Aktionen" }).first().click();
+    await page.getByRole("menuitem", { name: /^In Flowplan übernehmen( …)?$/ }).click();
     await page.getByRole("menuitem", { name: "In Seite einfügen …" }).click();
     const insert = page.getByRole("dialog", { name: "In Seite einfügen" });
     await expect(insert.getByRole("checkbox", { name: "Kurzen Auszug des Textes zeigen" })).not.toBeChecked();

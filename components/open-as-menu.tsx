@@ -1,12 +1,12 @@
 "use client";
 // "In der Mitte öffnen" / "Daneben öffnen" / "Ganz öffnen" (#859): the three
 // ways to open a page or a record, offered by right-click wherever one can
-// be opened – overviews, records of a database view (components/
-// record-transfer.tsx RecordMenu) – whatever the person's "Seiten öffnen"
+// be opened – overviews, records of a database view ("Öffnen" in
+// components/record-menu.tsx) – whatever the person's "Seiten öffnen"
 // says (lib/page-open-pref.ts).
 import { AppWindow, ArrowsOut, SquareSplitHorizontal } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { ContextMenu, type ContextMenuAction } from "./context-menu";
 import { openChoices, type PageOpenPref } from "@/lib/page-open-pref";
 
 type T = ReturnType<typeof useT>;
@@ -15,7 +15,7 @@ export function openAsLabel(t: T, mode: PageOpenPref) {
 }
 const icons = { center: <AppWindow />, side: <SquareSplitHorizontal />, full: <ArrowsOut /> };
 
-export function openAsItems(t: T, room: { beside: boolean }, open: (mode: PageOpenPref) => void): ContextMenuItem[] {
+export function openAsItems(t: T, room: { beside: boolean }, open: (mode: PageOpenPref) => void): (ContextMenuAction | "separator")[] {
   return openChoices(room).map((mode) => ({ icon: icons[mode], label: openAsLabel(t, mode), run: () => open(mode) }));
 }
 

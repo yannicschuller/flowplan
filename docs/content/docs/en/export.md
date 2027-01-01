@@ -56,7 +56,7 @@ Limits per export: 500 pages, 200,000 records, 250 MB of content (at most 200 MB
 
 Three more formats for handbooks, reports and everything that is read or edited outside Flowplan. All three start from the same cleaned page content as the Markdown export and respect read permissions in the same way: they contain only what you may read – other people's private records, PIN-locked journals and pictures from pages you may not open stay out (a note stands in for such a picture, and a link to an inaccessible page becomes plain text).
 
-**As Word (.docx)** – **Page actions → Export → As Word (.docx)**, for a database also via **Export** in the toolbar, for a single record via **Export as Word (.docx)** in the **…** menu in the record's header {since=0.12.1}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
+**As Word (.docx)** – **Page actions → Export → As Word (.docx)**, for a database also via **Export** in the toolbar, for a single record via **⋯ → More → Export as Word (.docx)** in the record's header {since=0.18.0}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
 
 - Headings (as Word heading styles, so the navigation pane works), paragraphs with alignment, **bold**, *italic*, underline, strikethrough, code, highlights, text colour, superscript and subscript, links.
 - Bulleted and numbered lists, also nested, tasks with ☐/☑ and their due date.
@@ -94,7 +94,7 @@ As files the exports are called `<title>.jira.txt` and `<title>.confluence.xhtml
 
 ## Export a whole space
 
-`…` next to a space in the sidebar → **Export as Markdown …** {since=0.12.3} (or **Settings → Import & export → Export → One space**) opens the space export. Besides the Markdown ZIP it offers **Space as PDF** (a print view of all pages of the space with a cover and a table of contents, see above), **Space as PDF file (.pdf)** {since=0.15.0} (the same as a [PDF file from the server](/print-and-pdf#download-a-pdf-file)) and **Space as e-book (.epub)** – each with everything you may read, up to 200 pages (`GET /api/export/pdf?space=<id>` or `/api/export/epub?space=<id>`). The Markdown ZIP downloads the whole space as **one** archive – to archive, read offline or put into your own Git repository:
+`…` next to a space in the sidebar → **More → Export as Markdown …** {since=0.12.3} (or **Settings → Import & export → Export → One space**) opens the space export. Besides the Markdown ZIP it offers **Space as PDF** (a print view of all pages of the space with a cover and a table of contents, see above), **Space as PDF file (.pdf)** {since=0.15.0} (the same as a [PDF file from the server](/print-and-pdf#download-a-pdf-file)) and **Space as e-book (.epub)** – each with everything you may read, up to 200 pages (`GET /api/export/pdf?space=<id>` or `/api/export/epub?space=<id>`). The Markdown ZIP downloads the whole space as **one** archive – to archive, read offline or put into your own Git repository:
 
 - Every top-level page is in a folder of its own, `<title>-<id>/`, with everything below it – the same layout as the [scheduled Markdown export](/markdown-git-export). Inside, the format of **Markdown with files (.zip)** applies.
 - `index.md` at the top lists the space's pages; links between pages of the space are relative, links into other spaces keep pointing to Flowplan.

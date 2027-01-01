@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 
 // Moving tasks with ⌘⇧↑ / ⌘⇧↓ (on phones: "Nach oben" / "Nach unten" in
 // the block menu): #467 – a task in a journal's "Backlog" moves with its
@@ -43,6 +44,7 @@ async function move(page: Page, text: string, direction: "up" | "down", mobile: 
   }
   await line.tap();
   await page.getByRole("button", { name: new RegExp(`^Blockaktionen: .* · ${text}`) }).tap();
+  await blockMenuLevel(page, "Verschieben");
   await page.getByRole("menuitem", { name: direction === "up" ? "Nach oben" : "Nach unten", exact: true }).tap();
   // The sheet stays open for the next step (#1315); closed as a user would.
   const sheet = page.locator(".block-menu-sheet");

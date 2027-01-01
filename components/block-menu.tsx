@@ -123,7 +123,8 @@ export function BlockMenu({
   const t = useT();
   const phone = usePhone();
   const hints = useKeyboardHints();
-  const [view, setView] = useState(initial);
+  // The levels opened in place, outermost first; back takes one step.
+  const [trail, setTrail] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   // The open flyouts, outermost first: the level and the entry it belongs to.
   const [open, setOpen] = useState<{ view: string; entry: DOMRect }[]>([]);
@@ -135,8 +136,10 @@ export function BlockMenu({
   const close = useRef(onClose);
   close.current = onClose;
   const side = flyouts && !phone;
+  const view = trail.at(-1) ?? initial;
+  const setView = (next: string) => setTrail((steps) => [...steps, next]);
   const current = views[view] || views[initial];
-  const back = view !== initial ? () => setView(initial) : null;
+  const back = trail.length ? () => setTrail((steps) => steps.slice(0, -1)) : null;
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
   // Desktop: beside the handle (or below the button), inside the window;
@@ -215,6 +218,7 @@ export function BlockMenu({
 
   // (On phones a sheet of its own, which back finds.)
   useBackLayer(!phone, () => close.current("escape"));
+  useBackLayer(!!back, () => back?.());
 
   // The search: every entry that does something, on every level, with
   // the level's title as its context ("Umwandeln in … › Toggle").
@@ -236,6 +240,14 @@ export function BlockMenu({
       }
     };
     visit(initial, "");
+    // ↵ runs the first hit: what is called so comes before what only has
+    // the word among others ("copy": Copy, then Copy link).
+    const typed = fold(query.trim());
+    const rank = ({ label, keywords = "" }: Entry) => {
+      const name = fold(label);
+      return name === typed ? 0 : name.startsWith(typed) ? 1 : fold(keywords).startsWith(typed) ? 2 : 3;
+    };
+    found.sort((a, b) => rank(a.item) - rank(b.item));
   }
   const searching = searchable && !!query.trim();
 
@@ -372,7 +384,7 @@ export function BlockMenu({
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen([]);
-          if (back) setView(initial);
+          setTrail([]);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {

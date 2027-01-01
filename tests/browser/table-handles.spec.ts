@@ -69,6 +69,8 @@ test("table rows and columns: handles, menus, colours, dragging, + bars", async 
   await expect(page.locator(".table-selection-outline")).toBeVisible();
   for (const name of ["Farbe", "Zeile darüber einfügen", "Zeile darunter einfügen", "Duplizieren", "Inhalt löschen", "Zeile löschen", "Kopfzeile", "Beschriftung", "In Datenbank umwandeln"])
     await expect(menu.getByRole("menuitem", { name }).or(menu.getByRole("menuitemcheckbox", { name })), name).toHaveCount(1);
+  // Deleting comes last, as in every menu.
+  await expect(menu.locator("[role^=menuitem]").last()).toHaveText(/^Zeile löschen/);
   await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("searchbox")).toBeVisible();
   await page.screenshot({ path: `test-results/table-handles-menu-${info.project.name}.png` });
 
@@ -181,6 +183,34 @@ test("on a phone a tap into a cell shows the handles and the + bars", async ({ p
   await rowHandle.tap();
   const sheet = page.locator(".block-menu-sheet");
   await expect(sheet).toBeVisible();
+  await expect(sheet.locator("[role^=menuitem]").last()).toHaveText(/^Zeile löschen/);
   await sheet.getByRole("menuitem", { name: "Zeile darunter einfügen" }).tap();
   await expect(editor.locator("table tr")).toHaveCount(5);
+});
+
+test("a table's row, column and cell menus open with the keyboard alone (#2023)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "a keyboard");
+  const { editor } = await tablePage(page, "Tabelle mit Tasten", TABLE);
+  await editor.locator("td", { hasText: "Ben" }).click();
+  // Esc chooses the table, "/" opens its menu, which leads to the row's.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("menuitem", { name: "Spalte bearbeiten …" })).toBeVisible();
+  await page.keyboard.type("Zeile bearbeiten");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.type("Zeile löschen");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => texts(page)).toEqual(["Aufgabe Wer Wann", "Planen Anna Mo", "Prüfen Cem Mi"]);
+  await expect(editor).toBeFocused();
+  // Cells selected with the keyboard: Alt + F10 opens their menu.
+  await editor.locator("td", { hasText: "Anna" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator(".table-cells-button")).toBeVisible();
+  await page.keyboard.press("Alt+F10");
+  await expect(page.getByRole("dialog", { name: "Zellen" }).getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.type("Zellen verbinden");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('td[colspan="2"]')).toHaveCount(1);
 });

@@ -10,7 +10,7 @@ For knowledge with hundreds of pages – handbooks, policies, documentation – 
 
 ## A space as a library {since=0.10.0}
 
-For documentation with hundreds of pages, show a space as a **library**: `…` next to the space → **Edit space …** → **Show as library**. There is no second structure: the pages at the top of the space are the **books**, their sub-pages the **chapters**, and theirs the **pages**.
+For documentation with hundreds of pages, show a space as a **library**: `…` next to the space → **Space settings …** → **Show as library**. There is no second structure: the pages at the top of the space are the **books**, their sub-pages the **chapters**, and theirs the **pages**.
 
 - **Sidebar:** the space stays collapsed with just **Open library** below it. A click on the space's name still expands the page tree, to reorder pages.
 - **Overview:** every book is a tile with icon, cover, number of pages and last edit, in the order of the page tree. A click shows the table of contents with collapsible chapters, **Start reading** and **Continue reading** (the page of the book you opened last).

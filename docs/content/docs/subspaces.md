@@ -19,7 +19,7 @@ Unterbereiche gehen höchstens drei Ebenen tief: Bereich → Unterbereich → Un
 
 In der Seitenleiste steht ein Unterbereich als Ordner mit der Zahl seiner Seiten, darunter seine Seiten und Unterbereiche. Ein Schloss zeigt eigene Rechte. Der Pfeil klappt den Ordner auf und zu, ein Klick auf den Namen öffnet die Übersichtsseite. Öffnest du eine Seite in einem Unterbereich, klappen ihre Ordner auf, und der Pfad oben zeigt **Bereich / Unterbereich / Seite**.
 
-Gibst du einem Unterbereich unter **⋯ → Bereich bearbeiten …** ein Symbol oder eine Farbe, steht es überall statt des Ordners: in der Seitenleiste, im Tab, im Kopf seiner Übersichtsseite und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber. {since=0.13.2}
+Gibst du einem Unterbereich unter **⋯ → Bereichseinstellungen …** ein Symbol oder eine Farbe, steht es überall statt des Ordners: in der Seitenleiste, im Tab, im Kopf seiner Übersichtsseite und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber. {since=0.13.2}
 
 > [!TIP]
 > Ein Unterbereich in einem Unterbereich öffnet sich mit einem Klick auf seinen Namen als eigene Übersichtsseite. Wie einen Ordner auf- und zuklappen kannst du ihn in der Seitenleiste mit dem Pfeil davor – dann stehen seine Seiten und Unterbereiche direkt darunter.
@@ -39,7 +39,7 @@ Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an
 
 ## Wer was sieht {since=0.13.0}
 
-Unter **⋯ → Bereich bearbeiten …** am Unterbereich (oder dem Zahnrad auf seiner Übersichtsseite) steht **Wer hat Zugriff?**:
+Unter **⋯ → Bereichseinstellungen …** am Unterbereich (oder dem Zahnrad auf seiner Übersichtsseite) steht **Wer hat Zugriff?**:
 
 - **Wie „Bereich“**: Der Unterbereich folgt dem übergeordneten Bereich. Liegt er in einem privaten Bereich, ist auch er privat.
 - **Eigene Rechte**: Nur die Besitzerin oder der Besitzer des Unterbereichs und die Personen und [Gruppen](/workspaces-and-permissions#gruppen) in der Liste – jeweils mit **Ansehen** (Lesen und Kommentieren) oder **Bearbeiten**. Das kann enger sein als der Bereich: Wer „Firma“ sieht, sieht „Personal“ deshalb noch nicht.
@@ -53,7 +53,7 @@ Die Rechte ändert, wer den Unterbereich verwaltet: Eigentümer des Arbeitsberei
 
 ## Unterbereiche exportieren {since=0.17.0}
 
-Exportierst du einen [ganzen Bereich](/export#einen-ganzen-bereich-exportieren) als Markdown-ZIP, PDF oder E-Book, sind alle Unterbereiche dabei, die du lesen darfst – im ZIP als verschachtelte Ordner, sonst als eigene Teile. Beim [Git-Export](/markdown-git-export#git-export-eines-bereichs) entscheidet der Schalter **Unterbereiche einschließen**. Nur einen Unterbereich exportierst du über **⋯ → Als Markdown exportieren …** an ihm.
+Exportierst du einen [ganzen Bereich](/export#einen-ganzen-bereich-exportieren) als Markdown-ZIP, PDF oder E-Book, sind alle Unterbereiche dabei, die du lesen darfst – im ZIP als verschachtelte Ordner, sonst als eigene Teile. Beim [Git-Export](/markdown-git-export#git-export-eines-bereichs) entscheidet der Schalter **Unterbereiche einschließen**. Nur einen Unterbereich exportierst du über **⋯ → Mehr → Als Markdown exportieren …** an ihm.
 
 ## Die Übersichtsseite {since=0.13.0}
 
@@ -78,7 +78,7 @@ Die Wahl gilt für den Unterbereich und alle, die ihn sehen; ändern darf sie, w
 
 ## Löschen, wiederherstellen, duplizieren {since=0.13.0}
 
-- **Unterbereich löschen** fragt, wohin die Seiten gehen: **Nach „Bereich“ verschieben** (Seiten und Unterbereiche bleiben und bekommen dessen Rechte; nur wer den Unterbereich sieht und im Bereich bearbeiten darf) oder **Mit in den Papierkorb**.
+- **⋯ → In den Papierkorb …** {since=0.18.0} fragt, wohin die Seiten gehen: **Nach „Bereich“ verschieben** (Seiten und Unterbereiche bleiben und bekommen dessen Rechte; nur wer den Unterbereich sieht und im Bereich bearbeiten darf) oder **Mit in den Papierkorb**.
 - Ein Bereich im Papierkorb nimmt seine Unterbereiche mit; **Wiederherstellen** holt alles zurück, was mit ihm ging. Ein Unterbereich, dessen Bereich im Papierkorb liegt, kommt nur mit diesem zurück.
 - **Bereich duplizieren** kopiert die Unterbereiche mit, die du sehen darfst. Eigene Rechte werden nicht kopiert: Die Kopie eines Unterbereichs mit eigenen Rechten sieht zunächst nur du.
 

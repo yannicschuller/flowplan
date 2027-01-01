@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 
 // The block handle like Notion (#236): "+" left of ⠿ adds a block below
 // (⌥/Alt: above) with the "/" menu open; a gap between handle and text;
@@ -128,7 +129,7 @@ test("blocks inside toggles, callouts and quotes have handles of their own (a bo
     await expect(handle(page, "Innen zwei")).toHaveClass(/active/);
     await expect(page.locator(".document-block-add")).toHaveCount(0);
     await handle(page, "Innen zwei").tap();
-    await expect(page.getByRole("menuitem", { name: "Nach oben", exact: true })).toBeVisible();
+    await blockMenuLevel(page, "Verschieben");
     await page.getByRole("menuitem", { name: "Nach oben", exact: true }).tap();
     await expect(editor.locator("details p")).toHaveText(["Innen zwei", "Innen eins"]);
     expect(errors).toEqual([]);

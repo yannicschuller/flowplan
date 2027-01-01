@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 
 // An uploaded image as the space symbol (#251): chosen in "Bereich
-// hinzufügen", shown in the sidebar, removed again in "Bereich verwalten".
+// hinzufügen", shown in the sidebar, removed again in "Bereichseinstellungen".
 
 // A small PNG (a diagonal gradient) without image libraries.
 function png(size = 96) {
@@ -95,8 +95,8 @@ test("upload an image as space symbol, see it in the sidebar, remove it again", 
 
     // "Entfernen" goes back to the default folder symbol.
     await page.getByRole("button", { name: `Bereich ${name} verwalten`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true }).click();
-    dialog = page.getByRole("dialog", { name: "Bereich verwalten", exact: true });
+    await page.getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true }).click();
+    dialog = page.getByRole("dialog", { name: "Bereichseinstellungen", exact: true });
     await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
     await dialog.getByRole("button", { name: "Entfernen", exact: true }).click();
     await expect(dialog.locator(".space-icon.has-image")).toHaveCount(0);

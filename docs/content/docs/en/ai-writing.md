@@ -57,7 +57,7 @@ With **Link existing pages** (in the writing assistant, on by default; your brow
 
 Pages made from uploads, scans or photos often keep names like "Scan_2026-12-02.pdf" or "IMG_1234" that are hard to find later. The AI suggests a better title from the content.
 
-- **Page:** page menu **…** → **Suggest a title with AI**. **Record:** **More actions** (**…**) in the record's header → **Suggest a title with AI** (for records whose title is text).
+- **Page:** page menu **…** → **Suggest a title with AI**. **Record:** **More actions** (**…**) in the record's header → **More → Suggest a title with AI** {since=0.18.0} (for records whose title is text).
 - A small window below the title shows up to three suggestions: short, neutral and with the words you would search for – the subject, the kind of document (invoice, contract, minutes …) and names, places or dates that identify it, in the language of the content. Pick one and change it in the field if you like: **Apply** renames the page as if you had typed it. **New suggestions** asks again; **Dismiss** or ++Esc++ leaves the title as it is.
 - The AI reads the text of the page and of its files – PDFs, Office documents and scans as recognised for the search (OCR), handwriting on PDFs. If a file has not been read yet, Flowplan says there is nothing to name instead of guessing.
 - **Hint next to the title:** if a title looks like a file name or a placeholder – a file extension at the end, camera and scanner names such as "IMG_1234", only a date, "Untitled" or "Document (3)", long runs of underscores or hex – and the page has content, **Suggest a better title?** appears next to it. Nothing is sent to the AI until you tap it. The **×** hides the hint for this page; your browser remembers that.

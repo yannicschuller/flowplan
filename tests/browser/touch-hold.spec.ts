@@ -96,6 +96,21 @@ test("a finger held on a tab or a group opens its menu", async ({ page }) => {
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
 });
 
+test("a finger held on a space's heading opens its menu, without folding it", async ({ page }) => {
+  test.skip(!onPhone(page) || !process.env.FLOWPLAN_DATA_DIR, "By touch, with the server's data.");
+  const { spaceId } = await setup(page);
+  await page.goto("/#home");
+  await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü|Navigation/ }).first().tap();
+  const heading = page.locator(`.nav-section[data-space-id="${spaceId}"] .space-toggle`);
+  await expect(heading).toBeInViewport({ timeout: LOAD });
+  const folded = await heading.getAttribute("aria-expanded");
+  await finger(page, heading);
+  const menu = page.getByRole("menu", { name: /^Aktionen für / });
+  await expect(menu.getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "In den Papierkorb …", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(heading).toHaveAttribute("aria-expanded", folded!);
+});
+
 test("a finger held on a page of an overview offers the ways to open it, back closes them", async ({ page }) => {
   test.skip(!onPhone(page) || !process.env.FLOWPLAN_DATA_DIR, "By touch, with the server's data.");
   test.setTimeout(90_000);

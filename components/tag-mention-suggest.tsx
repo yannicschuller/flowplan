@@ -18,7 +18,8 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { layerHost } from "./layer-host";
+import { layerHost, takeTextEscape } from "./layer-host";
+import { useSuggestAria } from "./suggest-aria";
 import { TagSymbol } from "./tag-symbol";
 import { placeAtCaret } from "@/lib/caret-popover";
 import { followScroll, stopFollowing } from "@/lib/scroll-follow";
@@ -228,6 +229,9 @@ function TagSuggestMenu({
     },
     [controller],
   );
+  // Ahead of the dialog of a record, which would close.
+  useEffect(() => takeTextEscape(() => controller.view, () => !!controller.list?.count), [controller]);
+  useSuggestAria(controller.view?.dom, count ? `${id}-list` : undefined, `${id}-${chosen}`);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>(`[data-index="${chosen}"]`)?.scrollIntoView({ block: "nearest" });
   }, [chosen]);
@@ -276,9 +280,9 @@ function TagSuggestMenu({
     <div
       ref={box}
       className="fp-select-list fixed tag-suggest-list tag-mention-suggest"
+      id={`${id}-list`}
       role="listbox"
       aria-label={t("Passende Tags", "Matching tags")}
-      aria-activedescendant={`${id}-${chosen}`}
       aria-busy={busy || undefined}
       data-no-edge-swipe=""
       // Clicks and taps keep the caret (and the keyboard) in the text.

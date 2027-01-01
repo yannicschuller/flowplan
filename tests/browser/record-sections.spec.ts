@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { recordAction } from "./phone-record";
+import { recordMenuItem } from "./phone-record";
 
 // Sections of a record's properties (#646): with "Layout anpassen" open an
 // editor adds a section, moves properties into it (the move dialog, Alt +
@@ -70,7 +70,7 @@ test("record properties are grouped in sections that fold and go away again", as
   await expect(entry.getByRole("button", { name: "Abschnitt", exact: true })).toHaveCount(0);
 
   // Add a section.
-  await recordAction(page, entry, "Layout anpassen");
+  await recordMenuItem(page, entry, "Layout anpassen");
   await entry.getByRole("button", { name: "Abschnitt", exact: true }).click();
   await entry.getByRole("textbox", { name: "Name des neuen Abschnitts" }).fill("Kontakt");
   await page.keyboard.press("Enter");
@@ -118,7 +118,7 @@ test("record properties are grouped in sections that fold and go away again", as
     .toEqual([["Kontakt", inSection.map((n) => ids[n])]]);
 
   // Fold the section: kept after reloading (this browser).
-  await recordAction(page, entry, "Layout anpassen");
+  await recordMenuItem(page, entry, "Layout anpassen");
   const toggle = entry.getByRole("button", { name: /^Kontakt/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
@@ -133,7 +133,7 @@ test("record properties are grouped in sections that fold and go away again", as
   await expect.poll(() => arrangement(page)).toEqual({ top: names.filter((n) => !inSection.includes(n)), sections: [{ name: "Kontakt", fields: inSection }] });
 
   // Rename, then delete: its properties come back to the top.
-  await recordAction(page, entry, "Layout anpassen");
+  await recordMenuItem(page, entry, "Layout anpassen");
   await entry.getByRole("button", { name: "Abschnitt „Kontakt“ umbenennen" }).click();
   await entry.getByRole("textbox", { name: "Name des Abschnitts" }).fill("Erreichbarkeit");
   await page.keyboard.press("Enter");

@@ -39,7 +39,7 @@ Markdown kennt nicht alle Blöcke von Flowplan (etwa Spalten). Whiteboards liege
 
 ## Git-Export eines Bereichs
 
-Statt eines Repositorys für die ganze Instanz richtet die Eigentümerin oder der Eigentümer eines Bereichs selbst ein Repository für diesen Bereich ein: **Bereich verwalten → Git-Export** (über `…` neben dem Bereich oder **Einstellungen → Bereiche**). Die Administration schaltet die Funktion nur ein:
+Statt eines Repositorys für die ganze Instanz richtet die Eigentümerin oder der Eigentümer eines Bereichs selbst ein Repository für diesen Bereich ein: **Bereichseinstellungen … → Git-Export** (über `…` neben dem Bereich oder **Einstellungen → Bereiche**). Die Administration schaltet die Funktion nur ein:
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |

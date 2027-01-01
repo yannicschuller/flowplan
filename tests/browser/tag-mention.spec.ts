@@ -45,7 +45,7 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   if (shots) await page.screenshot({ path: `${shots}/tag-mention-list-${info.project.name}-${scheme}.png` });
   await page.keyboard.press("Enter");
   await expect(list).toHaveCount(0);
-  const chip = editor.locator(`span.tag-mention[data-tag="${roadmap}"]`);
+  const chip = editor.locator(`a.tag-mention[data-tag="${roadmap}"]`);
   await expect(chip).toHaveText(`#${s}Roadmap`);
   await expect(chip).toHaveClass(/page-tag-teal/);
   // Drawn in that colour, not only named so: in v0.14.0 a rule of
@@ -72,14 +72,14 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   await page.keyboard.press("ArrowDown");
   await expect(list.getByRole("option", { selected: true })).toHaveText(`#${s}Rollout`);
   await list.getByRole("option", { name: `#${s}Rollout` }).click();
-  await expect(editor.locator("span.tag-mention")).toHaveCount(2);
+  await expect(editor.locator("a.tag-mention")).toHaveCount(2);
 
   // A name no tag has: "Tag „…“ erstellen" creates it in the page's space.
   await page.keyboard.type(`#${s}Neu`);
   await expect(list.getByRole("option")).toHaveText([`Tag „${s}Neu“ erstellen`]);
   await page.keyboard.press("Enter");
-  await expect(editor.locator("span.tag-mention")).toHaveCount(3);
-  await expect(editor.locator("span.tag-mention").nth(2)).toHaveText(`#${s}Neu`);
+  await expect(editor.locator("a.tag-mention")).toHaveCount(3);
+  await expect(editor.locator("a.tag-mention").nth(2)).toHaveText(`#${s}Neu`);
   await expect
     .poll(async () => ((await (await page.request.get(`/api/tags?workspace=${workspaceId}`)).json()) as { tags: { name: string }[] }).tags.some((t) => t.name === `${s}Neu`))
     .toBe(true);
@@ -116,6 +116,12 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
 
   // A click on the chip opens the tag's pages.
   await chip.click();
+  await expect(page).toHaveURL(new RegExp(`#tags/${roadmap}$`));
+  // It is a link, for the keyboard as well (#2023).
+  await page.goto(`/#page=${pageId}`);
+  await expect(chip).toHaveAttribute("href", `#tags/${roadmap}`);
+  await chip.focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`#tags/${roadmap}$`));
   expect(errors).toEqual([]);
 });

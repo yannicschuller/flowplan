@@ -92,7 +92,7 @@ In Markdown steht eine Regel wie bei Obsidian Tasks vor dem Datum: `- [ ] Müll 
 
 ## Erinnerungen an Seiten {since=0.13.0}
 
-**⋯ → Erinnern …** im Menü einer Seite (bei einem Eintrag in seinem Menü **⋯** oder im Rechtsklick-Menü der Tabelle) erinnert dich zu einer Zeit deiner Wahl an die Seite: **In 1 Stunde**, **Morgen, 9:00**, **Nächsten Montag, 9:00** oder **Eigene Zeit …** mit Datum und Uhrzeit, in der Zeitzone deines Geräts. Zu dieser Minute kommt eine Benachrichtigung **Seiten-Erinnerungen** mit deiner optionalen Notiz (wie unter [Benachrichtigungen](/notifications) eingestellt); ein Klick öffnet die Seite.
+**⋯ → Mehr → Erinnern …** im Menü einer Seite (bei einem Eintrag in seinem Menü **⋯** oder im Rechtsklick-Menü der Tabelle) erinnert dich zu einer Zeit deiner Wahl an die Seite: **In 1 Stunde**, **Morgen, 9:00**, **Nächsten Montag, 9:00** oder **Eigene Zeit …** mit Datum und Uhrzeit, in der Zeitzone deines Geräts. Zu dieser Minute kommt eine Benachrichtigung **Seiten-Erinnerungen** mit deiner optionalen Notiz (wie unter [Benachrichtigungen](/notifications) eingestellt); ein Klick öffnet die Seite.
 
 Erinnerungen sind privat: für andere unsichtbar, nicht in der Aktivität der Seite. **Meine Erinnerungen** oben in **Meine Aufgaben** listet deine offenen, die nächste zuerst – Zeit oder Notiz ändern, Seite öffnen oder löschen. Ohne Leserecht zu der Zeit oder mit der Seite im Papierkorb verfällt sie ungesehen; Erinnerungen an [archivierte Seiten](/archive-and-upkeep) kommen weiter an. Wird die Seite endgültig gelöscht, gehen sie mit.
 
@@ -100,7 +100,7 @@ Erinnerungen sind privat: für andere unsichtbar, nicht in der Aktivität der Se
 
 ## Aufgaben in eine Datenbank verschieben {since=0.11.1}
 
-Die Aufgaben eines Dokuments verschiebst du so in eine Aufgaben-Datenbank: **⋯** → **Aufgaben in Datenbank verschieben …** (nur bei Dokumenten mit Aufgaben, die du bearbeiten darfst). Wähle eine Datenbank, in der du Einträge erstellen darfst, und ordne die Felder zu:
+Die Aufgaben eines Dokuments verschiebst du so in eine Aufgaben-Datenbank: **⋯ → Mehr** → **Aufgaben in Datenbank verschieben …** (nur bei Dokumenten mit Aufgaben, die du bearbeiten darfst). Wähle eine Datenbank, in der du Einträge erstellen darfst, und ordne die Felder zu:
 
 - Der Text der Aufgabe wird zum Titel, weitere Absätze darunter zum Inhalt des Eintrags.
 - **Erledigt** kommt in einen Status (du wählst die Option für erledigte und für offene Aufgaben) oder in ein Häkchen. Abgebrochene Aufgaben zählen als erledigt, „In Arbeit“ und „Verschoben“ als offen.

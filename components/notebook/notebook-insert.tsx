@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Image as ImageIcon, Images, Plus, Sticker } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
-import { useMenuPlacement } from "../ink/menu-placement";
+import { InkMenu } from "../ink/ink-menu";
 import type { InkEditor } from "../ink/use-ink-editor";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { placeImage } from "@/lib/ink/image";
@@ -17,7 +17,6 @@ import { inkId, type InkImage } from "@/lib/ink/model";
 import { isPicture, notebookPictures, PICTURE_TYPES, preparePicture, uploadToPage, type NotebookPicture } from "./notebook-media";
 import { StickerPanel } from "./sticker-panel";
 import { CLIP_TYPE, getClip, type PdfClip } from "@/lib/pdf-clip";
-import { useBackLayer } from "../use-back-layer";
 
 type XY = { x: number; y: number };
 // Points per pixel of a picture (96 per inch).
@@ -166,31 +165,11 @@ export type NotebookInsert = ReturnType<typeof useNotebookInsert>;
 // The "Insert" button of the notebook bar and what it opens.
 export function NotebookInsertMenu({ pageId, editor, insert, current, onError }: { pageId: string; editor: InkEditor; insert: NotebookInsert; current: () => string; onError: (message: string) => void }) {
   const t = useT();
-  const placeMenu = useMenuPlacement();
   const [open, setOpen] = useState(false);
   const [pictures, setPictures] = useState<NotebookPicture[] | null>(null);
   const [stickers, setStickers] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
-  const anchor = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
-  useBackLayer(open, () => setOpen(false));
   const choose = (input: React.RefObject<HTMLInputElement | null>) => {
     setOpen(false);
     input.current?.click();
@@ -209,7 +188,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
     if (files.length) void insert.insertFiles(files);
   };
   return (
-    <div className="notebook-menu-anchor" ref={anchor}>
+    <div className="notebook-menu-anchor">
       <button
         type="button"
         className="icon-button"
@@ -222,7 +201,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
         <ImageIcon size={18} />
       </button>
       {open && (
-        <div ref={placeMenu} className="ink-menu notebook-menu" role="menu" aria-label={t("Einfügen", "Insert")}>
+        <InkMenu label={t("Einfügen", "Insert")} className="notebook-menu" close={() => setOpen(false)}>
           <button type="button" role="menuitem" onClick={() => choose(fileInput)}>
             <Plus size={16} /> {t("Bild aus Datei …", "Picture from file …")}
           </button>
@@ -242,7 +221,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
           >
             <Sticker size={16} /> {t("Sticker …", "Stickers …")}
           </button>
-        </div>
+        </InkMenu>
       )}
       <input ref={fileInput} type="file" accept={`${PICTURE_TYPES},application/pdf`} multiple hidden onChange={onFiles} />
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={onFiles} />

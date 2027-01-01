@@ -171,8 +171,6 @@ test("full width for a folder and its subfolders, also a new one (#1899)", async
   const openAppearance = async () => {
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
     await menuLevel(page, "Darstellung");
-    const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
-    if (await appearance.count()) await appearance.click();
   };
   const width = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
   const below = page.getByRole("menuitemcheckbox", { name: /Auch in Unterordnern/ });
@@ -181,12 +179,6 @@ test("full width for a folder and its subfolders, also a new one (#1899)", async
   await expect(content).not.toHaveClass(/full-width/);
   await openAppearance();
   await expect(below).not.toBeChecked();
-  if (info.project.name !== "mobile") {
-    // Over to the submenu the way a hand moves (as in compact-header.spec.ts):
-    // a jump leaves the submenu's pointer grace area and closes it.
-    const box = (await below.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-  }
   await below.click();
   await expect(content).toHaveClass(/full-width/);
 

@@ -44,6 +44,7 @@ import type { BorderArea, BorderStyle, BorderType } from "@ironcalc/wasm";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadRecentColors, rememberColor } from "@/lib/ink/presets";
 import { useT } from "../../i18n";
+import { useMedia } from "../../use-media";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
@@ -104,10 +105,12 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
     </Dropdown.Root>
   );
 }
+// With `checked` (also false) one of several choices.
 export function Item({ icon, children, hint, checked, danger, disabled, onSelect, keep }: { icon?: ReactNode; children: ReactNode; hint?: string; checked?: boolean; danger?: boolean; disabled?: boolean; onSelect: () => void; keep?: boolean }) {
   return (
     <Dropdown.Item
       className={`dropdown-item${danger ? " danger" : ""}`}
+      {...(checked === undefined ? {} : { role: "menuitemradio", "aria-checked": checked })}
       disabled={disabled}
       onSelect={(event) => {
         if (keep) event.preventDefault();
@@ -117,7 +120,7 @@ export function Item({ icon, children, hint, checked, danger, disabled, onSelect
       {icon}
       <span>{children}</span>
       {hint && <span className="sheet-menu-hint">{hint}</span>}
-      {checked !== undefined && (checked ? <Check className="sheet-menu-check" aria-label="✓" /> : null)}
+      {checked && <Check className="sheet-menu-check" data-state="checked" aria-hidden />}
     </Dropdown.Item>
   );
 }
@@ -130,7 +133,7 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
     [recent, setRecent] = useState(loadRecentColors),
     [picked, setPicked] = useState(/^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : "#1c6fd6");
   const one = (colour: string) => (
-    <Dropdown.Item key={colour} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
+    <Dropdown.Item key={colour} className="sheet-swatch" role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
   );
   if (own)
     return (
@@ -194,6 +197,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     language = view.language,
     hex = (colour: Parameters<typeof view.live.resolveColor>[0]) => (colour ? view.live.resolveColor(colour) : "");
   const [line, setLine] = useState<{ style: string; colour: string }>({ style: "thin", colour: "#000000" });
+  // By touch these two stand outside what scrolls sideways, always in view.
+  const pinned = useMedia("(pointer: coarse)");
   const stay = (event: { preventDefault: () => void }) => event.preventDefault();
   // A tool pressed: what is being written goes in first.
   const tool = (label: string, icon: ReactNode, act: () => void, more: { pressed?: boolean; disabled?: boolean; shortcut?: string } = {}) => (
@@ -251,8 +256,39 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     ["ROUND", t("Runden", "Round||number")],
     ["TODAY", t("Heutiges Datum", "Today's date")],
   ];
+  const data = (
+    <Menu grid={grid} label={t("Daten", "Data")} trigger={opener(t("Daten", "Data"), <Funnel />)}>
+      <SortItems view={view} t={t} />
+      <Line />
+      <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
+        {t("Bedingte Formatierung …", "Conditional formatting …")}
+      </Item>
+      <Item icon={<ListChecks />} onSelect={() => show("list")}>
+        {t("Auswahlliste …", "Dropdown list …")}
+      </Item>
+      <Line />
+      <Item icon={<ChartBar />} onSelect={() => show("chart")}>
+        {t("Diagramm einfügen …", "Insert chart …")}
+      </Item>
+      <Item icon={<Database />} onSelect={() => show("database")}>
+        {t("Flowplan-Datenbank einfügen …", "Insert Flowplan database …")}
+      </Item>
+    </Menu>
+  );
+  const search = (
+    <IconButton
+      size="sm"
+      icon={<MagnifyingGlass />}
+      label={`${t("Suchen und ersetzen", "Find and replace")} (${modifier}F)`}
+      onClick={() => {
+        grid.settle();
+        find();
+      }}
+    />
+  );
   return (
     <div className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
+      <div className="sheet-tools-scroll">
       {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: `${modifier}Z` })}
       {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: `${modifier}Y` })}
       <span className="sheet-rule" aria-hidden />
@@ -341,6 +377,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
             <Dropdown.Item
               key={colour}
               className="sheet-swatch"
+              role="menuitemradio"
+              aria-checked={line.colour === colour}
               ref={swatch(colour)}
               aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)}
               data-active={line.colour === colour || undefined}
@@ -442,33 +480,16 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           </Item>
         ))}
       </Menu>
-      <Menu grid={grid} label={t("Daten", "Data")} trigger={opener(t("Daten", "Data"), <Funnel />)}>
-        <SortItems view={view} t={t} />
-        <Line />
-        <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
-          {t("Bedingte Formatierung …", "Conditional formatting …")}
-        </Item>
-        <Item icon={<ListChecks />} onSelect={() => show("list")}>
-          {t("Auswahlliste …", "Dropdown list …")}
-        </Item>
-        <Line />
-        <Item icon={<ChartBar />} onSelect={() => show("chart")}>
-          {t("Diagramm einfügen …", "Insert chart …")}
-        </Item>
-        <Item icon={<Database />} onSelect={() => show("database")}>
-          {t("Flowplan-Datenbank einfügen …", "Insert Flowplan database …")}
-        </Item>
-      </Menu>
+      {!pinned && data}
       {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
-      <IconButton
-        size="sm"
-        icon={<MagnifyingGlass />}
-        label={`${t("Suchen und ersetzen", "Find and replace")} (${modifier}F)`}
-        onClick={() => {
-          grid.settle();
-          find();
-        }}
-      />
+      {!pinned && search}
+      </div>
+      {pinned && (
+        <div className="sheet-tools-end">
+          {data}
+          {search}
+        </div>
+      )}
     </div>
   );
 }

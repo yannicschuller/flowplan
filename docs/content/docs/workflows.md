@@ -50,7 +50,7 @@ Weitere Workflows findest du im [Marketplace](/marketplace). Einen eigenen Workf
 - **Knotenliste** links: Auslöser, Logik, Einträge, Seiten, Benachrichtigen, KI, HTTP – mit Suche. Ziehen oder anklicken (hängt hinter dem gewählten Knoten an).
 - **Knoten** zeigen Symbol, Bezeichnung und eine Zeile Zusammenfassung; ein Punkt markiert Fehler oder Warnungen der Prüfung. Das ⚡ heißt: läuft sofort beim Speichern des Eintrags (der „Sofortteil“).
 - **Seitenpanel** rechts: die Einstellungen des gewählten Knotens, „Bei Fehler“, Notiz und Ein-/Ausgabe des letzten Tests.
-- **Liste** zeigt denselben Ablauf als Gliederung – voll per Tastatur bedienbar. **Aufräumen** ordnet die Knoten von links nach rechts.
+- **Liste** zeigt denselben Ablauf als Gliederung – voll per Tastatur bedienbar. **⋯ → Aufräumen** {since=0.18.0} ordnet die Knoten von links nach rechts.
 - Mehrere Personen bearbeiten denselben Entwurf gleichzeitig; was läuft, ändert sich erst mit **Aktivieren**.
 
 ## Platzhalter und Filter
@@ -89,7 +89,7 @@ Tests nutzen immer den Entwurf. Das Ergebnis steht als Statusring an jedem Knote
 
 ## Einstellungen des Workflows {since=0.10.0}
 
-Das Zahnrad oben im Editor öffnet **Einstellungen des Workflows**. Sie gehören zum Entwurf und gelten ab dem nächsten Aktivieren.
+**⋯** oben im Editor öffnet die **Einstellungen des Workflows** {since=0.18.0}. Sie gehören zum Entwurf und gelten ab dem nächsten Aktivieren.
 
 **KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen** – standardmäßig aus. Dann darf nicht aus einer KI-Antwort, einer HTTP-Antwort oder aus Daten, die der Auslöser von außen bringt (Formularantworten, Webhook-Inhalte, eingehende E-Mails, Kommentartexte), kommen,
 
@@ -143,7 +143,7 @@ Inhaltsarchive und der [Instanzumzug](/move-instance) nehmen Workflows mit Entwu
 - **Telefon**: Status mit Ein/Aus-Schalter, der Ablauf als Liste, Läufe und Freigaben. Bearbeitet wird auf Tablet oder Computer.
 - **Freigaben**: Die Benachrichtigung öffnet die Workflow-Seite mit dem Reiter **Freigaben** – Nachricht, Kommentar, **Ablehnen** oder **Genehmigen**.
 - **Freigaben in der App**: In der iPhone- und Android-App trägt die Mitteilung die Knöpfe **Genehmigen** und **Ablehnen**, sofern Mitteilungen auf dem Sperrbildschirm ihren Text zeigen. **Genehmigen** fragt vorher Face ID, Touch ID oder den Fingerabdruck ab – ohne Biometrie öffnet sich stattdessen der Reiter **Freigaben**. **Ablehnen** geht ohne Biometrie, das Telefon muss aber entsperrt sein. Das Gerät muss angemeldet und in den letzten 14 Tagen aktiv gewesen sein; auf Android öffnet das allererste Genehmigen einmal den Reiter, weil dabei der Schlüssel angelegt wird.
-- **Tablet**: der volle Editor; Verbinden auch per Tippen auf einen Ausgang und dann das Ziel.
+- **Tablet**: der volle Editor; Verbinden auch per Tippen auf einen Ausgang und dann das Ziel oder mit **Verbinden …** im Panel des Knotens. Eine ausgewählte Verbindung hat einen Knopf, der sie entfernt. {since=0.18.0}
 
 ## Tastatur
 
@@ -151,7 +151,7 @@ Inhaltsarchive und der [Instanzumzug](/move-instance) nehmen Workflows mit Entwu
 | --- | --- |
 | <kbd>Tab</kbd> / ++Umschalt Tab++ | zwischen Knoten |
 | Pfeiltasten (mit <kbd>Umschalt</kbd> weiter) | gewählten Knoten verschieben |
-| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Panel öffnen / schließen |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | ins Panel des Knotens / zurück zum Knoten, noch einmal schließt es {since=0.18.0} |
 | <kbd>A</kbd> | Knoten anhängen |
 | <kbd>C</kbd> | verbinden mit … |
 | <kbd>Entf</kbd> | löschen |
@@ -183,7 +183,7 @@ Workflows lassen sich per [REST-API](/api-and-webhooks#workflows) anlegen, prüf
 
 ## Häufige Fragen
 
-**Ersetzen Workflows die Automationen der Datenbanken?** Nein. Die einfachen Regeln bleiben im Formular unter **… → Automationen** und laufen über dieselbe Engine. Jede Regel lässt sich mit **Im Canvas öffnen** zu einem Workflow erweitern, siehe [Automationen](/projects-and-tickets#automationen).
+**Ersetzen Workflows die Automationen der Datenbanken?** Nein. Die einfachen Regeln bleiben im Formular unter **… → Regeln → Automationen** und laufen über dieselbe Engine. Jede Regel lässt sich mit **Im Canvas öffnen** zu einem Workflow erweitern, siehe [Automationen](/projects-and-tickets#automationen).
 
 **Warum sehe ich eine Workflow-Seite nicht?** Gäste sehen keine Workflow-Seiten. Sonst gelten die normalen Seitenrechte.
 
