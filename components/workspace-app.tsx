@@ -138,7 +138,6 @@ import { aiUsable } from "@/lib/ai/client";
 import type { AiCardsStart } from "./study/ai-cards";
 import type { CommandAction, CommandPaletteProps, PaletteDeck, PaletteHandle, PaletteOpenOptions } from "./command-palette";
 import { PageIconPicker } from "./page-icon-picker";
-import { VersionChanges } from "./version-changes";
 import { LinkPreview } from "./link-preview";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "./pointer-drag";
 import {
@@ -358,7 +357,6 @@ import {
 } from "./ui";
 import { Button, CountBadge, EmptyState, SectionHeader } from "./ui-kit";
 import type { DatabaseData } from "./database-view";
-import { MovePageDialog } from "./move-page-dialog";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 import { allowedTargets, moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
@@ -500,6 +498,7 @@ import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { formatDateTime, primeClockPref, reportDeviceClock, reportDeviceZone, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
+import { setWeekNumbersLocal } from "@/lib/week-numbers-pref-client";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
@@ -580,6 +579,11 @@ const StudyAnkiImport = dynamic(() => loadView(() => import("./study/anki-import
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
 // "Eingang sortieren" (#940): loaded when opened.
 const InboxSort = dynamic(() => loadView(() => import("./inbox-sort")), { ssr: false });
+// A version compared with the page (its history), loaded when opened.
+const VersionChanges = dynamic(() => loadView(() => import("./version-changes").then((m) => m.VersionChanges)), { ssr: false });
+// "Verschieben nach …" of a page: loaded when first opened, then it stays (it
+// moves out on closing).
+const MovePageDialog = dynamic(() => loadView(() => import("./move-page-dialog").then((m) => m.MovePageDialog)), { ssr: false });
 // "Erinnern …" of a page or record (#810), loaded when opened.
 const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder")), { ssr: false });
 // Folders (#1658): the view, and files dragged onto a folder in the tree.
@@ -1071,7 +1075,8 @@ export default function WorkspaceApp({
     // Quick filter above the page tree.
     [treeFilter, setTreeFilter] = useState(""),
     [online, setOnline] = useState(true),
-    [move, setMove] = useState(false),
+    // null: not opened yet.
+    [move, setMove] = useState<boolean | null>(null),
     // Right click on a page in the sidebar: its actions at the pointer.
     // `today`: the menu of a journal's "Heute" favourite (#537).
     // tree: opened on a row of the page tree (not on a favourite).
@@ -1363,6 +1368,8 @@ export default function WorkspaceApp({
   // app's device clock) renders the workspace again.
   primeClockPref(boot.clock);
   useEffect(() => setClockPrefLocal(boot.clock), [boot.clock]);
+  // "Kalenderwochen" in the small calendars (#1904, lib/week-numbers-pref.ts).
+  useEffect(() => setWeekNumbersLocal(boot.weekNumbers), [boot.weekNumbers]);
   // The device's clock for texts without a request (#1276): reported once
   // per session when it differs from what the server knows.
   useEffect(() => {
@@ -11804,34 +11811,36 @@ export default function WorkspaceApp({
           }}
         />
       )}
-      <MovePageDialog
-        open={move}
-        onClose={() => setMove(false)}
-        page={activePages.find((p) => p.id === pageId)}
-        workspaces={boot.workspaces}
-        currentWorkspace={boot.workspace.id}
-        current={{ spaces: boot.spaces, pages: activePages }}
-        onMove={async ({ spaceId: target, parentId, parentRowId, workspaceId, meta }) => {
-          const moved = pageId;
-          const r = await act({
-            action: "page.move",
-            workspaceId: boot.workspace.id,
-            pageId: moved,
-            parentId,
-            ...(parentId && parentRowId ? { parentRowId } : {}),
-            spaceId: target,
-            // Tags and properties of the source space, as chosen (#136).
-            ...(meta ? { meta } : {}),
-          });
-          if (!r) return false;
-          // Follow the page into the other workspace. The move is done, so
-          // the dialog closes now; switching and loading the page show their
-          // own progress (and report their own errors) behind it.
-          if (workspaceId !== boot.workspace.id && moved)
-            void switchWorkspace(workspaceId).then(() => openPage(moved));
-          return true;
-        }}
-      />
+      {move !== null && (
+        <MovePageDialog
+          open={move}
+          onClose={() => setMove(false)}
+          page={activePages.find((p) => p.id === pageId)}
+          workspaces={boot.workspaces}
+          currentWorkspace={boot.workspace.id}
+          current={{ spaces: boot.spaces, pages: activePages }}
+          onMove={async ({ spaceId: target, parentId, parentRowId, workspaceId, meta }) => {
+            const moved = pageId;
+            const r = await act({
+              action: "page.move",
+              workspaceId: boot.workspace.id,
+              pageId: moved,
+              parentId,
+              ...(parentId && parentRowId ? { parentRowId } : {}),
+              spaceId: target,
+              // Tags and properties of the source space, as chosen (#136).
+              ...(meta ? { meta } : {}),
+            });
+            if (!r) return false;
+            // Follow the page into the other workspace. The move is done, so
+            // the dialog closes now; switching and loading the page show their
+            // own progress (and report their own errors) behind it.
+            if (workspaceId !== boot.workspace.id && moved)
+              void switchWorkspace(workspaceId).then(() => openPage(moved));
+            return true;
+          }}
+        />
+      )}
       {reminderFor && <PageReminderDialog target={reminderFor} onClose={() => setReminderFor(null)} />}
       {inboxSort && (
         <InboxSort

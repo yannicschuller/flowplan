@@ -44,6 +44,9 @@ import { SharedInteractions } from "./public-parts";
 import { LocalDay } from "./local-day";
 import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
+import { PublicWidthToggle } from "./public-width-toggle";
+import { publicWidthScript } from "@/lib/public-width";
+import { headers } from "next/headers";
 import { truncateTitle } from "@/lib/public-nav";
 import { publicBranding } from "@/lib/publication-meta";
 import { PublicBrand } from "./public-brand";
@@ -169,13 +172,18 @@ export async function renderPublicRecord(scope: RecordScope) {
   const branding = await publicBranding(page.workspace_id);
   const date = (value: number | string | null | undefined) => value && <LocalDay long at={typeof value === "number" ? value : Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   return (
-    <main className={["public-page", "public-record", page.full_width && "public-wide", ...publicAppearanceClasses(look)].filter(Boolean).join(" ")}>
+    <main className={["public-page", "public-record", page.full_width && "public-wide", ...publicAppearanceClasses(look)].filter(Boolean).join(" ")} suppressHydrationWarning>
+      {/* The reader's width before the text is painted (#2084, lib/public-width.ts). */}
+      <script nonce={(await headers()).get("x-nonce") || undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: publicWidthScript(row.id) }} />
       <WorkspaceThemeStyle look={await workspaceLook(page.workspace_id)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
       {/* The sharer's font, icon placement and done tasks (#526). */}
       <PersonalFontStyle font={look.font} />
       <header className="public-header">
         <PublicBrand brand={{ logo: branding.logo, name: branding.siteName }} place={scope.publication ? t("Veröffentlichter Eintrag", "Published record") : t("Geteilter Eintrag", "Shared record")} />
-        <PublicThemeToggle />
+        <span className="public-header-tools">
+          <PublicWidthToggle id={row.id} own={!!page.full_width} />
+          <PublicThemeToggle />
+        </span>
       </header>
       {scope.publication && (
         <div className="publication-meta">

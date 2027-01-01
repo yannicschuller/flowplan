@@ -21,7 +21,7 @@ import { publicBoardItems } from "@/lib/share-canvas";
 import { rowOrderRanks } from "@/lib/row-order";
 import { PageIcon } from "./ui";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { all, one } from "@/lib/db";
@@ -82,6 +82,8 @@ import { PUBLIC_RECORDS, recordCrumb, recordHref, recordsShown, viewHref, viewSc
 import { LocalDay } from "./local-day";
 import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
+import { PublicWidthToggle } from "./public-width-toggle";
+import { hasReadingWidth, publicWidthScript } from "@/lib/public-width";
 import { PublicSiteNav } from "./public-site-nav";
 import { showsSidebar, siteAncestors, siteNodes } from "@/lib/public-site";
 import { PublicBackLink, PublicViewMemory } from "./public-view-memory";
@@ -403,6 +405,10 @@ async function renderPublishedPage({
   // link (#280, components/shared-canvas.tsx), the picture until it starts.
   const liveCanvas =
     (page.kind === "notebook" || page.kind === "whiteboard") && context.role === "editor" && !page.locked && !(await isEncryptedPage(page));
+  // Normal or full width for readers (#2084, lib/public-width.ts): from the
+  // owner's setting; databases, whiteboards and notebooks have no choice.
+  const wide = !!page.full_width || (await folderWideFromAbove(page));
+  const widthChoice = hasReadingWidth(page.kind);
   const canvas = (picture: React.ReactNode) =>
     liveCanvas ? (
       <SharedCanvas
@@ -419,8 +425,11 @@ async function renderPublishedPage({
     );
   return (
     <main
-      className={`${publicPageClass({ wide: !!page.full_width || (await folderWideFromAbove(page)), database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
+      className={`${publicPageClass({ wide, database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
+      suppressHydrationWarning
     >
+      {/* The reader's width before the text is painted. */}
+      {widthChoice && <script nonce={(await headers()).get("x-nonce") || undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: publicWidthScript(root.id) }} />}
       {/* Past the tree of pages: the first Tab stop of a published site. */}
       {nodes && (
         <a className="skip-link" href="#page-title">
@@ -463,7 +472,10 @@ async function renderPublishedPage({
         ) : (
           <PublicBrand brand={{ logo: null, name: branding.siteName }} place={t("Geteilte Seite", "Shared page")} />
         )}
-        <PublicThemeToggle />
+        <span className="public-header-tools">
+          {widthChoice && <PublicWidthToggle id={root.id} own={wide} />}
+          <PublicThemeToggle />
+        </span>
       </header>
       {publication && (
         <div className="publication-meta">

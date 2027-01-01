@@ -71,6 +71,8 @@ You stay in the calendar afterwards, and the meeting shows on its day. A poll op
 | Monday | by ISO 8601: the week with the year's first Thursday |
 | Sunday | as in the US: the week with 1 January |
 
+In the small calendars you switch the week numbers on for yourself, on all devices: **Settings → Appearance & language → Week numbers**. They then show in the sidebar's **Calendar** tab (before the week and in the opened month), in the start page's month and in every date picker. The switch is off at first; calendar views and **All calendars** keep their own. {since=0.18.0}
+
 ## The same calendar on several devices {since=0.17.0}
 
 If you connected the same calendar on two devices, such as an iPhone and a Mac, its events appear twice. Merge them under **Settings → Calendars & issues → Connected calendars**: in the `⋯` menu of one choose **Merge with …** and the other calendar. The other one's database stays, this one goes to the trash, including properties and content you added there.

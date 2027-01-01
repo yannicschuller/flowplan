@@ -49,6 +49,7 @@ import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sideba
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
 import { deviceClock, deviceZone, setUserClock, userClock } from "./user-clock";
+import { setUserWeekNumbers, userWeekNumbers } from "./user-week-numbers";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
@@ -674,6 +675,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     taskDoneSound: await userTaskDoneSound(user.id),
     // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
     clock: await userClock(user.id),
+    // "Kalenderwochen" in the small calendars (#1904, lib/week-numbers-pref.ts).
+    weekNumbers: await userWeekNumbers(user.id),
     // The device clock the server knows for the person (#1276): the page
     // reports its own once per session when it differs (PUT /api/me/device-clock).
     deviceHours24: await deviceClock(user.id),
@@ -1840,6 +1843,10 @@ async function runCommand(
       // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
       case "profile.clock":
         result = await setUserClock(user, b.clock);
+        break;
+      // "Kalenderwochen": the week numbers in the small calendars (#1904, lib/week-numbers-pref.ts).
+      case "profile.weekNumbers":
+        result = await setUserWeekNumbers(user, b.weekNumbers);
         break;
       // "Aufgaben verschieben": the options of "Verschieben nach …" in My tasks (#1031, lib/postpone-options.ts).
       case "profile.postponeOptions":

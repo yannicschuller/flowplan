@@ -2,11 +2,14 @@
 // shows as one continuous grid (a saved range, all records or – without
 // either – the current period plus whatever the records need), the zoom in
 // pixels per day, zooming around the cursor, the step of the arrows, ISO
-// calendar weeks and the two rows of the axis. Pure and free of imports, so
+// calendar weeks and the two rows of the axis. Pure, its only import the days and
+// calendar weeks (lib/iso-week.ts), so
 // the published timeline (components/public-timeline.tsx) can use it
 // without the app's code; the tests call it directly.
 
-export const DAY = 86400000;
+import { DAY, epoch, isoWeek, parts } from "./iso-week";
+export { DAY, epoch, isoWeek } from "./iso-week";
+
 // The zoom steps of the scale menu (the main control); the zoom in
 // between is continuous.
 export const SCALES = ["day", "week", "twoWeeks", "month", "quarter", "year", "fiveYears"] as const;
@@ -52,16 +55,6 @@ export const sliderToZoom = (value: number) =>
 // The zoom that shows `days` in `pixels`.
 export const fitDayWidth = (days: number, pixels: number) => clampDayWidth(pixels / Math.max(1, days));
 
-export function epoch(year: number, month: number, date: number) {
-  const d = new Date(0);
-  d.setUTCFullYear(year, month, date);
-  d.setUTCHours(0, 0, 0, 0);
-  return d.getTime() / DAY;
-}
-const parts = (day: number) => {
-  const d = new Date(day * DAY);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth(), date: d.getUTCDate(), weekday: (d.getUTCDay() + 6) % 7 };
-};
 export function keyDay(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const day = Date.parse(value + "T00:00:00Z") / DAY;
@@ -212,14 +205,6 @@ export function initialLeft({ window, ranged, today, scale, visible, dayWidth }:
 // opening at the start of the period: such a day is no place someone chose.
 export const chosenLeft = (stored: number | null, visible: number, scale: Scale) =>
   stored !== null && visible < NARROW_LANES && periodBounds(stored, scale).start === stored ? null : stored;
-
-// ISO 8601 calendar week (weeks start on Monday, week 1 holds the first
-// Thursday of the year).
-export function isoWeek(day: number) {
-  const thursday = day - parts(day).weekday + 3,
-    year = parts(thursday).year;
-  return { year, week: Math.floor((thursday - epoch(year, 0, 1)) / 7) + 1 };
-}
 
 export type AxisUnit = "year" | "quarter" | "month" | "week" | "day";
 export type AxisSegment = {
