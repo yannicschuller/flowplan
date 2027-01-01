@@ -22,6 +22,9 @@ export type LiveKitOptions = {
   token: string;
   // The server's version, once known (the instance's monitoring).
   onServerVersion?: (version: string) => void;
+  // The connection broke off for good, and not by this side: `move` with a
+  // fresh token makes it again.
+  onLost?: () => void;
 };
 
 // The screen's sound is a publication of its own (ScreenShareAudio, which
@@ -30,13 +33,20 @@ const SLOTS = { audio: Track.Source.Microphone, camera: Track.Source.Camera, scr
 type Slot = keyof typeof SLOTS;
 
 export async function livekitTransport(options: LiveKitOptions): Promise<CallTransport> {
-  const room = new Room({ adaptiveStream: false, dynacast: true, disconnectOnPageLeave: true });
+  // Microphone, camera and screen are the session's: it stops them, and it
+  // leaves when the page goes (call-session.ts). They outlive a connection.
+  const room = new Room({ adaptiveStream: false, dynacast: true, disconnectOnPageLeave: false, stopLocalTrackOnUnpublish: false });
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of [...listeners]) listener();
   };
   let speaker = false;
   let closed = false;
+  // A disconnect of our own is under way (move), one after another.
+  let moving = false;
+  let moves: Promise<void> = Promise.resolve();
+  // Which connection this is, counted by `move`.
+  let connection = 0;
   let local: LocalTracks = { audio: null, camera: null, screen: null };
   const published: Record<Slot, MediaStreamTrack | null> = { audio: null, camera: null, screen: null, screenAudio: null };
   // Who is shown (null: nothing said yet – the first few cameras are taken).
@@ -84,7 +94,12 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     .on(RoomEvent.TrackUnmuted, () => emit())
     .on(RoomEvent.ActiveSpeakersChanged, () => emit())
     .on(RoomEvent.ConnectionStateChanged, () => emit())
-    .on(RoomEvent.Disconnected, () => emit());
+    // Its own new try succeeded: what was switched on or off meanwhile.
+    .on(RoomEvent.Reconnected, () => void sync())
+    .on(RoomEvent.Disconnected, () => {
+      emit();
+      if (!closed && !moving) options.onLost?.();
+    });
 
   async function connect(url: string, token: string) {
     await room.connect(url, token, { autoSubscribe: false });
@@ -93,21 +108,32 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     decideAll();
   }
 
-  // Publishes what this browser sends now (only while it may).
-  async function sync() {
-    if (closed || room.state !== "connected") return;
+  // Publishes what this browser sends now (only while it may). One round after
+  // another: two at once would send a track twice, and only one of them would
+  // ever be taken back. A round left over from an earlier connection stops.
+  let rounds: Promise<void> = Promise.resolve();
+  function sync() {
+    // Nothing to wait for: the connection comes back with a round of its own.
+    if (closed || room.state !== "connected") return Promise.resolve();
+    const on = connection;
+    return (rounds = rounds.then(() => publish(on)));
+  }
+  async function publish(on: number) {
     for (const slot of Object.keys(SLOTS) as Slot[]) {
+      if (closed || on !== connection || room.state !== "connected") return;
       const want = speaker ? (local[slot] ?? null) : null;
       const have = published[slot];
       if (want === have) continue;
       if (have) {
         await room.localParticipant.unpublishTrack(have, false).catch(() => {});
+        if (on !== connection) return;
         published[slot] = null;
       }
       if (want) {
         try {
           // A screen's sound is music or a video's: no pauses cut out (DTX).
           await room.localParticipant.publishTrack(want, { source: SLOTS[slot], simulcast: slot === "camera", ...(slot === "screenAudio" ? { dtx: false } : {}) });
+          if (on !== connection) return;
           published[slot] = want;
           if (slot === "camera") lowerCamera();
         } catch (error) {
@@ -166,7 +192,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
     },
     close() {
       closed = true;
-      void room.disconnect();
+      void room.disconnect(false);
     },
     setVisible(userIds, largeId) {
       const next = new Set(userIds);
@@ -202,13 +228,27 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       lowerCamera();
     },
     speaking: () => room.activeSpeakers.map((p) => peerOfIdentity(p.identity)).filter((id) => id !== options.selfId),
-    async move(access) {
-      for (const slot of Object.keys(SLOTS) as Slot[]) published[slot] = null;
-      await room.disconnect();
-      if (closed) return;
-      await connect(access.url, access.token);
-      await sync();
-      emit();
+    move(access) {
+      const go = async () => {
+        if (closed) return;
+        moving = true;
+        connection++;
+        rounds = Promise.resolve();
+        try {
+          for (const slot of Object.keys(SLOTS) as Slot[]) published[slot] = null;
+          await room.disconnect(false);
+          if (closed) return;
+          await connect(access.url, access.token);
+        } finally {
+          moving = false;
+        }
+        await sync();
+        emit();
+      };
+      const next = moves.then(go);
+      moves = next.catch(() => {});
+      return next;
     },
+    connected: () => room.state === "connected",
   };
 }

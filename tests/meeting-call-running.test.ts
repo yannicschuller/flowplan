@@ -88,7 +88,7 @@ test("a call whose people dropped out (stale) does not keep a meeting listed", a
   const m = await pastMeeting("Stale", 2 * 60 * MIN);
   const client = id();
   const { call } = await store.joinCall(mara, { kind: "meeting", id: m.id }, client);
-  await run("UPDATE call_members SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, call.id);
+  await run("UPDATE call_members SET seen_at=? WHERE call_id=?", Date.now() - 10 * 60_000, call.id);
   assert.equal((await listMeetings(mara, range())).meetings.find((i) => i.id === m.id), undefined);
   await run("DELETE FROM calls WHERE id=?", call.id);
 });

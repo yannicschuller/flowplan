@@ -48,8 +48,11 @@ export interface CallTransport {
   // The mesh: the connection to this peer starts over at the next setPeers
   // (their main device is another one now, lib/calls/store.ts "Promotion").
   forget?(id: string): void;
-  // Into another room of the call (a breakout room and back), with a new token.
+  // Into another room of the call (a breakout room and back), or back into
+  // the same one after the connection broke off, with a new token. What this
+  // browser sends goes on there.
   move?(access: { url: string; token: string }): Promise<void>;
+  connected?(): boolean;
   // The connection's statistics (cumulative, lib/calls/quality.ts): per
   // peer what arrives from them, and this browser's own link.
   stats?(): Promise<TransportStats>;

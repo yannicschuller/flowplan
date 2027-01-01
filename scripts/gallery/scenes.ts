@@ -3056,6 +3056,25 @@ const pages: Scene[] = [
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
   },
+  // The server away for a moment: the event stream ends, and only a proxy's
+  // error page answers. The call stays and says so after a few seconds.
+  {
+    id: "call-reconnecting",
+    group: "Pages",
+    title: "Call – the server is away for a moment",
+    covers: ["components/calls/call-stage.tsx", "components/calls/call-view-controls.tsx", "components/calls/call-session.ts"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      let opened = false;
+      await page.route("**/api/calls/stream?*", (route) => {
+        if (opened) return route.fulfill({ status: 502, contentType: "text/html", body: "Bad Gateway" });
+        opened = true;
+        return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'retry: 200\ndata: {"type":"ready"}\n\n' });
+      });
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call p.call-connecting").waitFor();
+    },
+  },
   // The call's settings over the page, at the camera and the backgrounds.
   {
     id: "call-settings",
