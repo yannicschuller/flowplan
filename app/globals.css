@@ -2257,6 +2257,7 @@ a.icon-button {
   color: var(--paint-blue-65-2);
 }
 /* Not a button where the icon cannot be changed: centred as in one. */
+.sk-icon-box,
 span.large-page-icon {
   align-items: safe center;
 }

@@ -61,6 +61,16 @@
 .sk-title-box > .sk.sk-page-title {
   width: min(420px, 62%);
 }
+.sk.sk-page-cover {
+  height: 180px;
+  margin: -10px 0 28px;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 767.98px) {
+  .sk.sk-page-cover {
+    height: 130px;
+  }
+}
 /* "+ Tag" and "+ Eigenschaft": in their own buttons' box (its height on
    phones too, app/page-properties.css). */
 .sk-properties-row {
@@ -212,6 +222,23 @@
 .sk.sk-board-card-title {
   width: 140px;
   height: 14px;
+}
+/* As the card's own icon and title (app/whiteboard-title-card.css), clear
+   of its button at the end. */
+.sk-board-card-mark {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 30px;
+  margin-inline-end: -2px;
+}
+.sk-board-card-name {
+  padding: 4px 30px 4px 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 /* Phones and small boards: the tools along the bottom (the board's dock). */
 @media (max-width: 760px), (max-height: 500px) {

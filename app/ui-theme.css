@@ -316,7 +316,7 @@
   inset: auto;
   margin: 0 0 var(--space-1);
 }
-[data-ui-default-icon="hidden"] .sk-head .sk-icon-box {
+[data-ui-default-icon="hidden"] .sk-head .sk-icon-box:not(.sk-chosen-icon) {
   display: none;
 }
 

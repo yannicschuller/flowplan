@@ -10,31 +10,31 @@
 // margins and breakpoints come from one place and the content replaces the
 // placeholder where it stands – on phones too. Only the bars themselves are
 // styled here (app/page-loading.css). Screen readers hear once that the
-// page loads (role="status"); the shapes are hidden from them.
+// page loads (role="status"); the shapes are hidden from them. Title and icon
+// that the page tree knows stand there as they will on the page, so the page
+// only fills in below its name.
 import { CalendarCheck, CheckSquare } from "@phosphor-icons/react";
 import { pageContentClass } from "./page-chrome";
 import { useT } from "./i18n";
 import { ListSkeleton, SettingsSkeleton, ViewShapeBody, type ViewShape } from "./skeleton";
 import { usePlaceholderFollows } from "@/lib/placeholder-chain";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
-import { pageSkeletonVariant, skeletonBlockRoom, type PageSkeletonVariant } from "@/lib/page-skeleton";
-import type { PageKind } from "@/lib/types";
+import { knownPageHead, pageSkeletonVariant, skeletonBlockRoom, type KnownPageHead, type PageSkeletonVariant } from "@/lib/page-skeleton";
+import type { Page, PageKind } from "@/lib/types";
+import { PageIcon } from "./ui";
 
 type Variant = PageSkeletonVariant;
 
 // The page's head: icon, title, "+ Tag + Eigenschaft" (only where they can
 // be added – a read-only page has no such row).
-function HeadShape({ properties }: { properties: boolean }) {
+function HeadShape({ properties, known, cover }: { properties: boolean; known: KnownPageHead; cover: boolean }) {
   const iconPlace = usePageIconPref();
   return (
     <>
+      {cover && <span className="sk sk-page-cover" aria-hidden="true" />}
       <div className={`sk-head${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
-        <span className="sk-icon-box">
-          <span className="sk sk-page-icon" />
-        </span>
-        <div className="sk-title-box">
-          <span className="sk sk-text sk-page-title" />
-        </div>
+        <span className={`sk-icon-box${known?.chosen ? " sk-chosen-icon" : ""}`}>{known ? <PageIcon name={known.icon} size={known.size} /> : <span className="sk sk-page-icon" />}</span>
+        <div className="sk-title-box">{known ? known.title : <span className="sk sk-text sk-page-title" />}</div>
       </div>
       {properties && (
         <div className="sk-page-properties" aria-hidden="true">
@@ -135,11 +135,22 @@ function BoardShape({ label, follows }: { label?: string; follows?: true }) {
 }
 
 // The whiteboard's title card over the board's top left.
-function BoardTitleCardShape() {
+function BoardTitleCardShape({ known }: { known: KnownPageHead }) {
   return (
     <div className="sk-board-card" aria-hidden="true">
-      <span className="sk sk-board-card-icon" />
-      <span className="sk sk-board-card-title" />
+      {known ? (
+        <>
+          <span className="sk-board-card-mark">
+            <PageIcon name={known.icon} size={20} />
+          </span>
+          <span className="sk-board-card-name">{known.title}</span>
+        </>
+      ) : (
+        <>
+          <span className="sk sk-board-card-icon" />
+          <span className="sk sk-board-card-title" />
+        </>
+      )}
     </div>
   );
 }
@@ -169,7 +180,7 @@ function useLabel(variant: Variant) {
 }
 
 type PageLoadingProps = {
-  page?: { kind?: PageKind | string; font?: string; locked?: number } | null;
+  page?: Partial<Pick<Page, "kind" | "font" | "locked" | "title" | "icon" | "icon_size" | "cover" | "journal_date">> | null;
   variant?: Variant;
   fullWidth?: boolean;
   editable?: boolean;
@@ -189,12 +200,13 @@ export function pageLoadingLayoutClass(variant: Variant) {
 
 /** A page that opens, inside its .page-layout (pageLoadingLayoutClass):
  *  the page's column with the shape of its kind. `page`: what the page tree
- *  knows of it (kind, font, lock) – unknown: a document. */
+ *  knows of it (kind, font, lock, title and icon) – unknown: a document. */
 export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, view, marker = true }: PageLoadingProps) {
   const variant = given ?? pageSkeletonVariant(page?.kind);
   const label = useLabel(variant);
   const follows = usePlaceholderFollows(!marker);
   const board = variant === "whiteboard";
+  const known = knownPageHead(page);
   // Locked pages show no handles, no toolbar and no "+ Tag".
   const writable = editable && !page?.locked;
   const kind = variant === "database" ? "database" : board ? "whiteboard" : (page?.kind ?? "document");
@@ -208,11 +220,12 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, ed
       {board ? (
         <>
           <BoardShape />
-          <BoardTitleCardShape />
+          <BoardTitleCardShape known={known} />
         </>
       ) : (
         <>
-          <HeadShape properties={writable} />
+          {/* A database's compact head, which the tree does not know, has no cover. */}
+          <HeadShape properties={writable} known={known} cover={!!page?.cover && variant !== "database"} />
           <BodyShape variant={variant} view={view} editable={writable} />
         </>
       )}
