@@ -8,15 +8,13 @@
 // middle clicks still open the file as before. Mounted once in the root
 // layout, like the PDF viewer's host (components/pdf-viewer.tsx).
 // The thumbnails of a Files cell (#1311, components/file-thumbnails.tsx)
-// open the viewer with all of the cell's images, to page through.
+// open the viewer with all of the cell's images, to page through. Every page
+// carries this host (app/layout.tsx), the sign-in page included: the viewer
+// itself loads with the first image that opens (components/image-viewer.tsx).
 import { useCallback, useEffect } from "react";
-import { loadView } from "./load-view";
-import dynamic from "next/dynamic";
+import { ImagesViewer } from "./image-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, OWN_FILE, fileImageGroup, isViewableImage, type FileImage } from "@/lib/file-image-group";
-// The viewer loads with the first image that opens: every page carries this
-// host (app/layout.tsx), the sign-in page included.
-const ImagesViewer = dynamic(() => loadView(() => import("./image-viewer").then((m) => ({ default: m.ImagesViewer })), { viewer: true }), { ssr: false });
 
 export { FILE_IMAGE_ATTRIBUTE, isViewableImage };
 // Images by name (shared records are rendered without their types).

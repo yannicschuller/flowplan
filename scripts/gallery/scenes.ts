@@ -9080,11 +9080,40 @@ const databaseScenes: Scene[] = [
     id: "database-table-wrapped-files-viewer",
     group: "Databases",
     title: "Table with wrapped cells – photos in the viewer",
-    covers: ["components/file-image-viewer.tsx"],
+    covers: ["components/file-image-viewer.tsx", "components/expand-viewer.tsx", "components/expand-viewer-picture.ts", "components/image-viewer.tsx", "components/expand-host.tsx"],
     steps: async (page, ctx) => {
       await productPhotos(page, ctx);
       await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
       await page.locator(".image-viewer .expand-viewer-count").waitFor();
+      await page.locator(".image-viewer .expand-viewer-frame[data-placed]:not([data-loading])").waitFor();
+    },
+  },
+  // The same while the photo itself is on its way (held here): its small
+  // version in the frame's final size, a quiet spinner in the corner.
+  {
+    id: "picture-viewer-loading",
+    group: "Databases",
+    title: "A photo in the viewer while it loads – the small version in its place",
+    covers: ["components/expand-viewer-picture.ts", "components/expand-viewer-loading.tsx", "components/expand-viewer.tsx"],
+    steps: async (page, ctx) => {
+      await productPhotos(page, ctx);
+      await page.route(/\/api\/files\/[0-9a-f-]{36}$/, () => {});
+      await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
+      await page.locator(".image-viewer .expand-viewer-frame[data-placed] > span.expand-viewer-content").waitFor();
+      await page.locator(".image-viewer .expand-viewer-wait[data-over]").waitFor();
+    },
+  },
+  // And when it does not come, nor its small version.
+  {
+    id: "picture-viewer-failed",
+    group: "Databases",
+    title: "A photo in the viewer that did not load",
+    covers: ["components/expand-viewer.tsx", "components/load-state.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(/\/api\/files\/(placeholders|[0-9a-f-]{36}$|[0-9a-f-]{36}\?small=480$)/, (route) => route.abort());
+      await productPhotos(page, ctx);
+      await page.locator(".data-table.wrap-cells .file-thumb").nth(1).click();
+      await page.locator(".image-viewer .expand-viewer-failed [role=alert]").waitFor();
     },
   },
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
