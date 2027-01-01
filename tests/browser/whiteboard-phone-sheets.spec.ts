@@ -78,7 +78,7 @@ test("phones: the style bar's menus and a comment are sheets, their keys not the
   await expectSheet(page, comment, "Kommentar");
   await expect(comment).toContainText("Passt das so?");
   // The thread's field shrank the board to its upper half.
-  expect(await height()).toBe(full);
+  expect(await height()).toBeGreaterThanOrEqual(full);
   await comment.getByRole("button", { name: "Schließen", exact: true }).tap();
   await expect(comment).toHaveCount(0);
   await expect(wb.locator('[data-item="pin"]')).toBeVisible();

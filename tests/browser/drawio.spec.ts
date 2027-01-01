@@ -121,7 +121,10 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   await expect.poll(source).toContain("Zweite Fassung");
   // Leaving draw.io without saving changes nothing.
   await block.getByRole("button", { name: "In draw.io bearbeiten" }).press("Enter");
-  await frame.getByRole("button", { name: "Beenden", exact: true }).click();
+  await expect(frame.locator("#loaded")).toHaveText(/^geladen: /);
+  // By keyboard too: with draw.io on another site, a click right after opening
+  // can land on the frame itself instead of its button.
+  await frame.getByRole("button", { name: "Beenden", exact: true }).press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect.poll(source).toContain("Zweite Fassung");
 
