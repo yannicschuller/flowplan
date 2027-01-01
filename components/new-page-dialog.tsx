@@ -465,7 +465,7 @@ function TemplatePropertyValues({ fields, values, members, workspaceId, onChange
           const TypeIcon = TYPE_ICONS[property.type];
           const value = Object.hasOwn(values, property.key) ? values[property.key] : property.value;
           const input = property.type === "relation" ? (
-            <RecordChoice workspaceId={workspaceId} name={property.name} databaseId={property.relationPage ?? ""} value={value} draft onChange={(next) => onChange(property.key, next)} />
+            <RecordChoice workspaceId={workspaceId} name={property.name} databaseId={property.relationPage ?? ""} value={value} members={members} draft onChange={(next) => onChange(property.key, next)} />
           ) : (
             <CellInput
               field={field}

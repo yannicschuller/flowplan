@@ -115,7 +115,7 @@ export function LinkedValue({
       )}
       {choosing && (
         <Modal open title={def.name} onClose={() => setChoosing(false)}>
-          <RecordChoice workspaceId={workspaceId} name={def.name} databaseId={database} value={value} onChange={onChange} />
+          <RecordChoice workspaceId={workspaceId} name={def.name} databaseId={database} value={value} members={members} onChange={onChange} />
           <div className="modal-actions">
             <button type="button" className="button primary" onClick={() => setChoosing(false)}>
               {t("Fertig", "Done")}
@@ -147,6 +147,7 @@ export function RecordChoice({
   name,
   databaseId,
   value,
+  members,
   onChange,
   draft,
 }: {
@@ -154,6 +155,8 @@ export function RecordChoice({
   name: string;
   databaseId: string;
   value: unknown;
+  // For the names of records titled by a person.
+  members: Pick<User, "id" | "name">[];
   onChange: (value: unknown) => unknown;
   draft?: boolean;
 }) {
@@ -169,8 +172,9 @@ export function RecordChoice({
     <CellInput
       field={{ id: databaseId, name, type: "relation", relationPage: databaseId }}
       value={ids(value)}
-      members={[]}
+      members={members as User[]}
       related={{ [databaseId]: target.rows }}
+      schemas={{ [databaseId]: target.fields }}
       commit={draft ? "change" : undefined}
       onChange={async (next) => onChange(ids(next).length ? next : null)}
     />
