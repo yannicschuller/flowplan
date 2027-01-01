@@ -33,7 +33,7 @@ export function OmittedRow({
   load: LoadAttachment;
   onError: (error: unknown) => void;
   // The name as a button, which does something with the attachment's bytes.
-  opener: (withBytes: (use: (bytes: Uint8Array) => unknown) => void) => ReactNode;
+  opener: (withBytes: (take: (bytes: Uint8Array) => unknown) => void) => ReactNode;
   save: (bytes: Uint8Array) => void;
 }) {
   const t = useT();
@@ -42,8 +42,8 @@ export function OmittedRow({
   const bytes = useRef<Uint8Array | null>(null);
   // The mail was left: nothing opens any more, but a download still comes.
   useEffect(() => () => void (running.current?.view && running.current.stop.abort()), []);
-  const fetchFor = async (use: (bytes: Uint8Array) => unknown, view: boolean) => {
-    if (bytes.current) return void use(bytes.current);
+  const fetchFor = async (take: (bytes: Uint8Array) => unknown, view: boolean) => {
+    if (bytes.current) return void take(bytes.current);
     if (running.current) return;
     const mine = { stop: new AbortController(), view };
     running.current = mine;
@@ -62,7 +62,7 @@ export function OmittedRow({
         },
       });
       bytes.current = got;
-      await use(got);
+      await take(got);
     } catch (error) {
       if (!mine.stop.signal.aborted) onError(error);
     } finally {
@@ -83,7 +83,7 @@ export function OmittedRow({
   const download = t(`${name} herunterladen`, `Download ${name}`);
   return (
     <li className="mail-attachment">
-      {opener((use) => void fetchFor(use, !!attachmentView(file)))}
+      {opener((take) => void fetchFor(take, !!attachmentView(file)))}
       <span className="muted">{amount}</span>
       {going && <UploadBar share={share} label={download} text={amount} />}
       <IconButton
