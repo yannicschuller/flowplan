@@ -708,3 +708,86 @@ test("on a touch screen of desktop width the controls keep their drawn sizes", a
   const differing = both.filter((key) => !same(mouse[key], finger[key])).map((key) => `${key}: ${mouse[key]} with a mouse, ${finger[key]} on touch`);
   expect(differing, differing.join("\n")).toEqual([]);
 });
+
+// #2081: small controls of databases, tasks and the search.
+test("a timeline's outline, a month's days, a related record and a search filter reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(150_000);
+  // A fixed day: the month's days and the entry on one of them.
+  await page.clock.setFixedTime(new Date("2031-03-12T10:00:00+01:00"));
+  const { db } = await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const before = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database;
+  const view = { filters: [], sorts: [], dateField: "start" };
+  await command(page, {
+    action: "database.update",
+    pageId: db.id,
+    version: before.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "start", name: "Beginn", type: "date" },
+      { id: "parent", name: "Übergeordnet", type: "relation", relationPage: db.id },
+      { id: "about", name: "Gehört zu", type: "relation", relationPage: db.id },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+      { id: "who", name: "Person", type: "person" },
+    ],
+    views: [
+      { ...view, id: "plan", name: "Plan", type: "timeline", timeline: { scale: "month", range: "fit", hierarchyField: "parent" } },
+      { ...view, id: "month", name: "Monat", type: "calendar", calendar: { mode: "month" } },
+      { ...view, id: "board", name: "Board", type: "board", groupBy: "status" },
+    ],
+  });
+  const title = `Ab ${Date.now()}`;
+  const parent = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Bau", start: "2031-03-12" } });
+  const other = await command(page, { action: "row.create", pageId: db.id, cells: { title: "B", start: "2031-03-12", parent: [parent.id] } });
+  // A task of mine without a date, which belongs to both.
+  await command(page, { action: "row.create", pageId: db.id, cells: { title, status: "Offen", who: boot.user.id, about: [parent.id, other.id] } });
+  const check = async (targets: Locator, count: number) => {
+    for (const target of (await targets.all()).slice(0, count)) {
+      const name = (await target.getAttribute("aria-label")) || (await target.innerText());
+      const { width, height } = await target.evaluate(reachOf);
+      expect(Math.min(width, height), `${name}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+    }
+  };
+
+  await page.goto(`/#page=${db.id}&view=plan`);
+  const outline = page.locator(".timeline-outline-all button");
+  await expect(outline).toHaveCount(2, { timeout: 30_000 });
+  await check(outline, 2);
+
+  await page.goto("about:blank");
+  await page.goto(`/#page=${db.id}&view=month`);
+  const days = page.locator(".calendar-grid.compact .calendar-day > button:first-child");
+  await expect(days.first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.calendar-grid .calendar-day[data-day="2031-03-12"] .calendar-chip')).toHaveCount(2);
+  await check(days, 42);
+
+  // The two records a task belongs to, side by side.
+  await page.goto("about:blank");
+  await page.goto("/#tasks");
+  const related = page.locator(".my-tasks-group li.my-record", { hasText: title }).locator(".my-task-props .relation-links a");
+  await expect(related).toHaveCount(2, { timeout: 30_000 });
+  await check(related, 2);
+
+  // Two tags typed into the search.
+  const tags = ["bdfgh", "cklmn"].map((t) => `${t}${Date.now().toString(36)}`);
+  const ids: string[] = [];
+  for (const name of tags) ids.push((await command(page, { action: "tag.save", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, name })).id);
+  await page.goto("about:blank");
+  await page.goto("/#home");
+  const input = page.getByLabel("Suchen oder Befehl");
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(input).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await input.fill(tags.map((name) => `#${name} `).join(""));
+  const removes = page.locator(".search-token-remove");
+  await expect(removes).toHaveCount(2);
+  // The sheet has slid in; a search's spinner may still turn.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+  await check(removes, 2);
+  await removes.first().tap();
+  await expect(input).toHaveValue(new RegExp(`^#${tags[1]}`));
+  for (const tagId of ids) await command(page, { action: "tag.delete", workspaceId: boot.workspace.id, tagId });
+  await command(page, { action: "page.delete", pageId: db.id });
+});

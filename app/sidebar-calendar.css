@@ -122,6 +122,7 @@
   margin-left: -2px;
   border-radius: 50%;
   background: var(--blue);
+  pointer-events: none;
 }
 /* "Kalenderwochen" (#1904): the week's number before its days, in the strip
    and the month alike. */
@@ -162,7 +163,7 @@
 }
 .sidebar-month-grid td {
   position: relative;
-  padding: 1px 0;
+  padding: 0;
   height: 24px;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -238,6 +239,20 @@
   margin-left: -2px;
   border-radius: 50%;
   background: var(--blue);
+  pointer-events: none;
+}
+/* Phones: days as high as a finger, as on the home page (#2081). */
+@media (pointer: coarse) {
+  .sidebar-week-day .sidebar-month-day {
+    justify-content: flex-start;
+    min-height: var(--control-touch);
+  }
+  .sidebar-month-grid td {
+    height: var(--control-touch);
+  }
+  :is(.sidebar-week-day, .sidebar-month-grid td).marked::after {
+    bottom: 6px;
+  }
 }
 .sidebar-agenda {
   margin-bottom: 6px;

@@ -5278,6 +5278,35 @@ button.check-display {
   height: 28px;
   margin: 0 auto 2px;
 }
+/* By touch the number has the top of its day to itself, as wide as the day;
+   the entries start below it (#2081). */
+@media (pointer: coarse) {
+  .calendar-grid .calendar-day {
+    position: relative;
+  }
+  .calendar-grid.compact .calendar-day > button:first-child {
+    margin-block: 6px 8px;
+  }
+  .calendar-grid.compact .calendar-day > button:first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--control-touch);
+  }
+  /* Wider days (a tablet) keep their look: the number's area goes into the
+     room around it, below the entries. */
+  .calendar-grid:not(.compact) .calendar-day > button:first-child {
+    position: relative;
+  }
+  .calendar-grid:not(.compact) .calendar-day > button:first-child::after {
+    content: "";
+    position: absolute;
+    inset: -5px -13px -13px -5px;
+  }
+  .calendar-grid:not(.compact) .calendar-chip {
+    position: relative;
+  }
+}
 .calendar-grid.compact .calendar-day.selected {
   background: var(--blue-light);
 }
@@ -23014,8 +23043,14 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
-:is(.record-card .card-properties, .record-list-main > .record-list-properties, .phone-card-chips, .checklist-title > .checklist-meta) {
+:is(.card-properties, .record-list-properties, .phone-card-chips, .checklist-meta) a {
   position: relative;
+}
+@media (hover: hover) {
+  /* Under a mouse all of the properties, for their tooltips. */
+  .opener-area > :is(.card-properties, .record-list-properties, .checklist-meta) {
+    position: relative;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .card-opener:active:not(:disabled) {
@@ -53520,6 +53555,33 @@ body:has(.board-full) .upload-panels {
 }
 .my-task-prop .tag {
   font-size: var(--text-xs);
+}
+/* A related record: 24 px to hit, the line as high as its text; by touch as
+   large as a finger, into the room around the line (#2081). */
+.my-task-props,
+.my-task-props .relation-links {
+  row-gap: 6px;
+}
+.my-task-props .relation-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-block: -3px;
+}
+@media (max-width: 767.98px), (pointer: coarse) {
+  .my-task-props,
+  .my-task-props .relation-links {
+    row-gap: 14px;
+  }
+  .my-task-props {
+    padding-top: 3px;
+  }
+  .my-task-props .relation-links a {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    margin-block: -7px;
+  }
 }
 .my-task-prop-text {
   display: block;
