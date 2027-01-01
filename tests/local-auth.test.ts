@@ -8,6 +8,7 @@ process.env.APP_URL = "https://flowplan.example.test";
 const { one, run, id } = await import("../lib/db");
 const auth = await import("../lib/local-auth");
 const mail = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const { saveInstanceSettings, instanceSettings } = await import("../lib/instance-settings");
 const { adminGroup, acceptInviteToken } = await import("../lib/auth");
 
@@ -191,7 +192,7 @@ test("a confirmation link opened in another browser does not keep the registrant
   // Whatever the registrant might hold for the account goes as well.
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", "s-dora", user.id, "[]", Date.now() + 60_000);
   await run("INSERT INTO api_tokens(id,user_id,name,scope,token_hash,prefix,created_at) VALUES(?,?,?,?,?,?,?)", id(), user.id, "x", "write", "dummy-hash-dora", "fp_x", Date.now());
-  await mail.flushMailQueue();
+  await mailsSent();
   const token = new URL(linkIn(sent.find((m) => m.to === "dora@example.test" && /bestätigen/.test(m.subject))!.text)).searchParams.get("token")!;
   // Opened without the sign-up browser's cookie (another person's registrant
   // id in it counts the same).
@@ -214,7 +215,7 @@ test("password reset by e-mail and by an administrator's link", async () => {
   sent.length = 0;
   await auth.requestPasswordReset({ email: "dana@example.test" }, "de");
   await auth.requestPasswordReset({ email: "unbekannt@example.test" }, "de");
-  await mail.flushMailQueue();
+  await mailsSent();
   const resets = sent.filter((m) => /zurücksetzen/.test(m.subject));
   assert.deepEqual(resets.map((m) => m.to), ["dana@example.test"], "only existing accounts get a mail");
   const link = linkIn(resets[0].text);

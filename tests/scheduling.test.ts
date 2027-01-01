@@ -17,7 +17,8 @@ process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
 const { id, run, one, all } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { setMailSender, flushMailQueue } = await import("../lib/mail");
+const { setMailSender } = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const meetings = await import("../lib/scheduling/meetings");
 const { publicInvitation, publicRespond, publicVote } = await import("../lib/scheduling/public");
 const guests = await import("../lib/scheduling/guests");
@@ -33,7 +34,7 @@ type Mail = { to: string; subject: string; text: string; html: string; icalEvent
 const sent: Mail[] = [];
 setMailSender(async (m) => void sent.push(m as Mail));
 async function mails() {
-  await flushMailQueue(Date.now() + 1000);
+  await mailsSent();
   // A command sends its mails in the background as well: one that run has
   // claimed is not in `sent` yet, and would turn up in the next test.
   for (let i = 0; i < 200 && (await one("SELECT id FROM mail_queue WHERE sent_at IS NULL LIMIT 1")); i++) await new Promise((done) => setTimeout(done, 10));
