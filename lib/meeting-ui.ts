@@ -160,6 +160,9 @@ export function normalizeLevels(...args: unknown[]): Levels {
   }
   return {};
 }
+// Whether all of these changes are bars of the level meter moving: ten times
+// a second while a meeting is recorded, and nothing around them moves.
+export const onlyLevelsMoved = (changes: readonly { target: Node }[]) => changes.every(({ target }) => !!(target as Partial<Element>).closest?.(".meeting-levels"));
 // The source that stays silent while the other has sound, if the recorder
 // says so (its state's `silentSource`, or the level report's `silent`).
 export function silentSourceOf(...reports: unknown[]): MeetingTrack | null {

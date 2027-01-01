@@ -74,7 +74,6 @@ import {
   silentSourceOf,
   transcriptEditableByDefault,
   withGlossaryEntry,
-  type Levels,
 } from "@/lib/meeting-ui";
 import {
   clearTranscript,
@@ -98,6 +97,7 @@ import { AnchoredPopover } from "./meeting-popover";
 import { escapeForLayer, layerHost } from "./layer-host";
 import { openLayerCount } from "@/lib/back-layers";
 import { LoadState } from "./load-state";
+import { MeetingLevels } from "./meeting-levels";
 import { Avatar, Modal } from "./ui";
 import { useAnnounced } from "./focus-after";
 import { useKeepFocus } from "./dialog-focus";
@@ -235,7 +235,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [consent, setConsent] = useState(false);
   const [recorder, setRecorder] = useState<MeetingRecorder | null>(null);
   const [recording, setRecording] = useState<RecorderState | null>(null);
-  const [levels, setLevels] = useState<Levels>({});
   const [silent, setSilent] = useState<MeetingTrack | null>(null);
   const [notice, setNotice] = useState("");
   const [upload, setUpload] = useState<number | null>(null);
@@ -342,14 +341,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!recorder) setRecorder(running);
     return running.subscribe(setRecording);
   }, [recorder, meetingId]);
-  // Its levels per source, and a source that stays silent (the warning
-  // goes once that source has sound again).
+  // A source that stays silent (the warning goes once that source has sound
+  // again); the levels themselves: components/meeting-levels.tsx.
   useEffect(() => {
     if (!recorder) return;
     return recorder.subscribeLevels(
       (next) => {
         const read = normalizeLevels(next);
-        setLevels((current) => ({ ...current, ...read }));
         setSilent((quiet) => (quiet && (read[quiet] || 0) > SOUND ? null : quiet));
       },
       (source) => setSilent(source),
@@ -478,7 +476,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       onError: context.onError,
     });
     try {
-      setLevels({});
       setSilent(null);
       await next.start();
       setRecorder(next);
@@ -524,7 +521,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     setRecorder(null);
     setRecording(null);
-    setLevels({});
     setSilent(null);
     await load();
     setTab("transcript");
@@ -916,7 +912,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   };
 
   const trackLabel = (track: MeetingTrack) => (track === "others" ? t("Systemton", "System sound") : track === "mixed" ? t("Alle", "Everyone") : t("Mikrofon", "Microphone"));
-  const levelTracks = (Object.keys(levels) as MeetingTrack[]).filter((k) => recorder?.tracks.includes(k) ?? true);
   const quiet = silent || silentSourceOf(recording);
 
   return (
@@ -1012,25 +1007,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   ? ` · ${t(`höchstens ${Math.floor(recording.limitMs / 60_000)} Min.`, `at most ${Math.floor(recording.limitMs / 60_000)} min`)}`
                   : ""}
               </span>
-              {levelTracks.length > 0 && recording.phase === "recording" && (
-                <span className="meeting-levels">
-                  {levelTracks.map((track) => (
-                    <span key={track} className={`meeting-level${quiet === track ? " silent" : ""}`}>
-                      <span className="meeting-level-label">{trackLabel(track)}</span>
-                      <span
-                        className="meeting-level-bar"
-                        role="meter"
-                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}||audio`)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round((levels[track] || 0) * 100)}
-                      >
-                        <span style={{ transform: `scaleX(${Math.max(0.02, levels[track] || 0)})` }} />
-                      </span>
-                    </span>
-                  ))}
-                </span>
-              )}
+              {recorder && <MeetingLevels recorder={recorder} shown={recording.phase === "recording"} quiet={quiet} name={trackLabel} />}
               <span className="meeting-record-actions">
                 {recording.phase === "recording" && (
                   <button type="button" className="button" onClick={() => recorder?.pause()}>
