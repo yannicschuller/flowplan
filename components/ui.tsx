@@ -10,6 +10,7 @@ import {
   type ErrorText,
 } from "@/lib/error-kinds";
 import { tr } from "@/lib/locale-tag";
+import { serverFetch } from "@/lib/server-fetch";
 import { noticeBuild } from "@/lib/stale-copy";
 import { formatHeaders } from "@/lib/document-format";
 import { nativeApp, nativeRefresh, nativeSaveFile } from "@/lib/native-app";
@@ -189,6 +190,7 @@ export function Modal({
   onEscapeKeyDown,
   className: classNow = "",
   actions,
+  footer,
   sheet: sheetNow = true,
   subtitle,
   dirty = false,
@@ -202,7 +204,10 @@ export function Modal({
   question?: string;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
+  // Tools beside the close button. Cancel and the main button go in `footer`.
   actions?: ReactNode;
+  // The buttons at the bottom right, in view while longer content scrolls.
+  footer?: ReactNode;
   // Phones (up to 600 px): a bottom sheet with a grab handle that is
   // dragged down to close (components/sheet-drag.ts) – every dialog by
   // default (#1354); false only for what fills the phone's screen anyway
@@ -269,6 +274,14 @@ export function Modal({
     if (!dirty || (await confirmDiscard(discardText))) onClose();
   };
   useSheetDrag(element, sheet && open, { onDismiss: () => void requestClose(), media: SHEET_MEDIA, backdrop: () => overlay.current });
+  // A field with autoFocus has the focus before the dialog's focus trap
+  // listens, so the trap knows no place to give it back to. A menu that
+  // closes late then took it to its button behind the dialog ("Als Vorlage
+  // speichern …"), and what was typed went nowhere. The trap is told once.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (element && field !== element && element.contains(field)) field!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  }, [element]);
   useEffect(() => {
     if (!open) return;
     const sink: DialogSink = {
@@ -371,7 +384,8 @@ export function Modal({
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
-            if (event.target instanceof Element && event.target.closest(".toast")) event.preventDefault();
+            // The find bar is drawn into the dialog from outside of it.
+            if (event.target instanceof Element && event.target.closest(".toast, .find-bar")) event.preventDefault();
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);
@@ -394,6 +408,7 @@ export function Modal({
           {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
           {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => setNotice(null)} />}
           {children}
+          {footer && <div className="modal-actions modal-foot">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -501,7 +516,7 @@ function DialogNotice({ text, copy, onDismiss, ref }: { text: string; copy?: str
         <span>{text}</span>
         {copy !== undefined && <CopyByHand text={copy} />}
       </div>
-      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Dismiss message")} onClick={onDismiss}>
+      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Close message")} onClick={onDismiss}>
         <X size={16} />
       </button>
     </div>
@@ -535,14 +550,14 @@ export function ErrorAlert({
             error.retry?.();
           }}
         >
-          {t("Erneut versuchen", "Retry")}
+          {t("Erneut versuchen", "Try again")}
         </button>
       )}
       {onDismiss && (
         <button
           type="button"
           className="icon-button"
-          aria-label={t("Meldung schließen", "Dismiss message")}
+          aria-label={t("Meldung schließen", "Close message")}
           onClick={onDismiss}
         >
           <X size={16} />
@@ -702,7 +717,7 @@ const tagged = new Map<string, { tag: string; data: unknown }>();
 export async function apiIfChanged<T = Record<string, unknown>>(url: string, headers: Record<string, string> = {}): Promise<T> {
   const known = tagged.get(url);
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
-  const r = await fetch(url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
+  const r = await serverFetch(tr, url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
   if (r.status === 304 && known) {
     noticeBuild(r.headers);
     return known.data as T;
@@ -739,11 +754,11 @@ export async function api<T = Record<string, unknown>>(
   // (#401, lib/notification-sound-client.ts). Noted again with the answer –
   // what it set off may come in only then.
   if (body) noteOwnAction();
-  let r = await fetch(url, init);
+  let r = await serverFetch(tr, url, init);
   for (let attempt = 0; body && attempt < 5 && (await stillProcessing(r)); attempt++) {
     const wait = Math.min(Number(r.headers.get("Retry-After")) || 1, 5);
     await new Promise((done) => setTimeout(done, wait * 1000));
-    r = await fetch(url, init);
+    r = await serverFetch(tr, url, init);
   }
   if (body) noteOwnAction();
   const answer = await readAnswer<T>(r, url, body);

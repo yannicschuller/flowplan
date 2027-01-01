@@ -24,7 +24,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 
 ## Als ZIP herunterladen {since=0.17.0}
 
-**Ordner als ZIP herunterladen** packt einen Ordner mit seinen Unterordnern ein, **Als ZIP herunterladen** die angehakten Dateien. Denselben Eintrag gibt es im Menü **⋯** der Seite.
+**Ordner als ZIP herunterladen** packt einen Ordner mit seinen Unterordnern ein, **Als ZIP herunterladen** die angehakten Dateien. Im Ordner steht der Eintrag unter **⋯** neben **Neuer Unterordner** {since=0.18.0}, denselben gibt es im Menü **⋯** der Seite.
 
 - Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die [geschützt](/encrypted-spaces#geschuetzte-seiten) sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.
 - Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den [Export](/export).
@@ -85,7 +85,7 @@ Wer den Ordner lesen darf, sieht und lädt seine Dateien. Wer ihn bearbeiten dar
 
 ## Dateien sammeln {since=0.17.0}
 
-Mit einem Link zum Sammeln schicken dir Leute ohne Konto Dateien in einen Ordner. Öffne im Ordner **Dateien sammeln …** oder nimm denselben Eintrag unter **Teilen → Links**, gib einen Titel ein und verschick den Link.
+Mit einem Link zum Sammeln schicken dir Leute ohne Konto Dateien in einen Ordner. Öffne im Ordner **⋯ → Dateien sammeln …** {since=0.18.0} oder nimm denselben Eintrag unter **Teilen → Links**, gib einen Titel ein und verschick den Link.
 
 Besucher sehen nur deinen Titel, deinen Text und was sie selbst gerade schicken. Der Name des Ordners, sein Inhalt und was andere geschickt haben, erscheinen nirgends, und keine Datei lässt sich dort wieder öffnen.
 
@@ -114,7 +114,7 @@ Einen Link erstellt, wer den Ordner bearbeiten und öffentlich teilen darf. Er a
 
 ## Löschen und Export {since=0.17.0}
 
-Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und kommen von dort in ihren Ordner zurück. Dateien in Ordnern gelten immer als verwendet: **Alle unbenutzten löschen** in den Medien lässt sie in Ruhe. Löschst du einen Ordner endgültig, bleibt eine Datei, die noch in einem Dokument steht, dort erhalten.
+Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und kommen von dort in ihren Ordner zurück. Dateien in Ordnern gelten immer als verwendet: **Alle unbenutzten in den Papierkorb** in den Medien lässt sie in Ruhe. Löschst du einen Ordner endgültig, bleibt eine Datei, die noch in einem Dokument steht, dort erhalten.
 
 Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB groß ist; die übrigen stehen als Links darin. PDF, Word und E-Book enthalten eine Liste mit Links.
 

@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-official-flowlets-"));
@@ -17,6 +17,7 @@ const { readBundle } = await import("../lib/flowlet-bundle");
 const { guessProperties } = await import("../lib/flowlet-fields");
 const { officialPackages } = await import("../lib/marketplace-official");
 const { extraFlowlets, flowletFiles, flowletPreviews } = await import("../lib/marketplace-official-extra/flowlets");
+const { starterFiles } = await import("../lib/flowlet-starter");
 const { templateCatalog } = await import("../lib/template-catalog");
 const pkgs = await import("../lib/marketplace-package");
 const { check } = await import("../sdk/flowlet-cli/src/check.mjs");
@@ -30,6 +31,22 @@ test("each passes `flowlet check`, without hints", () => {
     for (const [name, bytes] of flowletFiles(id)) writeFileSync(join(dir, name), bytes);
     const { errors, warnings } = check(dir);
     assert.deepEqual([errors, warnings], [[], []], id);
+  }
+});
+
+// The frame around a Flowlet has no padding (#2063): the shipped ones, the
+// starting points of a new one and the example bring their own.
+test("each keeps a distance to its frame, a new one as well", () => {
+  const folder = (dir: string) => readdirSync(dir).map((name): [string, Buffer] => [name, readFileSync(join(dir, name))]);
+  const bundles: [string, Iterable<[string, Buffer]>][] = [
+    ...extraFlowlets.map(({ id }): [string, [string, Buffer][]] => [id, flowletFiles(id)]),
+    ["starter", starterFiles("New")],
+    ["template", folder("sdk/flowlet-cli/template")],
+    ["example", folder("examples/flowlet-tasks")],
+  ];
+  for (const [id, files] of bundles) {
+    const css = [...files].filter(([name]) => name.endsWith(".css")).map(([, bytes]) => bytes.toString("utf8")).join("\n");
+    assert.match(css, /^body \{ padding: 12px; \}$/m, id);
   }
 });
 

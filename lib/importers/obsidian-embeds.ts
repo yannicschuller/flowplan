@@ -122,8 +122,6 @@ function block(lines: string[], code: boolean[], id: string) {
 
 const labelOf = (text: string) => text.replace(/[[\]|]/g, "").trim();
 
-export type Transcluder = ReturnType<typeof embedTranscluder>;
-
 // One per import: the sliced content of each note and part is cut once.
 export function embedTranscluder(source: EmbedSource, report: ImportReport, limits: EmbedLimits = { depth: MAX_EMBED_DEPTH, perPage: EMBED_PAGE_BUDGET, perImport: EMBED_IMPORT_BUDGET }) {
   const slices = new Map<string, string | null>();

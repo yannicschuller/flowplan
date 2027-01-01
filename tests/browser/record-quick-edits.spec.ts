@@ -3,7 +3,7 @@ import { newRecordButton } from "./database-controls";
 
 // Issue #104: a new record, its title typed and right away the next fields
 // changed – on a slow connection a later change carried the record's version
-// from before the title was saved, the server refused it ("Datensatz wurde
+// from before the title was saved, the server refused it ("Eintrag wurde
 // geändert") and only reopening the record helped. Here the app's regular
 // reload (every 10 s) starts just before the title is saved and answers
 // late, after the saves: it holds the record as it was before. Every change
@@ -176,7 +176,7 @@ test("a new record: title, then status and priority right away", async ({ page }
   await saved(page, db.id).toEqual([["test", "In Arbeit", "Hoch"]]);
   await page.waitForTimeout(1000);
   expect(refused).toEqual([]);
-  await expect(page.getByText("Datensatz wurde geändert")).toHaveCount(0);
+  await expect(page.getByText("Eintrag wurde geändert")).toHaveCount(0);
   // What the dialog shows is what was saved.
   await expect(title).toHaveValue("test");
   await expect(status).toHaveAccessibleName("Status: In Arbeit, ändern");
@@ -233,5 +233,5 @@ test("a new record: title, then right away the table's cells", async ({ page }, 
   await saved(page, db.id).toEqual([["Zeile", "Erledigt", "Niedrig"]]);
   await page.waitForTimeout(1000);
   expect(refused).toEqual([]);
-  await expect(page.getByText("Datensatz wurde geändert")).toHaveCount(0);
+  await expect(page.getByText("Eintrag wurde geändert")).toHaveCount(0);
 });

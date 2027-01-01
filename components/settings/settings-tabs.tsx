@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { parseSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { tabOfAnchor, type SectionTabs } from "@/lib/settings-tabs";
+import { fadeAtEnd } from "../scroll-fade";
 
 // The anchor of the address while it is this section.
 function anchorOf(def: SectionTabs): string | null {
@@ -56,6 +57,7 @@ export function SettingsTabs({
   const ids = def.tabs.map((x) => x.id);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const list = useRef<HTMLDivElement>(null);
+  useEffect(() => fadeAtEnd(list.current), []);
   const prefix = `settings-tab-${def.section}`;
   // The chosen tab inside the row (narrow screens), without moving the page.
   useEffect(() => {

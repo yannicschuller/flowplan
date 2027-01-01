@@ -28,6 +28,7 @@ import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRol
 import { pageLocationHash } from "@/lib/page-location";
 import { chunkStep, newChunk, rms } from "@/lib/calls/caption-chunker";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { activeCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import type { CallSession, SessionView } from "./call-session";
 import { CaptionNotes, captionHint, CaptionTools } from "./caption-status";
@@ -115,7 +116,6 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
           <button
             type="button"
             className="button compact"
-            aria-pressed={hidden}
             onClick={() => {
               writeFlag(HIDDEN_KEY, !hidden);
               setHidden(!hidden);
@@ -306,7 +306,7 @@ function Polls({ view, session }: { view: SessionView; session: CallSession }) {
             <p className="call-poll-question">
               <strong>{p.question}</strong>
               <span className="subtle">
-                {[p.closed ? t("beendet", "ended") : null, p.anonymous ? t("anonym", "anonymous") : null, p.multiple ? t("Mehrfachauswahl", "multiple choice") : null, t(`${p.voters} Stimme(n)`, `${p.voters} vote(s)`)].filter(Boolean).join(" · ")}
+                {[p.closed ? t("beendet", "ended") : null, p.anonymous ? t("anonym", "anonymous") : null, p.multiple ? t("Mehrfachauswahl", "multiple choice") : null, p.voters === 1 ? t("1 Stimme", "1 vote") : t(`${p.voters} Stimmen`, `${p.voters} votes`)].filter(Boolean).join(" · ")}
               </span>
             </p>
             <ul>
@@ -548,22 +548,22 @@ function ShareForm({ session, run }: { session: CallSession; run: (path: string,
       <input type="text" value={q} maxLength={100} placeholder={t("Seite suchen", "Search a page")} aria-label={t("Seite suchen", "Search a page")} onChange={(e) => setQ(e.target.value)} />
       <label className="call-device">
         <span>{t("Seite", "Page")}</span>
-        <select value={page} onChange={(e) => setPage(e.target.value)} disabled={!pages?.length}>
-          {!pages?.length && <option value="">{pages ? t("Keine Seite gefunden", "No page found") : t("Lädt …", "Loading …")}</option>}
+        <Select value={page} onChange={(e) => setPage(e.target.value)} disabled={!pages?.length}>
+          {!pages?.length && <option value="">{pages ? t("Keine Seite gefunden", "No page found") : t("Wird geladen …", "Loading …")}</option>}
           {pages?.map((p) => (
             <option key={p.id} value={p.id}>
               {(p.title || t("Ohne Titel", "Untitled")) + (p.current ? t(" (geöffnet)", " (open)") : "")}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="call-device">
         <span>{t("Recht für alle im Anruf", "Right for everyone in the call")}</span>
-        <select value={role} onChange={(e) => setRole(e.target.value as PageShareRole)}>
+        <Select value={role} onChange={(e) => setRole(e.target.value as PageShareRole)}>
           <option value="viewer">{roleText(t, "viewer")}</option>
           <option value="commenter">{roleText(t, "commenter")}</option>
           <option value="editor">{roleText(t, "editor")}</option>
-        </select>
+        </Select>
       </label>
       <button type="button" className="button compact" disabled={!page} onClick={() => void run("page-share", { page, role })}>
         <ShareFat size={14} aria-hidden /> {t("Freigeben", "Share")}

@@ -23,6 +23,7 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 - In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. **Add condition** adds another, **Reset** removes them all, **Done** closes the sheet; beside them you see how many records remain. A condition without a value goes when you close it. {since=0.17.0} Sort and Group have the same buttons at the bottom.
 - Active filters are chips below the bar; a chip's ✕ removes its filter.
 - Scrolling down folds the bar away, scrolling up brings it back.
+- A database **inside a page or record** has a single row: the views' tabs on the left, beside them **Search**, **View**, **New** and **⋯**. **View** holds **Sort**, **Filter**, **Group** and **Properties**; import and export are under **⋯**. {since=0.18.0}
 
 ## Opening and paging through records {since=0.14.0}
 
@@ -30,7 +31,7 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 - The bar says where the record stands in the view, e.g. **3 of 24**. Swiping sideways, or the arrows next to it, opens the previous or next record – in the view's order and with its filters. If you came from elsewhere, back leads there again, and **Go to database** to the other records. {since=0.17.0}
 - **⋯** at the top right gathers everything else: favourite, copy link and share, reading mode, **Duplicate**, **Remind me …**, **Move to …** and **Copy to …**, with **Move to trash** at the very bottom. **More …** has export and printing, icon and cover, permissions, **Arrange properties** and **Adjust layout**. A card's **⋯** opens the same menu. {since=0.18.0}
 - **Arrange properties** shows a handle in front of each property; a tap on it offers **Move up** and **Move down**. **Done** hides the handles again.
-- **Dates:** a tap on a date opens a sheet of its own with **Today**, **Tomorrow**, **Next week** and **No date**, a calendar, the **Time** switch with hour and minute (in the 24- or 12-hour format of your setting) and the **Reminder**. Every choice applies at once; **Done** closes the sheet. A reminder that is set shows in small type below the date.
+- **Dates:** a tap on a date opens a sheet of its own with **Today**, **Tomorrow**, **Next week** and **No date**, a calendar, the **Time** switch with hour and minute (in the 24- or 12-hour format of your setting) and the **Reminder**. Every choice applies at once; **Done** closes the sheet. A reminder that is set shows in small type below the date. The same sheet opens for a date in a table's cell and for a [date in the text](/links-and-mentions). {since=0.18.0}
 - Whoever may only read sees the values without an editor; locked pages and locked properties cannot be changed here either.
 
 ## Swiping cards {since=0.14.0}
@@ -65,7 +66,7 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 - **Group by** (also there) takes a select property, such as the aisle in the shop or a context like @errands; groups follow the order of its options. **Hide empty groups** leaves out options without records.
 - Ticked records fold into **Completed (n)** at the end of their group – or, with **Completed records → Folded at the end of the list**, at the end of the whole list. Unticked, a record moves back up. What you fold or open is kept per view for you, on every device.
 - **+ Add** below each group: type, <kbd>Enter</kbd> – the record gets the group's value and the values the view's filters ask for. A view filtered on *Location = Chalet* adds to the chalet. Several pasted lines become one record each.
-- **Delete completed** moves the ticked records to the trash, **Mark all as open** unticks them for the next trip. Both ask first and offer **Undo**.
+- **Move completed to trash** moves the ticked records to the trash, **Mark all as open** unticks them for the next trip. Both ask first and offer **Undo**.
 - Ticking, adding and deleting work offline too and are sent once the device is online again. People who may only read see the boxes greyed out, without **+ Add** and the buttons above.
 - Published, the checklist shows read-only, ticked and open, when its done property is public.
 

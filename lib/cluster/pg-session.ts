@@ -23,7 +23,6 @@ type State = {
   generation: number;
   attempt: number;
   closed: boolean;
-  lastError: string | null;
   timer?: ReturnType<typeof setTimeout>;
   // Queries in flight on this connection (see on()).
   busy: number;
@@ -34,7 +33,7 @@ type State = {
 // of a round still running on it.
 type Name = "session" | "duties";
 const holder = globalThis as unknown as { flowplanPgSession?: State; flowplanPgSessions?: Map<Name, State> };
-const fresh = (name: Name): State => ({ name, client: null, connecting: null, listeners: new Map(), generation: 0, attempt: 0, closed: false, lastError: null, busy: 0 });
+const fresh = (name: Name): State => ({ name, client: null, connecting: null, listeners: new Map(), generation: 0, attempt: 0, closed: false, busy: 0 });
 const state = (name: Name = "session"): State => {
   const all = (holder.flowplanPgSessions ??= new Map());
   let s = all.get(name);
@@ -49,12 +48,6 @@ const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 export function sessionGeneration() {
   return state().generation;
-}
-export function sessionConnected() {
-  return !!state().client;
-}
-export function sessionError() {
-  return state().lastError;
 }
 
 // The connection, opened if needed.
@@ -77,9 +70,9 @@ async function open(s: State): Promise<pg.Client> {
     connectionTimeoutMillis: 10_000,
     keepAlive: true,
   });
-  client.on("error", (error) => {
-    s.lastError = error.message;
-  });
+  // Without a listener a lost connection would end the process; "end" below
+  // opens the next one.
+  client.on("error", () => {});
   client.on("notification", (message) => {
     for (const listener of s.listeners.get(message.channel) ?? [])
       try {
@@ -93,13 +86,12 @@ async function open(s: State): Promise<pg.Client> {
     s.client = null;
     if (s.closed) return;
     const pause = Math.min(10_000, 250 * 2 ** s.attempt++);
-    s.timer = setTimeout(() => void sessionClient(s.name as Name).catch((error) => (s.lastError = (error as Error).message)), pause);
+    s.timer = setTimeout(() => void sessionClient(s.name as Name).catch(() => {}), pause);
     s.timer.unref?.();
   });
   try {
     await client.connect();
   } catch (error) {
-    s.lastError = (error as Error).message;
     const pause = Math.min(10_000, 250 * 2 ** s.attempt++);
     if (s.listeners.size && !s.closed) {
       s.timer = setTimeout(() => void sessionClient(s.name as Name).catch(() => {}), pause);
@@ -114,7 +106,6 @@ async function open(s: State): Promise<pg.Client> {
   s.client = client;
   s.generation++;
   s.attempt = 0;
-  s.lastError = null;
   return client;
 }
 
@@ -163,10 +154,7 @@ async function on<T>(name: Name, fn: (client: pg.Client) => Promise<T>): Promise
   try {
     return await fn(client);
   } catch (error) {
-    if ((error as { code?: string }).code === "25006") {
-      state(name).lastError = (error as Error).message;
-      void client.end().catch(() => {});
-    }
+    if ((error as { code?: string }).code === "25006") void client.end().catch(() => {});
     throw error;
   } finally {
     if (!--s.busy) for (const c of new Set([client, s.client])) if (c) socket(c)?.unref?.();

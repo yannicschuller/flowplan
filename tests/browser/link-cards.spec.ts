@@ -46,6 +46,10 @@ test("link cards show previews and videos take a chosen width", async ({
   await expect(card).toHaveAttribute("href", "https://example.org/bericht");
   await expect(card).toContainText("Quartalsbericht");
   await expect(card).toContainText("Beispiel AG");
+  // The arrow of web links keeps its size in the card's flex box.
+  const arrow = await card.evaluate((el) => Number.parseFloat(getComputedStyle(el, "::after").height));
+  expect(arrow).toBeGreaterThan(5);
+  expect(arrow).toBeLessThan(20);
   // Selecting the video offers its width. Phones show the handle of the
   // block with the caret only (#138): from the line below, up onto the video.
   if (test.info().project.name === "mobile") {

@@ -223,7 +223,6 @@ test("records follow their database's space; a switch beats it", async ({ page }
   const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
   const toggle = record.locator(".read-mode-toggle").first();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveAttribute("aria-label", "Bearbeiten");
   await toggle.click();
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "true");

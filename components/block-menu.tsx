@@ -299,6 +299,13 @@ export function BlockMenu({
       className={`dropdown-item block-menu-item${item.danger ? " danger" : ""}${item.view && side && open[level]?.view === item.view ? " open" : ""}`}
       style={item.indent ? { paddingInlineStart: 10 + item.indent * 14 } : undefined}
       onClick={(e) => choose(item, level, e.currentTarget)}
+      // The entry the keys were on gives way, or two look chosen. The search
+      // field keeps the focus: one may still be typing.
+      onPointerMove={(e) => {
+        const active = document.activeElement;
+        if (!side || e.pointerType === "touch" || active === e.currentTarget) return;
+        if (active?.matches(".block-menu-item") && root.current?.contains(active)) e.currentTarget.focus({ preventScroll: true });
+      }}
       onPointerEnter={(e) => {
         if (!side || e.pointerType === "touch") return;
         window.clearTimeout(hoverTimer.current);

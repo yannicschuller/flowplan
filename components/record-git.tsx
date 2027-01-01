@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { GitCommit, GitPullRequest, GitMerge } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { StatusBadge, type Tone } from "./settings-ui";
+import { LoadFailed } from "./load-state";
 import { api } from "./ui";
 
 type Link = { id: string; kind: string; ref: string; title: string; url: string; author: string; state: string; at: number };
@@ -11,11 +12,21 @@ type Link = { id: string; kind: string; ref: string; title: string; url: string;
 export function RecordGit({ pageId, rowId }: { pageId: string; rowId: string }) {
   const t = useT();
   const [links, setLinks] = useState<Link[]>([]);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let live = true;
     void api<Link[]>(`/api/git-links?page=${pageId}&row=${rowId}`)
-      .then(setLinks)
-      .catch(() => setLinks([]));
-  }, [pageId, rowId]);
+      .then((found) => {
+        if (!live) return;
+        setLinks(found);
+        setFailed(null);
+      })
+      .catch((e) => live && setFailed(e));
+    return () => {
+      live = false;
+    };
+  }, [pageId, rowId, attempt]);
   // The state of a pull/merge request as a badge (GitHub/Gitea: open,
   // closed; GitLab: opened, closed, locked; all: merged).
   const prState = (state: string): [Tone, string] =>
@@ -26,10 +37,11 @@ export function RecordGit({ pageId, rowId }: { pageId: string; rowId: string }) 
         : state === "closed"
           ? ["off", t("Geschlossen", "Closed||pull request")]
           : ["off", state];
-  if (!links.length) return null;
+  if (!links.length && failed === null) return null;
   return (
     <section className="settings-section record-git" aria-label={t("Entwicklung", "Development")}>
       <h3>{t("Entwicklung", "Development")}</h3>
+      {failed !== null && <LoadFailed size="sm" error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       <ul>
         {links.map((l) => {
           const Icon = l.kind === "commit" ? GitCommit : l.state === "merged" ? GitMerge : GitPullRequest;

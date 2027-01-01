@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { closeTab, commandSaves, createPage, dataLossTests, goTo, questions, saves, toBackground, withEditor, words, type Editor, type Server } from "./data-loss";
 
 // A cell of a table, and a record's page: its title and its text
@@ -103,6 +103,43 @@ async function cell(server: Server): Promise<Cell> {
   return editor;
 }
 dataLossTests("Cell", cell);
+
+// Sent again after a restart, the value stays in the cell while the page still
+// loads the server's rows; the next change is made on it and asks nothing.
+withEditor("Cell: changed again right after the change from offline was sent", "desktop", cell, async ({ page, context, editor }) => {
+  const { id } = editor as Cell;
+  await editor.open(page);
+  const line = await saves(context, editor, "lose");
+  await editor.type(page, "Unterwegs", "done");
+  await line.tried();
+  await editor.waiting(page);
+  let answer = () => {};
+  const answered = new Promise<void>((done) => (answer = done));
+  const late = async (route: Route) => {
+    await answered;
+    await route.fallback();
+  };
+  const reload = new RegExp(`/api/pages/${id}(\\?|$)`);
+  await page.route(reload, late);
+  const said = await words(page);
+  const asked = page.waitForRequest(reload);
+  await line.back();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await editor.arrived("Unterwegs", 60_000);
+  await asked;
+  await editor.shows(page, "Unterwegs");
+  expect(await said()).not.toContain("Alt");
+  const held = await saves(context, editor, "lose");
+  await editor.type(page, "Angekommen", "done");
+  await held.tried();
+  answer();
+  await held.back();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await editor.arrived("Angekommen", 60_000);
+  await editor.saved(page);
+  await editor.shows(page, "Angekommen");
+  await expect(page.getByRole("dialog", { name: "Konflikt mit Offline-Änderungen" })).toHaveCount(0);
+});
 
 // Somebody else's change on the server, and this window hears of it.
 async function changed(page: Page, server: Server, editor: Editor, cells: Partial<Cells>) {
@@ -245,7 +282,7 @@ withEditor("Cell: a new record whose answer is lost is there once, and nothing s
     await route.fetch();
     await route.abort();
   });
-  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   await line.tried(2);
   await expect.poll(async () => (await rows()).length, { timeout: 40_000 }).toBe(2);
   await editor.saved(page);

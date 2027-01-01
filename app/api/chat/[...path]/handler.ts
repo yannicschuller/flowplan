@@ -7,6 +7,7 @@
 //   GET /api/chat/messages?channel=&before=&after=&limit=
 //                                            a page of messages (cursor: seq)
 //   GET /api/chat/thread?message=            a message with its replies
+//   GET /api/chat/pins?channel=              the pinned messages
 //   GET /api/chat/search?workspace=&q=       messages with these words
 //   GET /api/chat/scheduled?channel=         one's own messages sent later (lib/chat-extras.ts)
 //   GET /api/chat/presence?workspace=&active=1  online, away, in a call, status of
@@ -27,7 +28,7 @@ import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { withReadMemo } from "@/lib/read-memo";
-import { channelInfo, channelMessages, listChannels, searchChat, threadMessages } from "@/lib/chat";
+import { channelInfo, channelMessages, listChannels, pinnedMessages, searchChat, threadMessages } from "@/lib/chat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,6 +92,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           });
         case "thread":
           return await threadMessages(user, uuid.parse(q("message")));
+        case "pins":
+          return await pinnedMessages(user, uuid.parse(q("channel")));
         case "scheduled":
           return await (await import("@/lib/chat-extras")).scheduledMessages(user, uuid.parse(q("channel")));
         case "presence":

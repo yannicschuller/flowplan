@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MagnifyingGlass, Storefront, Trash } from "@phosphor-icons/react";
 import { PublishDialog, useMarketplace } from "../marketplace";
 import { confirmDanger } from "../confirm-dialog";
+import { choiceKeys, focusKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
 import { WhiteboardStatic } from "./render";
@@ -89,15 +90,15 @@ export function TemplateGallery({
   }
   return (
     <Modal open={open} onClose={onClose} title={t("Vorlagen", "Templates")} wide sheet className="wb-template-gallery">
-      <div className="journal-layout wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")}>
-        <button type="button" role="tab" aria-selected={tab === "gallery"} className={tab === "gallery" ? "active" : ""} onClick={() => setTab("gallery")}>
+      <div className="segmented wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")} onKeyDown={focusKeys}>
+        <button type="button" role="tab" aria-selected={tab === "gallery"} tabIndex={tab === "gallery" ? 0 : -1} onClick={() => setTab("gallery")}>
           {t("Galerie", "Gallery")}
         </button>
-        <button type="button" role="tab" aria-selected={tab === "own"} className={tab === "own" ? "active" : ""} onClick={() => setTab("own")}>
-          {t("Eigene Vorlagen", "Own templates")}
+        <button type="button" role="tab" aria-selected={tab === "own"} tabIndex={tab === "own" ? 0 : -1} onClick={() => setTab("own")}>
+          {t("Eigene Vorlagen", "Your templates")}
         </button>
         {editable && (
-          <button type="button" role="tab" aria-selected={tab === "save"} className={tab === "save" ? "active" : ""} onClick={() => setTab("save")}>
+          <button type="button" role="tab" aria-selected={tab === "save"} tabIndex={tab === "save" ? 0 : -1} onClick={() => setTab("save")}>
             {t("Als Vorlage speichern", "Save as template")}
           </button>
         )}
@@ -116,12 +117,12 @@ export function TemplateGallery({
       )}
       {tab === "gallery" && (
         <>
-          <div className="wb-template-categories" role="radiogroup" aria-label={t("Kategorie", "Category")}>
-            <button type="button" role="radio" aria-checked={category === ""} className={category === "" ? "active" : ""} onClick={() => setCategory("")}>
+          <div className="wb-template-categories" role="radiogroup" aria-label={t("Kategorie", "Category")} onKeyDown={choiceKeys}>
+            <button type="button" role="radio" aria-checked={category === ""} tabIndex={category === "" ? 0 : -1} className={category === "" ? "active" : ""} onClick={() => setCategory("")}>
               {t("Alle", "All")}
             </button>
             {galleryCategories.map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={category === c.id} className={category === c.id ? "active" : ""} onClick={() => setCategory(c.id)}>
+              <button key={c.id} type="button" role="radio" aria-checked={category === c.id} tabIndex={category === c.id ? 0 : -1} className={category === c.id ? "active" : ""} onClick={() => setCategory(c.id)}>
                 {c.name(t)}
               </button>
             ))}
@@ -152,7 +153,7 @@ export function TemplateGallery({
           <p className="muted">
             {own.length
               ? t("Keine passende Vorlage.", "No matching template.")
-              : t("Noch keine eigenen Vorlagen. Speichere ein Board oder eine Auswahl als Vorlage.", "No own templates yet. Save a board or a selection as a template.")}
+              : t("Noch keine eigenen Vorlagen. Speichere ein Board oder eine Auswahl als Vorlage.", "No templates of your own yet. Save a board or a selection as a template.")}
           </p>
         ) : (
           <div className="wb-template-grid">

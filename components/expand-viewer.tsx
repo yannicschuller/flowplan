@@ -45,6 +45,7 @@ import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
+import { singleKeyOff } from "@/lib/keymap";
 import {
   DIAGRAM_FIT_MAX,
   actualView,
@@ -242,6 +243,9 @@ export default function ExpandViewer({
     }
     const root = dialog.current;
     if (!root) return;
+    // Renaming the file opens a dialog above: its field and its Tab are its own.
+    const above = event.target instanceof Element ? event.target.closest("input, textarea, [contenteditable='true'], [role='dialog'], [role='alertdialog'], dialog") : null;
+    if (above && above !== root && !above.contains(root)) return;
     if (event.key === "Tab") {
       const focusable = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden);
       if (!focusable.length) return;
@@ -257,7 +261,7 @@ export default function ExpandViewer({
       }
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || singleKeyOff(event)) return;
     const zoomedIn = !!(view && content && box && overflows(view, content, box));
     const handled = (() => {
       switch (event.key) {
@@ -466,7 +470,7 @@ export default function ExpandViewer({
                   className="expand-viewer-button expand-viewer-text"
                   title={t("Als SVG herunterladen", "Download SVG")}
                   aria-label={t("Als SVG herunterladen", "Download SVG")}
-                  onClick={() => void exportUrl(item).then((url) => save(url, "diagramm.svg"))}
+                  onClick={() => void exportUrl(item).then((url) => save(url, t("diagramm.svg", "diagram.svg")))}
                 >
                   SVG
                 </button>
@@ -478,7 +482,7 @@ export default function ExpandViewer({
                   onClick={() =>
                     void exportUrl(item)
                       .then((url) => import("@/lib/diagram-tools").then((m) => m.diagramPng(url)))
-                      .then((png) => save(png, "diagramm.png"))
+                      .then((png) => save(png, t("diagramm.png", "diagram.png")))
                   }
                 >
                   PNG

@@ -8,6 +8,7 @@ import {
   alreadyApplied,
   answerKind,
   applyQueue,
+  isSent,
   mergeChange,
   onlyTitle,
   queuedChange,
@@ -80,6 +81,19 @@ test("waiting changes show in the rows of their database", () => {
       ["c", "C"],
     ],
   );
+});
+
+test("a sent change shows until the rows are as new as the server's answer", () => {
+  const sent: QueuedChange = { ...update({ title: "Mein" }, { title: "Alt" }), sent: 4 };
+  const shown = (r: Row) => applyQueue([r], [sent], "p").map((x) => x.cells.title);
+  assert.deepEqual(shown(row("r", { title: "Alt" }, 3)), ["Mein"]);
+  assert.deepEqual(shown(row("r", { title: "Mein" }, 4)), ["Mein"]);
+  // Changed once more since: that one counts.
+  assert.deepEqual(shown(row("r", { title: "Neuer" }, 5)), ["Neuer"]);
+  // A change made meanwhile is made on the shown value.
+  const next = queuedChange({ action: "row.update", pageId: "p", rowId: "r", version: 3, cells: { title: "Noch eins" } }, applyQueue([row("r", { title: "Alt" }, 3)], [sent], "p"), 1, "k");
+  assert.deepEqual(next.kind === "update" && mergeChange(next, row("r", { title: "Mein" }, 4)), { send: { title: "Noch eins" }, version: 4 });
+  assert.deepEqual([sent, next, { ...sent, sent: undefined }].map(isSent), [true, false, false]);
 });
 
 test("a server that is briefly unreachable keeps the waiting changes", () => {

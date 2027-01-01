@@ -8,7 +8,7 @@
 // account, where it stands, and a ⋯ menu with its actions. CalDAV connects
 // with server address, username and app password (no sign-in page); a new
 // connection is made in "Kalender verbinden" (components/calendar-wizard.tsx).
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CloudSlash, DotsThree, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plugs, StopCircle } from "@phosphor-icons/react";
 import { docsLanguage } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -19,13 +19,14 @@ import { ago } from "./settings/admin/monitoring-format";
 import { DeviceCalendarRows, useDeviceCalendars } from "./device-calendars-settings";
 import { IcalCalendarRows } from "./ical-calendars-settings";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
+import { LoadFailed } from "./load-state";
 import { api } from "./ui";
+import { useLoad } from "./use-load";
 import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-export { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
 import { MappingStatus, providerName, syncedAt, useSyncFollow, type SyncBefore } from "./calendar-sync-status";
 
 // A docs page in the reader's language (docs.flowplan.org), with the
@@ -108,25 +109,33 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
   const t = useT();
   const docs = useDocsLink();
   const synced = useSynced();
-  const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
+  // What the last request got (null: nothing), for the sync that is followed.
+  const last = useRef<CalendarSyncStatus | null>(null);
+  const { data: status, error, reload } = useLoad(async () => {
+    last.current = null;
+    return (last.current = await api<CalendarSyncStatus>("/api/calendar-sync/status"));
+  });
+  const load = useCallback(async () => {
+    await reload();
+    return last.current;
+  }, [reload]);
   const [busy, setBusy] = useState(false);
   const devices = useDeviceCalendars();
-  const load = useCallback(
-    () =>
-      api<CalendarSyncStatus>("/api/calendar-sync/status")
-        .then((s) => (setStatus(s), s))
-        .catch(() => null),
-    [],
-  );
   const follow = useSyncFollow(status, load);
   useEffect(() => {
-    void load();
     // "Kalender verbinden" (components/calendar-wizard.tsx) closed: connections may have changed.
     const again = () => void load();
     window.addEventListener(CALENDAR_CHANGED_EVENT, again);
     return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, again);
   }, [load]);
-  if (!status) return null;
+  if (!status)
+    return error === null ? null : (
+      <SettingGroup id="calendar" title={t("Verbundene Kalender", "Connected calendars")}>
+        <div className="setting-row wide">
+          <LoadFailed error={error} onRetry={() => void load()} size="sm" />
+        </div>
+      </SettingGroup>
+    );
   const configured = status.providers.filter((p) => p.configured);
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);

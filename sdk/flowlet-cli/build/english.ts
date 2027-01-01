@@ -26,7 +26,7 @@ export const ENGLISH: [RegExp, string][] = [
   [/^Höchstens 10 Ereignisse\.$/, "At most 10 events."],
   [/^Höchstens 20 Einstellungen\.$/, "At most 20 settings."],
   [/^Unbekannte Datenquelle: (.*)$/s, "Unknown data source: $1"],
-  [/^Datensatz-Berechtigungen brauchen eine Datenquelle\.$/, "Record permissions need a data source."],
+  [/^Berechtigungen für Einträge brauchen eine Datenquelle\.$/, "Record permissions need a data source."],
   [/^Die Aktion braucht die Berechtigung (.*)\.$/s, "The action needs the permission $1."],
   [/^Unbekannte Eigenschaft: (.*)$/s, "Unknown property: $1"],
   [/^Unbekannte Eingabe: (.*)$/s, "Unknown input: $1"],

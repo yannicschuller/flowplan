@@ -39,7 +39,8 @@ export type StepDialogStep = {
   // Offers "Überspringen" (never on the last step): goes on without
   // checking `canContinue`.
   skippable?: boolean;
-  // false: "Weiter" (and the quick path's "Weiter einrichten") disabled.
+  // false: "Weiter" disabled; the quick path's "Weiter einrichten" puts the
+  // caret into `firstFocus` instead, as the button beside it does.
   canContinue?: boolean;
   // The primary button's label on this step (else the dialog's).
   submitLabel?: string;
@@ -221,7 +222,7 @@ export function StepDialog({
               </button>
             )}
             {quickHere && (
-              <button type="button" className="button" disabled={busy || submitDisabled || !canGoOn} onClick={() => go(1)}>
+              <button type="button" className="button" disabled={busy || submitDisabled} onClick={() => (canGoOn ? go(1) : firstFocus?.current?.focus())}>
                 {quick!.continueLabel}
               </button>
             )}

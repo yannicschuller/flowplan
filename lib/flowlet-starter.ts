@@ -43,6 +43,7 @@ function render(records) {
 }
 
 flowlet.ready.then((info) => {
+  document.body.classList.toggle("in-card", ["home", "dashboard"].includes(info.context.surface));
   if (!info.bindings.items.bound) {
     app.textContent = "–";
     return;
@@ -50,7 +51,10 @@ flowlet.ready.then((info) => {
   flowlet.records.subscribe("items", { limit: 50 }, (result) => render(result.records));
 });
 `,
-    "style.css": `ul { margin: 0; padding: 0; list-style: none; }
+    "style.css": `/* The frame has no padding, a card of the home page or a dashboard does. */
+body { padding: 12px; }
+body.in-card { padding: 2px; }
+ul { margin: 0; padding: 0; list-style: none; }
 li { padding: 6px 8px; border-bottom: 1px solid var(--fp-border); }
 `,
   };

@@ -86,8 +86,8 @@ export function RecordToPage({
         >
           <p>
             {t(
-              `„${title}“ verlässt seine Datenbank und wird eine eigenständige Seite – mit Titel, Symbol, Titelbild, Inhalt, Dateien, ${plan.comments} Kommentar(en) und ${plan.versions} Version(en). Links auf den Eintrag führen danach zur neuen Seite.`,
-              `“${title}” leaves its database and becomes a standalone page – with its title, icon, cover, content, files, ${plan.comments} comment(s) and ${plan.versions} version(s). Links to the record then lead to the new page.`,
+              `„${title}“ verlässt seine Datenbank und wird eine eigenständige Seite – mit Titel, Symbol, Titelbild, Inhalt, Dateien, Kommentaren und Versionen. Links auf den Eintrag führen danach zur neuen Seite.`,
+              `“${title}” leaves its database and becomes a standalone page – with its title, icon, cover, content, files, comments and versions. Links to the record then lead to the new page.`,
             )}
           </p>
           {/* #1086: to show a record elsewhere, it stays in its database. */}
@@ -129,7 +129,11 @@ export function RecordToPage({
               <strong>{t("Das endet:", "This ends:")}</strong>{" "}
               {[
                 plan.restricted ? t("die eigenen Rechte des Eintrags", "the record's own permissions") : "",
-                plan.relations ? t(`Relationen von ${plan.relations} Eintrag/Einträgen auf diesen Eintrag`, `relations from ${plan.relations} record(s) to this record`) : "",
+                plan.relations
+                  ? plan.relations === 1
+                    ? t("die Relation eines anderen Eintrags auf diesen", "the relation from another record to this one")
+                    : t(`Relationen von ${plan.relations} Einträgen auf diesen Eintrag`, `relations from ${plan.relations} records to this record`)
+                  : "",
               ]
                 .filter(Boolean)
                 .join(", ")}

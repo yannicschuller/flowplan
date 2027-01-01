@@ -37,8 +37,10 @@ export function FormSuggestInput({
   placeholder,
   suggest,
   options,
+  describedBy,
   onChange,
 }: {
+  describedBy?: string;
   field: Field;
   value: unknown;
   disabled?: boolean;
@@ -137,6 +139,7 @@ export function FormSuggestInput({
     return (
       <input
         aria-label={field.name}
+        aria-describedby={describedBy}
         type="text"
         // The browser's form history for this question on this device.
         name={`flowplan-question-${field.id}`}
@@ -151,6 +154,7 @@ export function FormSuggestInput({
     <div className="form-suggest">
       <input
         aria-label={field.name}
+        aria-describedby={describedBy}
         type="text"
         role="combobox"
         aria-autocomplete="list"

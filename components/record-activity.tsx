@@ -12,7 +12,8 @@ import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { api } from "./ui";
+import { api, reportError } from "./ui";
+import { LoadFailed, SlowLoad } from "./load-state";
 import { browserZone, sqlTimestampToIso } from "@/lib/date-values";
 import { formatDateValueHere } from "@/lib/clock-date";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -102,7 +103,8 @@ export function RecordActivity({
   const [mode, setMode] = useState<RecordFeedMode>(storedMode);
   const [entries, setEntries] = useState<ActivityEntry[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const choose = (m: RecordFeedMode) => {
     setMode(m);
@@ -119,13 +121,17 @@ export function RecordActivity({
         if (!live) return;
         setEntries(page.entries);
         setNext(page.next);
-        setFailed(false);
+        setFailed(null);
       })
-      .catch(() => live && setFailed(true));
+      .catch((e) => live && setFailed(e));
     return () => {
       live = false;
     };
-  }, [pageId, rowId, refreshKey, showsActivity]);
+  }, [pageId, rowId, refreshKey, showsActivity, attempt]);
+  const retry = () => {
+    setFailed(null);
+    setAttempt((n) => n + 1);
+  };
   const older = async () => {
     if (!next) return;
     setLoading(true);
@@ -133,8 +139,9 @@ export function RecordActivity({
       const page = await api<ActivityPage>(`/api/pages/${pageId}/rows/${rowId}/activity?limit=50&before=${encodeURIComponent(next)}`);
       setEntries((current) => [...(current || []), ...page.entries]);
       setNext(page.next);
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      // The button stays for another try.
+      reportError(e);
     } finally {
       setLoading(false);
     }
@@ -179,10 +186,11 @@ export function RecordActivity({
               {t("Ältere laden", "Load older")}
             </button>
           )}
-          {failed && <p className="muted">{t("Die Aktivität ließ sich nicht laden.", "The activity could not be loaded.")}</p>}
-          {entries === null && !failed && <p className="muted">{t("Lädt …", "Loading …")}</p>}
+          {failed !== null && mode === "activity" && <LoadFailed size="sm" error={failed} onRetry={retry} />}
+          {entries === null && failed === null && <SlowLoad onRetry={retry} />}
+          {entries === null && failed === null && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
           {mode === "history" ? (
-            <RecordHistory pageId={pageId} rowId={rowId} refreshKey={refreshKey} base={items} loaded={entries !== null} addresses={addresses} editable={editable} />
+            <RecordHistory pageId={pageId} rowId={rowId} refreshKey={refreshKey} base={items} loaded={entries !== null} baseFailed={failed} onRetryBase={retry} addresses={addresses} editable={editable} />
           ) : (
             <>
               {entries !== null && !items.length && <p className="muted">{t("Noch keine Aktivität.", "No activity yet.")}</p>}
@@ -253,7 +261,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       icon = <PencilSimple size={14} aria-hidden />;
       what = (
         <>
-          <span className="activity-field">{e.field?.name}</span>
+          · <span className="activity-field">{e.field?.name}</span>
           <span className="activity-change">
             <ActivityValueView value={e.from} />
             <ArrowRight size={12} aria-label={t("zu", "to")} />

@@ -1,5 +1,6 @@
 "use client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { fieldWritable, recordWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useT } from "./i18n";
 import { Select } from "./select";
@@ -11,9 +12,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ArrowLineRight, ArrowsInLineVertical, ArrowsOutLineVertical, CalendarBlank, Info, SlidersHorizontal, Warning, X } from "@phosphor-icons/react";
-import { ApiError, Modal } from "./ui";
+import { Modal } from "./ui";
 import { cellText } from "@/lib/database";
-import { changedMeanwhile } from "@/lib/row-patch";
 import {
   dateDay,
   dayKey,
@@ -51,15 +51,16 @@ import {
 } from "@/lib/timeline-plan";
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/lib/timeline-groups";
+import { formatFieldDate } from "@/lib/field-format";
+import { datesChanged } from "@/lib/row-patch";
 import type { Field, Row, View } from "@/lib/types";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { dragCursor, startPointerDrag } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
-import { dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
+import { besideLabel, dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
 import {
   barPlacement,
   BarText,
-  besideLabel,
   GoToDate,
   scaleOptions,
   ZoomSlider,
@@ -150,6 +151,7 @@ export default function DatabaseTimeline({
   onView: (patch: Partial<View>) => Promise<unknown>;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [localRange, setLocalRange] = useState<{ value: SavedRange | undefined } | null>(null),
     [localScale, setLocalScale] = useState<TimelineConfig["scale"]>(),
     [localWeekends, setLocalWeekends] = useState<boolean>(),
@@ -164,9 +166,8 @@ export default function DatabaseTimeline({
       // The end date was set up in the dialog (#1021): saved against the
       // properties as they are now.
       setUp?: boolean;
-      // The server said that someone else changed the record: the next press
-      // saves this period knowingly.
-      told?: boolean;
+      // The dates were changed meanwhile, and the dialog has said so.
+      warned?: boolean;
     } | null>(null);
   const [measured, setMeasured] = useState<{ links: MeasuredLink[]; obstacles: ArrowObstacle[] }>({ links: [], obstacles: [] });
   const [, setMeasureTick] = useState(0);
@@ -243,7 +244,7 @@ export default function DatabaseTimeline({
     canEdit
       ? end
         ? t("Balken verschieben, an den Rändern verlängern oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag; zusätzlich Umschalt ändert das Ende, Strg den Beginn.", "Move bars, stretch them at the edges or plan via the calendar icon. Alt + arrow key moves by one day; adding Shift changes the end, Ctrl the start.")
-        : t("Balken verschieben oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag. Für längere Zeiträume in den Ansichtseinstellungen ein separates Enddatumsfeld auswählen.", "Move bars or plan via the calendar icon. Alt + arrow key moves by one day. For longer periods choose a separate end date field in the view settings.")
+        : t("Balken verschieben oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag. Für längere Zeiträume in den Timeline-Einstellungen ein separates Enddatumsfeld auswählen.", "Move bars or plan via the calendar icon. Alt + arrow key moves by one day. For longer periods choose a separate end date field in the timeline settings.")
       : t("Einträge öffnen oder den angezeigten Zeitraum ändern.", "Open records or change the period shown."),
     canEdit ? t("Auf Touchscreens einen Balken kurz halten, dann ziehen.", "On touch screens, hold a bar briefly, then drag it.") : "",
     canEdit
@@ -258,7 +259,12 @@ export default function DatabaseTimeline({
           "Dragging a bar back into the title column unschedules it; so do the context menu and the period dialog.",
         )
       : "",
-    t("Strg/⌘ + Mausrad oder zwei Finger zoomen; T springt zu heute, F passt ein.", "Ctrl/⌘ + mouse wheel or two fingers zoom; T jumps to today, F fits."),
+    keyHints.visible
+      ? t(
+          `${keyHints.mac ? "⌘" : "Ctrl"} + Mausrad oder zwei Finger zoomen; ${keyHints.keys("T")} springt zu heute, ${keyHints.keys("F")} passt ein.`,
+          `${keyHints.mac ? "⌘" : "Ctrl"} + mouse wheel or two fingers zoom; ${keyHints.keys("T")} jumps to today, ${keyHints.keys("F")} fits.`,
+        )
+      : t("Zwei Finger zoomen.", "Two fingers zoom."),
     t("Vorhandene Uhrzeiten bleiben erhalten.", "Existing times are kept."),
   ]
     .filter(Boolean)
@@ -452,7 +458,7 @@ export default function DatabaseTimeline({
     if (key) setHoverLink(key);
     else linkTimer.current = window.setTimeout(() => setHoverLink(null), 300);
   }
-  const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Unbenannt", "Untitled");
+  const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   const titleOf = (id: string) => {
     const row = rows.find((r) => r.id === id);
     return row ? title(row) : "";
@@ -490,6 +496,15 @@ export default function DatabaseTimeline({
     extra: Record<string, unknown> = {},
   ) {
     if (pending.current) return;
+    // Somebody else moved the record while its dialog was open: said once,
+    // with the dates as they are now. Saved again, the draft counts.
+    const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
+    if (now && datesChanged(now.cells, row.cells, [start, end])) {
+      const dates = [start, end].flatMap((f) => (f && now.cells[f.id] ? [formatFieldDate(now.cells[f.id], f)] : [])).join(" – ") || t("ohne Datum", "without a date");
+      setDraft((d) => d && { ...d, row: now, warned: true });
+      setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -505,8 +520,9 @@ export default function DatabaseTimeline({
       });
       if (close) setDraft(null);
     } catch (error) {
+      // The server noticed it first: that was the warning.
+      if (close && (error as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError((error as Error).message);
-      if (close && error instanceof ApiError && error.status === 409) setDraft((d) => d && { ...d, told: true });
     } finally {
       // The reloaded rows are in place by now (or the change failed).
       setLanding(null);
@@ -947,17 +963,6 @@ export default function DatabaseTimeline({
           : "",
     });
   }
-  // The record's dates moved while its dialog was open (someone else's change,
-  // shown behind it by now): the period typed here was made on the old ones.
-  // Said first, as the server does for a change not shown yet
-  // (lib/row-schedule.ts); the next press saves it over them.
-  function movedMeanwhile(open: NonNullable<typeof draft>) {
-    const now = rows.find((r) => r.id === open.row.id);
-    if (open.told || !now || !changedMeanwhile(now.cells, open.row.cells, { ...(start ? { [start.id]: open.start } : {}), ...(end ? { [end.id]: open.end } : {}) }).length) return false;
-    setDraft({ ...open, row: now });
-    setError(t("Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.", "The record was changed in the meantime. Your draft is kept."));
-    return true;
-  }
   // Links that a longer way already implies (a hint in the settings).
   const redundant = settingsOpen && dependencyField ? redundantLinks(timelineDependencies(rows, dependencyField, start, end, dependencyType).links, 20) : [];
   // The ghost bar of a record being scheduled (#869), snapped to the grid
@@ -997,7 +1002,7 @@ export default function DatabaseTimeline({
         line.type === "group"
           ? count === 1 ? t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, 1 Eintrag`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, 1 record`) : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, ${count} Einträge`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, ${count} records`)
           : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)} (aus ${count} Untereinträgen)`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)} (from ${count} sub-records)`);
-      const side = box ? besideLabel(box, width) : null;
+      const side = box ? besideLabel(box, name, width, frame.seen) : null;
       return (
         <div className="timeline-lane">
           {todayLine}
@@ -1006,7 +1011,7 @@ export default function DatabaseTimeline({
             <span
               className="timeline-baseline"
               aria-hidden="true"
-              title={t(`Eigene Daten: ${dayKey(own!.start)} – ${dayKey(own!.end)}`, `Own dates: ${dayKey(own!.start)} – ${dayKey(own!.end)}`)}
+              title={t(`Eigene Daten: ${dayKey(own!.start)} – ${dayKey(own!.end)}`, `Its own dates: ${dayKey(own!.start)} – ${dayKey(own!.end)}`)}
               style={{ left: baseline.left, width: baseline.width }}
             />
           )}
@@ -1055,7 +1060,7 @@ export default function DatabaseTimeline({
       // A bar too short for its title (a day in the month scale showed
       // "O…") has it beside it instead: right of the bar, or left where
       // the period ends (#346).
-      outside = bar ? (milestone ? besideLabel(bar, width) : outsideLabel(bar, name, width)) : null;
+      outside = bar ? (milestone ? besideLabel(bar, name, width, frame.seen) : outsideLabel(bar, name, width, frame.seen)) : null;
     const handlers = {
       onPointerMove: pointerMove,
       onPointerUp: finish,
@@ -1150,9 +1155,12 @@ export default function DatabaseTimeline({
                 ),
               )}
             {linkable && !bar.clippedEnd && (
+              // Only for dragging; with the keyboard the record's dependency
+              // property sets what it waits for.
               <button
                 className="timeline-link-handle"
-                aria-label={t(`Abhängigkeit von ${name} auf einen anderen Eintrag ziehen`, `Drag a dependency from ${name} onto another record`)}
+                tabIndex={-1}
+                aria-hidden="true"
                 title={t("Auf einen anderen Balken ziehen: Er wartet dann auf diesen.", "Drag onto another bar: it then waits for this one.")}
                 disabled={busy}
                 onPointerDown={(event) => beginLink(event, row)}
@@ -1533,7 +1541,7 @@ export default function DatabaseTimeline({
                   disabled={busy || !viewEditable}
                   onChange={(event) => void configure({ summaryBaseline: event.target.checked || undefined })}
                 />
-                {t("Eigene Daten als Grundlinie zeigen", "Show own dates as a baseline")}
+                {t("Eigene Daten als Grundlinie zeigen", "Show a parent's own dates as a baseline")}
               </label>
             )}
             <label>
@@ -1623,7 +1631,7 @@ export default function DatabaseTimeline({
             {dependencyField && (
               <>
                 <label>
-                  {t("Verknüpfung", "Link")}
+                  {t("Art der Abhängigkeit", "Kind of dependency")}
                   <Select
                     aria-label={t("Timeline: Art der Abhängigkeit", "Timeline: kind of dependency")}
                     value={dependencyType}
@@ -1759,7 +1767,7 @@ export default function DatabaseTimeline({
       </div>
       {!start || invalidEnd ? (
         <p className="timeline-notice">
-          {t("In den Ansichtseinstellungen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.", "Choose valid, different date fields for start and end in the view settings.")}
+          {t("In den Timeline-Einstellungen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.", "Choose valid, different date fields for start and end in the timeline settings.")}
         </p>
       ) : (
         <>
@@ -1881,7 +1889,6 @@ export default function DatabaseTimeline({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (movedMeanwhile(draft)) return;
               void apply(
                 draft.row,
                 draft.setUp ? version : draft.version,

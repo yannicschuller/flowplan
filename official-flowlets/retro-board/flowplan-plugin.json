@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Retro board",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Karten in Spalten sammeln, abstimmen und Maßnahmen festhalten. / Collect cards in columns, vote and keep the actions.",
   "entry": "index.html",
   "blocks": [

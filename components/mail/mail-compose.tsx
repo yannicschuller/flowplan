@@ -38,6 +38,8 @@ import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
 import type { ContactValues } from "./compose-helpers";
 import { useBackLayer } from "../use-back-layer";
+import { useDialogFocus } from "../dialog-focus";
+import { useNextRow } from "../focus-after";
 
 const SnippetSuggestions = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })), { quiet: true }));
 const SnippetPicker = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker }))));
@@ -80,6 +82,7 @@ type T = (de: string, en: string) => string;
 
 // Reply, reply all or forward of a mail, in the account it came to.
 export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEnvelope, account: MailAccount | null, own: string[], t: T, locale: string, aiText?: string): ComposeDraft {
+  // Goes to others: in the language's own clock, not in the person's.
   const date = (mail.date ?? new Date(envelope.date)).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const sender = mail.from ? mail.from.name || mail.from.address : "";
   const text = mailPlainText(mail);
@@ -417,12 +420,20 @@ export function MailCompose({
     [],
   );
 
-  // Back keeps the draft and closes, as Escape does.
-  useBackLayer(true, onClose);
+  // Back keeps the draft and closes, as Escape does. On a phone the window is
+  // a modal dialog, which back finds by itself.
+  useBackLayer(!ctx.phone, onClose);
   // The focus goes into the panel; Escape keeps the draft and closes.
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>("input, textarea")?.focus();
   }, []);
+  // It goes back to where the mail was started, and on a phone, where the
+  // window covers everything, it stays in here until then.
+  useDialogFocus(panel, ctx.phone);
+  const leaveAttachment = useNextRow(() => {
+    const rows = panel.current?.querySelectorAll(".mail-compose-attachments button");
+    return rows?.length ? rows : panel.current?.querySelectorAll(".mail-compose-attach");
+  });
 
   const addFiles = async (list: FileList | File[]) => {
     const added: OutgoingAttachment[] = [];
@@ -514,6 +525,8 @@ export function MailCompose({
       ref={panel}
       className={`mail-compose${ctx.phone ? " mail-compose-phone" : ""}${dragging ? " mail-compose-drop" : ""}`}
       role="dialog"
+      aria-modal={ctx.phone || undefined}
+      tabIndex={-1}
       aria-label={title}
       data-testid="mail-compose"
       data-takes-files
@@ -644,7 +657,10 @@ export function MailCompose({
             <li key={`${a.filename}-${i}`}>
               <Paperclip size={14} aria-hidden="true" />
               <span>{a.filename}</span>
-              <IconButton size="sm" label={t(`${a.filename} entfernen`, `Remove ${a.filename}`)} icon={<X size={14} />} onClick={() => update({ attachments: draft.attachments.filter((_, j) => j !== i) })} />
+              <IconButton size="sm" label={t(`${a.filename} entfernen`, `Remove ${a.filename}`)} icon={<X size={14} />} onClick={(e) => {
+                leaveAttachment(e.currentTarget.closest("li"));
+                update({ attachments: draft.attachments.filter((_, j) => j !== i) });
+              }} />
             </li>
           ))}
         </ul>
@@ -708,7 +724,7 @@ export function MailCompose({
           <span className="muted mail-compose-remind">{draft.remindDays === 1 ? t("Erinnerung nach 1 Tag", "Reminder after 1 day") : t(`Erinnerung nach ${draft.remindDays} Tagen`, `Reminder after ${draft.remindDays} days`)}</span>
         )}
         <span className="mail-compose-tools">
-          <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
+          <IconButton className="mail-compose-attach" label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
           <IconButton
             label={t("Textbaustein einfügen", "Insert a text snippet")}
             pressed={pickerOpen}

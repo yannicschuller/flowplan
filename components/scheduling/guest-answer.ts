@@ -1,5 +1,7 @@
 // The guest page's requests (components/scheduling/guest-meeting.tsx), and
 // what a failed one says about the guest.
+import { tr } from "@/lib/locale-tag";
+import { serverAsk } from "@/lib/server-fetch";
 
 // `own`: Flowplan itself answered (its errors are JSON), not a proxy in
 // front of it while the server restarts.
@@ -13,11 +15,14 @@ export class GuestAnswerError extends Error {
   }
 }
 
-export async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new GuestAnswerError(data.error || `HTTP ${r.status}`, r.status, typeof data.error === "string");
-  return data;
+export async function ask<T extends object>(url: string, body?: unknown): Promise<T> {
+  try {
+    return await serverAsk<T>(tr, url, body);
+  } catch (e) {
+    const { status, data, message } = e as Error & { status?: number; data?: { error?: unknown } | null };
+    if (status === undefined) throw e;
+    throw new GuestAnswerError(message, status, typeof data?.error === "string");
+  }
 }
 
 // The page asks every few seconds whether the guest is in: only the server's

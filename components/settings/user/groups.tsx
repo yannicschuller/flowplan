@@ -11,7 +11,7 @@ import { Avatar, Modal } from "../../ui";
 import { showToast } from "../../toast";
 import { Select } from "../../select";
 import { SsoMappings } from "../../sso-mappings";
-import { CONTROL, EmptyState, SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
+import { CONTROL, EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { useSsoVia } from "./sso-via";
 import { GrantRoleOptions } from "../../grant-roles";
@@ -94,7 +94,10 @@ function SpaceAccess({ space: s }: { space: Space }) {
 
 export default function GroupsSection() {
   const t = useT();
-  const { boot, owner, workspace: settings, act, onError } = useUserSettings();
+  const { boot, owner, workspace: settings, workspaceError, act, mutate, reload, onError } = useUserSettings();
+  // The members of a group save with every checkbox, in the group's sheet.
+  const [status, run] = useSaveState();
+  const [savedIn, setSavedIn] = useState<string | null>(null);
   const { ssoVia, ssoNotice } = useSsoVia();
   const creating = useOnce();
   const [groupName, setGroupName] = useState(""),
@@ -129,6 +132,7 @@ export default function GroupsSection() {
             </button>
           </SettingRow>
         </form>
+        {!settings && <GroupLoading error={workspaceError} onRetry={reload} />}
         {settings && !groups.length && (
           <div className="setting-row wide">
             <EmptyState icon={<Users size={20} />} title={t("Noch keine Gruppen", "No groups yet")}>
@@ -219,6 +223,10 @@ export default function GroupsSection() {
             <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t("Mitglieder suchen", "Search members")} placeholder={t("Mitglieder suchen …", "Search members …")} />
           </label>
         )}
+        {/* Always there: a line that came and went would move the boxes under the finger. */}
+        <div className="ws-space-state">
+          <SaveState status={savedIn === groupId ? status : { state: "idle" }} />
+        </div>
         <ul className="ws-checklist" aria-label={t("Mitglieder der Gruppe", "Members of the group")}>
           {shown.map((m) => (
             <li key={m.id}>
@@ -227,7 +235,13 @@ export default function GroupsSection() {
                   type="checkbox"
                   checked={!!settings?.groupMembers.some((g) => g.group_id === groupId && g.user_id === m.id)}
                   onChange={async (e) => {
-                    const changed = await act({ action: "group.member", groupId, userId: m.id, enabled: e.target.checked });
+                    const enabled = e.target.checked;
+                    setSavedIn(groupId);
+                    const changed = await run(async () => {
+                      await mutate({ action: "group.member", workspaceId: boot.workspace.id, groupId, userId: m.id, enabled });
+                      await reload();
+                      return true;
+                    });
                     if (changed && groupId && ssoVia(m.id, groupId)) showToast({ text: ssoNotice });
                   }}
                 />

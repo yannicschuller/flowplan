@@ -72,10 +72,6 @@ export function tagLabel(name: string): string {
   return segments.length > 2 && segments.every((s) => s.trim()) ? `…/${segments.slice(-2).join(TAG_SEPARATOR)}` : name;
 }
 
-// Whether a name passes a "has" condition on `wanted` (one of them, or –
-// `all` – each of them): the tag itself or one below it.
-export const hasTagWithin = (names: readonly string[], wanted: string) => names.some((n) => isTagWithin(n, wanted));
-
 // A SQL LIKE pattern for the names below `ancestor` (lower case, %, _ and
 // the escape character escaped, ESCAPE '\'): `${pattern}` matches
 // "<ancestor>/…".

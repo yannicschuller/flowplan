@@ -229,7 +229,7 @@ export function FlowletHost({
           <p className="flowlet-host-note">
             <span>
               <strong>{name}</strong>{" "}
-              {status === "waiting" ? t("Lädt, sobald ein anderes Flowlet aus dem Bild ist.", "Loads once another Flowlet is out of sight.") : t("Wird geladen …", "Loading …")}
+              {status === "waiting" ? t("Wird geladen, sobald ein anderes Flowlet aus dem Bild ist.", "Loads once another Flowlet is out of sight.") : t("Wird geladen …", "Loading …")}
             </span>
           </p>
         )

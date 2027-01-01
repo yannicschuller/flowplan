@@ -7,13 +7,14 @@
 // private spaces with the Markdown/ZIP export. Encrypted pages are
 // decrypted in this tab with the keys the holder's browser sealed for us.
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DownloadSimple, LockKey } from "@phosphor-icons/react";
 import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { api, download, downloadBlob, Modal } from "./ui";
 import { Select } from "./select";
-import { CONTROL, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
+import { useLoad } from "./use-load";
+import { CONTROL, GroupLoading, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { openEmergencyKeys, sealEmergencyKeys, useE2ee, loadIdentity } from "./e2ee-store";
 import * as e2ee from "@/lib/e2ee";
 import { documentMarkdown, type JsonNode } from "@/lib/e2ee-markdown";
@@ -35,24 +36,14 @@ const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(LOCALE_TAG
 export function EmergencyAccessSettings({ userId, onError }: { userId: string; onError: (message: string) => void }) {
   const t = useT();
   const e2eeState = useE2ee();
-  const [data, setData] = useState<EmergencyOverview | null>(null),
-    [email, setEmail] = useState(""),
+  const { data, error, reload: load } = useLoad(() => api<EmergencyOverview>("/api/emergency"), { onError });
+  const [email, setEmail] = useState(""),
     [wait, setWait] = useState(EMERGENCY_DEFAULT_WAIT),
     [access, setAccess] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState<EmergencyHolderView | null>(null),
     [viewing, setViewing] = useState<EmergencyHolderView | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<EmergencyOverview>("/api/emergency"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-    void loadIdentity(userId).catch(() => {});
-  }, [load, userId]);
+  useEffect(() => void loadIdentity(userId).catch(() => {}), [userId]);
   // Keys my contacts still wait for: sealed while I am unlocked.
   const pending = data?.rewrap.length || 0;
   useEffect(() => {
@@ -77,11 +68,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
   if (!data)
     return (
       <SettingGroup id="emergency" title={t("Notfallzugriff", "Emergency access")}>
-        <SettingRow label={t("Status", "Status")}>
-          <span className="settings-loading" role="status">
-            {t("Wird geladen …", "Loading …")}
-          </span>
-        </SettingRow>
+        <GroupLoading error={error} onRetry={load} />
       </SettingGroup>
     );
   const contactStatus = (c: EmergencyContactView) =>
@@ -250,7 +237,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
         open={!!confirm}
         onClose={() => setConfirm(null)}
         title={t("Notfallzugriff anfragen?", "Request emergency access?")}
-        actions={
+        footer={
           <>
             <button className="button" onClick={() => setConfirm(null)}>
               {t("Abbrechen", "Cancel")}
@@ -289,17 +276,12 @@ type Shown = { page: EmergencyPage; markdown: string; title: string };
 function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView; onClose: () => void; onError: (message: string) => void }) {
   const t = useT();
   const e2eeState = useE2ee();
-  const [content, setContent] = useState<EmergencyContent | null>(null),
-    [keys, setKeys] = useState<Map<string, Map<number, e2ee.SpaceKey>> | null>(null),
+  const [keys, setKeys] = useState<Map<string, Map<number, e2ee.SpaceKey>> | null>(null),
     [titles, setTitles] = useState<Map<string, string>>(new Map()),
     [shown, setShown] = useState<Shown | null>(null),
     [loading, setLoading] = useState(false);
   const base = `/api/emergency/${link.id}`;
-  useEffect(() => {
-    void api<EmergencyContent>(`${base}/content`)
-      .then(setContent)
-      .catch((e) => onError((e as Error).message));
-  }, [base]);
+  const { data: content, error, reload } = useLoad(() => api<EmergencyContent>(`${base}/content`), { key: base });
   const encrypted = useMemo(() => new Set(content?.spaces.filter((s) => s.encrypted).map((s) => s.id) || []), [content]);
   // Encrypted spaces: the keys sealed for me, once I am unlocked.
   useEffect(() => {
@@ -386,7 +368,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
         )}
       </p>
       {!content ? (
-        <p role="status">{t("Wird geladen …", "Loading …")}</p>
+        <GroupLoading error={error} onRetry={reload} />
       ) : (
         <div className="emergency-viewer">
           <nav className="emergency-tree" aria-label={t("Seiten", "Pages")}>

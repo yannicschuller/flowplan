@@ -1,14 +1,16 @@
 "use client";
 // "Räume" on the meetings page (#1472): one day, each room with the times it
 // is taken – not by whom or for what.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { RoomDay } from "@/lib/rooms/types";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { addDays } from "@/lib/meeting-wizard";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
-import { Modal, api, reportError } from "../ui";
+import { Modal, api } from "../ui";
+import { useLoad } from "../use-load";
 import { browserZone, formatDay, formatTime, localOf, zonedMs } from "../scheduling/meeting-format";
 import { roomDetails, seats } from "./room-data";
 import "@/app/rooms.css";
@@ -23,24 +25,13 @@ export function RoomsDay({ workspaceId, onClose }: { workspaceId: string; onClos
   const zone = browserZone();
   const today = localOf(Date.now(), zone).slice(0, 10);
   const [day, setDay] = useState(today);
-  const [rooms, setRooms] = useState<RoomDay[] | null>(null);
   const start = zonedMs(`${day}T00:00`, zone),
     end = zonedMs(`${addDays(day, 1)}T00:00`, zone);
-  useEffect(() => {
-    let on = true;
-    setRooms(null);
-    api<{ rooms: RoomDay[] }>(`/api/rooms/day?${new URLSearchParams({ workspace: workspaceId, from: String(start), to: String(end) })}`).then(
-      (answer) => on && setRooms(answer.rooms),
-      (e) => {
-        if (!on) return;
-        setRooms([]);
-        reportError(e);
-      },
-    );
-    return () => {
-      on = false;
-    };
-  }, [workspaceId, start, end]);
+  const {
+    data: rooms,
+    error,
+    reload,
+  } = useLoad(async () => (await api<{ rooms: RoomDay[] }>(`/api/rooms/day?${new URLSearchParams({ workspace: workspaceId, from: String(start), to: String(end) })}`)).rooms, { key: `${workspaceId}:${start}` });
   const open = zonedMs(`${day}T${String(FROM).padStart(2, "0")}:00`, zone);
   const share = (ms: number) => `${Math.min(100, Math.max(0, ((ms - open) / ((TO - FROM) * HOUR)) * 100))}%`;
   const time = (ms: number) => formatTime(ms, LOCALE_TAG);
@@ -62,7 +53,9 @@ export function RoomsDay({ workspaceId, onClose }: { workspaceId: string; onClos
         <strong>{formatDay(start, LOCALE_TAG)}</strong>
       </div>
       {!rooms ? (
-        <ListSkeleton rows={3} />
+        <LoadState error={error} onRetry={() => void reload()} size="sm">
+          <ListSkeleton rows={3} />
+        </LoadState>
       ) : (
         <ul className="rooms-day-list">
           {rooms.map((r) => (

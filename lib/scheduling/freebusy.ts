@@ -271,10 +271,6 @@ export async function busyOfPeople(userIds: string[], workspaceId: string, from:
   return out;
 }
 
-export async function busyBlocks(userId: string, workspaceId: string, from: number, to: number, except?: string): Promise<Block[]> {
-  return (await busyOfPeople([userId], workspaceId, from, to, { except })).get(userId)!.busy;
-}
-
 export const freeBusyQuery = z
   .object({
     workspaceId: z.uuid(),

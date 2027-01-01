@@ -151,9 +151,15 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await expect(bob.page.locator(".save-status")).toHaveText(/Gespeichert/, { timeout: 15000 });
   await expect(alice.page.locator(".save-status")).toHaveText(/Gespeichert/, { timeout: 15000 });
 
-  // An image, encrypted in Alice's browser, shows decrypted for Bob.
+  // An image, encrypted in Alice's browser, shows decrypted for Bob – once
+  // loading it works: until then its place says that it failed.
+  await bob.page.route("**/api/files/*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"boom"}' }));
   await alice.page.locator(".e2ee-toolbar input[type=file]").setInputFiles(join(process.cwd(), "tests/fixtures/scan.png"));
   await expect(alice.page.locator(".e2ee-file img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
+  const missing = bob.page.locator(".e2ee-file.failed");
+  await expect(missing).toContainText("Das Bild konnte nicht geladen werden.", { timeout: 15000 });
+  await bob.page.unroute("**/api/files/*");
+  await missing.getByRole("button", { name: "Erneut versuchen" }).click();
   await expect(bob.page.locator(".e2ee-file img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
   const stored = db.prepare("SELECT name,mime FROM files WHERE page_id=?").get(pageId) as { name: string; mime: string };
   expect(stored).toEqual({ name: "encrypted.bin", mime: "application/octet-stream" });

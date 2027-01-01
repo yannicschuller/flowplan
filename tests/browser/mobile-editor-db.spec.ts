@@ -7,7 +7,7 @@ import { phoneNewRecord } from "./database-controls";
 //   task list, list – indent and outdent right after it, #785), all of
 //   them on screen without scrolling the row; a layout of one's own stays
 //   as chosen (tests/toolbar-layout.test.ts).
-// - A table cell's date opens as a sheet along the bottom edge, not as a
+// - A table cell's date opens the date sheet of a record (#2063), not a
 //   small box beside the cell, and the table ends above the round "+".
 // - Quick add ticks in the hand when the record is saved (lib/haptics.ts;
 //   in a browser on a phone through navigator.vibrate, recorded here).
@@ -107,9 +107,9 @@ test("a table cell's date opens as a sheet on a phone, and the table ends above 
     await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
     const cellBox = (await cell.boundingBox())!;
     await cell.click({ position: { x: cellBox.width - 12, y: cellBox.height / 2 } });
-    const sheet = page.getByRole("dialog", { name: "Fällig", exact: true });
-    await expect(sheet).toHaveClass(/cell-popover-sheet/);
-    await expect(sheet.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
+    const sheet = page.getByRole("dialog", { name: "Fällig ändern", exact: true });
+    await expect(sheet.locator(".sheet-handle")).toBeVisible();
+    await expect(sheet.getByRole("group", { name: "Schnellauswahl" })).toBeVisible();
     // Along the bottom edge, as wide as the screen.
     const viewport = page.viewportSize()!;
     await expect
@@ -118,9 +118,15 @@ test("a table cell's date opens as a sheet on a phone, and the table ends above 
         return Math.abs(box.x) <= 1 && box.width >= viewport.width - 1 && Math.abs(box.y + box.height - viewport.height) <= 2;
       })
       .toBe(true);
-    await expect(sheet.locator(".cell-popover-title")).toHaveText("Fällig");
-    // A tap elsewhere closes it, as beside the cell.
-    await page.locator("textarea.page-title").first().tap();
+    // Each choice is saved at once and the sheet stays open for more.
+    const due = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).rows.find((r: { cells: { title: string } }) => r.cells.title === "Angebot schreiben").cells.due ?? "";
+    await sheet.locator(".dp-day", { hasText: /^17$/ }).tap();
+    await expect.poll(due).toBe("2026-12-17");
+    await sheet.getByRole("switch", { name: "Uhrzeit", exact: true }).tap();
+    await expect.poll(due).toContain("2026-12-17T");
+    await sheet.getByRole("button", { name: "Kein Datum", exact: true }).tap();
+    await expect.poll(due).toBe("");
+    await sheet.getByRole("button", { name: "Schließen", exact: true }).tap();
     await expect(sheet).toHaveCount(0);
   } finally {
     await db.command({ action: "page.delete", pageId: db.id }).catch(() => {});

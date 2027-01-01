@@ -98,6 +98,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
+  /* A line where the list goes on, as on .wb-card-list. */
+  background:
+    linear-gradient(var(--modal-bg, var(--bg)), var(--modal-bg, var(--bg))) top / 100% 1px no-repeat local,
+    linear-gradient(var(--modal-bg, var(--bg)), var(--modal-bg, var(--bg))) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll,
+    linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat scroll;
 }
 .wb-lib-results h2 {
   margin: 10px 0 6px;
@@ -109,16 +115,18 @@
 }
 .wb-lib-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  /* 78 px: the longest word ("Preparation") stays whole in a phone's text. */
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   gap: 4px;
 }
 .wb-lib-shape {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 4px;
   min-height: 78px;
-  padding: 6px 4px;
+  padding: 6px 0;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
@@ -140,13 +148,16 @@
   outline-offset: 1px;
 }
 .wb-lib-shape span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   font-size: var(--text-xs);
   line-height: 1.2;
   text-align: center;
   color: var(--secondary);
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 .wb-lib-preview {
@@ -162,9 +173,6 @@
 /* Phones: the same content as a sheet. */
 .wb-lib-sheet .wb-lib-results {
   max-height: 52dvh;
-}
-.wb-lib-sheet .wb-lib-grid {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
 }
 .wb-lib-sheet .wb-lib-sets {
   margin: 8px 0 4px;
@@ -453,8 +461,8 @@
 }
 @media (hover: hover) {
   .wb-hotspot:hover {
-    fill: color-mix(in srgb, var(--accent) 14.902%, transparent);
-    stroke: var(--accent);
+    fill: color-mix(in srgb, var(--accent, var(--blue)) 14.902%, transparent);
+    stroke: var(--accent, var(--blue));
   }
 }
 .wb-player-stage.hint .wb-hotspot.broken {
@@ -514,6 +522,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--secondary);
 }
@@ -526,6 +535,12 @@
   font: inherit;
   font-size: var(--text-md);
   min-width: 0;
+}
+/* Text, date and choice stand side by side: one height for all three. */
+.wb-timeline-editor input:not([type="checkbox"]),
+.wb-timeline-editor .fp-select {
+  min-height: var(--control-lg);
+  padding-block: 0;
 }
 .wb-timeline-editor fieldset {
   display: flex;
@@ -575,7 +590,7 @@
 }
 .wb-timeline-row.bar {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(90px, 0.7fr) 130px 130px auto auto;
+  grid-template-columns: minmax(88px, 1fr) minmax(104px, 0.8fr) 120px 120px auto auto;
 }
 .wb-timeline-row button {
   display: inline-flex;
@@ -589,19 +604,19 @@
     color: var(--text);
   }
 }
-.wb-timeline-rows > .text-button {
+/* "Add lane", "Add bar": as close below their list as its rows. */
+.wb-timeline-editor fieldset > .text-button {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-top: -4px;
 }
 .wb-timeline-colors {
   display: inline-flex;
-  gap: 2px;
+  gap: 4px;
 }
 .wb-timeline-colors .wb-swatch {
-  width: 16px;
-  height: 16px;
   padding: 0;
   border-radius: 50%;
 }
@@ -609,14 +624,53 @@
   outline: 2px solid var(--text);
   outline-offset: 1px;
 }
+@media (pointer: coarse) {
+  .wb-timeline-editor input:not([type="checkbox"]),
+  .wb-timeline-editor .fp-select {
+    min-height: var(--control-touch);
+  }
+  .wb-timeline-row > button {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+}
 @media (max-width: 700px) {
+  /* The title with the bin that deletes the bar, the lane, the two dates,
+     then the colours. */
   .wb-timeline-row.bar {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
   }
+  .wb-timeline-row.bar > * {
+    flex: 1 1 100%;
+    order: 2;
+  }
   .wb-timeline-row.bar > input:first-child {
-    grid-column: 1 / -1;
+    flex-basis: calc(100% - var(--control-touch) - 6px);
+    order: 0;
+  }
+  .wb-timeline-row.bar > button {
+    flex: none;
+    order: 1;
+  }
+  .wb-timeline-row.bar > input[type="date"] {
+    flex-basis: calc(50% - 3px);
+  }
+  .wb-timeline-colors {
+    justify-content: space-between;
+    padding-block: 8px;
+  }
+  .wb-timeline-colors .wb-swatch {
+    position: relative;
+    width: 28px;
+    height: 28px;
+  }
+  .wb-timeline-colors .wb-swatch::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
   }
   .wb-library {
     width: min(300px, calc(100% - 24px));

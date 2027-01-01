@@ -50,7 +50,7 @@ export async function mayObserve(who: Identity | null, pageId: string | null | u
 // is active, a full member (no guest) and editor or owner of the workflow
 // page. The reason when not (shown on the page and in the message).
 export async function runnerProblem(workflowPage: Page, runner: Identity | null): Promise<string | null> {
-  if (!runner) return "Die ausführende Person gibt es nicht mehr oder ihr Konto ist deaktiviert.";
+  if (!runner) return "Die ausführende Person gibt es nicht mehr oder ihr Konto ist gesperrt.";
   if (!(await memberRole(runner, workflowPage.workspace_id)) || (await isGuest(runner, workflowPage.workspace_id)))
     return `Läuft als ${runner.name}, die kein Mitglied des Arbeitsbereichs mehr ist.`;
   const role = await pageRole(runner, workflowPage);

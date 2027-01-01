@@ -2,14 +2,16 @@
 // Administration → Überwachung: building blocks the tabs share – the card,
 // the tab's live bar (live state and range), the worker and event texts,
 // the list of events and the operations data (/api/admin/operations).
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CheckCircle, Info, Megaphone, PaperPlaneTilt, WarningCircle, XCircle, type Icon } from "@phosphor-icons/react";
 import type { MonitoringEvent } from "@/lib/admin-monitoring";
 import type { OpsOverview } from "@/lib/admin-ops";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
+import { Select } from "../../select";
 import { EmptyState, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
+import { useLoad } from "../../use-load";
 import { AdminLoading } from "../shell";
 import { LiveBadge } from "./live";
 import type { useLive } from "./use-live";
@@ -71,11 +73,11 @@ export function RangePicker({ range, onRange }: { range: Range; onRange: (range:
   return (
     <label className="mon-range">
       <span>{t("Zeitraum", "Range")}</span>
-      <select value={range} onChange={(e) => onRange(e.target.value as Range)}>
+      <Select value={range} onChange={(e) => onRange(e.target.value as Range)}>
         <option value="1h">{t("1 Stunde", "1 hour")}</option>
         <option value="24h">{t("24 Stunden", "24 hours")}</option>
         <option value="7d">{t("7 Tage", "7 days")}</option>
-      </select>
+      </Select>
     </label>
   );
 }
@@ -221,21 +223,15 @@ export function EventList({ events }: { events: MonitoringEvent[] }) {
 export function useOps(load = true) {
   const t = useT();
   const { onError } = useAdmin();
-  const [data, setData] = useState<OpsOverview | null>(null);
+  const { data, error, reload, set } = useLoad<OpsOverview | null>(async () => (load ? await api<OpsOverview>("/api/admin/operations") : null), { onError });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  useEffect(() => {
-    if (!load) return;
-    api<OpsOverview>("/api/admin/operations")
-      .then(setData)
-      .catch((e) => onError((e as Error).message));
-  }, [onError, load]);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     setNote("");
     try {
       const answer = await api<OpsOverview & { test?: { status: number | null; error: string | null }; sent?: unknown[] }>("/api/admin/operations", body);
-      setData(answer);
+      set(answer);
       if (answer.test)
         setNote(answer.test.error ? t(`Test fehlgeschlagen: ${answer.test.error}`, `Test failed: ${answer.test.error}`) : "");
       if (answer.sent) setNote(answer.sent.length === 1 ? t("1 Warnung gesendet.", "1 alert sent.") : t(`${answer.sent.length} Warnungen gesendet.`, `${answer.sent.length} alerts sent.`));
@@ -247,6 +243,6 @@ export function useOps(load = true) {
       setBusy(false);
     }
   };
-  return { data, busy, note, send };
+  return { data, error, reload, busy, note, send };
 }
 export type Ops = ReturnType<typeof useOps>;

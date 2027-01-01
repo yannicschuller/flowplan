@@ -44,5 +44,5 @@ export async function requireCopyBeside(user: Identity, page: Page) {
   if (!space || !(await privateSpaceOf(space))) return;
   const parent = page.parent_id ? await one<Page>("SELECT * FROM pages WHERE id=?", page.parent_id) : null;
   if (!writes(parent ? await pageRole(user, parent) : await spaceRole(user, space)))
-    throw new HttpError(403, "Hier darfst du keine Kopie anlegen: Die Seite liegt in einem privaten Bereich, und nur sie ist mit dir geteilt.");
+    throw new HttpError(403, "Hier darfst du keine Kopie erstellen: Die Seite liegt in einem privaten Bereich, und nur sie ist mit dir geteilt.");
 }

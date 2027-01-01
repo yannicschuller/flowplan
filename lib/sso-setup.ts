@@ -9,9 +9,7 @@
 // server, never into a log.
 
 export type SsoKind = "oidc" | "ldap" | "scim";
-export const SSO_KINDS: SsoKind[] = ["oidc", "ldap", "scim"];
 export type OidcPresetId = "keycloak" | "authentik" | "entra" | "google" | "other";
-export const DEFAULT_SCOPES = "openid profile email groups";
 export const DEFAULT_GROUPS_CLAIM = "groups";
 export const DEFAULT_ADMIN_GROUP = "flowplan-admins";
 export const DEFAULT_LDAP_FILTER = "(|(uid={user})(mail={user}))";

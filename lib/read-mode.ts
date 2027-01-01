@@ -88,7 +88,3 @@ function subscribe(listener: () => void) {
 export function usePageModeOverrides(): PageModeOverrides {
   return useSyncExternalStore(subscribe, pageModeOverrides, () => EMPTY);
 }
-// For tests: forget the list read so far.
-export function resetPageModeOverrides() {
-  current = null;
-}

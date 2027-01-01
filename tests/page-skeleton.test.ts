@@ -4,6 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { PAGE_SHAPE_KEY, pageShapeOf, pageSkeletonVariant, rememberPageShape, skeletonBlockRoom } from "../lib/page-skeleton";
 
 function memoryStore() {
@@ -117,4 +120,13 @@ test("the server's copies of every shape before the first paint are not the page
   const route = readFileSync("components/route-pending.tsx", "utf8");
   assert.equal((route.match(/marker=\{false\}/g) || []).length, 3);
   assert.doesNotMatch(route, /<(PageLoading|SettingsScreenLoading|UtilityListLoading)(?![^>]*marker=\{false\})[^>]*\/>/);
+});
+
+test("the server's document placeholder has no toolbar for a person who hides it", async () => {
+  registerHooks({ load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)) });
+  const { RoutePendingPlaceholder } = await import("../components/route-pending");
+  const html = (toolbar: boolean) => renderToStaticMarkup(createElement(RoutePendingPlaceholder, { toolbar }));
+  assert.match(html(true), /class="sk-toolbar"/);
+  assert.doesNotMatch(html(false), /class="sk-toolbar"/);
+  assert.match(html(false), /class="sk-paragraphs"/);
 });

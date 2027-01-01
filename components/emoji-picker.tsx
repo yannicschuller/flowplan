@@ -1,4 +1,5 @@
 "use client";
+import { gridKeys, tabStop } from "./choice-keys";
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
 import { useEffect, useMemo, useState } from "react";
@@ -49,6 +50,8 @@ export default function EmojiPicker({
     () => (entries ? searchEmojis(entries, query, group, tone) : []),
     [entries, query, group, tone],
   );
+  const shown = found.slice(0, limit);
+  const chosen = shown.findIndex((e) => e.emoji === selected);
   async function select(icon: string) {
     setBusy(true);
     try {
@@ -121,14 +124,15 @@ export default function EmojiPicker({
       <p className="muted" role="status">
         {entries ? found.length === 1 ? t("1 Emoji gefunden", "1 emoji found") : `${found.length} ${t("Emojis gefunden", "emojis found")}` : t("Emojis werden geladen …", "Loading emojis …")}
       </p>
-      <div className="emoji-grid" role="group" aria-label={t("Emoji-Auswahl", "Emoji picker")}>
-        {found.slice(0, limit).map((e) => (
+      <div className="emoji-grid" role="group" aria-label={t("Emoji-Auswahl", "Emoji picker")} onKeyDown={gridKeys}>
+        {shown.map((e, i) => (
           <button
             key={e.hexcode}
             type="button"
             title={locale === "de" ? e.label : e.labelEn}
             aria-label={`${locale === "de" ? e.label : e.labelEn} ${e.emoji}`}
             aria-pressed={selected === e.emoji}
+            tabIndex={tabStop(i, chosen)}
             disabled={busy}
             onClick={() => {
               if (e.tones.length === 1) rememberEmojiTone(e.tones[0]);

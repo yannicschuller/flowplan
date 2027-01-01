@@ -219,8 +219,7 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .subspace-link:hover,
-  .subspace-inline-link:hover {
+  .subspace-link:hover {
     text-decoration: underline;
   }
 }
@@ -267,17 +266,6 @@
 .subspace-recent li .muted {
   flex: none;
   font-size: var(--text-sm);
-}
-.subspace-further {
-  margin: 0;
-  line-height: 1.8;
-}
-.subspace-inline-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  cursor: pointer;
 }
 .subspace-pin {
   width: 22px;
@@ -546,6 +534,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

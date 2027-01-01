@@ -13,7 +13,7 @@ import { backToText, Item, Menu, type Run } from "./menu";
 import { insertNote, noteAt, removeNote } from "./notes";
 import { inNote, type DocView } from "./view";
 
-export function InsertMenu({ view, run, breakLabel }: { view: DocView | null; run: Run; breakLabel: string }) {
+export function InsertMenu({ view, run }: { view: DocView | null; run: Run }) {
   const t = useT();
   const [now, setNow] = useState<{ contents: boolean; note: string | null; inside: boolean }>({ contents: false, note: null, inside: false });
   const [writing, setWriting] = useState(false);
@@ -40,8 +40,8 @@ export function InsertMenu({ view, run, breakLabel }: { view: DocView | null; ru
   return (
     <>
       <Menu label={t("Einfügen", "Insert")} icon={<Plus />} disabled={!view} onOpenChange={(open) => open && view && look()}>
-        <Item icon={<FilePlus />} onSelect={() => run((v) => v.core().commands.insertPageBreak())}>
-          {breakLabel}
+        <Item icon={<FilePlus />} shortcut="Mod+Enter" onSelect={() => run((v) => v.core().commands.insertPageBreak())}>
+          {t("Seitenumbruch", "Page break")}
         </Item>
         <Item icon={<TextSuperscript />} disabled={now.inside} onSelect={() => setWriting(true)}>
           {t("Fußnote", "Footnote")}

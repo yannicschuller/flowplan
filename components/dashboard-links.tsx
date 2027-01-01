@@ -66,8 +66,8 @@ export function LinksFields({ links, hidden = 0, pages, onChange }: { links: Til
               ))}
             </Select>
             <input
-              aria-label={t("Eigener Name (optional)", "Own name (optional)")}
-              placeholder={t("Eigener Name (optional)", "Own name (optional)")}
+              aria-label={t("Eigener Name (optional)", "Custom name (optional)")}
+              placeholder={t("Eigener Name", "Custom name")}
               maxLength={80}
               value={link.label}
               onChange={(e) => change(at, { label: e.target.value })}

@@ -144,6 +144,20 @@ export function suggestMapping(columns: number, header: string[] | null, setting
 export const IMPORTABLE: ReadonlySet<string> = new Set(["text", "url", "email", "phone", "select", "multiselect", "number"]);
 
 export type ImportError = { line: number; message: string };
+// The cards go to the server in batches; `imported` remembers the ones that
+// are in, so trying again after a failed batch adds only the rest.
+const cardKey = (cells: Record<string, unknown>) => JSON.stringify(cells);
+export const cardsLeft = (records: Record<string, unknown>[], imported: ReadonlySet<string>) => (imported.size ? records.filter((cells) => !imported.has(cardKey(cells))) : records);
+export async function importCards(records: Record<string, unknown>[], imported: Set<string>, send: (batch: Record<string, unknown>[]) => Promise<void>, progress: (done: number) => void) {
+  const left = cardsLeft(records, imported);
+  for (let i = 0; i < left.length; i += IMPORT_BATCH) {
+    const batch = left.slice(i, i + IMPORT_BATCH);
+    await send(batch);
+    for (const cells of batch) imported.add(cardKey(cells));
+    progress(records.length - left.length + i + batch.length);
+  }
+}
+
 export type ImportPlan = { records: Record<string, unknown>[]; errors: ImportError[]; duplicates: number; lines: number };
 // Tags of one cell: separated by commas or semicolons, else (Anki) by spaces.
 export const splitTags = (text: string) =>

@@ -100,6 +100,13 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
   await block.getByRole("button", { name: "Codeblock-Optionen", exact: true }).click();
   const options = page.getByRole("dialog", { name: "Codeblock-Optionen" });
   await expect(options.getByLabel("Zeilen hervorheben")).toHaveAttribute("inputmode", "text");
+  // The list of a choice in here is a layer of its own: Escape closes it first.
+  const list = page.locator(".fp-select-list");
+  await options.getByLabel("Höhe eingeklappt").press("ArrowDown");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(options).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(options).toHaveCount(0);
   const text = await code.textContent();

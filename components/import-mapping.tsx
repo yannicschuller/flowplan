@@ -11,7 +11,7 @@
 // many numbers are kept, and the old values can be kept in a copy. One
 // column can go into the records' content (#1096).
 // A file of more than one batch (lib/import-batches.ts) shows how far the
-// import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
+// import is ("12.000 von 70.000 Einträgen") and can be cancelled between
 // two batches.
 // Into a database that has records already, the step also asks how
 // (#1175, lib/import-keys.ts): "Neue Einträge hinzufügen" (as before) or
@@ -261,11 +261,11 @@ export default function ImportMapping({
         <div className="import-progress">
           <progress max={progress.total || 1} value={progress.done} aria-label={t("Fortschritt des Imports", "Import progress")} />
           <p role="status">
-            {t(`${count(progress.done)} von ${count(progress.total)} Datensätzen`, `${count(progress.done)} of ${count(progress.total)} records`)}
+            {t(`${count(progress.done)} von ${count(progress.total)} Einträgen`, `${count(progress.done)} of ${count(progress.total)} records`)}
           </p>
           <p className="muted small">
             {t(
-              "Der Import geht in Schritten zu je 5.000 Datensätzen. „Rückgängig“ gibt es dafür nicht: Den Stand vor dem Import findest du im Versionsverlauf der Datenbank.",
+              "Der Import geht in Schritten zu je 5.000 Einträgen. „Rückgängig“ gibt es dafür nicht: Den Stand vor dem Import findest du im Versionsverlauf der Datenbank.",
               "The import goes in steps of 5,000 records. It cannot be undone with “Undo”: the state before the import is in the database's version history.",
             )}
           </p>

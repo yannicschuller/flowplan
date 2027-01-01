@@ -174,11 +174,3 @@ export function xoauth2(user: string, accessToken: string): string {
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
-
-/** Which provider's OAuth fits an IMAP/SMTP host, if any. */
-export function oauthProviderForHost(host: string): OAuthProvider | null {
-  const value = host.toLowerCase();
-  if (value === "imap.gmail.com" || value === "smtp.gmail.com") return "google";
-  if (value === "outlook.office365.com" || value === "smtp.office365.com" || value === "smtp-mail.outlook.com") return "microsoft";
-  return null;
-}

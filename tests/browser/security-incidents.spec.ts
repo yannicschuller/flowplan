@@ -63,6 +63,7 @@ test("incidents: search, filters, pages of 20 and a deep link past the first pag
   await expect(count).toHaveText("20 von 47");
   // Open ones first: critical, then the warning; then the resolved ones.
   await expect(open.locator(".security-incident-title")).toHaveText(["Rechte oder Anmeldung der Instanz geändert", "Passwort-Raten bei einem Konto"]);
+  await expect(open.getByRole("button", { name: "Als erledigt markieren" })).toHaveCount(2);
   await expect(done.locator("> li")).toHaveCount(18);
   await expect(section.getByRole("heading", { name: "Erledigt", exact: true })).toBeVisible();
   const status = section.getByRole("group", { name: "Status" });
@@ -171,6 +172,35 @@ test("incidents: a filter right after typing stays, and an empty list fills by i
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(count).toHaveText("1 von 1", { timeout: 40_000 });
   await expect(section.getByRole("list", { name: "Offene Vorfälle" }).locator(".security-incident-title")).toHaveText(["Passwort-Raten bei einem Konto"]);
+});
+
+test("events: the last chosen filter wins over an answer that comes later (#2024)", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const { token } = seed();
+  await signIn(page, token);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const event = (subject: string) => ({ events: [{ id: 1, at: Date.UTC(2026, 0, 5, 9), kind: "login.failure", severity: "info", actor: null, subject, network: "", country: "", device: "", detail: "", address: "" }], more: false });
+  await page.route(/\/api\/admin\/security\?events=1/, async (route) => {
+    const kind = new URL(route.request().url()).searchParams.get("kind");
+    if (kind === "login.") await held;
+    await route.fulfill({ json: event(kind === "login." ? "slow@example.test" : "fast@example.test") });
+  });
+  await page.goto(`${origin}/#settings/instance/threats/events`);
+  const section = page.locator("#events");
+  const kind = section.getByRole("combobox", { name: "Art" });
+  await expect(kind).toBeVisible({ timeout: 20_000 });
+  const late = page.waitForResponse((r) => r.url().includes("kind=login."));
+  await kind.selectOption("login.");
+  await kind.selectOption("share.");
+  await expect(section.getByText("fast@example.test").first()).toBeVisible();
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+  await expect(section.getByText("fast@example.test").first()).toBeVisible();
+  await expect(section.getByText("slow@example.test")).toHaveCount(0);
+  // Every row's button says whose sessions it ends.
+  await expect(page.locator("#sessions").getByRole("button", { name: "Sitzungen beenden: Ida Admin", exact: true }).first()).toBeAttached();
 });
 
 test.use({ deviceScaleFactor: 2 });

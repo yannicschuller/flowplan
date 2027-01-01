@@ -48,6 +48,17 @@ const pages = [
 const tree = (extra: Partial<Parameters<typeof moveTargets>[0]> = {}) => moveTargets({ spaces, pages, untitled: "Ohne Titel", ...extra });
 const show = (list: MoveTarget[]) => list.map((o) => `${"  ".repeat(o.level)}${o.value} ${o.label}`);
 
+test("a page brings its own icon, or its kind's", () => {
+  const icon = (extra: Partial<(typeof pages)[number]> & { icon?: string }) => moveTargets({ spaces, pages: [page("x", "Seite", "s1", null, extra)], untitled: "Ohne Titel" })[1].icon;
+  assert.equal(icon({ icon: "🚀" }), "🚀");
+  assert.equal(icon({ icon: "icon:lucide:rocket" }), "icon:lucide:rocket");
+  assert.equal(icon({ kind: "whiteboard", icon: "file" }), "whiteboard");
+  assert.equal(icon({ kind: "database" }), "table");
+  assert.equal(icon({}), "file");
+  // A space keeps the picker's own symbol.
+  assert.equal(tree()[0].icon, undefined);
+});
+
 test("the tree: spaces with their pages, sub-spaces nested, days left out", () => {
   assert.deepEqual(show(tree()), [
     "space:s1 Team",

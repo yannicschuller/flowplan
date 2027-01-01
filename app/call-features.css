@@ -51,7 +51,7 @@
   margin: 0;
   font-size: var(--text-sm);
 }
-.call-caption-device select {
+.call-caption-device .fp-select {
   max-width: 100%;
 }
 .call-captions {
@@ -129,7 +129,7 @@
   gap: 6px;
 }
 .call-poll-form input[type="text"],
-.call-feature-tools select {
+.call-feature-tools .fp-select {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);

@@ -12,7 +12,7 @@ import { hiddenFieldsFor, unwritableFieldIds } from "./field-access";
 import { cellText } from "./cell-text";
 import { databaseSettings } from "./database-settings";
 import { rangeOther } from "./due-move";
-import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue } from "./database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField, shownDue } from "./database-settings-schema";
 import { ticketId } from "./ticket-ids";
 import { priorityField, priorityRank } from "./task-order";
 import { addDays, DUE_RANGES, inDueRange, ISO_DAY } from "./due-range";
@@ -57,9 +57,6 @@ export const crossFilterSchema = z.object({
 export type CrossFilter = z.infer<typeof crossFilterSchema>;
 
 const MAX = 500;
-// The date a record is due: the database's setting, else a date property
-// named like one, else the first (lib/database-settings-schema.ts).
-export { dueField };
 
 // Whether a person stands in a person property ("Assignee", "Verantwortlich"):
 // one user id, or a list of them.

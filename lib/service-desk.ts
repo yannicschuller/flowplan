@@ -86,8 +86,8 @@ export async function mailTicketLink(input: { token: string; email: string; titl
 
 async function ticketRecord(token: string) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new HttpError(404, "Anfrage nicht gefunden.");
-  const ticket = await one<Ticket & { cells: string; title: string; config: string; enabled: number }>(
-    "SELECT t.*,r.cells,p.title,f.config,f.enabled FROM tickets t JOIN rows r ON r.id=t.row_id AND r.page_id=t.page_id JOIN pages p ON p.id=t.page_id AND p.deleted_at IS NULL JOIN forms f ON f.page_id=t.page_id WHERE t.token=?",
+  const ticket = await one<Ticket & { cells: string; title: string; workspace_id: string; config: string; enabled: number }>(
+    "SELECT t.*,r.cells,p.title,p.workspace_id,f.config,f.enabled FROM tickets t JOIN rows r ON r.id=t.row_id AND r.page_id=t.page_id JOIN pages p ON p.id=t.page_id AND p.deleted_at IS NULL JOIN forms f ON f.page_id=t.page_id WHERE t.token=?",
     token,
   );
   if (!ticket || !ticket.enabled) throw new HttpError(404, "Anfrage nicht gefunden.");
@@ -102,6 +102,9 @@ export async function requireTicketLink(token: string) {
 }
 const messages = async (rowId: string) =>
   await all<Message>("SELECT id,author_id,author_name,body,created_at FROM ticket_messages WHERE row_id=? ORDER BY created_at,id", rowId);
+
+// Whose logo and name the page of a request shows (lib/publication-meta.ts brandHead).
+export const ticketWorkspace = async (token: string) => (await ticketRecord(token)).ticket.workspace_id;
 
 // What the customer sees.
 export async function customerTicket(token: string) {

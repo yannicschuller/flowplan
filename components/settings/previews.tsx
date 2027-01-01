@@ -10,7 +10,7 @@ import { useState } from "react";
 import {
   Bell,
   ChatCircleDots,
-  CheckSquare,
+  Check,
   DeviceMobile,
   EnvelopeSimple,
   type Icon,
@@ -24,6 +24,7 @@ import { aiSummary, storageSummary } from "@/lib/limits-summary";
 import { useModuleShown } from "@/lib/feature-modules-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { QuotaStatus } from "@/lib/ai/quota-shared";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { SettingGroup } from "../settings-ui";
 import { useUserSettings } from "./user-context";
@@ -57,7 +58,7 @@ export function Ring({ share, center, label, size = 92, tone = 1 }: { share: num
   );
 }
 
-// The text in a ring: the share in percent, "∞" without a limit, "–" off.
+// The text in a ring: the share in percent, "∞" without a limit, "–" off or not there.
 export const ringText = (share: number | null, off = false) => (share === null ? (off ? "–" : "∞") : `${Math.round(share * 100)} %`);
 
 // ------------------------------------------------ Darstellung & Sprache
@@ -71,6 +72,11 @@ export function PagePreview({ small }: { small?: boolean }) {
   const pageIcon = usePageIconPref();
   const fullWidth = useFullWidthPages();
   const strike = useStrikeDoneTasks();
+  const ticked = (
+    <span className="sv-preview-box">
+      <Check weight="bold" />
+    </span>
+  );
   return (
     <div className={`sv-preview-window${small ? " small" : ""}`} data-icon={pageIcon} data-full={fullWidth ? "true" : "false"} data-strike={strike ? "true" : "false"} aria-hidden>
       <div className="sv-preview-bar">
@@ -89,10 +95,10 @@ export function PagePreview({ small }: { small?: boolean }) {
         </p>
         <ul>
           <li className="done">
-            <CheckSquare size={small ? 9 : 15} weight="fill" /> {t("Zeitplan abstimmen", "Agree on the schedule")}
+            {ticked} {t("Zeitplan abstimmen", "Agree on the schedule")}
           </li>
           <li className="done">
-            <CheckSquare size={small ? 9 : 15} weight="fill" /> {t("Team einladen", "Invite the team")}
+            {ticked} {t("Team einladen", "Invite the team")}
           </li>
           <li>
             <span className="sv-preview-box" /> {t("Erste Version testen", "Test the first version")}
@@ -128,7 +134,7 @@ export function AppearancePreview() {
         <li>{strike ? t("Erledigtes durchgestrichen", "Done struck through") : t("Erledigtes nicht durchgestrichen", "Done not struck through")}</li>
         <li>
           {boot.lookChoice === "own"
-            ? t("Eigener Akzent", "Own accent")
+            ? t("Eigener Akzent", "Custom accent")
             : boot.plainLook
               ? t("Flowplans Akzent", "Flowplan's accent")
               : t("Akzent des Arbeitsbereichs", "Workspace accent")}
@@ -164,7 +170,7 @@ export function UsageOverview({ quota }: { quota: QuotaStatus | null }) {
         )}
         {aiShown && (
         <div className="sv-usage-item">
-          <Ring share={ai.share} tone={2} center={ringText(ai.share, ai.state === "off")} label={t("KI-Kontingent", "AI quota")} />
+          <Ring share={ai.share} tone={2} center={ringText(ai.share, ai.state === "off" || ai.state === "none")} label={t("KI-Kontingent", "AI quota")} />
           <div>
             <strong>{t("KI-Kontingent", "AI quota")}</strong>
             <span>{ai.text || t("keine KI auf dieser Instanz", "no AI on this instance")}</span>
@@ -202,9 +208,9 @@ export function NotificationPreview() {
         </strong>
         <span className={`sv-state ${on ? "on" : "off"}`}>{on ? t("an", "on||switch") : t("aus", "off")}</span>
       </div>
-      <div className="sv-scope small" role="tablist" aria-label={t("Kanal", "Channel")}>
-        {channels.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={channel === c.id} onClick={() => setChannel(c.id)}>
+      <div className="sv-scope small" role="tablist" aria-label={t("Kanal", "Channel")} onKeyDown={choiceKeys}>
+        {channels.map((c, i) => (
+          <button key={c.id} type="button" role="tab" aria-selected={channel === c.id} tabIndex={tabStop(i, channels.findIndex((x) => x.id === channel))} onClick={() => setChannel(c.id)}>
             <c.Icon size={14} aria-hidden /> {c.label}
           </button>
         ))}
@@ -262,7 +268,7 @@ export function NotificationPreview() {
 
 export const sizeText = (bytes: number) => {
   const mb = bytes / 1024 / 1024;
-  return mb >= 1024 ? `${(mb / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} GB` : `${mb.toLocaleString(LOCALE_TAG, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
+  return mb >= 1024 ? `${(mb / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })}\u00a0GB` : `${mb.toLocaleString(LOCALE_TAG, { maximumFractionDigits: mb < 10 ? 1 : 0 })}\u00a0MB`;
 };
 
 // What the instance stores: database and files as one stacked bar, and the

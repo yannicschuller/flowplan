@@ -87,7 +87,7 @@
   max-width: none;
 }
 /* The record the panel shows, in the view beside it. */
-.database [data-docked]:is(tr, .board-card, .record-list-item, .timeline-entry) {
+.database [data-docked]:is(tr, .record-list-item, .timeline-entry) {
   box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 .database tr[data-docked] > td {
@@ -165,6 +165,12 @@
   /* The page scrolls far enough to show its end above the sheet. */
   .app-shell:has(> .side-dock-root > .side-panel) .main-scroll {
     padding-bottom: min(58dvh, 620px);
+  }
+}
+@media (max-width: 600px) {
+  .side-panel-pdf .side-panel-head .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
   }
 }
 :root[data-theme="dark"] .side-panel:not(.side-panel-inline) {

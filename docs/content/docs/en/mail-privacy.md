@@ -50,7 +50,7 @@ While Mail is locked, nobody but you can open your accounts, so the Mail tab has
 - **What it reads:** the number of unread mails in the inbox. It marks nothing as read, stores no mails, subjects or senders, and logs none of this.
 - **How it keeps the sign-in:** encrypted with the instance's key, in the database and so in backups too. No page and no API shows it again, not even to you or an admin.
 - **How it connects:** encrypted, with the certificate checked, and only to servers the [relay](#limits-of-the-relay) allows. This data counts towards your daily limit.
-- **When the sign-in is deleted:** when you untick the setting, remove or share the account or delete the vault, and when your Flowplan account is disabled, merged or deleted. Backups made before still contain it. If in doubt, change the password or revoke the app password at your provider.
+- **When the sign-in is deleted:** when you untick the setting, remove or share the account or delete the vault, and when your Flowplan account is blocked, merged or deleted. Backups made before still contain it. If in doubt, change the password or revoke the app password at your provider.
 - **When it pauses:** if the mail server refuses the sign-in, for example after a password change, the mail settings say so. Change the password in the account and it goes on. If the server cannot be reached, it tries again, less and less often.
 
 Only you can switch it on, in your browser; admins and API tokens cannot. It is not available for **shared mailboxes** or for accounts with **Sign in with Microsoft**: Microsoft ends such a sign-in after about a day and changes it with every use.

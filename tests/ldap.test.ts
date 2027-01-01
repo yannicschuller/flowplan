@@ -476,10 +476,10 @@ test("an existing SSO account with the same, confirmed address is linked – an 
 });
 
 test("disabled in the directory: no sign-in; an admin's disable stays", async () => {
-  await assert.rejects(ldapPasswordLogin("locked", "secret-pw", "203.0.113.8", "de"), /deaktiviert/);
+  await assert.rejects(ldapPasswordLogin("locked", "secret-pw", "203.0.113.8", "de"), /gesperrt/);
   const bob = (await one<{ user_id: string }>("SELECT user_id FROM ldap_accounts WHERE dn=?", `uid=bob,ou=people,${BASE}`))!.user_id;
   await run("UPDATE users SET disabled=1 WHERE id=?", bob);
-  await assert.rejects(ldapPasswordLogin("bob", "secret-pw", "203.0.113.8", "de"), /deaktiviert/);
+  await assert.rejects(ldapPasswordLogin("bob", "secret-pw", "203.0.113.8", "de"), /gesperrt/);
   await run("UPDATE users SET disabled=0 WHERE id=?", bob);
 });
 

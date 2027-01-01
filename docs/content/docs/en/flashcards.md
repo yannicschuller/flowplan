@@ -143,7 +143,7 @@ Flowplan uses **FSRS-6**, the method Anki offers as well. For every card it esti
 
 The numbers are for the whole deck. A study view with filters studies only part of it, and siblings of a card studied today wait until tomorrow – so a session may show a few cards less.
 
-On the [home page](/first-steps#customize-your-home-page) the widget **Due cards** shows the same: how many cards are due today, the decks with new and due cards, your streak and **Study**. In the widget's settings you choose all decks or certain ones.
+On the [home page](/first-steps#customize-your-home-page) the widget **Cards for today** shows the same: how many cards are up today, the decks with new and due cards, your streak and **Study**. In the widget's settings you choose all decks or certain ones.
 
 {since=0.10.0} [Quick search](/search-and-notifications#commands) offers every deck with cards for today as a command, such as **Study: Spanish A1**.
 

@@ -466,7 +466,8 @@ export function ShareDialog({
                             className="sh-value"
                             aria-expanded={protection === key}
                             aria-controls={`${id}-${key}-panel`}
-                            aria-describedby={`${id}-${key}`}
+                            id={`${id}-${key}-value`}
+                            aria-labelledby={`${id}-${key} ${id}-${key}-value`}
                             onClick={() => setProtection(protection === key ? null : key)}
                           >
                             {value}
@@ -500,7 +501,7 @@ export function ShareDialog({
                 <p className="sh-note sh-web-note">
                   {count === 1 ? t("1 Seite veröffentlicht.", "1 page published.") : t(`${count} Seiten veröffentlicht.`, `${count} pages published.`)}{" "}
                   {t("Kommentare und Mitgliederangaben bleiben privat.", "Comments and member details stay private.")}
-                  <Hint text={t("Dokumente, Datensatzinhalte und darin verlinkte Uploads sind öffentlich.", "Documents, record contents and uploads linked in them are public.")} />
+                  <Hint text={t("Dokumente, Eintragsinhalte und darin verlinkte Uploads sind öffentlich.", "Documents, record contents and uploads linked in them are public.")} />
                 </p>
               </>
             )}

@@ -64,7 +64,7 @@ export async function runFlowletAction(user: Identity, input: ActionInput, optio
   if (row.workspace_id !== b.workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
   const action = own(manifest.actions, b.action);
   if (!action) throw new HttpError(404, "Diese Aktion gibt es in der aktiven Version des Flowlets nicht.");
-  if (action.op === "update" && !b.recordId) throw new HttpError(400, "Datensatz fehlt.");
+  if (action.op === "update" && !b.recordId) throw new HttpError(400, "Eintrag fehlt.");
   const values = actionValues(action, declaredValues(action.inputs, b.inputs));
   const result = (await flowletRecords(
     user,

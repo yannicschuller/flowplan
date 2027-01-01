@@ -143,7 +143,7 @@ export const flowletManifestSchema = z
       for (const source of block.dataSources || [])
         if (!manifest.dataSources[source]) ctx.addIssue({ code: "custom", path: ["blocks"], message: `Unbekannte Datenquelle: ${source}` });
     if (manifest.grants.some((g) => g.startsWith("records.")) && !Object.keys(manifest.dataSources).length)
-      ctx.addIssue({ code: "custom", path: ["dataSources"], message: "Datensatz-Berechtigungen brauchen eine Datenquelle." });
+      ctx.addIssue({ code: "custom", path: ["dataSources"], message: "Berechtigungen für Einträge brauchen eine Datenquelle." });
     for (const [id, action] of Object.entries(manifest.actions)) {
       const issue = (message: string) => ctx.addIssue({ code: "custom", path: ["actions", id], message });
       const properties = manifest.dataSources[action.source]?.properties;

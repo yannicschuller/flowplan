@@ -11,7 +11,11 @@ import { useEffect, useState } from "react";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour, Stop, Trash, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
+import { announce } from "@/lib/announce";
+import { useAnnounced } from "../focus-after";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
+import { Select } from "../select";
 import type { CallSession, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
@@ -122,9 +126,18 @@ export function RecordingNotice({ view, session }: { view: SessionView; session:
   );
 }
 
-// Messages a moderator sent to all rooms.
+// Messages a moderator sent to all rooms. Said once each, also when the
+// panel is drawn anew (from the small bar).
+const said = new Set<string>();
 export function Broadcasts({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
+  useEffect(() => {
+    for (const b of view.broadcasts) {
+      if (said.has(b.id)) continue;
+      said.add(b.id);
+      announce(`${b.name}: ${b.text}`);
+    }
+  }, [view.broadcasts]);
   if (!view.broadcasts.length) return null;
   return (
     <ul className="call-broadcasts" aria-label={t("Nachrichten an alle", "Messages to everyone")}>
@@ -150,14 +163,19 @@ export function BreakoutBar({ view }: { view: SessionView }) {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [b?.endsAt]);
+  const left = b?.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
+  // Said once, without the clock beside it.
+  const place = !b ? "" : view.room > 0 ? t(`Du bist in Raum ${view.room}`, `You are in room ${view.room}`) : t("Breakout-Räume sind offen", "Breakout rooms are open");
+  useAnnounced(place);
+  useAnnounced(left !== null && left <= 60 && left > 0 ? t("Noch eine Minute in den Breakout-Räumen.", "One minute left in the breakout rooms.") : "");
   if (!b) return null;
-  const left = b.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
   const clock = left === null ? "" : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   // The rooms work on a whiteboard: a way there when it is not the call's own page.
   const board = b.board && view.call?.context !== `page:${b.board.pageId}` ? b.board : null;
   return (
-    <p className="call-hint call-breakout-bar" role="status">
-      <SquaresFour size={16} aria-hidden /> {view.room > 0 ? t(`Du bist in Raum ${view.room}${clock}`, `You are in room ${view.room}${clock}`) : t(`Breakout-Räume sind offen${clock}`, `Breakout rooms are open${clock}`)}
+    <p className="call-hint call-breakout-bar">
+      <SquaresFour size={16} aria-hidden /> {place}
+      {clock}
       {board && (
         <a className="call-breakout-board" href={`/#page=${board.pageId}`}>
           {view.room > 0 ? t("Zum Rahmen deines Raums", "To your room's frame") : t("Zum Whiteboard der Räume", "To the rooms' whiteboard")}
@@ -175,14 +193,14 @@ export function RoomOf({ view, session, userId }: { view: SessionView; session: 
   const person = view.call?.people.find((p) => p.id === userId);
   if (!b || !person) return null;
   return (
-    <select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
+    <Select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
       <option value={0}>{t("Hauptraum", "Main room")}</option>
       {Array.from({ length: b.rooms }, (_, i) => (
         <option key={i + 1} value={i + 1}>
           {t(`Raum ${i + 1}`, `Room ${i + 1}`)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -228,10 +246,10 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <>
             <label className="call-device">
               <span>{t("Was", "What")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
                 <option value="av">{t("Bild und Ton (MP4)", "Video and audio (MP4)")}</option>
                 <option value="audio">{t("Nur Ton", "Audio only")}</option>
-              </select>
+              </Select>
             </label>
             <label className="call-check">
               <input type="checkbox" checked={transcript} onChange={(e) => setTranscript(e.target.checked)} /> {t("Mit Transkript und Zusammenfassung", "With transcript and summary")}
@@ -272,11 +290,11 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                 <div className="call-tool-row">
                   <label className="call-device">
                     <span>{t("Räume", "Rooms")}</span>
-                    <input type="number" min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onChange={(e) => setRooms(Math.max(1, Math.min(BREAKOUT_MAX_ROOMS, Number(e.target.value) || 1)))} />
+                    <NumberInput min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onValue={setRooms} />
                   </label>
                   <label className="call-device">
                     <span>{t("Minuten (0: ohne Uhr)", "Minutes (0: no timer)")}</span>
-                    <input type="number" min={0} max={240} value={minutes} onChange={(e) => setMinutes(Math.max(0, Math.min(240, Number(e.target.value) || 0)))} />
+                    <NumberInput min={0} max={240} fallback={0} value={minutes} onValue={setMinutes} />
                   </label>
                 </div>
                 <input type="text" value={message} maxLength={500} placeholder={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} aria-label={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} onChange={(e) => setMessage(e.target.value)} />
@@ -339,7 +357,7 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
           const voted = view.votes.includes(q.id);
           return (
             <li key={q.id} className={q.answered ? "answered" : undefined}>
-              <button type="button" className={`call-vote${voted ? " on" : ""}`} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes})`, `Upvote (${q.votes})`)} onClick={() => void session.vote(q.id, !voted)}>
+              <button type="button" className={`call-vote${voted ? " on" : ""}`} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes}): ${q.text}`, `Upvote (${q.votes}): ${q.text}`)} onClick={() => void session.vote(q.id, !voted)}>
                 <ArrowUp size={14} aria-hidden /> {q.votes}
               </button>
               <span className="call-question-text">
@@ -347,12 +365,12 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
                 <small>{q.by}</small>
               </span>
               {view.moderator && (
-                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-pressed={q.answered} onClick={() => void session.answer(q.id, !q.answered)}>
+                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={`${q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")}: ${q.text}`} onClick={() => void session.answer(q.id, !q.answered)}>
                   <Check size={14} />
                 </button>
               )}
               {(view.moderator || q.byId === view.self.id) && (
-                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={t("Löschen", "Delete")} onClick={() => void session.removeQuestion(q.id)}>
+                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={`${t("Löschen", "Delete")}: ${q.text}`} onClick={() => void session.removeQuestion(q.id)}>
                   <Trash size={14} />
                 </button>
               )}

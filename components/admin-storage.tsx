@@ -2,12 +2,13 @@
 // Administration → Speicher & Sicherung: what is stored where – the local
 // database and files, the S3 bucket – as stacked bars with their parts, and
 // the counts of everything in the instance (/api/admin/storage).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowClockwise } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { api } from "./ui";
-import { SettingGroup, SettingRow } from "./settings-ui";
+import { useLoad } from "./use-load";
+import { GroupLoading, SettingGroup, SettingRow } from "./settings-ui";
 import type { StorageOverview } from "@/lib/storage-overview";
 import { counted } from "@/lib/counted";
 
@@ -36,24 +37,19 @@ const number = (n: number) => n.toLocaleString(LOCALE_TAG);
 
 // /api/admin/storage, loaded when the section opens; `load` checks again.
 export function useStorageOverview(onError: (message: string) => void) {
-  const [data, setData] = useState<StorageOverview | null>(null),
-    [busy, setBusy] = useState(false);
-  const report = useRef(onError);
-  report.current = onError;
-  const load = useCallback(async () => {
-    setBusy(true);
-    try {
-      setData(await api<StorageOverview>("/api/admin/storage"));
-    } catch (error) {
-      report.current((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  return { data, busy, load };
+  const [busy, setBusy] = useState(false);
+  const { data, error, reload } = useLoad(
+    async () => {
+      setBusy(true);
+      try {
+        return await api<StorageOverview>("/api/admin/storage");
+      } finally {
+        setBusy(false);
+      }
+    },
+    { onError },
+  );
+  return { data, error, busy, load: reload };
 }
 
 // The server names the parts in German (lib/storage-overview.ts); they are
@@ -124,7 +120,7 @@ function Breakdown({
         .filter((p) => p.tables?.length)
         .map((p) => (
           <details key={`${p.key}-tables`} className="storage-tables">
-            <summary>{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
+            <summary className="fold-summary">{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
             <ul>
               {p.tables!.map((row) => (
                 <li key={row.table}>
@@ -141,13 +137,19 @@ function Breakdown({
 
 export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof useStorageOverview>> }) {
   const t = useT();
-  const { data, busy, load } = storage;
+  const { data, error, busy, load } = storage;
   const refresh = (
     <button type="button" className="button compact" onClick={() => void load()} disabled={busy}>
       <ArrowClockwise size={15} className={busy ? "spin" : undefined} aria-hidden />
       {busy ? t("Prüfe …", "Checking …") : t("Neu berechnen", "Recalculate")}
     </button>
   );
+  if (error)
+    return (
+      <SettingGroup id="usage" title={t("Belegung", "Usage")}>
+        <GroupLoading error={error} onRetry={load} />
+      </SettingGroup>
+    );
   if (!data)
     return (
       <SettingGroup id="usage" title={t("Belegung", "Usage")} actions={refresh}>
@@ -231,7 +233,7 @@ export function StorageCounts({ data }: { data: StorageOverview }) {
     [t("Bereiche", "Spaces"), c.spaces],
     [t("Dokumente", "Documents"), c.documents],
     [t("Datenbanken", "Databases"), c.databases],
-    [t("Datensätze", "Records"), c.rows],
+    [t("Einträge", "Records"), c.rows],
     [t("Whiteboards", "Whiteboards"), c.whiteboards],
     [t("Journale", "Journals"), `${number(c.journals)} · ${counted(t, "days", c.journalDays)}`],
     [t("Dateien", "Files"), c.files],

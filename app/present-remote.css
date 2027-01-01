@@ -113,6 +113,67 @@
   justify-content: center;
   text-align: center;
 }
+.present-remote-leave {
+  flex: none;
+  width: var(--control-touch);
+  height: var(--control-touch);
+}
+/* No header there yet: at its place. */
+.present-remote-ended {
+  position: relative;
+}
+.present-remote-ended .present-remote-leave {
+  position: absolute;
+  top: calc(var(--space-4) + var(--safe-top, 0px));
+  left: var(--space-4);
+}
+/* The presentation goes on while its remote is left: above the bar of a
+   call (app/calls.css), which has the same corner. */
+.present-bar {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + var(--safe-bottom, 0px));
+  /* Under every dialog. */
+  z-index: calc(var(--z-modal-overlay) - 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.present-bar > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.present-bar > span {
+  flex: 1;
+  min-width: 0;
+}
+.present-bar > .button {
+  flex: none;
+}
+body:has(.call-bar) .present-bar {
+  bottom: calc(84px + var(--safe-bottom, 0px));
+}
+@media (max-width: 767.98px) {
+  .present-bar {
+    right: var(--space-2);
+    left: var(--space-2);
+    bottom: calc(64px + var(--safe-bottom, 0px));
+  }
+  .present-bar > .button {
+    min-height: var(--control-touch);
+  }
+  body:has(.call-bar) .present-bar {
+    bottom: calc(140px + var(--safe-bottom, 0px));
+  }
+}
 .present-remote-ended p {
   max-width: 44ch;
   margin: 0;
@@ -273,10 +334,11 @@
 body:has(.modal.present-remote-code) .modal-overlay {
   z-index: calc(var(--z-presentation) + 1);
 }
-.present-remote-code svg {
+.present-remote-code svg[role="img"] {
   display: block;
   width: min(260px, 100%);
   margin: var(--space-3) auto;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 @media (max-width: 760px) {

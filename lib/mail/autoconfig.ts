@@ -76,15 +76,6 @@ const BUILTIN: Builtin[] = [
   { name: "Yahoo", domains: ["yahoo.com", "yahoo.de", "ymail.com", "rocketmail.com"], imap: "imap.mail.yahoo.com", smtp: "smtp.mail.yahoo.com", note: "app-password" },
 ];
 
-/** Microsoft 365 (work and school accounts): only for the UI to offer by hand. */
-export const MICROSOFT_365: MailSettings = {
-  source: "builtin",
-  provider: "Microsoft 365",
-  imap: [{ host: "outlook.office365.com", port: 993, socket: "SSL", username: "", auth: ["oauth2"] }],
-  smtp: [{ host: "smtp.office365.com", port: 587, socket: "STARTTLS", username: "", auth: ["oauth2"] }],
-  oauth: "microsoft",
-};
-
 export function builtinSettings(email: string): MailSettings | null {
   const parts = splitAddress(email);
   if (!parts) return null;

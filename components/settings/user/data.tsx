@@ -9,6 +9,7 @@ import { useState, type ReactNode } from "react";
 import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
+import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
 import { api, download, downloadBlob } from "../../ui";
 import { SpaceExportDialog } from "../../space-export";
@@ -40,27 +41,6 @@ function Outcome({ result }: { result: Result }) {
         </>
       )}
     </p>
-  );
-}
-
-function FileButton({ label, busyLabel, busy, disabled, accept, multiple, inputLabel, onFiles }: { label: string; busyLabel?: string; busy?: boolean; disabled?: boolean; accept: string; multiple?: boolean; inputLabel?: string; onFiles: (files: File[], input: HTMLInputElement) => void }) {
-  return (
-    <label className={`button file-label ws-file${disabled || busy ? " disabled" : ""}`}>
-      <UploadSimple aria-hidden />
-      {busy && busyLabel ? busyLabel : label}
-      <input
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        hidden
-        aria-label={inputLabel}
-        disabled={disabled || busy}
-        onChange={(e) => {
-          const files = Array.from(e.currentTarget.files || []);
-          if (files.length) onFiles(files, e.currentTarget);
-        }}
-      />
-    </label>
   );
 }
 
@@ -168,7 +148,7 @@ export default function DataSection() {
         <SettingRow
           label={t("Arbeitsbereich als ZIP", "Workspace as ZIP")}
           description={t(
-            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Datensatzvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
+            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Eintragsvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
             "The ZIP content archive contains accessible pages including the trash, databases, internal links, page and record templates, comments, versions, favourites and uploaded files.",
           )}
         >
@@ -242,12 +222,9 @@ export default function DataSection() {
           <Stack>
             <span className="ws-buttons">
               <FileButton
-                label={t("ZIP-Archiv auswählen", "Choose ZIP archive")}
-                busyLabel={t("Archiv wird verarbeitet …", "Processing archive …")}
-                busy={restoreBusy}
-                disabled={!canWrite}
+                disabled={!canWrite || restoreBusy}
                 accept=".zip"
-                onFiles={async ([file], input) => {
+                onFiles={async ([file]) => {
                   setRestoreBusy(true);
                   report("restore", null);
                   try {
@@ -269,25 +246,28 @@ export default function DataSection() {
                     fail("restore")(e);
                   } finally {
                     setRestoreBusy(false);
-                    input.value = "";
                   }
                 }}
-              />
+              >
+                <UploadSimple aria-hidden />
+                {restoreBusy ? t("Archiv wird verarbeitet …", "Processing archive …") : t("ZIP-Archiv auswählen", "Choose ZIP archive")}
+              </FileButton>
               <FileButton
-                label={t("JSON-Backup auswählen", "Choose JSON backup")}
                 disabled={!canWrite}
                 accept=".json"
-                onFiles={async ([file], input) => {
-                  input.value = "";
+                onFiles={async ([file]) => {
                   report("restore", null);
                   try {
                     const imported = (await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
-                    report("restore", { tone: "ok", text: t("Backup importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
+                    report("restore", { tone: "ok", text: t("Sicherung importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
                   } catch (e) {
                     fail("restore")(e);
                   }
                 }}
-              />
+              >
+                <UploadSimple aria-hidden />
+                {t("JSON-Sicherung auswählen", "Choose JSON backup")}
+              </FileButton>
             </span>
             <Outcome result={results.restore} />
           </Stack>

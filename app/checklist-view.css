@@ -219,5 +219,5 @@ a.checklist-title {
 }
 .public-checklist .checklist-done-toggle {
   display: flex;
-  list-style-position: inside;
+  gap: 0;
 }

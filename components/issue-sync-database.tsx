@@ -1,6 +1,6 @@
 "use client";
 import { formatDateTime } from "@/lib/clock";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -10,7 +10,8 @@ import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
 import { ApiError, api, Modal } from "./ui";
-import { CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, SwitchRow, type Column } from "./settings-ui";
+import { LoadState } from "./load-state";
+import { confirmOf, CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveButton, type Column } from "./settings-ui";
 import { serverMessage } from "@/lib/server-message";
 import { pageLocationHash, parsePageLocation } from "@/lib/page-location";
 import { completeStatusMap, currentMapping, ISSUE_FIELD_TYPES, ISSUE_FIELDS, mappedProperty, suggestedMapping, type IssueField, type IssueMapping, type StatusEntry } from "@/lib/issue-sync-mapping";
@@ -52,6 +53,8 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const t = useT();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [saveStatus, confirmSave] = useSaveButton();
   const [connectionId, setConnectionId] = useState("");
   // One line per repository, at least one.
   const [repos, setRepos] = useState<string[]>([""]);
@@ -98,8 +101,12 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     setLabelRepos(list.join("\n"));
   };
   // `keep`: only the status – what is entered and not saved yet stays.
+  // Only the newest answer counts: an older one would undo what was entered since.
+  const run = useRef(0);
   const load = async (keep = false) => {
+    const mine = ++run.current;
     const next = await api<Status>(`/api/issue-sync?page=${page.id}`);
+    if (mine !== run.current) return;
     setStatus(next);
     if (keep) return;
     if (next.map) {
@@ -115,11 +122,16 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
       fillRepos([next.connections[0].repo].filter(Boolean));
     }
   };
+  // Nothing shown yet: the dialog itself says that it failed.
+  const loadShown = async () => {
+    setFailed(null);
+    await load().catch((error) => (status ? setMessage((error as Error).message) : setFailed(error)));
+  };
   useEffect(() => {
     if (!open) return;
     setTaken(null);
     setMessage("");
-    void load().catch((error) => setMessage((error as Error).message));
+    void loadShown();
   }, [open, page.id]);
   // The repositories' labels: the suggested labels of the statuses in between.
   const manage = !!status?.manage;
@@ -295,15 +307,19 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     },
   ];
   const save = () =>
-    work(async () => {
-      await api("/api/command", {
-        action: "issueSync.map",
-        pageId: page.id,
-        connectionId,
-        repos: entered,
-        config: { ...config, status: config.status && statusField ? { field: config.status.field, map: statusMap } : null },
-      });
+    confirmSave(async () => {
+      if (!(await work(store))) throw new Error();
     });
+  const store = async () => {
+    await api("/api/command", {
+      action: "issueSync.map",
+      pageId: page.id,
+      connectionId,
+      repos: entered,
+      config: { ...config, status: config.status && statusField ? { field: config.status.field, map: statusMap } : null },
+    });
+    return true;
+  };
   const failing = !!state?.error;
   const badge = !status?.map ? (
     <StatusBadge tone="off">{t("Nicht verbunden", "Not connected")}</StatusBadge>
@@ -331,9 +347,11 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   return (
     <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal" dirty={unsaved}>
       {!status ? (
-        <p className={message ? "error" : "muted"} role={message ? "alert" : "status"}>
-          {message || t("Wird geladen …", "Loading …")}
-        </p>
+        <LoadState size="sm" error={failed} onRetry={() => void loadShown()}>
+          <p className="muted" role="status">
+            {t("Wird geladen …", "Loading …")}
+          </p>
+        </LoadState>
       ) : (
         <div className="issue-sync-dialog">
           <p className="muted">
@@ -601,9 +619,9 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                 </button>
               )}
               {manage && status.connections.length > 0 && (
-                <button type="button" className="button primary" disabled={busy || !connectionId || !config.title} onClick={() => void save()}>
+                <ConfirmButton className="button primary" disabled={busy || !connectionId || !config.title} state={confirmOf(saveStatus)} done={t("Gespeichert", "Saved")} onClick={() => void save()}>
                   {status.map ? t("Zuordnung speichern", "Save mapping") : t("Verbinden", "Connect")}
-                </button>
+                </ConfirmButton>
               )}
             </div>
           )}

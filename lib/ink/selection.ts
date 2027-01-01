@@ -90,6 +90,21 @@ export function itemAt(items: InkItem[], at: XY, tolerance: number, only: (item:
   for (let i = items.length - 1; i >= 0; i--) if (items[i].type === "highlighter" && hit(items[i])) return items[i].id;
   return null;
 }
+// The next item for the keys (`back`: the one before), round and round:
+// what one looks for first – text, pictures and shapes, from the top –,
+// then the handwriting, in the order it was written.
+export function nextPick(items: InkItem[], current: string | null, back = false): { item: InkItem; index: number; count: number } | null {
+  if (!items.length) return null;
+  const named = (item: InkItem) => item.type === "text" || item.type === "image" || isShape(item);
+  const top = new Map(items.filter(named).map((item) => [item.id, itemBounds(item)]));
+  const order = [
+    ...items.filter(named).sort((a, b) => top.get(a.id)!.y - top.get(b.id)!.y || top.get(a.id)!.x - top.get(b.id)!.x),
+    ...items.filter((item) => !named(item)),
+  ];
+  const at = order.findIndex((item) => item.id === current);
+  const index = at < 0 ? (back ? order.length - 1 : 0) : (at + (back ? -1 : 1) + order.length) % order.length;
+  return { item: order[index], index, count: order.length };
+}
 export const isShape = (item: InkItem) => item.type === "pen" && !!item.shape;
 // A lasso that hardly moved is a tap.
 export function isTap(polygon: XY[], tolerance: number) {

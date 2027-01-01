@@ -13,11 +13,14 @@ import { COMMENT_COLORS, commentColorOf, DEFAULT_COMMENT_COLOR, type CommentColo
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";
 import { commentReady, type CommentNode } from "@/lib/comment-content";
+import { sqlTimestampToIso } from "@/lib/date-values";
 import type { InlineMessage, InlineThread } from "@/lib/inline-comment-types";
 import { CopyButton } from "./confirm-button";
 import { CommentComposer, CommentBody } from "./comment-composer";
 import { CommentQuote } from "./comment-quote";
-import { useT } from "./i18n";
+import { relativeTime } from "./home/format";
+import { useLocale, useT } from "./i18n";
+import { focusKeys, tabStop } from "./choice-keys";
 import { Avatar } from "./ui";
 
 export type ThreadEditing = { message: InlineMessage; body: string; content?: CommentNode | null };
@@ -48,6 +51,17 @@ export type ThreadProps = {
   // compact composer behind "Antworten" (#1332), Enter sends.
   compact?: boolean;
 };
+
+// As the page's comments write it; the whole date on pointing at it.
+function SentAt({ at }: { at: string }) {
+  const locale = useLocale();
+  const iso = sqlTimestampToIso(at);
+  return (
+    <time dateTime={iso} title={formatDateTime(new Date(iso), LOCALE_TAG)}>
+      {relativeTime(at, Date.now(), locale)}
+    </time>
+  );
+}
 
 export default function InlineCommentThread({
   thread,
@@ -109,6 +123,7 @@ export default function InlineCommentThread({
           icon={<Link />}
           value={() => `${location.origin}/${pageLocationHash({ pageId, rowId, threadId: thread.id })}`}
           done={t("Link kopiert", "Link copied")}
+          title={compact ? t("Kommentarlink kopieren", "Copy comment link") : undefined}
         >
           {t("Kommentarlink kopieren", "Copy comment link")}
         </CopyButton>
@@ -130,7 +145,7 @@ export default function InlineCommentThread({
             }
           >
             {thread.resolved ? <ArrowCounterClockwise /> : <Check />}
-            {thread.resolved ? t("Wieder öffnen", "Reopen") : t("Thread erledigen", "Resolve thread")}
+            {thread.resolved ? t("Wieder öffnen", "Reopen") : t("Als erledigt markieren", "Mark as resolved")}
           </button>
         )}
         {/* The highlight's colour (#450): who may resolve may recolour. */}
@@ -148,7 +163,7 @@ export default function InlineCommentThread({
           <div>
             <strong>{m.name}</strong>
             <small>
-              {formatDateTime(new Date(m.created_at.replace(" ", "T") + "Z"), LOCALE_TAG)}
+              <SentAt at={m.created_at} />
               {m.edited_at && !m.deleted ? t(" · bearbeitet", " · edited") : ""}
               {m.author_id === null ? t(" · importiert", " · imported") : ""}
             </small>
@@ -378,11 +393,11 @@ export function InlineCommentDraft({
         onChange={(text, next) => onChange(text, next ?? null)}
       />
       <div className="inline-comment-actions">
-        <button className="button primary" disabled={busy || !commentReady(body, content)}>
-          {t("Kommentar senden", "Send comment")}
-        </button>
         <button type="button" className="button" disabled={busy} onClick={onCancel}>
           {t("Abbrechen", "Cancel")}
+        </button>
+        <button className="button primary" disabled={busy || !commentReady(body, content)}>
+          {t("Kommentar senden", "Send comment")}
         </button>
         {onColor && <CommentColorPicker value={color} disabled={busy} onChange={onColor} />}
       </div>
@@ -432,15 +447,16 @@ export function CommentColorPicker({
               e.preventDefault();
               e.stopPropagation();
               setOpen(false);
-            }
+            } else focusKeys(e);
           }}
         >
-          {COMMENT_COLORS.map((color) => (
+          {COMMENT_COLORS.map((color, i) => (
             <button
               key={color}
               type="button"
               role="radio"
               aria-checked={color === value}
+              tabIndex={tabStop(i, COMMENT_COLORS.indexOf(value))}
               aria-label={labels[color]}
               title={labels[color]}
               className="comment-color-choice"

@@ -2,7 +2,7 @@
 // Building blocks of the tool panels (components/ink/ink-panel.tsx and the
 // shape tool's sections in components/ink/shape-panel.tsx): segmented radio
 // buttons, the slider, section heads and setting rows with a switch.
-import { useRef } from "react";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { Switch } from "../settings-ui";
 
 // Radio buttons in a row (role radiogroup): one tab stop, arrow keys move.
@@ -23,32 +23,19 @@ export function Segmented<V extends string | number>({
   className?: string;
   iconOnly?: boolean;
 }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = options.findIndex((o) => o.value === value);
-  const onKey = (event: React.KeyboardEvent, index: number) => {
-    const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = (index + delta + options.length) % options.length;
-    onChange(options[next].value);
-    refs.current[next]?.focus();
-  };
   return (
-    <div className={`ink-segmented ${className}`} role="radiogroup" aria-label={label}>
+    <div className={`ink-segmented ${className}`} role="radiogroup" aria-label={label} onKeyDown={choiceKeys}>
       {options.map((o, i) => (
         <button
           key={String(o.value)}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
           type="button"
           role="radio"
           aria-checked={i === chosen}
-          tabIndex={i === chosen || (chosen < 0 && i === 0) ? 0 : -1}
+          tabIndex={tabStop(i, chosen)}
           className={i === chosen ? "active" : ""}
           title={iconOnly ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          onKeyDown={(e) => onKey(e, i)}
         >
           {o.icon}
           <span className={iconOnly ? "sr-only" : undefined}>{o.label}</span>

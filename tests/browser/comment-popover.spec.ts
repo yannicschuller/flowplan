@@ -352,6 +352,18 @@ test.describe("comments beside their passage (#450)", () => {
       return Math.abs(b.y + b.height - viewport.height) < 4 && b.width > viewport.width - 4;
     }).toBe(true);
     const s = (await sheet.boundingBox())!;
+    // A real title beside the X; below it the thread's actions in one line.
+    await expect(sheet.getByRole("heading", { name: /^Textkommentar von/ })).toBeVisible();
+    const row = sheet.locator(".comment-popover-body > .inline-comment-actions");
+    const middles = await row.locator("button").evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).map((b) => Math.round(b.top + b.height / 2)));
+    expect(middles).toHaveLength(3);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
+    // Edit and delete under a message are far enough apart for a finger.
+    const own = sheet.locator(".inline-comment-message .inline-comment-actions .icon-button");
+    for (const box of await own.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON()))) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     // The passage visible above the sheet.
     await expect.poll(async () => {
       const m = (await mark(page, "India").boundingBox())!;

@@ -12,7 +12,7 @@ Neue Versionen von Hand oder automatisch einspielen – mit dem passenden Image-
 
 ::: steps
 
-1. **Versionshinweise lesen.** Was sich geändert hat, steht in den [Releases auf GitHub](https://github.com/yannicschuller/flowplan/releases) und unter [Was ist neu](/whats-new). Achte besonders auf **Breaking Changes**: Sie nennen, was du vor oder nach dem Update anpassen musst.
+1. **Versionshinweise lesen.** Was sich geändert hat, steht in den [Releases auf GitHub](https://github.com/yannicschuller/flowplan/releases) und unter [Alle Versionen](/whats-new). Achte besonders auf **Breaking Changes**: Sie nennen, was du vor oder nach dem Update anpassen musst.
 2. **Sichern.** Beim Start bringt Flowplan die Datenbank selbst auf den neuen Stand. Zurück geht es danach nur mit einer Sicherung von vorher – siehe [Vorher sichern](#vorher-sichern).
 3. **Zeitpunkt wählen.** Mit SQLite ist Flowplan für die Sekunden des Neustarts nicht erreichbar. Laufende [Anrufe](/call-effects-and-privacy#wenn-die-verbindung-abreisst) gehen dabei weiter. {since=0.18.0}
 

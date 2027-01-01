@@ -95,10 +95,15 @@ test("a Flowlet as a start page widget: approved there, records in its frame, a 
   const frame = widget.locator("iframe.plugin-block-frame");
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
   await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').getByText("Record the demo video")).toBeVisible({ timeout: 20_000 });
+  // Its dates read as the person writes them, not as they are stored.
+  await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').getByText("12.03.2026")).toBeVisible();
   // The widget is the frame (#1730): no caption, its actions in the heading.
   await expect(widget.locator(".flowlet-caption")).toHaveCount(0);
   await expect(widget.locator(".plugin-block-body")).toHaveCSS("border-top-width", "0px");
-  await widget.hover();
+  // The card has the padding, the Flowlet leaves out its own (#2063).
+  await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').locator("body")).toHaveCSS("padding-left", "2px");
+  // Over its heading: the frame below is a page of its own.
+  await widget.getByRole("heading", { name: "Task list" }).hover();
   const more = widget.getByRole("button", { name: "Flowlet-Menü" });
   await expect(more).toHaveCSS("opacity", "1");
   await more.click();

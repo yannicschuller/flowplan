@@ -223,7 +223,7 @@ export function LinkSettings({
   if (!relations.length)
     return (
       <p className="muted" role="note">
-        {t("Ein Rollup rechnet über eine Relation. Lege zuerst eine Eigenschaft vom Typ Relation an.", "A rollup calculates over a relation. Add a property of the type Relation first.")}
+        {t("Ein Rollup rechnet über eine Relation. Erstelle zuerst eine Eigenschaft vom Typ Relation.", "A rollup calculates over a relation. Add a property of the type Relation first.")}
       </p>
     );
   const fields = target?.fields ?? [];

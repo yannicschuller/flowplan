@@ -92,7 +92,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
         </Field>
         <Field label={t("Zur Auswahl stehen", "Choose from")}>
           <Select value={by} onChange={(event) => setBy(event.target.value as typeof by)}>
-            <option value="values">{t("Eigene Werte", "Own values")}</option>
+            <option value="values">{t("Eigene Werte", "Custom values")}</option>
             <option value="cells">{t("Aus Zellen", "From cells")}</option>
           </Select>
         </Field>

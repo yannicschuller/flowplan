@@ -6,7 +6,7 @@
 // GET /api/me/clock tells the apps what the server resolves.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -121,6 +121,7 @@ test("the editor stores automatic as no value and the consumers pass the reader'
     assert.doesNotMatch(read(file), /formatDateValue\(/, file);
   for (const file of ["components/row-document.tsx", "components/setup-restore.tsx", "components/calls/call-history-views.tsx", "components/record-activity.tsx"])
     assert.doesNotMatch(read(file), /toLocaleString\(\s*LOCALE_TAG\s*,?\s*\)/, file);
+  for (const file of ["components/page-comment.tsx", "components/topbar-edited.tsx"]) assert.doesNotMatch(read(file), /toLocaleString\(/, file);
 });
 
 test("dates of the inbox and fixed times of day follow the person's clock", () => {
@@ -330,4 +331,16 @@ test("the endpoints are in the API table and the OpenAPI document", async () => 
   const doc = openApiDocument() as { paths: Record<string, Record<string, { security: unknown[]; responses: Record<string, unknown> }>> };
   assert.deepEqual(doc.paths["/api/me/clock"].get.security, [{ bearerAuth: [] }, { deviceToken: [] }]);
   assert.ok(doc.paths["/api/me/device-clock"].put.responses["204"]);
+});
+
+test("mail shows its times in the person's clock as well", () => {
+  const files = readdirSync(new URL("../components/mail", import.meta.url)).map((name) => `components/mail/${name}`);
+  const own = [...files, "components/record-mail.tsx"].flatMap((file) =>
+    read(file)
+      .split("\n")
+      .filter((line) => /(timeStyle|hour): "/.test(line) && !/clockOptions\(|formatDateTime\(/.test(line))
+      .map((line) => `${file}: ${line.trim()}`),
+  );
+  // Only the line above a quoted or forwarded text, which goes to others.
+  assert.deepEqual(own.map((line) => line.split(":")[0]), ["components/mail/mail-compose.tsx"], own.join("\n"));
 });

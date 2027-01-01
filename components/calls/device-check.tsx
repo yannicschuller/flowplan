@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { Microphone, MicrophoneSlash, SpeakerHigh, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { JOIN_DEFAULT, JOIN_KEY, audioLevel, litBars, parseJoinMedia } from "@/lib/calls/prejoin";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { GroupHeading, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import type { JoinStart } from "./call-session";
 import { listDevices, outputSelectable, readDeviceChoice, writeDeviceChoice, type Device, type DeviceChoice } from "./media";
@@ -185,15 +186,16 @@ export function DeviceCheck({
   }, [preview]);
 
   const of = (kind: Device["kind"]) => devices.filter((d) => d.kind === kind);
+  // A remembered device that is gone: the standard one is used.
   const select = (kind: Device["kind"], label: string) => (
-    <select className="input dc-select" aria-label={label} value={choice[kind] ?? ""} onChange={(e) => pick(kind, e.target.value)}>
+    <Select className="input dc-select" aria-label={label} value={of(kind).find((d) => d.id === choice[kind])?.id ?? ""} onChange={(e) => pick(kind, e.target.value)}>
       <option value="">{t("Standard", "Default")}</option>
       {of(kind).map((d) => (
         <option key={d.id} value={d.id}>
           {d.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
   const lit = litBars(level, BARS);
   const initials = name
@@ -222,11 +224,11 @@ export function DeviceCheck({
             </div>
           )}
           <div className="dc-toggles" role="group" aria-label={t("So trittst du bei", "How you join")}>
-            <button type="button" className="dc-toggle" aria-pressed={value.mic} data-on={value.mic} onClick={() => update({ ...value, mic: !value.mic })}>
+            <button type="button" className="dc-toggle" data-on={value.mic} onClick={() => update({ ...value, mic: !value.mic })}>
               {value.mic ? <Microphone size={18} aria-hidden /> : <MicrophoneSlash size={18} aria-hidden />}
               <span>{value.mic ? t("Mit Mikrofon", "With microphone") : t("Stumm", "Muted||microphone")}</span>
             </button>
-            <button type="button" className="dc-toggle" aria-pressed={value.cam} data-on={value.cam} onClick={() => update({ ...value, cam: !value.cam })}>
+            <button type="button" className="dc-toggle" data-on={value.cam} onClick={() => update({ ...value, cam: !value.cam })}>
               {value.cam ? <VideoCamera size={18} aria-hidden /> : <VideoCameraSlash size={18} aria-hidden />}
               <span>{value.cam ? t("Mit Kamera", "With camera") : t("Ohne Kamera", "Without camera")}</span>
             </button>

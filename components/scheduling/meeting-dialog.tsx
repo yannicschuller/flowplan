@@ -11,11 +11,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CaretRight, Globe, MagnifyingGlass, MapPin, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Modal, api, reportError } from "../ui";
 import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
+import { repeatUnit } from "@/lib/task-repeat";
 import { ALL_DAY_REMIND_CHOICES, DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, meetingProblems, minutesOf } from "@/lib/meeting-wizard";
 import { formatWhen, localOf, meetingProblemText, remindText, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
@@ -246,15 +248,8 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 <>
                   <label className="mp-inline">
                     <span>{t("alle", "every")}</span>
-                    <input
-                      className="input mp-number"
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={interval}
-                      aria-label={t("Alle … (Intervall)", "Every … (interval)")}
-                      onChange={(e) => setInterval(Number(e.target.value))}
-                    />
+                    <NumberInput className="input mp-number" min={1} max={99} value={interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} live onValue={setInterval} />
+                    <span>{repeatUnit(freq, interval, t)}</span>
                   </label>
                   <label className="mp-inline">
                     <span>{t("bis", "until")}</span>
@@ -262,15 +257,16 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                   </label>
                   <label className="mp-inline">
                     <span>{t("oder", "or")}</span>
-                    <input
+                    <NumberInput
                       className="input mp-number"
-                      type="number"
                       min={2}
                       max={1000}
-                      value={count}
+                      value={count === "" ? null : count}
                       disabled={!!until}
                       aria-label={t("Oder Anzahl", "Or count")}
-                      onChange={(e) => setCount(e.target.value ? Number(e.target.value) : "")}
+                      empty
+                      live
+                      onValue={(n) => setCount(n ?? "")}
                     />
                     <span>{t("mal", "times")}</span>
                   </label>

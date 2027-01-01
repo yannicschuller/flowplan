@@ -2,7 +2,7 @@ import { journalLocked } from "./journal-extras";
 import { one } from "./db";
 import { requirePage } from "./permissions";
 import { hiddenRowIds } from "./row-access";
-import { htmlText } from "./search-index";
+import { excerptText } from "./search-index";
 import { documentPreview } from "./document-preview";
 import { isEncryptedPage } from "./e2ee-server";
 import { labelsFor } from "./link-labels-server";
@@ -46,7 +46,7 @@ export async function pagePreview(
           ) - (await hiddenRowIds(user, page)).size,
         )
       : 0;
-  const text = htmlText(await withRecordValues(user, html));
+  const text = excerptText(await withRecordValues(user, html));
   return {
     id: page.id,
     title: page.title,

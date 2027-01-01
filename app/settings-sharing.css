@@ -19,7 +19,7 @@
   /* The rows' grid has an auto column, which grows to the scrolling
      pills' min-content; this one shrinks to the card. */
   grid-template-columns: minmax(0, 1fr);
-  padding: 0 22px 20px;
+  padding: 0 var(--card-inset) 20px;
 }
 .sharing-scope {
   display: flex;
@@ -48,8 +48,13 @@
   min-width: 160px;
   flex: 1 1 160px;
   max-width: 260px;
+  margin: 0;
   color: var(--secondary);
   font-size: var(--text-sm);
+}
+/* As large as what is typed into the search above. */
+.sharing-selects .fp-select {
+  font-size: var(--text-base);
 }
 .sharing-note {
   margin: 0 0 10px;
@@ -150,9 +155,30 @@
 .sharing-item-action {
   flex: none;
 }
+/* Where there is room, the rights and the actions of a page's shares stand in
+   columns. */
+@container main (min-width: 1000px) {
+  .sharing-items {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+  }
+  .sharing-item {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .sharing-item-control {
+    grid-column: 3;
+  }
+  .sharing-item-action {
+    grid-column: 4;
+    justify-self: end;
+  }
+}
 @media (max-width: 640px) {
   .sharing-overview .setting-rows {
-    padding: 0 14px 16px;
+    padding: 0 var(--card-inset) 16px;
   }
   .sharing-selects label {
     max-width: none;

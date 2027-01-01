@@ -72,6 +72,17 @@ test("shared content: links, public pages and people with access to one's own pa
   assert.equal((await mySecurity(dana, undefined)).links.length, 0);
 });
 
+test("API tokens: open without an end or unused for three months, each counted once", async () => {
+  const finn = await person("Finn");
+  const tokens = async () => (await mySecurity(finn, undefined)).checks.find((c) => c.id === "tokens");
+  await command(finn, { action: "token.create", name: "Mit Ende", scope: "read", days: 90 });
+  assert.equal((await tokens())?.state, "ok");
+  // Without an end and never used since: one token, one point.
+  const old = ((await command(finn, { action: "token.create", name: "Alt", scope: "read", days: null })) as { id: string }).id;
+  await run("UPDATE api_tokens SET created_at=? WHERE id=?", Date.now() - 100 * 86400_000, old);
+  assert.deepEqual([(await tokens())?.state, (await tokens())?.count], ["todo", 1]);
+});
+
 test("API tokens never read the security check", async () => {
   const eve = await person("Eve");
   await assert.rejects(async () => await mySecurity({ ...eve, apiScope: "read" } as Identity, undefined), /API-Token/);

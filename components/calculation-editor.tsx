@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { useState } from "react";
 import { Modal } from "./ui";
+import { numberField, type CellLabelContext } from "@/lib/cell-label";
 import {
   calculationName,
   calculationOptions,
@@ -15,6 +16,7 @@ import type { Field, Row } from "@/lib/types";
 
 export default function CalculationEditor({
   field,
+  labels,
   initial,
   rows,
   version,
@@ -24,6 +26,8 @@ export default function CalculationEditor({
   onClose,
 }: {
   field: Field;
+  // Where a rollup's currency, unit and decimals come from, as in the footer.
+  labels: Pick<CellLabelContext, "fields" | "schemas">;
   initial?: CalculationChoice;
   rows: Row[];
   version: number;
@@ -90,7 +94,7 @@ export default function CalculationEditor({
         >
           <small>{counted(t, "records", rows.length)}</small>
           <output aria-label={t("Berechnungsergebnis", "Calculation result")}>
-            {result ? summaryText(result, undefined, t) : t("Keine Berechnung", "No calculation")}
+            {result ? summaryText(result, numberField(field, labels), t) : t("Keine Berechnung", "No calculation")}
           </output>
           {!!result?.errors && (
             <small>

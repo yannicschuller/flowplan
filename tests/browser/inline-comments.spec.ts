@@ -213,7 +213,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       .click();
     await expect(f.other.locator(".inline-comment-message")).toHaveCount(2);
     await expect(
-      f.other.getByRole("button", { name: "Thread erledigen", exact: true }),
+      f.other.getByRole("button", { name: "Als erledigt markieren", exact: true }),
     ).toHaveCount(0);
     await expect(page.locator(".inline-comment-message")).toHaveCount(2, {
       timeout: 10000,
@@ -244,7 +244,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       fullPage: true,
     });
     await page
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       page.getByText("Dieser Thread ist erledigt.", { exact: true }),
@@ -330,7 +330,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
       "Reader starts a thread",
     );
     await f.other
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       f.other.getByText("Dieser Thread ist erledigt.", { exact: true }),
@@ -559,7 +559,7 @@ test("comment notification links open exact row threads, survive reload and supp
     await create(page, "Linked row discussion");
     const [thread] = await f.threads(true);
     await page
-      .getByRole("button", { name: "Thread erledigen", exact: true })
+      .getByRole("button", { name: "Als erledigt markieren", exact: true })
       .click();
     await expect(
       page.getByRole("button", { name: "Wieder öffnen", exact: true }),
@@ -803,6 +803,13 @@ test("formatted comments support keyboard mentions, links, lists and rich edits 
       .getByRole("button", { name: "Kommentar: Fett", exact: true })
       .click();
     await expect(input.locator("strong")).toHaveText("Important");
+    // The bar is one Tab stop, its buttons follow with the arrow keys.
+    const bar = composer.getByRole("toolbar");
+    await bar.getByRole("button", { name: "Kommentar: Fett", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "Kommentar: Kursiv", exact: true })).toBeFocused();
+    await expect(bar.locator("button[tabindex='0']")).toHaveCount(1);
+    await input.focus();
     await input.press("ControlOrMeta+z");
     await expect(input.locator("strong")).toHaveCount(0);
     await input.press("ControlOrMeta+Shift+z");
@@ -1134,7 +1141,15 @@ test("one text comment button and panel; comments stay with blocks moved up and 
     await openThread(page);
     await expect(page.getByText("Textstelle nicht mehr verfügbar", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Textkommentare schließen", exact: true }).click();
-    await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
+    const panel = page.locator(".inline-comment-panel");
+    await expect(panel).toHaveCount(0);
+    // A filter without a match says so and leads back to all of them.
+    await toggle.click();
+    await expect(panel.locator(".inline-thread-link")).toHaveCount(1);
+    await panel.getByRole("combobox", { name: "Anzeigen" }).selectOption("resolved");
+    await expect(panel).toContainText("Keine erledigten Kommentare.");
+    await panel.getByRole("button", { name: "Alle anzeigen" }).click();
+    await expect(panel.locator(".inline-thread-link")).toHaveCount(1);
     expect(f.errors).toEqual([]);
   } finally {
     await f.context.close();

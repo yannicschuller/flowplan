@@ -99,9 +99,6 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
 }
-.study-setup .study-limits input {
-  width: 100%;
-}
 
 /* ---- Focus mode ---- */
 .study-focus {
@@ -174,21 +171,6 @@
 .study-focus-sep {
   padding: 0 7px;
   opacity: 0.6;
-}
-.study-count-chip {
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  white-space: nowrap;
-}
-.study-count-chip.new {
-  color: var(--study-new);
-}
-.study-count-chip.learning {
-  color: var(--study-learning);
-}
-.study-count-chip.review {
-  color: var(--study-review);
 }
 .study-progress-row {
   flex: none;
@@ -266,6 +248,8 @@
   box-shadow: var(--shadow);
   touch-action: none;
   user-select: text;
+  /* Takes the focus with each new card; nothing is done on it itself. */
+  outline: none;
   transition: transform 180ms ease-out, border-color 120ms;
   cursor: pointer;
 }
@@ -351,11 +335,12 @@
   outline-offset: 4px;
   border-radius: var(--radius-md);
 }
-.study-front .study-text {
+/* .study-speak, beside the text: in the middle of its first line. */
+.study-front :is(.study-text, .study-speak) {
   font-size: var(--display-md);
   line-height: 1.35;
 }
-.study-back .study-text {
+.study-back :is(.study-text, .study-speak) {
   font-size: var(--text-xl);
   line-height: 1.45;
 }
@@ -364,7 +349,7 @@
   white-space: pre-wrap;
 }
 /* A revealed cloze card: its text in the question's size, so it stays. */
-.study-front.study-back .study-text {
+.study-front.study-back :is(.study-text, .study-speak) {
   font-size: var(--display-md);
   line-height: 1.35;
 }
@@ -624,18 +609,21 @@
   }
   /* Taller on phones: over half the screen instead of a third, so the card –
      still centred between the counts and the answer bar – fills the view
-     instead of floating in empty space (design review). */
+     instead of floating in empty space (design review). Where a note above
+     it or the browser's bars leave less, it is lower instead of pushing the
+     answer bar to the edge. */
   .study-card {
-    min-height: clamp(240px, 56vh, 520px);
+    flex: 0 1 clamp(240px, 56vh, 520px);
+    min-height: auto;
     padding: 22px 18px 24px;
   }
-  .study-front .study-text {
+  .study-front :is(.study-text, .study-speak) {
     font-size: var(--text-xl);
   }
-  .study-back .study-text {
+  .study-back :is(.study-text, .study-speak) {
     font-size: var(--text-lg);
   }
-  .study-front.study-back .study-text {
+  .study-front.study-back :is(.study-text, .study-speak) {
     font-size: var(--text-xl);
   }
   .study-rate kbd,
@@ -659,6 +647,12 @@
     color: var(--text);
     font-size: var(--text-lg);
     font-weight: 600;
+  }
+  /* A practice session has words here ("again soon"), no "10 min". */
+  .study-rate-interval.in-words {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    white-space: normal;
   }
   .study-summary-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -887,31 +881,11 @@
   display: grid;
   gap: 3px;
 }
-.study-typed-settings {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-  margin: 8px 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  align-items: center;
-  gap: 4px 18px;
-}
-/* The checkboxes sit in rows of the box, without the form's label gap. */
-.study-typed-settings .checkbox-label {
-  margin: 0;
-}
 /* Typed syntax in a hint ("---"): never broken across lines. */
 .study-code {
   white-space: nowrap;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.92em;
-}
-.study-typed-settings legend {
-  padding: 0 4px;
-  font-size: var(--text-md);
-  color: var(--secondary);
 }
 .study-import-body {
   display: flex;
@@ -1007,6 +981,7 @@
   gap: 4px;
   flex: 0 1 260px;
   min-width: 0;
+  margin: 0;
 }
 .study-anki-import .sd-row:not(.wide) > .sd-row-control > .fp-select {
   min-width: 220px;
@@ -1047,7 +1022,14 @@
   margin: 0 0 8px;
 }
 
-/* ---- AI flashcards (components/study/ai-cards.tsx) ---- */
+/* ---- AI flashcards (components/study/ai-cards.tsx) ----
+   The dialog's own gap stands between the fields, not the labels' margin. */
+.study-ai-cards .study-import-body {
+  gap: var(--space-4);
+}
+.study-ai-cards :is(.study-import-body > label, fieldset label) {
+  margin: 0;
+}
 .study-ai-source,
 .study-ai-pages,
 .study-ai-types {
@@ -1122,7 +1104,7 @@
   border-radius: var(--radius-md);
 }
 .study-ai-list li:not(.picked) {
-  opacity: 0.7;
+  background: var(--surface);
 }
 .study-ai-list li > input {
   margin-top: 3px;
@@ -1424,6 +1406,12 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* How many more there are: a row below the last, at the decks' names
+   (6 px, an icon of 15 px, 9 px). */
+.home-study-decks + .home-foot {
+  margin: 6px 0 var(--space-1);
+  padding-inline-start: 30px;
+}
 .home-study-start {
   margin-top: 8px;
   align-self: flex-start;
@@ -1612,7 +1600,7 @@
   user-select: none;
 }
 .occlusion-edit-mask.selected .occlusion-number {
-  fill: var(--white);
+  fill: var(--paint-red-25);
 }
 .occlusion-draft {
   fill: var(--occlusion-asked);
@@ -1663,9 +1651,21 @@ polyline.occlusion-draft {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 8px 10px 10px;
+  /* Above, the name on the frame is the room. */
+  padding: 0 10px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+@media (pointer: coarse) {
+  /* Rows of 44 px need no gap. */
+  .occlusion-mode {
+    gap: 0;
+  }
+}
+/* The browser leaves 3 px above a radio button only, which put the circle
+   below the middle of its text. */
+.occlusion-mode input {
+  margin-block: 0;
 }
 .occlusion-mode legend {
   padding: 0 4px;
@@ -1744,7 +1744,7 @@ polyline.occlusion-draft {
 }
 .occlusion-list li.selected .occlusion-badge {
   background: var(--occlusion-asked);
-  color: var(--white);
+  color: var(--paint-red-25);
 }
 .occlusion-alt {
   display: grid;
@@ -1875,7 +1875,7 @@ polyline.occlusion-draft {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  width: min(720px, calc(100% - 28px));
+  width: min(720px, calc(100% - 32px));
   margin: 8px auto 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -1924,7 +1924,9 @@ polyline.occlusion-draft {
 /* Colours and the pressed state: the shared .segmented rule (#736). */
 .study-optimize .segmented button {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   padding: 6px 14px;
   font-size: var(--text-md);
 }
@@ -1998,8 +2000,9 @@ polyline.occlusion-draft {
   gap: 4px;
   font-size: var(--text-md);
 }
+/* As wide as its label, so the button follows it. */
 .study-optimize-budget input {
-  width: 9em;
+  width: 100%;
 }
 .study-optimize-actions .sd-footer {
   flex-wrap: wrap;
@@ -2196,9 +2199,25 @@ body:has(.modal.study-over) .modal-overlay {
   gap: 8px;
   align-items: center;
 }
+.study-list-filter {
+  margin: 0;
+}
 .study-list-search {
   flex: 1 1 200px;
   min-width: 0;
+}
+/* "Columns": as high as the fields beside it, its arrow as small as theirs. */
+.study-list-tools > .button {
+  align-self: stretch;
+}
+.study-list-tools > .button > svg + svg {
+  width: 13px;
+  height: 13px;
+}
+@media (pointer: coarse) {
+  .study-list-tools > .button {
+    min-height: var(--control-touch);
+  }
 }
 .study-list-bulk {
   display: flex;
@@ -2215,8 +2234,10 @@ body:has(.modal.study-over) .modal-overlay {
   font-weight: 600;
   margin-right: 6px;
 }
+/* Its box above the boxes of the rows (their cells' padding). */
 .study-list-summary {
   margin: 10px 0 4px;
+  padding-inline-start: 8px;
 }
 .study-list-check {
   width: 32px;
@@ -2241,6 +2262,14 @@ body:has(.modal.study-over) .modal-overlay {
 .study-list-actions {
   width: 40px;
   text-align: right;
+}
+/* The "…" in the middle of the row's first line. */
+@media (min-width: 601px) {
+  .study-list-actions > .icon-button {
+    display: flex;
+    margin-block: calc((1lh - 30px) / 2);
+    margin-inline-start: auto;
+  }
 }
 .study-list-more {
   margin-top: 10px;
@@ -2285,7 +2314,25 @@ body:has(.modal.study-over) .modal-overlay {
   float: right;
   margin: 0 0 4px 8px;
 }
-.study-speak .icon-button[aria-pressed="true"] {
+/* Beside plain text, which stands in the middle of the card: out of its way,
+   with the same room on the other side. */
+.study-side:has(> .study-speak + .study-text) {
+  position: relative;
+}
+.study-speak:has(+ .study-text) {
+  position: absolute;
+  right: 0;
+  align-items: center;
+  height: 1lh;
+  margin: 0;
+}
+.study-speak + .study-text {
+  padding-inline: 38px;
+}
+.study-speak:has(> :nth-child(2)) + .study-text {
+  padding-inline: 72px;
+}
+.study-speak .icon-button.speaking {
   color: var(--blue);
 }
 /* A phone: each card a block of its own, the columns as labelled lines. */
@@ -2336,6 +2383,9 @@ body:has(.modal.study-over) .modal-overlay {
   }
   .study-list-card {
     min-width: 0;
+  }
+  .study-list-summary {
+    padding-inline-start: 6px;
   }
 }
 /* "Notizzettel" (#812, components/study/scratchpad.tsx): a transparent
@@ -2440,10 +2490,15 @@ body:has(.modal.study-over) .modal-overlay {
     gap: 0;
   }
 }
-/* "Benutzerdefiniert lernen" */
+/* "Benutzerdefiniert lernen". Not a grid: its buttons could not stay in view
+   there. */
 .study-custom-dialog form {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.study-custom-dialog label {
+  margin: 0;
 }
 .study-custom-dialog label:not(.checkbox-label):not(.study-custom-mode) {
   display: grid;

@@ -10,11 +10,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Printer } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Modal } from "./ui";
 import { Select } from "./select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 import { printPage } from "./print-page";
 import { cellText } from "@/lib/cell-text";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clipboardCell, type ClipboardContext } from "@/lib/database-clipboard";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { QR_MAX_BYTES, qrBytes, qrFits, qrModules, qrPath, QR_QUIET_ZONE } from "@/lib/qr";
@@ -269,17 +271,7 @@ export default function QrLabelsDialog({
               </SettingsBlock>
             )}
             <SettingsRow label={t("Erste Plätze auf dem Bogen frei lassen (angefangener Bogen)", "Leave the first places on the sheet empty (partly used sheet)")} htmlFor={`${ids}-skip`} inline>
-              <input
-                id={`${ids}-skip`}
-                className="qr-labels-skip"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={Math.max(0, per - 1)}
-                step={1}
-                value={skip}
-                onChange={(e) => setSkip(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-              />
+              <NumberInput id={`${ids}-skip`} className="qr-labels-skip" min={0} max={Math.max(0, per - 1)} fallback={0} value={skip} live onValue={setSkip} />
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup title={t("Inhalt", "Content")}>
@@ -322,7 +314,9 @@ export default function QrLabelsDialog({
           {sheets[0] && <div className="qrl-root">{sheet(sheets[0], 0, true)}</div>}
         </div>
       </div>
-      <div className="qr-labels-status" role="status">
+      {/* The count stands in the footer: as the last line of the content it
+          ended right on the footer's line. */}
+      <div className="qr-labels-status" aria-live="polite">
         {problem ? (
           <p className="print-problem">{problemText}</p>
         ) : tooLong ? (
@@ -334,15 +328,7 @@ export default function QrLabelsDialog({
           </p>
         ) : !labels.length ? (
           <p className="print-problem">{t("Keine Einträge für Etiketten.", "No records for labels.")}</p>
-        ) : (
-          <p className="print-note">
-            {count === 1
-              ? t("1 Etikett auf 1 Bogen", "1 label on 1 sheet")
-              : sheets.length === 1
-                ? t(`${count} Etiketten auf 1 Bogen`, `${count} labels on 1 sheet`)
-                : t(`${count} Etiketten auf ${sheets.length} Bögen`, `${count} labels on ${sheets.length} sheets`)}
-          </p>
-        )}
+        ) : null}
         {rows.length > MAX_LABELS && (
           <p className="print-problem">
             {t(
@@ -354,8 +340,8 @@ export default function QrLabelsDialog({
         {!problem && box.code < MIN_CODE_MM && (
           <p className="print-problem">
             {t(
-              `Der Code wird nur ${box.code.toLocaleString()} mm groß – kleiner als ${MIN_CODE_MM} mm lesen ihn viele Kameras schlecht.`,
-              `The code is only ${box.code.toLocaleString()} mm wide – below ${MIN_CODE_MM} mm many cameras read it poorly.`,
+              `Der Code wird nur ${box.code.toLocaleString(LOCALE_TAG)} mm groß – kleiner als ${MIN_CODE_MM} mm lesen ihn viele Kameras schlecht.`,
+              `The code is only ${box.code.toLocaleString(LOCALE_TAG)} mm wide – below ${MIN_CODE_MM} mm many cameras read it poorly.`,
             )}
           </p>
         )}
@@ -366,7 +352,19 @@ export default function QrLabelsDialog({
           "In the print dialog choose “Actual size” (100 %) and turn headers and footers off so the labels line up exactly.",
         )}
       </p>
-      <DialogFooter>
+      <DialogFooter
+        text={
+          <span role="status">
+            {!ready
+              ? null
+              : count === 1
+                ? t("1 Etikett auf 1 Bogen", "1 label on 1 sheet")
+                : sheets.length === 1
+                  ? t(`${count} Etiketten auf 1 Bogen`, `${count} labels on 1 sheet`)
+                  : t(`${count} Etiketten auf ${sheets.length} Bögen`, `${count} labels on ${sheets.length} sheets`)}
+          </span>
+        }
+      >
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>

@@ -8,10 +8,14 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { DraftConflict, useReportDirty, useStoredDraft } from "./settings-draft";
+import { isoWeekdayOrder } from "@/lib/date-grid";
 import { browserZone } from "@/lib/date-values";
 import { formatDuration, parseMinutes } from "@/lib/durations";
+import { formatFieldDate } from "@/lib/field-format";
+import { WEEK_START } from "@/lib/locale-tag";
 import { slaStatusField, type SlaSettings } from "@/lib/sla";
 import type { DatabaseSettings } from "@/lib/database-settings-schema";
 import type { Field } from "@/lib/types";
@@ -138,16 +142,16 @@ export function DatabaseSla({
       <fieldset disabled={disabled}>
         <legend>{t("Arbeitszeit", "Working hours")}</legend>
         <div className="sla-days" role="group" aria-label={t("Arbeitstage", "Working days")}>
-          {WEEKDAYS.map((name, i) => (
-            <label key={i} className="sla-day">
+          {isoWeekdayOrder(WEEK_START).map((day) => (
+            <label key={day} className="sla-day">
               <input
                 type="checkbox"
-                checked={draft.hours.days.includes(i + 1)}
+                checked={draft.hours.days.includes(day)}
                 onChange={(e) =>
-                  set({ hours: { ...draft.hours, days: e.target.checked ? [...draft.hours.days, i + 1].sort() : draft.hours.days.filter((d) => d !== i + 1) } })
+                  set({ hours: { ...draft.hours, days: e.target.checked ? [...draft.hours.days, day].sort() : draft.hours.days.filter((d) => d !== day) } })
                 }
               />
-              <span>{t(...name)}</span>
+              <span>{t(...WEEKDAYS[day - 1])}</span>
             </label>
           ))}
         </div>
@@ -182,8 +186,8 @@ export function DatabaseSla({
           <ul className="sla-holiday-list">
             {draft.holidays.map((day) => (
               <li key={day}>
-                <span>{day}</span>
-                <button type="button" className="icon-button" aria-label={t(`${day} entfernen`, `Remove ${day}`)} onClick={() => set({ holidays: draft.holidays.filter((d) => d !== day) })}>
+                <span>{formatFieldDate(day)}</span>
+                <button type="button" className="icon-button" aria-label={t(`${formatFieldDate(day)} entfernen`, `Remove ${formatFieldDate(day)}`)} onClick={() => set({ holidays: draft.holidays.filter((d) => d !== day) })}>
                   <Trash />
                 </button>
               </li>
@@ -282,13 +286,7 @@ export function DatabaseSla({
         <div className="automation-row">
           <label>
             {t("Gefährdet ab", "At risk from")}
-            <input
-              type="number"
-              min={1}
-              max={draft.warn.unit === "percent" ? 99 : 43200}
-              value={draft.warn.value}
-              onChange={(e) => set({ warn: { ...draft.warn, value: Math.max(1, Math.round(Number(e.target.value) || 1)) } })}
-            />
+            <NumberInput min={1} max={draft.warn.unit === "percent" ? 99 : 43200} value={draft.warn.value} live onValue={(value) => set({ warn: { ...draft.warn, value } })} />
           </label>
           <label>
             {t("Einheit", "Unit")}

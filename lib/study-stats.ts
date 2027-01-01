@@ -1,6 +1,6 @@
 // Flashcards across decks (docs/specs/flashcards.md §10.1, §11): what is due
 // in all decks of a person (the screen #study, the start page's widget
-// "Fällige Karten", MCP), their statistics, and the journal's line
+// "Karten für heute", MCP), their statistics, and the journal's line
 // "32 Karten gelernt in Spanisch A1".
 //
 // - Due counts come from a few grouped queries over all decks at once

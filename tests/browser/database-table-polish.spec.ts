@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // #606: the table's footer and headers. No "0 Einträge" above the empty
-// state, "Neue Zeile" and "Berechnen" light up only as wide as their label,
+// state, "Neuer Eintrag" and "Berechnen" light up only as wide as their label,
 // the footer rows (which do nothing) do not light up on hover, the type
 // icon sits close to the column's name, and the record's versions clock
 // close to the { } placeholder button.
@@ -38,9 +38,9 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   await command({ action: "row.create", pageId: db.id, cells: {} });
   await expect(table.locator(".record-count")).toHaveText("1 Eintrag");
 
-  // "Neue Zeile": the hover is the label's width, the click target the
+  // "Neuer Eintrag": the hover is the label's width, the click target the
   // compact footer line's height (#1174: 30 px instead of 32).
-  const newRow = table.getByRole("button", { name: "Neue Zeile" });
+  const newRow = table.locator("tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true });
   const footCell = table.locator("tfoot tr").first().locator("td");
   const button = (await newRow.boundingBox())!;
   expect(button.width).toBeLessThan((await footCell.boundingBox())!.width / 2);
@@ -72,11 +72,20 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
     return range.getBoundingClientRect().left - icon.right;
   });
   expect(gap).toBeLessThanOrEqual(6);
+  // The box for all records stands on the line of the names.
+  const level = await table.locator("thead").evaluate((head) => {
+    const middle = (selector: string) => {
+      const r = head.querySelector(selector)!.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    return middle(".selection-cell input[type=checkbox]") - middle("th[data-field-id] .th-name");
+  });
+  expect(Math.abs(level)).toBeLessThanOrEqual(1);
 
   // The record's content heading: versions and placeholders side by side.
   await table.locator("tbody tr[data-row-id]").first().getByRole("button", { name: /^Eintrag öffnen/ }).click();
   const record = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Inhalt" }) });
-  const clock = record.getByRole("button", { name: "Datensatz-Versionen" });
+  const clock = record.getByRole("button", { name: "Versionen des Eintrags" });
   const braces = record.locator(".placeholder-menu-button");
   await expect(braces).toBeVisible();
   // Both measured at one moment, once the dialog has come to rest: it still
@@ -86,7 +95,7 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
       await document.fonts.ready;
       await Promise.allSettled(dialog.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished));
       const box = (selector: string) => dialog.querySelector(selector)!.getBoundingClientRect();
-      return box(".placeholder-menu-button").left - box('button[aria-label="Datensatz-Versionen"]').right;
+      return box(".placeholder-menu-button").left - box('button[aria-label="Versionen des Eintrags"]').right;
     });
   await expect(clock).toBeVisible();
   expect(await apart()).toBeLessThanOrEqual(4);

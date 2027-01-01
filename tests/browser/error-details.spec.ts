@@ -57,7 +57,7 @@ test("a 5xx shows up in the error details with its stack frames and request id",
   // signature, never the request ids – and a link that opens it on GitHub.
   await expect(group).toContainText(/fp-err-v1-[0-9a-f]{16}/);
   await expect(group.getByRole("link", { name: "Schon gemeldet?" })).toHaveAttribute("href", /^https:\/\/github\.com\/yannicschuller\/flowplan\/issues\?q=%22fp-err-v1-[0-9a-f]{16}%22$/);
-  await group.getByRole("button", { name: "GitHub-Issue öffnen" }).click();
+  await group.getByRole("button", { name: "GitHub-Issue öffnen …" }).click();
   const preview = page.getByRole("dialog", { name: "GitHub-Issue: Vorschau" });
   await expect(preview).toContainText(/Error signature: fp-err-v1-[0-9a-f]{16}/);
   await expect(preview).not.toContainText(id);

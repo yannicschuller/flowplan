@@ -116,6 +116,9 @@ export function ChatComposer({
   const [dropping, setDropping] = useState(false);
   // "Später senden": the chosen time (local, datetime-local) while open.
   const [later, setLater] = useState<string | null>(null);
+  const [laterWrong, setLaterWrong] = useState(false);
+  const laterField = useRef<HTMLInputElement>(null);
+  const laterId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const deviceInput = useRef<HTMLInputElement>(null);
   // Where the caret goes once the text changed by a choice, an insert or a
@@ -228,7 +231,10 @@ export function ChatComposer({
     const body = toTokens(text.trim(), refsIn(text, refs));
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     const at = later ? new Date(later).getTime() : NaN;
-    if (later !== null && schedule && !(at > Date.now())) return field.current?.focus();
+    if (later !== null && schedule && !(at > Date.now())) {
+      setLaterWrong(true);
+      return laterField.current?.focus();
+    }
     onTyping?.(false);
     if (instant && later === null) {
       setText("");
@@ -500,8 +506,24 @@ export function ChatComposer({
         {schedule && later !== null && (
           <label className="chat-later">
             <span>{t("Senden am", "Send on")}</span>
-            <input type="datetime-local" value={later} min={localInput(Date.now() + 60_000)} onChange={(e) => setLater(e.target.value)} />
+            <input
+              ref={laterField}
+              type="datetime-local"
+              value={later}
+              min={localInput(Date.now() + 60_000)}
+              aria-invalid={laterWrong || undefined}
+              aria-describedby={laterWrong ? laterId : undefined}
+              onChange={(e) => {
+                setLater(e.target.value);
+                setLaterWrong(false);
+              }}
+            />
           </label>
+        )}
+        {schedule && later !== null && laterWrong && (
+          <p id={laterId} className="field-error" role="alert">
+            {t("Bitte einen Zeitpunkt in der Zukunft wählen.", "Please choose a time in the future.")}
+          </p>
         )}
         <span className="chat-composer-send">
           {schedule && (
@@ -512,7 +534,10 @@ export function ChatComposer({
               disabled={disabled}
               aria-label={t("Später senden", "Send later")}
               title={t("Später senden", "Send later")}
-              onClick={() => setLater(later === null ? localInput(Date.now() + 3_600_000) : null)}
+              onClick={() => {
+                setLater(later === null ? localInput(Date.now() + 3_600_000) : null);
+                setLaterWrong(false);
+              }}
             >
               <Clock size={16} />
             </button>

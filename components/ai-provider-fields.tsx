@@ -162,6 +162,7 @@ export function ProviderFields({
             <input
               id={`${idPrefix}-key`}
               type="password"
+              autoFocus={replacing}
               autoComplete="off"
               spellCheck={false}
               maxLength={1000}

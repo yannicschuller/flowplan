@@ -87,9 +87,15 @@ function show(key: string, view: View, fade = true, head: HTMLElement | null = n
       }, FADE_MS);
     } else stage.removeChild(old);
   }
-  const pages = view.layout ? Math.max(1, view.layout()) : 1;
+  const layout = () => (view.layout ? Math.max(1, view.layout()) : 1);
+  let pages = layout();
   const note = pages > 1 ? h("div", "page-note") : null;
-  if (note) el.appendChild(note);
+  if (note) {
+    // The content makes room for it, so what fits is measured again.
+    note.textContent = say("pageOf", 1, pages);
+    el.appendChild(note);
+    pages = layout();
+  }
   standing = { key, el, view, pages, page: 0, since: performance.now(), note };
   numberPage();
   if (focused) focusKey(focused);

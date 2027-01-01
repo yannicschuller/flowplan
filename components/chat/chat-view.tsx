@@ -8,17 +8,17 @@ import "@/app/chat.css";
 import { useState } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
-import { At, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
+import { At, ChatsCircle, Plus, Smiley } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
-import { Avatar } from "../ui";
 import { loadChatList, useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { PresenceDot, usePresence } from "./presence";
+import { ConversationIcon, rowState } from "./row-state";
 const NO_CHANNELS: ChannelSummary[] = [];
 import { ChatConversation } from "./chat-conversation";
-import { badgeOf, chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
+import { chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
 import type { ComposerPage } from "./chat-composer";
 import type { MediaPick } from "../media-picker";
 import type { ChannelSummary } from "@/lib/chat";
@@ -67,33 +67,26 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
   const words = useChatWords(list?.channels ?? NO_CHANNELS);
   const mayCreate = ctx.writableSpaces === null || ctx.writableSpaces.size > 0;
   const row = (c: ChannelSummary) => {
-    const badge = badgeOf(c);
+    const { badge, stateText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== ctx.me.id);
     return (
       <li key={c.id}>
-        <a href={`#${chatHash(c.id)}`} className={`chat-overview-row${badge.count || badge.dot ? " unread" : ""}`}>
-          <span className={`chat-nav-icon${c.kind === "direct" ? " direct" : ""}`} aria-hidden="true">
-            {c.kind === "direct" ? (
-              others.length === 1 ? (
-                <span className="chat-avatar-presence">
-                  <Avatar name={others[0].name} userId={others[0].id} small />
-                </span>
-              ) : (
-                <UsersThree size={16} />
-              )
-            ) : c.icon ? (
-              <span className="chat-nav-emoji">{c.icon}</span>
-            ) : c.private ? (
-              <Lock size={15} />
-            ) : (
-              <Hash size={15} />
-            )}
+        <a href={`#${chatHash(c.id)}`} className={`chat-overview-row${className}`}>
+          <ConversationIcon conversation={c} userId={ctx.me.id} />
+          <span className="chat-overview-name">
+            {conversationTitle(c, ctx.me.id, words)}
+            {stateText && <span className="sr-only">, {stateText}</span>}
           </span>
-          <span className="chat-overview-name">{conversationTitle(c, ctx.me.id, words)}</span>
           {c.joined === false && <span className="chip">{t("Nicht beigetreten", "Not joined")}</span>}
           {c.kind === "direct" && others.length === 1 && <PresenceDot presence={presence[others[0].id]} withStatus />}
           {c.archived && <span className="chip">{t("Archiviert", "Archived")}</span>}
-          {badge.count > 0 && <span className={`notification-count${badge.strong ? "" : " quiet"}`}>{badge.count}</span>}
+          {badge.count > 0 ? (
+            <span className={`notification-count${badge.strong ? "" : " quiet"}`} aria-hidden="true">
+              {badge.count}
+            </span>
+          ) : badge.dot ? (
+            <span className="chat-nav-dot" aria-hidden="true" />
+          ) : null}
         </a>
       </li>
     );

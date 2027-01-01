@@ -163,7 +163,7 @@ async function requireLive(user: Identity, pluginId: string, pageId: string, row
   const page = (await requireHost(user, { pageId }, workspaceId))!;
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (rowId && !(await mayReadRow(user, page, rowId))) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (rowId && !(await mayReadRow(user, page, rowId))) throw new HttpError(404, "Eintrag nicht gefunden.");
   if (!grants.includes("live")) throw new HttpError(403, "Dieses Flowlet hat die Berechtigung live nicht.");
   if (state.checked.size > 10_000) sweep();
   state.checked.set(key, { until: Date.now() + CHECK_MS, workspaceId });

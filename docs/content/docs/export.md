@@ -6,7 +6,7 @@ keywords: Export, Markdown, HTML, Word, docx, E-Book, EPUB, Jira, Confluence
 
 Seiten, Datenbanken und ganze Bereiche als Markdown, HTML, Word, PDF oder E-Book exportieren – und als Text für Jira und Confluence.
 
-**Seitenaktionen → Exportieren**:
+**Seitenaktionen → Exportieren …**:
 
 | Format | Inhalt |
 | --- | --- |
@@ -56,7 +56,7 @@ Grenzen je Export: 500 Seiten, 200.000 Einträge, 250 MB Inhalt (davon höchsten
 
 Drei weitere Formate für Handbücher, Berichte und alles, was außerhalb von Flowplan gelesen oder weiterbearbeitet wird. Alle drei gehen vom selben bereinigten Seiteninhalt aus wie der Markdown-Export und berücksichtigen Leserechte genauso: Enthalten ist nur, was du lesen darfst – private Einträge, Journale mit PIN und Bilder aus Seiten, die du nicht öffnen darfst, bleiben draußen (statt eines Bildes steht dann ein Hinweis, ein Link auf eine unzugängliche Seite wird zu Text).
 
-**Als Word (.docx)** – **Seitenaktionen → Exportieren → Als Word (.docx)**, bei einer Datenbank auch über **Exportieren** in der Werkzeugleiste, bei einem einzelnen Eintrag über **⋯ → Mehr → Als Word exportieren (.docx)** im Kopf des Eintrags {since=0.18.0}. Die Datei kommt ohne Word-Bibliothek direkt aus Flowplan und öffnet sich in Word, LibreOffice und Pages:
+**Als Word (.docx)** – **Seitenaktionen → Exportieren … → Als Word (.docx)**, bei einer Datenbank auch über **Exportieren** in der Werkzeugleiste, bei einem einzelnen Eintrag über **⋯ → Mehr → Als Word exportieren (.docx)** im Kopf des Eintrags {since=0.18.0}. Die Datei kommt ohne Word-Bibliothek direkt aus Flowplan und öffnet sich in Word, LibreOffice und Pages:
 
 - Überschriften (als Word-Überschriftenstile, also mit Navigationsbereich), Absätze mit Ausrichtung, **fett**, *kursiv*, unterstrichen, durchgestrichen, Code, Markierungen, Textfarbe, Hoch- und Tiefstellung, Links.
 - Aufzählungen und nummerierte Listen auch verschachtelt, Aufgaben mit ☐/☑ und Fälligkeitsdatum.
@@ -68,11 +68,11 @@ Drei weitere Formate für Handbücher, Berichte und alles, was außerhalb von Fl
 - Eine Datenbank wird zur Tabelle aller Einträge, gefolgt vom Dokument jedes Eintrags; ein einzelner Eintrag beginnt mit seinen Eigenschaften als Tabelle.
 - Nicht enthalten: Whiteboards, eingebettete Videos, Audios, PDFs, Linkkarten und verknüpfte Datenbanken (sie bleiben Links auf Flowplan), Funktionsgraphen und Kennzahlen (ein Hinweis), Kommentare und Versionen.
 
-**Als PDF (mit Unterseiten)** – **Seitenaktionen → Exportieren → Als PDF (mit Unterseiten)**: Die Seite mit allen zugänglichen Unterseiten (abwählbar) wird zu einer Druckansicht mit Deckblatt, Inhaltsverzeichnis und jeder Seite als nummeriertem Kapitel auf einer neuen Seite; Links zwischen den Seiten springen innerhalb des Dokuments. Wie bei **Drucken / PDF** öffnet sich der Druckdialog des Browsers – dort **als PDF sichern**. Apps auf dem Home-Bildschirm von iPhone und iPad öffnen die Ansicht wie gewohnt in Safari. Whiteboards kommen als Bild mit, Datenbanken als Tabelle mit den Dokumenten der Einträge. Vor dem Druckdialog lassen sich Titelseite, Inhaltsverzeichnis, Titelbilder, Seitenzahlen, Papierformat, Schriften und Links wählen ([Druckoptionen](/print-and-pdf#drucken-und-pdf)). Seitenzahlen in der Fußzeile setzen Chrome und Edge; die Seitenzahlen im Inhaltsverzeichnis zeigen nur Renderer, die `target-counter` kennen (Prince, Paged.js). Für Skripte: `GET /api/export/pdf?page=<id>&children=1` liefert das HTML der Druckansicht.
+**Als PDF (mit Unterseiten)** – **Seitenaktionen → Exportieren … → Als PDF (mit Unterseiten)**: Die Seite mit allen zugänglichen Unterseiten (abwählbar) wird zu einer Druckansicht mit Deckblatt, Inhaltsverzeichnis und jeder Seite als nummeriertem Kapitel auf einer neuen Seite; Links zwischen den Seiten springen innerhalb des Dokuments. Wie bei **Drucken / PDF** öffnet sich der Druckdialog des Browsers – dort **als PDF sichern**. Apps auf dem Home-Bildschirm von iPhone und iPad öffnen die Ansicht wie gewohnt in Safari. Whiteboards kommen als Bild mit, Datenbanken als Tabelle mit den Dokumenten der Einträge. Vor dem Druckdialog lassen sich Titelseite, Inhaltsverzeichnis, Titelbilder, Seitenzahlen, Papierformat, Schriften und Links wählen ([Druckoptionen](/print-and-pdf#drucken-und-pdf)). Seitenzahlen in der Fußzeile setzen Chrome und Edge; die Seitenzahlen im Inhaltsverzeichnis zeigen nur Renderer, die `target-counter` kennen (Prince, Paged.js). Für Skripte: `GET /api/export/pdf?page=<id>&children=1` liefert das HTML der Druckansicht.
 
-**Als E-Book (.epub)** – **Seitenaktionen → Exportieren → Als E-Book (.epub)**: Die Seite mit ihren Unterseiten als EPUB 3 – jede Seite ein Kapitel, das Inhaltsverzeichnis verschachtelt wie der Seitenbaum, Bilder und Whiteboards als Ressourcen, Links zwischen den Seiten innerhalb des Buchs, Fußnoten am Kapitelende. Geeignet für Apple Books, Kindle (nach Umwandlung), Calibre, Thorium und andere Reader. Für Skripte: `GET /api/export/epub?page=<id>&children=1`.
+**Als E-Book (.epub)** – **Seitenaktionen → Exportieren … → Als E-Book (.epub)**: Die Seite mit ihren Unterseiten als EPUB 3 – jede Seite ein Kapitel, das Inhaltsverzeichnis verschachtelt wie der Seitenbaum, Bilder und Whiteboards als Ressourcen, Links zwischen den Seiten innerhalb des Buchs, Fußnoten am Kapitelende. Geeignet für Apple Books, Kindle (nach Umwandlung), Calibre, Thorium und andere Reader. Für Skripte: `GET /api/export/epub?page=<id>&children=1`.
 
-Grenzen: 200 Seiten je PDF- oder EPUB-Export, 5.000 Datensätze, 100 MB Anhänge (Dateien über 25 MB werden ausgelassen). Datenbanktabellen mit mehr als 200 Spalten lassen sich nicht nach Word exportieren.
+Grenzen: 200 Seiten je PDF- oder EPUB-Export, 5.000 Einträge, 100 MB Anhänge (Dateien über 25 MB werden ausgelassen). Datenbanktabellen mit mehr als 200 Spalten lassen sich nicht nach Word exportieren.
 
 ## Jira und Confluence
 

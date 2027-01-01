@@ -33,6 +33,7 @@ import {
 } from "@phosphor-icons/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useLocale } from "../i18n";
+import { focusKeys, tabStop } from "../choice-keys";
 import { MenuContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import { PublishDialog, useMarketplace } from "../marketplace";
@@ -58,7 +59,7 @@ import { AiBuilderDialog, StartScreen } from "./start";
 import { useAiAvailability } from "../ai-context";
 import { localizedMessage } from "@/lib/i18n-errors";
 import type { CanvasProps, NodeStatus } from "./canvas";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { useMedia } from "../use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 
@@ -144,7 +145,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
     setRunId(id);
     setTab("runs");
   };
-  const renderGraph = (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect: (id: string | null) => void) => (
+  const renderGraph = (graph: WorkflowGraph, statuses: Map<string, NodeStatus>, selected: string | null, onSelect?: (id: string | null) => void) => (
     <ReadOnlyGraph graph={graph} ws={ws} statuses={statuses} selected={selected} onSelect={onSelect} list={phone} />
   );
   const tabs: { id: typeof tab; label: string }[] = [
@@ -213,14 +214,16 @@ export default function WorkflowView(props: WorkflowViewProps) {
           </span>
         </p>
       )}
-      <div className="wf-tabs" role="tablist" aria-label={t("Ansicht", "View")}>
-        {tabs.map((x) => (
+      {/* A tab loads the canvas or its list: the arrow keys only move, Enter opens. */}
+      <div className="wf-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={focusKeys}>
+        {tabs.map((x, i) => (
           <button
             key={x.id}
             type="button"
             role="tab"
             id={`wf-tab-${x.id}-${pageId}`}
             aria-selected={tab === x.id}
+            tabIndex={tabStop(i, tabs.findIndex((y) => y.id === tab))}
             aria-controls={`wf-panel-${pageId}`}
             className={x.id === "approvals" && waitingForMe ? "wf-tab-attention" : undefined}
             onClick={() => {
@@ -243,13 +246,13 @@ export default function WorkflowView(props: WorkflowViewProps) {
             canRestore={manage && props.editable && !!state.draft}
             onRestored={props.onReload}
             onError={onError}
-            renderGraph={(graph) => renderGraph(graph, NO_STATUS, null, NOOP)}
+            renderGraph={(graph) => renderGraph(graph, NO_STATUS, null)}
           />
         ) : tab === "runs" ? (
           runId ? (
             <RunView runId={runId} canEdit={manage} onBack={() => setRunId(null)} onError={onError} renderGraph={renderGraph} onApprovals={() => setTab("approvals")} />
           ) : (
-            <RunList pageId={pageId} graph={shownGraph} onOpen={setRunId} onError={onError} />
+            <RunList pageId={pageId} graph={shownGraph} onOpen={setRunId} />
           )
         ) : canEditDraft ? (
           <Editor {...props} ws={ws} live={live} onActivate={() => setActivating(true)} onOpenRun={openRun} />
@@ -258,7 +261,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
             {phone && manage && <p className="wf-note muted">{t("Bearbeiten auf Tablet oder Computer.", "Edit on a tablet or computer.")}</p>}
             {!manage && state.status === "draft" && <p className="muted">{t("Dieser Workflow wurde noch nicht aktiviert.", "This workflow has not been activated yet.")}</p>}
             {(manage ? shownGraph : state.active?.graph) && (
-              <ReadOnlyGraph graph={(manage ? shownGraph : state.active?.graph)!} ws={ws} statuses={NO_STATUS} selected={null} onSelect={NOOP} list={phone} />
+              <ReadOnlyGraph graph={(manage ? shownGraph : state.active?.graph)!} ws={ws} statuses={NO_STATUS} selected={null} list={phone} />
             )}
           </>
         )}
@@ -287,7 +290,8 @@ export default function WorkflowView(props: WorkflowViewProps) {
             setActivating(false);
             props.onReload();
           }}
-          onPick={(id) => live.current?.select(id)}
+          // No editor to open the node in: its name, no link.
+          onPick={canEditDraft ? (id) => live.current?.select(id) : undefined}
           onError={onError}
         />
       )}
@@ -296,7 +300,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
 }
 
 // A graph to look at: the canvas (computers, tablets) or the list (phones).
-function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { graph: WorkflowGraph; ws: Omit<Workspace, "fields">; statuses: Map<string, NodeStatus>; selected: string | null; onSelect: (id: string | null) => void; list: boolean }) {
+function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { graph: WorkflowGraph; ws: Omit<Workspace, "fields">; statuses: Map<string, NodeStatus>; selected: string | null; onSelect?: (id: string | null) => void; list: boolean }) {
   const { fields } = useDatabases(databasesOf(graph));
   const full = useMemo(() => ({ ...ws, fields }), [ws, fields]);
   const noop = NOOP;
@@ -483,7 +487,7 @@ function Editor(props: EditorProps) {
   };
 
   const key = (e: KeyboardEvent) => {
-    if (inField(e.target) || e.altKey) return;
+    if (inField(e.target) || e.altKey || singleKeyOff(e)) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = shortcutLetter(e);
     // Undo and redo from anywhere in the editor, the list and the panel too.
@@ -551,7 +555,7 @@ function Editor(props: EditorProps) {
           <button type="button" className="icon-button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo")} disabled={!draft.canRedo} onClick={draft.redo}>
             <ArrowClockwise />
           </button>
-          <button type="button" className="button compact" aria-pressed={view === "list"} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
+          <button type="button" className={`button compact${view === "list" ? " chosen" : ""}`} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
             {view === "canvas" ? <ListBullets /> : <Graph />} {view === "canvas" ? t("Liste", "List") : t("Fläche", "Canvas")}
           </button>
           {props.editable && aiDraft && (

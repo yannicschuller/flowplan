@@ -394,7 +394,7 @@ export async function restrictionNotice(r: ReportRow, recipient: { id: string; e
       `Die Administration von ${await instanceLabel()} hat nach einer Meldung über „Inhalt melden“ entschieden, deinen öffentlichen Inhalt einzuschränken.`,
       `The administration of ${await instanceLabel()} decided, after a report through “Report content”, to restrict your public content.`,
     ),
-    restrictionText(r, say) + (recipient.suspended ? say(" Außerdem wurde dein Konto gesperrt.", " Your account was suspended as well.") : r.decision === "suspended" ? say(" Außerdem wurde das Konto gesperrt, mit dem der Inhalt veröffentlicht wurde.", " The account that published the content was suspended as well.") : ""),
+    restrictionText(r, say) + (recipient.suspended ? say(" Außerdem wurde dein Konto gesperrt.", " Your account was blocked as well.") : r.decision === "suspended" ? say(" Außerdem wurde das Konto gesperrt, mit dem der Inhalt veröffentlicht wurde.", " The account that published the content was blocked as well.") : ""),
     `${say("Betroffene Adresse", "Affected address")}: ${r.url}`,
     `${say("Grund der Meldung", "Reason of the report")}: ${reasonIn(r.reason, say)}`,
     say(

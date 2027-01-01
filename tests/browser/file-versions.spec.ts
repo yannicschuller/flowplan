@@ -125,6 +125,40 @@ test("files a folder already has: asked once, for each one or for all", async ({
   await command({ action: "page.delete", pageId: folder });
 });
 
+// #2063: Cancel and the main button stood in the title row.
+test("the question for many names keeps its buttons at the bottom right while it scrolls", async ({ page }, testInfo) => {
+  const { command, create, upload } = await setup(page);
+  const folder = await create("folder", `Viele Namen ${testInfo.project.name}${Date.now()}`);
+  const names = Array.from({ length: 24 }, (_, i) => `Beleg ${i + 1}.txt`);
+  for (const name of names) await upload({ pageId: folder }, name, "text/plain", Buffer.from("alt"));
+  await page.goto(`/#page=${folder}`);
+  await expect(page.getByRole("link", { name: names[0], exact: true })).toBeVisible();
+  await page.getByTestId("folder-upload-input").setInputFiles(names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("neu") })));
+  const dialog = page.getByRole("dialog", { name: "24 Dateien gibt es hier schon" });
+  const cancel = dialog.getByRole("button", { name: "Abbrechen" });
+  const send = dialog.getByRole("button", { name: "Hochladen", exact: true });
+  // Until it stands still: on phones the sheet rises from the bottom edge.
+  const atTheFoot = () =>
+    expect(async () => {
+      const [box, left, right] = await Promise.all([dialog, cancel, send].map(async (l) => (await l.boundingBox())!));
+      expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+      expect(left.x + left.width).toBeLessThan(right.x);
+      for (const [end, inner] of [[box.x + box.width, right.x + right.width], [box.y + box.height, right.y + right.height]]) {
+        expect(end - inner).toBeGreaterThan(0);
+        expect(end - inner).toBeLessThan(40);
+      }
+    }).toPass({ timeout: 10_000 });
+  await atTheFoot();
+  expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  // The last file is reached above them.
+  await dialog.getByRole("radiogroup", { name: `Für ${names[23]}` }).getByRole("radio", { name: "Überspringen" }).check();
+  expect(await dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await atTheFoot();
+  await cancel.click();
+  await expect(dialog).toHaveCount(0);
+  await command({ action: "page.delete", pageId: folder });
+});
+
 test("annotations stay with their version; a visitor sees the current one only", async ({ page, browser }, testInfo) => {
   const { command, create, upload, versions } = await setup(page);
   const folder = await create("folder", `Anmerkungen ${testInfo.project.name}${Date.now()}`);

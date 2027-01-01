@@ -111,8 +111,10 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
   await tasks.getByLabel("Für diese Quelle merken").check();
   await tasks.getByRole("textbox", { name: "Text" }).fill("Angebot an Contoso schicken");
   // The decision stays out.
-  await panel.getByRole("region", { name: "Entscheidungen" }).getByRole("button", { name: "Verwerfen" }).click();
+  await panel.getByRole("region", { name: "Entscheidungen" }).getByRole("button", { name: "Verwerfen: Wir starten im Mai" }).click();
   await expect(panel.getByRole("region", { name: "Entscheidungen" })).toHaveCount(0);
+  // On to the next result (#2025).
+  await expect(panel.getByRole("button", { name: "Verwerfen: Konzept Mai" })).toBeFocused();
   expect(runs).toEqual([]);
   // Closing asks: what was edited here is kept nowhere else.
   await page.keyboard.press("Escape");

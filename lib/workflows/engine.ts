@@ -12,9 +12,9 @@ import type { Identity, Page } from "../types";
 import { userLocale } from "../user-locale";
 import type { Locale } from "../i18n";
 import { nodeSpec, skipPort } from "./catalog";
-import { configTexts, innermostLoops, outgoing, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { innermostLoops, outgoing, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NODE_IMPLS, EXTERNAL_NODES } from "./nodes";
-import { personValue, recordValue } from "./nodes/data";
+import { personValue } from "./nodes/data";
 import { triggerOutput, type WorkflowEvent } from "./nodes/triggers";
 import { FAR, StepError, type ErrorKind, type NodeResult, type NodeRun } from "./nodes/types";
 export { FAR };
@@ -933,6 +933,3 @@ export async function cancelRun(runId: string) {
 export async function cancelOpenRuns(pageId: string) {
   for (const r of await all<{ id: string }>(`SELECT id FROM workflow_runs WHERE page_id=? AND status IN ('queued','running','waiting','held')`, pageId)) await cancelRun(r.id);
 }
-
-// A record's output as the run sees it (for test runs and the API).
-export { recordValue, configTexts };

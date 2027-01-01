@@ -5,11 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { FALLBACK, MAX, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor } from "../scripts/gallery/pr-scenes";
+import { FALLBACK, MAX, SCENE_FILES, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor } from "../scripts/gallery/pr-scenes";
 import { SCENES } from "../scripts/gallery/scenes";
 import { SETTINGS_SECTIONS } from "../lib/settings-sections";
 // @ts-ignore – plain JavaScript module
@@ -96,8 +96,14 @@ test("PR screenshots: scenes whose own definition in scenes.ts changed", () => {
   assert.deepEqual(scenesFor(["app/globals.css"], { before, after }).files[SCENES_FILE], undefined, "scenes.ts not in the diff");
 });
 
-test("PR screenshots: the real scenes.ts parses to every literal scene id", () => {
-  const source = readFileSync(new URL("../scripts/gallery/scenes.ts", import.meta.url), "utf8");
+test("PR screenshots: the real scene files parse to every literal scene id", () => {
+  // One after the other, as browser.yml hands them over.
+  const gallery = new URL("../scripts/gallery/", import.meta.url);
+  const files = ["helpers.ts", "scenes.ts", ...readdirSync(new URL("scenes/", gallery)).map((f) => `scenes/${f}`)];
+  assert.ok(files.length > 3);
+  for (const file of files) assert.match(`scripts/gallery/${file}`, SCENE_FILES);
+  for (const file of ["scripts/gallery/seed.ts", "scripts/gallery/pr-scenes.ts", "scripts/gallery/scenes.json"]) assert.doesNotMatch(file, SCENE_FILES);
+  const source = files.map((f) => readFileSync(new URL(f, gallery), "utf8")).join("");
   const { scenes } = parseScenesSource(source);
   const ids = new Set(SCENES.map((s) => s.id));
   for (const id of scenes.keys()) assert.ok(ids.has(id), id);

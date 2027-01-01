@@ -92,7 +92,7 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
     await menuLevel(page, "Darstellung");
-    await page.getByRole("menuitem", { name: "Icon ändern" }).click();
+    await page.getByRole("menuitem", { name: "Seitensymbol ändern …" }).click();
     const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
     await arrived(dialog);
     await press(dialog.getByRole("button", { name: "Symbol entfernen" }));

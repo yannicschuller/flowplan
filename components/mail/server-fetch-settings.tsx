@@ -19,7 +19,7 @@ function stateText({ state }: MailFetchStatus, t: T): string {
 }
 function noteText({ note }: MailFetchStatus, t: T): string {
   if (note === "storage") return t("Dein Speicher ist voll. Neue Anhänge warten, bis wieder Platz ist.", "Your storage is full. New attachments wait until there is room again.");
-  if (note === "target") return t("Der Ordner ist gerade nicht erreichbar, etwa weil du im Arbeitsbereich nichts mehr anlegen darfst. Neue Anhänge warten.", "The folder cannot be reached right now, for example because you may no longer add anything to the workspace. New attachments wait.");
+  if (note === "target") return t("Der Ordner ist gerade nicht erreichbar, etwa weil du im Arbeitsbereich nichts mehr hinzufügen darfst. Neue Anhänge warten.", "The folder cannot be reached right now, for example because you may no longer add anything to the workspace. New attachments wait.");
   if (note === "size") return t("Mindestens ein Anhang war zu groß und wurde nicht gespeichert.", "At least one attachment was too large and was not saved.");
   if (note === "failed") return t("Mindestens ein Anhang ließ sich nicht speichern.", "At least one attachment could not be saved.");
   return "";
@@ -72,7 +72,7 @@ export function ServerFetchSection({ accounts, workspaceId }: { accounts: MailAc
     );
   };
   return (
-    <div className="mail-desktop-watch" data-testid="mail-server-fetch">
+    <div className="mail-switch-group" data-testid="mail-server-fetch">
       {offered.length === 1 && accounts.length === 1 ? (
         row(offered[0], label)
       ) : (

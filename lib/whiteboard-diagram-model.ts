@@ -48,7 +48,6 @@ export const linkTarget = (link: unknown): { frame: string } | { back: true } | 
 // ---- timelines ----
 
 export const timelineScales = ["week", "month", "quarter"] as const;
-export type TimelineScale = (typeof timelineScales)[number];
 const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)

@@ -106,9 +106,9 @@ test("a poll with a live result, and asking someone to switch on – she accepts
     await poll.getByRole("radio", { name: "Dienstag" }).check();
     await poll.getByRole("button", { name: "Abstimmen" }).click();
     await expect(poll.getByRole("button", { name: "Stimme ändern" })).toBeVisible();
-    await expect(poll).toContainText("1 Stimme(n)");
+    await expect(poll).toContainText("1 Stimme");
     const mine = panel.locator(".call-poll").filter({ hasText: "Wann treffen wir uns?" });
-    await expect(mine).toContainText("1 Stimme(n)", { timeout: 15_000 });
+    await expect(mine).toContainText("1 Stimme", { timeout: 15_000 });
     await shot(other, "poll-vote-desktop-light");
 
     // Asking her to switch on her microphone: she sees the request; only her

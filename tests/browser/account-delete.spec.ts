@@ -106,7 +106,7 @@ test("an SSO account deletes itself after choosing a successor", async ({ browse
     await page.goto(`${origin}/#settings/account`);
     await page.getByRole("button", { name: "Konto löschen …" }).click();
     const dialog = page.getByRole("dialog", { name: "Dein Konto löschen?" });
-    await expect(dialog).toContainText("nur dich als Mitglied");
+    await expect(dialog).toContainText("Dieser Arbeitsbereich hat nur dich als Mitglied");
     const successor = dialog.getByLabel(`Neuer Eigentümer von „Team ${stamp}“:`);
     await expect(successor).toHaveValue(editor);
     await successor.selectOption(viewer);

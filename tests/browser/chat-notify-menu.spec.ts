@@ -50,8 +50,10 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     for (const text of ["Guten Morgen", "Wer ist heute dabei?", "Ich!"]) await command({ action: "chat.send", channelId, messageId: randomUUID(), text });
 
     const enter = async () => {
+      // Opened anew, not by changing the address of the open page: while that
+      // one still starts, Next writes its first address (#home) back.
+      await page.goto("about:blank");
       await page.goto(`${origin}/#chat/${channelId}`);
-      await page.reload();
       if (phone) return;
       const nav = page.locator("[data-chat-nav]");
       await expect(nav).toBeVisible({ timeout: 60_000 });

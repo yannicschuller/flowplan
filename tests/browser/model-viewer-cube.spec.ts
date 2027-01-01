@@ -33,7 +33,7 @@ async function openCube(page: Page, project: string) {
     update: Buffer.from(htmlState(`<p>Teil:</p><div data-model="${url}" data-title="Würfel.stl" class="model-block"><a href="${url}">Würfel.stl</a></div>`)).toString("base64"),
   });
   await page.goto(`/#page=${p.id}`);
-  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: "3D-Modell „Würfel.stl“ öffnen" });
+  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: /^Würfel\.stl .*Im 3D-Viewer öffnen$/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click();
   const viewer = page.getByRole("dialog", { name: "Würfel.stl" });
@@ -115,22 +115,38 @@ test("the view cube turns the camera, the View menu and keys do the same, Maße 
   await page.keyboard.press("0");
   await expect(canvas).toHaveAttribute("data-view", "iso");
 
-  // The View menu from the keyboard: Enter opens it on the current view,
-  // arrows move, Enter chooses, the focus returns to the button.
   const viewButton = toolbar.getByRole("button", { name: "Ansicht", exact: true });
-  await viewButton.focus();
-  await page.keyboard.press("Enter");
-  const menu = viewer.getByRole("menu", { name: "Ansicht", exact: true });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitemradio")).toHaveText(["Vorne1", "Hinten2", "Links3", "Rechts4", "Oben5", "Unten6", "Isometrisch0"]);
-  await expect(menu.getByRole("menuitemradio", { name: "Isometrisch" })).toBeFocused();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitemradio", { name: "Hinten" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(menu).toHaveCount(0);
+  if (mobile) {
+    // The View menu on a phone: a sheet at the bottom, over the viewer.
+    await viewButton.tap();
+    const sheet = page.getByRole("dialog", { name: "Ansicht", exact: true });
+    await expect(sheet.getByRole("menuitemradio")).toHaveText(["Vorne", "Hinten", "Links", "Rechts", "Oben", "Unten", "Isometrisch"]);
+    await expect(sheet.getByRole("menuitemradio", { name: "Isometrisch" })).toBeChecked();
+    await expect
+      .poll(async () => {
+        const at = (await sheet.boundingBox())!;
+        return Math.round(at.y + at.height);
+      })
+      .toBe(viewport.height);
+    await sheet.getByRole("menuitemradio", { name: "Hinten" }).tap();
+    await expect(sheet).toHaveCount(0);
+  } else {
+    // From the keyboard: Enter opens it on the current view, arrows move,
+    // Enter chooses, the focus returns to the button.
+    await viewButton.focus();
+    await page.keyboard.press("Enter");
+    const menu = viewer.getByRole("menu", { name: "Ansicht", exact: true });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitemradio")).toHaveText(["Vorne1", "Hinten2", "Links3", "Rechts4", "Oben5", "Unten6", "Isometrisch0"]);
+    await expect(menu.getByRole("menuitemradio", { name: "Isometrisch" })).toBeFocused();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio", { name: "Hinten" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await expect(viewButton).toBeFocused();
+  }
   await expect(canvas).toHaveAttribute("data-view", "back");
-  await expect(viewButton).toBeFocused();
   await expect(cube.locator(".viewcube-face.is-back .viewcube-label")).toBeVisible();
 
   // Maße: three labels with the edges of the bounding box from the bar below.

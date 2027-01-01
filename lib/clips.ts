@@ -37,7 +37,7 @@ import type { Identity } from "./types";
 import { CLIP_MAX_SECONDS, CLIP_SOURCES, type ClipSource, type ClipTranscriptState, type ClipView } from "./clips-shared";
 
 export { CLIP_MAX_SECONDS, CLIP_SOURCES };
-export type { ClipSource, ClipTranscriptState, ClipView };
+export type { ClipView };
 
 // English in lib/i18n-errors.ts.
 export const CLIP_TEXTS = {

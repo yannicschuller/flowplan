@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 // The HTML viewer (#398): an uploaded HTML file becomes a card in the
 // document; its preview shows the page in an empty sandbox – the content is
@@ -136,6 +136,17 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
   const run = viewer.getByRole("button", { name: "Skripte ausführen" });
   await expect(run).toBeVisible();
   await expect(viewer).toContainText("ohne Zugriff auf Flowplan");
+  // The box and the button stand on one line; on phones below the note,
+  // which has the width to itself.
+  await expect(viewer.locator(".html-viewer-remember")).toBeVisible();
+  const place = async (target: Locator) => (await target.boundingBox())!;
+  const note = await place(viewer.locator(".html-viewer-note-text")),
+    remember = await place(viewer.locator(".html-viewer-remember")),
+    button = await place(run);
+  if (mobile) {
+    expect(note.width).toBeGreaterThan(300);
+    expect(remember.y).toBeGreaterThanOrEqual(note.y + note.height);
+  } else expect(Math.abs(remember.y + remember.height / 2 - button.y - button.height / 2)).toBeLessThan(2);
   const scripted = page.waitForResponse((r) => /\/api\/files\/[\w-]+\/html\?scripts=1$/.test(r.url()));
   await run.click();
   const scriptedHeaders = (await scripted).headers();

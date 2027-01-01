@@ -331,12 +331,12 @@ export function ServerCard({ s, range }: { s: MonitoringServer; range: "1h" | "2
               ...(several ? [{ key: "process", header: t("Prozess", "Process"), render: (g: NativeGrowth) => (g.process > 0 ? t(`Nr. ${g.process}`, `No. ${g.process}`) : "–") }] : []),
               { key: "at", header: t("Zeit", "Time||moment"), render: (g) => dateTime(g.at) },
               { key: "ms", header: t("Dauer", "Duration"), align: "end", hideOnPhone: true, render: (g) => ms(g.ms) },
-              { key: "growth", header: t("Zuwachs", "Growth"), align: "end", render: (g) => `+${num(g.growth / MB)} MB` },
+              { key: "growth", header: t("Zuwachs", "Growth"), align: "end", render: (g) => `+${num(g.growth / MB)}\u00a0MB` },
               {
                 key: "kept",
                 header: t("Nach 1 Minute", "After 1 minute"),
                 align: "end",
-                render: (g) => (g.kept === null ? "–" : `${g.kept >= 0 ? "+" : "−"}${num(Math.abs(g.kept) / MB)} MB`),
+                render: (g) => (g.kept === null ? "–" : `${g.kept >= 0 ? "+" : "−"}${num(Math.abs(g.kept) / MB)}\u00a0MB`),
               },
             ]}
           />

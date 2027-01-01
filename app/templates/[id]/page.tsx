@@ -2,6 +2,10 @@ import { serverT } from "@/lib/i18n-server";
 import { notFound } from "next/navigation";
 import { publicTemplate } from "@/lib/public-templates";
 import { ReadOnlyDocument } from "@/components/read-only-document";
+import { PublicBrand } from "@/components/public-brand";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { brandedTitle } from "@/lib/branding";
+import { brandHead } from "@/lib/publication-meta";
 import { publicField } from "@/lib/shared-content";
 import { publicText } from "@/lib/public-value";
 import { cellText } from "@/lib/cell-text";
@@ -29,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       return { robots: { index: false, follow: false } };
     }
   return {
-    title: `${name} · ${t("Vorlage", "Template")} · Flowplan`,
+    title: await brandedTitle(`${name} · ${t("Vorlage", "Template")}`),
     description: description || t(`Vorlage „${name}“ für Flowplan – ansehen und übernehmen.`, `Template “${name}” for Flowplan – view it and take it over.`),
     alternates: { canonical: `/templates/${id}` },
     robots: { index: true, follow: true },
@@ -41,7 +45,7 @@ export default async function TemplatePreview({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const t = await serverT();
+  const [t, brand] = await Promise.all([serverT(), brandHead()]);
   const { id } = await params;
   // Times of date properties without their own format (#1276).
   const locale = await requestLocale();
@@ -58,10 +62,9 @@ export default async function TemplatePreview({
     // The example records of a template of several pages by their ref.
     const titles = new Map((builtIn.pages || []).flatMap((p) => (p.rows || []).flatMap((r) => (r.ref ? [[r.ref, r.cells.title] as const] : []))));
     return (
+      <>
       <main className="public-page template-preview">
-        <a href="/templates" className="public-brand">
-          flowplan <span className="muted">/ {t("Vorlagen", "Templates")}</span>
-        </a>
+        <PublicBrand brand={brand} href="/templates" place={t("Vorlagen", "Templates")} />
         <p className="muted">
           {templateKindLabel(t, builtIn)} · {t(templateCategories[builtIn.category])}
         </p>
@@ -143,6 +146,8 @@ export default async function TemplatePreview({
           </section>
         ))}
       </main>
+      <PublicLegalFooter />
+      </>
     );
   }
   let template;
@@ -154,10 +159,9 @@ export default async function TemplatePreview({
   }
   const fields = template.fields.filter(publicField);
   return (
+    <>
     <main className="public-page template-preview">
-      <a href="/templates" className="public-brand">
-        flowplan <span className="muted">/ {t("Vorlagen", "Templates")}</span>
-      </a>
+      <PublicBrand brand={brand} href="/templates" place={t("Vorlagen", "Templates")} />
       <p className="muted">
         {template.kind === "database" ? t("Datenbank", "Database") : t("Dokument", "Document")}
         {template.categoryLabel && ` · ${t(template.categoryLabel)}`}
@@ -199,5 +203,7 @@ export default async function TemplatePreview({
         <ReadOnlyDocument html={template.html} />
       )}
     </main>
+    <PublicLegalFooter />
+    </>
   );
 }

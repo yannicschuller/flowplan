@@ -29,7 +29,7 @@ test("the AFFiNE preview counts documents with one link to them; switched off th
   });
 
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "Verweise.affine", mimeType: "application/octet-stream", buffer: bytes });
   await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText("AFFiNE", { timeout: 30000 });

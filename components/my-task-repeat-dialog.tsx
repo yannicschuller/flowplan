@@ -12,18 +12,20 @@ import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
-import { REPEAT_WEEKDAYS, formatTaskRepeat, taskRepeatText, type TaskRepeat } from "@/lib/task-repeat";
+import { REPEAT_WEEKDAYS, formatTaskRepeat, repeatUnit, taskRepeatText, type TaskRepeat } from "@/lib/task-repeat";
 import { clampInterval, firstDueOf, nextFollows, repeatChoice, ruleForChoice, toggleWeekday, type RepeatChoice } from "@/lib/my-task-repeat";
 import { dueLabel, localToday } from "@/lib/task-due";
+import { isoWeekdayOrder } from "@/lib/date-grid";
+import { WEEK_START } from "@/lib/locale-tag";
 
-// i18n-table: 2 4 – [value, German, English, German unit, English unit]
-const CHOICES: [RepeatChoice, string, string, string, string][] = [
-  ["", "Nicht wiederholen", "Does not repeat", "", ""],
-  ["daily", "Täglich", "Daily", "Tage", "days"],
-  ["weekdays", "Werktags (Mo–Fr)", "Every weekday (Mon–Fri)", "Wochen", "weeks"],
-  ["weekly", "Wöchentlich", "Weekly", "Wochen", "weeks"],
-  ["monthly", "Monatlich", "Monthly", "Monate", "months"],
-  ["yearly", "Jährlich", "Yearly", "Jahre", "years"],
+// i18n-table: 2 – [value, German, English]
+const CHOICES: [RepeatChoice, string, string][] = [
+  ["", "Nicht wiederholen", "Does not repeat"],
+  ["daily", "Täglich", "Daily"],
+  ["weekdays", "Werktags (Mo–Fr)", "Every weekday (Mon–Fri)"],
+  ["weekly", "Wöchentlich", "Weekly"],
+  ["monthly", "Monatlich", "Monthly"],
+  ["yearly", "Jährlich", "Yearly"],
 ];
 
 export function MyTaskRepeatDialog({
@@ -50,7 +52,6 @@ export function MyTaskRepeatDialog({
   const [every, setEvery] = useState(String(initial?.interval ?? 1));
   const [busy, setBusy] = useState(false);
   const choice = repeatChoice(rule);
-  const unit = CHOICES.find(([key]) => key === choice);
   // The interval as typed so far.
   const current = rule && choice !== "weekdays" ? { ...rule, interval: clampInterval(every) } : rule;
   const changed = (current ? formatTaskRepeat(current) : "") !== (initial ? formatTaskRepeat(initial) : "");
@@ -98,7 +99,7 @@ export function MyTaskRepeatDialog({
               ))}
             </Select>
           </SettingsRow>
-          {rule && unit && choice !== "weekdays" && (
+          {rule && choice !== "weekdays" && (
             <SettingsRow label={t("Intervall", "Interval")} htmlFor={`${id}-every`}>
               <span className="my-task-repeat-every">
                 {t("alle", "every")}
@@ -114,23 +115,23 @@ export function MyTaskRepeatDialog({
                   onChange={(e) => setEvery(e.target.value)}
                   onBlur={() => setEvery(String(clampInterval(every)))}
                 />
-                {t(unit[3], unit[4])}
+                {repeatUnit(rule.freq, clampInterval(every), t)}
               </span>
             </SettingsRow>
           )}
           {rule && choice === "weekly" && (
             <SettingsRow label={t("Wochentage", "Weekdays")} hint={rule.weekdays?.length ? undefined : t("Ohne Auswahl: am Wochentag des Datums.", "None chosen: on the weekday of the date.")}>
               <span className="record-repeat-days" role="group" aria-label={t("Wochentage", "Weekdays")}>
-                {REPEAT_WEEKDAYS.map(([de, en], i) => (
+                {isoWeekdayOrder(WEEK_START).map((day) => (
                   <button
-                    key={de}
+                    key={day}
                     type="button"
                     className="chip"
-                    aria-pressed={rule.weekdays?.includes(i + 1) || false}
+                    aria-pressed={rule.weekdays?.includes(day) || false}
                     disabled={busy}
-                    onClick={() => setRule(toggleWeekday({ ...rule, interval: clampInterval(every) }, i + 1))}
+                    onClick={() => setRule(toggleWeekday({ ...rule, interval: clampInterval(every) }, day))}
                   >
-                    {t(de, en)}
+                    {t(...REPEAT_WEEKDAYS[day - 1])}
                   </button>
                 ))}
               </span>

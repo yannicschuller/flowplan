@@ -61,7 +61,7 @@ export const choiceTypes = new Set<SurveyType>(["single", "dropdown", "multiple"
 
 const fid = z.string().min(1).max(500);
 // Conditions are shared with ordinary forms (lib/form-logic.ts).
-export { conditionSchema, conditionMet, type Condition } from "./form-logic";
+export { conditionMet, type Condition } from "./form-logic";
 
 const questionSchema = z.object({
   kind: z.literal("question"),
@@ -249,9 +249,42 @@ export function validateSurvey(survey: Survey, fields: Field[], values: Record<s
   return { cells, errors };
 }
 
-// A new question of a type with sensible defaults (options in the reader's
-// language; the property is created when the survey is saved).
-export function newQuestion(type: SurveyType, locale: Locale): { question: SurveyQuestion; title: string; options?: string[] } {
+// What a question of the builder still lacks before it can be saved.
+export type QuestionGap = "text" | "answers" | "emptyAnswer" | "matrix" | "range";
+export type QuestionText = { title: string; options?: string[] };
+export function questionGap(q: SurveyQuestion, text: QuestionText | undefined): QuestionGap | null {
+  if (!text?.title.trim()) return "text";
+  if (choiceTypes.has(q.type) || q.type === "yesno") {
+    if (!text.options?.length) return "answers";
+    if (text.options.some((o) => !o.trim())) return "emptyAnswer";
+  }
+  if (q.type === "matrix" && (!q.rows.length || q.columns.length < 2 || q.rows.some((r) => !r.label.trim()) || q.columns.some((c) => !c.trim()))) return "matrix";
+  if (q.type === "scale" && (q.min ?? 1) >= (q.max ?? 5)) return "range";
+  return null;
+}
+
+// The builder's draft as it can be saved. A new question starts empty and
+// waits (`waiting`) until it has what it needs; the rest is saved without
+// it. One that is already in the survey, or that a condition looks at,
+// cannot be left out and holds the saving up (`blocked`).
+export function surveyDraft(items: SurveyItem[], texts: Record<string, QuestionText>) {
+  const open = items.filter(isQuestion).flatMap((q) => {
+    const gap = questionGap(q, texts[q.id]);
+    return gap ? [{ q, gap }] : [];
+  });
+  const waits = open.filter(({ q }) => q.field === `new:${q.id}` && !items.some((i) => i.showIf && questionFields(q).includes(i.showIf.field)));
+  return {
+    ready: items.filter((i) => !waits.some((w) => w.q === i)),
+    waiting: waits[0],
+    blocked: open.find((o) => !waits.includes(o)),
+  };
+}
+
+// A new question of a type. Its text and its answers are empty until
+// somebody writes them (the fields show placeholders); what a type always
+// has (yes and no, the recommendation question, the ends of a scale) comes in
+// the reader's language. The property is created when the survey is saved.
+export function newQuestion(type: SurveyType, locale: Locale): { question: SurveyQuestion } & QuestionText {
   const id = Math.random().toString(36).slice(2, 10);
   const base = { kind: "question" as const, id, type, field: `new:${id}`, title: "", description: "", placeholder: "", required: false, other: false, randomize: false, minLabel: "", maxLabel: "", rows: [], columns: [] };
   const t = translate(locale);
@@ -259,48 +292,34 @@ export function newQuestion(type: SurveyType, locale: Locale): { question: Surve
     case "single":
     case "dropdown":
     case "multiple":
-      return { question: base, title: t("Deine Frage", "Your question"), options: [t("Option 1", "Option 1"), t("Option 2", "Option 2"), t("Option 3", "Option 3")] };
     case "ranking":
-      return { question: base, title: t("Bring in eine Reihenfolge", "Put in order"), options: ["A", "B", "C"] };
+      return { question: base, title: "", options: ["", ""] };
     case "yesno":
-      return { question: base, title: t("Ja oder nein?", "Yes or no?"), options: [t("Ja", "Yes"), t("Nein", "No")] };
+      return { question: base, title: "", options: [t("Ja", "Yes"), t("Nein", "No")] };
     case "rating":
-      return { question: { ...base, max: 5 }, title: t("Wie zufrieden bist du?", "How satisfied are you?") };
+      return { question: { ...base, max: 5 }, title: "" };
     case "nps":
       return {
         question: { ...base, minLabel: t("Gar nicht wahrscheinlich", "Not at all likely"), maxLabel: t("Sehr wahrscheinlich", "Extremely likely") },
         title: t("Wie wahrscheinlich ist es, dass du uns weiterempfiehlst?", "How likely are you to recommend us?"),
       };
     case "scale":
-      return { question: { ...base, min: 1, max: 5, minLabel: t("Stimme gar nicht zu", "Strongly disagree"), maxLabel: t("Stimme voll zu", "Strongly agree") }, title: t("Wie sehr stimmst du zu?", "How much do you agree?") };
+      return { question: { ...base, min: 1, max: 5, minLabel: t("Stimme gar nicht zu", "Strongly disagree"), maxLabel: t("Stimme voll zu", "Strongly agree") }, title: "" };
     case "slider":
-      return { question: { ...base, min: 0, max: 100, step: 1 }, title: t("Wähle einen Wert", "Pick a value") };
+      return { question: { ...base, min: 0, max: 100, step: 1 }, title: "" };
     case "matrix":
       return {
         question: {
           ...base,
           rows: [
-            { field: `new:${id}-1`, label: t("Aussage 1", "Statement 1") },
-            { field: `new:${id}-2`, label: t("Aussage 2", "Statement 2") },
+            { field: `new:${id}-1`, label: "" },
+            { field: `new:${id}-2`, label: "" },
           ],
           columns: [t("Stimme gar nicht zu", "Strongly disagree"), t("Eher nicht", "Disagree"), t("Neutral", "Neutral"), t("Eher ja", "Agree||survey"), t("Stimme voll zu", "Strongly agree")],
         },
-        title: t("Bewerte die Aussagen", "Rate the statements"),
+        title: "",
       };
     default:
-      return {
-        question: base,
-        title: {
-          short: t("Kurze Antwort", "Short answer"),
-          long: t("Ausführliche Antwort", "Detailed answer"),
-          number: t("Eine Zahl", "A number"),
-          email: t("Deine E-Mail-Adresse", "Your e-mail address"),
-          phone: t("Deine Telefonnummer", "Your phone number"),
-          url: t("Website", "Website"),
-          date: t("Datum", "Date"),
-          time: t("Uhrzeit", "Time"),
-          file: t("Datei hochladen", "Upload a file"),
-        }[type as "short"] || t("Frage", "Question"),
-      };
+      return { question: base, title: "" };
   }
 }

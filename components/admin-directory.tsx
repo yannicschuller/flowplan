@@ -3,11 +3,13 @@
 // SCIM 2.0 (base address, bearer tokens shown once, the last requests) and
 // the LDAP directory (configured through the environment: status,
 // connection test, last sync).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
 import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
+import { LoadFailed } from "./load-state";
+import { useLoad } from "./use-load";
 import { api } from "./ui";
 import { EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { when } from "./settings/admin/format";
@@ -22,20 +24,12 @@ export type DirectoryOverview = { scim: ScimOverview; ldap: LdapStatus; contacts
 
 // /api/admin/directory, loaded once; `act` runs a command and keeps its answer.
 export function useDirectory(onError: (message: string) => void) {
-  const [data, setData] = useState<DirectoryOverview | null>(null);
+  const { data, error, reload, set: setData } = useLoad(() => api<DirectoryOverview>("/api/admin/directory"), { onError });
   const [busy, setBusy] = useState("");
   const report = useRef(onError);
   useEffect(() => {
     report.current = onError;
   });
-  const reload = useCallback(async () => {
-    try {
-      setData(await api<DirectoryOverview>("/api/admin/directory"));
-    } catch (e) {
-      report.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => void reload(), [reload]);
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(action);
     try {
@@ -48,15 +42,15 @@ export function useDirectory(onError: (message: string) => void) {
       setBusy("");
     }
   }
-  return { data, busy, act, reload };
+  return { data, error, busy, act, reload };
 }
 
 export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<typeof useDirectory>> }) {
   const t = useT();
-  const { data, busy, act } = directory;
+  const { data, error, busy, act, reload } = directory;
   const [created, setCreated] = useState("");
   const [name, setName] = useState("");
-  if (!data) return null;
+  if (!data) return error === null ? null : <LoadFailed size="sm" error={error} name="SCIM · LDAP" onRetry={reload} />;
   const { scim, ldap } = data;
   const ldapTone = !ldap.configured ? "off" : ldap.lastSync && !ldap.lastSync.ok ? "error" : ldap.lastTest && !ldap.lastTest.ok ? "error" : "ok";
   return (
@@ -174,7 +168,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
         </div>
         {scim.requests.length > 0 && (
           <details className="setting-row wide admin-details">
-            <summary>{t(`Letzte SCIM-Anfragen (${scim.requests.length})`, `Last SCIM requests (${scim.requests.length})`)}</summary>
+            <summary className="fold-summary">{t(`Letzte SCIM-Anfragen (${scim.requests.length})`, `Last SCIM requests (${scim.requests.length})`)}</summary>
             <ResponsiveTable
               label={t("Letzte SCIM-Anfragen", "Last SCIM requests")}
               rows={scim.requests}

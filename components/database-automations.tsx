@@ -141,7 +141,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
     });
   // A record every Monday at 09:00, from the default (or first) template.
   suggestions.push({
-    label: t(`Jeden Montag ${formatClockTime("09:00")} einen Datensatz erstellen`, `Create a record every Monday at ${formatClockTime("09:00")}`),
+    label: t(`Jeden Montag ${formatClockTime("09:00")} einen Eintrag erstellen`, `Create a record every Monday at ${formatClockTime("09:00")}`),
     rule: () => ({
       id: newId(),
       name: t("Wöchentlicher Eintrag", "Weekly record"),
@@ -176,7 +176,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
     <div className="automations">
       <p className="muted">
         {t(
-          "Regeln erledigen wiederkehrende Handgriffe: Wenn etwas passiert und eine Bedingung zutrifft, setzt Flowplan Eigenschaften, benachrichtigt jemanden, wendet eine Datensatzvorlage an oder erstellt eine Aufgabe.",
+          "Regeln erledigen wiederkehrende Handgriffe: Wenn etwas passiert und eine Bedingung zutrifft, setzt Flowplan Eigenschaften, benachrichtigt jemanden, wendet eine Eintragsvorlage an oder erstellt eine Aufgabe.",
           "Rules take care of recurring steps: when something happens and a condition holds, Flowplan sets properties, notifies someone, applies a record template or creates a task.",
         )}
       </p>
@@ -208,7 +208,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                   >
                     <span />
                   </button>
-                  <button type="button" className="icon-button" aria-label={t("Bearbeiten", "Edit")} onClick={() => setDraft(rule)}>
+                  <button type="button" className="icon-button" aria-label={t(`„${rule.name || t("Regel", "Rule")}“ bearbeiten`, `Edit “${rule.name || t("Regel", "Rule")}”`)} onClick={() => setDraft(rule)}>
                     <PencilSimple />
                   </button>
                   {pageId && (
@@ -240,7 +240,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={t("Löschen", "Delete")}
+                    aria-label={t(`„${rule.name || t("Regel", "Rule")}“ löschen`, `Delete “${rule.name || t("Regel", "Rule")}”`)}
                     disabled={busy}
                     onClick={async () => {
                       const name = rule.name || t("Regel", "Rule");
@@ -303,7 +303,7 @@ function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | 
       a.type === "task"
         ? taskLabel(a, databases, t)
         : a.type === "create"
-        ? t("Datensatz erstellen", "create a record") +
+        ? t("Eintrag erstellen", "create a record") +
           Object.entries(a.dates)
             .map(([id, days]) => ` · ${name(id)} ${days >= 0 ? "+" : "−"}${counted(t, "days", Math.abs(days))}`)
             .join("")
@@ -393,7 +393,7 @@ function AutomationEditor({
       }
     >
       {scheduled ? (
-        <option value="create">{t("Datensatz erstellen", "Create record")}</option>
+        <option value="create">{t("Eintrag erstellen", "Create record")}</option>
       ) : (
         <>
           <option value="set">{t("Eigenschaft setzen", "Set property")}</option>
@@ -607,7 +607,7 @@ function AutomationEditor({
             {actionSelect(i, a)}
             {a.type === "template" ? (
               <>
-                <Select aria-label={t("Datensatzvorlage", "Record template")} value={a.template} onChange={(e) => setAction(i, { ...a, template: e.target.value })}>
+                <Select aria-label={t("Eintragsvorlage", "Record template")} value={a.template} onChange={(e) => setAction(i, { ...a, template: e.target.value })}>
                   {!templates.some((x) => x.id === a.template) && <option value={a.template}>{t("Vorlage fehlt", "Template missing")}</option>}
                   {templates.map((x) => (
                     <option key={x.id} value={x.id}>

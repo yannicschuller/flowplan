@@ -320,7 +320,7 @@ test("the filter's controls keep a table cell's editor open", async ({ page }, i
   await page.waitForTimeout(300);
   await expect(picker).toBeVisible();
   // Removed: the focus stays in the picker, then Escape closes the cell.
-  await picker.getByRole("button", { name: "Filter 1 entfernen" }).click();
+  await picker.getByRole("button", { name: /^Filter „.+“ entfernen$/ }).click();
   await expect(picker.getByRole("button", { name: "Filtern", exact: true })).toBeFocused();
   await page.waitForTimeout(300);
   await expect(picker).toBeVisible();
@@ -380,7 +380,7 @@ test("the picker opens with the filter set on the property", async ({ page }, in
   await expect(picker.getByRole("checkbox", { name: "Nordwind" })).toHaveCount(0);
 
   // Removed, any other record can be linked; the setting stays.
-  await picker.getByRole("button", { name: "Filter 1 entfernen" }).click();
+  await picker.getByRole("button", { name: /^Filter „.+“ entfernen$/ }).click();
   await picker.getByRole("checkbox", { name: "Nordwind" }).check();
   await expect.poll(linked).toEqual([nordwind]);
   expect(await setting()).toHaveLength(1);

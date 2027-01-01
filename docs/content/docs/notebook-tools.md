@@ -19,6 +19,8 @@ Stifte, Radierer, Formen, Lasso, Bilder und Audio im Notizbuch – und die Taste
 | ++⇧ ⌘ ↵++ | Neues Blatt nach dem aktuellen |
 | ++⌥ ↓++ / ++⌥ ↑++ | Nächstes / voriges Blatt |
 | ++⌘ S++ | Sofort speichern |
+| <kbd>Enter</kbd> (Blatt fokussiert) | Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ++⇧++ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0} |
+| Pfeiltasten (Link oder Klebeband fokussiert) | Verschieben, gehalten schneller; mit ++⇧++ die Größe ändern {since=0.18.0} |
 
 Unter Windows und Linux <kbd>Strg</kbd> statt <kbd>⌘</kbd> und <kbd>Alt</kbd> statt <kbd>⌥</kbd>. Auf dem iPad mit Tastatur gelten dieselben Kürzel.
 
@@ -38,6 +40,9 @@ Halte den Stift am Ende eines Strichs kurz still: Linie, Pfeil, Rechteck, Kreis,
 
 ## Auswählen mit dem Lasso
 Mit dem Lasso (Taste ++L++) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ++⌘ V++ oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen.
+
+{since=0.18.0} **Größe ohne Ziehen.** Der Knopf **…** (**Mehr**) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet **Größe …**: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es **Größe …** ebenso.
+
 ## Handschrift in Text umwandeln
 Ist KI auf deiner Instanz eingerichtet und für die Seite freigegeben, wandelt „In Text umwandeln“ die markierte Handschrift mit dem KI-Modell der Instanz um (es muss Bilder verstehen, z. B. ein Vision-Modell in Ollama). Der markierte Ausschnitt geht dabei als Bild an das Modell. Den erkannten Text kannst du bearbeiten und dann anstelle der Handschrift oder daneben einfügen oder kopieren. In Journalen mit PIN und auf für die KI gesperrten Seiten gibt es die Funktion nicht.
 

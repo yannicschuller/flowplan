@@ -63,7 +63,8 @@ The misses that came back in review and CI again and again:
   `tests/css-tokens.test.ts`.
 - A `<label>` inside a component inherits the global `label { flex-direction: column;
   margin-bottom: 18px }`: override it where the label is a row or sits in a toolbar.
-- Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts), so the PR's
+- Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts, new ones in
+  scripts/gallery/scenes/), so the PR's
   screenshots show them.
 - No new warning of React's rules for hooks (`npm run lint`, Yannic's decision of 2026-12-31): name the
   value in the list of dependencies, or say above it why not. `scripts/lint-hooks-known.json` may only shrink.
@@ -79,6 +80,8 @@ follows them; existing interface is changed only where he picked it.
 
 - One word per thing in every place (record, page, property, view). Whatever goes to the trash says
   "Move to trash".
+  In German a place still loading says "Wird geladen …", a backup is a "Sicherung" (English stays
+  "backup"), a template of a record an "Eintragsvorlage" (2027-01-01).
 - The same object has the same menu in the same order everywhere, and opens the same way.
 - Only one floating menu is open at a time. After creating something, the caret is where one
   writes next.
@@ -91,6 +94,9 @@ follows them; existing interface is changed only where he picked it.
 - One way back, at the top left; it closes the topmost sheet first, in the browser as well.
 - On phones, menus, pickers and choices are sheets from the bottom with a real title, and touch
   targets are at least 44 px.
+- A dialog's buttons stand at its foot, bottom right, never in the title row (`footer` of `Modal`).
+  Large numbers use the interface font, not the serif. Moving something to the trash asks only when
+  a public link ends with it (all three 2026-12-31, #2063).
 - Never promise what the instance cannot do (e-mail, push).
 - English texts are British in the code; `npm run i18n` writes the American ones
   (`lib/american-english.mjs`).

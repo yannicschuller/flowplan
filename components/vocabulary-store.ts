@@ -28,13 +28,11 @@ let marks = true;
 let pages: readonly PagePlace[] = [];
 let spaces: Map<string, string> | null = null;
 let loaded: Loaded | null = null;
-let version = 0;
 let loadedAt = 0;
 let loading: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 const notify = () => {
-  version++;
   listeners.forEach((listener) => listener());
 };
 const SOON = 1000;
@@ -124,7 +122,6 @@ export function vocabularyMatcher(space: string | undefined): VocabularyMatcher 
   const matcher = marks && loaded ? loaded.matcher.within(space) : null;
   return matcher?.size ? matcher : null;
 }
-export const vocabularyVersion = () => version;
 // The page whose text the components below show (whiteboards).
 export const VocabularyPage = createContext<string | undefined>(undefined);
 export function useVocabularyMatcher(): VocabularyMatcher | null {

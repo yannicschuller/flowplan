@@ -35,7 +35,7 @@ The AI answers in the language of the text; for free writing, in the language of
 
 - **Replace** (for free writing **Insert**) – the answer replaces the selection or the empty line.
 - **Insert below** – under the paragraph or list.
-- **Retry** – the same request again; **Other action** – back to the choices; **Discard** – nothing changes.
+- **Try again** – the same request again; **Other action** – back to the choices; **Discard** – nothing changes.
 
 Headings, lists, tasks, tables, code and callouts are inserted as real blocks. Inserting is a single step that ++⌘ Z++ undoes, and it works during collaboration like any other edit. Inserted blocks briefly light up in the accent colour – display only, not saved and invisible to others.
 
@@ -68,7 +68,7 @@ Pages made from uploads, scans or photos often keep names like "Scan_2026-12-02.
 
 The AI returns a short **summary**, the **key points** and the **open tasks** – in the language of the content.
 
-- **Page:** page menu **…** → **Summarise with AI**. The result appears in a side panel with **Insert as callout at the top** (summary and key points as a callout at the start of the page), **Insert tasks as checklist** (below the caret), **Copy** and **Retry**.
+- **Page:** page menu **…** → **Summarise with AI**. The result appears in a side panel with **Insert as callout at the top** (summary and key points as a callout at the start of the page), **Insert tasks as checklist** (below the caret), **Copy** and **Try again**.
 - **Database:** the AI button in the toolbar summarises the records of the **current view** – with its filters, search and sort order, at most 300 records. The panel says how many were included ("120 of 340 records").
 - **Record:** AI button in the record's header; callout and checklist go into the record's document.
 - **Voice note:** if the server turns voice notes into text ([Voice notes](/media-and-files#voice-notes-and-meetings)), **Then summarise with AI** summarises the transcript; **Insert below** puts the summary under it.
@@ -85,7 +85,7 @@ The AI reads a picture and gives you its text or does what you ask with it, e.g.
 | [Notebook](/notebook-tools#converting-handwriting-to-text) or drawing block | select with the lasso → **Use AI on this** | next to the selection; from a drawing block also below the drawing |
 | [Whiteboard](/whiteboard-collaboration#ai-on-the-whiteboard) | select elements → **Use AI on this** | next to the selection |
 
-1. Choose **Recognise text** or **Own instruction** and write what the AI should do.
+1. Choose **Recognise text** or **Custom instruction** and write what the AI should do.
 2. The answer appears in the dialog. Check and correct it there.
 3. Only the insert button puts it into the page – one ++⌘ Z++ takes it back. **Copy** leaves the page as it is.
 

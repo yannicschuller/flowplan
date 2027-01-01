@@ -2,14 +2,12 @@ import { createWorkflowRecord } from "./workflows/store";
 import { createNotebook } from "./notebook";
 import { id, run, all, one, transaction } from "./db";
 import { ct } from "./content-locale";
-import { databaseKinds, databaseSetup as setupDatabase, defaultFields as setupDefaultFields, defaultViews as setupDefaultViews, flashcardsSetup as setupFlashcards, type DatabaseKind } from "./database-setup";
+import { databaseKinds, databaseSetup as setupDatabase, defaultFields as setupDefaultFields, type DatabaseKind } from "./database-setup";
 import { forEachAsync } from "./each-async";
 // A new database starts as a task list, in the language of the request
 // (lib/database-setup.ts, shared with databases made offline).
 export const defaultFields = () => setupDefaultFields(ct);
-export const defaultViews = () => setupDefaultViews(ct);
 export { databaseKinds, type DatabaseKind };
-export const flashcardsSetup = () => setupFlashcards(ct);
 export const databaseSetup = (kind: DatabaseKind) => setupDatabase(kind, ct);
 export async function createPage(
   workspace: string,

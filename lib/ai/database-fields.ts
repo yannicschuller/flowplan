@@ -51,9 +51,6 @@ export const AI_REFERENCE_TYPES: FieldType[] = [
 // value. They never count as input of an automatic property: the prompt
 // would differ after each computation and queue the record again and again.
 export const VOLATILE_REFERENCE_TYPES: FieldType[] = ["updated_at", "updated_by"];
-// {Inhalt} / {Content} / {Contenu} / {内容}: the record's page content (unless a property has that name).
-export { CONTENT_REFERENCES } from "./content-references";
-export const AI_PROMPT_MAX = 2000;
 export const AI_TEXT_MAX = 4000;
 
 // The {Name} references of a prompt, in order.

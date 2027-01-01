@@ -193,7 +193,7 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   const field = page.getByRole("textbox", { name: "Text auf der Seite" });
   await expect(field).toHaveValue("Styled");
   const bar = page.getByRole("group", { name: "Textstil" });
-  await bar.getByRole("button", { name: "Schrift", exact: true }).click();
+  await bar.getByRole("button", { name: /^Schrift:/ }).click();
   await page.getByRole("radio", { name: /^Caveat/ }).click();
   await field.press("Enter");
   await expect(sheetText(page)).toHaveAttribute("font-family", /Caveat/);
@@ -206,7 +206,34 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   await page.getByRole("toolbar", { name: "Schreibwerkzeuge" }).getByRole("radio", { name: "Text", exact: true }).click();
   const again = (await sheetText(page).boundingBox())!;
   await page.mouse.click(again.x + 4, again.y + again.height / 2);
-  await expect(bar.getByRole("button", { name: "Schrift", exact: true })).toHaveAttribute("title", /Caveat/);
+  await expect(bar.getByRole("button", { name: /^Schrift:/ })).toHaveAttribute("title", /Caveat/);
+});
+
+test("notebook text on the phone: its size from the ⋯ menu of the selection", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The phone's bar.");
+  const { create } = await setup(page);
+  const notebook = await create(`Heft ${Date.now()}`, "notebook");
+  const sheetId = (await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+  const plain = { id: "t1", type: "text", color: "#000000", size: 20, x: 200, y: 300, text: "Zellen" };
+  const saved = await page.request.post(`/api/pages/${notebook}/ink?surface=${sheetId}`, {
+    headers: { origin },
+    data: { base: 0, doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: { [sheetId]: [plain] } } },
+  });
+  expect(saved.ok()).toBe(true);
+  await openNotebook(page, notebook);
+  await expect(sheetText(page)).toHaveText(["Zellen"]);
+  await page.locator(".notebook-sheet").focus();
+  await page.keyboard.press("l");
+  await page.keyboard.press("Enter");
+  await page.getByRole("toolbar", { name: "Auswahl" }).getByRole("button", { name: "Mehr", exact: true }).click();
+  const entry = page.getByRole("menuitem", { name: "Größe …" });
+  expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await entry.click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await size.getByLabel("Drehung").fill("90");
+  await size.getByRole("button", { name: "Speichern" }).click();
+  await expect(size).toHaveCount(0);
+  await expect(sheetText(page)).toHaveAttribute("transform", /^rotate\(90 /);
 });
 
 test("on a phone Delete of a lasso selection is in view beside the scrolling tools", async ({ page }, info) => {
@@ -226,8 +253,15 @@ test("on a phone Delete of a lasso selection is in view beside the scrolling too
   await page.mouse.down();
   for (const [x, y] of [[right, top], [right, bottom], [left, bottom], [left, top + 1]]) await page.mouse.move(x, y, { steps: 5 });
   await page.mouse.up();
-  const remove = page.getByRole("toolbar", { name: "Auswahl" }).getByRole("button", { name: "Auswahl löschen" });
+  const bar = page.getByRole("toolbar", { name: "Auswahl" });
+  const remove = bar.getByRole("button", { name: "Auswahl löschen" });
   await expect(remove).toBeInViewport({ ratio: 1 });
+  // Its pickers are bottom sheets: a tap beside closes them, the selection stays.
+  await bar.getByRole("button", { name: "Farbe und Stärke" }).click();
+  const style = page.getByRole("dialog", { name: "Farbe und Stärke" });
+  await expect(style).toBeVisible();
+  await page.touchscreen.tap(195, 30);
+  await expect(style).toHaveCount(0);
   await remove.click();
   await expect(sheetText(page)).toHaveCount(0);
 });

@@ -21,9 +21,30 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   const builder = page.getByRole("dialog");
   await builder.getByRole("button", { name: /Frage hinzufügen|Add question/ }).click();
   await builder.getByRole("button", { name: /^(Sterne|Star rating)$/ }).click();
+  // The new question is empty with the caret in it. Until it has a text it is
+  // not saved, the rest is: no property is made up for it.
+  const status = builder.locator(".survey-save-status");
+  await expect(builder.getByLabel(/^(Frage|Question)$/)).toBeFocused();
+  await expect(builder.getByLabel(/^(Frage|Question)$/)).toHaveValue("");
+  await expect(status).toHaveClass(/is-paused/);
+  // Closing would lose it: asked first, and "Weiter bearbeiten" keeps it.
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText(/Umfrage schließen\?|Close the survey\?/);
+  await question.getByRole("button", { name: /Weiter bearbeiten|Continue editing/ }).click();
+  await expect(question).toHaveCount(0);
+  await expect(status).toHaveClass(/is-paused/);
+  const properties = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.length;
+  const before = await properties();
+  await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
+  const limit = builder.getByLabel(/Höchstens so viele Antworten|At most this many answers/);
+  await limit.fill("500");
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).form.config.survey.limit).toBe(500);
+  expect(await properties()).toBe(before);
+  await limit.fill("");
+  await builder.getByRole("tab", { name: /Fragen|Questions/ }).click();
   await builder.getByLabel(/^(Frage|Question)$/).fill("Wie gefällt dir das Design?");
   // Saved by itself shortly after typing; the indicator stays calm.
-  const status = builder.locator(".survey-save-status");
   await expect(status).toHaveClass(/is-pending|is-saving/);
   await expect(status).toHaveText(/Automatisch gespeichert|Saved automatically/);
   await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });
@@ -41,6 +62,11 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await page.locator(".toast").getByRole("button", { name: /^(Rückgängig|Undo)$/ }).click();
   await expect(outline).toHaveText(order);
   await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });
+  // The tabs with the arrow keys (#2024).
+  await builder.getByRole("tab", { name: /Fragen|Questions/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(builder.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(builder.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", (await builder.getByRole("tab").nth(1).getAttribute("id"))!);
   await builder.getByRole("tab", { name: /Teilen|Share/ }).click();
   await builder.getByLabel(/Umfrage ist geöffnet|Survey is open/).check();
   await builder.getByLabel(/Öffentlich|Public/).check();
@@ -62,9 +88,11 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   // A low score asks why.
   await guest.getByRole("textbox", { name: /besser machen/ }).fill("Mehr Vorlagen");
   await guest.getByText("Datenbanken", { exact: true }).click();
-  await guest.getByRole("radio", { name: "4 von 5 Sternen" }).click();
+  await guest.getByRole("radio", { name: "3 von 5 Sternen" }).click();
+  await guest.keyboard.press("ArrowRight");
+  await expect(guest.getByRole("radio", { name: "4 von 5 Sternen" })).toHaveAttribute("aria-checked", "true");
   await send.click();
-  await expect(guest.getByRole("status")).toContainText("Danke für deine Antwort!");
+  await expect(guest.getByRole("heading", { name: "Danke für deine Antwort!" })).toBeFocused();
   await visitor.close();
 
   // Results in the builder.

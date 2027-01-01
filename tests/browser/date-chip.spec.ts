@@ -4,7 +4,8 @@ import { test, expect } from "@playwright/test";
 // einfügen", first in the list; Enter inserts it as a date chip shown in
 // the reader's format. A click on the chip opens its dialog: the date and
 // a time are changed there, straight into the text, and stay after a
-// reload. Berlin time, so the stored offset is known.
+// reload. Phones open the date sheet of a record's property (#2063).
+// Berlin time, so the stored offset is known.
 test.use({ timezoneId: "Europe/Berlin" });
 
 test("@morgen inserts a date chip that is changed in its dialog", async ({ page }, info) => {
@@ -73,15 +74,33 @@ test("@morgen inserts a date chip that is changed in its dialog", async ({ page 
   await chip.click();
   const dialog = page.getByRole("dialog", { name: "Datum ändern" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Datum", { exact: true }).fill("2030-05-17");
-  await expect(chip).toHaveAttribute("datetime", "2030-05-17");
-  await expect(chip).toHaveText("Fr., 17. Mai 2030");
-  // A time: 09:00 to start with, in Berlin (summer time).
-  await dialog.getByRole("button", { name: "Uhrzeit hinzufügen: Datum" }).click();
-  await expect(chip).toHaveAttribute("datetime", "2030-05-17T09:00+02:00");
-  await dialog.getByLabel("Datum: Uhrzeit").fill("14:30");
-  await expect(chip).toHaveAttribute("datetime", "2030-05-17T14:30+02:00");
-  await expect(chip).toHaveText("Fr., 17. Mai 2030, 14:30");
+  if (info.project.name === "mobile") {
+    await expect(dialog.locator(".sheet-handle")).toBeVisible();
+    await expect(dialog.getByRole("group", { name: "Schnellauswahl" })).toBeVisible();
+    // The 17th of the month after tomorrow's.
+    await dialog.getByRole("button", { name: "Nächster Monat" }).click();
+    await dialog.locator(".dp-day", { hasText: /^17$/ }).click();
+    const [y, m] = tomorrow.iso.split("-").map(Number);
+    const day = `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, "0")}-17`;
+    await expect(chip).toHaveAttribute("datetime", day);
+    await dialog.getByRole("switch", { name: "Uhrzeit", exact: true }).click();
+    await expect(chip).toHaveAttribute("datetime", new RegExp(`^${day}T09:00\\+0[12]:00$`));
+    await dialog.getByLabel("Datum: Stunde", { exact: true }).selectOption("14");
+    await dialog.getByLabel("Datum: Minute", { exact: true }).selectOption("30");
+    await expect(chip).toHaveAttribute("datetime", new RegExp(`^${day}T14:30\\+0[12]:00$`));
+  } else {
+    await dialog.getByLabel("Datum", { exact: true }).fill("2030-05-17");
+    await expect(chip).toHaveAttribute("datetime", "2030-05-17");
+    await expect(chip).toHaveText("Fr., 17. Mai 2030");
+    // A time: 09:00 to start with, in Berlin (summer time).
+    await dialog.getByRole("button", { name: "Uhrzeit hinzufügen: Datum" }).click();
+    await expect(chip).toHaveAttribute("datetime", "2030-05-17T09:00+02:00");
+    await dialog.getByLabel("Datum: Uhrzeit").fill("14:30");
+    await expect(chip).toHaveAttribute("datetime", "2030-05-17T14:30+02:00");
+    await expect(chip).toHaveText("Fr., 17. Mai 2030, 14:30");
+  }
+  const at = (await chip.getAttribute("datetime"))!,
+    shown = (await chip.textContent())!;
   // No journal entry that day: the journal button is off.
   await expect(dialog.getByRole("button", { name: "Journal-Tag öffnen" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Fertig" }).click();
@@ -91,9 +110,9 @@ test("@morgen inserts a date chip that is changed in its dialog", async ({ page 
   const read = async () => (await page.request.get(`/api/pages/${doc}`)).json();
   await expect
     .poll(async () => String((await read()).html || ""), { timeout: 15_000 })
-    .toContain('<time data-date-chip datetime="2030-05-17T14:30+02:00" data-zone="Europe/Berlin">2030-05-17T14:30+02:00</time> fertig');
+    .toContain(`<time data-date-chip datetime="${at}" data-zone="Europe/Berlin">${at}</time> fertig`);
   await page.reload();
-  await expect(editor.locator("time.date-chip")).toHaveAttribute("datetime", "2030-05-17T14:30+02:00");
-  await expect(editor.locator("time.date-chip")).toHaveText("Fr., 17. Mai 2030, 14:30");
+  await expect(editor.locator("time.date-chip")).toHaveAttribute("datetime", at);
+  await expect(editor.locator("time.date-chip")).toHaveText(shown);
   expect(errors).toEqual([]);
 });

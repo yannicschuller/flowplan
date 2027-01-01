@@ -25,7 +25,6 @@
 import { database, databaseEpoch } from "./db-driver";
 import { inTransaction, sqliteDataVersion, tableClockNow, tablesUnchangedSince } from "./db";
 import { withTrackedReads } from "./read-memo";
-export { keepUntil } from "./read-memo";
 
 // The longest an answer is kept without being built again: what changes
 // with the clock alone and is not covered by keepUntil() or the quarter

@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
+import { useFocusOnChange } from "./focus-after";
 import { api } from "./ui";
 import { shareBoardUrl, shareNotebookUrl, type ShareGuest } from "./share-guest";
 import type { NotebookPayload } from "@/lib/notebook";
@@ -58,9 +59,11 @@ export function SharedCanvas({
     }
   }, [guest, kind, pageId]);
   const editing = !!board || !!notebook;
+  // The editor takes the button's place, and the focus.
+  const section = useFocusOnChange<HTMLElement>(editing);
   const onError = useCallback((message: string) => setError(serverMessage(message)), []);
   return (
-    <section className={`shared-canvas${editing ? " is-editing" : ""}`}>
+    <section ref={section} tabIndex={-1} aria-label={title} className={`shared-canvas${editing ? " is-editing" : ""}`}>
       {!editing && (
         <div className="shared-canvas-start">
           <button type="button" className="button primary" disabled={busy} onClick={() => void load()}>

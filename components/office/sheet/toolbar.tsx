@@ -44,10 +44,13 @@ import type { BorderArea, BorderStyle, BorderType } from "@ironcalc/wasm";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadRecentColors, rememberColor } from "@/lib/ink/presets";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { useMedia } from "../../use-media";
 import { ColorPicker } from "../../ink/color-picker";
+import { MenuShortcut } from "../../context-menu";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { fadeAtEnd } from "../../scroll-fade";
 import { showNotice } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
@@ -106,7 +109,7 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
   );
 }
 // With `checked` (also false) one of several choices.
-export function Item({ icon, children, hint, checked, danger, disabled, onSelect, keep }: { icon?: ReactNode; children: ReactNode; hint?: string; checked?: boolean; danger?: boolean; disabled?: boolean; onSelect: () => void; keep?: boolean }) {
+export function Item({ icon, children, hint, shortcut, checked, danger, disabled, onSelect, keep }: { icon?: ReactNode; children: ReactNode; hint?: string; shortcut?: string; checked?: boolean; danger?: boolean; disabled?: boolean; onSelect: () => void; keep?: boolean }) {
   return (
     <Dropdown.Item
       className={`dropdown-item${danger ? " danger" : ""}`}
@@ -120,6 +123,7 @@ export function Item({ icon, children, hint, checked, danger, disabled, onSelect
       {icon}
       <span>{children}</span>
       {hint && <span className="sheet-menu-hint">{hint}</span>}
+      {shortcut && <MenuShortcut combo={shortcut} />}
       {checked && <Check className="sheet-menu-check" data-state="checked" aria-hidden />}
     </Dropdown.Item>
   );
@@ -132,8 +136,9 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
   const [own, setOwn] = useState(false),
     [recent, setRecent] = useState(loadRecentColors),
     [picked, setPicked] = useState(/^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : "#1c6fd6");
-  const one = (colour: string) => (
-    <Dropdown.Item key={colour} className="sheet-swatch" role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
+  // The palette by name, somebody's own colours by their code.
+  const one = (colour: string, name: string) => (
+    <Dropdown.Item key={colour} role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${name}`, `Colour ${name}`)} title={name} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
   );
   if (own)
     return (
@@ -152,13 +157,13 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
         {none}
       </Item>
       <div className="sheet-swatches" role="group" aria-label={t("Farben", "Colours")}>
-        {COLOURS.flat().map(one)}
+        {COLOURS.flat().map((colour) => one(colour, colorName(colour, t)))}
       </div>
       {recent.length > 0 && (
         <>
           <Label>{t("Zuletzt verwendet", "Recently used")}</Label>
           <div className="sheet-swatches" role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
-            {recent.map(one)}
+            {recent.map((colour) => one(colour, colour))}
           </div>
         </>
       )}
@@ -203,7 +208,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
   // A tool pressed: what is being written goes in first.
   const tool = (label: string, icon: ReactNode, act: () => void, more: { pressed?: boolean; disabled?: boolean; shortcut?: string } = {}) => (
     <IconButton
-      label={more.shortcut ? `${label} (${more.shortcut})` : label}
+      label={label}
+      shortcut={more.shortcut}
       icon={icon}
       size="sm"
       pressed={more.pressed}
@@ -239,8 +245,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     Down = down === "top" ? AlignTop : down === "center" ? AlignCenterVertical : AlignBottom;
   const border = (type: string) => view.border({ type: type as BorderType, item: { style: line.style as BorderStyle, color: line.colour } } as BorderArea);
   const ice = frozen(view),
-    joined = merged(view),
-    modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : t("Strg+", "Ctrl+");
+    joined = merged(view);
   const functions: [Quick, string][] = [
     ["SUM", t("Summe", "Sum")],
     ["AVERAGE", t("Mittelwert", "Average")],
@@ -279,7 +284,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     <IconButton
       size="sm"
       icon={<MagnifyingGlass />}
-      label={`${t("Suchen und ersetzen", "Find and replace")} (${modifier}F)`}
+      label={t("Suchen und ersetzen", "Find and replace")}
+      shortcut="Mod+F"
       onClick={() => {
         grid.settle();
         find();
@@ -288,9 +294,9 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
   );
   return (
     <div className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
-      <div className="sheet-tools-scroll">
-      {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: `${modifier}Z` })}
-      {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: `${modifier}Y` })}
+      <div className="sheet-tools-scroll" ref={fadeAtEnd}>
+      {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: "Mod+Z" })}
+      {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: "Mod+Y" })}
       <span className="sheet-rule" aria-hidden />
       <Menu grid={grid} label={t("Zahlenformat", "Number format")} trigger={opener(t(`Zahlenformat: ${kinds[kind]}`, `Number format: ${kinds[kind]}`), <span>{kinds[kind]}</span>, true)}>
         <Item checked={kind === "general"} onSelect={() => formatted(view, "general")}>
@@ -327,10 +333,10 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           </Item>
         ))}
       </Menu>
-      {tool(t("Fett", "Bold"), <TextB />, () => toggle(view, "b"), { pressed: look.font.b, shortcut: `${modifier}B` })}
-      {tool(t("Kursiv", "Italic"), <TextItalic />, () => toggle(view, "i"), { pressed: look.font.i, shortcut: `${modifier}I` })}
-      {tool(t("Unterstrichen", "Underline"), <TextUnderline />, () => toggle(view, "u"), { pressed: look.font.u, shortcut: `${modifier}U` })}
-      {tool(t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, () => toggle(view, "strike"), { pressed: look.font.strike, shortcut: `${modifier}5` })}
+      {tool(t("Fett", "Bold"), <TextB />, () => toggle(view, "b"), { pressed: look.font.b, shortcut: "Mod+B" })}
+      {tool(t("Kursiv", "Italic"), <TextItalic />, () => toggle(view, "i"), { pressed: look.font.i, shortcut: "Mod+I" })}
+      {tool(t("Unterstrichen", "Underline"), <TextUnderline />, () => toggle(view, "u"), { pressed: look.font.u, shortcut: "Mod+U" })}
+      {tool(t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, () => toggle(view, "strike"), { pressed: look.font.strike, shortcut: "Mod+5" })}
       <Menu grid={grid} className="sheet-menu-colours" label={t("Textfarbe", "Text colour")} trigger={opener(t("Textfarbe", "Text colour"), <Tint colour={hex(look.font.color)} icon={<TextT />} />)}>
         <Colours t={t} value={hex(look.font.color)} none={t("Automatisch", "Automatic")} onPick={(colour) => view.style("font.color", colour)} />
       </Menu>
@@ -376,11 +382,11 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           {[...COLOURS[0].slice(0, 6), ...COLOURS[1].slice(1, 9).filter((_, i) => i % 2 === 0)].map((colour) => (
             <Dropdown.Item
               key={colour}
-              className="sheet-swatch"
               role="menuitemradio"
               aria-checked={line.colour === colour}
+              className="sheet-swatch"
               ref={swatch(colour)}
-              aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)}
+              aria-label={t(`Farbe ${colorName(colour, t)}`, `Colour ${colorName(colour, t)}`)}
               data-active={line.colour === colour || undefined}
               onSelect={(event) => {
                 event.preventDefault();

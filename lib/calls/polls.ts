@@ -196,7 +196,8 @@ export function resultLines(poll: Pick<PollView, "question" | "options" | "voter
   });
   const what = [poll.anonymous ? ct("anonym", "anonymous") : "", poll.multiple ? ct("Mehrfachauswahl", "multiple choice") : ""].filter(Boolean).join(", ");
   const head = `${ct("Umfrage", "Poll")}: ${poll.question}`;
-  const foot = ct(`${poll.voters} Stimme(n)${what ? ` · ${what}` : ""}`, `${poll.voters} vote(s)${what ? ` · ${what}` : ""}`);
+  const votes = poll.voters === 1 ? ct("1 Stimme", "1 vote") : ct(`${poll.voters} Stimmen`, `${poll.voters} votes`);
+  const foot = [votes, what].filter(Boolean).join(" · ");
   return { head, lines, foot };
 }
 

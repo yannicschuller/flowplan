@@ -5,14 +5,15 @@
 // default per person, roles, workspace groups, single accounts – each per
 // day, week, month and year, or exempt); and the usage of a period per
 // person, group and model with each person's limit.
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Info, Trash } from "@phosphor-icons/react";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { showUndo } from "../../toast";
 import { api, reportError } from "../../ui";
-import { Select } from "../../select";
-import { ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
+import { putBack, Select } from "../../select";
+import { GroupLoading, ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
 import { NumberInput } from "./parts";
 import { AfterLimitField, AfterSelect, choiceText, DefaultModelSelect, LimitInput, modelSource, PERIOD_NAMES, ROLE_NAMES } from "./ai-rule";
 import { upToLabel } from "../../ai-model-choice";
@@ -30,7 +31,7 @@ const PERIODS = PERIOD_NAMES;
 const ROLES = ROLE_NAMES;
 // i18n-table: 1 – [German, English] pairs
 const SOURCES: Record<string, readonly [string, string]> = {
-  user: ["eigene Grenze", "own limit"],
+  user: ["eigene Grenze", "custom limit"],
   group: ["Gruppe oder Rolle", "group or role"],
   default: ["Standard", "default"],
   none: ["keine", "none"],
@@ -49,16 +50,8 @@ const zones = (() => {
 export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   const t = useT();
   const [period, setPeriod] = useState<QuotaPeriod>("month");
-  const [view, setView] = useState<AdminQuotaView | null>(null);
+  const { data: view, error, reload: load } = useLoad(() => api<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`), { key: period, keep: true, onError: reportError });
   const [status, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setView(await api<AdminQuotaView>(`/api/ai/admin/quotas?period=${period}`));
-    } catch (e) {
-      reportError(e);
-    }
-  }, [period]);
-  useEffect(() => void load(), [load]);
   const save = (patch: { settings?: Record<string, unknown>; rules?: QuotaRule[] }) =>
     run(async () => {
       await api("/api/command", { action: "admin.aiQuotas", ...patch });
@@ -75,9 +68,7 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
   if (!view)
     return (
       <SettingGroup id={part === "limits" ? "quotas" : "quota-usage"} title={part === "limits" ? t("Kontingente", "Quotas") : t("Nutzung und Grenzen", "Usage and limits")}>
-        <p className="settings-loading" role="status">
-          {t("Wird geladen …", "Loading …")}
-        </p>
+        <GroupLoading error={error} onRetry={load} />
       </SettingGroup>
     );
   const amount = (n: number | null) =>
@@ -96,7 +87,7 @@ export function AiQuotasSection({ part }: { part: "limits" | "usage" }) {
         title={t("Nutzung und Grenzen", "Usage and limits")}
         description={t(
           `Verbrauch über den Anbieter der Instanz in diesem Zeitraum (ab ${view.start}). Eigene Anbieter und die KI auf dem Gerät zählen nicht.`,
-          `Usage through the instance's provider in this period (since ${view.start}). Own providers and on-device AI do not count.`,
+          `Usage through the instance's provider in this period (since ${view.start}). People's own providers and on-device AI do not count.`,
         )}
         actions={
           <label className="mon-range">
@@ -194,21 +185,22 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
       title={t("Kontingente", "Quotas")}
       description={t(
         "Grenzen für KI über den Anbieter der Instanz – je Kalendertag, -woche, -monat und -jahr. Eine Anfrage, die eine Grenze überschreiten würde, wird vorher abgelehnt; eigene Anbieter und die KI auf dem Gerät gehen weiter.",
-        "Limits for AI through the instance's provider – per calendar day, week, month and year. A request that would cross a limit is refused before it is sent; own providers and on-device AI keep working.",
+        "Limits for AI through the instance's provider – per calendar day, week, month and year. A request that would cross a limit is refused before it is sent; people's own providers and on-device AI keep working.",
       )}
       actions={<SaveState status={status} />}
     >
       <SettingRow
         id={ids.unit}
         label={t("Einheit", "Unit")}
-        description={view.priced ? t("Kosten rechnet Flowplan aus den Preisen je Modell oben.", "Flowplan computes cost from the prices per model above.") : t("Kosten gibt es, sobald oben Preise je Modell eingetragen sind.", "Cost becomes available once prices per model are entered above.")}
+        description={view.priced ? t("Kosten rechnet Flowplan aus den Preisen je Modell unten.", "Flowplan computes cost from the prices per model below.") : t("Kosten gibt es, sobald unten Preise je Modell eingetragen sind.", "Cost becomes available once prices per model are entered below.")}
       >
         <Select
           id={ids.unit}
           value={view.settings.unit}
           onChange={async (e) => {
-            const unit = e.target.value;
-            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return;
+            const select = e.target;
+            const unit = select.value;
+            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return putBack(select, view.settings.unit);
             save({ settings: { unit } });
           }}
         >
@@ -223,8 +215,8 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
           <Info size={20} aria-hidden="true" />
           <span>
             {t(
-              `Ohne Preis und daher nicht in den Kostengrenzen: ${view.missingPrices.join(", ")}. Trage oben einen Preis ein.`,
-              `No price, so not in the cost limits: ${view.missingPrices.join(", ")}. Enter a price above.`,
+              `Ohne Preis und daher nicht in den Kostengrenzen: ${view.missingPrices.join(", ")}. Trage unten einen Preis ein.`,
+              `No price, so not in the cost limits: ${view.missingPrices.join(", ")}. Enter a price below.`,
             )}
           </span>
         </div>
@@ -256,7 +248,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
         label={t("Hinweis ab", "Note from")}
         description={t("Ab diesem Anteil sehen Personen einen Hinweis in den KI-Fenstern; für die ganze Instanz bekommen Administratoren eine Benachrichtigung (und beim Erreichen der Grenze).", "From this share people see a note in the AI panels; for the whole instance administrators get a notification (and when the limit is reached).")}
       >
-        <NumberInput id={ids.warn} value={view.settings.warnAt} min={1} max={99} unit="%" onCommit={(v) => v !== null && save({ settings: { warnAt: v } })} />
+        <NumberInput id={ids.warn} value={view.settings.warnAt} min={1} max={99} fallback={view.settings.warnAt} unit="%" onCommit={(v) => v !== null && save({ settings: { warnAt: v } })} />
       </SettingRow>
       <SettingRow
         label={t("Workflows zählen zur Instanzgrenze", "Workflows count towards the instance ceiling")}
@@ -425,7 +417,7 @@ function QuotaLimitsTable({ view, save, saveRule }: { view: AdminQuotaView; save
       <p className="ai-quota-model-note muted">
         {t(
           `Modell: Eine Person nutzt ihr eigenes Modell, sonst das leistungsfähigste ihrer Gruppen und Rollen (das teuerste laut Preisliste), sonst den Standard der Instanz (${view.model.provider?.model || "–"}). „Bis … – frei wählbar“ erlaubt auch die kleineren Modelle der Instanz: Wer mehr als ein Modell darf, wählt selbst im KI-Fenster (Standard: das leistungsfähigste; Workflows nutzen immer den Standard). Nur für den Anbieter der Instanz; eigene Anbieter und die KI auf dem Gerät wählen selbst.`,
-          `Model: a person uses their own model, else the most capable of their groups and roles (the most expensive by the price list), else the instance default (${view.model.provider?.model || "–"}). “Up to … – your choice” also allows the instance's smaller models: whoever may use more than one model picks it in the AI panel (default: the most capable; workflows always use the default). Only for the instance's provider; own providers and on-device AI choose their own.`,
+          `Model: a person uses their own model, else the most capable of their groups and roles (the most expensive by the price list), else the instance default (${view.model.provider?.model || "–"}). “Up to … – your choice” also allows the instance's smaller models: whoever may use more than one model picks it in the AI panel (default: the most capable; workflows always use the default). Only for the instance's provider; people's own providers and on-device AI choose their own.`,
         )}
       </p>
       <SettingRow

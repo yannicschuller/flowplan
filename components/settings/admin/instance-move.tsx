@@ -5,15 +5,16 @@
 // copy with progress, pre-flight check, last state with the source
 // read-only, and the hand-over to the restore on the next start.
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowsClockwise, Truck } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { PreflightItem } from "@/lib/instance-move";
 import type { MoveProgress } from "@/lib/instance-move-pull";
+import { useLoad } from "../../use-load";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { DangerZone, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
+import { DangerZone, GroupLoading, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
 import { FreshSecret } from "../../integration-settings";
 import { bytes } from "../../admin-storage";
 import { useDocs } from "./parts";
@@ -39,15 +40,7 @@ const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOption
 export function InstanceMove({ onChange, onError }: { onChange: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const guide = useDocs()("move-instance");
-  const [status, setStatus] = useState<Status | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api<Status>("/api/admin/instance-move"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
+  const { data: status, error, reload: load, set: setStatus } = useLoad(() => api<Status>("/api/admin/instance-move"), { onError });
   // While a transfer runs: its progress every second.
   const running = !!status?.target.job;
   useEffect(() => {
@@ -57,10 +50,15 @@ export function InstanceMove({ onChange, onError }: { onChange: () => Promise<vo
   }, [running, load]);
   const act = async (body: Record<string, unknown>) => {
     const result = await api<Partial<Status> & Record<string, unknown>>("/api/admin/instance-move", body);
-    setStatus((s) => (s ? { ...s, ...(result.source ? { source: result.source } : {}), ...(result.target ? { target: result.target } : {}) } : s));
+    setStatus((s) => ({ ...s, ...(result.source ? { source: result.source } : {}), ...(result.target ? { target: result.target } : {}) }));
     return result;
   };
-  if (!status) return null;
+  if (!status)
+    return (
+      <SettingGroup id="instance-move" title={t("Instanz umziehen", "Move instance")}>
+        <GroupLoading error={error} onRetry={load} />
+      </SettingGroup>
+    );
   return (
     <>
       <SettingGroup
@@ -268,10 +266,10 @@ function ProgressView({ progress, kind }: { progress: MoveProgress | null; kind:
   const eta = progress?.etaSeconds ?? null;
   const left = eta === null || eta <= 0 ? "" : eta >= 3600 ? `${Math.floor(eta / 3600)} h ${Math.round((eta % 3600) / 60)} min` : eta >= 60 ? `${Math.round(eta / 60)} min` : `${eta} s`;
   return (
-    <div className="move-progress" role="status" aria-live="polite">
+    <div className="move-progress">
       <div className="move-progress-head">
         <strong>{kind === "copy" ? t("Erste Kopie", "First copy") : t("Letzter Stand", "Last state")}</strong>
-        <span>{phase}</span>
+        <span role="status">{phase}</span>
       </div>
       <span className="admin-usage-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Fortschritt", "Progress")}>
         <span style={{ width: `${Math.max(2, share * 100)}%` }} />

@@ -14,6 +14,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useSendAsTyped } from "./use-send-as-typed";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { PlainTextCopy } from "@/lib/block-plain-text";
@@ -35,6 +36,7 @@ import {
   TextUnderline,
   TextStrikethrough,
   Code,
+  CodeBlock,
   ListBullets,
   ListNumbers,
   Quotes,
@@ -182,6 +184,7 @@ export function CommentComposer({
   onReady?: (editor: Editor) => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [formatting, setFormatting] = useState(false);
   const keyHints = useKeyboardHints();
   const listId = useId();
@@ -645,7 +648,7 @@ export function CommentComposer({
         },
         {
           name: t("Codeblock", "Code block"),
-          icon: Code,
+          icon: CodeBlock,
           active: editor.isActive("codeBlock"),
           run: () => editor.chain().focus().toggleCodeBlock().run(),
         },
@@ -749,6 +752,7 @@ export function CommentComposer({
       <span className={compact ? "sr-only" : "comment-input-label"}>{label}</span>
       {(!compact || formatting) && (
         <div
+          ref={toolbarKeys}
           className="comment-format-tools"
           role="toolbar"
           aria-label={`${label}: Formatierung`}
@@ -979,7 +983,7 @@ export function CommentComposer({
           button's title has it). */}
       {(!compact || body.length > 4500) && (
         <small className="comment-input-hint">
-          {body.length.toLocaleString(LOCALE_TAG)} / 5.000
+          {body.length.toLocaleString(LOCALE_TAG)} / {(5000).toLocaleString(LOCALE_TAG)}
           {!compact && keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
         </small>
       )}

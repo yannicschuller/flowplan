@@ -1,16 +1,18 @@
 "use client";
 import { formatDateTime } from "@/lib/clock";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChatCircleText, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { CopyButton } from "./confirm-button";
+import { useInlineForm } from "./focus-after";
 import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
-import { CONTROL, StatusBadge } from "./settings-ui";
+import { CONTROL, GroupLoading, StatusBadge } from "./settings-ui";
 import { api } from "./ui";
+import { useLoad } from "./use-load";
 
 type Access = { provider: Provider; web: string; setAt: string } | null;
 type BackLink = { url: string; at: number; status: number | null; error: string | null } | null;
@@ -30,24 +32,17 @@ export function GitSettings({
   act: (b: Record<string, unknown>) => Promise<unknown>;
 }) {
   const t = useT();
-  const [config, setConfig] = useState<Config | undefined>(undefined);
+  // `config` is null where nothing is set up: only then is there a setup to
+  // offer – it makes a new address and secret every time. After it the old
+  // ones are void, so `round` loads anew instead of keeping them.
+  const [round, setRound] = useState(0);
+  const { data, error, reload } = useLoad(async () => ({ config: await api<Config>(`/api/git-config?page=${pageId}`) }), { key: `${pageId}:${round}` });
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
-  const load = () =>
-    api<Config>(`/api/git-config?page=${pageId}`)
-      .then(setConfig)
-      .catch(() => setConfig(null));
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  const load = () => setRound((n) => n + 1);
+  const config = data?.config;
   const url = config ? `${location.origin}/api/git/${config.token}` : "";
-  if (config === undefined)
-    return (
-      <p className="settings-loading" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
-    );
+  if (!data) return <GroupLoading error={error} onRetry={reload} />;
   return (
     <div className="git-settings">
       <p className="muted">
@@ -58,7 +53,7 @@ export function GitSettings({
       </p>
       {!hasIds && (
         <p className="callout-inline">
-          {t("Lege dafür eine Eigenschaft vom Typ „ID (Ticketnummer)“ mit Präfix an.", "For this, add a property of the type “ID (ticket number)” with a prefix.")}
+          {t("Erstelle dafür eine Eigenschaft vom Typ „ID (Ticketnummer)“ mit Präfix.", "For this, add a property of the type “ID (ticket number)” with a prefix.")}
         </p>
       )}
       {!config ? (
@@ -69,7 +64,7 @@ export function GitSettings({
             onClick={async () => {
               setBusy(true);
               try {
-                if (await act({ action: "git.setup" })) await load();
+                if (await act({ action: "git.setup" })) load();
               } finally {
                 setBusy(false);
               }
@@ -100,7 +95,7 @@ export function GitSettings({
             </p>
           )}
           <details>
-            <summary>GitHub</summary>
+            <summary className="fold-summary">GitHub</summary>
             <p>
               {t(
                 "Repository → Settings → Webhooks → Add webhook: Adresse und Secret einfügen, Content type „application/json“, Ereignisse „Pushes“ und „Pull requests“.",
@@ -109,7 +104,7 @@ export function GitSettings({
             </p>
           </details>
           <details>
-            <summary>GitLab</summary>
+            <summary className="fold-summary">GitLab</summary>
             <p>
               {t(
                 "Projekt → Settings → Webhooks: Adresse, Secret token, Trigger „Push events“ und „Merge request events“.",
@@ -118,7 +113,7 @@ export function GitSettings({
             </p>
           </details>
           <details>
-            <summary>Gitea / Forgejo</summary>
+            <summary className="fold-summary">Gitea / Forgejo</summary>
             <p>
               {t(
                 "Repository → Einstellungen → Webhooks → Gitea: Adresse, Secret, Content type JSON, Ereignisse „Push“ und „Pull Request“.",
@@ -126,7 +121,7 @@ export function GitSettings({
               )}
             </p>
           </details>
-          <BackLinkSettings config={config} editable={editable} act={act} reload={load} />
+          <BackLinkSettings config={config} editable={editable} act={act} reload={reload} />
           {editable && (
             <div className="modal-actions">
               <button
@@ -140,7 +135,7 @@ export function GitSettings({
                   if (!(await confirmDanger(ask, t("Neu erstellen", "Create new")))) return;
                   setBusy(true);
                   try {
-                    if (await act({ action: "git.setup" })) await load();
+                    if (await act({ action: "git.setup" })) load();
                   } finally {
                     setBusy(false);
                   }
@@ -159,7 +154,7 @@ export function GitSettings({
                   if (!(await confirmDanger(ask, t("Ausschalten", "Switch off")))) return;
                   setBusy(true);
                   try {
-                    if (await act({ action: "git.disable" })) setConfig(null);
+                    if (await act({ action: "git.disable" })) load();
                   } finally {
                     setBusy(false);
                   }
@@ -190,6 +185,7 @@ function BackLinkSettings({
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ provider: Provider; baseUrl: string; token: string } | null>(null);
+  const inline = useInlineForm(!!draft);
   const [busy, setBusy] = useState(false);
   const access = config.access || null;
   const last = config.backLink || null;
@@ -242,7 +238,7 @@ function BackLinkSettings({
       )}
       {editable && !draft && (
         <div className="modal-actions">
-          <button type="button" className="button" disabled={busy} onClick={() => setDraft({ provider: access?.provider || "github", baseUrl: access && !/^https:\/\/(github|gitlab)\.com$/.test(access.web) ? access.web : "", token: "" })}>
+          <button ref={inline.opener} type="button" className="button" disabled={busy} onClick={() => setDraft({ provider: access?.provider || "github", baseUrl: access && !/^https:\/\/(github|gitlab)\.com$/.test(access.web) ? access.web : "", token: "" })}>
             {access ? t("Token ersetzen", "Replace token") : t("Zugangstoken hinterlegen", "Add access token")}
           </button>
           {access && (
@@ -255,7 +251,7 @@ function BackLinkSettings({
         </div>
       )}
       {editable && draft && (
-        <div className="git-backlink-form" role="group" aria-label={t("Zugangstoken", "Access token")}>
+        <div ref={inline.form} className="git-backlink-form" role="group" aria-label={t("Zugangstoken", "Access token")}>
           <label>
             {t("Anbieter", "Provider")}
             <Select className={CONTROL.md} value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as Provider })} disabled={busy}>
@@ -278,8 +274,8 @@ function BackLinkSettings({
             />
             <small className="muted">
               {config.allowedHosts?.length
-                ? `${t("Erlaubte eigene Server:", "Allowed own servers:")} ${config.allowedHosts.join(", ")}`
-                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow own servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
+                ? `${t("Erlaubte eigene Server:", "Allowed self-hosted servers:")} ${config.allowedHosts.join(", ")}`
+                : t("Eigene Server gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei.", "The administrators allow self-hosted servers with ISSUE_SYNC_ALLOWED_HOSTS.")}
             </small>
           </label>
           <label>

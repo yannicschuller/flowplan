@@ -6,6 +6,7 @@
 // them onto the board; arrow keys move between them.
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { choiceKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import type { Point } from "@/lib/whiteboard-model";
@@ -117,7 +118,8 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       onClick={() => add(id)}
     >
       {id === "timeline" ? <ChartBarHorizontal size={30} /> : <LibraryPreview id={id} w={w} h={h} />}
-      <span>{t(...name)}</span>
+      {/* A long name breaks after its slash, not within a word. */}
+      <span>{t(...name).replaceAll("/", "/\u200b")}</span>
     </button>
   );
   const body = (
@@ -128,7 +130,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
           type="search"
           autoFocus={!board.dock}
           aria-label={t("Formen suchen", "Search shapes")}
-          placeholder={t("Formen suchen, z. B. Entscheidung, Server, Button …", "Search shapes, e.g. decision, server, button …")}
+          placeholder={t("Formen suchen", "Search shapes")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -143,12 +145,12 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
           }}
         />
       </div>
-      <div className="wb-lib-sets" role="radiogroup" aria-label={t("Bibliothek", "Library")}>
-        <button type="button" role="radio" aria-checked={!set} className={!set ? "active" : undefined} onClick={() => setSet(null)}>
+      <div className="wb-lib-sets" role="radiogroup" aria-label={t("Bibliothek", "Library")} onKeyDown={choiceKeys}>
+        <button type="button" role="radio" aria-checked={!set} tabIndex={set ? -1 : 0} className={!set ? "active" : undefined} onClick={() => setSet(null)}>
           {t("Alle", "All")}
         </button>
         {librarySetOrder.map((id) => (
-          <button key={id} type="button" role="radio" aria-checked={set === id} className={set === id ? "active" : undefined} onClick={() => setSet(set === id ? null : id)}>
+          <button key={id} type="button" role="radio" aria-checked={set === id} tabIndex={set === id ? 0 : -1} className={set === id ? "active" : undefined} onClick={() => setSet(set === id ? null : id)}>
             {t(...librarySetNames[id])}
           </button>
         ))}
@@ -170,8 +172,8 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       </div>
       <p className="wb-lib-note muted">
         {t(
-          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Texte per Doppelklick bearbeiten; Abschnitte mit einer Zeile „--“ trennen.",
-          "All shapes and icons are drawn for Flowplan (no vendor logos). Double-click to edit texts; separate compartments with a line “--”.",
+          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Öffne eine Form, um ihren Text zu bearbeiten; Abschnitte mit einer Zeile „--“ trennen.",
+          "All shapes and icons are drawn for Flowplan (no vendor logos). Open a shape to edit its text; separate compartments with a line “--”.",
         )}
       </p>
     </>

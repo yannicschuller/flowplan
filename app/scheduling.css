@@ -92,6 +92,12 @@
   text-align: left;
   cursor: pointer;
 }
+@media (hover: hover) {
+  /* The row has the colour; the button's own covered the mark of the open one. */
+  .meetings-item-open:hover {
+    background: none;
+  }
+}
 .meetings-item-time {
   display: flex;
   flex: none;
@@ -140,12 +146,6 @@
 .meetings-body[data-split="true"] .meetings-item-join {
   display: none;
 }
-.meetings-back {
-  display: none;
-  align-self: flex-start;
-  color: var(--text);
-  text-decoration: none;
-}
 @media (max-width: 760px) {
   /* A meeting open: on its own, the header and list hidden. */
   .meetings-screen[data-selected="true"] > .utility-title,
@@ -154,9 +154,6 @@
   }
   .meetings-body[data-split="true"] {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .meetings-back {
-    display: inline-flex;
   }
   .meetings-empty {
     padding: 32px 4px;
@@ -185,7 +182,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px 24px;
-  padding: 20px;
+  padding: 20px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -221,16 +218,23 @@
 }
 .mv-when {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  gap: 8px;
   margin: 0;
   color: var(--secondary);
   font-size: var(--text-base);
 }
 .mv-when svg {
   flex: none;
+  margin-top: calc((1lh - 16px) / 2);
   color: var(--muted);
+}
+/* The time zone wraps below the date, not below the icon. */
+.mv-when-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
 }
 .mv-when small {
   color: var(--muted);
@@ -369,7 +373,7 @@
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mv input,
-  .mv select {
+  .mv :is(select, .fp-select) {
     font-size: var(--text-lg);
   }
   .mv-link-field.input {
@@ -390,6 +394,9 @@
 .meeting-poll {
   width: 100%;
   border-collapse: collapse;
+}
+.meeting-poll th {
+  font-weight: inherit;
 }
 .meeting-poll th,
 .meeting-poll td {
@@ -477,6 +484,13 @@
 .mp-time {
   width: auto;
 }
+/* In the edit dialog the time zone has a line of its own: the row above it
+   ends where it ends. */
+@media (min-width: 601px) {
+  .mp-plan :is(.mp-date:has(+ .mp-span), .mp-span, .mp-span > .mp-time) {
+    flex: 1 1 auto;
+  }
+}
 .mp-number {
   width: 5.5em;
 }
@@ -506,13 +520,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-}
-.mp-line-toggle .mp-line-body {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
 }
 .mp-toggle-text {
   display: flex;
@@ -576,14 +583,6 @@
 .mp-field > span:first-child {
   font-weight: 500;
 }
-.mp-check {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-weight: 400;
-}
 .mp-proposals {
   display: flex;
   flex-direction: column;
@@ -594,14 +593,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-/* Waiting for input: a quiet button, not a pale, see-through primary
-   (like the chat's dialogs). */
-.meeting-dialog .button.primary:disabled {
-  opacity: 1;
-  background: var(--hover);
-  border-color: var(--border);
-  color: var(--muted);
 }
 /* A dialog keeps 56px more free at its end while the button that hides the
    keyboard shows (app/globals.css, app/mobile-ux.css): the bar covers them,
@@ -652,7 +643,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mp-plan input,
-  .mp-plan select,
+  .mp-plan :is(select, .fp-select),
   .mp-plan textarea {
     font-size: var(--text-lg);
   }
@@ -691,11 +682,21 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
+/* The legal links under the card (components/legal-footer-server.tsx). */
+.meet-public:has(> .legal-footer) {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+}
 .meet-card h1 {
   margin: 0;
   font-size: var(--display-md);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+/* What was saved: there before it says something, without the card's gap. */
+.meet-said:empty {
+  margin: -20px 0 0;
 }
 .meet-loading {
   margin: 0;
@@ -905,6 +906,9 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
     padding: 0;
     background: var(--bg);
   }
+  .meet-said:empty {
+    margin-top: -16px;
+  }
   .meet-card {
     gap: 16px;
     width: 100%;
@@ -913,6 +917,12 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+  .meet-public:has(> .legal-footer) > :first-child {
+    flex: 1 0 auto;
+  }
+  .meet-public:has(> .legal-footer) .meet-card {
+    min-height: 0;
   }
   .meet-card h1 {
     font-size: var(--text-xl);

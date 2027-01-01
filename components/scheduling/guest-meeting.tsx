@@ -17,11 +17,13 @@
 // microphone level, speaker, with or without microphone and camera; kept
 // in memory only) and one button; then a calm waiting state with the
 // place in the line; a clear message when refused or over.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
+import { focusSoon } from "../focus-after";
 import { useT } from "../i18n";
+import { LoadFailed } from "../load-state";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
@@ -41,15 +43,19 @@ type Me = { guest: string; key: string; name: string };
 // "ended": the link no longer counts – the call ended, the link was withdrawn.
 type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
 
-export function GuestMeeting({ token }: { token: string }) {
+// `footer`: the legal links under the card, away while the call runs.
+export function GuestMeeting({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
   const [landing, setLanding] = useState<Landing | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<State | null>(null);
   const [position, setPosition] = useState<number | null>(null);
   const [callRuns, setCallRuns] = useState(false);
+  // The waiting room got no answer: what it said last still counts.
+  const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   // How the guest joins (the device check): in this tab's memory only.
   const [media, setMedia] = useState<JoinStart>({ ...JOIN_DEFAULT, choice: {} });
@@ -63,28 +69,42 @@ export function GuestMeeting({ token }: { token: string }) {
   // the link's page while it runs.
   const callShare = useGuestCallShare();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(null);
     ask<Landing>(`/api/meet/guest?t=${encodeURIComponent(token)}`)
       .then((l) => {
+        setFailed(null);
         setLanding(l);
         setCallRuns(l.call);
       })
-      .catch((e) => setError((e as Error).message));
+      .catch(setFailed);
   }, [token]);
+  useEffect(load, [load]);
 
+  // An answer that comes in after that of a newer request is dropped.
+  const polls = useRef({ sent: 0, answered: 0 });
   const poll = useCallback(async () => {
     if (!me) return;
+    const n = ++polls.current.sent;
+    const late = () => {
+      if (n < polls.current.answered) return true;
+      polls.current.answered = n;
+      return false;
+    };
     try {
       const q = new URLSearchParams({ t: token, guest: me.guest, key: me.key });
       const s = await ask<{ state: State; call: boolean; position?: number }>(`/api/meet/guest/wait?${q}`);
+      if (late()) return;
+      setLost(false);
       setState(s.state);
       setPosition(s.position ?? null);
       setCallRuns(s.call);
     } catch (e) {
+      if (late()) return;
+      // Only the server's own answer turns a guest away.
       const away = sentAway(e);
-      if (!away) return;
-      setState(away);
-      setError((e as Error).message);
+      setLost(!away);
+      if (away) setState(away);
     }
   }, [me, token]);
   useEffect(() => {
@@ -114,6 +134,7 @@ export function GuestMeeting({ token }: { token: string }) {
     return () => window.removeEventListener("pagehide", bye);
   }, [me, token]);
 
+  const waiting = useRef<HTMLHeadingElement>(null);
   async function knock() {
     setBusy(true);
     setError(null);
@@ -121,6 +142,7 @@ export function GuestMeeting({ token }: { token: string }) {
       const answer = await ask<Me>("/api/meet/guest/knock", { t: token, name });
       setMe(answer);
       setState("waiting");
+      focusSoon(() => waiting.current);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -132,18 +154,21 @@ export function GuestMeeting({ token }: { token: string }) {
     return (
       <main className="meet-public">
         <div className="meet-card meet-card-narrow">
-          {error ? (
+          {sentAway(failed) === "ended" ? (
             <div className="meet-state" data-tone="stop" role="alert">
               <XCircle size={36} aria-hidden />
               <h1>{t("Dieser Link gilt nicht mehr", "This link no longer works")}</h1>
-              <p>{error}</p>
+              <p>{(failed as Error).message}</p>
             </div>
+          ) : failed ? (
+            <LoadFailed error={failed} onRetry={load} size="sm" />
           ) : (
             <p className="meet-loading" role="status">
-              {t("Lädt …", "Loading …")}
+              {t("Wird geladen …", "Loading …")}
             </p>
           )}
         </div>
+        {footer}
       </main>
     );
   const shared = callShare ?? landing.share;
@@ -201,17 +226,17 @@ export function GuestMeeting({ token }: { token: string }) {
             </form>
           )}
           {me && state === "waiting" && (
-            <div className="meet-state" data-tone="wait" role="status">
+            <div className="meet-state" data-tone="wait">
               <span className="meet-pulse" aria-hidden>
                 <span />
                 <span />
                 <span />
               </span>
-              <h2>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
+              <h2 ref={waiting}>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
               <p>{t("Gleich lässt dich jemand herein. Lass diese Seite offen.", "Someone will let you in shortly. Keep this page open.")}</p>
-              {position !== null && (
-                <p className="meet-position">{position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}</p>
-              )}
+              <p className={position === null ? "sr-only" : "meet-position"} role="status">
+                {position === null ? "" : position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}
+              </p>
             </div>
           )}
           {me && (state === "admitted" || state === "incall") && !callRuns && (
@@ -243,12 +268,17 @@ export function GuestMeeting({ token }: { token: string }) {
               <p>{t("Der Anruf wurde beendet oder der Link gilt nicht mehr.", "The call ended or the link no longer works.")}</p>
             </div>
           )}
-          {me && error && state !== "refused" && state !== "ended" && <p className="meet-error" role="alert">{error}</p>}
+          {me && lost && state !== "refused" && state !== "ended" && (
+            <p className="meet-hint" role="status">
+              {t("Keine Verbindung. Es wird weiter versucht …", "No connection. Still trying …")}
+            </p>
+          )}
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />
           {active && <CallScreen self={{ id: me?.guest ?? "", name: me?.name ?? "" }} />}
         </section>
         {sharing && <iframe key={shared!} className="meet-share-frame" src={`/share/${encodeURIComponent(shared!)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
       </div>
+      {!inCall && footer}
     </main>
   );
 }

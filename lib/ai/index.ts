@@ -52,7 +52,7 @@
 //                        maxTokens?, temperature? }
 //     → 200 text/plain stream; errors before the first piece as JSON
 //       { error } with status 4xx/5xx; a late error appends U+001E and
-//       JSON { error } (use streamAi from lib/ai/client.ts).
+//       JSON { error } (use streamAiFrom from lib/ai/client.ts).
 //     Session + origin check (CSRF); API tokens and demo are refused.
 //     Pass pageId/rowId whenever the prompt contains that page's content.
 //   GET  /api/ai/access?page=…&row=…  → { readable, reason }
@@ -69,8 +69,7 @@
 // CLIENT (lib/ai/client.ts)
 //   aiUsable(boot.ai, feature), aiPageReadable(boot.ai, pageId),
 //   aiProviderLabel(boot.ai.provider, t), aiReasonText(reason, t),
-//   streamAi({ feature, workspaceId, pageId?, system?, messages, signal?,
-//              onText? }) → Promise<string>
+//   streamAiFrom(url, body, { signal?, onText?, onResponse? }) → Promise<string>
 //   Show the provider label where people trigger AI ("Ollama · llama3.1
 //   (lokal)") and say whether text leaves the server (provider.local).
 //

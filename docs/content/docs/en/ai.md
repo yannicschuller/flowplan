@@ -137,7 +137,7 @@ Under **Settings → AI**:
 - **Provider in use:** which provider works for you and whether your text leaves the server ("Your text is processed on this server and does not leave it." with Ollama).
 - **Use AI features:** switch AI off for yourself entirely – or single features.
 - **On this device:** whether the device's model is available here and whether Flowplan should use it – **When possible (default)**, **Only without AI on the server** or **Off** ([on-device AI](#on-device-ai-apple)).
-- **Set up own provider** (if administrators allow it): provider, address, model and your key. Your own providers need public `https` addresses. If there is an instance provider too, choose under **Which provider to use** between **The instance's** and **My own**.
+- **Set up your own provider** (if administrators allow it): provider, address, model and your key. Your own providers need public `https` addresses. If there is an instance provider too, choose under **Which provider to use** between **The instance's** and **My own**.
 - **Add provider** saves several and switches with one click, for you or the instance ([details](/ai-quotas#several-providers)). {since=0.17.1}
 - **My instructions** ([details](/ai-writing#custom-instructions)). {since=0.16.0}
 

@@ -5,8 +5,10 @@
 // live preview on the other (./theme-preview.tsx). Nothing changes in the
 // app until "Speichern und anwenden"; unreadable colours are named and
 // block saving (lib/ui-theme.ts contrastProblems). Loaded only when opened.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { firstField, focusOn } from "../../focus-after";
 import { useT } from "../../i18n";
+import { NumberInput } from "../../number-field";
 import { Select } from "../../select";
 import { Switch } from "../../settings-ui";
 import { useChanged } from "../../use-changed";
@@ -34,31 +36,11 @@ type Props = {
 
 const CORNER_PRESETS = { sharp: { panel: 2, control: 2 }, medium: { panel: 12, control: 6 }, round: { panel: 18, control: 10 } } as const;
 
-// A number within its range. What is typed stays as typed until it is a
-// value of the range ("4" on the way to "40"); leaving the field takes the
-// nearest one.
 function NumberField({ label, value, min, max, step, unit, onValue }: { label: string; value: number; min: number; max: number; step: number; unit: string; onValue: (v: number) => void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const fit = (v: number) => Math.min(max, Math.max(min, step === 1 ? Math.round(v) : v));
   return (
     <label className="theme-editor-number">
       <span>{label}</span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={typed ?? value}
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          setTyped(e.target.value);
-          if (e.target.value !== "" && fit(v) === v) onValue(v);
-        }}
-        onBlur={() => {
-          if (typed !== null && typed !== "" && Number.isFinite(Number(typed))) onValue(fit(Number(typed)));
-          setTyped(null);
-        }}
-      />
+      <NumberInput min={min} max={max} step={step} whole={step === 1} value={value} live onValue={onValue} />
       <span className="muted">{unit}</span>
     </label>
   );
@@ -111,10 +93,16 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
   const number = (label: string, value: number | undefined, fallback: number, min: number, max: number, step: number, set: (v: number) => void, unit = "px") => (
     <NumberField label={label} value={value ?? fallback} min={min} max={max} step={step} unit={unit} onValue={set} />
   );
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const field = firstField(form.current);
+    if (field) focusOn(field);
+  }, []);
   const valid = !problems.length && !!theme.name.en?.trim();
   return (
     <div className="theme-editor">
       <form
+        ref={form}
         className="theme-editor-controls"
         onSubmit={(e) => {
           e.preventDefault();
@@ -241,7 +229,8 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
               <button
                 key={k}
                 type="button"
-                className={`button compact${tokens.radius?.panel === CORNER_PRESETS[k].panel && tokens.radius?.control === CORNER_PRESETS[k].control ? " active" : ""}`}
+                aria-pressed={tokens.radius?.panel === CORNER_PRESETS[k].panel && tokens.radius?.control === CORNER_PRESETS[k].control}
+                className="button compact"
                 onClick={() => setTokens((d) => void (d.radius = { ...CORNER_PRESETS[k] }))}
               >
                 {k === "sharp" ? t("Eckig", "Sharp") : k === "medium" ? t("Mittel", "Medium") : t("Rund", "Round")}

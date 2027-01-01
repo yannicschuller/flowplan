@@ -53,8 +53,8 @@ export async function mySecurity(user: Identity, currentToken: string | undefine
     user.id,
     now,
   );
-  const idleTokens = tokens.filter((t) => (t.last_used_at ?? t.created_at) < now - 90 * DAY);
-  const endlessTokens = tokens.filter((t) => !t.expires_at);
+  const idle = (t: (typeof tokens)[number]) => (t.last_used_at ?? t.created_at) < now - 90 * DAY;
+  const openTokens = tokens.filter((t) => !t.expires_at || idle(t)).length;
 
   // What this person shared.
   const links = await all<{ token: string; name: string; role: string; root_id: string; title: string; created_at: string; include_children: number; password: number; expires_at: number | null }>(
@@ -124,7 +124,7 @@ export async function mySecurity(user: Identity, currentToken: string | undefine
     if (unconfirmed) checks.push({ id: "email", state: "todo", anchor: "profile" });
   } else checks.push({ id: ldap ? "directory" : "provider", state: "info" });
   checks.push({ id: "devices", state: stale.length ? "todo" : "ok", anchor: "sessions", count: stale.length });
-  if (tokens.length) checks.push({ id: "tokens", state: idleTokens.length || endlessTokens.length ? "todo" : "ok", count: idleTokens.length + endlessTokens.length });
+  if (tokens.length) checks.push({ id: "tokens", state: openTokens ? "todo" : "ok", count: openTokens });
   checks.push({ id: "links", state: openEditorLinks.length ? "todo" : "ok", count: openEditorLinks.length });
   checks.push({ id: "notices", state: prefs.email || prefs.push ? "ok" : "todo" });
   checks.push({ id: "failures", state: failures >= 5 ? "todo" : failures ? "info" : "ok", count: failures });
@@ -142,7 +142,7 @@ export async function mySecurity(user: Identity, currentToken: string | undefine
       scope: t.scope,
       lastUsedAt: t.last_used_at,
       expiresAt: t.expires_at,
-      idle: (t.last_used_at ?? t.created_at) < now - 90 * DAY,
+      idle: idle(t),
     })),
     links: [
       ...links.map((l) => ({

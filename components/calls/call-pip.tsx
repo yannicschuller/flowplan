@@ -195,7 +195,6 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
             <button
               type="button"
               className={`call-control small${view.mic ? " on" : ""}`}
-              aria-pressed={view.mic}
               title={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")}
               aria-label={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")}
               aria-busy={isStarting(view, "mic") || undefined}
@@ -206,7 +205,6 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
             <button
               type="button"
               className={`call-control small${view.cam ? " on" : ""}`}
-              aria-pressed={view.cam}
               disabled={!video && !view.audioOnly}
               title={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")}
               aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")}

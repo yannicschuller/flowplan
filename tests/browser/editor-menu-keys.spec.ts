@@ -55,6 +55,9 @@ test("toolbar and text menu work with the keyboard", async ({ page }, info) => {
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(editor).toBeFocused();
+  // ProseMirror puts its selection back 20 ms after the focus; a key pressed
+  // before that is lost.
+  await page.waitForTimeout(100);
   for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft");
   await expect(menu).toBeVisible();
   await expect(editor).toBeFocused();

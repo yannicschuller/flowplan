@@ -35,10 +35,11 @@
 // In a record's own text (#2006, `own`) its properties whose names match
 // come first, under "This record"; a bare "@" shows none of them, so people
 // and pages stay where they are.
-import { Fragment, useEffect, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowLeft, CalendarBlank, CalendarDots, CaretRight } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api, ApiError, Modal, PageIcon } from "./ui";
+import { LoadFailed, SearchFailed } from "./load-state";
 import { matchedAlias, pageAliases } from "@/lib/aliases";
 import { journalDayQuery, localDate as todayLocal } from "@/lib/journal-links";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -133,7 +134,7 @@ export function MentionPicker({
   excludePageId?: string;
   excludeRowId?: string;
   // More hits after pages and records (the document's headings and blocks).
-  extra?: { items: Item[]; render: (option: (key: string) => ReferenceOptionProps) => ReactNode };
+  extra?: { items: Item[]; search?: ServerSearch; render: (option: (key: string) => ReferenceOptionProps) => ReactNode };
   // Files of the media library too (the caller links them, #947).
   files?: boolean;
   // Dates as date chips too (#983).
@@ -179,8 +180,12 @@ export function MentionPicker({
   const journalDays = new Set(open ? pages.filter((p) => p.journal_date).map((p) => p.journal_date) : []);
   // A day without a journal entry (other than today) cannot be linked.
   const dayOpen = !!day && (day.date === todayLocal() || journalDays.has(day.date));
-  const records = useRecordReferences(workspaceId, open ? query : "", only ? undefined : excludeRowId);
-  const fileHits = useFileReferences(files ? workspaceId : undefined, open ? query : "");
+  const recordSearch = useRecordReferences(workspaceId, open ? query : "", only ? undefined : excludeRowId);
+  const records = recordSearch.hits;
+  const fileSearch = useFileReferences(files ? workspaceId : undefined, open ? query : "");
+  const fileHits = fileSearch.hits;
+  const searches = [recordSearch, fileSearch, ...(extra?.search ? [extra.search] : [])];
+  const failed = searches.filter((s) => s.failed);
   // In a task line (#997): yourself first.
   const people = open ? mentionPeople(members, term, peopleFirst ? selfId : null) : [];
   const peopleItems = people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) }));
@@ -337,6 +342,14 @@ export function MentionPicker({
       </div>
     ),
   };
+  // Nothing to choose: still searching, or nothing there (a failed search
+  // says so itself, below). A day without an entry is an answer too.
+  const nothing =
+    !term || items.length || (day && !only) || failed.length
+      ? ""
+      : searches.some((s) => s.loading)
+        ? t("Wird gesucht …", "Searching …")
+        : t("Nichts gefunden.", "Nothing found.");
   const activeRecord = properties ? records.find((r) => items[index]?.key === `record:${r.rowId}`) : undefined;
   const chosenName = chosen?.title || untitled;
   const heading = only ? t("Eigenschaft eines Eintrags", "Property of a record") : t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person");
@@ -355,6 +368,7 @@ export function MentionPicker({
       {chosen ? (
         <RecordProperties key={chosen.rowId} record={chosen} onBack={back} onPick={(fieldId) => onPick({ kind: "property", record: chosen, fieldId })} />
       ) : (
+      <>
       <div className="reference-list">
         <input
           className="input"
@@ -394,8 +408,11 @@ export function MentionPicker({
             <Fragment key={part}>{groups[part]}</Fragment>
           ))}
         </div>
+        <div role="status">{nothing && <p className="muted reference-hint">{nothing}</p>}</div>
         {!only && activeRecord && <p className="muted reference-hint reference-keys">{t("→ zeigt die Eigenschaften des Eintrags", "→ shows the record's properties")}</p>}
       </div>
+      {failed.length > 0 && <SearchFailed onRetry={() => failed.forEach((s) => s.retry())} />}
+      </>
       )}
     </Modal>
   );
@@ -445,18 +462,20 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
   const t = useT();
   const listId = useId();
   const [found, setFound] = useState<RecordProperty[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   useEffect(() => {
     let current = true;
+    setFailed(null);
     loadProperties(record.id, record.rowId)
       .then((properties) => current && setFound(properties))
-      .catch(() => current && setFailed(true));
+      .catch((e) => current && setFailed(e));
     return () => {
       current = false;
     };
-  }, [record.id, record.rowId]);
+  }, [record.id, record.rowId, attempt]);
   const term = query.trim().toLowerCase();
   const shown = (found || []).filter((p) => !term || p.property.toLowerCase().includes(term));
   const index = Math.min(active, Math.max(0, shown.length - 1));
@@ -467,6 +486,7 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
   }, [index]);
   const label = t("Eigenschaften", "Properties");
   return (
+    <>
     <div className="reference-list">
       <div className="reference-properties-head">
         <button type="button" className="icon-button" onClick={onBack} aria-label={t("Zurück zu den Einträgen", "Back to the records")}>
@@ -502,7 +522,7 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
           aria-label={t("Eigenschaft suchen", "Search properties")}
         />
       </div>
-      <div id={`${listId}-list`} role="listbox" aria-label={label} aria-busy={!found && !failed}>
+      <div id={`${listId}-list`} role="listbox" aria-label={label} aria-busy={!found && failed === null}>
         {shown.map((p, i) => {
           return (
             <button
@@ -522,69 +542,75 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
           );
         })}
       </div>
-      {failed && <p className="muted reference-hint" role="status">{t("Die Eigenschaften konnten nicht geladen werden.", "The properties could not be loaded.")}</p>}
+      {!found && failed === null && <p className="muted reference-hint" role="status">{t("Wird geladen …", "Loading …")}</p>}
       {found && !shown.length && <p className="muted reference-hint" role="status">{t("Keine passende Eigenschaft.", "No matching property.")}</p>}
     </div>
+    {failed !== null && <LoadFailed size="sm" name={label} error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
+    </>
   );
+}
+
+// What the server finds for the dialog, a moment after the last letter
+// (`url`: null while there is nothing to ask). The hits so far stay until
+// the next answer; a search that failed is not one without hits.
+export type ServerSearch = { loading: boolean; failed: boolean; retry: () => void };
+const NO_ANSWER = { url: null, hits: [], failed: false };
+export function useServerHits<Answer, Hit>(url: string | null, delay: number, hitsOf: (answer: Answer) => Hit[]): ServerSearch & { hits: Hit[] } {
+  const [answered, setAnswered] = useState<{ url: string | null; hits: Hit[]; failed: boolean }>(NO_ANSWER);
+  const [attempt, setAttempt] = useState(0);
+  const read = useRef(hitsOf);
+  useEffect(() => {
+    read.current = hitsOf;
+  });
+  useEffect(() => {
+    if (!url) {
+      setAnswered(NO_ANSWER);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api<Answer>(url)
+        .then((answer) => active && setAnswered({ url, hits: read.current(answer), failed: false }))
+        .catch(() => active && setAnswered({ url, hits: [], failed: true }));
+    }, delay);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [url, delay, attempt]);
+  return {
+    hits: answered.hits,
+    loading: !!url && answered.url !== url,
+    failed: !!url && answered.failed,
+    retry: () => {
+      setAnswered(NO_ANSWER);
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 // Records for the mention dialog: the workspace search (kind "row") finds
 // them and leaves out what the person may not read.
 function useRecordReferences(workspaceId: string | undefined, query: string, exclude?: string) {
-  const [hits, setHits] = useState<RecordHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
-    if (!workspaceId || !term) {
-      setHits([]);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      api<(RecordHit & { rowId?: string })[]>(`/api/search?workspace=${workspaceId}&kind=row&q=${encodeURIComponent(term)}`)
-        .then((found) => {
-          if (!active) return;
-          const seen = new Set<string>();
-          setHits(
-            found
-              .filter((hit): hit is RecordHit => {
-                if (!hit.rowId || hit.rowId === exclude || seen.has(hit.rowId)) return false;
-                seen.add(hit.rowId);
-                return true;
-              })
-              .slice(0, 20),
-          );
-        })
-        .catch(() => active && setHits([]));
-    }, 200);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [workspaceId, term, exclude]);
-  return hits;
+  return useServerHits(workspaceId && term ? `/api/search?workspace=${workspaceId}&kind=row&q=${encodeURIComponent(term)}` : null, 200, (found: (RecordHit & { rowId?: string })[]) => {
+    const seen = new Set<string>();
+    return found
+      .filter((hit): hit is RecordHit => {
+        if (!hit.rowId || hit.rowId === exclude || seen.has(hit.rowId)) return false;
+        seen.add(hit.rowId);
+        return true;
+      })
+      .slice(0, 20);
+  });
 }
 // Files for the mention dialog (#947): the media library's search by name,
 // images and documents (no videos or sound), only what the person may read.
 function useFileReferences(workspaceId: string | undefined, query: string) {
-  const [hits, setHits] = useState<FileHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
-    if (!workspaceId || !term) {
-      setHits([]);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}`)
-        .then((found) => active && setHits(found.items.filter((f) => f.kind !== "video" && f.kind !== "audio").slice(0, 8)))
-        .catch(() => active && setHits([]));
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [workspaceId, term]);
-  return hits;
+  return useServerHits(workspaceId && term ? `/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}` : null, 250, (found: { items: FileHit[] }) =>
+    found.items.filter((f) => f.kind !== "video" && f.kind !== "audio").slice(0, 8),
+  );
 }
 function RecordReferences({
   hits,

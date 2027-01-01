@@ -133,7 +133,8 @@ test("QR labels of a database: preset, skipped places, properties, preview and t
   await expect(labels).toHaveCount(5);
   // A4 3 × 8 by default: 24 places.
   await expect(preview.locator(".qrl-empty")).toHaveCount(24);
-  await expect(dialog.getByRole("status")).toContainText("5 Etiketten auf 1 Bogen");
+  // The count stands in the footer, beside the buttons, and never under it.
+  await expect(dialog.locator(".sd-dialog-footer").getByRole("status")).toContainText("5 Etiketten auf 1 Bogen");
   await expect(labels.first().locator(".qrl-title")).toHaveText("Kiste 0001");
   await expect(labels.first().locator("svg.qrl-code path")).toHaveCount(1);
 

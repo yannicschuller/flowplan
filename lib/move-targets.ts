@@ -4,6 +4,7 @@
 // client-safe – no database, React or Node APIs (localStorage is passed in).
 
 import { foldOption } from "./option-search";
+import { shownPageIcon } from "./page-link-icons";
 import { rootSpaces } from "./subspace-tree";
 
 // "journal": today's day of a journal (#1037, My tasks' "Heute (Journal)").
@@ -20,6 +21,8 @@ export type MoveTarget = {
   // Indent in the tree (0: a top-level space).
   level: number;
   kind: MoveTargetKind;
+  // A page's icon, as components/ui.tsx PageIcon draws it (its own or its kind's).
+  icon?: string;
   // Shown, never chosen (and left out of the results and "Zuletzt benutzt").
   disabled?: boolean;
 };
@@ -31,6 +34,7 @@ type TargetPage = {
   parent_id: string | null;
   parent_row_id?: string | null;
   title: string;
+  icon?: string | null;
   kind: string;
   position: number;
   deleted_at: string | null;
@@ -104,7 +108,7 @@ export function moveTargets({
         pageTree(p.id, level, [...path, label], spaceId);
         continue;
       }
-      out.push({ value: `page:${p.id}`, label, path, level, kind: p.kind === "database" || p.kind === "folder" ? p.kind : "page" });
+      out.push({ value: `page:${p.id}`, label, path, level, kind: p.kind === "database" || p.kind === "folder" ? p.kind : "page", icon: shownPageIcon(p.icon, p.kind) });
       pageTree(p.id, level + 1, [...path, label], spaceId);
       if (p.kind === "database")
         for (const r of records?.get(p.id) || []) {

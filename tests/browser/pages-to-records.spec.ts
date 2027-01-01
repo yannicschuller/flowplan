@@ -65,11 +65,11 @@ test("two selected pages dragged onto a database become two records", async ({ p
   );
 
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
-  await expect(dialog).toContainText("2 Seite(n) kommen in die gewählte Datenbank.");
-  await expect(dialog).toContainText("2 Dokument(e) werden Einträge");
+  await expect(dialog).toContainText("2 Seiten kommen in die gewählte Datenbank.");
+  await expect(dialog).toContainText("2 Dokumente werden Einträge");
   await expect(dialog.getByLabel("Datenbank")).toHaveValue(database);
   await page.screenshot({ path: "test-results/pages-to-records.png" });
-  await dialog.getByRole("button", { name: "2 Seite(n) verschieben" }).click();
+  await dialog.getByRole("button", { name: "2 Seiten verschieben" }).click();
   await expect(dialog).toHaveCount(0);
 
   await expect

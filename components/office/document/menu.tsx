@@ -3,8 +3,10 @@
 import type { ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CaretDown, Check } from "@phosphor-icons/react";
+import { MenuShortcut } from "../../context-menu";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { DocView } from "./view";
 
 export type Run = (act: (view: DocView) => unknown, focus?: boolean) => void;
@@ -18,11 +20,12 @@ export const backToText = (view: DocView) => (event: Event) => {
   if (!window.matchMedia("(pointer: coarse)").matches) view.core().view.focus();
 };
 
-export function Menu({ label, icon, disabled, active, children, wide, open, onOpenChange }: { label: string; icon: ReactNode; disabled: boolean; active?: boolean; children: ReactNode; wide?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function Menu({ label, shortcut = "", icon, disabled, active, children, wide, open, onOpenChange }: { label: string; shortcut?: string; icon: ReactNode; disabled: boolean; active?: boolean; children: ReactNode; wide?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const keyHints = useKeyboardHints();
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={onOpenChange}>
       <Dropdown.Trigger asChild disabled={disabled}>
-        <button type="button" className="ui-icon-button ui-size-md office-doc-menu" aria-label={label} title={label} data-active={active || undefined}>
+        <button type="button" className="ui-icon-button ui-size-md office-doc-menu" aria-label={label} aria-keyshortcuts={keyHints.aria(shortcut) || undefined} title={label + keyHints.suffix(shortcut)} data-active={active || undefined}>
           {icon}
           <CaretDown className="office-doc-caret" aria-hidden />
         </button>
@@ -37,10 +40,11 @@ export function Menu({ label, icon, disabled, active, children, wide, open, onOp
   );
 }
 // With `checked` (also false) one of several choices.
-export const Item = ({ icon, children, checked, disabled, danger, onSelect }: { icon?: ReactNode; children: ReactNode; checked?: boolean; disabled?: boolean; danger?: boolean; onSelect: () => void }) => (
+export const Item = ({ icon, children, checked, shortcut, disabled, danger, onSelect }: { icon?: ReactNode; children: ReactNode; checked?: boolean; shortcut?: string; disabled?: boolean; danger?: boolean; onSelect: () => void }) => (
   <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} {...(checked === undefined ? {} : { role: "menuitemradio", "aria-checked": checked })} disabled={disabled} onSelect={onSelect}>
     {icon}
     <span>{children}</span>
+    {shortcut && <MenuShortcut combo={shortcut} />}
     {checked && <Check className="office-doc-check" data-state="checked" aria-hidden />}
   </Dropdown.Item>
 );

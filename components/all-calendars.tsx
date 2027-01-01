@@ -196,7 +196,7 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, canP
       <div className="all-calendars-body" aria-busy={!data && failed === null}>
         {calendars.length > 0 && (
           <details className="all-calendars-list" open={listOpen ?? !phone} onToggle={(e) => setListOpen(e.currentTarget.open)}>
-            <summary>
+            <summary className="fold-summary">
               {t("Kalender", "Calendars")} <small>{t(`${shown} von ${calendars.length}`, `${shown} of ${calendars.length}`)}</small>
             </summary>
             <ul>

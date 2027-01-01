@@ -12,7 +12,7 @@ function download(href: string, name: string) {
   link.click();
   link.remove();
 }
-function button(label: string, text: string, onClick: () => void) {
+export function diagramTool(label: string, text: string, onClick: () => void) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "diagram-tool";
@@ -50,11 +50,11 @@ export function diagramToolbar(url: string, exportUrl: () => Promise<string> = (
   tools.className = "diagram-tools";
   tools.setAttribute("role", "toolbar");
   tools.setAttribute("aria-label", tr("Diagramm", "Diagram"));
-  const expand = button(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () => requestExpand({ from: expand }));
+  const expand = diagramTool(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () => requestExpand({ from: expand }));
   tools.append(
     expand,
-    button(tr("Als SVG herunterladen", "Download SVG"), "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
-    button(tr("Als PNG herunterladen", "Download PNG"), "PNG", () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png"))),
+    diagramTool(tr("Als SVG herunterladen", "Download SVG"), "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
+    diagramTool(tr("Als PNG herunterladen", "Download PNG"), "PNG", () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png"))),
   );
   return tools;
 }

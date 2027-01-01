@@ -405,13 +405,17 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-          # A changed scenes.ts: both versions, for the scenes whose own
-          # definition changed (pr-scenes.ts compares them).
+          # Changed scene files: both versions, one file after the other,
+          # for the scenes whose own definition changed (pr-scenes.ts
+          # compares them).
           sources=""
-          if grep -qx 'scripts/gallery/scenes.ts' "$RUNNER_TEMP/changed.txt"; then
+          if grep -qE '^scripts/gallery/(scenes|helpers)(\.ts$|/)' "$RUNNER_TEMP/changed.txt"; then
             base=$(git merge-base "$BASE" "$HEAD")
-            git show "$base:scripts/gallery/scenes.ts" > "$RUNNER_TEMP/scenes-before.ts" 2>/dev/null || : > "$RUNNER_TEMP/scenes-before.ts"
-            git show "$HEAD:scripts/gallery/scenes.ts" > "$RUNNER_TEMP/scenes-after.ts"
+            scene_files() {
+              git ls-tree -r --name-only "$1" scripts/gallery/helpers.ts scripts/gallery/scenes.ts scripts/gallery/scenes/ | while read -r file; do git show "$1:$file"; done
+            }
+            scene_files "$base" > "$RUNNER_TEMP/scenes-before.ts"
+            scene_files "$HEAD" > "$RUNNER_TEMP/scenes-after.ts"
             sources="--scenes-before $RUNNER_TEMP/scenes-before.ts --scenes-after $RUNNER_TEMP/scenes-after.ts"
           fi
           node --import tsx scripts/gallery/pr-scenes.ts $sources < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/scenes.json"

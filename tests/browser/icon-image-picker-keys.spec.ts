@@ -49,8 +49,12 @@ test("the icon picker's images: grid keys and choosing with Enter", async ({ pag
   await options.first().focus();
   await page.keyboard.press("ArrowRight");
   await expect(options.nth(1)).toBeFocused();
-  await expect(options.nth(1)).toHaveAttribute("tabindex", "0");
-  await expect(options.first()).toHaveAttribute("tabindex", "-1");
+  // Tab leaves the grid, also from an image that is not the Tab stop.
+  await page.keyboard.press("Tab");
+  await expect(grid.locator(":focus")).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");
   await expect(options.nth(1 + columns)).toBeFocused();
   await page.keyboard.press("ArrowUp");

@@ -504,6 +504,21 @@ test("mouse users are not shielded: a click outside leaves drawing and does its 
   await expect(page.getByRole("toolbar", { name: "Zeichenwerkzeuge" })).toBeVisible();
   await expect(handle).toHaveCount(0);
   await expect(page.locator(".ink-shield")).toHaveCount(0);
+  // The menu of a shape near the block's lower edge is not cut off there
+  // (#2026), and its dialog does not end drawing.
+  await page.getByRole("toolbar", { name: "Zeichenwerkzeuge" }).getByRole("radio", { name: "Formen" }).click();
+  const drawing = (await block.locator(".ink-block-surface").boundingBox())!;
+  const bottom = drawing.y + drawing.height;
+  await page.mouse.move(drawing.x + 200, bottom - 150);
+  await page.mouse.down();
+  await page.mouse.move(drawing.x + 400, bottom - 90, { steps: 6 });
+  await page.mouse.up();
+  await page.getByRole("toolbar", { name: "Form bearbeiten" }).getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Größe …" }).click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await size.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(size).toHaveCount(0);
+  await expect(block).toHaveClass(/is-active/);
   await page.locator(".topbar .breadcrumb-workspace").click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("#home");
   await context.close();

@@ -7,7 +7,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.SCREENSHOT_DIR;
 
-async function setup(page: Page, html: string, title: string) {
+async function setup(page: Page, html: string, title: string, toolbar: "show" | "hide" = "show") {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
@@ -15,6 +15,8 @@ async function setup(page: Page, html: string, title: string) {
     return response.json();
   };
   await command({ action: "profile.onboarded" });
+  // Hidden, as for every new account: no room for it above the text.
+  if (toolbar === "hide") await command({ action: "profile.formattingToolbar", formattingToolbar: toolbar });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title });
   const { htmlState } = await import("../../lib/document-server");
@@ -96,10 +98,14 @@ test("the stored text shows while the editor loads, and stays in place when it a
   }
 });
 
-test("the first document on a device: the text starts where the editor's will (no measurement yet)", async ({ page }, info) => {
+// The other specs' account keeps its toolbar.
+test.afterEach(async ({ page }) => {
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.formattingToolbar", formattingToolbar: "show" } });
+});
+for (const toolbar of ["show", "hide"] as const) test(`the first document on a device: the text starts where the editor's will (no measurement yet, toolbar: ${toolbar})`, async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The default is for wide windows while editing.");
   const html = "<h2>Erstes Mal</h2>" + Array.from({ length: 8 }, (_, i) => `<p>Zeile ${i + 1}</p>`).join("");
-  const doc = await setup(page, html, "Erstes Mal");
+  const doc = await setup(page, html, "Erstes Mal", toolbar);
   await startPage(page);
   const held: Route[] = [];
   let open = false;
@@ -107,6 +113,7 @@ test("the first document on a device: the text starts where the editor's will (n
   await page.evaluate((id) => (location.hash = `#page=${id}`), doc.id);
   const preview = page.locator("[data-document-preview]");
   await expect(preview).toContainText("Zeile 3");
+  await expect(preview.locator(".sk-toolbar")).toHaveCount(toolbar === "show" ? 1 : 0);
   const before = await preview.getByText("Zeile 3", { exact: true }).boundingBox();
   const placesBefore = await places(page);
   open = true;

@@ -344,7 +344,7 @@
 .onboarding-setup {
   display: grid;
   gap: 8px;
-  margin: 14px 0 0;
+  margin: 14px 0;
   padding: 0;
   list-style: none;
 }
@@ -367,6 +367,17 @@
   align-items: center;
   gap: 5px;
   text-decoration: none;
+}
+.onboarding-assistant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.onboarding-assistant > p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--secondary);
 }
 .onboarding-light {
   width: 12px;
@@ -404,7 +415,7 @@
 
 /* "Erste Schritte" in the sidebar. */
 .getting-started {
-  margin: 0 8px 8px;
+  margin: 8px;
   padding: 8px 8px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -576,11 +587,13 @@
 .offline-offer-message {
   font-weight: 600;
 }
+/* Below dialogs, menus, the panels, the drawer and the tab bar: it comes by
+   itself, whatever is open. What was asked for lies above the page. */
 .offline-offer {
   position: fixed;
   right: max(16px, var(--safe-right, 0px));
   bottom: max(16px, var(--safe-bottom, 0px));
-  z-index: 60;
+  z-index: 39;
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
@@ -591,12 +604,27 @@
   box-shadow: var(--shadow);
   font-size: var(--text-md);
 }
+.offline-offer.requested {
+  z-index: 60;
+}
+/* On phones above the tab bar; not while the keyboard is up, whose round
+   button lay on "Nicht mehr fragen". */
+@media (max-width: 767.98px) {
+  .offline-offer {
+    --offer-bottom: calc(max(var(--tab-bar-space, 0px), var(--safe-bottom, 0px)) + 12px);
+    bottom: var(--offer-bottom);
+    max-height: calc(100dvh - var(--offer-bottom) - max(16px, var(--safe-top, 0px)));
+  }
+  .app-shell.keyboard-open .offline-offer {
+    display: none;
+  }
+}
 .offline-offer-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.offline-offer-head svg {
+.offline-offer-head > svg {
   flex: none;
   color: var(--blue);
 }

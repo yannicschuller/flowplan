@@ -433,18 +433,6 @@ async function rewrapNeeded(holderId: string, spaces: SpaceFlags[]): Promise<Eme
 
 // ---- Commands (POST /api/command, action "emergency.*") ----
 
-export const EMERGENCY_ACTIONS = [
-  "emergency.designate",
-  "emergency.accept",
-  "emergency.leave",
-  "emergency.remove",
-  "emergency.request",
-  "emergency.cancel",
-  "emergency.deny",
-  "emergency.revoke",
-  "emergency.keys",
-] as const;
-
 const designateInput = z.object({
   email: z.string().trim().min(3).max(320),
   waitDays: z

@@ -12,6 +12,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { CalendarCheck, Check, ClockCounterClockwise, FileText, Folder, FolderSimple, MagnifyingGlass, Rows, Table } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { PageIcon } from "./ui";
 import { markMatches, queryWords, readRecent, recentTargets, searchMoveTargets, type MoveTarget } from "@/lib/move-targets";
 
 // A finger is the main input: no focus on opening (no keyboard popping up).
@@ -30,6 +31,7 @@ const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Ro
 const LEVELS = 12;
 
 type Row = { option: MoveTarget; section: "recent" | "tree" | "results" };
+const rowKey = ({ option, section }: Row) => `${section}:${option.value}`;
 
 export function MoveTargetPicker({
   options,
@@ -58,7 +60,9 @@ export function MoveTargetPicker({
   const t = useT();
   const id = useId();
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(-1);
+  // The highlighted row by what it is, not by its place: the options come
+  // anew when anyone creates or changes a page meanwhile.
+  const [highlighted, setHighlighted] = useState("");
   const list = useRef<HTMLDivElement>(null);
   // Read once per workspace (and again when the options change, e.g. after
   // the destinations of another workspace arrived).
@@ -70,8 +74,15 @@ export function MoveTargetPicker({
   const rows: Row[] = searching
     ? found.results.map((option) => ({ option, section: "results" }))
     : [...recent.map((option) => ({ option, section: "recent" as const })), ...options.map((option) => ({ option, section: "tree" as const }))];
+  const kept = highlighted ? rows.findIndex((row) => rowKey(row) === highlighted) : -1;
   // Typing highlights the best match; the empty field nothing.
-  useEffect(() => setActive(searching ? found.results.findIndex((o) => !o.disabled) : -1), [searching, found]);
+  const active = kept < 0 && searching ? rows.findIndex((row) => !row.option.disabled) : kept;
+  const activeKey = active < 0 ? "" : rowKey(rows[active]);
+  const highlight = (i: number) => setHighlighted(rows[i] ? rowKey(rows[i]) : "");
+  const search = (text: string) => {
+    setQuery(text);
+    setHighlighted("");
+  };
   const optionId = (i: number) => `${id}-o${i}`;
   // Only the list scrolls (scrollIntoView would move the dialog or the
   // page as well, on phones under the keyboard).
@@ -87,12 +98,22 @@ export function MoveTargetPicker({
   useEffect(() => {
     if (active >= 0) reveal(document.getElementById(optionId(active)), false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
-  // On opening, the chosen destination in view (in the tree).
+  }, [activeKey, query]);
+  // The destination chosen from outside (on opening) in view, in the tree,
+  // as soon as it is there; one chosen in the list is in view already.
+  const shown = useRef("");
   useEffect(() => {
-    reveal(list.current?.querySelector<HTMLElement>('[data-section="tree"][aria-selected="true"]'), true);
+    if (!value || value === shown.current) return;
+    const row = list.current?.querySelector<HTMLElement>('[data-section="tree"][aria-selected="true"]');
+    if (!row) return;
+    shown.current = value;
+    reveal(row, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options]);
+  }, [options, value]);
+  const choose = (target: string) => {
+    shown.current = target;
+    onChange(target);
+  };
   const move = (from: number, step: number) => {
     for (let i = from + step; i >= 0 && i < rows.length; i += step) if (!rows[i].option.disabled) return i;
     return from;
@@ -100,19 +121,19 @@ export function MoveTargetPicker({
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => (a < 0 && e.key === "ArrowUp" ? move(rows.length, -1) : move(a, e.key === "ArrowDown" ? 1 : -1)));
+      highlight(active < 0 && e.key === "ArrowUp" ? move(rows.length, -1) : move(active, e.key === "ArrowDown" ? 1 : -1));
     } else if ((e.key === "Home" || e.key === "End") && e.ctrlKey) {
       e.preventDefault();
-      setActive(e.key === "Home" ? move(-1, 1) : move(rows.length, -1));
+      highlight(e.key === "Home" ? move(-1, 1) : move(rows.length, -1));
     } else if (e.key === "Enter") {
       e.preventDefault();
       const row = rows[active];
       if (!row || row.option.disabled) return;
-      onChange(row.option.value);
+      choose(row.option.value);
       onConfirm?.(row.option.value);
     } else if (e.key === "Escape" && query) {
       // The dialog stays open (searchHoldsEscape); the next Escape closes it.
-      setQuery("");
+      search("");
     }
   };
   const marked = (text: string) =>
@@ -133,7 +154,7 @@ export function MoveTargetPicker({
     const selected = o.value === value;
     return (
       <div
-        key={`${section}:${o.value}`}
+        key={rowKey(row)}
         id={optionId(i)}
         role="option"
         aria-selected={selected}
@@ -144,14 +165,14 @@ export function MoveTargetPicker({
         className={`move-target-option${i === active ? " active" : ""}`}
         // The focus stays in the search field.
         onMouseDown={(e) => e.preventDefault()}
-        onMouseMove={() => i !== active && !o.disabled && setActive(i)}
+        onMouseMove={() => i !== active && !o.disabled && highlight(i)}
         onClick={() => {
           if (o.disabled) return;
-          setActive(i);
-          onChange(o.value);
+          highlight(i);
+          choose(o.value);
         }}
       >
-        <Icon className="move-target-icon" size={16} aria-hidden="true" />
+        {o.icon ? <PageIcon name={o.icon} size={16} emojiSize={14} className="move-target-icon" /> : <Icon className="move-target-icon" size={16} aria-hidden="true" />}
         <span className="move-target-text">
           <span className="move-target-label">
             {marked(o.label)}
@@ -183,7 +204,7 @@ export function MoveTargetPicker({
           disabled={disabled}
           value={query}
           placeholder={t("Seite oder Bereich suchen …", "Search a page or space …")}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => search(e.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>

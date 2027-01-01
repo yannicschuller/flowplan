@@ -11,6 +11,8 @@ export default function EmailChangeLink({ token, cancel, ...frame }: AuthFrame &
   const t = useT();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
+    // The link itself was refused: pressing again would not help.
+    [refused, setRefused] = useState(false),
     [done, setDone] = useState<{ email?: string; cancelled?: boolean } | null>(null);
   const go = async () => {
     setBusy(true);
@@ -19,6 +21,7 @@ export default function EmailChangeLink({ token, cancel, ...frame }: AuthFrame &
       setDone(await authRequest<{ email?: string; cancelled?: boolean }>(t, cancel ? "email-cancel" : "email-confirm", { token }));
     } catch (e) {
       setMessage((e as Error).message);
+      setRefused((e as { status?: number }).status === 400);
     } finally {
       setBusy(false);
     }
@@ -51,23 +54,21 @@ export default function EmailChangeLink({ token, cancel, ...frame }: AuthFrame &
         : t("Danach meldest du dich mit dieser Adresse an, und E-Mails von Flowplan kommen hierher.", "You then sign in with this address, and e-mails from Flowplan come here.");
   return (
     <AuthScreen {...frame} screen="email-change" title={title} intro={<p>{intro}</p>}>
-      {done ? (
+      {message && (
+        <div role="alert" className="error">
+          {message}
+        </div>
+      )}
+      {done || !token || refused ? (
         <a className="button primary wide" href="/">
           {t("Zu Flowplan", "Go to Flowplan")}
         </a>
-      ) : token ? (
-        <>
-          {message && (
-            <div role="alert" className="error">
-              {message}
-            </div>
-          )}
-          <button type="button" className={`button wide ${cancel ? "danger-solid" : "primary"}`} disabled={busy} onClick={() => void go()}>
-            {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
-            {cancel ? t("Änderung abbrechen", "Cancel the change") : t("Adresse bestätigen", "Confirm address")}
-          </button>
-        </>
-      ) : null}
+      ) : (
+        <button type="button" className={`button wide ${cancel ? "danger-solid" : "primary"}`} disabled={busy} onClick={() => void go()}>
+          {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
+          {cancel ? t("Änderung abbrechen", "Cancel the change") : t("Adresse bestätigen", "Confirm address")}
+        </button>
+      )}
     </AuthScreen>
   );
 }

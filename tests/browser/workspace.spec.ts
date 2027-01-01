@@ -62,6 +62,11 @@ test("workspace, documents, databases and mobile navigation", async ({
     .getByRole("button", { name: "Produkt-Roadmap", exact: true })
     .first()
     .click();
+  // It opens in the view this account saw last: the calendar, after a run of
+  // this spec on the same server. (On a phone the view one is in has its menu there.)
+  const all = page.getByRole("button", { name: "Alle Aufgaben", exact: true });
+  await expect(all).toBeVisible();
+  if (!(await all.getAttribute("aria-current"))) await all.click();
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();
@@ -216,7 +221,7 @@ test("rich record documents and reusable templates persist", async ({
     .getByRole("button", { name: "Als Vorlage speichern", exact: true })
     .click();
   const template = page.getByRole("dialog", {
-    name: "Datensatzvorlage speichern",
+    name: "Eintragsvorlage speichern",
   });
   await template.getByLabel("Name").fill("Briefing-Vorlage");
   await template
@@ -229,9 +234,9 @@ test("rich record documents and reusable templates persist", async ({
     .click();
   // Record templates sit in the database's "…" menu.
   await page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Datensatzvorlagen" }).click();
+  await page.getByRole("menuitem", { name: "Eintragsvorlagen" }).click();
   await page
-    .getByRole("dialog", { name: "Datensatzvorlagen", exact: true })
+    .getByRole("dialog", { name: "Eintragsvorlagen", exact: true })
     .getByRole("button", { name: "Verwenden", exact: true })
     .click();
   await expect(page.locator(".row-document .tiptap")).toContainText(
@@ -660,8 +665,8 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
     .getByRole("button", { name: "In den Papierkorb", exact: true })
     .click();
   await page
-    .getByRole("dialog", { name: "Einträge löschen", exact: true })
-    .getByRole("button", { name: "Einträge löschen", exact: true })
+    .getByRole("alertdialog", { name: "4 Einträge in den Papierkorb legen?", exact: true })
+    .getByRole("button", { name: "In den Papierkorb", exact: true })
     .click();
   await expect.poll(async () => (await read()).rows.length).toBe(0);
   await page.screenshot({
@@ -869,7 +874,7 @@ test("saved page templates create complete independent databases from the galler
     .click();
   await menuLevel(page);
   await page
-    .getByRole("menuitem", { name: "Als Vorlage speichern", exact: true })
+    .getByRole("menuitem", { name: "Als Vorlage speichern …", exact: true })
     .click();
   const name = `Project template ${testInfo.project.name} ${Date.now()}`;
   const save = page.getByRole("dialog", {
@@ -3413,7 +3418,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       .getByRole("button", { name: "Cover ändern", exact: true })
       .click();
     await dialog
-      .getByRole("button", { name: "Cover #dce7f5", exact: true })
+      .getByRole("button", { name: "Cover Hellblau", exact: true })
       .click();
     await command({
       action: "page.update",
@@ -3427,7 +3432,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       "inzwischen geändert",
     );
     await expect(
-      dialog.getByRole("button", { name: "Cover #dce7f5", exact: true }),
+      dialog.getByRole("button", { name: "Cover Hellblau", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     expect((await guest.request.get(publicUrl)).status()).toBe(404);
     await dialog

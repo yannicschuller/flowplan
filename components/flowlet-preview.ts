@@ -28,7 +28,7 @@ export function mountPreview(element: HTMLElement, options: { plugin: PluginInfo
     preview: {
       async records(op, source, extra, binding) {
         if (binding) {
-          if (op !== "query") throw new Error(tr("In der Vorschau werden echte Datensätze nur gelesen.", "The preview only reads real records."));
+          if (op !== "query") throw new Error(tr("In der Vorschau werden echte Einträge nur gelesen.", "The preview only reads real records."));
           const response = await fetch("/api/flowlets/drafts/records", {
             method: "POST",
             headers: { "Content-Type": "application/json" },

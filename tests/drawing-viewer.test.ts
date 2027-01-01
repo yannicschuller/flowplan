@@ -29,7 +29,7 @@ import {
   zoomAt,
   type Pt,
 } from "../lib/drawing-geometry";
-import { BYBLOCK, BYLAYER, DWG_READABLE, INK, aciColor, drawingUnit, dwgVersion, mtextAnchor, plainMText, plainText, resolveColor, textAnchor } from "../lib/drawing-model";
+import { BYBLOCK, BYLAYER, DWG_READABLE, INK, aciColor, drawingUnit, dwgVersion, mtextAnchor, paperColor, plainMText, plainText, resolveColor, textAnchor } from "../lib/drawing-model";
 import { buildScene, initialVisibility, layerCounts, setAllLayers, shownBatches, shownBounds, shownTexts, toggleLayer, type DrawingScene } from "../lib/drawing-scene";
 import { decodeDxf, isBinaryDxf, readDxf } from "../lib/drawing-dxf";
 import { readDwgDatabase } from "../lib/drawing-dwg";
@@ -122,6 +122,14 @@ test("AutoCAD colours: the index, true colours, BYLAYER, BYBLOCK and ink", () =>
   assert.equal(resolveColor({ aci: BYBLOCK }, red, 0x0000ff), 0x0000ff);
   assert.equal(resolveColor({ aci: BYBLOCK }, red), INK);
   assert.equal(resolveColor({ aci: 7 }, red), INK);
+  // As drawn, and as the layer list shows it: what the paper would swallow
+  // is ink, like colour 7.
+  const blue = aciColor(5)!,
+    yellow = aciColor(2)!;
+  assert.equal(paperColor(blue, "light"), "#0000ff");
+  assert.equal(paperColor(blue, "dark"), paperColor(INK, "dark"));
+  assert.equal(paperColor(yellow, "dark"), "#ffff00");
+  assert.equal(paperColor(yellow, "light"), paperColor(INK, "light"));
   assert.equal(resolveColor({ aci: 257, rgb: 0x123456 }, red), 0x123456);
   assert.equal(resolveColor({ aci: BYLAYER }, { aci: 257, rgb: 0xabcdef }), 0xabcdef);
 });

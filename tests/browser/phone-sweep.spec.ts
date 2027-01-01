@@ -90,7 +90,7 @@ test("nothing is cut off, covered or too small on a phone, whatever the content"
   const views: [string, string][] = [
     ["Seite", `page=${doc}`],
     ["Tabelle", `page=${db}`],
-    ["Datensatz", `page=${db}&row=${first}`],
+    ["Eintrag", `page=${db}&row=${first}`],
     ["Start", "home"],
     ["Posteingang", "inbox"],
     ["Meine Aufgaben", "tasks"],

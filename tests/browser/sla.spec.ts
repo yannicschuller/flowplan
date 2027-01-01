@@ -36,6 +36,11 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   await page.getByRole("menuitem", { name: /SLA \(Fristen\)/ }).click();
   const dialog = page.getByRole("dialog", { name: /^SLA ·/ });
   await dialog.getByLabel("SLA für neue Einträge verfolgen").check();
+  // The buttons in a row of fields are as high as the field beside them.
+  const holiday = (await dialog.getByLabel("Feiertag", { exact: true }).boundingBox())!,
+    addHoliday = (await dialog.getByRole("button", { name: "Feiertag hinzufügen" }).boundingBox())!;
+  expect(Math.abs(holiday.height - addHoliday.height)).toBeLessThan(1);
+  expect(Math.abs(holiday.y - addHoliday.y)).toBeLessThan(1);
   // Hours that end before they begin: said right there, nothing is sent (#1640).
   await dialog.getByLabel("Von", { exact: true }).fill("23:00");
   await dialog.getByLabel("Bis", { exact: true }).fill("08:00");
@@ -79,5 +84,14 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
 
   const state = await (await page.request.get(`/api/pages/${db.id}/rows/${row.id}/sla`)).json();
   expect(state).toMatchObject({ enabled: true, tracked: true, state: "paused", active: "resolution" });
+
+  // In a language whose week starts on Sunday the working days do as well.
+  await page.context().addCookies([{ name: "flowplan-lang", value: "en-US", url: origin }]);
+  await page.goto(`/#page=${db.id}`);
+  await page.reload();
+  await page.getByRole("button", { name: "More tools" }).click();
+  await menuLevel(page, "Rules");
+  await page.getByRole("menuitem", { name: /SLA \(deadlines\)/ }).click();
+  await expect(page.getByRole("group", { name: "Working days" }).locator("label")).toHaveText(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
   expect(errors).toEqual([]);
 });

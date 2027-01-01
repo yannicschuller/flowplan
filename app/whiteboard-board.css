@@ -377,7 +377,7 @@ a.wb-mention:has(.wb-mention-icon)::before {
   object-fit: contain;
   background: var(--white);
 }
-.wb-pdf .wb-embed-bar .wb-pdf-ink[aria-pressed="true"] {
+.wb-pdf .wb-embed-bar .wb-pdf-ink.active {
   color: var(--paint-orange-70-2);
 }
 .wb-pdf-failed {
@@ -720,10 +720,15 @@ p.wb-frame-notes {
   padding-left: 6px;
   color: var(--muted);
 }
+.wb-search-row:has(input:focus) {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--focus-border);
+}
 .wb-search-row input {
   flex: 1;
   min-width: 0;
   border: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--text);
   outline: none;
@@ -857,6 +862,88 @@ p.wb-frame-notes {
   color: var(--text) !important;
 }
 
+/* ---------- Menus, panels and cards as a phone's sheet (board-sheet.tsx) ---------- */
+/* The sheet has the frame, the place and the scrolling. */
+.wb-menu-sheet .wb-arrange-menu,
+.wb-panel-sheet .wb-panel,
+.wb-comment-sheet .wb-comment-popover,
+.wb-device-card-sheet .wb-device-card {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-base);
+  animation: none;
+}
+.wb-menu-sheet .wb-arrange-menu > button,
+.wb-menu-sheet .wb-arrange-row button {
+  min-height: var(--control-touch);
+}
+.wb-menu-sheet .wb-arrange-menu > button {
+  font-size: var(--text-base);
+}
+.wb-menu-sheet .wb-arrange-row {
+  flex-wrap: wrap;
+}
+.wb-menu-sheet .wb-arrange-row button {
+  flex: 1 1 auto;
+}
+.wb-menu-sheet form {
+  gap: var(--space-2);
+}
+.wb-menu-sheet form > :is(input, .button),
+.wb-panel-sheet .wb-panel :is(input:not([type="checkbox"]), .fp-select, .button) {
+  min-height: var(--control-touch);
+}
+.wb-menu-sheet form > input {
+  font-size: var(--text-lg);
+}
+.wb-menu-sheet .wb-tags-edit {
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+.wb-menu-sheet .wb-tags-edit .wb-tag {
+  min-height: var(--control-touch);
+  padding-inline: var(--space-3) !important;
+  font-size: var(--text-base);
+}
+.wb-menu-sheet :is(.wb-table-swatches, .color-picker-recent) {
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+.wb-menu-sheet .wb-table-swatches :is(.wb-swatch, .wb-own-color-button),
+.wb-menu-sheet .wb-arrange-menu .color-picker-recent .ink-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+.wb-menu-sheet .wb-table-swatches :is(.wb-swatch, .wb-own-color-button)::after,
+.wb-menu-sheet .wb-arrange-menu .color-picker-recent .ink-swatch::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.wb-comment-sheet .wb-comment-thread {
+  max-height: none;
+  overflow: visible;
+}
+.wb-device-card-sheet .wb-device-card dl > div {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.wb-device-card-sheet .wb-device-card-copy {
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-touch);
+  min-height: var(--control-touch);
+}
+
 /* ---------- Dialogs ---------- */
 /* Choosing the pages of a PDF (#455, pdf-pages-dialog.tsx). */
 .wb-pdf-pick-ranges {
@@ -866,6 +953,7 @@ p.wb-frame-notes {
   flex-wrap: wrap;
 }
 .wb-pdf-pick-ranges label {
+  margin: 0;
   font-weight: 600;
 }
 .wb-pdf-pick-ranges input {
@@ -891,6 +979,7 @@ p.wb-frame-notes {
   display: grid;
   gap: 4px;
   justify-items: center;
+  margin: 0;
   padding: 4px;
   border: 2px solid transparent;
   border-radius: var(--radius-md);
@@ -928,6 +1017,7 @@ p.wb-frame-notes {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
 }
 .wb-embed-form {
   margin-bottom: 16px;
@@ -1019,14 +1109,15 @@ p.wb-frame-notes {
   bottom: -9px;
   cursor: nwse-resize;
 }
-.wb-crop-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
 .wb-crop-actions .spacer {
   flex: 1;
+}
+/* Phones: "Ganzes Bild zeigen" has a line of its own, so the other two stay
+   together. */
+@media (max-width: 600px) {
+  .wb-crop-actions > .button:first-child {
+    flex: 1 0 100%;
+  }
 }
 .wb-export-form {
   display: grid;
@@ -1049,7 +1140,12 @@ p.wb-frame-notes {
   font-size: var(--text-md);
 }
 .wb-template-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
   margin-bottom: 10px;
+}
+.wb-template-tabs > button {
+  flex: 1 1 auto;
 }
 .wb-template-categories {
   display: flex;
@@ -1074,7 +1170,9 @@ p.wb-frame-notes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 10px;
-  margin-top: 10px;
+  /* The padding is room for the cards' focus ring; they stay as wide as the
+     fields above. */
+  margin: 10px -2px 0;
   max-height: min(60vh, 560px);
   overflow-y: auto;
   padding: 2px;
@@ -1082,6 +1180,9 @@ p.wb-frame-notes {
 .wb-template-card,
 .wb-template-card.own > button:first-child {
   display: grid;
+  /* As wide as the card: a button centres its content, and a column of its
+     own width shrank around a short text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   align-content: start;
   padding: 8px;
@@ -1438,14 +1539,14 @@ p.wb-frame-notes {
 }
 
 /* A player from a table cell. */
-.wb-player {
+.wb-video-player {
   aspect-ratio: 16 / 9;
   width: 100%;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--black);
 }
-.wb-player iframe {
+.wb-video-player iframe {
   width: 100%;
   height: 100%;
   border: 0;
@@ -1505,11 +1606,12 @@ p.wb-frame-notes {
 
 /* "Mehr" in the style bar's text formats (#1084, item-tools.tsx). */
 .wb-more-menu {
-  min-width: 250px;
+  min-width: 290px;
   gap: 2px;
 }
 .wb-more-menu .wb-arrange-row button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   font-size: var(--text-sm);
   text-align: center;
 }
@@ -1536,6 +1638,13 @@ p.wb-frame-notes {
 .wb-more-menu .wb-font-patrick {
   font-family: "Patrick Hand", "Comic Sans MS", cursive;
   font-size: var(--text-base);
+}
+/* "Größe …", "Start …" and "Ende …" (#2026, element-menu.tsx). */
+@media (pointer: coarse) {
+  .whiteboard .wb-style-bar .wb-arrange-menu.wb-element-menu button,
+  .whiteboard .wb-style-bar .wb-arrange-menu button.wb-element-entry {
+    min-height: 44px;
+  }
 }
 
 /* ---------- Mind maps (components/whiteboard/mindmap.tsx) ---------- */
@@ -1837,7 +1946,7 @@ p.wb-frame-notes {
 }
 .wb-flowlet.is-active {
   pointer-events: auto;
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .wb-flowlet-body {
