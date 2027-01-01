@@ -30,6 +30,9 @@ export type { StudyCard, StudyModel, StudyFit, StudyOverview, StudySide } from "
 
 // The most the server gives at once (lib/study.ts MAX_BATCH).
 const BATCH = 50;
+// A rating that waited longer than this is sent with the time it was made:
+// else it counts when it arrives (a device's clock may be wrong).
+const LATE = 10_000;
 // The server said no to this rating for good: a card that is gone, a deck
 // one may no longer study. Anything else is over some time.
 const refusedForGood = (e: unknown) => e instanceof ApiError && !e.transient && e.status >= 400 && e.status < 500 && ![401, 408, 425, 429].includes(e.status);
@@ -110,7 +113,8 @@ export function StudyFocus({
           if (left.current.delete(reviewId)) await dropReviews([reviewId]).catch(() => undefined);
         };
         try {
-          const deck = await api<Ready & { review: { memory: Memory } }>("/api/command", { action: "study.review", id: reviewId, pageId, rowId: card.rowId, sub: card.sub, rating, zone, durationMs, ...view });
+          const late = Date.now() - review.reviewedAt > LATE ? { reviewedAt: review.reviewedAt } : {};
+          const deck = await api<Ready & { review: { memory: Memory } }>("/api/command", { action: "study.review", id: reviewId, pageId, rowId: card.rowId, sub: card.sub, rating, zone, durationMs, ...late, ...view });
           await settled();
           return { deck };
         } catch (e) {

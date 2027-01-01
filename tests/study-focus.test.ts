@@ -31,7 +31,7 @@ const request = <T,>(result: T) => {
     }),
 };
 
-type Call = { body: { action: string; id: string; rowId: string; rating: number }; answer: (status: number, value?: Record<string, unknown>) => Promise<void> };
+type Call = { body: { action: string; id: string; rowId: string; rating: number; reviewId?: string; reviewedAt?: number }; answer: (status: number, value?: Record<string, unknown>) => Promise<void> };
 const calls: Call[] = [];
 let batch: unknown;
 globalThis.fetch = ((url: string, init?: RequestInit) => {
@@ -125,6 +125,22 @@ test("ratings still on their way when the page goes away are left on the device 
   await calls[1].answer(200, { ...deck(0), review: {} });
   assert.deepEqual(view.waiting(), []);
   assert.equal(calls.length, 2);
+});
+
+test("a rating that waited long in the line counts when it was made, one that did not when it arrives", async (t) => {
+  const view = await open(t);
+  await view.rate();
+  await view.rate();
+  const made = Date.now();
+  // The phone was locked until the next day.
+  const real = Date.now;
+  t.after(() => void (Date.now = real));
+  Date.now = () => real() + 86_400_000;
+  await calls[0].answer(200, { ...deck(0), review: {} });
+  Date.now = real;
+  assert.equal(calls[0].body.reviewedAt, undefined);
+  assert.ok(Math.abs(calls[1].body.reviewedAt! - made) < 5000);
+  await calls[1].answer(200, { ...deck(0), review: {} });
 });
 
 // Last: the tab asks the server for nothing any more afterwards.
