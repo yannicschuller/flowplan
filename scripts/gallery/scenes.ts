@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
-import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, secondLevel, waitDialog } from "./helpers";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, menuEntry, secondLevel, waitDialog } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
 import { whiteboardToolScenes } from "./scenes/whiteboard";
 import { notebookScenes } from "./scenes/notebook";
@@ -1063,6 +1063,26 @@ const folderScenes: Scene[] = [
       await folderDates(page);
       await button(page, "Actions for Offer kitchen.pdf").click();
       await page.getByRole("menuitem", { name: "Move …" }).waitFor();
+    },
+  },
+  {
+    id: "folder-to-record",
+    group: "Dialogs",
+    title: "Folder: a file as a record in a database",
+    covers: ["components/folder-view.tsx", "components/media-target-dialog.tsx", "app/media-reuse.css"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (record)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await folderDates(page);
+      // A page another scene makes now does not arrive: with a new list of
+      // pages the dialog's list jumps to the chosen one.
+      await page.route((url) => url.pathname === "/api/bootstrap", () => {});
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await menuEntry(page, "As a record in a database …");
+      const target = dialog(page, "As a record in a database");
+      await target.getByRole("option", { name: "Projects", exact: true }).first().click();
+      await target.getByRole("checkbox", { name: "Add a Files property" }).waitFor();
     },
   },
   {

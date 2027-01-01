@@ -8407,7 +8407,7 @@
    "heading": "Mit Dateien arbeiten",
    "anchor": "mit-dateien-arbeiten",
    "paragraphs": [
-    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren … und In Seite einfügen …. {since=0.18.0} Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
+    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren …, Als Eintrag in Datenbank … und In Seite einfügen …. {since=0.18.0} Die letzten beiden verwenden die Datei wieder: Sie bleibt im Ordner und wird nicht kopiert. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
     "Taste Wirkung",
     "Pfeiltasten Zur nächsten oder vorigen Datei",
     "Leertaste Auswählen, mit Umschalt bis hierher",
@@ -12728,7 +12728,7 @@
     "– In einem Dokument: Tippe /mediathek (oder /media) und wähle Aus der Mediathek. Suche nach dem Namen, filtere Bilder oder Dokumente und klicke eine Datei an: Sie erscheint als derselbe Block wie beim Hochladen – ein Bild, eine PDF-Karte, eine Dateikarte. Vom Gerät hochladen … im selben Dialog führt zum gewohnten Hochladen.",
     "– Als Cover: In Cover ändern listet der Reiter Mediathek die Bilder des Arbeitsbereichs.",
     "– Mit @: Der Erwähnen-Dialog findet auch Dateien nach ihrem Namen und fügt einen Link auf die Datei ein.",
-    "– Aus Medien: Das Menü jeder Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
+    "– Aus Medien oder einem Ordner: Das Menü einer Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
     "Bei Dateien aus einem Ordner nennt Medien den Ordner und öffnet ihn mit einem Klick. Ihr Menü hat Verschieben …, das Menü jeder Datei unter Mehr auch In Ordner kopieren …. {since=0.17.0}",
     "Beim Wiederverwenden wird die Datei nicht kopiert: Sie bleibt eine Datei ihrer Seite, belegt den Speicher einmal und behält ihre Adresse. Wer die Seite lesen kann, in die du sie eingefügt hast, sieht sie dort – solange die Seite sie zeigt, auch über einen Freigabelink oder eine Veröffentlichung dieser Seite. Sonst bekommt niemand so Zugriff: Eine Datei einer privaten Seite bleibt allen verborgen, die weder diese Seite noch eine Seite lesen können, die sie zeigt. In verschlüsselten Bereichen lassen sich Dateien nicht wiederverwenden. Eine Datei im Papierkorb fehlt überall, wo sie gezeigt wird."
    ]
@@ -31462,7 +31462,7 @@
    "heading": "Work with files",
    "anchor": "work-with-files",
    "paragraphs": [
-    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder … and Insert into page …. {since=0.18.0} Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
+    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder …, As a record in a database … and Insert into page …. {since=0.18.0} The last two reuse the file: it stays in the folder and isn't copied. Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
     "Key Effect",
     "Arrow keys To the next or previous file",
     "Space Select, with Shift up to here",
@@ -35779,7 +35779,7 @@
     "– In a document: type /media (or /mediathek) and choose From the media library. Search by name, filter Images or Documents and click a file: it appears as the same block as an upload – a picture, a PDF card, a file card. Upload from device … in the same dialog leads to the usual upload.",
     "– As a cover: in Change cover, the Media library tab lists the images of the workspace.",
     "– With @: the mention dialog also finds files by name and inserts a link to the file.",
-    "– From Media: every file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
+    "– From Media or a folder: a file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
     "For files from a folder, Media names the folder and opens it with a click. Their menu has Move …, and every file's menu has Copy to folder … under More. {since=0.17.0}",
     "Reusing doesn't copy the file: it stays a file of its page, takes up storage once and keeps its address. Whoever can read the page you inserted it into sees it there – as long as that page shows it, also through a share link or a publication of that page. Nobody else gets access this way: a file of a private page stays hidden from people who can read neither that page nor one that shows it. In encrypted spaces files can't be reused. A file moved to the trash is missing everywhere it is shown."
    ]
