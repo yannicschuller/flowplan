@@ -10136,6 +10136,7 @@ export default function WorkspaceApp({
                     reloadRef={reload}
                     workspaceId={boot.workspace.id}
                     cachePolicy={cachePolicy}
+                    live={live}
                     offlineQueue={offlineQueue}
                   />
                 );
@@ -11830,6 +11831,7 @@ export default function WorkspaceApp({
         onChanged={() => void refresh().catch(() => {})}
         workspaceId={boot.workspace.id}
         cachePolicy={cachePolicy}
+        live={live}
         offlineQueue={offlineQueue}
       />
     )}
