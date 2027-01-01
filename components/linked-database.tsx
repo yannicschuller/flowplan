@@ -55,6 +55,7 @@ type LinkedData = DatabaseData & {
 // The server's own no (no access any more, the database gone), unlike an
 // answer that did not come or a session that ended.
 const refused = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
+const MESSAGE_MS = 10_000;
 function LinkedDatabaseView({
   node,
   extension,
@@ -69,6 +70,8 @@ function LinkedDatabaseView({
     hostRow = context().rowId,
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
+    // Of a change or the title: goes with the next one or after a while
+    // (MESSAGE_MS), not with a reload that comes meanwhile.
     [error, setError] = useState(""),
     // Why the database itself did not come; null while it loads.
     [failed, setFailed] = useState<unknown>(null);
@@ -103,6 +106,11 @@ function LinkedDatabaseView({
         hostLocked: data.hostLocked,
       })
     : null;
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(""), MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
   const lockedRef = useRef(false);
   lockedRef.current = !!access?.reading;
   const { shown, run } = useInstantChanges(data, { id: context().userId, name: context().members.find((m) => m.id === context().userId)?.name ?? "" });
@@ -132,7 +140,6 @@ function LinkedDatabaseView({
           tag.current = next.tag;
         }
         setFailed(null);
-        setError("");
       }
     } catch (error) {
       if (alive.current && request === sequence.current) {
@@ -140,6 +147,7 @@ function LinkedDatabaseView({
         // over a failed refresh; the next one brings it up to date.
         if (refused(error)) {
           setData(null);
+          setError("");
           tag.current = null;
         }
         setFailed(error);
@@ -240,6 +248,11 @@ function LinkedDatabaseView({
         sending.current = turn.catch(() => {});
         return turn;
       });
+    } catch (error) {
+      // Refused, often because of somebody else's change: only a change that
+      // went through brings the data with it.
+      missed.current = true;
+      throw error;
     } finally {
       busy.current--;
       if (!busy.current && missed.current) {
@@ -329,6 +342,7 @@ function LinkedDatabaseView({
             onNamed={(title) => {
               setNaming(false);
               setNamed(title);
+              setError("");
             }}
             onError={setError}
           />
@@ -351,7 +365,13 @@ function LinkedDatabaseView({
       {error && (
         <div className="linked-database-error" role="status">
           {error}
-          <button className="button compact" onClick={() => void load()}>
+          <button
+            className="button compact"
+            onClick={() => {
+              setError("");
+              void load();
+            }}
+          >
             {t("Erneut laden", "Reload")}
           </button>
         </div>
