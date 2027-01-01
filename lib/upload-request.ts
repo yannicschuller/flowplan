@@ -17,7 +17,7 @@ import { id, one, transaction } from "./db";
 import { isEncryptedPage } from "./e2ee-server";
 import { createFilePage, filePagePlace } from "./file-pages";
 import { createFileRecord, fileFieldChoiceOf, resolveFileField } from "./file-records";
-import { placeholderForUpload, storePlaceholder } from "./image-placeholders";
+import { placeholderForUpload, storedPlaceholder, storePlaceholder } from "./image-placeholders";
 import { enforceQuota } from "./instance-ops";
 import { requireUnlocked } from "./journal-extras";
 import { imageMimes } from "./page-appearance";
@@ -298,7 +298,8 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const existing = await reusableFile(user, p, { sha256, name, size: file.size });
     if (existing) {
       if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
-      return { ...fileAnswer(existing), reused: true };
+      const placeholder = await storedPlaceholder(existing.id);
+      return { ...fileAnswer(existing), reused: true, ...(placeholder ? { placeholder } : {}) };
     }
   }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).

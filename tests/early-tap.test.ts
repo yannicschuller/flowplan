@@ -11,6 +11,7 @@ const wait = () => new Promise((done) => setTimeout(done, 5));
 class Button {
   attributes = new Map<string, string>();
   clicks = 0;
+  presses: string[] = [];
   isConnected = true;
   inert = false;
   hidden = false;
@@ -19,6 +20,13 @@ class Button {
   constructor(private inShell = true) {}
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
+  }
+  getAttribute(name: string) {
+    return this.attributes.get(name) ?? null;
+  }
+  dispatchEvent(event: Event) {
+    this.presses.push(event.type);
+    return true;
   }
   removeAttribute(name: string) {
     this.attributes.delete(name);
@@ -51,6 +59,20 @@ function drawn({ dialog = false } = {}) {
     listens: () => !!listener,
   };
 }
+
+test("a menu's button gets the press it opens with, every other one only its click", async () => {
+  (globalThis as { PointerEvent?: unknown }).PointerEvent ??= Event;
+  const [menu, other] = [new Button(), new Button()];
+  menu.setAttribute("aria-haspopup", "menu");
+  for (const button of [menu, other]) {
+    drawn().tap(button);
+    await wait();
+    replayEarlyTap();
+    await wait();
+    assert.equal(button.clicks, 1);
+  }
+  assert.deepEqual([menu.presses, other.presses], [["pointerdown"], []]);
+});
 
 test("the last tap before the workspace answers is carried out, once", async () => {
   const page = drawn();

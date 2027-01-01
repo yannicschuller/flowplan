@@ -98,7 +98,7 @@ test("public forms accept file uploads, enforce limits and ignore injected file 
   await expect(form.locator(".survey-nav")).toBeVisible();
   await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("Kim");
   await expect(group.getByRole("listitem")).toHaveCount(1);
-  await expect(form.getByRole("alert")).toHaveCount(0);
+  await expect(form.locator("form").getByRole("alert")).toHaveCount(0);
   await expect(send).toBeEnabled();
   expect((await read()).rows).toHaveLength(0);
   await sending.release();

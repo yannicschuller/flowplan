@@ -7,6 +7,8 @@ import { test, expect, type Page } from "@playwright/test";
 // reload brings only the pages that changed. Requests are held back here, so
 // nothing depends on speed.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+// Requests the service worker answers bypass page.route.
+test.use({ serviceWorkers: "block" });
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -170,27 +172,29 @@ test("a tap asks for its page once, a finger that scrolls asks for none", async 
 test("a reload of the workspace brings only the pages that changed", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same requests on phones; the tree is in the drawer there.");
   const { command, create } = await setup(page);
-  const [first, second] = [await create("Bleibt"), await create("Heißt bald anders")];
+  const at = Date.now();
+  const [first, second] = [await create(`Bleibt ${at}`), await create(`Heißt bald anders ${at}`)];
   await page.goto("/#home");
   await ready(page);
   const tree = page.locator("aside.sidebar");
-  await expect(tree.getByRole("treeitem", { name: "Heißt bald anders" })).toBeVisible();
-  type Answer = { pages?: unknown[]; pagesSlim?: unknown; pagesDelta?: { changed: (string | { id: string })[]; removed: string[] } };
+  await expect(tree.getByRole("treeitem", { name: `Heißt bald anders ${at}` })).toBeVisible();
+  type Answer = { pages?: unknown[]; pagesSlim?: unknown; pagesDelta?: { changed: (string | { id: string; deleted_at?: string | null })[]; removed: string[] } };
   const answers: Answer[] = [];
   page.on("response", async (response) => {
     const url = new URL(response.url());
     if (url.pathname === "/api/bootstrap" && url.searchParams.get("pages") === "slim" && response.status() === 200) answers.push(await response.json().catch(() => ({})));
   });
   const changed = () => page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
-  await command({ action: "page.update", pageId: second, patch: { title: "Heißt anders" } });
+  await command({ action: "page.update", pageId: second, patch: { title: `Heißt anders ${at}` } });
   await changed();
-  await expect(tree.getByRole("treeitem", { name: "Heißt anders" })).toBeVisible({ timeout: 15_000 });
-  await expect(tree.getByRole("treeitem", { name: "Bleibt" })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: `Heißt anders ${at}` })).toBeVisible({ timeout: 15_000 });
+  await expect(tree.getByRole("treeitem", { name: `Bleibt ${at}` })).toBeVisible();
   await expect.poll(() => answers.some((a) => a.pagesDelta?.changed.some((p) => typeof p !== "string" && p.id === second))).toBe(true);
   await command({ action: "page.delete", pageId: first });
   await changed();
-  await expect(tree.getByRole("treeitem", { name: "Bleibt" })).toHaveCount(0, { timeout: 15_000 });
-  await expect(tree.getByRole("treeitem", { name: "Heißt anders" })).toBeVisible();
-  await expect.poll(() => answers.some((a) => a.pagesDelta?.removed.includes(first))).toBe(true);
+  await expect(tree.getByRole("treeitem", { name: `Bleibt ${at}` })).toHaveCount(0, { timeout: 15_000 });
+  await expect(tree.getByRole("treeitem", { name: `Heißt anders ${at}` })).toBeVisible();
+  // In the trash it is still a page of the workspace.
+  await expect.poll(() => answers.some((a) => a.pagesDelta?.changed.some((p) => typeof p !== "string" && p.id === first && !!p.deleted_at))).toBe(true);
   expect(answers.every((a) => !a.pages)).toBe(true);
 });

@@ -51,16 +51,21 @@ test("a large export says which page it is at; cancelled it stays in the dialog,
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const job = "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00";
-  let state: object = { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true };
+  // The server's own exports, held at a page of many until released: a
+  // download cannot be answered by page.route.
+  let held = true;
+  const jobs: string[] = [];
   const cancelled: string[] = [];
-  await page.route("**/api/markdown-export?background=1", (route) => route.fulfill({ status: 202, json: { job } }));
-  await page.route("**/api/import/source/job**", (route) => {
-    if (route.request().method() !== "POST") return route.fulfill({ json: state });
-    cancelled.push(route.request().postDataJSON().id);
-    return route.fulfill({ json: { cancelled: true } });
+  await page.route("**/api/markdown-export?background=1", async (route) => {
+    const response = await route.fetch();
+    jobs.push(((await response.json()) as { job: string }).job);
+    return route.fulfill({ response });
   });
-  await page.route("**/api/export/file?*", (route) => route.fulfill({ contentType: "application/zip", headers: { "Content-Disposition": 'attachment; filename="bereich.zip"' }, body: "PK" }));
+  await page.route("**/api/import/source/job**", (route) => {
+    if (route.request().method() === "POST") cancelled.push(route.request().postDataJSON().id);
+    else if (held) return route.fulfill({ json: { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } });
+    return route.continue();
+  });
   await page.goto("/#settings/data");
   const open = page.getByRole("button", { name: "Bereich exportieren …" });
   await open.click();
@@ -72,17 +77,17 @@ test("a large export says which page it is at; cancelled it stays in the dialog,
   await expect(start).toBeEnabled();
   await expect(dialog.getByRole("progressbar")).toHaveCount(0);
   await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await expect.poll(() => cancelled).toEqual([job]);
+  await expect.poll(() => cancelled).toEqual([jobs[0]]);
 
   await start.click();
   await expect(dialog.getByRole("progressbar")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Der Export läuft im Hintergrund weiter.")).toBeVisible();
-  state = { status: "done", result: { file: "1c9f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f11", size: 2 } };
-  await expect(page.getByText("Der Export ist fertig.")).toBeVisible();
+  held = false;
+  await expect(page.getByText("Der Export ist fertig.")).toBeVisible({ timeout: 30_000 });
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Herunterladen", exact: true }).click();
-  expect((await download).suggestedFilename()).toBe("bereich.zip");
+  expect((await download).suggestedFilename()).toMatch(/\.zip$/);
   expect(cancelled).toHaveLength(1);
 });

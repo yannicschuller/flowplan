@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { readExportZip } from "../helpers/read-export-zip";
+import { savesText } from "./document-save";
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -87,15 +88,13 @@ test("Markdown downloads flush pending edits and ZIP exports include children an
     const data = route.request().postDataJSON();
     // Only the typed text is held back (a phone's editor may save the
     // empty document once when it opens).
-    if (data.action === "document.sync" && data.html?.includes("Unsaved export text")) await gate;
+    if (savesText(data, "Unsaved export text")) await gate;
     await route.continue();
   });
   try {
     const pending = page.waitForRequest(
       (req) =>
-        req.url().endsWith("/api/command") &&
-        req.postDataJSON()?.action === "document.sync" &&
-        req.postDataJSON()?.html?.includes("Unsaved export text"),
+        req.url().endsWith("/api/command") && savesText(req.postDataJSON(), "Unsaved export text"),
     );
     await editor.click();
     await page.keyboard.insertText("Unsaved export text");

@@ -30,6 +30,10 @@ export function replayEarlyTap() {
   el.removeAttribute(PRESSED);
   // After the effects of this first render.
   setTimeout(() => {
-    if (el.isConnected && !el.closest('[inert],[aria-hidden="true"]') && !document.querySelector('[role="dialog"][aria-modal="true"]')) el.click();
+    if (el.isConnected && !el.closest('[inert],[aria-hidden="true"]') && !document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      // A menu opens with the press, not with the click after it.
+      if (el.getAttribute("aria-haspopup") === "menu") el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+      el.click();
+    }
   }, 0);
 }

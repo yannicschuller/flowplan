@@ -42,6 +42,17 @@ test("a page tapped in the sidebar before the app answers opens", async ({ page 
   await expect(page.locator("textarea.page-title")).toHaveValue(title, { timeout: 20_000 });
 });
 
+test("a menu pressed in the sidebar before the app answers opens", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "On phones the sidebar is in the drawer.");
+  const answer = await drawnOnly(page);
+  const button = page.locator("aside.sidebar .workspace-switch");
+  await button.click();
+  await expect(button).toHaveAttribute("data-pressing", "row");
+  await answer();
+  await expect(button).toHaveAttribute("aria-expanded", "true", { timeout: 30_000 });
+  await expect(page.getByRole("menu")).toBeVisible();
+});
+
 test("the phone's tab bar: the last of several early taps counts", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The tab bar is the phone's.");
   const answer = await drawnOnly(page);

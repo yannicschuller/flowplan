@@ -153,7 +153,7 @@ test("the record menu acts on the whole selection, not only on the records loade
   await tableRows(page).first().click({ button: "right" });
   const sent = page.waitForRequest((r) => !!r.postData()?.includes('"rows.bulk"'));
   await page.getByRole("menuitem", { name: "225 in den Papierkorb", exact: true }).click();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "In den Papierkorb", exact: true }).click();
   expect(JSON.parse((await sent).postData()!).rows).toHaveLength(225);
   // All of them come back with one request.
   const undone = page.waitForRequest((r) => !!r.postData()?.includes('"undo.batch"'));

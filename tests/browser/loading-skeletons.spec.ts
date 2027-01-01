@@ -76,7 +76,7 @@ async function openInApp(page: Page, hash: string) {
   await page.evaluate((target) => (location.hash = target), hash);
 }
 
-test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }) => {
+test("a document's placeholder has the loaded document's column, icon and title in their places", async ({ page }, info) => {
   const { errors, create } = await setup(page);
   // Two lines and more: the text below stands where it will stand all the same.
   const name = `Platzhalter Dokument mit einem Titel, der über mehr als eine Zeile läuft, damit auch das gemessen wird ${Date.now()}`;
@@ -95,7 +95,8 @@ test("a document's placeholder has the loaded document's column, icon and title 
   const column = await box(page, '.page-skeleton[data-skeleton="document"]');
   const icon = await box(page, ".page-skeleton .sk-icon-box");
   const title = await box(page, ".page-skeleton .sk-title-box");
-  const toolbar = await box(page, ".page-skeleton .sk-toolbar");
+  // A phone's toolbar shows while one writes, not above the text.
+  const toolbar = info.project.name === "desktop" ? await box(page, ".page-skeleton .sk-toolbar") : null;
   await expect(page.locator(".page-skeleton .sk-title-box")).toHaveText(name);
   await expect(page.locator(".page-skeleton .sk-icon-box .sk")).toHaveCount(0);
   // Nothing that looks for the page finds the placeholder.
@@ -106,7 +107,7 @@ test("a document's placeholder has the loaded document's column, icon and title 
   expectNear(column, await box(page, "article.page-content"), "column");
   expectNear(icon, await box(page, ".large-page-icon"), "icon", ["x", "y"]);
   expectNear(title, await box(page, "textarea.page-title"), "title", ["x", "y", "width", "height"]);
-  expect(toolbar.y).toBeGreaterThan(title.y + title.height);
+  if (toolbar) expect(toolbar.y).toBeGreaterThan(title.y + title.height);
   expect(errors).toEqual([]);
 });
 

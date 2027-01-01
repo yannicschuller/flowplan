@@ -24,7 +24,8 @@ test("a picture in a message arrives without moving what stands below it", async
 
   let letGo = () => {};
   const held = new Promise<void>((done) => (letGo = done));
-  await page.route(`**/api/files/${fileId}`, async (route) => {
+  // Its small version is what the message shows.
+  await page.route(`**/api/files/${fileId}?small=*`, async (route) => {
     await held;
     await route.continue();
   });
@@ -34,8 +35,9 @@ test("a picture in a message arrives without moving what stands below it", async
   await expect(page.getByText("Darunter")).toBeVisible();
   const before = (await picture.boundingBox())!;
   expect(before.height / before.width).toBeCloseTo(2 / 3, 1);
+  expect(await picture.evaluate((img: HTMLImageElement) => img.complete)).toBe(false);
   letGo();
-  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(900);
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(720);
   const after = (await picture.boundingBox())!;
   expect(Math.abs(after.height - before.height)).toBeLessThan(1);
   expect(Math.abs(after.width - before.width)).toBeLessThan(1);

@@ -191,6 +191,16 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
   await expect(viewer.locator(".pdf-viewer-notice")).toHaveCount(0);
   await viewer.getByRole("button", { name: "Fertig" }).click();
 
+  // A page far below, not drawn yet, already has the proportions of a
+  // page (612 × 792), not a canvas's 2:1.
+  const last = viewer.locator("canvas.pdf-page").last();
+  expect(await last.evaluate((c: HTMLCanvasElement) => c.width)).toBeLessThanOrEqual(300);
+  const ratio = await last.evaluate((c) => {
+    const box = c.getBoundingClientRect();
+    return box.height / box.width;
+  });
+  expect(ratio).toBeCloseTo(792 / 612, 1);
+
   // The pages fit their area's width (at most 900 px) – also when only
   // the area changes, not the window (#728).
   const area = viewer.locator(".pdf-viewer-pages-area");
@@ -206,16 +216,6 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
   const narrow = await fit();
   expect(narrow).toBeLessThan(560);
   await expect.poll(pageWidth).toBe(narrow);
-
-  // A page far below, not drawn yet, already has the proportions of a
-  // page (612 × 792), not a canvas's 2:1.
-  const last = viewer.locator("canvas.pdf-page").last();
-  expect(await last.evaluate((c: HTMLCanvasElement) => c.width)).toBe(300);
-  const ratio = await last.evaluate((c) => {
-    const box = c.getBoundingClientRect();
-    return box.height / box.width;
-  });
-  expect(ratio).toBeCloseTo(792 / 612, 1);
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
 

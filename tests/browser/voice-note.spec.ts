@@ -156,9 +156,14 @@ test("the text of a voice note arrives below the recording, not where one writes
     await ready;
     await route.fulfill({ json: { text: "Milch und Brot kaufen.", segments: [{ start: 0, end: 2, text: "Milch und Brot kaufen." }], speakers: false } });
   });
-  // The page as rendered on the server does not know about it: loaded again.
+  // The page as rendered on the server does not know about it: loaded again,
+  // once the app answers (Next.js undoes a hash changed before that).
   await page.goto("/#home");
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate((to) => (location.hash = `page=${to}`), id)]);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")))]);
+  await page.evaluate((to) => (location.hash = `page=${to}`), id);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
   await page.keyboard.type("/sprachnotiz");
