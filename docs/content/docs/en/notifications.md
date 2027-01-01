@@ -103,7 +103,7 @@ Push notifications open the page concerned. No document content appears on the l
 > [!NOTE]
 > **iPhone and iPad** (iOS 16.4 or later): open Flowplan in Safari over HTTPS, **Add to Home Screen** and start it from that icon. Only there can push be enabled.
 
-Signing out, the end of a session or a blocked account end the push subscription; enable it again after the next sign-in if needed.
+Signing out, the end of a session or a blocked account end the push subscription; enable it again after the next sign-in.
 
 In the [apps for iPhone, iPad and Android](/mobile-apps), notifications come through the app: it asks for permission after the first sign-in, and the number of unread ones shows on the app icon. **Notification kinds** apply there as well. These notifications are end-to-end encrypted and therefore show their text – the relay, Apple and Google cannot read it, see [Push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption). They stack per chat or workspace {since=0.16.0}.
 

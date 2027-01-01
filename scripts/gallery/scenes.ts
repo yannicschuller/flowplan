@@ -6477,32 +6477,6 @@ const databaseScenes: Scene[] = [
       await page.getByRole("slider").waitFor();
     },
   },
-  // Moving an entry of a shared calendar through an edit link: an ordinary dialog (#2025).
-  {
-    id: "public-calendar-move",
-    group: "Public",
-    title: "Shared calendar – move an entry",
-    covers: ["components/public-calendar-grid.tsx"],
-    steps: async (page, ctx) => {
-      const db = await ctx.fixture({ kind: "database", title: "Studio bookings" });
-      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-      await ctx.command({
-        action: "database.update",
-        pageId: db,
-        version: database.version,
-        fields: [
-          { id: "title", name: "Name", type: "text" },
-          { id: "start", name: "Start", type: "date" },
-        ],
-        views: [{ id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "start" }],
-      });
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Review", start: "2026-10-14" } });
-      const { token } = (await ctx.command({ action: "share.create", pageId: db, role: "editor", name: "Team" })) as { token: string };
-      await ctx.open(`/share/${token}/${db}?view=calendar&month=2026-10`);
-      await button(page, "Move Review").click();
-      await waitDialog(page, "Move Review");
-    },
-  },
   // A survey as people see it: 0 to 10 in one row, on phones in two (#2029).
   {
     id: "survey-preview",
@@ -7886,7 +7860,7 @@ const databaseScenes: Scene[] = [
   },
   // The sprints of a database with two closed ones: velocity in numbers (#2025).
   {
-    id: "database-sprints",
+    id: "database-sprint-velocity",
     group: "Databases",
     title: "Sprints – planning and velocity",
     covers: ["components/database-sprints.tsx"],
