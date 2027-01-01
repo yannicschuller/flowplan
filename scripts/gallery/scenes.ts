@@ -11067,6 +11067,23 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").last().waitFor();
     },
   },
+  // A new sheet on its way: the button turns and takes no second press.
+  {
+    id: "notebook-sheet-adding",
+    group: "Dialogs",
+    title: "Notebook: a sheet is being added",
+    path: (c) => `#page=${c.ids.notebookId}`,
+    covers: ["components/notebook/notebook-view.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/command", async (route) => {
+        // Never answered, so nothing is added to the page the other scenes show.
+        if (route.request().postDataJSON()?.action === "notebook.sheet.add") return;
+        await route.continue();
+      });
+      await page.locator(".notebook-add-end").click();
+      await page.locator(".notebook-add-end[aria-busy=true]").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "notebook-insert",
     group: "Dialogs",
