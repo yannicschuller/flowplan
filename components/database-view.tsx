@@ -147,7 +147,7 @@ import {
 } from "@/lib/date-values";
 import { viewTypePatch } from "@/lib/view-type";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
-import { cardFields, cardRows } from "@/lib/card-fields";
+import { cardFields, cardRows, listFields } from "@/lib/card-fields";
 import { CardCheck } from "./card-check";
 import { GalleryCover } from "./gallery-cover";
 import { fileImageProps, isViewableImage } from "./file-image-viewer";
@@ -5563,6 +5563,8 @@ function DatabaseViewBody({
     );
   }
   function listRow(r: Row, groupKey?: string) {
+    const line = listFields(visibleFields, r.cells, fields[0].id);
+    const property = (f: Field) => <span key={f.id}>{display(r, f, "button", CELL_VALUES)}</span>;
     return (
       <div
         key={r.id}
@@ -5572,6 +5574,7 @@ function DatabaseViewBody({
       >
         {editable && orderHandle(r, groupKey)}
         <button onClick={() => setRowId(r.id)}>
+          {line.before.length > 0 && <span className="record-list-properties record-list-before">{line.before.map(property)}</span>}
           <span className="record-list-title">
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
@@ -5579,9 +5582,7 @@ function DatabaseViewBody({
           <span className="record-list-properties">
             {/* Every visible property with a value: as many as fit into the
                 line (#1825), three on phones (app/globals.css). */}
-            {cardFields(visibleFields, r.cells, [fields[0].id], { unticked: false }).map((f) => (
-              <span key={f.id}>{display(r, f, "button", CELL_VALUES)}</span>
-            ))}
+            {line.after.map(property)}
           </span>
         </button>
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
@@ -8006,6 +8007,17 @@ function DatabaseViewBody({
                         <option value="full">{t("Vollständig anzeigen", "Show in full")}</option>
                         <option value="compact">{t("Kompakte Textvorschau", "Compact text preview")}</option>
                         <option value="hidden">{t("Ausblenden", "Hide")}</option>
+                      </Select>
+                    </SettingsRow>
+                    <SettingsRow label={t("Spalten", "Columns")}>
+                      <Select
+                        aria-label={t("Feed-Spalten", "Feed columns")}
+                        disabled={!viewEditable}
+                        value={(view.feed || defaultFeed).columns ?? 1}
+                        onChange={(e) => updateView({ feed: { ...(view.feed || defaultFeed), columns: e.target.value === "2" ? 2 : undefined } })}
+                      >
+                        <option value={1}>{t("Eine Spalte", "One column")}</option>
+                        <option value={2}>{t("Zwei, wo Platz ist", "Two where there is room")}</option>
                       </Select>
                     </SettingsRow>
                     {(

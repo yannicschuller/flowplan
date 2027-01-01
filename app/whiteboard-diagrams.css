@@ -465,12 +465,19 @@
     stroke: var(--accent, var(--blue));
   }
 }
-.wb-hotspot.broken:hover,
 .wb-player-stage.hint .wb-hotspot.broken {
   fill: var(--paint-red-60-a15);
   stroke: var(--paint-red-60-2);
   stroke-dasharray: 6 4;
   cursor: not-allowed;
+}
+@media (hover: hover) {
+  .wb-hotspot.broken:hover {
+    fill: var(--paint-red-60-a15);
+    stroke: var(--paint-red-60-2);
+    stroke-dasharray: 6 4;
+    cursor: not-allowed;
+  }
 }
 .wb-player-empty,
 .wb-player-help {

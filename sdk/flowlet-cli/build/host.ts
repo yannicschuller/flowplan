@@ -4,6 +4,7 @@
 // modules –, with sample records kept in this page. Bundled into
 // dist/host.js by scripts/flowlet-cli.mjs.
 import { FLOWLET_PROTOCOL, LIVE_PER_SECOND, MAX_LIVE_BYTES, blockSources, type FlowletManifest, type RecordQuery } from "../../../lib/flowlet-manifest";
+import { sampleColors } from "../../../lib/flowlet-samples";
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "../../../lib/flowlet-protocol";
 import { actionValues, fitsType, noValue, own, valuesProblem, type FlowletValue, type ValueSpec } from "../../../lib/flowlet-values";
 import { MAX_BLOCK_DATA, byteLength, clampFrameHeight, createNonce } from "../../../lib/plugin-protocol";
@@ -114,7 +115,8 @@ function query(source: string, properties: Record<string, ValueSpec>, q: RecordQ
   }
   const offset = Number(q.cursor || 0);
   const limit = q.limit ?? 50;
-  return { records: structuredClone(found.slice(offset, offset + limit)), total: found.length, cursor: offset + limit < found.length ? String(offset + limit) : null };
+  const page = structuredClone(found.slice(offset, offset + limit));
+  return { records: page, total: found.length, cursor: offset + limit < found.length ? String(offset + limit) : null, colors: sampleColors(properties, records.get(source) || [], page) };
 }
 function write(source: string, properties: Record<string, ValueSpec>, values: Record<string, FlowletValue>, recordId?: string) {
   const list = records.get(source)!;

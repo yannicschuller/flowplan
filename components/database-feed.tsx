@@ -22,6 +22,7 @@ import { FeedCompact } from "./feed-compact";
 import { defaultFeed, feedExcerpt } from "@/lib/database-feed";
 import { isFeedRowFolded, withFeedAllFolded, withFeedRowFolded, type FeedViewFolds } from "@/lib/feed-folds";
 import { useFeedFolds } from "./feed-folds";
+import { useMasonry } from "./use-masonry";
 import type { Comment, Field, Row, User, View } from "@/lib/types";
 import { Avatar } from "./ui";
 function FeedEntry({
@@ -279,10 +280,13 @@ export default function DatabaseFeed({
   // Nothing to fold when the view hides the content.
   const foldable = (view.feed || defaultFeed).content !== "hidden";
   const shownRows = rows.slice(0, limit);
+  // Two columns (#2073): each record goes where there is room first.
+  const twoColumns = (view.feed || defaultFeed).columns === 2;
+  const masonry = useMasonry();
   // "Alle ausklappen" once every record shown is folded, else "Alle einklappen".
   const allFolded = shownRows.length > 0 && shownRows.every((row) => isFeedRowFolded(folds, row.id));
   return (
-    <section className="database-feed" aria-label={t("Datenbank-Feed", "Database feed")}>
+    <section className={twoColumns ? "database-feed two-columns" : "database-feed"} aria-label={t("Datenbank-Feed", "Database feed")}>
       {/* No records: the view's one empty state says so (#717). */}
       {rows.length > 0 && (
         <div className="feed-toolbar">
@@ -297,6 +301,7 @@ export default function DatabaseFeed({
           )}
         </div>
       )}
+      <div className="feed-entries" key={twoColumns ? "two" : "one"} ref={twoColumns ? masonry : undefined}>
       {shownRows.map((row) => (
         <FeedEntry
           key={`${row.id}-${view.feed?.content || "full"}`}
@@ -322,6 +327,7 @@ export default function DatabaseFeed({
           onFold={foldable ? () => setFolds(withFeedRowFolded(folds, row.id, !isFeedRowFolded(folds, row.id))) : undefined}
         />
       ))}
+      </div>
       {rows.length > limit && (
         <button
           className="button feed-more"

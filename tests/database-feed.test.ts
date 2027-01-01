@@ -251,3 +251,8 @@ test("previews come from a cache keyed by the source and are copies", () => {
   const long = `<p>${"x".repeat(5000)}</p>`;
   assert.equal(documentPreview(long).text.length, 5000);
 });
+test("a feed shows one column unless two are chosen (#2073)", () => {
+  assert.equal(viewSchema.safeParse({ ...view, feed: { ...defaultFeed, columns: 2 } }).success, true);
+  assert.equal(viewSchema.safeParse({ ...view, feed: defaultFeed }).success, true);
+  assert.equal(viewSchema.safeParse({ ...view, feed: { ...defaultFeed, columns: 3 } }).success, false);
+});

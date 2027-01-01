@@ -72,7 +72,7 @@ Month, week and day by a date field.
 
 ### Subscribe to a calendar
 
-**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing anymore.
+**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows this view's records with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. Without access to the database it returns nothing.
 
 ### Sync both ways (CalDAV)
 
@@ -143,17 +143,19 @@ Cards with a preview image and all ticked, filled-in properties. The image comes
 
 ## List
 
-Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
+Compact rows: the title and as many filled-in properties as fit (phones: three). {since=0.17.0} Properties ordered before the title stay there. {since=0.18.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
-Records with their document below each other, like a blog. Title, **Open record** or comments open the record; 20 load at a time.
+Records with their document below each other, like a blog. Title, **Open record** or comments open it; 20 load at a time.
 
-{since=0.13.4} **Compact** shows documents formatted but cut to a fixed height; **Show full content** expands them.
+{since=0.13.4} **Compact** cuts documents to a fixed height; **Show full content** expands them.
 
-{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view across devices.
+{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view.
+
+{since=0.18.0} **Columns** (view settings) shows two records side by side.
 
 ## Checklist {since=0.14.2}
 
@@ -176,7 +178,7 @@ Collects records through a form, also from people without an account. See [Forms
 
 ## Linked databases
 
-In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records and their changes still belong to the source. The source name in the header opens the full database.
+In a document, `/db` shows a view of an existing database with views, filters and sorting of its own; records and their changes belong to the source. The source name in the header opens the full database.
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 

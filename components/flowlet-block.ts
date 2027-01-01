@@ -31,6 +31,7 @@ import { figureOf, openSnapshotDialog, registerTaker, storedSnapshots, type Snap
 import { showToast } from "./toast";
 import { confirmAsk } from "./confirm-dialog";
 import { openFlowletEditor } from "./flowlet-editor-open";
+import { openRecordOver } from "./record-over";
 import type { PluginInfo } from "./plugin-block";
 
 // What the caption under the frame offers, for a host that shows it in its
@@ -651,6 +652,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             options.preview.opened();
             return reply(message.id, { ok: true, result: null });
           }
+          // A record shows over the page the Flowlet is on (#2075).
+          if (!message.pageId && openRecordOver({ pageId: bindings[message.source!].database, rowId: message.recordId! })) return reply(message.id, { ok: true, result: null });
           const target = message.pageId ? `page=${message.pageId}` : `page=${bindings[message.source!].database}&row=${message.recordId}`;
           window.location.hash = target;
           return reply(message.id, { ok: true, result: null });

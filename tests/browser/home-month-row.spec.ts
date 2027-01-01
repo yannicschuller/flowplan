@@ -114,11 +114,14 @@ test("agenda as a month: today, marks, a picked day, paging and the keyboard", a
   await expect(widget.locator(".home-month-list")).toContainText("Aprilscherz");
   await widget.getByRole("button", { name: "Heute", exact: true }).click();
   await expect(grid).toBeVisible();
-  // An entry opens its record, as in the list.
+  // An entry opens its record, as in the list: over the start page, on a phone in its database.
   await widget.locator('[data-date="2031-03-20"]').click();
   await widget.locator(".home-month-list").getByRole("button", { name: /Offsite/ }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toContain("row=");
-  if (info.project.name === "mobile") {
+  if (info.project.name !== "mobile") {
+    await expect(page.locator(".record-dialog")).toBeVisible();
+    expect(await page.evaluate(() => location.hash)).toBe("#home");
+  } else {
+    await expect.poll(() => page.evaluate(() => location.hash)).toContain("row=");
     await page.goto("/#home");
     await expect(page.locator(".home-month-grid")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

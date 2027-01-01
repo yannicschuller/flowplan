@@ -197,8 +197,13 @@
   color: var(--secondary);
   background: var(--surface);
 }
-.inbox .notification-item:is(:hover, :focus-within) :is(.inbox-face-badge, .inbox-stack) {
+.inbox .notification-item:focus-within :is(.inbox-face-badge, .inbox-stack) {
   border-color: var(--hover);
+}
+@media (hover: hover) {
+  .inbox .notification-item:hover :is(.inbox-face-badge, .inbox-stack) {
+    border-color: var(--hover);
+  }
 }
 :is(.inbox-face, .inbox-face-badge, .inbox-stack):is([data-category="mention"], [data-category="comment"]),
 .inbox-face[data-category="mention"] .inbox-stack,

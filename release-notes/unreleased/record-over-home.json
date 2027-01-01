@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Einträge aus Flowlets und von der Startseite öffnen sich in der Mitte, und die Seite dahinter bleibt, wo du warst.",
+  "en": "Records opened from Flowlets and the home page show in the middle, and the page behind stays where you were.",
+  "fr": "Les entrées ouvertes depuis un Flowlet ou la page d’accueil s’affichent au centre, et la page derrière reste en place.",
+  "zh": "从 Flowlet 和主页打开的记录显示在中间，后面的页面保持不变。",
+  "issues": [
+    2075
+  ]
+}

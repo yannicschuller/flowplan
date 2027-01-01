@@ -131,7 +131,7 @@
     return { dated, undated, types };
   }
   let types = [];
-  const colour = (type) => (type ? `var(--kit-${(types.indexOf(type) % COLOURS) + 1})` : "var(--fp-accent)");
+  const colour = (type) => (type ? list.colour("category", type) || `var(--kit-${(types.indexOf(type) % COLOURS) + 1})` : "var(--fp-accent)");
   const openRecord = (id) => flowlet.openRecord(SOURCE, id).catch(kit.fail);
   // The day numbers, and with them the date as numbers and as text where
   // they are wanted.

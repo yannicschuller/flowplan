@@ -6454,6 +6454,49 @@ const databaseScenes: Scene[] = [
       },
     }),
   ),
+  // A feed in two columns (#2073), and a list whose order puts a property
+  // before the title (#2074): a database of the scene's own.
+  ...(
+    [
+      ["feed", "database-feed-columns", "Feed in two columns", ["components/database-feed.tsx", "lib/database-feed.ts"]],
+      ["list", "database-list-before-title", "List with a property before the title", ["lib/card-fields.ts"]],
+    ] as const
+  ).map(
+    ([view, id, title, covers]): Scene => ({
+      id,
+      group: "Databases",
+      title,
+      covers: [...covers],
+      steps: async (page, ctx) => {
+        const db = await ctx.fixture({ kind: "database", title: "Travel notes" });
+        const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+        await ctx.command({
+          action: "database.update",
+          pageId: db,
+          version: database.version,
+          fields: [
+            { id: "title", name: "Name", type: "text" },
+            { id: "kind", name: "Kind", type: "select", options: ["City", "Coast", "Mountains"] },
+            { id: "days", name: "Days", type: "number" },
+          ],
+          views: [
+            view === "feed"
+              ? { id: "feed", name: "Feed", type: "feed", filters: [], sorts: [], feed: { content: "full", showAuthor: true, showDate: false, showComments: true, columns: 2 } }
+              : { id: "list", name: "List", type: "list", filters: [], sorts: [], fieldOrder: ["kind", "title", "days"] },
+          ],
+        });
+        const notes = [
+          ["Lisbon", "City", 4, "<p>Trams, tiles and the river at sunset.</p>"],
+          ["Dolomites", "Mountains", 6, "<h3>Huts</h3><p>Book early: the huts fill up in July.</p><ul><li><p>Tre Cime loop</p></li><li><p>Seceda ridge</p></li><li><p>Lake Braies at dawn</p></li></ul>"],
+          ["Brittany", "Coast", 5, "<p>Walk the customs path, and check the tides first.</p>"],
+          ["Vienna", "City", 3, "<p>Coffee houses in the rain, museums in the evening.</p>"],
+        ] as const;
+        await ctx.command({ action: "rows.import", pageId: db, rows: notes.map(([name, kind, days]) => ({ title: name, kind, days })), documents: notes.map((n) => n[3]) });
+        await ctx.open(`#page=${db}`);
+        await page.locator(view === "feed" ? ".feed-entry" : ".record-list-item").nth(3).waitFor();
+      },
+    }),
+  ),
   // The QR code of the form's link (#415): the seeded form is enabled.
   {
     id: "database-form-qr",
@@ -8177,6 +8220,21 @@ const databaseScenes: Scene[] = [
           await page.frameLocator(".home-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
         },
       );
+    },
+  },
+  // A record of the start page over it (#2075); a phone goes to its database.
+  {
+    id: "home-record-over",
+    group: "Pages",
+    title: "Start page: a record shown over it",
+    covers: ["components/record-over-host.tsx", "components/record-over.ts", "components/related-record.tsx"],
+    steps: async (page, ctx) => {
+      await withHomeLayout(ctx, [{ id: "records", kind: "database", size: "m", config: { pageId: ctx.ids.databaseId } }, { id: "notes", kind: "notes", size: "s", config: {} }], async () => {
+        await ctx.open("#home");
+        await page.locator('[data-widget-id="records"] li button, [data-widget-id="records"] td button').first().click();
+        await page.locator(".record-dialog").first().waitFor();
+        await ctx.settle();
+      });
     },
   },
   {

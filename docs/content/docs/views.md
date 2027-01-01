@@ -72,7 +72,7 @@ Monat, Woche und Tag nach einem Datumsfeld.
 
 ### Kalender abonnieren
 
-**Abonnieren** in der Kalenderansicht erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern (nur, was du sehen darfst) und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Verlierst du den Zugriff auf die Datenbank, liefert der Link nichts mehr.
+**Abonnieren** in der Kalenderansicht erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern (nur, was du sehen darfst) und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Ohne Zugriff auf die Datenbank liefert er nichts.
 
 ### In beide Richtungen synchronisieren (CalDAV)
 
@@ -143,17 +143,19 @@ Karten mit Vorschaubild und allen angehakten, ausgefüllten Eigenschaften (wie i
 
 ## Liste
 
-Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0}
+Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0} Davor einsortierte Eigenschaften stehen vor dem Titel. {since=0.18.0}
 
 Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}
 
 ## Feed
 
-Einträge samt Dokumentinhalt untereinander, wie ein Blog oder ein Protokoll. Titel, **Eintrag öffnen** oder die Kommentaranzahl öffnen den vollständigen Eintrag. Weitere Einträge laden in Schritten von 20.
+Einträge samt Dokumentinhalt untereinander, wie ein Blog. Titel, **Eintrag öffnen** oder die Kommentaranzahl öffnen den Eintrag; es laden je 20.
 
-{since=0.13.4} **Kompakt** zeigt Dokumente formatiert – mit Codeblöcken, Tabellen und Listen –, aber auf eine feste Höhe gekürzt und unten ausgeblendet; **Vollständigen Inhalt anzeigen** klappt sie auf.
+{since=0.13.4} **Kompakt** kürzt Dokumente auf eine feste Höhe; **Vollständigen Inhalt anzeigen** klappt sie auf.
 
-{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, **Alle einklappen** / **Alle ausklappen** gilt für alle – gemerkt je Ansicht, auf allen Geräten.
+{since=0.14.0} Der Pfeil eines Eintrags klappt ihn auf Titel und Eigenschaften ein, **Alle einklappen** / **Alle ausklappen** gilt für alle – gemerkt je Ansicht.
+
+{since=0.18.0} **Spalten** (Ansichtseinstellungen) zeigt zwei Einträge nebeneinander.
 
 ## Checkliste {since=0.14.2}
 

@@ -218,6 +218,7 @@ import { PageCommentField } from "./page-comment-field";
 import { loadView } from "@/components/load-view";
 import { ViewBoundary } from "@/components/view-fallback";
 import { FlowletEditorHost } from "@/components/flowlet-editor-host";
+import { RecordOverHost } from "@/components/record-over-host";
 import { showOnDisplay, usePresenting } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -11910,6 +11911,7 @@ export default function WorkspaceApp({
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
     <FlowletEditorHost />
+    <RecordOverHost onChanged={refresh} onError={notifyError} userId={boot.user.id} members={boot.members} pages={activePages} ai={uiAi} favoriteRows={boot.favoriteRows} />
     </AiProvider>
   );
 }

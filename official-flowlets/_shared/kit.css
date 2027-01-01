@@ -32,7 +32,7 @@ h2, h3 { font: inherit; font-weight: 600; }
 
 /* A text that is a field: quiet until somebody wants to change it. */
 .kit-field { width: 100%; min-width: 0; min-height: 30px; padding: 3px 6px; border: 1px solid transparent; border-radius: var(--fp-radius); background: transparent; text-overflow: ellipsis; }
-.kit-field:hover { border-color: var(--fp-border); }
+@media (hover: hover) { .kit-field:hover { border-color: var(--fp-border); } }
 .kit-field:focus { border-color: var(--fp-accent); outline: none; box-shadow: 0 0 0 2px var(--fp-focus-ring); background: var(--fp-bg); }
 .kit-field::placeholder, .fp-input::placeholder { color: var(--fp-muted); opacity: 1; }
 .kit-text { display: inline-block; padding: 3px 6px; overflow-wrap: anywhere; }
@@ -41,9 +41,9 @@ h2, h3 { font: inherit; font-weight: 600; }
 .kit-select option { background: var(--fp-bg); color: var(--fp-text); }
 /* Moves something: only an arrow, as it stands in the place it names. */
 .kit-select.kit-move { flex: none; width: 28px; min-height: 28px; padding: 0; border-color: transparent; background: transparent; color: transparent; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--fp-muted) 50%), linear-gradient(135deg, var(--fp-muted) 50%, transparent 50%); background-position: calc(50% - 3px) 55%, calc(50% + 3px) 55%; background-size: 6px 6px; background-repeat: no-repeat; }
-.kit-select.kit-move:hover { border-color: var(--fp-border); background-color: var(--fp-hover); }
+@media (hover: hover) { .kit-select.kit-move:hover { border-color: var(--fp-border); background-color: var(--fp-hover); } }
 .kit-icon { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--fp-radius); background: transparent; color: var(--fp-muted); font-size: 17px; line-height: 1; cursor: pointer; }
-.kit-icon:hover { background: var(--fp-hover); color: var(--fp-text); }
+@media (hover: hover) { .kit-icon:hover { background: var(--fp-hover); color: var(--fp-text); } }
 .kit-adder { display: flex; gap: 6px; min-width: 0; }
 .kit-adder .fp-input { flex: 1; width: 100%; min-width: 0; }
 

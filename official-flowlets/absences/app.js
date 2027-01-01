@@ -96,7 +96,7 @@
       end: ["Bis", "letzter Tag; ohne ihn zählt ein Tag", "last day; without it one day counts"],
       type: ["Art", "freiwillig: Urlaub, Krank, Fortbildung …", "optional: the kind, such as holiday or sick leave"],
     },
-    view({ rows }) {
+    view({ rows, colour: known }) {
       const today = day.today();
       const now = new Date(day.ms(today));
       const first = day.of(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + month, 1));
@@ -105,7 +105,7 @@
       const last = days[length - 1];
       const { list, undated } = entries(rows);
       const types = [...new Set(list.map((e) => e.type))].sort(collator().compare);
-      const colour = (type) => `var(--kit-${(types.indexOf(type) % COLOURS) + 1})`;
+      const colour = (type) => known("type", type) || `var(--kit-${(types.indexOf(type) % COLOURS) + 1})`;
       const inMonth = list.filter((e) => e.start <= last && e.end >= first);
       const people = new Map();
       for (const e of inMonth) people.set(e.who, [...(people.get(e.who) || []), e]);
