@@ -85,7 +85,7 @@ export async function renderPublicRecord(scope: RecordScope) {
   // Formulas see the record's public cells; visitors see only the chosen ones.
   const base = stripCells(JSON.parse(row.cells || "{}"), publicHiddenFieldIds(scope.fields)) as Record<string, unknown>;
   const values = computedCells({ ...(row as unknown as Row), cells: base }, scope.fields);
-  const names = await recordReferenceNames(scope);
+  const names = await recordReferenceNames(scope, reader);
   const shown = scope.shown.filter((f) =>
     f.type === "relation" ? !!names.relations[f.id]?.length : ["person", "created_by", "updated_by"].includes(f.type) ? !!names.people[f.id]?.length : !empty(values[f.id]),
   );
