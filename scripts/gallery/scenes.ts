@@ -7945,6 +7945,44 @@ const databaseScenes: Scene[] = [
       await time.scrollIntoViewIfNeeded();
     },
   },
+  // The time report while the chosen filter's numbers are still on their way:
+  // the earlier ones step back and cannot be billed.
+  {
+    id: "time-report-stale",
+    group: "Databases",
+    title: "Time report – another period is loading",
+    covers: ["components/time-report.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(/\/api\/time-reports\?/, async (route) => {
+        if (route.request().url().includes("last-month")) return;
+        const people = [["u1", "Mia Hoffmann", 97_200], ["u2", "Robin Weber", 61_200], ["u3", "Ada Brandt", 28_800]] as const;
+        const seconds = people.reduce((sum, [, , s]) => sum + s, 0);
+        await route.fulfill({
+          json: {
+            from: "2026-10-01",
+            to: "2026-10-31",
+            group: "person",
+            groups: people.map(([key, label, s]) => ({ key, label, seconds: s, entries: Math.round(s / 7200), amount: null })),
+            total: { seconds, entries: 26, amount: null },
+            byStatus: { open: 104_400, billed: 72_000, unbillable: 10_800 },
+            entries: [{ id: "e1", start: Date.UTC(2026, 9, 14, 8), end: Date.UTC(2026, 9, 14, 11), seconds: 10_800, person: "Mia Hoffmann", title: "Relaunch", projects: [], billing: "open", editable: true, amount: null, note: "" }],
+            truncated: false,
+            options: { people: people.map(([id, name]) => ({ id, name })), databases: [], projects: [] },
+            rates: [],
+            currency: "EUR",
+            showAmounts: false,
+            canEditRates: false,
+          },
+        });
+      });
+      await ctx.open("#settings/time");
+      await page.getByRole("button", { name: "Mark as billed" }).waitFor();
+      await page.getByRole("combobox", { name: "Period" }).selectOption("last-month");
+      await page.locator('.time-report-body[aria-busy="true"]').waitFor();
+      // The step back starts a moment later, so quick answers do not blink.
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".time-report-body")!).opacity === "0.5");
+    },
+  },
   // SLA tracking (#1264): the traffic light in a table – at risk, on track,
   // paused, met – and in an open record's properties; the settings dialog.
   {
