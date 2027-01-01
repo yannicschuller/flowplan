@@ -175,8 +175,9 @@ test("on phones the ⋯ menu has large targets, and an emoji keeps its proportio
   const wb = await open(page, `Emoji ${Date.now()}`, { e: { type: "emoji", emoji: "🎉", x: 0, y: 0, w: 100, h: 50 } });
   await wb.locator('[data-item="e"]').click();
   await wb.locator(".wb-style-bar").getByRole("button", { name: "Mehr", exact: true }).click();
-  const entry = wb.getByRole("menuitem", { name: "Größe …" });
-  // Once the menu's opening animation is through.
+  // A sheet from below, as the bar's other menus on phones.
+  const entry = page.getByRole("dialog", { name: "Mehr" }).getByRole("menuitem", { name: "Größe …" });
+  // Once its opening animation is through.
   await expect.poll(async () => (await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await entry.click();
   const size = page.getByRole("dialog", { name: "Größe", exact: true });
