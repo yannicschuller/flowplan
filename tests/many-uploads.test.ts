@@ -9,7 +9,7 @@ import { closeWindow, editorOf, typeText } from "./helpers/document-editor";
 import { caretBelow } from "../lib/block-gaps";
 import { fileBlock } from "../lib/file-blocks";
 import { turns, uploadTurn } from "../lib/turns";
-import { addPlaceholder, placeholderAtCaret, placeholderPosition, removePlaceholder, uploadPlaceholderPlugin } from "../lib/upload-placeholders";
+import { addPlaceholder, belowTyped, placeholderAtCaret, placeholderPosition, removePlaceholder, uploadPlaceholderPlugin } from "../lib/upload-placeholders";
 
 after(closeWindow);
 const tick = () => new Promise((done) => setTimeout(done));
@@ -57,9 +57,10 @@ type Editor = ReturnType<typeof editorOf>["editor"];
 // As components/editor.tsx puts a file in its place.
 function land(editor: Editor, slot: { id: string }, name: string) {
   const content = { type: "image", attrs: { src: `/api/files/${name}`, alt: name } };
-  const at = placeholderPosition(editor.state, slot.id);
+  const below = belowTyped(editor.state, slot.id, content.type);
+  const at = below ?? placeholderPosition(editor.state, slot.id);
   const drop = (tr: Transaction) => (removePlaceholder(tr, slot.id), true);
-  if (at === null || placeholderAtCaret(editor.state, slot.id)) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
+  if (at === null || (below === null && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
   else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
 }
 const pictures = (editor: Editor) => {
@@ -86,6 +87,43 @@ test("pictures dropped together keep their order, whichever arrives first", () =
       assert.equal(editor.view.dom.querySelectorAll(".upload-placeholder").length, 0);
       editor.destroy();
     }
+});
+
+test("a file that arrives while someone writes on goes below the text, the word stays whole", () => {
+  const blocks = (editor: Editor) => {
+    const list: string[] = [];
+    editor.state.doc.descendants((node) => void (node.isTextblock ? list.push(node.textContent) : node.isAtom && node.isBlock && list.push(node.attrs.alt)));
+    return list;
+  };
+  for (const [html, caret, expected] of [
+    ["<p></p>", 1, ["getippt", "0.jpg", "1.jpg"]],
+    ["<p>Vorher</p><p>Nachher</p>", 7, ["Vorhergetippt", "0.jpg", "1.jpg", "Nachher"]],
+    ["<p>Vorher nachher</p>", 8, ["Vorher getipptnachher", "0.jpg", "1.jpg"]],
+    ["<ul><li><p>eins</p></li><li><p>zwei</p></li></ul>", 7, ["einsgetippt", "0.jpg", "1.jpg", "zwei"]],
+  ] as const)
+    for (const order of [[0, 1], [1, 0]]) {
+      const { editor } = editorOf(html);
+      editor.registerPlugin(uploadPlaceholderPlugin);
+      editor.commands.setTextSelection(caret);
+      const slots = [0, 1].map((i) => addPlaceholder(editor.view, `${i}.jpg`, 1000, texts, () => {}));
+      typeText(editor, "geti");
+      land(editor, slots[order[0]], `${order[0]}.jpg`);
+      typeText(editor, "pp");
+      land(editor, slots[order[1]], `${order[1]}.jpg`);
+      typeText(editor, "t");
+      assert.deepEqual(blocks(editor).filter(Boolean), expected, `${html}, arriving ${order}`);
+      editor.destroy();
+    }
+  // A new line was begun and nothing stands there yet: into it, as before.
+  const { editor } = editorOf("<p>Vorher</p>");
+  editor.registerPlugin(uploadPlaceholderPlugin);
+  editor.commands.setTextSelection(7);
+  const slot = addPlaceholder(editor.view, "0.jpg", 1000, texts, () => {});
+  editor.commands.splitBlock();
+  land(editor, slot, "0.jpg");
+  typeText(editor, "x");
+  assert.deepEqual(blocks(editor).filter(Boolean), ["Vorher", "0.jpg", "x"]);
+  editor.destroy();
 });
 
 test("the next letter after a file was put in goes below it, the file stays", () => {

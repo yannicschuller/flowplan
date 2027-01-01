@@ -14,7 +14,8 @@ import { LOCALE_TAG } from "./locale-tag";
 import { sizeText } from "./size-text";
 
 // `passed`: a file dropped after this one at the same place landed already.
-type Entry = { pos: number; anchor: Y.RelativePosition | null; element: HTMLElement; passed?: boolean };
+// `typed`: someone here writes on where it was dropped.
+type Entry = { pos: number; anchor: Y.RelativePosition | null; element: HTMLElement; passed?: boolean; typed?: boolean };
 type Meta = { add: { id: string; pos: number; anchor: Y.RelativePosition | null; element: HTMLElement } } | { remove: string };
 const key = new PluginKey<Map<string, Entry>>("uploadPlaceholders");
 
@@ -44,7 +45,8 @@ function move(entry: Entry, tr: Transaction, state: EditorState): Entry {
     }
   // Text typed right there goes before the file, as before (#561).
   pos ??= tr.mapping.map(entry.pos, 1);
-  return { ...entry, pos: Math.max(0, Math.min(size, pos)) };
+  const typed = entry.typed || (!sync?.isChangeOrigin && tr.mapping.map(entry.pos, -1) < tr.mapping.map(entry.pos, 1));
+  return { ...entry, typed, pos: Math.max(0, Math.min(size, pos)) };
 }
 
 // Where a step wrote, in the document it left.
@@ -66,7 +68,7 @@ function beside(entry: Entry, tr: Transaction, state: EditorState, range: { from
   const moved = move(entry, tr, state);
   const pos = before ? Math.min(tr.mapping.map(entry.pos, -1), range.from) : Math.max(moved.pos, range.to);
   // The Yjs position still means the old place.
-  return { ...moved, pos, anchor: pos === moved.pos ? moved.anchor : null, passed: moved.passed || before };
+  return { ...moved, typed: entry.typed, pos, anchor: pos === moved.pos ? moved.anchor : null, passed: moved.passed || before };
 }
 
 export const uploadPlaceholderPlugin = new Plugin<Map<string, Entry>>({
@@ -113,6 +115,17 @@ export const placeholderAtCaret = (state: EditorState, id: string) => {
   const entry = key.getState(state)?.get(id);
   return !!entry && !entry.passed && state.selection.from === entry.pos;
 };
+// Someone is writing right there: the file goes below the text, or it tore
+// the word apart they were in. null: nobody is, or it cannot go there.
+export function belowTyped(state: EditorState, id: string, type: string) {
+  const entry = key.getState(state)?.get(id);
+  if (!entry?.typed || state.selection.from !== entry.pos) return null;
+  const $pos = state.doc.resolve(entry.pos);
+  const node = state.schema.nodes[type];
+  if (!node || !$pos.depth || !$pos.parent.isTextblock || !$pos.parent.content.size) return null;
+  const index = $pos.indexAfter(-1);
+  return $pos.node(-1).canReplaceWith(index, index, node) ? $pos.after() : null;
+}
 export const removePlaceholder = (tr: Transaction, id: string) => tr.setMeta(key, { remove: id } satisfies Meta);
 
 export type PlaceholderTexts = {

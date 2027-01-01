@@ -371,7 +371,7 @@ import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress
 import { trayUpload } from "./tray-upload";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ensureReadable } from "@/lib/unreadable-file";
-import { addPlaceholder, announce, placeholderAtCaret, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
+import { addPlaceholder, belowTyped, announce, placeholderAtCaret, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
 import { editorHtml, editorWords } from "@/lib/editor-html";
@@ -2594,14 +2594,16 @@ function DocumentEditor({
         showNotice(t(`„${original.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${original.name}” was uploaded but not added to the page. Please add the file again.`));
         return;
       }
-      const at = slot ? placeholderPosition(editor.state, slot.id) : null;
+      const below = slot ? belowTyped(editor.state, slot.id, (Array.isArray(content) ? content[0] : content).type!) : null;
+      const at = below ?? (slot ? placeholderPosition(editor.state, slot.id) : null);
       const drop = (tr: Transaction) => (slot && removePlaceholder(tr, slot.id), true);
       // A step of its own in the undo history: a file that arrives while
       // someone types on was taken back together with the typing.
       beginUndoStep(editor.state);
       // Still where the file was dropped (or no placeholder): as before, at
-      // the selection; moved on: at the placeholder, the caret stays.
-      if (at === null || (slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
+      // the selection; moved on or still writing: at the placeholder or below
+      // the text, the caret stays.
+      if (at === null || (below === null && slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       beginUndoStep(editor.state);
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
