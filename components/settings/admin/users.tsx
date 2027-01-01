@@ -89,8 +89,10 @@ type Filter = "all" | "live" | "today" | "active" | "inactive" | "disabled" | "a
 type SortKey = "name" | "status" | "workspaces" | "storage" | "last" | "created";
 type Sort = { key: SortKey; dir: "asc" | "desc" };
 type BulkKind = "revoke" | "unblock" | "block";
-// A selection done faster than this shows no count.
+// A selection done faster than this shows no count, and a screen reader
+// hears the count only this often.
 const COUNT_AFTER_MS = 400;
+const SAY_EVERY_MS = 4000;
 // The direction a column starts with: names A–Z, the rest largest or newest first.
 const FIRST_DIR: Record<SortKey, Sort["dir"]> = { name: "asc", status: "asc", workspaces: "desc", storage: "desc", last: "desc", created: "desc" };
 // No sign-in for this long counts as inactive (the instance may disable such
@@ -138,8 +140,8 @@ export default function UsersSection() {
     // The account a link led to, until the search has found it.
     [linked, setLinked] = useState<string | null>(null),
     // The action running for the selection, and how many are done once it
-    // takes a moment.
-    [bulk, setBulk] = useState<{ kind: BulkKind; count: string } | null>(null),
+    // takes a moment (`said`: for screen readers).
+    [bulk, setBulk] = useState<{ kind: BulkKind; count: string; said?: string } | null>(null),
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
     [marking, setMarking] = useState<User[] | null>(null);
@@ -247,10 +249,19 @@ export default function UsersSection() {
       return b ? [{ u, b }] : [];
     });
     const started = Date.now();
+    let said = "",
+      saidAt = -Infinity;
+    const progress = (done: number) => {
+      const now = Date.now();
+      if (now - started <= COUNT_AFTER_MS) return;
+      const count = t(`${done} von ${todo.length}`, `${done} of ${todo.length}`);
+      if (now - saidAt >= SAY_EVERY_MS) [said, saidAt] = [count, now];
+      setBulk({ kind, count, said });
+    };
     setBulk({ kind, count: "" });
     try {
       const { failed, error } = await eachItem(todo, ({ b }) => mutate(b, { refresh: false }), {
-        onDone: (done) => Date.now() - started > COUNT_AFTER_MS && setBulk({ kind, count: t(`${done} von ${todo.length}`, `${done} of ${todo.length}`) }),
+        onDone: progress,
         stops: isTransient,
       });
       // What was not done stays selected, to try again.
@@ -448,6 +459,7 @@ export default function UsersSection() {
         {chosen.length > 0 && (
           <div className="admin-bulk" role="region" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
             <strong>{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</strong>
+            <span className="sr-only" role="status">{bulk?.said}</span>
             <button type="button" className="button" disabled={!!bulk} onClick={async () => {
               const n = chosen.length;
               if (n === 1 || (await confirmAsk(t(`Sitzungen von ${n} Personen beenden? Alle müssen sich neu anmelden.`, `End the sessions of ${n} people? They all have to sign in again.`), t("Sitzungen beenden", "End sessions"))))

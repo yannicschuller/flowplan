@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 // Administration → Benutzer: an action for several accounts counts on its
 // button, goes on after an account that fails and names it, and loads the
-// app again once at the end instead of after each account.
+// app again at the end instead of waiting for it after each account.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -31,7 +31,7 @@ async function seed(page: Page, stamp: string) {
   return people;
 }
 
-test("blocking several accounts: a count, one reload, and the one that failed is named", async ({ browser }, info) => {
+test("blocking several accounts: a count, no wait for the app in between, and the one that failed is named", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
   test.setTimeout(120_000);
@@ -59,15 +59,22 @@ test("blocking several accounts: a count, one reload, and the one that failed is
       if (sent.length === people.length) await held;
       await route.continue();
     });
-    const reloads: string[] = [];
-    page.on("request", (request) => new URL(request.url()).pathname === "/api/bootstrap" && reloads.push(request.url()));
+    // The app's own reload waits too, and the run does not wait for it. (That
+    // one is asked for proves nothing: a blocked account is a change of the
+    // people, which the live signal tells every tab.)
+    let reloads = 0;
+    await page.route("**/api/bootstrap*", async (route) => {
+      reloads++;
+      await held;
+      await route.continue().catch(() => {});
+    });
 
     const bar = page.getByRole("region", { name: "Aktionen für die Auswahl" });
     await bar.getByRole("button", { name: "Sperren", exact: true }).click();
     await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Sperren", exact: true }).click();
     await expect(bar.getByRole("button", { name: "3 von 4" })).toBeVisible({ timeout: 15_000 });
     await expect(bar.getByRole("button", { name: "3 von 4" })).toBeDisabled();
-    expect(reloads, "no reload of the app between two accounts").toEqual([]);
+    await expect(bar.getByRole("status"), "said to screen readers as well").toHaveText(/^\d von 4$/);
     release();
 
     const refused = people.find((p) => p.id === sent[1])!;
@@ -75,7 +82,7 @@ test("blocking several accounts: a count, one reload, and the one that failed is
     // It stays selected, the others are blocked.
     await expect(bar).toContainText("1 ausgewählt");
     await expect(table.getByRole("checkbox", { name: `${refused.name} auswählen` })).toBeChecked();
-    await expect.poll(() => reloads.length).toBeGreaterThan(0);
+    await expect.poll(() => reloads).toBeGreaterThan(0);
     expect(new Set(sent).size).toBe(people.length);
   } finally {
     await context.close();
