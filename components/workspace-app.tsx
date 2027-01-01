@@ -1921,6 +1921,17 @@ export default function WorkspaceApp({
       }
       return;
     }
+    // The open page is asked for along with the workspace, not after it: who
+    // waits for both (`mutate`) waits for one round trip. Whether its answer
+    // counts is decided below, once the workspace is there – an error too:
+    // a page somebody else deleted is not found.
+    const shownPage = currentId.current;
+    const pageAsked =
+      only.page !== false && shownPage && screenRef.current === "page" && missingRef.current?.id !== shownPage &&
+      dataRef.current?.page.id === shownPage && !dataRef.current.draft?.local && !dataRef.current.offlineNew
+        ? apiIfChanged<PageData>(pageRequest(shownPage, dataRef.current))
+        : null;
+    pageAsked?.catch(() => {});
     let result: Bootstrap;
     try {
       // Unchanged (304): the same object, setBoot changes nothing.
@@ -1997,7 +2008,7 @@ export default function WorkspaceApp({
       const first = dataRef.current?.page.id !== pid;
       const p = first
         ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
-        : await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
+        : await (pageAsked && pid === shownPage ? pageAsked : apiIfChanged<PageData>(pageRequest(pid, dataRef.current)));
       if (
         pid === currentId.current &&
         version === navigationVersion.current &&
