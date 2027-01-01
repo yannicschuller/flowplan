@@ -198,6 +198,7 @@ import { deviceZone, zoneCookie, zoneFromCookies } from "@/lib/person-day";
 import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
+import { pageOpening } from "./page-opening";
 import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
@@ -1875,6 +1876,12 @@ export default function WorkspaceApp({
   );
   const navigationVersion = useRef(0);
   const navigationPending = useRef(false);
+  // The request of the page being opened (components/page-opening.ts).
+  const [pageLoad] = useState(() => pageOpening());
+  useEffect(() => {
+    // Left for a screen meanwhile; the ref: not a page opened since then.
+    if (screen !== "page" && screenRef.current !== "page") pageLoad.stop();
+  }, [screen, pageLoad]);
   // Set by a workspace switch in the sidebar that changes the address: the
   // next navigation leaves the drawer on phones open (goStart).
   const keepNavOnce = useRef(false);
@@ -2859,6 +2866,10 @@ export default function WorkspaceApp({
         else location.hash = overview;
         return;
       }
+      const place = pageLocationHash(target || { pageId: id });
+      const twice = navigationPending.current && screenRef.current === "page" && currentId.current === id ? pageLoad.twice(place) : null;
+      if (twice) return twice;
+      pageLoad.stop();
       const version = ++navigationVersion.current;
       navigationPending.current = true;
       screenRef.current = "page";
@@ -2946,13 +2957,14 @@ export default function WorkspaceApp({
       // Asked again: what the last answer said no longer counts.
       setMissingPage((missing) => (missing?.id === id ? null : missing));
       setFailedPage(null);
+      const asked = pageLoad.begin(place);
       try {
         // A kept copy shown meanwhile gets only what changed since it.
         const kept = keptShown ? dataRef.current : null;
         const p = withPageRows(
           await api<PageData>(pageRequest(id, kept), undefined, {
             "X-Flowplan-Visit": "1",
-          }),
+          }, asked.signal),
           kept,
         );
         view.flush();
@@ -2964,6 +2976,9 @@ export default function WorkspaceApp({
         if (p.page.workspace_id !== currentWorkspace.current) {
           const next = await api<Bootstrap>(
             `/api/bootstrap?workspace=${p.page.workspace_id}`,
+            undefined,
+            {},
+            asked.signal,
           );
           if (
             version !== navigationVersion.current ||
@@ -2986,6 +3001,8 @@ export default function WorkspaceApp({
         }
       } catch (e) {
         view.flush();
+        // Ended because something else was opened: nothing to say.
+        if (asked.signal.aborted) return;
         // Gone or no longer allowed: the kept copy goes too.
         if (e instanceof ApiError && [403, 404, 423].includes(e.status)) {
           appCache().delete(pageKey(id));
@@ -3008,6 +3025,7 @@ export default function WorkspaceApp({
         const kind = classifyError(e).kind;
         reportError(e, { retry: kind === "offline" || kind === "server" ? openAgain : undefined, background: currentId.current === id });
       } finally {
+        asked.done();
         if (version === navigationVersion.current) {
           navigationPending.current = false;
           setBusy(false);
@@ -3015,7 +3033,7 @@ export default function WorkspaceApp({
         }
       }
     },
-    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData],
+    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, pageLoad],
   );
   openPageRef.current = openPage;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
@@ -5132,6 +5150,7 @@ export default function WorkspaceApp({
   // a link, Settings, a moved page) closes it as any navigation does.
   async function switchWorkspace(id: string, { fromSidebar = false } = {}) {
     if (leavesUnsaved("home") && !(await mayLeave("home"))) return;
+    pageLoad.stop();
     const version = ++navigationVersion.current;
     latestSwitch.current = version;
     navigationPending.current = true;

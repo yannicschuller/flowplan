@@ -765,7 +765,9 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
   let data;
   try {
     data = await r.json();
-  } catch {
+  } catch (cause) {
+    // Ended by who asked (api()'s signal) while the answer was coming in.
+    if ((cause as Error | null)?.name === "AbortError") throw cause;
     // An HTML page instead of JSON: a proxy or gateway answered.
     const error = new ApiError(serverMessage(unavailableMessage), r.ok ? 502 : r.status, true);
     rememberError(error.message, error.status, true);
