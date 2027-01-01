@@ -352,6 +352,8 @@ export class ImapClient {
     const result = new Promise<{ untagged: ImapResponse[]; code: ResponseCode | null; text: string }>((resolve, reject) => {
       this.current = { tag, name, untagged: [], resolve, reject };
     });
+    // Should the connection end while the command is still being written.
+    result.catch(() => undefined);
     const timeoutMs = this.options.commandTimeoutMs ?? 120_000;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {

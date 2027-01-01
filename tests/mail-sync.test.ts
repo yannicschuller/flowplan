@@ -20,7 +20,10 @@ const skip = !hasOpenssl;
 let server: FakeMailServer;
 let open: { runtime: { lock(): void } } | null = null;
 before(async () => void (hasOpenssl && (server = await FakeMailServer.start({ host: "mail.flowplan.test", user: "anna@flowplan.test", password: "geheim-123" }))));
-after(() => server?.close());
+after(() => {
+  open?.runtime.lock();
+  return server?.close();
+});
 beforeEach(() => {
   open?.runtime.lock();
   open = null;
