@@ -129,7 +129,11 @@ test("e-book, print view and the workspace's archive the same way, in the reader
     assert.equal(got.headers.get("content-type"), type);
     const text = Buffer.from(await got.arrayBuffer());
     assert.equal(text.subarray(0, 2).toString(), first);
-    if (first === "<!") assert.match(text.toString(), /<h2>Contents<\/h2>/);
+    if (first !== "<!") continue;
+    assert.match(text.toString(), /<h2>Contents<\/h2>/);
+    // A page of its own when its address is opened: as closed as without a job.
+    assert.match(got.headers.get("content-security-policy")!, /^default-src 'none';/);
+    assert.equal(got.headers.get("referrer-policy"), "no-referrer");
   }
   assert.deepEqual(await keptAfter(AGAIN_MS + 60_000), []);
   assert.equal((await ask(other, `/api/backup?workspace=${wid}&background=1`, archive.GET)).res.status, 403);

@@ -24,6 +24,8 @@ const PIECE_BYTES = 16 * 1024 * 1024;
 export const KEEP_MS = 3_600_000;
 // After it was sent.
 export const AGAIN_MS = 10 * 60_000;
+// The print view's policy comes with it: it is a page of its own.
+const HEADERS = ["content-type", "content-disposition", "content-security-policy", "referrer-policy", "x-robots-tag"];
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("exports");
 const folderOf = (userId: string, file: string) => `${createHash("sha256").update(userId).digest("hex").slice(0, 16)}-${file}`;
@@ -56,7 +58,7 @@ export async function launchExport(user: Identity, label: string, make: (job: Po
 async function keep(userId: string, made: Response, signal: AbortSignal) {
   const file = randomUUID(),
     folder = folderOf(userId, file);
-  const meta: Meta = { headers: ["content-type", "content-disposition"].flatMap((name) => (made.headers.has(name) ? [[name, made.headers.get(name)!] as [string, string]] : [])), size: 0, pieces: 0 };
+  const meta: Meta = { headers: HEADERS.flatMap((name) => (made.headers.has(name) ? [[name, made.headers.get(name)!] as [string, string]] : [])), size: 0, pieces: 0 };
   await jobProgress(0.9, { phase: "write", done: 0, total: 1 });
   let waiting: Uint8Array[] = [],
     bytes = 0;
