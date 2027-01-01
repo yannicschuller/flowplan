@@ -7,6 +7,7 @@ import { act, pass, until } from "./helpers/react-page";
 import { openBoard } from "./helpers/board-page";
 import { keepSameItems } from "../lib/whiteboard-same-items";
 import type { WhiteboardItem } from "../lib/whiteboard-model";
+import { setLinkTargetPages } from "../components/page-link-icons-store";
 
 // A text measures itself whenever it is drawn.
 let drawn: string[] = [];
@@ -89,6 +90,15 @@ test("moving an element draws it and the lines on it again, nothing else", async
   assert.notEqual(path(), before);
   // Its text, or votes on it.
   assert.deepEqual([...new Set(await during(() => board.change((doc) => (doc.getMap("items").get("c") as Y.Map<unknown>).set("text", "new"))))], ["new"]);
+});
+
+test("a text with a mention is measured again when the page's title arrives", async (t) => {
+  const page = "3f1c0d5e-0000-4000-8000-000000000001";
+  const board = await openBoard(t, [note("a", 100, { text: `[…](/#page=${page})` })]);
+  assert.match(board.host.querySelector(".wb-text")!.textContent!, /…/);
+  const again = await during(() => act(async () => setLinkTargetPages([{ id: page, title: "A long title", icon: "", kind: "document" }])));
+  t.after(() => setLinkTargetPages([]));
+  assert.ok(again.some((text) => /A long title/.test(text)), JSON.stringify(again));
 });
 
 test("the presenter's view is followed, their pointer alone moves nothing", async (t) => {

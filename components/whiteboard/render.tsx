@@ -15,6 +15,7 @@ import { LibraryShapeView } from "./library-shape";
 import { TimelineItemView } from "./timeline-item";
 import { hasRichText } from "@/lib/whiteboard-richtext";
 import { cleanCrop } from "@/lib/whiteboard-embeds";
+import { useLinkTargetsVersion } from "../page-link-icons-store";
 import { LinkBadge, PlainText, RichText, TagChips } from "./rich-text";
 import { FlowletShape } from "./flowlet-item";
 import { isBoardFlowlet } from "@/lib/flowlet-surfaces";
@@ -87,6 +88,8 @@ function TextBox({
   const box = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState(false);
   useLayoutEffect(() => measureCut(box.current, setCut));
+  // The titles of mentioned pages come later, too (rich-text.tsx).
+  useLinkTargetsVersion();
   // A typeface that arrives later changes the height.
   useEffect(() => {
     const again = () => measureCut(box.current, setCut);
