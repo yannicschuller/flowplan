@@ -11,6 +11,7 @@ import { CaretDown, Keyboard } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "./i18n";
+import { closeKeyboard } from "./close-keyboard";
 import { typing, useSoftKeyboard } from "./mobile-tab-bar";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
 import { KEYBOARD_SHEETS, sheetReachesFab } from "@/lib/keyboard-fab";
@@ -180,10 +181,7 @@ export function HideKeyboardButton() {
       title={label}
       aria-label={label}
       onClick={() => {
-        // Ending the input closes the keyboard; the text stays.
-        const active = document.activeElement as HTMLElement | null;
-        if (active?.isContentEditable) window.getSelection()?.removeAllRanges();
-        active?.blur();
+        closeKeyboard();
         setShown(false);
       }}
     >

@@ -1,0 +1,158 @@
+/* The pictures on the cards of the home page's recent pages (#2132), one per
+   kind of page: three strokes each. Sheet and columns (documents, databases)
+   are in globals.css (.mini-document, .mini-board). */
+:is(.mini-folder, .mini-whiteboard, .mini-journal, .mini-dashboard, .mini-notebook, .mini-workflow) {
+  --mini-fill: var(--light-70);
+  --mini-edge: var(--light-80);
+  position: absolute;
+  right: 16px;
+  top: 30px;
+  width: 92px;
+  height: 76px;
+}
+[data-theme="dark"] :is(.mini-folder, .mini-whiteboard, .mini-journal, .mini-dashboard, .mini-notebook, .mini-workflow) {
+  --mini-fill: var(--light-6);
+  --mini-edge: var(--light-10);
+}
+:is(.mini-folder, .mini-whiteboard, .mini-journal, .mini-dashboard, .mini-notebook, .mini-workflow) i {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--mini-fill);
+  border: 1px solid var(--mini-edge);
+  border-radius: var(--radius-sm);
+}
+
+/* A tab, the back and the open front. */
+.mini-folder {
+  transform: rotate(-6deg);
+}
+.mini-folder i:nth-child(1) {
+  inset: 0 50px auto 0;
+  height: 16px;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.mini-folder i:nth-child(2) {
+  inset: 10px 0 0;
+  border-top-left-radius: 0;
+}
+.mini-folder i:nth-child(3) {
+  inset: 24px 0 0;
+}
+
+/* A note, a circle and the line between them. */
+.mini-whiteboard i:nth-child(1) {
+  inset: 2px auto auto 0;
+  width: 38px;
+  height: 38px;
+  transform: rotate(-8deg);
+}
+.mini-whiteboard i:nth-child(2) {
+  inset: 30px 0 auto auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.mini-whiteboard i:nth-child(3) {
+  inset: 34px auto auto 37px;
+  width: 18px;
+  height: 3px;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  opacity: 0.3;
+  transform: rotate(28deg);
+}
+
+/* A page of a calendar: its head and the day. */
+.mini-journal {
+  width: 74px;
+  height: 84px;
+  transform: rotate(8deg);
+}
+.mini-journal i:nth-child(1) {
+  inset: 0;
+}
+.mini-journal i:nth-child(2) {
+  inset: 0 0 auto;
+  height: 18px;
+  border: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+.mini-journal i:nth-child(3) {
+  inset: 32px auto auto 23px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: currentColor;
+  opacity: 0.16;
+}
+
+/* Tiles of two sizes. */
+.mini-dashboard i:nth-child(1) {
+  inset: 0 0 auto;
+  height: 32px;
+}
+.mini-dashboard i:nth-child(2) {
+  inset: 38px 49px 0 0;
+}
+.mini-dashboard i:nth-child(3) {
+  inset: 38px 0 0 49px;
+}
+
+/* A book with its spine and a written line. */
+.mini-notebook {
+  width: 74px;
+  height: 90px;
+  transform: rotate(10deg);
+}
+.mini-notebook i:nth-child(1) {
+  inset: 0;
+}
+.mini-notebook i:nth-child(2) {
+  inset: 0 auto 0 0;
+  width: 13px;
+  border: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+.mini-notebook i:nth-child(3) {
+  inset: 22px 12px auto 25px;
+  height: 12px;
+  border: 0;
+  background: currentColor;
+  opacity: 0.14;
+}
+
+/* Two steps and the way from one to the other. */
+.mini-workflow i:nth-child(1) {
+  inset: 0 34px auto 0;
+  height: 26px;
+}
+.mini-workflow i:nth-child(2) {
+  inset: 46px 0 auto 34px;
+  height: 26px;
+}
+.mini-workflow i:nth-child(3) {
+  inset: 26px auto auto 45px;
+  width: 3px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+@container main (max-width: 975px) {
+  :is(.mini-folder, .mini-whiteboard, .mini-journal, .mini-dashboard, .mini-notebook, .mini-workflow) {
+    right: 8px;
+    scale: 0.82;
+    transform-origin: top right;
+  }
+}

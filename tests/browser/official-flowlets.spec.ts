@@ -228,6 +228,13 @@ test("Custom calendar: an event of the database, a new one by clicking a day, bo
   await app.getByRole("combobox", { name: "Stück 5", exact: true }).selectOption({ label: "Name des Jahres" });
   await app.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie" })).toBeVisible();
+  // A day shows three events until somebody wants more, and long names on
+  // several lines (#2016).
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("combobox", { name: "Ereignisse je Tag" }).selectOption("5");
+  await app.getByRole("checkbox", { name: "Lange Namen in mehreren Zeilen zeigen" }).check();
+  await app.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(app.locator(".chip.whole")).toHaveCount(2);
   // An era before it: today's dates stay, the earlier one counts for itself.
   await app.getByRole("button", { name: "Einrichten" }).click();
   await app.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("n. R.");
@@ -266,6 +273,7 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
       { id: "title", name: "Event", type: "text" },
       { id: "day", name: "Day", type: "number" },
       { id: "text", name: "Date as text", type: "text" },
+      { id: "short", name: "Short date as text", type: "text" },
       { id: "year", name: "Year", type: "number" },
       { id: "month", name: "Month", type: "number" },
       { id: "week", name: "Week", type: "number" },
@@ -280,14 +288,14 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
     const { id, version } = await record();
     await command(page, { action: "row.update", pageId: events, rowId: id, version, cells: values });
   };
-  const app = await open("custom-calendar", { events: { database: events, properties: { title: "title", day: "day", dateText: "text", year: "year", month: "month", week: "week", weekday: "weekday", era: "era" } } });
+  const app = await open("custom-calendar", { events: { database: events, properties: { title: "title", day: "day", dateText: "text", shortText: "short", year: "year", month: "month", week: "week", weekday: "weekday", era: "era" } } });
   await app.getByRole("button", { name: /Zehntage/ }).click(SLOW);
   await app.getByRole("button", { name: "Einrichten" }).click();
   await app.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("n. R.");
   await app.getByRole("button", { name: /^Speichern/ }).click();
   // An event from before gets its numbers with a click.
   await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
-  await expect.poll(cells, SLOW).toMatchObject({ day: 12, year: 1, month: 1, week: 2, weekday: 3, text: "3-ten of 2nd, Tethmarifrin, Jahr 1" });
+  await expect.poll(cells, SLOW).toMatchObject({ day: 12, year: 1, month: 1, week: 2, weekday: 3, text: "3-ten of 2nd, Tethmarifrin, Jahr 1", short: "3-ten of 2nd, Tethmarifrin" });
   // The select has no option with the era's name: everything else is written,
   // and with the option the era is too.
   const missing = app.getByText("Die verknüpfte Eigenschaft für das Zeitalter kennt „n. R.“ nicht.");

@@ -266,7 +266,8 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "e
 }
 // Events of an invented world with the official calendar as a view that also
 // stands in the records.
-async function inventedEvents(ctx: SceneContext) {
+// `full`: a day with more of them than the three it shows at first (#2016).
+async function inventedEvents(ctx: SceneContext, full = false) {
   const { flowletFiles } = await import("../../lib/marketplace-official-extra/flowlets");
   const name = "Custom calendar";
   const find = async () => ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
@@ -276,7 +277,7 @@ async function inventedEvents(ctx: SceneContext) {
       multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "custom-calendar.zip", mimeType: "application/zip", buffer: await zipBuffer(flowletFiles("custom-calendar")) } },
     });
   const flowlet = (await find())!;
-  const db = await ctx.fixture({ kind: "database", title: "Chronicle" });
+  const db = await ctx.fixture({ kind: "database", title: full ? "Chronicle of the siege" : "Chronicle" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const cal = {
     week: Array.from({ length: 10 }, (_, i) => `${i + 1}-ten`),
@@ -286,8 +287,9 @@ async function inventedEvents(ctx: SceneContext) {
     era: "",
     before: "",
     format: [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ", year " }, { p: "year" }],
+    ...(full ? { show: 10, wrap: true } : {}),
   };
-  const properties = { title: "title", day: "day", category: "kind", dateText: "text" };
+  const properties = { title: "title", day: "day", category: "kind", dateText: "text", shortText: "short", end: "end" };
   await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: db });
   await ctx.command({
     action: "database.update",
@@ -298,10 +300,22 @@ async function inventedEvents(ctx: SceneContext) {
       { id: "kind", name: "Kind", type: "select", options: ["Battle", "Council"], optionColors: { Battle: "red", Council: "blue" } },
       { id: "day", name: "Day", type: "number" },
       { id: "text", name: "Date as text", type: "text" },
+      { id: "short", name: "Short date as text", type: "text" },
+      { id: "end", name: "End day", type: "number" },
     ],
     views: [{ id: "flowlet", name: "Calendar", type: "flowlet", filters: [], sorts: [], flowlet: { pluginId: flowlet.id, blockType: "custom-calendar", label: name, bindings: JSON.stringify({ events: { database: db, properties } }), data: JSON.stringify({ cal }) }, flowletInRecords: true }],
   });
   const { id: row } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Council of Nine", kind: "Council", day: 12, text: "3-ten of 2nd, Tethmarifrin, year 1" } });
+  if (full)
+    for (const [title, kind, day, end] of [
+      ["The long siege of Averstrand", "Battle", 11, 15],
+      ["Meeting with the envoy of the northern guilds", "Council", 12],
+      ["Supper", "", 12],
+      ["A ship arrives from Kelmorin with grain and rumours", "", 12],
+      ["Duel", "Battle", 12],
+      ["Market", "", 27],
+    ] as const)
+      await ctx.command({ action: "row.create", pageId: db, cells: { title, kind, day, ...(end ? { end } : {}) } });
   return { db, row };
 }
 // A task database for the example (fixed dates, nothing depends on today),
@@ -4986,6 +5000,37 @@ const pages: Scene[] = [
       );
     },
   },
+  // The cards' pictures: one per kind of page (#2132).
+  {
+    id: "home-recent-kinds",
+    group: "Pages",
+    title: "Start page: recent pages of every kind as cards",
+    covers: ["components/home/widgets.tsx", "app/home-recent.css"],
+    steps: async (page, ctx) => {
+      const kinds = [
+        ["Travel policy", "document"],
+        ["Customers", "database"],
+        ["Contracts", "folder"],
+        ["Ideas", "whiteboard"],
+        ["Journal", "journal"],
+        ["Numbers", "dashboard"],
+        ["Sketchbook", "notebook"],
+        ["Approval", "workflow"],
+      ] as const;
+      const ids: string[] = [];
+      for (const [title] of kinds) ids.push(await ctx.fixture({ title }));
+      await withHomeLayout(ctx, [{ id: "recent-cards", kind: "recent", size: "full", config: { mode: "edited", style: "cards", max: 8 } }], async () => {
+        await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => ({
+          pages: (boot.pages as { id: string; updated_at: string }[]).map((p) => {
+            const at = ids.indexOf(p.id);
+            return { ...p, ...(at >= 0 ? { kind: kinds[at][1], icon: "", updated_at: `2026-10-15 09:0${9 - at}:00` } : p.updated_at > "2026-10-14" ? { updated_at: "2026-10-14 09:00:00" } : {}) };
+          }),
+        }));
+        await page.evaluate(() => void (location.hash = "home"));
+        await page.locator(".recent-grid .mini-workflow").waitFor();
+      });
+    },
+  },
   // The Agenda widget as a month and "Recently edited" as a row (#1495):
   // the month's answer is given here around the gallery's fixed day
   // (FIXED_TIME, 2026-10-15), so nothing depends on today's date; a day
@@ -8860,6 +8905,24 @@ const databaseScenes: Scene[] = [
         await frame.getByRole("button", { name: "Save date" }).waitFor();
       }
       await page.locator(".flowlet-host.is-record").scrollIntoViewIfNeeded();
+    },
+  })),
+  // Many events on a day, long names on several lines, and the settings for
+  // both with the two ways of writing a date (#2016).
+  ...(["flowlet-calendar-full", "flowlet-calendar-settings"] as const).map((id) => ({
+    id,
+    group: "Databases" as const,
+    title: id === "flowlet-calendar-full" ? "Custom calendar: ten events per day, long names on several lines" : "Custom calendar: its settings",
+    covers: ["official-flowlets/custom-calendar/app.js", "official-flowlets/custom-calendar/style.css"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const { db } = await inventedEvents(ctx, true);
+      await ctx.open(`#page=${db}&view=flowlet`);
+      const frame = page.frameLocator(".flowlet-host .plugin-block-frame").first();
+      await frame.locator(".chip.whole").first().waitFor();
+      if (id === "flowlet-calendar-settings") {
+        await frame.getByRole("button", { name: "Set up" }).click();
+        await frame.getByRole("group", { name: "Events in the month" }).scrollIntoViewIfNeeded();
+      }
     },
   })),
   {

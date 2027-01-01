@@ -160,6 +160,44 @@ test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewpo
   await expect(editor).toHaveText("Hello World");
 });
 
+// #2133: a picture or a diagram is selected, no text has the focus, and iOS
+// keeps the keyboard up. The button then hands the focus to a field that asks
+// for no keyboard and ends that.
+for (const at of ["nothing", "a button"] as const)
+  test(`the button also closes a keyboard that stayed open while ${at} has the focus`, async ({ page }, info) => {
+    test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
+    test.setTimeout(120_000);
+    await fakeVisualViewport(page);
+    const editor = await openNewPage(page);
+    const hide = page.getByRole("button", { name: "Tastatur ausblenden" });
+    await editor.tap();
+    await page.keyboard.type("Hello World");
+    await keyboard(page, KEYBOARD);
+    await expect(hide).toBeVisible();
+    await page.evaluate((at) => {
+      if (at === "nothing") (document.activeElement as HTMLElement).blur();
+      else {
+        const part = document.createElement("button");
+        part.style.cssText = "position:fixed;top:0;left:0";
+        document.querySelector(".ProseMirror")!.parentElement!.append(part);
+        part.focus();
+      }
+      const handed: string[] = [];
+      (window as unknown as { __handed: string[] }).__handed = handed;
+      document.addEventListener("focusin", (e) => {
+        const field = e.target as HTMLInputElement;
+        if (field.matches("[data-close-keyboard]")) handed.push(field.inputMode);
+      });
+    }, at);
+    await keyboard(page, KEYBOARD);
+    await expect(hide).toBeVisible();
+    await hide.tap();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __handed: string[] }).__handed)).toEqual(["none"]);
+    await expect(page.locator("[data-close-keyboard]")).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await expect(editor).toHaveText("Hello World");
+  });
+
 test("app: the toolbar sits above a keyboard that resizes the web view", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
   test.setTimeout(120_000);
