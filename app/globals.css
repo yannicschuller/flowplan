@@ -1367,6 +1367,18 @@ a.icon-button {
 .page-nav {
   cursor: pointer;
 }
+/* Rows outside the visible part of the sidebar are neither styled nor laid
+   out: with 1,500 pages open in the tree, every page switch worked through
+   21,000 elements. The margin leaves room for the drop line and for Apple's
+   wider emoji; a row that shows a drop line paints freely in every browser. */
+.sidebar .page-nav {
+  content-visibility: auto;
+  overflow-clip-margin: 6px;
+}
+.sidebar .page-nav.drop-before,
+.sidebar .page-nav.drop-after {
+  content-visibility: visible;
+}
 /* A long press opens the page menu instead of the system callout. */
 .page-nav,
 .favorite-nav {
@@ -2027,6 +2039,10 @@ a.icon-button {
   border-bottom: 1px solid var(--border);
   gap: 12px;
   font-size: var(--text-md);
+  /* The widget lists every page of the workspace: as in the sidebar, only
+     the rows that show are worked out. 56px: the icon, the padding, the line. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 56px;
 }
 .page-row-icon {
   display: flex;

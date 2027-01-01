@@ -268,10 +268,18 @@ type Measured = { node: object; parent: object | null; width: number; height: nu
 // A handle's key: its block's node. ProseMirror keeps the node objects of
 // the blocks a change did not touch, so typing in one block keeps the
 // handles of all others (keyed by position, every later block's handle was
-// mounted again per keystroke); a block that was added, moved or edited
-// gets its own. The same node twice (a duplicate) counts on.
+// mounted again per keystroke). Typing makes the edited block a new node:
+// it keeps the key (keepKey), or its button would leave and enter the page
+// with every character, and each time the browser would work out the styles
+// of the whole page again (rules with :has() on the page's frame) – with a
+// large sidebar 200 ms per key. A block that was added gets its own. The same
+// node twice (a duplicate) counts on.
 const nodeKeys = new WeakMap<object, number>();
 let nextNodeKey = 0;
+function keepKey(before: object, after: object) {
+  const key = nodeKeys.get(before);
+  if (key !== undefined && !nodeKeys.has(after)) nodeKeys.set(after, key);
+}
 function blockKeys(blocks: { node: object }[]) {
   const seen = new Map<number, number>();
   return blocks.map((block) => {
@@ -642,6 +650,7 @@ export function DocumentBlockControls({
           geometry.current = geometry.current.flatMap((b) => {
             const pos = tr.mapping.map(b.pos),
               node = tr.doc.nodeAt(pos);
+            if (node) keepKey(b.node, node);
             return node ? [{ ...b, pos, node, end: tr.mapping.map(b.end), parentPos: b.parentPos < 0 ? -1 : tr.mapping.map(b.parentPos) }] : [];
           });
           setBlocks(geometry.current);

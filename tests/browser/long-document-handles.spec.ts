@@ -76,11 +76,22 @@ test("a long document has handles near the screen only, and typing measures only
       return original(...args);
     };
   });
+  // Typing neither takes a handle out of the page nor puts one in: each time
+  // the browser would work out the styles of the whole page again.
+  await page.evaluate(() => {
+    const w = window as unknown as { swapped: number };
+    w.swapped = 0;
+    const isHandle = (n: Node) => n instanceof HTMLElement && n.classList.contains("document-block-handle");
+    new MutationObserver((records) => {
+      for (const r of records) w.swapped += [...r.addedNodes, ...r.removedNodes].filter(isHandle).length;
+    }).observe(document.querySelector(".block-handle-layer")!, { childList: true, subtree: true });
+  });
   await page.keyboard.type(" typed", { delay: 40 });
   await expect(last).toContainText("fill a line. typed");
   // The handle follows its block's new text (its label is read after the pause).
   const typed = page.getByRole("button", { name: "Blockaktionen: Absatz · Paragraph 100.11 with a few words of text to fill a line. typed", exact: true });
   await expect(typed).toBeAttached();
+  expect(await page.evaluate(() => (window as unknown as { swapped: number }).swapped)).toBe(0);
   const coords = await page.evaluate(() => (window as unknown as { coords: number }).coords);
   expect(coords).toBeLessThan(40);
   // Its handle sits on its line.
