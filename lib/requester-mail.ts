@@ -376,8 +376,9 @@ export function commentMailHtml(node: CommentNode): string {
 export async function queueReply(user: Identity, ctx: ReplyContext, commentId: string, body: string, content: CommentNode | null, now = Date.now()) {
   const thread = await ensureThread(ctx.row.id, ctx.page.id, ctx.addressId, now);
   const ticket = ticketLabel(ctx.fields, ctx.row as Row & { number?: number | null });
-  // A title that is a person stays inside (lib/service-desk.ts leaves it out as well).
-  const title = (ctx.fields[0]?.type === "person" ? "" : cellText(cellsOf(ctx.row)[ctx.fields[0]?.id || "title"])).replace(/\s+/g, " ").trim();
+  // A title that is a person or a linked record stays inside (lib/service-desk.ts
+  // leaves it out as well).
+  const title = (["person", "relation"].includes(ctx.fields[0]?.type) ? "" : cellText(cellsOf(ctx.row)[ctx.fields[0]?.id || "title"])).replace(/\s+/g, " ").trim();
   const subject = headerSafe(`[${ticket}] ${title || ct("Deine Anfrage", "Your request")}`).slice(0, 250);
   const earlier = (await all<{ message_id: string }>("SELECT message_id FROM requester_mails WHERE row_id=? ORDER BY at", ctx.row.id)).map((m) => m.message_id);
   const messageId = newMessageId();
