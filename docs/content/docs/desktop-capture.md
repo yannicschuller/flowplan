@@ -142,7 +142,7 @@ Unter **Einstellungen → Schnellaktionen** legst du weitere Tastenkürzel an, d
 | **Besprechungsnotiz** | mit einer gewählten Datenbank und einer ihrer Vorlagen (Standard oder z. B. „Besprechung“), Text beginnt mit „Besprechung: “ |
 | **Notiz** | mit einem festen Ziel, auf Wunsch als Aufgabe |
 
-Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen** (nach 1.6.3 mit **Rückgängig**). Ohne Tastenkürzel ist keine aktiv. Ist ein Kürzel schon von einer anderen App belegt, steht das an der Aktion; ein Kürzel gehört immer nur einer Aktion und nie zugleich dem Haupt-Kürzel. Höchstens acht Schnellaktionen.
+Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen** (nach 1.6.3 mit **Rückgängig**). Ohne Tastenkürzel ist keine aktiv. Belegt schon eine andere App das Kürzel, steht das an der Aktion; jedes Kürzel gehört nur einer Aktion. Höchstens acht Schnellaktionen.
 
 ## KI-Vorschlag (optional)
 

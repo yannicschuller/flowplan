@@ -100,7 +100,7 @@ Only properties you may see and change are offered – never the title, computed
 
 ## Files, screen regions and voice notes
 
-- **Files:** drop images, PDFs, Markdown and text files on the window, or choose them with **Attach…**. They are checked as when [dropping files on the main window](/desktop-app#more-from-the-desktop-app), at most 10 attachments. The list below the text shows them, **×** removes one. Images and PDFs go into the files property and the text, Markdown and text files into the text.
+- **Files:** drop images, PDFs, Markdown and text files on the window, or choose them with **Attach…**. They are checked as when [dropping files on the main window](/desktop-app#more-from-the-desktop-app), at most 10 attachments. The list below the text shows them, **×** removes one. Images and PDFs go into the files property and the text, other files into the text.
 - **Screen region:** **Region** – the window steps aside and you drag a region; it is attached as a PNG. On the Mac this uses the system's screenshot tool (Space picks a window, <kbd>Esc</kbd> cancels); on Windows and Linux Flowplan shows the screen under the pointer, you drag the region, <kbd>Enter</kbd> takes the whole screen, <kbd>Esc</kbd> cancels. Temporary files are deleted right away.
 - **Voice note:** press and hold **Hold to talk** (or ++⌘/Ctrl Shift R++), release to stop. After 1.6.3 a key press starts and stops it too. If your instance has transcription (Whisper, see [Configuration](/configuration)), the recording becomes text there and appears in the field – to check before saving; the recording stays attached as well (switch this off in the settings with **Keep the recording**, desktop app 1.4.3 or later). Without transcription, offline or if it fails, the recording is attached; the instance tries again when it is saved.
 
@@ -142,7 +142,7 @@ Under **Settings → Quick actions** you add more shortcuts that open the window
 | **Meeting note** | with a chosen database and one of its templates (default, or e.g. “Meeting”), the text starting with “Meeting: ” |
 | **Note** | with a fixed target, optionally as a task |
 
-Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove** (after 1.6.3 with **Undo**). None is active without a shortcut. A shortcut another app holds is shown at the action; each shortcut belongs to one action only. At most eight quick actions.
+Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove** (after 1.6.3 with **Undo**). None is active without a shortcut. A shortcut another app holds is shown at the action. At most eight quick actions.
 
 ## AI suggestion (optional)
 

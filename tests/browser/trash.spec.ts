@@ -51,6 +51,8 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
   await expect(confirm).toHaveCount(0);
   await expect(row(`Rakete ${tag}`)).toHaveCount(0);
   await expect(row(`Unterseite ${tag}`)).toHaveCount(0);
+  // The pressed button went with its row: the next row has the focus.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".trash-row"))).toBe(true);
   expect((await cmd({ action: "page.restore", pageId: rocket })).status).toBe(404);
   await expect(row(`Ziel ${tag}`)).toBeVisible();
 
