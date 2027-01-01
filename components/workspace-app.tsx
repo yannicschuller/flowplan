@@ -211,6 +211,7 @@ import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
 import { routePendingDone } from "@/lib/route-pending";
+import { replayEarlyTap } from "@/lib/early-tap";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/lib/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/lib/motion";
 import { Collapse, useLeaving } from "./motion";
@@ -3562,6 +3563,8 @@ export default function WorkspaceApp({
     routePendingDone();
     setRouteSettled(true);
   }, [screen]);
+  // What was tapped while the page was only drawn yet.
+  useEffect(replayEarlyTap, []);
   const templateUsed = useRef(false);
   useEffect(() => {
     if (!useTemplate || templateUsed.current) return;

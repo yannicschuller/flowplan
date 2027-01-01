@@ -116,6 +116,7 @@ import { ConfirmHost } from "@/components/confirm-dialog";
 import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { ROUTE_PENDING_SCRIPT } from "@/lib/route-pending";
+import { EARLY_TAP_SCRIPT } from "@/lib/early-tap";
 import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { KeepHtmlAttributes } from "@/components/html-attributes";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
@@ -222,6 +223,8 @@ export default async function RootLayout({
             #settings/…): a placeholder instead of the server's start page
             until the app shows that place (lib/route-pending.ts). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: ROUTE_PENDING_SCRIPT }} />
+        {/* A tap before the app answers is carried out once it does (lib/early-tap.ts). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: UUID_POLYFILL_SCRIPT }} />
         {/* The Android app's own bars instead of the page's safe areas
             (lib/app-safe-areas.ts, #61). */}
