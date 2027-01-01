@@ -57,6 +57,7 @@ const place = {
 Object.defineProperty(win, "location", { value: place });
 Object.assign(globalThis, {
   window: win,
+  EventTarget: win.EventTarget,
   document: win.document,
   history: win.history,
   location: place,

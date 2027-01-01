@@ -27,6 +27,7 @@ class Watcher {
 const NAMES = ["localStorage", "sessionStorage", "HTMLElement", "HTMLInputElement", "SVGElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "FocusEvent", "MutationObserver", "DOMRect", "DOMParser"] as const;
 Object.assign(globalThis, {
   window: win,
+  EventTarget: win.EventTarget,
   document: win.document,
   location: win.location,
   ...Object.fromEntries(NAMES.map((name) => [name, win[name]])),
