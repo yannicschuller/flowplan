@@ -64,10 +64,12 @@ test("a moved entry stays on its new day while it is saved, and others move mean
   for (const route of held) await route.continue();
   await expect.poll(async () => (await c.read()).rows.map((r: { cells: { date: string } }) => r.cells.date).sort()).toEqual(["2026-10-14", "2026-10-19"]);
   await expect(c.on("2026-10-14", "Alpha")).toHaveCount(1);
-  // Saved and loaded again: it can be moved on.
-  await expect(c.view.locator('[data-day="2026-10-14"] .calendar-chip', { hasText: "Alpha" }).locator(".calendar-edit")).toBeEnabled();
-  await c.on("2026-10-14", "Alpha").press("Alt+ArrowDown");
-  await expect.poll(() => held.length).toBe(3);
+  // Saved and loaded again, it can be moved on; until then the key does
+  // nothing (a phone's month has no button that says so).
+  await expect(async () => {
+    if (held.length < 3) await c.on("2026-10-14", "Alpha").press("Alt+ArrowDown", { timeout: 1000 });
+    await expect.poll(() => held.length, { timeout: 1000 }).toBe(3);
+  }).toPass();
   await expect(c.on("2026-10-21", "Alpha")).toHaveCount(1);
   expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].sort())).toEqual(["2026-10-14", "2026-10-21"]);
   await held[2].continue();
