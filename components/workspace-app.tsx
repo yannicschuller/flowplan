@@ -454,6 +454,7 @@ import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discover
 import { primeDiscoveryLists, setDiscoveryListsFromServer } from "@/lib/discovery-lists-client";
 import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { keepEqualLists } from "@/lib/keep-equal";
+import { createdPage, withCreatedPage } from "@/lib/created-page";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { newOfficeFile, setOfficeOffer } from "@/lib/office-client";
@@ -497,7 +498,7 @@ import { foldersWideFromAbove } from "@/lib/folder-width";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
-import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
+import { DROPPED_RETRY_MS, LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
 import { preloadLinked } from "./linked-preload";
 import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
@@ -2645,15 +2646,39 @@ export default function WorkspaceApp({
     return () => window.removeEventListener("flowplan:create-workspace", open);
   }, []);
   const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void) => {
+    async (b: Record<string, unknown>, retry?: () => void, options?: { refresh?: boolean }) => {
       try {
-        return await mutate(b);
+        return await mutate(b, options);
       } catch (e) {
         notifyError(e, retry);
         return null;
       }
     },
     [mutate, notifyError],
+  );
+  // A new page opens once the server has it: its row is in the tree from
+  // what was asked for, and the workspace is loaded beside it, when the
+  // page is there. Below a record it waits for the list: the tree places it
+  // by the record's entry (boot.recordParents).
+  const createPage = useCallback(
+    async (command: Record<string, unknown>, retry?: () => void) => {
+      if (command.parentRowId) return act(command, retry);
+      const result = await act(command, retry, { refresh: false });
+      const page = createdPage(command, result, bootRef.current.user.id);
+      if (!page) return result;
+      // A reload asked for before the page existed does not take it away.
+      bootShown.current = ++refreshCount.current;
+      bootRef.current = withCreatedPage(bootRef.current, page);
+      setBoot((b) => withCreatedPage(b, page));
+      const reload = async (): Promise<void> => {
+        const done = await refresh(currentId.current === page.id ? { page: false } : {}).catch(() => null);
+        if (done === false) return void setTimeout(reload, DROPPED_RETRY_MS);
+        for (const other of splitReloads.current.values()) void other.current?.().catch(() => {});
+      };
+      setTimeout(reload);
+      return result;
+    },
+    [act, refresh],
   );
   // "Mit Passwort schützen" (#950). Without a protection password in the
   // space, whoever may set one gets there from the message.
@@ -4758,7 +4783,7 @@ export default function WorkspaceApp({
       return;
     }
     const typing = typeAhead();
-    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
+    const result = await createPage({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
     if (!result?.id) return void typing.cancel();
     const id = String(result.id);
     void openPage(id);
@@ -4992,7 +5017,7 @@ export default function WorkspaceApp({
       setE2eeDialog("unlock");
       return null;
     }
-    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
+    const result = await (encrypted ? act : createPage)({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sid, parentId, title: encrypted ? ENCRYPTED_TITLE : title, kind: "document" });
     const id = result?.id ? String(result.id) : null;
     if (id && encrypted)
       try {
@@ -5046,7 +5071,7 @@ export default function WorkspaceApp({
         setE2eeDialog("unlock");
         return null;
       }
-      const result = await act({
+      const result = await (encrypted ? act : createPage)({
         action: "page.create",
         workspaceId: host.workspace_id,
         spaceId: host.space_id,
@@ -10696,7 +10721,7 @@ export default function WorkspaceApp({
             const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
             if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
             const typing = typeAhead();
-            const result = await act({
+            const result = await (titleEncrypted ? act : createPage)({
               action: "page.create",
               workspaceId: boot.workspace.id,
               spaceId,
