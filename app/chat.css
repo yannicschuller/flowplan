@@ -521,6 +521,14 @@ html[data-modality="keyboard"] .chat-message:focus-visible {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
+/* Its size is known: it keeps that room while it loads, in proportion where
+   the message is narrower. */
+.chat-file-image img[width] {
+  box-sizing: content-box;
+  max-width: calc(100% - 2px);
+  max-height: none;
+  height: auto;
+}
 .chat-file {
   display: inline-flex;
   align-items: center;

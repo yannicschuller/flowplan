@@ -2807,6 +2807,25 @@ const pages: Scene[] = [
       await page.locator(".chat-latest-button").waitFor();
     },
   },
+  // Pictures on their way: each has its room already.
+  {
+    id: "chat-pictures-arriving",
+    group: "Pages",
+    title: "Chat – pictures of a message on their way",
+    covers: ["components/chat/chat-message.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { id } = await chatChannel(ctx, "site-photos", undefined, async (channelId) => {
+        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { purpose: "chat", channelId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+        await ctx.command({ action: "chat.send", channelId, text: "The sketch for the front door:", attachments: [(await upload.json()).id] });
+        await ctx.command({ action: "chat.send", channelId, text: "Looks good, we build it like that." });
+      });
+      await page.route("**/api/files/*", (route) => (route.request().resourceType() === "image" ? undefined : route.continue()));
+      await ctx.open(`#chat/${id}`);
+      await page.locator(".chat-file-image img[width]").waitFor();
+      await page.getByText("Looks good").waitFor();
+    },
+  },
   {
     id: "chat-pasted-picture",
     group: "Pages",

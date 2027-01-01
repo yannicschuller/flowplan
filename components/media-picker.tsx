@@ -18,7 +18,8 @@ import type { MediaFilterKind, MediaItem } from "@/lib/media-library";
 import { loadFailure } from "@/lib/load-failure";
 import { LoadFailed } from "./load-state";
 
-export type MediaPick = { id: string; url: string; name: string; mime: string; size: number };
+// width, height: of a picture, when they are known.
+export type MediaPick = { id: string; url: string; name: string; mime: string; size: number; width?: number; height?: number };
 // "images": pictures only (covers); "documents": everything but pictures,
 // videos and audio; "all".
 export type MediaFilter = "all" | "images" | "documents";
