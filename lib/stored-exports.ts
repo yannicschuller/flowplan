@@ -17,7 +17,7 @@ import { HttpError } from "./auth";
 import { JOB_CANCELLED, jobProgress, jobStopPoint, jobWrites, launchJob } from "./background-jobs";
 import { contentLocale, withContentLocale } from "./content-locale";
 import { seal, unseal } from "./encryption";
-import { staging, stagingInBucket } from "./staging";
+import { ownerSegment, staging, stagingInBucket } from "./staging";
 import type { Identity } from "./types";
 import { ABORTED_MESSAGE, type PoolJobOptions } from "./worker-pool";
 
@@ -29,7 +29,7 @@ export const AGAIN_MS = 10 * 60_000;
 const HEADERS = ["content-type", "content-disposition", "content-security-policy", "referrer-policy", "x-robots-tag"];
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("exports");
-const folderOf = (userId: string, file: string) => `${encodeURIComponent(userId)}-${file}`;
+const folderOf = (userId: string, file: string) => `${ownerSegment(userId)}-${file}`;
 const piece = (folder: string, index: number) => `${folder}/${String(index).padStart(6, "0")}`;
 // The bucket's staging seals by itself.
 const put = (path: string, data: Uint8Array) => area().put(path, stagingInBucket() ? data : seal(data));
