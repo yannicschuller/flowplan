@@ -52,7 +52,7 @@ type LinkedData = DatabaseData & {
 // The server's own no (no access any more, the database gone), unlike an
 // answer that did not come or a session that ended.
 const refused = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
-function LinkedDatabaseView({
+export function LinkedDatabaseView({
   node,
   extension,
   deleteNode,
@@ -102,8 +102,11 @@ function LinkedDatabaseView({
     : null;
   const lockedRef = useRef(false);
   lockedRef.current = !!access?.reading;
+  // `busy`: the commands on their way; `newest`: the last one whose answer
+  // is shown (an entry of a calendar is moved while another is saved).
   const sequence = useRef(0),
-    busy = useRef(false),
+    busy = useRef(0),
+    newest = useRef(0),
     alive = useRef(true);
   async function load() {
     if (busy.current) return;
@@ -169,8 +172,10 @@ function LinkedDatabaseView({
       await load();
       return created;
     }
-    busy.current = true;
-    ++sequence.current;
+    busy.current++;
+    const turn = ++sequence.current;
+    let late = false,
+      result: unknown;
     setError("");
     try {
       const current = context();
@@ -189,11 +194,16 @@ function LinkedDatabaseView({
         mutation,
       });
       current.receive(response.state);
-      if (alive.current) setData(response.data);
-      return response.result;
+      result = response.result;
+      // Answered after a later one: older records than those shown.
+      late = turn < newest.current;
+      if (!late) newest.current = turn;
+      if (alive.current && !late) setData(response.data);
     } finally {
-      busy.current = false;
+      busy.current--;
     }
+    if (late) await load();
+    return result;
   }
   const current = context();
   const sourceLink = data ? `/#page=${data.page.id}` : undefined;
