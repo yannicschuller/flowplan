@@ -56,7 +56,7 @@ const FILTER_TEXT: Record<string, [string, string]> = {
 const filterName = (name: string, locale: string) => (locale.startsWith("de") ? FILTERS[name] || name : name);
 
 // The text with chips; `onEdit` goes back to typing.
-export function ChipText({ value, picker, disabled, onChange, onEdit, label }: { value: string; picker: PickerContext; disabled: boolean; onChange: (stored: string) => void; onEdit: () => void; label: string }) {
+export function ChipText({ value, picker, disabled, onChange, onEdit, label, id }: { value: string; picker: PickerContext; disabled: boolean; onChange: (stored: string) => void; onEdit: () => void; label: string; id: string }) {
   const t = useStableT();
   const locale = useLocale();
   const ctx = useMemo(() => displayContext(picker.graph, locale, picker.ws), [picker, locale]);
@@ -71,6 +71,8 @@ export function ChipText({ value, picker, disabled, onChange, onEdit, label }: {
   return (
     <div className="wf-chiptext" role="group" aria-label={t(`${label} (mit Platzhaltern)`, `${label} (with placeholders)`)}>
       <div
+        id={id}
+        role="group"
         className="wf-chiptext-body"
         tabIndex={disabled ? -1 : 0}
         aria-label={t("Text bearbeiten", "Edit the text")}

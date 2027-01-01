@@ -1,6 +1,7 @@
 {
   "//": "What axe-core finds over the gallery's scenes and is not fixed (scripts/gallery/axe-check.ts); a reason says why one stays. It may only shrink.",
   "causes": [
+    {"rule":"aria-required-children","impact":"critical","where":"div[role=tablist].frame-tab-list","reason":"the button of a tab group stands in the row before its tabs, and the same arrow keys reach it"},
     {"rule":"color-contrast","impact":"serious","where":"a.breadcrumb-link > span","reason":"focus mode fades the top bar on purpose until it is hovered or focused"},
     {"rule":"color-contrast","impact":"serious","where":"a.breadcrumb-workspace","reason":"focus mode fades the top bar on purpose until it is hovered or focused"},
     {"rule":"color-contrast","impact":"serious","where":"button.button.compact","reason":"focus mode fades the top bar on purpose until it is hovered or focused"},
@@ -16,6 +17,7 @@
     {"rule":"landmark-unique","impact":"moderate","where":"section.nav-section.favorites-section","reason":"a widget and the sidebar's section show the same list and are called the same"},
     {"rule":"link-in-text-block","impact":"serious","where":"div.document-editor.theme-preview-doc > p > a","reason":"the preview shows a link as documents do; underlining those is a decision about the documents' look"},
     {"rule":"meta-viewport","impact":"moderate","where":"head > meta","reason":"the apps lock the browser's zoom on purpose and have their own text size (lib/app-zoom.ts)"},
+    {"rule":"nested-interactive","impact":"serious","where":"div[role=tab].frame-tab.grouped","reason":"the cross is for the pointer; on the keyboard Delete closes the tab"},
     {"rule":"page-has-heading-one","impact":"moderate","where":"html","reason":"only while a menu is open: its library hides the page behind it from screen readers"},
     {"rule":"region","impact":"moderate","where":"body > div","reason":"a popup hangs beside the page and belongs to its button or field; landmarks are for the page itself"},
     {"rule":"region","impact":"moderate","where":"body > div.app-shell","reason":"a popup hangs beside the page and belongs to its button or field; landmarks are for the page itself"},

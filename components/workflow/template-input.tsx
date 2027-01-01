@@ -186,17 +186,20 @@ export function TemplateInput({
       if (picker && next.slice(at - 2, at) === "{{" && text.slice(at - 3, at - 1) !== "{{") setOpen(true);
     },
   };
+  const chips = multiline && !!picker && !editing && !open && !error && /(^|[^\\])\{\{/.test(value);
   return (
     <div className="wf-template">
-      <label className="wf-field-label" htmlFor={inputId}>
+      {/* With chips shown there is no field to point at: a click leads to the text. */}
+      <label className="wf-field-label" htmlFor={chips ? undefined : inputId} onClick={chips ? () => document.getElementById(inputId)?.focus() : undefined}>
         {label}
       </label>
       <div className="wf-template-row">
-        {multiline && picker && !editing && !open && !error && /(^|[^\\])\{\{/.test(value) ? (
+        {chips ? (
           <ChipText
             value={value}
             picker={picker}
             disabled={disabled}
+            id={inputId}
             label={label}
             onChange={onChange}
             onEdit={() => {

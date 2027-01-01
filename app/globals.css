@@ -25038,6 +25038,10 @@ button.task-assignee {
   font: inherit;
   font-weight: 400;
 }
+/* The picker's button beside the field, not below it. */
+.page-reminder-field .date-field > input {
+  flex-basis: 0;
+}
 .page-reminder-when {
   margin: 0 0 12px;
   font-weight: 600;

@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Im Dialog „Erinnern“ steht der Kalender-Knopf wieder neben dem Datum statt darunter. Auf einer Anzeige liegen „Teilen beenden“ und „Am Meeting teilnehmen“ auf einer Linie. In Workflows führt ein Klick auf den Feldnamen auch dann ins Feld, wenn es Platzhalter zeigt.",
+  "en": "In the “Remind me” dialog the calendar button is beside the date again, not below it. On a display, “Stop sharing” and “Join the meeting” are in line. In workflows, a click on a field's name also leads to the field when it shows placeholders.",
+  "fr": "Dans la fenêtre « Me rappeler », le bouton du calendrier est de nouveau à côté de la date et non dessous. Sur un écran, les deux boutons du bas sont alignés. Dans les workflows, un clic sur le nom d’un champ mène aussi au champ s’il contient des variables.",
+  "zh": "在“提醒我”对话框中，日历按钮重新显示在日期旁边，而不是下方。在显示屏上，底部的两个按钮对齐。在工作流中，字段包含占位符时，点击字段名称也会进入该字段。",
+  "issues": [
+    2060
+  ]
+}
