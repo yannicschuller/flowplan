@@ -8,7 +8,7 @@
 // swipe goes, what it changes) are pure and live in lib/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (lib/phone-media.ts).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowRight,
@@ -35,6 +35,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { focusOpener } from "./focus-after";
 import { useRegisterPhoneNew } from "./phone-new-action";
 import { Modal, api } from "./ui";
 import { RecordMenu, useRecordMenu, type RecordMenuActions, type RecordMenuEntry } from "./record-menu";
@@ -251,6 +252,7 @@ export function PhoneCard({
   buttons?: ReactNode;
 }) {
   const t = useT();
+  const about = useId();
   const wrap = useRef<HTMLDivElement>(null),
     card = useRef<HTMLDivElement>(null);
   // How far the card slides open: as wide as its actions.
@@ -422,11 +424,11 @@ export function PhoneCard({
           }
         }}
       >
-        <button
-          type="button"
-          className="phone-card-main"
-          aria-pressed={selecting ? selected : undefined}
-          onClick={() => {
+        {/* The title is the button, the links of the chips stand beside it
+            (#2081); a tap on the rest of the card is one on it. */}
+        <div
+          className="phone-card-main opener-area"
+          onClick={(e) => {
             if (swallowClick.current) {
               swallowClick.current = false;
               return;
@@ -436,6 +438,7 @@ export function PhoneCard({
               settle(0);
               return;
             }
+            focusOpener(e);
             if (selecting) onSelect(!selected);
             else onOpen();
           }}
@@ -448,11 +451,17 @@ export function PhoneCard({
           <span className="phone-card-body">
             <strong className="phone-card-title">
               {icon}
-              {title}
+              <button type="button" className="card-opener" aria-pressed={selecting ? selected : undefined} aria-describedby={chips.length > 0 ? about : undefined}>
+                {title}
+              </button>
             </strong>
-            {chips.length > 0 && <span className="phone-card-chips">{chips}</span>}
+            {chips.length > 0 && (
+              <span className="phone-card-chips" id={about}>
+                {chips}
+              </span>
+            )}
           </span>
-        </button>
+        </div>
         <Dropdown.Root open={menu} onOpenChange={setMenu}>
           <Dropdown.Trigger asChild>
             <button

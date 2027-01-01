@@ -268,7 +268,7 @@ import {
 import { CellInput, FieldLabel } from "./cell-input";
 import { CellPopover } from "./cell-popover";
 import { InlineCellEditor } from "./inline-cell-editor";
-import { focusSoon, lostFor } from "./focus-after";
+import { focusOpener, focusSoon, lostFor } from "./focus-after";
 import { announce } from "@/lib/announce";
 import { useTableScrollWidth } from "./table-scroll-width";
 import { useStickyTableFoot } from "./sticky-table-foot";
@@ -1343,6 +1343,7 @@ function DatabaseViewBody({
   // "Zeiterfassung-Knopf zeigen" (#963, components/row-timer.tsx): ▶️/⏹️
   // on every record for the view's time property.
   const timerField = viewTimerField(view, fields);
+  const cardIds = useId();
   const timeFields = fields.filter((f) => f.type === "time");
   const runningTimer = useRunningTimer(!!timerField, data);
   // A list's title width (#932, components/list-title-width.tsx): saved
@@ -1934,7 +1935,7 @@ function DatabaseViewBody({
   // The row or card a record was opened from (not its handle for moving).
   function recordOpener() {
     const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);
-    return row ? (row.querySelector<HTMLElement>(".row-title-link") ?? row.querySelector<HTMLElement>("button:not(.row-order-handle)")) : null;
+    return row ? (row.querySelector<HTMLElement>(".row-title-link, .card-opener") ?? row.querySelector<HTMLElement>("button:not(.row-order-handle)")) : null;
   }
   // The record page takes the view's place: it has the focus the view's row
   // lost (unless its title took it), and the row has it again afterwards.
@@ -4585,6 +4586,9 @@ function DatabaseViewBody({
   // No cover boxes while no record has an image (or a colour) to show.
   const galleryCovers = view.type === "gallery" && galleryShowsCovers(shown, galleryConfig, fields, galleryImages);
   function card(r: Row, groupKey?: string) {
+    const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
+    // Read out with the title, as when the whole card was the button.
+    const about = rows.length ? `${cardIds}${r.id}-${encodeURIComponent(groupKey ?? "")}` : undefined;
     return (
       <div
         key={r.id}
@@ -4592,8 +4596,11 @@ function DatabaseViewBody({
         data-row-id={r.id}
         data-row-group={groupKey}
       >
-        <button
-          className="record-card"
+        {/* The title is the button that opens the record, and the links of
+            its properties stand beside it, not in it (#2081). A click on
+            the rest of the card opens it too. */}
+        <div
+          className="record-card opener-area"
           // The mouse drags the whole card; fingers scroll over it and use
           // the handle.
           onPointerDown={(e) => {
@@ -4601,7 +4608,10 @@ function DatabaseViewBody({
             if (plainBoard && groupKey !== undefined) beginCardDrag(e, r, groupKey);
             else beginRowDrag(e, r, groupKey, "none");
           }}
-          onClick={() => setRowId(r.id)}
+          onClick={(e) => {
+            focusOpener(e);
+            setRowId(r.id);
+          }}
         >
           {galleryCovers && (
             <GalleryCover
@@ -4614,37 +4624,34 @@ function DatabaseViewBody({
             />
           )}
           <strong>
-            {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
+            <button type="button" className="card-opener" aria-describedby={about}>
+              {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
+              {recordTitleText(r) || t("Ohne Titel", "Untitled")}
+            </button>
           </strong>
           {/* Every visible property with a value (#130) in fixed lines
               (#1014): related records, people, dates, the rest; a checkbox
               ticked or not (#1823). A hidden date stays hidden like any
               other property (#1822). */}
-          {(() => {
-            const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
-            return (
-              rows.length > 0 && (
-                <div className="card-properties">
-                  {rows.map((row) => (
-                    <div key={row.kind} className={`card-row card-row-${row.kind}`}>
-                      {row.fields.map((f) => (
-                        <span key={f.id}>
-                          {display(r, f, "button")}
-                        </span>
-                      ))}
-                    </div>
+          {rows.length > 0 && (
+            <div className="card-properties" id={about}>
+              {rows.map((row) => (
+                <div key={row.kind} className={`card-row card-row-${row.kind}`}>
+                  {row.fields.map((f) => (
+                    <span key={f.id}>
+                      {display(r, f, "button")}
+                    </span>
                   ))}
                 </div>
-              )
-            );
-          })()}
+              ))}
+            </div>
+          )}
           {/* Room for the time tracking button (#963). */}
           {timerField && <span className="card-bottom" aria-hidden="true" />}
           <span className="card-open" aria-hidden="true">
             <ArrowSquareOut size={14} />
           </span>
-        </button>
+        </div>
         {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
         {editable && orderHandle(r, groupKey)}
@@ -5710,6 +5717,8 @@ function DatabaseViewBody({
   function listRow(r: Row, groupKey?: string) {
     const line = listFields(visibleFields, r.cells, fields[0].id);
     const property = (f: Field) => <span key={f.id}>{display(r, f, "button", CELL_VALUES)}</span>;
+    const about = `${cardIds}${r.id}-${encodeURIComponent(groupKey ?? "")}`;
+    const read = [line.before.length && `${about}-before`, line.after.length && about].filter(Boolean).join(" ");
     return (
       <div
         key={r.id}
@@ -5718,18 +5727,29 @@ function DatabaseViewBody({
         data-row-group={groupKey}
       >
         {editable && orderHandle(r, groupKey)}
-        <button onClick={() => setRowId(r.id)}>
-          {line.before.length > 0 && <span className="record-list-properties record-list-before">{line.before.map(property)}</span>}
-          <span className="record-list-title">
+        {/* As on a card (#2081): the title is the button. */}
+        <div
+          className="record-list-main opener-area"
+          onClick={(e) => {
+            focusOpener(e);
+            setRowId(r.id);
+          }}
+        >
+          {line.before.length > 0 && (
+            <span className="record-list-properties record-list-before" id={`${about}-before`}>
+              {line.before.map(property)}
+            </span>
+          )}
+          <button type="button" className="record-list-title card-opener" aria-describedby={read || undefined}>
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
-          </span>
-          <span className="record-list-properties">
+          </button>
+          <span className="record-list-properties" id={about}>
             {/* Every visible property with a value: as many as fit into the
                 line (#1825), three on phones (app/globals.css). */}
             {line.after.map(property)}
           </span>
-        </button>
+        </div>
         {recordButtons(r, visibleFields)}
         {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
       </div>

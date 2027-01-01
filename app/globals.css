@@ -13335,23 +13335,29 @@ tr.order-drop-after > td {
   align-items: center;
   border-bottom: 1px solid var(--border);
 }
-.record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-item > .record-list-main {
   flex: 1;
   min-width: 0;
   text-align: left;
   padding: 12px;
   gap: 12px;
+  border-radius: var(--radius-sm);
+}
+@media (hover: hover) {
+  .record-list-item > .record-list-main:hover {
+    background: var(--hover);
+  }
 }
 /* As many properties as fit into the line (#1825): what does not fit wraps
    to lines below, which are cut off, so none shows half. The title keeps
    what it needs up to 60 %. */
-.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-item > .record-list-main,
 .public-list .record-list-item {
   display: grid;
   grid-template-columns: fit-content(60%) minmax(0, 1fr);
   align-items: center;
 }
-.record-list-item > button:has(> .record-list-properties:empty),
+.record-list-item > .record-list-main:where(:has(> .record-list-properties:empty)),
 .public-list .record-list-item:has(> .record-list-properties:empty) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -13377,11 +13383,11 @@ tr.order-drop-after > td {
   display: none;
 }
 /* Properties placed before the title (#2074). */
-.record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+.record-list-item > .record-list-main:where(:has(> .record-list-before)) {
   grid-template-columns: fit-content(35%) fit-content(45%) minmax(0, 1fr);
 }
 @media (min-width: 601px) {
-  .record-list-item > button:has(> .record-list-before):has(> .record-list-properties:empty) {
+  .record-list-item > .record-list-main:where(:has(> .record-list-before):has(> .record-list-properties:empty)) {
     grid-template-columns: fit-content(40%) minmax(0, 1fr);
   }
 }
@@ -13436,10 +13442,10 @@ tr.order-drop-after > td {
 .record-list {
   position: relative;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-sized .record-list-item > .record-list-main {
   grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+.record-list-sized .record-list-item > .record-list-main:where(:has(> .record-list-before)) {
   grid-template-columns: fit-content(35%) minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
 .record-list-sized .record-list-item .record-list-properties {
@@ -13489,7 +13495,7 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-main,
   .public-list .record-list-item {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -13522,7 +13528,7 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-main,
   .public-list .record-list-item {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -18223,6 +18229,7 @@ tr.row-sliding > td {
   --motion-move: 0;
 }
 button,
+.opener-area,
 .dropdown-item,
 .chip,
 .tag,
@@ -22969,6 +22976,54 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 }
 .record-card .card-properties:empty {
   display: none;
+}
+/* The title is the button that opens the record (#2081): it lies over the
+   whole card, and the links of the properties lie over it. The card itself
+   looks and answers like the button it was. */
+.opener-area {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.card-opener {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  /* At least 24 px to hit, in the room of the text. */
+  margin-block: -3px;
+  padding: 3px 0;
+  text-align: inherit;
+}
+@media (hover: hover) {
+  .card-opener:hover {
+    background: none;
+  }
+}
+.card-opener::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+.card-opener:focus-visible {
+  outline: none;
+}
+.card-opener:focus-visible::after {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+:is(.record-card .card-properties, .record-list-main > .record-list-properties, .phone-card-chips, .checklist-title > .checklist-meta) {
+  position: relative;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card-opener:active:not(:disabled) {
+    scale: none;
+  }
+  .opener-area:active {
+    scale: 0.98;
+  }
 }
 .card-row {
   display: flex;

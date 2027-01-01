@@ -36,7 +36,7 @@ async function setup(page: Page, title: string, listTitleWidth?: number) {
 const firstRow = (page: Page) =>
   page.locator(".record-list-item").first().evaluate((row) => {
     const title = row.querySelector(".record-list-title")!.getBoundingClientRect();
-    const props = row.querySelector("button > span:last-child")!.getBoundingClientRect();
+    const props = row.querySelector(".record-list-properties:last-child")!.getBoundingClientRect();
     return { titleLeft: title.left, titleRight: title.right, titleBottom: title.bottom, propsLeft: props.left, propsTop: props.top };
   });
 
