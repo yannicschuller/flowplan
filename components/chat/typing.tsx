@@ -83,9 +83,12 @@ export function useTypers(channelId: string, threadId: string | null, me: string
   return typersIn(entries, threadId, me, Math.max(now, Date.now()));
 }
 
-// The line itself; empty (but in place, for screen readers) while nobody writes.
-export function TypingLine({ ids, people }: { ids: readonly string[]; people: ReadonlyMap<string, string> }) {
+// The line itself; empty (but in place, for screen readers) while nobody
+// writes. Who writes is known here alone: a word of it every few seconds
+// does not draw the messages above again.
+export function TypingLine({ channelId, threadId, me, people }: { channelId: string; threadId: string | null; me: string; people: ReadonlyMap<string, string> }) {
   const t = useT();
+  const ids = useTypers(channelId, threadId, me);
   const names = ids.map((id) => people.get(id) ?? t("Jemand", "Someone"));
   return (
     <p className="chat-typing muted" aria-live="polite" data-chat-typing>

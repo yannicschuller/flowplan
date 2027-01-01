@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
-import { firstStoredSeq, lastStoredSeq, mergeMessages, withChanges, withLatest, withNewer, withOlder, withWritten, type ChatMessage } from "@/lib/chat-client";
+import { firstStoredSeq, kept, keptMessages, lastStoredSeq, mergeMessages, withChanges, withLatest, withNewer, withOlder, withWritten, type ChatMessage } from "@/lib/chat-client";
 import type { ChannelSummary } from "@/lib/chat";
 import type { ChatRefs } from "./chat-text";
 
@@ -25,7 +25,10 @@ export type Conversation = {
   loaded: boolean;
   pinned: string[];
 };
-const mergeRefs = (a: ChatRefs, b: ChatRefs): ChatRefs => ({ users: { ...a.users, ...b.users }, pages: { ...a.pages, ...b.pages } });
+const mergeRefs = (a: ChatRefs, b: ChatRefs): ChatRefs => kept(a, { users: { ...a.users, ...b.users }, pages: { ...a.pages, ...b.pages } });
+// The conversation as the server says now, with the members one has while
+// they are the same.
+const channelNow = (had: ChannelSummary | null, now: ChannelSummary): ChannelSummary => (had?.members && now.members ? { ...now, members: kept(had.members, now.members) } : now);
 const EMPTY: Conversation = { channel: null, messages: [], refs: { users: {}, pages: {} }, hasOlder: false, hasNewer: false, olderAnswers: 0, error: null, loaded: false, pinned: [] };
 
 async function fetchPage(channelId: string, params: Record<string, string>, signal?: AbortSignal): Promise<Page> {
@@ -74,7 +77,7 @@ export function useConversation(channelId: string, around: number | null) {
     setState((s) => ({
       ...s,
       ...(until !== null ? withChanges(s, page.messages) : withLatest(s, page)),
-      channel: page.channel,
+      channel: channelNow(s.channel, page.channel),
       refs: mergeRefs(s.refs, page.refs),
       pinned: page.pinned ?? s.pinned,
     }));
@@ -135,7 +138,7 @@ export function useConversation(channelId: string, around: number | null) {
     busyNewer.current = true;
     try {
       const page = await fetchPage(channelId, { after: String(last), limit: "50" });
-      setState((x) => ({ ...x, ...withNewer(x, page, last), channel: page.channel, refs: mergeRefs(x.refs, page.refs) }));
+      setState((x) => ({ ...x, ...withNewer(x, page, last), channel: channelNow(x.channel, page.channel), refs: mergeRefs(x.refs, page.refs) }));
     } catch {
       // Tried again with the next scroll.
     } finally {
@@ -145,7 +148,7 @@ export function useConversation(channelId: string, around: number | null) {
   // From further back to the newest messages at once; false: they could not be loaded.
   const toLatest = useCallback(async () => {
     const page = await fetchPage(channelId, { limit: "50" }).catch(() => null);
-    if (page) setState((s) => ({ ...s, ...withLatest(s, page, true), channel: page.channel, refs: mergeRefs(s.refs, page.refs), pinned: page.pinned ?? s.pinned }));
+    if (page) setState((s) => ({ ...s, ...withLatest(s, page, true), channel: channelNow(s.channel, page.channel), refs: mergeRefs(s.refs, page.refs), pinned: page.pinned ?? s.pinned }));
     return !!page;
   }, [channelId]);
 
@@ -163,7 +166,12 @@ export function useThread(channelId: string | null, messageId: string | null) {
     if (!messageId) return;
     try {
       const data = await api<{ parent: ChatMessage; replies: ChatMessage[]; refs: ChatRefs }>(`/api/chat/thread?message=${messageId}`);
-      setState((s) => ({ parent: data.parent, replies: mergeMessages(s.replies.filter((r) => r.pending || r.failed), data.replies), refs: data.refs, error: null }));
+      setState((s) => ({
+        parent: kept(s.parent ?? data.parent, data.parent),
+        replies: mergeMessages(s.replies.filter((r) => r.pending || r.failed), keptMessages(s.replies, data.replies)),
+        refs: kept(s.refs, data.refs),
+        error: null,
+      }));
     } catch (e) {
       setState((s) => ({ ...s, error: e }));
     }

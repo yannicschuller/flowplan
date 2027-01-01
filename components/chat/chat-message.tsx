@@ -5,10 +5,11 @@
 // react, reply in the thread, and the menu: edit, delete, as a task or page,
 // remind me later, pin, copy link.
 import { clockOptions, formatDateTime } from "@/lib/clock";
-import { useId, useRef, useState } from "react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Trash, WebhooksLogo } from "@phosphor-icons/react";
+import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { safeCollisionPadding } from "../safe-area";
@@ -40,9 +41,23 @@ export type MessageActions = {
   openPage: (pageId: string, rowId: string | null) => void;
 };
 
+// The same functions on every render, each calling the one that holds now:
+// with functions new every time all messages would be drawn again.
+export function useSteadyActions(actions: MessageActions): MessageActions {
+  const latest = useRef(actions);
+  latest.current = actions;
+  const names = (Object.keys(actions) as (keyof MessageActions)[]).filter((name) => actions[name]).join();
+  return useMemo(() => {
+    const call = (name: string) => (...args: unknown[]) => (latest.current[name as keyof MessageActions] as ((...a: unknown[]) => unknown) | undefined)?.(...args);
+    return Object.fromEntries(names.split(",").map((name) => [name, call(name)])) as unknown as MessageActions;
+  }, [names]);
+}
+
 export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" }));
 
-export function ChatMessageItem({
+// Drawn again only when something of it changed: a long conversation is not
+// while someone writes, a message comes or the view around it changes.
+export const ChatMessageItem = memo(function ChatMessageItem({
   m,
   text,
   refs,
@@ -74,6 +89,7 @@ export function ChatMessageItem({
 }) {
   const t = useT();
   const locale = useLocale();
+  useClockVersion();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const root = useRef<HTMLElement>(null);
   // The editor goes away with the caret in it: on with the message.
@@ -294,7 +310,7 @@ export function ChatMessageItem({
       )}
     </article>
   );
-}
+});
 
 // Slack's legacy attachments of a webhook's message (lib/chat-webhook-format.ts):
 // cards with a coloured stripe (a named colour – a class, never a style),

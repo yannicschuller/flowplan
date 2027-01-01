@@ -22,7 +22,7 @@ import { useBackLayer } from "../use-back-layer";
 import { showToast, showUndo } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
-import { ChatMessageItem, type MessageActions } from "./chat-message";
+import { ChatMessageItem, useSteadyActions, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useMessageKeys } from "./message-keys";
 import { useConversation, useThread } from "./use-conversation";
@@ -30,17 +30,16 @@ import { useChatWords } from "./chat-names";
 import { useLoad } from "../use-load";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { ThreadMessages } from "./thread-messages";
-import { TypingLine, useTypers, useTypingSender } from "./typing";
+import { TypingLine, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, firstUnread, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
-import type { PersonPresence } from "@/lib/chat-presence";
 import type { MediaPick } from "../media-picker";
 import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall, VoiceRoomBar } from "./chat-call";
-import { PresenceDot, usePresence, usePresenceWords } from "./presence";
+import { PersonDot, PersonPresenceLine } from "./presence";
 import { uploadToChat } from "./chat-upload";
 import { safeCollisionPadding } from "../safe-area";
 import { usingKeyboard } from "../input-modality";
@@ -185,9 +184,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     () => (channel?.kind === "direct" || channel?.private ? (channel.members ?? []) : ctx.members.filter((p) => !p.guest)).filter((p) => p.id !== me),
     [channel, ctx.members, me],
   );
-  // Who is online, away or in a call (#951, components/chat/presence.tsx).
-  const presence = usePresence(ctx.workspaceId);
-  const presenceWords = usePresenceWords();
   const partner = channel?.kind === "direct" ? (channel.members ?? []).filter((p) => p.id !== me) : [];
   // The conversation's call (#952, components/chat/chat-call.tsx).
   const call = useConversationCall(channel ? channel.kind : null, channelId);
@@ -532,6 +528,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     },
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
+  const steadyActions = useSteadyActions(actions);
+  const threadActions = useMemo(() => ({ ...steadyActions, thread: undefined }), [steadyActions]);
   const threadState = useThread(channelId, thread);
   const threadLive = useLiveWhen(!!threadState.parent);
   // One's own messages not confirmed yet: shown here again after leaving the
@@ -626,8 +624,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const typingOn = mayPost && showTyping && (!encrypted || keyOpen);
   const sayTyping = useTypingSender(channelId, null, typingOn);
   const sayThreadTyping = useTypingSender(channelId, thread, typingOn && !!thread);
-  const typers = useTypers(channelId, null, me);
-  const threadTypers = useTypers(channelId, thread, me);
   const levelLabel: Record<NotifyLevel, string> = {
     all: t("Alle Nachrichten", "All messages"),
     mentions: t("Nur Erwähnungen", "Mentions only"),
@@ -669,7 +665,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             mayPost={mayPost}
             encrypted={encrypted}
             pinned={conv.pinned.includes(m.id)}
-            actions={inThread ? { ...actions, thread: undefined } : actions}
+            actions={inThread ? threadActions : steadyActions}
           />
         </Fragment>
       );
@@ -708,11 +704,11 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           </span>
           <div className="chat-header-title">
             <h1>
-              {partner.length === 1 && <PresenceDot presence={presence[partner[0].id]} />}
+              {partner.length === 1 && <PersonDot workspaceId={ctx.workspaceId} userId={partner[0].id} />}
               {title || "…"}
             </h1>
             {channel?.topic && <p className="chat-topic">{channel.topic}</p>}
-            {partner.length === 1 && presence[partner[0].id] && <p className="chat-topic">{presenceWords(presence[partner[0].id])}</p>}
+            {partner.length === 1 && <PersonPresenceLine workspaceId={ctx.workspaceId} userId={partner[0].id} className="chat-topic" />}
           </div>
           {channel?.linkedPage && (
             // The linked page (schema 185): only sent to who may read it.
@@ -867,7 +863,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </ul>
           </details>
         )}
-        <TypingLine ids={typers} people={people} />
+        <TypingLine channelId={channelId} threadId={null} me={me} people={people} />
         {channel && !channel.mayPost ? (
           <p className="chat-readonly muted">{channel.archived ? t("Diese Unterhaltung ist archiviert.", "This conversation is archived.") : t("Du kannst hier nur lesen.", "You can only read here.")}</p>
         ) : channel && !channel.mayPostTop ? (
@@ -903,7 +899,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             attach={!encrypted}
             upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again."))) : undefined}
             clips={!encrypted}
-            presence={presence}
+            online
             disabled={!channel || (encrypted && !keyOpen)}
             instant
             onSend={(text, files) => send(text, files)}
@@ -946,7 +942,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               </LoadState>
             )}
           </ThreadMessages>
-          <TypingLine ids={threadTypers} people={people} />
+          <TypingLine channelId={channelId} threadId={thread} me={me} people={people} />
           {mayPost && channel?.mayReply !== false && (
             <ThreadComposer
               key={thread}
@@ -958,7 +954,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               alsoChannel={channel?.mayAlsoChannel !== false}
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
-              presence={presence}
               upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden. Versuche es noch einmal.", "The file could not be uploaded. Try again.")) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
               onTyping={sayThreadTyping}
@@ -998,7 +993,6 @@ function ThreadComposer({
   alsoChannel,
   disabled,
   attach,
-  presence,
   upload,
   onSend,
   onTyping,
@@ -1012,7 +1006,6 @@ function ThreadComposer({
   alsoChannel: boolean;
   disabled: boolean;
   attach: boolean;
-  presence: Readonly<Record<string, PersonPresence>>;
   upload?: (file: File) => Promise<MediaPick>;
   onSend: (text: string, files: MediaPick[], alsoChannel: boolean) => Promise<boolean>;
   onTyping: (active: boolean) => void;
@@ -1031,7 +1024,7 @@ function ThreadComposer({
       workspaceId={ctx.workspaceId}
       attach={attach}
       upload={upload}
-      presence={presence}
+      online
       disabled={disabled}
       autoFocus
       onTyping={onTyping}

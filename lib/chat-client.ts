@@ -34,11 +34,18 @@ export type ChatMessage = ChatMessageView & { pending?: boolean; failed?: boolea
 // Numbers for messages on their way: after every stored one, in the order written.
 export const PENDING_SEQ = Number.MAX_SAFE_INTEGER - 1_000_000;
 
+// The copy one has when the server says the same again: what shows it is not
+// drawn anew (components/chat/chat-message.tsx).
+export const kept = <T>(had: T, now: T): T => (had === now || JSON.stringify(had) === JSON.stringify(now) ? had : now);
+export function keptMessages<M extends { id: string }>(had: readonly M[], now: readonly M[]): M[] {
+  const byId = new Map(had.map((m) => [m.id, m]));
+  return now.map((m) => kept(byId.get(m.id) ?? m, m));
+}
 // The messages of both lists, each once (the incoming copy wins), by number.
 export function mergeMessages<M extends { id: string; seq: number }>(current: readonly M[], incoming: readonly M[]): M[] {
   const byId = new Map<string, M>();
   for (const m of current) byId.set(m.id, m);
-  for (const m of incoming) byId.set(m.id, m);
+  for (const m of keptMessages(current, incoming)) byId.set(m.id, m);
   return [...byId.values()].sort((a, b) => a.seq - b.seq || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 // The highest number of a stored message (what to ask for after; null: none).

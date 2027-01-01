@@ -17,8 +17,7 @@ import { resolveDropped, takeDropped, takePasted, type Dropped } from "@/lib/dro
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { draftText, readChatDraft, writeChatDraft } from "@/lib/chat-drafts";
 import type { MediaPick } from "../media-picker";
-import type { PersonPresence } from "@/lib/chat-presence";
-import { PresenceDot } from "./presence";
+import { PresenceDot, usePresence } from "./presence";
 import { shownPageIcon } from "@/lib/page-link-icons";
 
 // Files of one message, as the server takes them (lib/chat.ts).
@@ -53,7 +52,7 @@ export function ChatComposer({
   deviceKey,
   schedule,
   allowEmpty,
-  presence,
+  online,
   tools = "all",
   onTyping,
   clips,
@@ -88,8 +87,8 @@ export function ChatComposer({
   schedule?: (text: string, files: MediaPick[], at: number) => Promise<boolean>;
   // Sending without text (a call's announcement, components/chat/chat-call.tsx).
   allowEmpty?: boolean;
-  // Who is online, away or in a call – shown in the "@" picker.
-  presence?: Readonly<Record<string, PersonPresence>>;
+  // The "@" picker shows who is online, away or in a call.
+  online?: boolean;
   // "mention": only the "@" button (a call's one-line announcement).
   tools?: "all" | "mention";
   // "… schreibt" (components/chat/typing.tsx): whether the field has text
@@ -171,6 +170,8 @@ export function ChatComposer({
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
 
+  const followed = usePresence(online ? workspaceId : null);
+  const presence = online ? followed : undefined;
   const options = useMemo<Option[]>(() => {
     if (!trigger) return [];
     if (trigger.kind === "@") {
