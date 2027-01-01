@@ -162,6 +162,17 @@ export function usePresenceWords() {
   };
 }
 
+// One person's dot and words in a header: they follow the presence
+// themselves, so a round of it does not draw the view around them again.
+export function PersonDot({ workspaceId, userId }: { workspaceId: string; userId: string }) {
+  return <PresenceDot presence={usePresence(workspaceId)[userId]} />;
+}
+export function PersonPresenceLine({ workspaceId, userId, className }: { workspaceId: string; userId: string; className: string }) {
+  const presence = usePresence(workspaceId)[userId];
+  const words = usePresenceWords();
+  return presence ? <p className={className}>{words(presence)}</p> : null;
+}
+
 // The dot next to a name (and the status's emoji, when there is one).
 export function PresenceDot({ presence, withStatus = false }: { presence: PersonPresence | undefined; withStatus?: boolean }) {
   const words = usePresenceWords();

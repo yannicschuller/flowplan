@@ -97,6 +97,9 @@ function assertAddress(address: string): string {
   return address;
 }
 
+/** A message goes out in pieces of this size, so a large one's progress is known. */
+const WRITE = 1 << 18;
+
 const textDecoder = new TextDecoder();
 const isAscii = (text: string) => /^[\x00-\x7f]*$/.test(text);
 
@@ -265,8 +268,9 @@ export class SmtpClient {
   /**
    * Sends one message. `data` is the complete RFC 5322 message (lib/mail/mime.ts).
    * Succeeds when at least one recipient was accepted; refused recipients are listed.
+   * `onProgress` hears how much of it is written.
    */
-  async send(from: string, recipients: string[], data: Uint8Array): Promise<SendResult> {
+  async send(from: string, recipients: string[], data: Uint8Array, onProgress?: (written: number, total: number) => void): Promise<SendResult> {
     this.assertSecure();
     if (!recipients.length) throw new SmtpError("recipient", "No recipients");
     const addresses = [from, ...recipients].map(assertAddress);
@@ -299,7 +303,11 @@ export class SmtpClient {
 
     const dataReply = await this.command("DATA");
     this.expect("data", dataReply, 354);
-    await this.stream.write(dotStuff(data));
+    const body = dotStuff(data);
+    for (let at = 0; at < body.length; at += WRITE) {
+      await this.stream.write(body.subarray(at, at + WRITE));
+      onProgress?.(Math.min(at + WRITE, body.length), body.length);
+    }
     const final = await this.readReply();
     this.expect("data", final, 250);
     return { accepted, rejected, response: final.lines.join(" ") };

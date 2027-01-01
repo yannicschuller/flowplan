@@ -98,3 +98,15 @@ test("local search: every word, case and accents ignored, across folders", async
   assert.deepEqual((await cache.search("kuechen", { folder: "Archiv" })).map((h) => [h.folder, h.envelope.uid]), [["Archiv", 3]]);
   assert.deepEqual(await cache.search("   "), []);
 });
+
+test("changes of one list that come at once all stay", async () => {
+  const cache = await MailCache.open({ keys: await keys(), accountId: "turns", backend: new MemoryBackend() });
+  await cache.putEnvelopes("INBOX", [envelope(1, "one"), envelope(2, "two")]);
+  await Promise.all([
+    cache.updateFlags("INBOX", [{ uid: 1, flags: ["\\Seen"] }]),
+    cache.updateSnippets("INBOX", new Map([[1, "Hallo"], [9, "gone"]])),
+    cache.removeMessages("INBOX", [2]),
+    cache.putEnvelopes("INBOX", [envelope(3, "three")]),
+  ]);
+  assert.deepEqual((await cache.getEnvelopes("INBOX")).map((e) => [e.uid, e.flags, e.snippet]), [[3, [], undefined], [1, ["\\Seen"], "Hallo"]]);
+});

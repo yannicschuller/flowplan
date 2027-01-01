@@ -5,6 +5,7 @@ import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
+import { ListSkeleton } from "./skeleton";
 import { api } from "./ui";
 import { ChartGraphic } from "./database-chart";
 import { printPage } from "./print-page";
@@ -267,7 +268,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             void load();
           }}
         >
-          <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+          <ListSkeleton rows={6} />
         </LoadState>
       )}
       {report && (

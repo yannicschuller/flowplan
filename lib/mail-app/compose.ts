@@ -26,6 +26,14 @@ export function composeBody(kind: "new" | "reply" | "forward", account: Signatur
   return `${start}\n\n${sig ? `${sig}\n\n` : ""}${quoted}\n`;
 }
 
+// How long after a save with this much attached a draft is saved again: it
+// goes up whole each time, and the account's connection is taken meanwhile.
+// Nothing up to 1 MB, then 30 to 60 seconds.
+export function autosaveGap(attachmentBytes: number): number {
+  const mb = attachmentBytes / (1 << 20);
+  return mb <= 1 ? 0 : Math.min(60_000, 30_000 + mb * 2_000);
+}
+
 // One's own text and what stands below it: the signature, a quote with its
 // "… wrote:" line or a forwarded mail.
 const BELOW = /^(?:-- ?$|-{8} .+ -{8}$|>|.*[:：][ \t]*\n>)/m;

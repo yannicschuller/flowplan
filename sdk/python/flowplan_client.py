@@ -4777,6 +4777,7 @@ BootstrapQuery = TypedDict("BootstrapQuery", {
 
 ChatChannelsQuery = TypedDict("ChatChannelsQuery", {
     "workspace": Required[str],  # Workspace ID
+    "ids": str,  # Only these conversations (IDs separated by commas, at most 50)
 }, total=False)
 
 ChatChannelQuery = TypedDict("ChatChannelQuery", {
@@ -5855,7 +5856,7 @@ class FlowplanClient:
         return self._json("GET", "/api/bootstrap", query=dict(query) if query else None, headers=headers)
 
     def chat_channels(self, query: "ChatChannelsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels)"""
+        """Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). With `ids` only these conversations, and `order`: all you may read as `[id, last message, read up to]`, in the list's order. Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels)"""
         return self._json("GET", "/api/chat/channels", query=dict(query) if query else None, headers=headers)
 
     def chat_channel(self, query: "ChatChannelQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

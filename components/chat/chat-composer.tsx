@@ -21,8 +21,7 @@ import { QueuedUploads, useUploadQueue } from "../upload-queue";
 import { underWay } from "@/lib/upload-queue";
 import { isCancelled } from "@/lib/progress-fetch";
 import type { ChatUpload } from "./chat-upload";
-import type { PersonPresence } from "@/lib/chat-presence";
-import { PresenceDot } from "./presence";
+import { PresenceDot, usePresence } from "./presence";
 import { shownPageIcon } from "@/lib/page-link-icons";
 
 // Files of one message, as the server takes them (lib/chat.ts).
@@ -57,7 +56,7 @@ export function ChatComposer({
   deviceKey,
   schedule,
   allowEmpty,
-  presence,
+  online,
   tools = "all",
   onTyping,
   clips,
@@ -92,8 +91,8 @@ export function ChatComposer({
   schedule?: (text: string, files: MediaPick[], at: number) => Promise<boolean>;
   // Sending without text (a call's announcement, components/chat/chat-call.tsx).
   allowEmpty?: boolean;
-  // Who is online, away or in a call – shown in the "@" picker.
-  presence?: Readonly<Record<string, PersonPresence>>;
+  // The "@" picker shows who is online, away or in a call.
+  online?: boolean;
   // "mention": only the "@" button (a call's one-line announcement).
   tools?: "all" | "mention";
   // "… schreibt" (components/chat/typing.tsx): whether the field has text
@@ -188,6 +187,8 @@ export function ChatComposer({
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
 
+  const followed = usePresence(online ? workspaceId : null);
+  const presence = online ? followed : undefined;
   const options = useMemo<Option[]>(() => {
     if (!trigger) return [];
     if (trigger.kind === "@") {

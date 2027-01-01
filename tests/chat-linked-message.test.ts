@@ -130,3 +130,33 @@ test("a conversation opens with its unread messages, more than one page too", as
   assert.deepEqual(all.seqs(), all.run(351, 600));
   await all.close();
 });
+
+test("signals in a row ask once at a time, and once more for what came meanwhile", async () => {
+  const c = await open(100, null);
+  const answer = globalThis.fetch;
+  let running = 0,
+    most = 0,
+    asked = 0;
+  const gates: (() => void)[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked++;
+    most = Math.max(most, ++running);
+    // What the server says as it stood when asked.
+    const r = await answer(url);
+    await new Promise<void>((done) => gates.push(done));
+    running--;
+    return r;
+  }) as typeof fetch;
+  for (let i = 0; i < 4; i++) {
+    c.add();
+    await c.signal();
+  }
+  assert.deepEqual([asked, c.seqs().at(-1)], [1, 100], "the first request is still on its way");
+  for (let i = 0; i < 2; i++) await c.settle(() => gates.shift()?.());
+  assert.deepEqual([asked, most], [2, 1]);
+  assert.equal(c.seqs().at(-1), 104);
+  await c.signal();
+  assert.equal(asked, 3, "a later signal asks again");
+  await c.settle(() => gates.shift()?.());
+  await c.close();
+});

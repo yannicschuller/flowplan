@@ -98,6 +98,7 @@ export function readingPlan(root: BodyPart): ReadingPlan | null {
           mimeType: child.type,
           encoding: child.encoding ?? "7bit",
           size: decodedSize(child),
+          encodedSize: child.size ?? 0,
         });
       }
     }
@@ -233,8 +234,34 @@ export function decodeTransfer(bytes: Uint8Array, encoding: string): Uint8Array 
   return bytes;
 }
 
-/** One left-out attachment, decoded (from the selected mailbox). */
-export async function fetchAttachment(client: ImapClient, uid: number, attachment: Pick<OmittedAttachment, "section" | "encoding">): Promise<Uint8Array | null> {
-  const bytes = await client.fetchBody(uid, { section: attachment.section });
-  return bytes ? decodeTransfer(bytes, attachment.encoding) : null;
+/** How much of an attachment one FETCH asks for. */
+export const ATTACHMENT_PIECE = 1 << 20;
+
+/**
+ * One left-out attachment, decoded. It comes in pieces, so the connection is
+ * free for other work in between, how far it is is known (in bytes as they
+ * are transferred) and it can be given up. `piece` fetches one (null: the
+ * message is gone, or nothing is left). Servers round the size they give up
+ * and down: the end is where nothing more comes.
+ */
+export async function fetchAttachment(
+  piece: (range: [number, number]) => Promise<Uint8Array | null>,
+  attachment: Pick<OmittedAttachment, "encoding" | "encodedSize">,
+  options: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+): Promise<Uint8Array | null> {
+  const pieces: Uint8Array[] = [];
+  let done = 0;
+  for (;;) {
+    options.signal?.throwIfAborted();
+    const bytes = await piece([done, ATTACHMENT_PIECE]);
+    if (!bytes && done < attachment.encodedSize) return null;
+    if (!bytes?.length) break;
+    pieces.push(bytes);
+    done += bytes.length;
+    const all = bytes.length !== ATTACHMENT_PIECE && done >= attachment.encodedSize;
+    options.onProgress?.(done, all ? done : Math.max(done, attachment.encodedSize));
+    if (all) break;
+  }
+  options.signal?.throwIfAborted();
+  return decodeTransfer(concatBytes(pieces), attachment.encoding);
 }

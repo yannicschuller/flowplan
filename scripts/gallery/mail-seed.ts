@@ -98,6 +98,8 @@ export async function openGalleryMail(page: Page, ctx: SceneContext, hash = "#ma
   await page.getByLabel("Mail passphrase").fill(GALLERY_MAIL.passphrase);
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
   await page.locator(".mail-list .mail-row").nth(2).waitFor({ timeout: 30_000 });
+  // The previews follow the list.
+  await page.waitForFunction(() => !document.querySelector(".mail-list .mail-row-snippet[aria-busy]"));
 }
 
 // A mailbox someone else shared with the gallery account (docs/specs/mail.md

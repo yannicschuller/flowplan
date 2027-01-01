@@ -2,7 +2,8 @@
 // (chat.* actions). Everything as the signed-in person (or API token), with
 // the space's rights; only full members of the workspace.
 //
-//   GET /api/chat/channels?workspace=        the conversations with unread counts
+//   GET /api/chat/channels?workspace=&ids=   the conversations with unread counts (ids: only
+//                                            these, and the order of all)
 //   GET /api/chat/channel?id=                one conversation
 //   GET /api/chat/messages?channel=&before=&after=&limit=
 //                                            a page of messages (cursor: seq)
@@ -28,6 +29,7 @@ import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { withReadMemo } from "@/lib/read-memo";
+import { CHANNELS_ASKED } from "@/lib/chat-client";
 import { channelInfo, channelMessages, listChannels, pinnedMessages, searchChat, threadMessages } from "@/lib/chat";
 
 export const runtime = "nodejs";
@@ -80,7 +82,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const answer = await withReadMemo(async () => {
       switch (path.join("/")) {
         case "channels":
-          return await listChannels(user, uuid.parse(q("workspace")));
+          return await listChannels(user, uuid.parse(q("workspace")), q("ids") === null ? undefined : z.array(uuid).max(CHANNELS_ASKED).parse(q("ids")!.split(",")));
         case "channel":
           return await channelInfo(user, uuid.parse(q("id")));
         case "messages":

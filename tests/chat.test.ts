@@ -31,6 +31,7 @@ const { proposeFeatures } = await import("../lib/feature-assistant/rules");
 const { withReadMemo } = await import("../lib/read-memo");
 const live = await import("../lib/workspace-live");
 const { startRuntimeMetrics } = await import("../lib/runtime-metrics");
+const { statementsOf } = await import("./helpers/statement-log");
 startRuntimeMetrics();
 const statements = () => (globalThis as { flowplanRuntimeMetrics?: { sqlCount: number } }).flowplanRuntimeMetrics?.sqlCount ?? 0;
 
@@ -715,6 +716,50 @@ test("someone writes: asked once for the round, not for every tab", async (t) =>
   assert.deepEqual([token, elsewhere], [1, 0]);
   if (!process.env.DATABASE_URL) assert.ok(used < 60, `${used} statements for ${stops.length} streams`);
   else t.diagnostic("the statements are counted on SQLite");
+});
+
+test("the list of conversations says of each what it says alone, in as few statements for many as for some", async () => {
+  const { place, people, channels } = await crowd(12);
+  await act(olga, { action: "chat.channel.admins", channelId: channels.open, add: [people[4].id] });
+  await send(olga, channels.open, "eins");
+  await send(olga, channels.open, `<@${people[4].id}> zwei`);
+  await send(people[1], channels.open, "drei");
+  await send(olga, channels.few, "<!channel> vier");
+  const top = await send(people[0], channels.direct, "fünf");
+  await send(people[0], channels.direct, "eine Antwort im Thread zählt nicht", { threadId: top.id });
+  await act(people[4], { action: "chat.read", channelId: channels.open, seq: 1 });
+  await act(people[5], { action: "chat.notify", channelId: channels.few, level: "all" });
+  const alone = async (p: Identity, list: { id: string }[]) => await Promise.all(list.map(async (c) => await chat.channelInfo(p, c.id)));
+  for (const p of [olga, ...people.filter((_, i) => i % 10 !== 9 && i % 9 !== 8)]) {
+    const list = await chat.listChannels(p, place);
+    assert.deepEqual(list.channels, await alone(p, list.channels), p.name);
+    assert.deepEqual(list.direct, await alone(p, list.direct), p.name);
+    assert.deepEqual([...list.channels, ...list.direct].map((c) => c.id).filter((c) => Object.values(channels).includes(c)).sort(), (await chat.readableChats(p, place, Object.values(channels))).sort(), p.name);
+  }
+  const seen = (await chat.listChannels(people[4], place)).channels.find((c) => c.id === channels.open)!;
+  assert.deepEqual([seen.unread, seen.mentions, seen.readSeq], [2, 1, 1]);
+  assert.deepEqual((await chat.listChannels(people[4], place)).direct.map((c) => [c.unread, c.lastSeq]), [[1, 2]]);
+  // Twenty more conversations: not one statement more, and nothing written.
+  const before = (await statementsOf(() => chat.listChannels(olga, place))).statements;
+  for (let i = 0; i < 20; i++) await send(people[1], (await act(olga, { action: "chat.channel.create", spaceId: (await chat.channelInfo(olga, channels.open)).spaceId, name: `Mehr ${i}` })).id, "neu");
+  const after = (await statementsOf(() => chat.listChannels(olga, place))).statements;
+  assert.equal(after.length, before.length);
+  assert.ok(!after.some((s) => /^\s*(INSERT|UPDATE|DELETE)/i.test(s)));
+});
+
+test("conversations asked for by id come alone, with the place of all one may read", async () => {
+  const { place, people, channels } = await crowd(12);
+  await send(olga, channels.open, "eins");
+  const whole = await chat.listChannels(people[4], place);
+  const some = await chat.listChannels(people[4], place, [channels.open, channels.narrow, id()]);
+  // The narrow space is closed to them: neither the conversation nor its place.
+  assert.deepEqual(some.channels, whole.channels.filter((c) => c.id === channels.open));
+  assert.deepEqual(some.direct, []);
+  assert.deepEqual(some.order, [...whole.channels, ...whole.direct].map((c) => [c.id, c.lastSeq, c.readSeq]));
+  assert.ok(!("order" in whole));
+  // Out of the private channel: its place goes as well.
+  await run("DELETE FROM chat_members WHERE channel_id=? AND user_id=?", channels.few, people[4].id);
+  assert.ok(!(await chat.listChannels(people[4], place, [channels.open])).order!.some(([c]) => c === channels.few));
 });
 
 test("every new message has its English", () => {

@@ -3036,6 +3036,16 @@ const loadingScenes: Scene[] = [
     covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
     steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
   },
+  {
+    id: "chat-loading",
+    group: "Pages",
+    title: "Chat – a conversation while it loads, rows with pictures where its messages will be",
+    covers: ["components/chat/use-conversation.ts", "components/chat/chat-store.ts", "components/chat/typing.tsx", "app/chat.css"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "projekt-alpha", "Alles rund um das Projekt");
+      await holdLoading(page, ctx, /\/api\/chat\/messages\?/, `chat/${id}`, ".chat-main .skeleton-list");
+    },
+  },
 ];
 
 const pages: Scene[] = [
@@ -13612,6 +13622,14 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    id: "mail-loading",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: while it loads, rows where the list will be",
+    covers: ["components/mail/mail-view.tsx", "app/mail.css"],
+    steps: (page, ctx) => holdLoading(page, ctx, "**/api/mail/vault", "mail", ".mail-loading .skeleton-list"),
+  },
+  {
     id: "mail-setup",
     instanceSettings: MAIL_ON,
     group: "Pages",
@@ -13760,7 +13778,7 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-reader.tsx", "components/mail/omitted-row.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
@@ -13791,6 +13809,32 @@ const mailScenes: Scene[] = [
       await page.evaluate((uid) => (location.hash = `mail/gallery1/Archive/${uid}`), mail.uid);
       await page.getByRole("button", { name: "Open Floor plan.pdf" }).click({ timeout: 20_000 });
       await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
+    },
+  },
+  // A large mail opens without its attachment; the first piece of it is here,
+  // the next one is held back. In the trash, so no other scene shows the mail.
+  {
+    id: "mail-attachment-progress",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a large attachment on its way",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/omitted-row.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const data = Buffer.alloc(3 << 20).toString("base64").replace(/.{76}/g, "$&\n");
+      const mail = galleryMailOnce(
+        "large",
+        "Trash",
+        `From: Lena Hoffmann <lena@partner.test>\nTo: Ada Lovelace <ada@mail-gallery.flowplan.test>\nSubject: Engine drawings\nDate: ${new Date().toUTCString()}\nMessage-ID: <large-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nHi Ada,\n\nall drawings are in the archive.\n--files\nContent-Type: application/zip; name="Drawings.zip"\nContent-Disposition: attachment; filename="Drawings.zip"\nContent-Transfer-Encoding: base64\n\n${data}\n--files--\n`,
+        ["\\Seen"],
+      );
+      const later = new RegExp(`^UID FETCH ${mail.uid} .*BODY\\.PEEK\\[2\\]<(?!0\\.)`);
+      galleryMailServer()!.hold = (command) => (later.test(command) ? new Promise(() => {}) : undefined);
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Trash/${uid}`), mail.uid);
+      await page.getByRole("button", { name: "Download Drawings.zip" }).click();
+      await page.locator(".mail-attachment [role=progressbar]:not([aria-valuenow='0'])").waitFor();
     },
   },
   {
@@ -13904,7 +13948,7 @@ const mailScenes: Scene[] = [
     title: "Mail: writing a reply",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-compose.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-compose.tsx", "components/mail/sending.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();

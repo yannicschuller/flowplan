@@ -101,7 +101,8 @@ test("a full or blocked storage never breaks writing", () => {
 test("only for a conversation known not to be encrypted, never for an edit or a call", () => {
   const read = (f: string) => readFileSync(new URL(`../components/chat/${f}`, import.meta.url), "utf8");
   const conversation = read("chat-conversation.tsx");
-  assert.match(conversation, /const keepsDrafts = conv\.channel\?\.encrypted === false;/);
+  // (`fresh`: not from a kept copy, which may be from before it was encrypted.)
+  assert.match(conversation, /const keepsDrafts = conv\.fresh && conv\.channel\?\.encrypted === false;/);
   const given = [...conversation.matchAll(/deviceKey=\{([^}]*)\}/g)].map((m) => m[1]);
   assert.equal(given.length, 3);
   for (const value of given) assert.match(value, /^(keepsDrafts \? chatDraftKey\(me, channelId(, thread)?\) : undefined|deviceKey)$/);
