@@ -1,0 +1,56 @@
+// "Cancel" while a publication is copied ends the request: nothing of the
+// copy stays (lib/publication-copy.ts undoneIfLeft, components/publication-copy.tsx, #2081).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-copy-cancelled-"));
+process.env.APP_URL = "https://flowplan.example.test";
+const { inRequestScope } = await import("./helpers/next-request");
+const { all, run, id, one } = await import("../lib/db");
+const { createSession, cookieName } = await import("../lib/auth");
+const { createWorkspace } = await import("../lib/seed");
+const { bootstrap } = await import("../lib/api");
+const general = await import("../app/api/[...path]/handler");
+
+const APP = "https://flowplan.example.test";
+const uid = id();
+await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "copy", "copy@example.test");
+const user = { id: uid, name: "copy", email: "copy@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as never;
+const workspaceId = await createWorkspace(uid, "Kopien");
+const spaceId = (await bootstrap(user, workspaceId)).spaces[0].id;
+const { token } = await createSession(uid, [], undefined, {}, new Headers());
+
+async function command(body: Record<string, unknown>, signal?: AbortSignal) {
+  const req = new Request(`${APP}/api/command`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    signal,
+    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "idempotency-key": id() },
+  });
+  return (await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["command"] }) }))).value;
+}
+const copies = async () => (await one<{ n: number }>("SELECT count(*) n FROM pages WHERE title LIKE 'Anleitung (%'"))!.n;
+
+test("a copy that is cancelled leaves nothing", async () => {
+  const page = (await (await command({ action: "page.create", workspaceId, spaceId, title: "Anleitung" })).json()).id;
+  await command({ action: "page.publish", pageId: page, enabled: true });
+  const { public_token } = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", page))!;
+  const below = (await (await command({ action: "page.create", workspaceId, spaceId, title: "Kapitel", parentId: page })).json()).id;
+  await command({ action: "page.publish", pageId: page, enabled: true, includeChildren: true });
+  const pages = async () => (await all<{ id: string }>("SELECT id FROM pages WHERE workspace_id=?", workspaceId)).map((p) => p.id);
+  const before = await pages();
+  assert.ok(before.includes(below));
+  const copy = { action: "publication.copy", token: public_token, workspaceId, spaceId };
+
+  const left = new AbortController();
+  setTimeout(() => left.abort());
+  assert.equal((await command(copy, left.signal)).status, 499);
+  assert.deepEqual(await pages(), before);
+
+  const stays = await command(copy, new AbortController().signal);
+  assert.equal(stays.status, 200);
+  assert.equal(await copies(), 1);
+});

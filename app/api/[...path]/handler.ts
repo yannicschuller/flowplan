@@ -79,6 +79,7 @@ import { fileResponse } from "@/lib/file-response";
 import { requestedFile } from "@/lib/file-versions";
 import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/lib/image-placeholders";
 import { publicFile } from "@/lib/publication";
+import { undoneIfLeft } from "@/lib/publication-copy";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
 import { olderEditor, requireKnownBlocks } from "@/lib/document-format-guard";
@@ -2361,6 +2362,8 @@ async function handlePOST(
       // Set here, whatever the body says (lib/document-format.ts).
       if (body?.action === "document.sync" || body?.action === "row.document.sync") body.olderEditor = olderEditor(req.headers, user);
       const result = await command(user, body, false, idempotencyHook());
+      // Cancelled while it was copied: the copy goes again.
+      if (body.action === "publication.copy") await undoneIfLeft(user, result, req.signal);
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
       return NextResponse.json(peers ? { ...(result as object), peers } : result);

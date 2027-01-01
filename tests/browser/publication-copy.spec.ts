@@ -76,6 +76,28 @@ test("published pages show metadata and can be copied into a workspace", async (
   await page.screenshot({
     path: `test-results/publication-copy-verification/${testInfo.project.name}-copy.png`,
   });
+  // Cancelled while it copies: the request ends, and nobody is taken away (#2081).
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.action !== "publication.copy") return route.fallback();
+    await held;
+    await route.fulfill({ json: { id: p.id } }).catch(() => {});
+  });
+  const ended = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/command"));
+  await page.getByRole("button", { name: "Kopie erstellen" }).click();
+  await expect(dialog.getByRole("button", { name: "Wird kopiert …" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await ended;
+  answer();
+  await page.unroute("**/api/command");
+  await expect(page).toHaveURL(new RegExp(`/share/${token}$`));
+  await copy.click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await page
+    .getByRole("combobox", { name: "Bereich", exact: true })
+    .selectOption(boot.spaces[0].id);
   await page.getByRole("button", { name: "Kopie erstellen" }).click();
   await expect(page).toHaveURL(/#page=/);
   await expect(page.getByRole("textbox", { name: "Seitentitel" })).toHaveValue(
