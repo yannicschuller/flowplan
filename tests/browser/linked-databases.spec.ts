@@ -78,8 +78,15 @@ test("linked databases insert, filter independently, edit source records, add vi
       exact: true,
     });
     // The search is as wide as the list below it.
-    const widths = await Promise.all([picker.getByLabel("Datenquelle suchen", { exact: true }), picker.locator(".linked-source-list")].map((x) => x.evaluate((el) => el.getBoundingClientRect().width)));
-    expect(Math.abs(widths[0] - widths[1])).toBeLessThanOrEqual(1);
+    // (Both in one go, and polled: while the picker opens it still grows.)
+    await expect
+      .poll(() =>
+        picker.evaluate((el) => {
+          const width = (x: Element | null) => x!.getBoundingClientRect().width;
+          return Math.abs(width(el.querySelector('[aria-label="Datenquelle suchen"]')) - width(el.querySelector(".linked-source-list")));
+        }),
+      )
+      .toBeLessThanOrEqual(1);
     await picker
       .getByLabel("Datenquelle suchen", { exact: true })
       .fill(f.source.title || "Linked source");

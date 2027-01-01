@@ -38,8 +38,12 @@ test("a document that could not be saved says so until it is", async ({ page }) 
   await page.waitForTimeout(5000);
   await expect(message).toHaveCount(1);
   await expect(editor).toContainText("Wichtiger Satz.");
+  // Pressed while saves still fail, let go once they work: an automatic try
+  // that goes through before the click takes the message with its button away.
+  await message.getByRole("button", { name: "Erneut speichern" }).hover();
+  await page.mouse.down();
   refusing = false;
-  await message.getByRole("button", { name: "Erneut speichern" }).click();
+  await page.mouse.up();
   await expect(message).toHaveCount(0);
   await expect(state).toHaveCount(0);
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string, { timeout: 20_000 }).toContain("Wichtiger Satz.");
