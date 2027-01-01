@@ -78,7 +78,8 @@ Regeln:
 - Grundgröße 14 px, Überschriften mit leicht negativer Laufweite
   (`-0.018em`, Seitentitel `-0.028em`, Gewicht 650).
 - Die Serifenschrift erscheint **nur an Eingängen**, nie in Menüs, Tabellen
-  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift.
+  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift. Auch große Zahlen
+  (Kennzahlen, Zeiten, Ergebnisse) stehen in `--font-ui`, Gewicht 600.
 - Zahlen, die verglichen werden (Tabellen, Zähler, Timer, Statistiken),
   nutzen `font-variant-numeric: tabular-nums`.
 - Die Seitenoption „Serif“ im Editor bleibt Georgia (Lesetext des Nutzers,

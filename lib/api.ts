@@ -3254,6 +3254,20 @@ async function runCommand(
         await trashPageTree(user, p.id);
         break;
       }
+      // What the trash would end for good (lib/page-trash.ts): asked before
+      // a page or a selection goes there. Changes nothing.
+      case "page.trashCheck": {
+        const ids = [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))];
+        const { linked, forms } = await publicPagesOf(user, ids);
+        // A read-only page is refused now, not after the question; below
+        // another chosen one it goes along (pages.bulk).
+        const locked = linked.length || forms.length ? await all<{ id: string }>(`SELECT id FROM pages WHERE locked=1 AND id IN (${ids.map(() => "?").join(",")})`, ...ids) : [];
+        for (const p of locked)
+          if (!(await pageAncestors(p.id)).some((above) => ids.includes(above)))
+            throw new HttpError(409, ids.length > 1 ? "Die Auswahl enthält schreibgeschützte Seiten. Hebe zuerst ihren Schreibschutz auf." : "Diese Seite ist schreibgeschützt.");
+        result = { linked, forms };
+        break;
+      }
       case "page.restore":
         await restoreTrashedPage(user, b);
         break;
@@ -6341,6 +6355,8 @@ async function runCommand(
         "space.access",
         // Only reads what a folder has before an upload into it (#1660).
         "folder.checkTree",
+        // Only reads which public links the trash would end (#2063).
+        "page.trashCheck",
         // Only reads what a template would bring (#653).
         "template.properties",
         // Only reads the records a page's relation can point to (#1972).
@@ -6713,7 +6729,7 @@ import { ct, contentLocale } from "./content-locale";
 import { TABLE_DATABASE_LIMITS, tableToDatabase } from "./table-database";
 import { ensureBlockIds, linkedBlockIds } from "./block-links";
 import { filterAsync, forEachAsync, mapAsync } from "./each-async";
-import { trashPageTree } from "./page-trash";
+import { publicPagesOf, trashPageTree } from "./page-trash";
 import { archivePageTree, restoreArchivedPage } from "./page-archive";
 import { recordParents, requireRecordParent } from "./record-pages";
 import { labelsFor } from "./link-labels-server";

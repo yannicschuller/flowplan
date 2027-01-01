@@ -5058,7 +5058,8 @@
     "– Board, Kalender, Liste und alle anderen Ansichten haben dieselben Chips und dieselbe Werkzeugzeile wie die Tabelle. Gruppieren steht nur dort, wo die Ansicht es kann. {since=0.16.1}",
     "– Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. Bedingung hinzufügen fügt eine weitere hinzu, Zurücksetzen entfernt alle, Fertig schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Eine Bedingung ohne Wert verschwindet beim Schließen. {since=0.17.0} Sortieren und Gruppieren haben unten dieselben Knöpfe.",
     "– Aktive Filter stehen als Chips unter der Leiste; das ✕ eines Chips entfernt den Filter.",
-    "– Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück."
+    "– Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück.",
+    "– Eine Datenbank in einer Seite oder einem Eintrag hat eine einzige Zeile: links die Tabs der Ansichten, daneben Suchen, Ansicht, Neu und ⋯. Ansicht enthält Sortieren, Filtern, Gruppieren und Eigenschaften; Importieren und Exportieren stehen unter ⋯. {since=0.18.0}"
    ]
   },
   {
@@ -5071,7 +5072,7 @@
     "– In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa 3 von 24. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht. Kommst du von woanders, führt Zurück wieder dorthin und Zur Datenbank zu den anderen Einträgen. {since=0.17.0}",
     "– ⋯ rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, Duplizieren, Erinnern …, Verschieben nach … und Kopieren nach …, ganz unten In den Papierkorb. Mehr … hat Export und Drucken, Symbol und Cover, die Rechte, Eigenschaften anordnen und Layout anpassen. Der Knopf ⋯ einer Karte öffnet dasselbe Menü. {since=0.18.0}",
     "– Mehr … → Eigenschaften anordnen zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet Nach oben und Nach unten. Fertig blendet die Griffe wieder aus.",
-    "– Datum: Tippen auf ein Datum öffnet einen eigenen Bereich mit Heute, Morgen, Nächste Woche und Kein Datum, einem Kalender, dem Schalter Uhrzeit mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der Erinnerung. Jede Wahl gilt sofort; Fertig schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum.",
+    "– Datum: Tippen auf ein Datum öffnet einen eigenen Bereich mit Heute, Morgen, Nächste Woche und Kein Datum, einem Kalender, dem Schalter Uhrzeit mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der Erinnerung. Jede Wahl gilt sofort; Fertig schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum. Derselbe Bereich öffnet sich beim Datum in einer Tabellenzelle und bei einem Datum im Text. {since=0.18.0}",
     "– Wer nur lesen darf, sieht die Werte ohne Editor; gesperrte Seiten und gesperrte Eigenschaften lassen sich auch hier nicht ändern."
    ]
   },
@@ -8283,6 +8284,7 @@
     "<script src=\"/ext/sdk/1/flowlet.js\"></script>",
     "<script src=\"app.js\"></script>",
     "Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Stylesheet bringt Klassen (fp-button, fp-input, fp-card, fp-muted) und Flowplans Design-Tokens als CSS-Variablen (--fp-bg, --fp-text, --fp-accent, --fp-border …), die hellem und dunklem Modus, Kontrast und der Akzentfarbe des Arbeitsbereichs folgen.",
+    "{since=0.18.0} Abstand zum Rahmen: Der Rahmen um ein Flowlet hat keinen Innenabstand, dein Stylesheet gibt ihn: body { padding: 12px; }. Auf der Startseite und auf Dashboards hat die Karte schon einen, dort reichen 2px; den Ort nennt info.context.surface aus flowlet.ready (home, dashboard). Die Vorlage für neue Flowlets und das Beispiel bringen beides mit.",
     "Aufruf Was er tut",
     "flowlet.ready Promise des Handshakes: blockType, readOnly, grants, settings, context, bindings (je Datenquelle bound und die zugeordneten properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Zustand des Blocks woanders geändert; Thema, Kontrast oder Sprache geändert. Gibt eine Funktion zum Beenden zurück.",
@@ -8339,7 +8341,7 @@
    "heading": "Als ZIP herunterladen",
    "anchor": "als-zip-herunterladen",
    "paragraphs": [
-    "Ordner als ZIP herunterladen packt einen Ordner mit seinen Unterordnern ein, Als ZIP herunterladen die angehakten Dateien. Denselben Eintrag gibt es im Menü ⋯ der Seite.",
+    "Ordner als ZIP herunterladen packt einen Ordner mit seinen Unterordnern ein, Als ZIP herunterladen die angehakten Dateien. Im Ordner steht der Eintrag unter ⋯ neben Neuer Unterordner {since=0.18.0}, denselben gibt es im Menü ⋯ der Seite.",
     "– Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die geschützt sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.",
     "– Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den Export.",
     "– In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.",
@@ -8425,7 +8427,7 @@
    "heading": "Dateien sammeln",
    "anchor": "dateien-sammeln",
    "paragraphs": [
-    "Mit einem Link zum Sammeln schicken dir Leute ohne Konto Dateien in einen Ordner. Öffne im Ordner Dateien sammeln … oder nimm denselben Eintrag unter Teilen → Links, gib einen Titel ein und verschick den Link.",
+    "Mit einem Link zum Sammeln schicken dir Leute ohne Konto Dateien in einen Ordner. Öffne im Ordner ⋯ → Dateien sammeln … {since=0.18.0} oder nimm denselben Eintrag unter Teilen → Links, gib einen Titel ein und verschick den Link.",
     "Besucher sehen nur deinen Titel, deinen Text und was sie selbst gerade schicken. Der Name des Ordners, sein Inhalt und was andere geschickt haben, erscheinen nirgends, und keine Datei lässt sich dort wieder öffnen.",
     "Einstellung Ohne Änderung",
     "Name, E-Mail-Adresse Der Name ist Pflicht, die Adresse wird nicht erfragt.",
@@ -10027,7 +10029,7 @@
    "heading": "Tagesvorlage",
    "anchor": "tagesvorlage",
    "paragraphs": [
-    "Journal einrichten (Zahnrad auf der Journalseite) → Vorlage: Jeder neue Tag beginnt mit diesem Inhalt, etwa „Dankbar für“, „Fokus heute“ und „Rückblick am Abend“. Zur Wahl stehen fertige Vorlagen (Dankbarkeit & Fokus, 5-Minuten-Journal, Arbeitslog, Tagesrückblick); Heutigen Tag als Vorlage speichern {since=0.9.8} macht den Inhalt des aktuellen Tages zur Vorlage für jeden neuen Tag. Aufgaben aus der Vorlage kommen jeden Tag neu und werden nicht zusätzlich übernommen.",
+    "Journal einrichten (Zahnrad auf der Journalseite) → Vorlage: Jeder neue Tag beginnt mit diesem Inhalt, etwa „Dankbar für“, „Fokus heute“ und „Rückblick am Abend“. Zur Wahl stehen fertige Vorlagen (Dankbarkeit & Fokus, 5-Minuten-Journal, Arbeitslog, Tagesrückblick); Heute als Vorlage speichern {since=0.9.8} macht den Inhalt des aktuellen Tages zur Vorlage für jeden neuen Tag. Aufgaben aus der Vorlage kommen jeden Tag neu und werden nicht zusätzlich übernommen.",
     "Aus Vorlage wählen … {since=0.9.8} listet deine gespeicherten Dokumentvorlagen, die im Bereich des Journals gelten: die dieses Bereichs, die des ganzen Arbeitsbereichs und deine privaten. Wählst du eine, wird ihr Inhalt in die Tagesvorlage kopiert. Spätere Änderungen an der gespeicherten Vorlage ändern das Journal nicht – erst, wenn du sie erneut wählst. Entfernen leert die Tagesvorlage; neue Tage beginnen dann leer.",
     "Übernommene Aufgaben (ebenfalls unter Vorlage) legt fest, wo die offenen Aufgaben des Vortags in einem neuen Tag stehen: Oben (Voreinstellung, vor der Vorlage), Nach der Vorlage oder Unter der Überschrift … – zur Wahl stehen die Überschriften der Vorlage. Mit einer Überschrift kommt die Aufgabenliste direkt darunter, vor das, was die Vorlage dort vorsieht. Fehlt die Überschrift später in der Vorlage, stehen die Aufgaben nach der Vorlage.",
     "Offene Aufgaben (direkt darunter): Verschieben (Voreinstellung) nimmt sie vom Vortag weg; Kopieren lässt sie dort zusätzlich stehen, als übernommen markiert – sie zählen dort nicht mehr als offen, abhaken lässt sich nur die Kopie im neuesten Tag. {since=0.11.5}",
@@ -11017,7 +11019,7 @@
    "anchor": "datum-und-uhrzeit",
    "paragraphs": [
     "Tippst du nach @ ein Datum in Worten, steht es oben in der Liste unter Datum einfügen: @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr, @in 3 Tagen, @24.12. oder @2026-12-24 – und auf Englisch @today, @tomorrow, @next friday 2pm oder @in 3 days. Ein Wort, das du noch tippst (@übermo), bietet sein Datum hinter den Seiten an. Enter fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.",
-    "Ein Klick auf den Baustein (oder Enter, wenn er markiert ist) öffnet Datum ändern: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, Jetzt oder Datum entfernen. Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. Journal-Tag öffnen springt zu diesem Tag deines Journals, wenn es dafür einen Eintrag gibt oder der Tag heute ist.",
+    "Ein Klick auf den Baustein (oder Enter, wenn er markiert ist) öffnet Datum ändern: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, Jetzt oder Datum entfernen (am Handy Kein Datum). Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. Journal-Tag öffnen springt zu diesem Tag deines Journals, wenn es dafür einen Eintrag gibt oder der Tag heute ist.",
     "Datum oder Journal-Link? Bei @heute stehen beide untereinander: oben wie bisher Link zum Journal-Tag – ein Seitenlink auf den heutigen Eintrag, der dort unter Verlinkt von erscheint; Enter fügt ihn ein –, direkt darunter Datum einfügen – ein Datum, sonst nichts (↓ und Enter). Bei allen anderen Daten (@morgen, @gestern, @2026-10-27 …) steht das Datum oben. Bestehende Journal-Links bleiben, wie sie sind.",
     "Gespeichert wird ein eindeutiger Wert: der Tag, mit Uhrzeit samt Zeitzone. Die Suche findet ihn als ISO-Datum (2026-12-24); beim Kopieren als Text und im Markdown-Export steht er so da (2026-12-24, mit Uhrzeit 2026-12-24T14:00+01:00). Über MCP lautet er :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – so geschrieben wird er auch beim Markdown-Import wieder ein Baustein. Im Lesemodus und auf veröffentlichten Seiten erscheint er im Format der lesenden Person. Erinnerungen an einen Datums-Baustein gibt es nicht; dafür gibt es Erinnerungen an Seiten."
    ]
@@ -11673,7 +11675,7 @@
     "– Bei der Vorlage, dem Workflow oder in den Einstellungen Im Marketplace veröffentlichen … wählen.",
     "– Im Dialog den Titel auf Deutsch (optional) und auf Englisch {since=0.9.6}, die Kurzbeschreibung (Deutsch und Englisch), Kategorie, Schlagwörter und Sprache prüfen und bis zu vier Vorschaubilder hinzufügen (PNG, JPEG oder WebP, je höchstens 1 MB). Für Dokumente und Datenbanken lohnt sich ein Bildschirmfoto – Flowplan erstellt selbst keins.",
     "– Direkt einreichen oder Im Marketplace öffnen: Flowplan erstellt die Datei, öffnet die Einreichungsseite des Marketplace in einem neuen Fenster und übergibt sie dort. Du meldest dich an, wählst die Lizenz (Standard CC BY 4.0, außerdem CC0 und MIT), bestätigst, dass du die Rechte am Inhalt hast, und reichst ein.",
-    "– Alternativ Als Datei herunterladen: Die .flowplan-template-Datei lädst du dann auf der Einreichungsseite selbst hoch.",
+    "– Alternativ Herunterladen {since=0.18.0}: Die .flowplan-template-Datei lädst du dann auf der Einreichungsseite selbst hoch.",
     "Der Marketplace zeigt Besucher:innen den Titel in ihrer Sprache – oben rechts wechselst du zwischen DE und EN. Deshalb braucht jede Vorlage einen englischen Titel; Flowplan füllt das Feld deiner Oberflächensprache mit dem Seitentitel vor, den anderen ergänzt du. Mit der nächsten Flowplan-Version wird der englische Titel Pflicht; Pakete älterer Versionen ohne ihn nimmt der Marketplace bis dahin noch an und zeigt den deutschen Titel. {since=0.9.6}"
    ]
   },
@@ -11685,7 +11687,7 @@
    "paragraphs": [
     "– Im Dialog Verbinden … wählen. Ein kleines Fenster des Marketplace geht auf: Dort meldest du dich an, prüfst die Adresse deines Flowplan und wählst Erlauben. Das ist nur einmal nötig.",
     "– Zurück im Dialog die Lizenz wählen und bestätigen, dass du die Rechte am Inhalt hast.",
-    "– Zur Prüfung einreichen. Danach führt Einreichung ansehen zum Stand der Prüfung.",
+    "– Einreichen {since=0.18.0}. Danach führt Einreichung ansehen zum Stand der Prüfung.",
     "Die Erlaubnis gilt nur für neue Einreichungen, 90 Tage lang und nur in diesem Browser. Trennen im Dialog, das Abmelden von Flowplan oder Entfernen im Marketplace unter Meine Einreichungen → Verbundene Flowplans beendet sie vorher. Neue Versionen reichst du weiter im Marketplace ein.",
     "Direkt einreichen geht aus einem Flowplan mit https-Adresse (http nur auf dem eigenen Gerät oder im privaten Netz). Nimmt der Marketplace es nicht an, öffnet Flowplan stattdessen die Einreichungsseite; in den Apps speicherst du die Datei."
    ]
@@ -11767,7 +11769,7 @@
     "Installieren: Auf der Seite des Flowlets In Flowplan öffnen wählen. Flowplan prüft die Datei selbst und zeigt, wer sie veröffentlicht hat, wonach das Flowlet fragt und was im gewählten Arbeitsbereich passiert. Installieren dürfen Eigentümer und Gruppen mit dem Recht Flowlets erstellen. Das Flowlet lädt erst, wenn jemand seine Berechtigungen beim Einfügen freigibt; Netzwerkziele muss zusätzlich die Administration erlauben.",
     "Aktualisieren: Neue Versionen kommen nie von selbst. Nach Updates sehen auf der Karte des Flowlets öffnet seine Seite im Marketplace, von dort holt In Flowplan öffnen die neue Version. Sie steht dann mit Update in der Liste und lädt, sobald du sie aktivierst. Fragt sie nach mehr als bisher, braucht sie eine neue Freigabe.",
     "Flowplan lehnt ab:",
-    "– Flowlets ohne Signatur des Marketplace – auch die eigene Datei aus Als Datei herunterladen. Eigene Flowlets lädst du als ZIP hoch.",
+    "– Flowlets ohne Signatur des Marketplace – auch die eigene Datei aus Herunterladen. Eigene Flowlets lädst du als ZIP hoch.",
     "– Dateien, die nach dem Signieren geändert wurden, und Signaturen für ein anderes Flowlet, eine andere Version oder jemand anderen.",
     "– Versionen, die älter sind als die neueste, die im Arbeitsbereich je installiert war.",
     "– Updates von jemand anderem als bisher.",
@@ -12568,7 +12570,8 @@
     "– Apple Pencil: Das Radierer-Ende eines Stifts radiert. In der iPad-App wechselt Doppeltippen oder Drücken zum Radierer und zurück – wie in den iPad-Einstellungen festgelegt, oder in den Stifteinstellungen fest auf Radierer, letztes Werkzeug oder nichts.",
     "Die Anmerkungen gehören zur Seite des PDFs, nicht zum Bildschirm: Sie bleiben bei jedem Zoom an ihrer Stelle und gelten für alle, die das PDF öffnen – wer nur lesen darf, sieht sie, kann sie aber nicht ändern. Das PDF selbst bleibt unverändert. Fertig (oder ⌘ S) speichert; jedes Speichern ist eine Version, die du über das Uhr-Symbol wieder laden kannst. Hat jemand anderes die Anmerkungen inzwischen gespeichert, gewinnt deine Fassung, und ein Hinweis nennt, wer; die andere bleibt als Version erhalten. Text, den du auf ein PDF schreibst, findet die Suche – in der App für iPhone und iPad auch die Handschrift selbst, und In Text umwandeln macht aus ausgewählter Handschrift getippten Text (siehe Handschrift erkennen).",
     "Soll ein PDF zum Heft werden, in dem du Seite für Seite schreibst und Blätter ergänzt, öffne es als Notizbuch: Jede PDF-Seite wird ein Blatt.",
-    "Herunterladen lädt weiterhin das Original. Mit Anmerkungen herunterladen (daneben, sobald es Anmerkungen gibt; auch im Seitenfenster {since=0.18.0}) erzeugt ein neues PDF, auf dem die Anmerkungen als scharfe Vektorgrafik liegen. Geschützte (verschlüsselte) PDFs lassen sich nur ohne Anmerkungen herunterladen; Text erscheint in Helvetica, Zeichen außerhalb des westeuropäischen Zeichensatzes als „?“."
+    "Herunterladen lädt weiterhin das Original. Mit Anmerkungen herunterladen (daneben, sobald es Anmerkungen gibt; auch im Seitenfenster {since=0.18.0}) erzeugt ein neues PDF, auf dem die Anmerkungen als scharfe Vektorgrafik liegen. Geschützte (verschlüsselte) PDFs lassen sich nur ohne Anmerkungen herunterladen; Text erscheint in Helvetica, Zeichen außerhalb des westeuropäischen Zeichensatzes als „?“.",
+    "Auf dem Handy hat die Leiste des Viewers Anmerken, Herunterladen und Schließen; Zoom, Inhalt, Versionen und alles andere liegen unter …. {since=0.18.0}"
    ]
   },
   {
@@ -12578,7 +12581,7 @@
    "anchor": "pdf-im-seitenfenster",
    "paragraphs": [
     "Ein PDF kann neben der Seite offen bleiben, während du schreibst: Rechtsklick (auf dem Touchscreen lange drücken) auf eine PDF-Karte im Dokument, auf ein PDF in den Medien oder auf einen PDF-Link, dann Im Seitenfenster öffnen. In den Medien und bei Dateien in den Suchergebnissen gibt es dafür auch ein eigenes Symbol. Das PDF legt sich rechts neben die Seite, das Dokument oder Notizbuch links wird schmaler und bleibt voll bedienbar. Seite und Zoom bleiben; die Breite ziehst du am linken Rand, das Gerät merkt sie sich. Auf dem Smartphone ist es ein Blatt, das du nach unten wegwischst. Esc oder × schließt es, ein anderes PDF ersetzt es.",
-    "Wer die Seite des PDFs bearbeiten darf, schreibt sofort darauf: Es sind dieselben Anmerkungen wie im PDF-Viewer – sie gehören zum PDF, alle mit Zugriff sehen sie, und sie werden beim Schreiben gespeichert (jede Speicherung ist eine Version). Leser sehen sie, ohne sie zu ändern; in verschlüsselten Bereichen und auf gesperrten Seiten gibt es kein Anmerken. Mit Anmerken schaltest du den Stift aus und ein.",
+    "Wer die Seite des PDFs bearbeiten darf, schreibt sofort darauf: Es sind dieselben Anmerkungen wie im PDF-Viewer, beim Schreiben gespeichert (jede Speicherung ist eine Version). In verschlüsselten Bereichen und auf gesperrten Seiten gibt es kein Anmerken. Mit Anmerken schaltest du den Stift aus und ein.",
     "Bereich übernehmen: Mit Bereich umfährst du einen Teil einer Seite (oder ziehst schräg darüber für ein Rechteck). Einfügen setzt ihn als Bild in das Dokument oder Notizbuch, in dem du zuletzt gearbeitet hast; du kannst den Bereich auch dorthin ziehen. Das Bild wird scharf aus der PDF-Seite erzeugt und wie jedes Bild hochgeladen. Darunter steht „Name.pdf, S. 3“ – ein Klick darauf öffnet das PDF im Seitenfenster an genau dieser Seite."
    ]
   },
@@ -15999,6 +16002,7 @@
     "– Mehrere Tags auf einmal {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) zählt, wo Tags benutzt werden, die du verwaltest (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; ohne used: true bleiben benutzte Tags) und tag.scopeMany (bis zu 200 Tags, sonst wie tag.scope) antworten mit einem Ergebnis je Tag.",
     "– Geltungsbereiche (mehr): Tags und Eigenschaften in GET /api/tags tragen spaceId (null: ganzer Arbeitsbereich); GET /api/tags/?sameName=1 nimmt gleichnamige Tags anderer Bereiche dazu. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, nur Eigentümer) ändern den Geltungsbereich, meta.usage ({ workspaceId, kind, id, spaceId }) zeigt vorher die Verwendung außerhalb des Ziels.",
     "– Ziele: page.movePlaces (pageId oder pageIds, dazu toWorkspaceId) nennt vorab, was page.move annimmt: spaces (Bereiche, deren oberste Ebene geht) und refused (lesbare Seiten, unter die es nicht geht). database.lastView merkt sich die zuletzt geöffnete Ansicht einer Datenbank. {since=0.17.1}",
+    "– Papierkorb: page.trashCheck ({ pageIds }) nennt vor page.delete oder pages.bulk mit delete, welche dieser Seiten und der Seiten darunter veröffentlicht sind oder einen offenen öffentlichen Link haben (linked). Er endet im Papierkorb endgültig. {since=0.18.0}",
     "– Verschieben: page.moveCheck (wie page.move) listet die Tags und Eigenschaften des bisherigen Bereichs, die das Ziel nicht hat (foreign, mit sameName und candidates). page.move und pages.bulk nehmen dafür meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } oder kurz \"auto\" (gleichnamige zuordnen, sonst kopieren), \"copy\", \"remove\". Fehlt die Wahl, antwortet page.move mit 409 statt Werte zu verwerfen.",
     "– Vorlagen: template.save gehört ohne spaceId zum Bereich der Seite, mit spaceId: null zum ganzen Arbeitsbereich (Eigentümer; Tags des Bereichs: 409 oder spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) listet, was eine Vorlage eines anderen Bereichs mitbringt (Schlüssel tag:, property:); page.create, template.apply und template.copy ({ workspaceId, templateId, spaceId, meta? }) nehmen die Wahl als meta, template.update ändert mit spaceId den Geltungsbereich einer Vorlage. GET /api/templates liefert space_id und space_name.",
     "– Text-Eigenschaften (außer dem Titel) enthalten Inline-Markdown – in row.create, row.update, rows.bulk, rows.import, beim Lesen und in Webhooks: fett, _kursiv_, ~~durchgestrichen~~, ` Code , Text (nur http, https, mailto), \\n für einen Zeilenumbruch. Reiner Text wird maskiert gesendet: ein Backslash vor \\ * _ ~ [ ] ``. Siehe Formatierter Text.",
@@ -16608,7 +16612,7 @@
    "heading": "Papierkorb",
    "anchor": "papierkorb",
    "paragraphs": [
-    "Gelöschte Seiten und Bereiche landen im Papierkorb unten in der Seitenleiste, gelöschte Datenbankeinträge darunter unter Gelöschte Einträge. Aus den Medien gelöschte Dateien stehen unter Gelöschte Dateien. Dort lassen sie sich wiederherstellen oder endgültig löschen. Veröffentlichungen, Freigabelinks und Formulare werden beim Löschen deaktiviert und bei der Wiederherstellung nicht automatisch wieder eingeschaltet.",
+    "Gelöschte Seiten und Bereiche landen im Papierkorb unten in der Seitenleiste, gelöschte Datenbankeinträge darunter unter Gelöschte Einträge. Aus den Medien gelöschte Dateien stehen unter Gelöschte Dateien. Veröffentlichungen, Freigabelinks und öffentliche Formulare bleiben nach dem Wiederherstellen aus; vor einer Seite mit öffentlichem Link fragt Flowplan nach. {since=0.18.0}",
     "– Wiederherstellen holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.",
     "– Endgültig löschen neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.",
     "– Papierkorb leeren löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.",
@@ -19062,6 +19066,7 @@
     "Lesen und kommentieren zusätzlich kommentieren; Kommentare tragen einen Gastvermerk und erscheinen nur auf diesem Link und bei Mitgliedern {since=0.16.0}",
     "Lesen, kommentieren und bearbeiten zusätzlich Titel, Text und sichtbare Eigenschaften bestehender Einträge ändern",
     "– Links funktionieren ohne Konto und lassen sich einzeln widerrufen (⋯ → Widerrufen).",
+    "– Kommt eine Seite in den Papierkorb, enden ihre Links und ihre Veröffentlichung endgültig, auch nach dem Wiederherstellen. Ein öffentliches Formular bleibt danach aus, bis du es wieder einschaltest; die Adresse bleibt dieselbe. Hat sie oder eine Seite darunter einen öffentlichen Link oder ein solches Formular, fragt Flowplan vorher einmal nach, auch bei mehreren ausgewählten Seiten; jede andere kommt ohne Frage dorthin. {since=0.18.0}",
     "– Mit Bearbeiten-Links schreiben Gäste live mit: Änderungen von Mitgliedern und anderen Gästen erscheinen sofort, und die Cursor sind gegenseitig sichtbar – Gäste erscheinen als „Gast · “. Sie schreiben im selben Editor wie im Arbeitsbereich: Werkzeugleiste mit Textstil, Formatierungen, Listen, Ausrichtung, Formel, Diagramm und Datei; / oder + öffnet das Blockmenü (Überschriften, Listen, Zitat, Hinweis, Code, Trennlinie, Formeln, Mermaid, Datei). {since=0.9.6}",
     "– Optional gelten sie auch für die aktuell vorhandenen Unterseiten; neue Unterseiten kommen nicht automatisch dazu.",
     "– Über Bearbeitungslinks lassen sich keine Rechte, Mitglieder, privaten Relationen oder Dateien-Eigenschaften ändern. Vor jeder Gastbearbeitung sichert Flowplan den bisherigen Inhalt.",
@@ -27952,7 +27957,8 @@
     "– Board, calendar, list and every other view have the same chips and the same tools row as the table. Group is there only where the view can group. {since=0.16.1}",
     "– In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. Add condition adds another, Reset removes them all, Done closes the sheet; beside them you see how many records remain. A condition without a value goes when you close it. {since=0.17.0} Sort and Group have the same buttons at the bottom.",
     "– Active filters are chips below the bar; a chip's ✕ removes its filter.",
-    "– Scrolling down folds the bar away, scrolling up brings it back."
+    "– Scrolling down folds the bar away, scrolling up brings it back.",
+    "– A database inside a page or record has a single row: the views' tabs on the left, beside them Search, View, New and ⋯. View holds Sort, Filter, Group and Properties; import and export are under ⋯. {since=0.18.0}"
    ]
   },
   {
@@ -27965,7 +27971,7 @@
     "– The bar says where the record stands in the view, e.g. 3 of 24. Swiping sideways, or the arrows next to it, opens the previous or next record – in the view's order and with its filters. If you came from elsewhere, back leads there again, and Go to database to the other records. {since=0.17.0}",
     "– ⋯ at the top right gathers everything else: favourite, copy link and share, reading mode, Duplicate, Remind me …, Move to … and Copy to …, with Move to trash at the very bottom. More … has export and printing, icon and cover, permissions, Arrange properties and Adjust layout. A card's ⋯ opens the same menu. {since=0.18.0}",
     "– Arrange properties shows a handle in front of each property; a tap on it offers Move up and Move down. Done hides the handles again.",
-    "– Dates: a tap on a date opens a sheet of its own with Today, Tomorrow, Next week and No date, a calendar, the Time switch with hour and minute (in the 24- or 12-hour format of your setting) and the Reminder. Every choice applies at once; Done closes the sheet. A reminder that is set shows in small type below the date.",
+    "– Dates: a tap on a date opens a sheet of its own with Today, Tomorrow, Next week and No date, a calendar, the Time switch with hour and minute (in the 24- or 12-hour format of your setting) and the Reminder. Every choice applies at once; Done closes the sheet. A reminder that is set shows in small type below the date. The same sheet opens for a date in a table's cell and for a date in the text. {since=0.18.0}",
     "– Whoever may only read sees the values without an editor; locked pages and locked properties cannot be changed here either."
    ]
   },
@@ -31177,6 +31183,7 @@
     "<script src=\"/ext/sdk/1/flowlet.js\"></script>",
     "<script src=\"app.js\"></script>",
     "No inline scripts or styles: the policy only allows files. The stylesheet brings classes (fp-button, fp-input, fp-card, fp-muted) and Flowplan's design tokens as CSS variables (--fp-bg, --fp-text, --fp-accent, --fp-border …) that follow light and dark mode, contrast and the workspace's accent.",
+    "{since=0.18.0} Padding: the frame around a Flowlet has none, your stylesheet gives it: body { padding: 12px; }. On the home page and dashboards the card already has some, 2px is enough there; info.context.surface from flowlet.ready names the place (home, dashboard). The template for new Flowlets and the example bring both.",
     "Call What it does",
     "flowlet.ready Promise of the handshake: blockType, readOnly, grants, settings, context, bindings (per data source bound and the mapped properties), data.",
     "flowlet.on(\"data\" \\ \"context\", fn) Block state changed elsewhere; theme, contrast or locale changed. Returns a function to stop.",
@@ -31233,7 +31240,7 @@
    "heading": "Download as ZIP",
    "anchor": "download-as-zip",
    "paragraphs": [
-    "Download folder as ZIP packs a folder with its subfolders, Download as ZIP the files you ticked. The same entry is in the page's ⋯ menu.",
+    "Download folder as ZIP packs a folder with its subfolders, Download as ZIP the files you ticked. In the folder the entry is under ⋯ next to New subfolder {since=0.18.0}, the same one is in the page's ⋯ menu.",
     "– The ZIP holds only what you may read, in the current version. Subfolders that are protected or below a journal with a PIN are missing as long as you have not opened them. Read-only ones are included.",
     "– Other pages below the folder, such as documents, aren't in it. The export is there for them.",
     "– At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.",
@@ -31319,7 +31326,7 @@
    "heading": "Collect files",
    "anchor": "collect-files",
    "paragraphs": [
-    "With a link to collect files, people without an account send files into a folder. Open Collect files … in the folder, or take the same entry under Share → Links, enter a title and send the link.",
+    "With a link to collect files, people without an account send files into a folder. Open ⋯ → Collect files … {since=0.18.0} in the folder, or take the same entry under Share → Links, enter a title and send the link.",
     "Visitors only see your title, your text and what they are sending themselves. The folder's name, its content and what others have sent appear nowhere, and no file can be opened again there.",
     "Setting Unless you change it",
     "Name, E-mail address The name is required, the address isn't asked for.",
@@ -33908,7 +33915,7 @@
    "anchor": "dates-and-times",
    "paragraphs": [
     "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
-    "A click on the chip (or Enter while it is selected) opens Change date: pick another day, add or remove a time, Now or Remove date. The chip changes at once, also for everyone writing along. Open journal day goes to that day of your journal when it has an entry or is today.",
+    "A click on the chip (or Enter while it is selected) opens Change date: pick another day, add or remove a time, Now or Remove date (on phones No date). The chip changes at once, also for everyone writing along. Open journal day goes to that day of your journal when it has an entry or is today.",
     "Date or journal link? @today lists both: first Link to journal day, a page link to today's entry, which lists it under Linked from; below it Insert date, a date and nothing else. For every other date (@tomorrow, @yesterday, @2026-10-27 …) the date comes first. Existing journal links stay as they are.",
     "What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (2026-12-24); copied as text and in the Markdown export it reads like that (2026-12-24, with a time 2026-12-24T14:00+01:00). Over MCP it is :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use reminders for pages for that."
    ]
@@ -33919,7 +33926,7 @@
    "heading": "Picking a date in the calendar",
    "anchor": "picking-a-date-in-the-calendar",
    "paragraphs": [
-    "Every small date picker shows the same calendar: a month in your language's weekday order, with today highlighted and the picked day in the accent colour. In Change date and in Pick a date … in My tasks it is open right away; in a date property's field Calendar opens it. In filters, in Remind me … and on a task's + Date, the calendar icon or a click on the field opens it; for \"between\" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.",
+    "Every small date picker shows the same calendar: a month in your language's weekday order, today highlighted, the picked day in the accent colour. In Change date and in Pick a date … in My tasks it is already open; in a date property's field Calendar opens it. In filters, in Remind me … and on a task's + Date, the calendar icon or a click on the field opens it; for \"between\" a filter takes the start and the end with two clicks. Typing in the field still works, on a phone also the system's picker.",
     "With the keyboard: Alt+↓ in a date field opens the calendar. The arrow keys move by a day or a week, Page ↑/Page ↓ by a month (with Shift by a year), Home/End to the start and end of the week; Enter or Space picks, Esc closes."
    ]
   },
@@ -34564,7 +34571,7 @@
     "– Choose Publish to the marketplace … on the template, the workflow or in the settings.",
     "– In the dialog, check the title in German (optional) and English {since=0.9.6}, the summary (German and English), category, tags and language, and add up to four preview pictures (PNG, JPEG or WebP, 1 MB each at most). For documents and databases a screenshot pays off – Flowplan doesn't create one itself.",
     "– Submit directly or Open in the marketplace: Flowplan builds the file, opens the marketplace's submit page in a new window and hands it over there. You sign in, choose the licence (default CC BY 4.0, also CC0 and MIT), confirm that you hold the rights to the content and submit.",
-    "– Or Download as a file: upload the .flowplan-template file on the submit page yourself.",
+    "– Or Download {since=0.18.0}: upload the .flowplan-template file on the submit page yourself.",
     "The marketplace shows visitors the title in their language – switch between DE and EN at the top right. That is why every template needs an English title; Flowplan fills the field of your interface language with the page title, and you add the other one. With the next Flowplan version the English title becomes required; until then the marketplace still accepts packages from older versions without one and shows the German title. {since=0.9.6}"
    ]
   },
@@ -34576,7 +34583,7 @@
    "paragraphs": [
     "– Choose Connect … in the dialog. A small window of the marketplace opens: sign in there, check the address of your Flowplan and choose Allow. You do this only once.",
     "– Back in the dialog, choose the licence and confirm that you hold the rights to the content.",
-    "– Choose Submit for review. View the submission then leads to the state of the review.",
+    "– Choose Submit {since=0.18.0}. View the submission then leads to the state of the review.",
     "The permission is for new submissions only, for 90 days and only in this browser. Disconnect in the dialog, signing out of Flowplan or Remove in the marketplace under My submissions → Connected Flowplans ends it earlier. New versions are still submitted in the marketplace.",
     "Submitting directly works from a Flowplan with an https address (http only on your own device or in a private network). If the marketplace doesn't accept it, Flowplan opens the submit page instead; in the apps you save the file."
    ]
@@ -34658,7 +34665,7 @@
     "Installing: choose Open in Flowplan on the Flowlet's page. Flowplan checks the file itself and shows who published it, what the Flowlet asks for and what happens in the chosen workspace. Owners and groups with the permission Create Flowlets may Install it. The Flowlet loads only once someone approves its permissions when inserting it; network origins also need the administrators' permission.",
     "Updating: new versions never come by themselves. Look for updates on the Flowlet's card opens its page in the marketplace, and Open in Flowplan there gets the new version. It is then in the list, marked Update, and loads once you activate it. If it asks for more than before, it needs a new approval.",
     "Flowplan refuses:",
-    "– Flowlets without the marketplace's signature – also your own file from Download as a file. Upload your own Flowlets as a ZIP.",
+    "– Flowlets without the marketplace's signature – also your own file from Download. Upload your own Flowlets as a ZIP.",
     "– Files changed after signing, and signatures for another Flowlet, another version or somebody else.",
     "– Versions older than the newest one ever installed in the workspace.",
     "– Updates by somebody other than before.",
@@ -35459,7 +35466,8 @@
     "– Apple Pencil: the eraser end of a pen erases. In the iPad app, double-tap or squeeze switches to the eraser and back – as set in the iPad settings, or in the Pen settings always to the eraser, the last tool or nothing.",
     "Annotations belong to the PDF's page, not the screen: they stay in place at any zoom and apply to everyone who opens the PDF; readers cannot change them. The PDF itself stays unchanged. Done (or ⌘ S) saves; every save is a version you can load again from the clock icon. If someone else saved the annotations in the meantime, your version wins and a notice says who; theirs is kept as a version. Search finds text you write on a PDF – in the app for iPhone and iPad also the handwriting itself, and Convert to text turns selected handwriting into typed text (see Recognising handwriting).",
     "To write in a PDF page by page and add sheets, open it as a notebook: every PDF page becomes a sheet.",
-    "Download still downloads the original. Download with annotations (next to it once there are annotations; also in the side panel {since=0.18.0}) creates a new PDF with the annotations on top as sharp vector graphics. Protected (encrypted) PDFs can only be downloaded without annotations; text appears in Helvetica, characters outside the Western European character set as “?”."
+    "Download still downloads the original. Download with annotations (next to it once there are annotations; also in the side panel {since=0.18.0}) creates a new PDF with the annotations on top as sharp vector graphics. Protected (encrypted) PDFs can only be downloaded without annotations; text appears in Helvetica, characters outside the Western European character set as “?”.",
+    "On a phone the viewer's bar has Annotate, Download and Close; zoom, contents, versions and everything else are under …. {since=0.18.0}"
    ]
   },
   {
@@ -35469,8 +35477,8 @@
    "anchor": "pdf-in-the-side-panel",
    "paragraphs": [
     "A PDF can stay open beside the page while you write: right-click (long-press on a touch screen) a PDF card in a document, a PDF in Media or a link to a PDF, then Open in side panel. Media and files among the search results also have their own icon for it. The PDF docks to the right of the page; the document or notebook on the left narrows and stays fully usable. Page and zoom stay put; drag the panel's left edge to change its width, the device remembers it. On a phone it opens as a sheet you swipe down to close. Esc or × closes it, another PDF replaces it.",
-    "If you may edit the PDF's page, you write on it right away: these are the same annotations as in the PDF viewer – they belong to the PDF, everyone with access sees them, and they are saved as you write (every save is a version). Readers only see them; encrypted spaces and locked pages have no annotating. Annotate switches the pen off and on.",
-    "Taking a region: with Region you draw around part of a page (or drag across it for a rectangle). Insert puts it as a picture into the document or notebook you worked in last; you can also drag the region there. The picture is sharp and uploaded like any image. Below it, “Name.pdf, p. 3” opens the PDF in the side panel at exactly that page."
+    "If you may edit the PDF's page, you write on it right away: these are the same annotations as in the PDF viewer, saved as you write (every save is a version). Encrypted spaces and locked pages have no annotating. Annotate switches the pen off and on.",
+    "Taking a region: with Region you draw around part of a page (or drag across it for a rectangle). Insert puts it as a sharp picture into the document or notebook you worked in last; you can also drag the region there. Below it, “Name.pdf, p. 3” opens the PDF in the side panel at exactly that page."
    ]
   },
   {
@@ -35480,7 +35488,7 @@
    "anchor": "links-and-contents-in-pdfs",
    "paragraphs": [
     "Links in a PDF work in the PDF viewer and in the side panel – handy for digital planners and textbooks. A link to another place in the PDF jumps to that page. A link to a website or an email address first asks Open link: example.com?; Open opens it in a new tab, Cancel stays. Only web (http, https) and email links are offered; scripts, links to files on your device and others are ignored. While you annotate, the pen has the page and links take no taps, also with Annotate or Region in the side panel.",
-    "If the PDF has a table of contents (outline), Contents (the list icon in the viewer's bar, the Contents button in the side panel) shows it, nested as in the PDF; a tap jumps to the chapter, and the chapter of the page you are on is highlighted."
+    "If the PDF has a table of contents (outline), Contents (the list icon in the viewer's bar, the Contents button in the side panel) shows it, nested as in the PDF; a tap jumps to the chapter, the one you are on is highlighted."
    ]
   },
   {
@@ -38891,6 +38899,7 @@
     "– Several tags at once {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) counts where tags you manage are used (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; without used: true, tags in use stay) and tag.scopeMany (up to 200 tags, else like tag.scope) answer with one result per tag.",
     "– Scopes (more): tags and properties in GET /api/tags carry spaceId (null: the whole workspace); GET /api/tags/?sameName=1 adds same-named tags of other spaces. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, owners only) change the scope, meta.usage ({ workspaceId, kind, id, spaceId }) shows the use outside the target first.",
     "– Places: page.movePlaces (pageId or pageIds, and toWorkspaceId) tells beforehand what page.move takes: spaces (those whose top level works) and refused (readable pages that take nothing). database.lastView remembers the view of a database opened last. {since=0.17.1}",
+    "– Trash: page.trashCheck ({ pageIds }) tells before page.delete or pages.bulk with delete which of these pages and the pages below them are published or have an open public link (linked). The trash ends it for good. {since=0.18.0}",
     "– Moving: page.moveCheck (like page.move) lists the tags and properties of the current space the destination lacks (foreign, with sameName and candidates). page.move and pages.bulk take the choice as meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } or short \"auto\" (map to the same-named ones, else copy), \"copy\", \"remove\". Without a choice, page.move answers 409 instead of dropping values.",
     "– Templates: template.save without spaceId belongs to the page's space, with spaceId: null to the whole workspace (owners; a space's tags: 409 or spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) lists what a template of another space brings (keys tag:, property:); page.create, template.apply and template.copy ({ workspaceId, templateId, spaceId, meta? }) take the choice as meta, template.update changes a template's scope with spaceId. GET /api/templates returns space_id and space_name.",
     "– Text properties (except the title) hold inline Markdown – in row.create, row.update, rows.bulk, rows.import, when reading and in webhooks: bold, _italic_, ~~strikethrough~~, ` code , label (http, https, mailto only), \\n for a line break. Send plain text escaped: a backslash before \\ * _ ~ [ ] ``. See Formatted text.",
@@ -39499,7 +39508,7 @@
    "heading": "Trash",
    "anchor": "trash",
    "paragraphs": [
-    "Deleted pages and spaces end up in the Trash at the bottom of the sidebar, deleted database records below them under Deleted records. Files deleted from Media are listed under Deleted files. There they can be restored or deleted permanently. Publications, share links and forms are switched off when deleting and are not switched on again automatically when restoring.",
+    "Deleted pages and spaces end up in the Trash at the bottom of the sidebar, deleted database records below them under Deleted records. Files deleted from Media are listed under Deleted files. Publications, share links and (for spaces) forms stay off after restoring; before a page with a public link Flowplan asks. {since=0.18.0}",
     "– Restore brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.",
     "– Delete permanently next to a page deletes it together with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.",
     "– Empty trash deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.",
@@ -41953,6 +41962,7 @@
     "Read and comment also comment; comments carry a guest note and show only on this link and to members {since=0.16.0}",
     "Read, comment and edit also change the title, text and visible properties of existing records",
     "– Links work without an account and can be revoked one by one (⋯ → Revoke).",
+    "– When a page goes to the trash, its links and its publication end for good, also after restoring. A public form then stays off until you switch it on again; its address stays the same. If it or a page below it has a public link or such a form, Flowplan asks once first, for several selected pages as well; any other page goes there without a question. {since=0.18.0}",
     "– With edit links, guests write along live: changes by members and other guests appear right away, and cursors are visible both ways – guests appear as \"Guest · \". They write in the same editor as in the workspace: a toolbar with text style, formatting, lists, alignment, formula, diagram and file; / or + opens the block menu (headings, lists, quote, callout, code, divider, formulas, Mermaid, file). {since=0.9.6}",
     "– Optionally they also apply to the sub-pages that exist right now; new sub-pages are not added automatically.",
     "– Edit links cannot change permissions, members, private relations or files properties. Before every guest edit, Flowplan saves the previous content.",

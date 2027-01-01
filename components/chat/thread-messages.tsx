@@ -15,17 +15,21 @@ export function ThreadMessages({ label, last, writing, goal, children }: {
   children: ReactNode;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const { ref: keys, onKeyDown } = useMessageKeys();
-  const box = useCallback(
-    (node: HTMLDivElement | null) => {
-      list.current = node;
-      return keys(node);
-    },
-    [keys],
-  );
   const atEnd = useRef(true);
   const lastTop = useRef(0);
   const placed = useRef(false);
+  const { ref: keys, onKeyDown } = useMessageKeys();
+  const hold = useCallback(
+    (box: HTMLDivElement) => {
+      list.current = box;
+      const stop = keys(box);
+      return () => {
+        list.current = null;
+        stop?.();
+      };
+    },
+    [keys],
+  );
   useLayoutEffect(() => {
     const box = list.current;
     if (!box || !last) return;
@@ -55,10 +59,10 @@ export function ThreadMessages({ label, last, writing, goal, children }: {
   return (
     <div
       className="chat-messages chat-thread-messages"
-      ref={box}
-      onKeyDown={onKeyDown}
+      ref={hold}
       role="log"
       aria-label={label}
+      onKeyDown={onKeyDown}
       onScroll={(e) => {
         const box = e.currentTarget;
         const near = box.scrollHeight - box.scrollTop - box.clientHeight < 48;

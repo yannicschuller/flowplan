@@ -44,7 +44,7 @@ th:hover .kit-icon, th .kit-icon:focus-visible { opacity: 1; }
   tbody tr:last-child { border-bottom: 0; }
   th, td { min-width: 0; padding: 4px 5px; border-bottom: 0; }
   thead .criterion { display: none; }
-  tbody .criterion { grid-column: 1 / -1; width: min(100%, calc(100vw - 6px)); padding-bottom: 0; }
+  tbody .criterion { grid-column: 1 / -1; width: min(100%, calc(100vw - 26px)); padding-bottom: 0; }
   .weight { width: auto; }
   .weight small { display: none; }
   .weight .kit-select { width: 100%; }

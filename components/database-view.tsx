@@ -96,16 +96,18 @@ import {
   type RecordOpenMode,
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
-import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, propertiesChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode, viewToolsOf } from "@/lib/view-toolbar";
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
-import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, PropertiesChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneToolSheet, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
+import { PhoneEmbedMore, PhoneEmbedTools, useCurrentTab } from "./database-phone-embed";
 import { useLongPress } from "./long-press";
 import { PHONE_CARD_MAX, filterChipText, filterChips, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useMedia } from "./use-media";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -173,6 +175,7 @@ import {
   Fragment,
   lazy,
   Suspense,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
   useCallback,
@@ -314,6 +317,7 @@ import {
   Repeat,
   PushPin,
   EnvelopeSimple,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -1418,7 +1422,7 @@ function DatabaseViewBody({
   function addFilter(id: string) {
     setFilterStart(id);
     if (compact || hasNestedFilterGroups(effectiveFilterGroup(view))) return setFilterOpen(true);
-    if (phoneBar) return setPhoneSheet("filter");
+    if (phoneBar || phoneEmbed) return setPhoneSheet("filter");
     setToolsOpen(true);
     setFilterChipOpen(true);
   }
@@ -1560,6 +1564,11 @@ function DatabaseViewBody({
   // "Tabelle" was chosen for it on this device. Desktop: never.
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneBar = phoneLayout && routeNavigation && !compact && !record;
+  // Inside a page or record on a phone (#2063): the view tabs and the tools
+  // on one row (components/database-phone-embed.tsx).
+  const narrow = useMedia(SHEET_MEDIA);
+  const phoneEmbed = narrow && !routeNavigation && !rememberView && !compact && !record;
+  useCurrentTab(boardRef, phoneEmbed, view.id);
   // The compact tools (#1605) belong to every view of that page.
   const phoneTableView = phoneBar && view.type === "table";
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
@@ -5312,10 +5321,11 @@ function DatabaseViewBody({
             {editingCell?.rowId === r.id &&
             editingCell?.fieldId === f.id &&
             editingCell?.groupKey === groupKey &&
-            f.type === "date" ? (
+            f.type === "date" &&
+            !narrow ? (
               // A date opens its whole editor next to the cell (#607): in
               // the cell it was clipped by narrow columns and, with a time,
-              // spilled out of the row.
+              // spilled out of the row. On phones: cellDateSheet.
               <CellPopover label={f.name} display={display(r, f)} onClose={() => setEditingCell(null)}>
                 {(active) => (
                   <CellInput
@@ -5330,7 +5340,8 @@ function DatabaseViewBody({
               </CellPopover>
             ) : editingCell?.rowId === r.id &&
               editingCell?.fieldId === f.id &&
-              editingCell?.groupKey === groupKey ? (
+              editingCell?.groupKey === groupKey &&
+              f.type !== "date" ? (
               <InlineCellEditor
                 // Only this cell's edit ends (another may be open by now).
                 onClose={() => closeCell(r.id, f.id, groupKey)}
@@ -5738,10 +5749,11 @@ function DatabaseViewBody({
     );
   }
   // The database's ⋯; on phones pinned beside the row of tools.
-  function databaseTools() {
+  function databaseTools(extra?: ReactNode) {
     if (!editable) return null;
     return (
       <DatabaseTools
+        extra={extra}
         onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
         // Not in an embedded view: the source database has it.
         onCheckLinks={editable && data.sourceVersion === undefined && fields.some((f) => f.type === "url") ? () => setLinkCheck(true) : undefined}
@@ -5756,6 +5768,65 @@ function DatabaseViewBody({
       />
     );
   }
+  // What the export menu offers (components/record-export.tsx).
+  function exportOptions(): ComponentProps<typeof DatabaseExportMenu> {
+    return {
+      pageId: page.id,
+      title: page.title,
+      onError,
+      onQrLabels: () => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null }),
+      // A PDF file from the server (#1205): the selected records, else
+      // the view's – in the order shown when every record is loaded
+      // (also grouped), else filtered, sorted and searched on the server.
+      selected: selection.size,
+      onPdfTemplates: editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined,
+      onPdf:
+        data.sourceVersion === undefined
+          ? () => {
+              const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+              const target = selection.size
+                ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                  ? { pageId: page.id, rowIds: shownIds }
+                  : { pageId: page.id, viewId: view.id, query: appliedQuery };
+              requestPrint({
+                kind: "book",
+                download: true,
+                templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+              });
+            }
+          : undefined,
+      // The records' content as a column (#1096): read by the server
+      // with the reader's rights – not in an embedded view, whose
+      // views the source database does not have.
+      contentColumn: data.sourceVersion === undefined,
+      onCsv: (content) =>
+        paging.window || content
+          ? // Every record of the view, written by the server (lib/row-window.ts).
+            void (content ? flushOpenDocuments() : Promise.resolve())
+              .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
+              .catch((error) => onError(error instanceof Error ? error.message : String(error)))
+          : download(
+              `${page.title}.csv`,
+              // The view's columns, people and records by name (lib/database-csv.ts).
+              databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
+              "text/csv",
+            ),
+    };
+  }
+  const contactsOptions = () => ({ pageId: page.id, title: page.title, editable, selected: [...selection.keys()], onChanged: onRefresh, onError });
+  const newRecordButton = () =>
+    withTemplates(
+      <button className="button primary compact" onClick={() => createRow()}>
+        {!phoneEmbed && <Plus size={16} />}
+        {t("Neu", "New")}
+      </button>,
+    );
+  const summarize = () => {
+    if (aiSummarize === "ok") setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
+  };
+  const serialMailOffered = () => editable && data.sourceVersion === undefined && !!mailClient()?.boot.serial && fields.some((f) => f.type === "email");
   // The toolbar's actions on the right (AI summary, export, import, new,
   // the ⋯); on phones with cards in the tools row, without the ⋯.
   function toolbarRightItems(tools = true) {
@@ -5770,61 +5841,13 @@ function DatabaseViewBody({
                   ? aiBlockedHint
                   : t(`Mit KI zusammenfassen – die ${shown.length} Einträge dieser Ansicht (mit Filtern)`, `Summarise with AI – the ${shown.length} records of this view (with filters)`)
               }
-              onClick={() => {
-                if (aiSummarize !== "ok") return;
-                setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
-              }}
+              onClick={summarize}
             >
               <Sparkle size={17} />
             </button>
           )}
-          <DatabaseExportMenu
-            pageId={page.id}
-            title={page.title}
-            onError={onError}
-            onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            // A PDF file from the server (#1205): the selected records, else
-            // the view's – in the order shown when every record is loaded
-            // (also grouped), else filtered, sorted and searched on the server.
-            selected={selection.size}
-            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
-            onPdf={
-              data.sourceVersion === undefined
-                ? () => {
-                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
-                    const target = selection.size
-                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
-                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
-                        ? { pageId: page.id, rowIds: shownIds }
-                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
-                    requestPrint({
-                      kind: "book",
-                      download: true,
-                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
-                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
-                    });
-                  }
-                : undefined
-            }
-            // The records' content as a column (#1096): read by the server
-            // with the reader's rights – not in an embedded view, whose
-            // views the source database does not have.
-            contentColumn={data.sourceVersion === undefined}
-            onCsv={(content) =>
-              paging.window || content
-                ? // Every record of the view, written by the server (lib/row-window.ts).
-                  void (content ? flushOpenDocuments() : Promise.resolve())
-                    .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
-                    .catch((error) => onError(error instanceof Error ? error.message : String(error)))
-                : download(
-                    `${page.title}.csv`,
-                    // The view's columns, people and records by name (lib/database-csv.ts).
-                    databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
-                    "text/csv",
-                  )
-            }
-          />
-          {editable && data.sourceVersion === undefined && mailClient()?.boot.serial && fields.some((f) => f.type === "email") && (
+          <DatabaseExportMenu {...exportOptions()} />
+          {serialMailOffered() && (
             <button
               className="database-serial-mail"
               aria-label={t("An diese Ansicht senden …", "Send to this view …")}
@@ -5834,16 +5857,7 @@ function DatabaseViewBody({
               <EnvelopeSimple size={17} />
             </button>
           )}
-          {recordLayout.card === "contact" && (
-            <ContactsMenu
-              pageId={page.id}
-              title={page.title}
-              editable={editable}
-              selected={[...selection.keys()]}
-              onChanged={onRefresh}
-              onError={onError}
-            />
-          )}
+          {recordLayout.card === "contact" && <ContactsMenu {...contactsOptions()} />}
           {editable && onSortInbox && (
             <button className="button compact database-sort-inbox" onClick={onSortInbox} aria-label={t("Eingang sortieren", "Sort the inbox")}>
               <TrayArrowDown size={16} aria-hidden="true" />
@@ -5855,19 +5869,160 @@ function DatabaseViewBody({
               <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
               {/* A database page on phones: the bottom bar's "+" (quick add)
                   instead (#1606). */}
-              {!phoneBar && withTemplates(
-                <button
-                  className="button primary compact"
-                  onClick={() => createRow()}
-                >
-                  <Plus size={16} />
-                  {t("Neu", "New")}
-                </button>
-              )}{" "}
+              {!phoneBar && newRecordButton()}{" "}
               {tools && databaseTools()}
             </>
           )}
       </>
+    );
+  }
+  // The body of a phone's open sheet: the toolbar's own panels.
+  function phoneSheetBody(sheet: Exclude<PhoneSheet, null>) {
+    return sheet === "search" ? (
+      <>
+        <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
+        <p className="phone-search-count muted" role="status">
+          {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
+        </p>
+      </>
+    ) : sheet === "filter" && quiet ? (
+      // Whoever may not change the view filters it for themselves (#1347).
+      <PersonalFilterBar
+        view={view}
+        fields={fields}
+        rows={data.rows}
+        related={related}
+        relatedSchemas={data.relatedSchemas}
+        members={members}
+        personal={personal && !paging.window ? personal : undefined}
+        onChange={changePersonal}
+        onAdvanced={(index) => {
+          setPhoneSheet(null);
+          setPersonalAdvanced(index);
+        }}
+      />
+    ) : sheet === "filter" ? (
+      <FilterChipBody
+        view={view}
+        fields={fields}
+        rows={data.rows}
+        related={related}
+        relatedSchemas={data.relatedSchemas}
+        members={members}
+        me={userId}
+        partial={!!data.rowsPaged}
+        editable={viewEditable}
+        save={(filterGroup) => updateView({ filters: [], filterGroup })}
+        onAdvanced={() => {
+          setFilterStart(undefined);
+          setPhoneSheet(null);
+          setFilterOpen(true);
+        }}
+        start={filterStart}
+        phone={{
+          onDone: () => {
+            setFilterStart(undefined);
+            setPhoneSheet(null);
+          },
+        }}
+      />
+    ) : sheet === "sort" ? (
+      <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
+    ) : sheet === "properties" ? (
+      <PropertiesChipBody
+        view={view}
+        fields={fields}
+        editable={viewEditable}
+        updateView={updateView}
+        onConfigure={() => {
+          setPhoneSheet(null);
+          setConfig(true);
+        }}
+      />
+    ) : (
+      <GroupChipBody
+        view={view}
+        fields={fields}
+        editable={viewEditable}
+        groupSettings={groupSettings}
+        updateView={updateView}
+        onConfigure={() => {
+          setPhoneSheet(null);
+          setConfig(true);
+        }}
+      />
+    );
+  }
+  const openPhoneSheet = (next: PhoneSheet) => {
+    setFilterStart(undefined);
+    setPhoneSheet(next);
+  };
+  // "Zurücksetzen" of the open sheet, while there is something to reset.
+  const resetPhoneSheet = () =>
+    !viewEditable
+      ? undefined
+      : phoneSheet === "sort" && sortChipLabel(view, fields, t).active
+        ? () => void updateView({ sorts: [] })
+        : phoneSheet === "group" && groupChipLabel(view, fields, t).active
+          ? () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } })
+          : undefined;
+  // A table's date cell on phones: the date sheet of the record (#2063).
+  function cellDateSheet() {
+    const f = narrow && editingCell ? fields.find((x) => x.id === editingCell.fieldId && x.type === "date") : undefined;
+    const r = f && data.rows.find((x) => x.id === editingCell!.rowId);
+    if (!f || !r) return null;
+    const close = () => setEditingCell(null);
+    return (
+      <Modal sheet open title={t(`${f.name} ändern`, `Change ${f.name}`)} onClose={close} className="phone-quick-field-sheet">
+        <PhoneDatePanel
+          name={f.name}
+          value={r.cells[f.id]}
+          allowTime={!f.noTime}
+          timeFormat={f.timeFormat}
+          onChange={(next) => updateCell(r, f, next, undefined, true)}
+          reminder={phoneReminder(r, f)}
+          onDone={close}
+        />
+      </Modal>
+    );
+  }
+  // The one row of a database inside a page (components/database-phone-embed.tsx).
+  function phoneEmbedTools() {
+    const chips = {
+      sort: sortChipLabel(view, fields, t),
+      filter: quiet && personalActive ? { label: t("eigene Filter aktiv", "your own filters active"), active: true } : filterChipLabel(view, t),
+      group: groupChipLabel(view, fields, t),
+      properties: propertiesChipLabel(view, fields, t),
+    };
+    const entry = (icon: ReactNode, label: string, onSelect: () => void, blocked?: string) => (
+      <Dropdown.Item className="dropdown-item" disabled={!!blocked} title={blocked} onSelect={onSelect}>
+        {icon}
+        <span>{label}</span>
+      </Dropdown.Item>
+    );
+    return (
+      <PhoneEmbedTools
+        query={query}
+        onSearch={view.type === "study" ? undefined : () => openPhoneSheet("search")}
+        tools={viewToolsOf(view.type, viewEditable).map((id) => ({ id, set: chips[id].active ? chips[id].label : undefined }))}
+        onTool={openPhoneSheet}
+        folds={grouped && view.type === "table" ? { busy: schemaBusy, fold: (collapsed) => void setGroupsCollapsed(groups.map((g) => g.key), collapsed) } : undefined}
+        onConfigure={viewEditable ? () => setConfig(true) : undefined}
+      >
+        {editable && newRecordButton()}
+        <PhoneEmbedMore
+          menu={databaseTools}
+          exports={exportOptions()}
+          contacts={recordLayout.card === "contact" ? contactsOptions() : undefined}
+          items={
+            <>
+              {aiSummarize !== "hidden" && entry(<Sparkle />, t("Mit KI zusammenfassen", "Summarise with AI"), summarize, aiSummarize === "blocked" ? aiBlockedHint : undefined)}
+              {serialMailOffered() && entry(<EnvelopeSimple />, t("An diese Ansicht senden …", "Send to this view …"), () => setSerialMail(true))}
+              {editable && entry(<UploadSimple />, t("Importieren …", "Import …"), () => importRef.current?.click())}
+            </>
+          }
+        />
+      </PhoneEmbedTools>
     );
   }
   function phoneTools() {
@@ -5898,10 +6053,7 @@ function DatabaseViewBody({
             : undefined
         }
         sheet={phoneSheet}
-        onSheet={(next) => {
-          setFilterStart(undefined);
-          setPhoneSheet(next);
-        }}
+        onSheet={openPhoneSheet}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
@@ -5915,81 +6067,10 @@ function DatabaseViewBody({
           ...(view.type === "study" ? (["search", "sort"] as const) : []),
           ...(["table", "list", "board", "gallery"].includes(view.type) ? [] : (["group"] as const)),
         ]}
-        onReset={
-          viewEditable
-            ? {
-                sort: () => void updateView({ sorts: [] }),
-                group: () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }),
-              }
-            : undefined
-        }
+        onReset={resetPhoneSheet()}
         extra={<span className="phone-tool-extra">{toolbarRightItems(false)}</span>}
         pinned={databaseTools()}
-        sheetBody={(sheet) =>
-          sheet === "search" ? (
-            <>
-              <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
-              <p className="phone-search-count muted" role="status">
-                {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
-              </p>
-            </>
-          ) : sheet === "filter" && quiet ? (
-            // Whoever may not change the view filters it for themselves (#1347).
-            <PersonalFilterBar
-              view={view}
-              fields={fields}
-              rows={data.rows}
-              related={related}
-              relatedSchemas={data.relatedSchemas}
-              members={members}
-              personal={personal && !paging.window ? personal : undefined}
-              onChange={changePersonal}
-              onAdvanced={(index) => {
-                setPhoneSheet(null);
-                setPersonalAdvanced(index);
-              }}
-            />
-          ) : sheet === "filter" ? (
-            <FilterChipBody
-              view={view}
-              fields={fields}
-              rows={data.rows}
-              related={related}
-              relatedSchemas={data.relatedSchemas}
-              members={members}
-              me={userId}
-              partial={!!data.rowsPaged}
-              editable={viewEditable}
-              save={(filterGroup) => updateView({ filters: [], filterGroup })}
-              onAdvanced={() => {
-                setFilterStart(undefined);
-                setPhoneSheet(null);
-                setFilterOpen(true);
-              }}
-              start={filterStart}
-              phone={{
-                onDone: () => {
-                  setFilterStart(undefined);
-                  setPhoneSheet(null);
-                },
-              }}
-            />
-          ) : sheet === "sort" ? (
-            <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
-          ) : (
-            <GroupChipBody
-              view={view}
-              fields={fields}
-              editable={viewEditable}
-              groupSettings={groupSettings}
-              updateView={updateView}
-              onConfigure={() => {
-                setPhoneSheet(null);
-                setConfig(true);
-              }}
-            />
-          )
-        }
+        sheetBody={phoneSheetBody}
       />
     );
   }
@@ -6073,7 +6154,7 @@ function DatabaseViewBody({
       {/* The view tabs and, at the row's end, the search – in reading mode
           (and wherever the view may not be changed, #1347) with filter and
           sort as plain icons beside it, their details below the tabs. */}
-      <div className={`database-tab-row${quiet ? " quiet" : ""}`}>
+      <div className={`database-tab-row${quiet ? " quiet" : ""}${phoneEmbed ? " phone-embed-row" : ""}`}>
         <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
           {viewTabs.shown.map((v) => {
             const Icon = viewIcons[v.type];
@@ -6182,6 +6263,7 @@ function DatabaseViewBody({
             </button>
           )}
         </ScrollFade>
+        {phoneEmbed ? phoneEmbedTools() : (
         <div className="database-tab-tools">
           {/* A grouped table folds all its groups from here (#1347): small
               icons, shown on hover or keyboard focus (always on touch
@@ -6256,8 +6338,14 @@ function DatabaseViewBody({
             <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
           )}
         </div>
+        )}
       </div>
-      {quiet && quietPanel === "filter" && (
+      {phoneEmbed && phoneSheet && (
+        <PhoneToolSheet sheet={phoneSheet} onClose={() => openPhoneSheet(null)} query={query} onQuery={setQuery} onReset={resetPhoneSheet()}>
+          {phoneSheetBody(phoneSheet)}
+        </PhoneToolSheet>
+      )}
+      {quiet && !phoneEmbed && quietPanel === "filter" && (
         <PersonalFilterBar
           view={view}
           fields={fields}
@@ -6270,8 +6358,8 @@ function DatabaseViewBody({
           onAdvanced={setPersonalAdvanced}
         />
       )}
-      {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
-      {!quiet && (!iconTools || toolsOpen || viewShaped) && (
+      {quiet && !phoneEmbed && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
+      {!quiet && !phoneEmbed && (!iconTools || toolsOpen || viewShaped) && (
         <div className="database-toolbar">
           <div className="toolbar-left toolbar-chips">
             <DatabaseToolbarChips
@@ -6967,7 +7055,7 @@ function DatabaseViewBody({
               "A board's columns come from a select, status or person property.",
             )}
           </span>
-          <button type="button" className="button compact" onClick={() => (phoneBar ? setPhoneSheet("group") : setGroupChipOpen(true))}>
+          <button type="button" className="button compact" onClick={() => (phoneBar || phoneEmbed ? setPhoneSheet("group") : setGroupChipOpen(true))}>
             <Rows size={15} aria-hidden />
             {t("Gruppieren nach", "Group by")}
           </button>
@@ -7482,6 +7570,7 @@ function DatabaseViewBody({
       </>
       </ViewTransition>
       </>)}
+      {cellDateSheet()}
       <input
         type="file"
         accept=".csv,.xlsx,.numbers,.md,.markdown,.zip"

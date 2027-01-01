@@ -23,6 +23,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 - Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. **Bedingung hinzufügen** fügt eine weitere hinzu, **Zurücksetzen** entfernt alle, **Fertig** schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Eine Bedingung ohne Wert verschwindet beim Schließen. {since=0.17.0} Sortieren und Gruppieren haben unten dieselben Knöpfe.
 - Aktive Filter stehen als Chips unter der Leiste; das ✕ eines Chips entfernt den Filter.
 - Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück.
+- Eine Datenbank **in einer Seite oder einem Eintrag** hat eine einzige Zeile: links die Tabs der Ansichten, daneben **Suchen**, **Ansicht**, **Neu** und **⋯**. **Ansicht** enthält **Sortieren**, **Filtern**, **Gruppieren** und **Eigenschaften**; Importieren und Exportieren stehen unter **⋯**. {since=0.18.0}
 
 ## Einträge öffnen und durchblättern {since=0.14.0}
 
@@ -30,7 +31,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 - In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa **3 von 24**. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht. Kommst du von woanders, führt Zurück wieder dorthin und **Zur Datenbank** zu den anderen Einträgen. {since=0.17.0}
 - **⋯** rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, **Duplizieren**, **Erinnern …**, **Verschieben nach …** und **Kopieren nach …**, ganz unten **In den Papierkorb**. **Mehr …** hat Export und Drucken, Symbol und Cover, die Rechte, **Eigenschaften anordnen** und **Layout anpassen**. Der Knopf **⋯** einer Karte öffnet dasselbe Menü. {since=0.18.0}
 - **Mehr … → Eigenschaften anordnen** zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet **Nach oben** und **Nach unten**. **Fertig** blendet die Griffe wieder aus.
-- **Datum:** Tippen auf ein Datum öffnet einen eigenen Bereich mit **Heute**, **Morgen**, **Nächste Woche** und **Kein Datum**, einem Kalender, dem Schalter **Uhrzeit** mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der **Erinnerung**. Jede Wahl gilt sofort; **Fertig** schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum.
+- **Datum:** Tippen auf ein Datum öffnet einen eigenen Bereich mit **Heute**, **Morgen**, **Nächste Woche** und **Kein Datum**, einem Kalender, dem Schalter **Uhrzeit** mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der **Erinnerung**. Jede Wahl gilt sofort; **Fertig** schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum. Derselbe Bereich öffnet sich beim Datum in einer Tabellenzelle und bei einem [Datum im Text](/links-and-mentions). {since=0.18.0}
 - Wer nur lesen darf, sieht die Werte ohne Editor; gesperrte Seiten und gesperrte Eigenschaften lassen sich auch hier nicht ändern.
 
 ## Wischen auf Karten {since=0.14.0}

@@ -161,6 +161,8 @@ Binde das SDK und sein Stylesheet ein, die Flowplan neben jedem Flowlet ausliefe
 
 Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Stylesheet bringt Klassen (`fp-button`, `fp-input`, `fp-card`, `fp-muted`) und Flowplans Design-Tokens als CSS-Variablen (`--fp-bg`, `--fp-text`, `--fp-accent`, `--fp-border` …), die hellem und dunklem Modus, Kontrast und der Akzentfarbe des Arbeitsbereichs folgen.
 
+{since=0.18.0} **Abstand zum Rahmen:** Der Rahmen um ein Flowlet hat keinen Innenabstand, dein Stylesheet gibt ihn: `body { padding: 12px; }`. Auf der Startseite und auf Dashboards hat die Karte schon einen, dort reichen `2px`; den Ort nennt `info.context.surface` aus `flowlet.ready` (`home`, `dashboard`). Die Vorlage für neue Flowlets und das Beispiel bringen beides mit.
+
 | Aufruf | Was er tut |
 | --- | --- |
 | `flowlet.ready` | Promise des Handshakes: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (je Datenquelle `bound` und die zugeordneten `properties`), `data`. |

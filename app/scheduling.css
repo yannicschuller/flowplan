@@ -140,12 +140,6 @@
 .meetings-body[data-split="true"] .meetings-item-join {
   display: none;
 }
-.meetings-back {
-  display: none;
-  align-self: flex-start;
-  color: var(--text);
-  text-decoration: none;
-}
 @media (max-width: 760px) {
   /* A meeting open: on its own, the header and list hidden. */
   .meetings-screen[data-selected="true"] > .utility-title,
@@ -154,9 +148,6 @@
   }
   .meetings-body[data-split="true"] {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .meetings-back {
-    display: inline-flex;
   }
   .meetings-empty {
     padding: 32px 4px;

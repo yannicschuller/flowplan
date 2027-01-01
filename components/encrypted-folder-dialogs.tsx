@@ -116,7 +116,7 @@ export function SecretVersionsDialog({ file, folderId, spaceId, canEdit, onUploa
       onClose={onClose}
       title={t("Versionen", "Versions")}
       subtitle={file.name}
-      actions={
+      footer={
         canEdit && (
           <Button variant="primary" icon={<UploadSimple aria-hidden />} disabled={!changes || !!busy} onClick={() => onUpload(data!.version)}>
             {t("Neue Version hochladen …", "Upload new version …")}

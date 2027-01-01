@@ -107,6 +107,7 @@
 
   flowlet.ready.then(function (init) {
     info = init;
+    document.body.classList.toggle("in-card", ["home", "dashboard"].indexOf(init.context.surface) >= 0);
     showDone = !!(init.data && init.data.showDone);
     flowlet.on("data", function (data) {
       showDone = !!(data && data.showDone);

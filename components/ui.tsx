@@ -189,6 +189,7 @@ export function Modal({
   onEscapeKeyDown,
   className: classNow = "",
   actions,
+  footer,
   sheet: sheetNow = true,
   subtitle,
   dirty = false,
@@ -202,7 +203,10 @@ export function Modal({
   question?: string;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
+  // Tools beside the close button. Cancel and the main button go in `footer`.
   actions?: ReactNode;
+  // The buttons at the bottom right, in view while longer content scrolls.
+  footer?: ReactNode;
   // Phones (up to 600 px): a bottom sheet with a grab handle that is
   // dragged down to close (components/sheet-drag.ts) – every dialog by
   // default (#1354); false only for what fills the phone's screen anyway
@@ -394,6 +398,7 @@ export function Modal({
           {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
           {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => setNotice(null)} />}
           {children}
+          {footer && <div className="modal-actions modal-foot">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

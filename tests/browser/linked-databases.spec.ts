@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openEmbedAdvancedFilter } from "./database-controls";
 import { startWriting } from "./phone-bar";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -114,8 +115,7 @@ test("linked databases insert, filter independently, edit source records, add vi
   ]);
   const first = embeds.first(),
     second = embeds.nth(1);
-  await first.getByRole("button", { name: /^Filtern/ }).click();
-  await first.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openEmbedAdvancedFilter(page, first);
   const filter = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,
@@ -252,8 +252,7 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   const embed = page.locator(".linked-database");
   // The database view loads its code on demand (slow after a load).
   await expect(embed.locator(".title-cell")).toHaveCount(3, { timeout: 30_000 });
-  await embed.getByRole("button", { name: /^Filtern/ }).click();
-  await embed.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openEmbedAdvancedFilter(page, embed);
   const filter = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,

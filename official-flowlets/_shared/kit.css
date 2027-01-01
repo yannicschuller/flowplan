@@ -15,7 +15,9 @@
   --kit-5: #b9a6ff;
   --kit-6: #82cfda;
 }
-body { padding: 2px 2px 4px; }
+/* The frame has no padding, a card of the home page or a dashboard does. */
+body { padding: 12px; }
+body.in-card { padding: 2px 2px 4px; }
 #app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 p, h2, h3, ul { margin: 0; padding: 0; }
 h2, h3 { font: inherit; font-weight: 600; }

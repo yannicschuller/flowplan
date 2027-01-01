@@ -26,6 +26,7 @@
 }
 .folder-toolbar,
 .folder-actions,
+.folder-actions-end,
 .folder-filters,
 .folder-links {
   display: flex;
@@ -82,10 +83,19 @@ button.folder-file-link {
   justify-content: flex-start;
   cursor: pointer;
 }
-/* Without "Collect files" the buttons leave room beside them: the search
-   stays with the filters, as in every folder. */
-.folder-view[data-encrypted] .folder-actions {
+/* The buttons leave room beside them (more so without office files): the
+   search stays with the filters. */
+.folder-view[data-encrypted] .folder-actions,
+.folder-actions:has(> .button) {
   flex-basis: 100%;
+}
+.folder-actions-end {
+  flex-wrap: nowrap;
+}
+/* The caret after a label, as small as it says: the row fits in one line. */
+.folder-actions > .button > svg + svg {
+  width: 12px;
+  height: 12px;
 }
 .folder-entry[aria-busy="true"] {
   opacity: 0.6;

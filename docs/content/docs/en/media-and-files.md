@@ -77,19 +77,21 @@ To write in a PDF page by page and add sheets, open it as a [notebook](/notebook
 
 **Download** still downloads the original. **Download with annotations** (next to it once there are annotations; also in the side panel {since=0.18.0}) creates a new PDF with the annotations on top as sharp vector graphics. Protected (encrypted) PDFs can only be downloaded without annotations; text appears in Helvetica, characters outside the Western European character set as “?”.
 
+On a phone the viewer's bar has **Annotate**, **Download** and **Close**; zoom, contents, versions and everything else are under **…**. {since=0.18.0}
+
 ### PDF in the side panel {since=0.11.0}
 
 A PDF can stay open beside the page while you write: right-click (long-press on a touch screen) a PDF card in a document, a PDF in **Media** or a link to a PDF, then **Open in side panel**. **Media** and files among the search results also have their own icon for it. The PDF docks to the right of the page; the document or notebook on the left narrows and stays fully usable. Page and zoom stay put; drag the panel's left edge to change its width, the device remembers it. On a phone it opens as a sheet you swipe down to close. <kbd>Esc</kbd> or **×** closes it, another PDF replaces it.
 
-If you may edit the PDF's page, you write on it right away: these are the same annotations as in the PDF viewer – they belong to the PDF, everyone with access sees them, and they are saved as you write (every save is a version). Readers only see them; encrypted spaces and locked pages have no annotating. **Annotate** switches the pen off and on.
+If you may edit the PDF's page, you write on it right away: these are the same annotations as in the PDF viewer, saved as you write (every save is a version). Encrypted spaces and locked pages have no annotating. **Annotate** switches the pen off and on.
 
-**Taking a region:** with **Region** you draw around part of a page (or drag across it for a rectangle). **Insert** puts it as a picture into the document or notebook you worked in last; you can also drag the region there. The picture is sharp and uploaded like any image. Below it, “Name.pdf, p. 3” opens the PDF in the side panel at exactly that page.
+**Taking a region:** with **Region** you draw around part of a page (or drag across it for a rectangle). **Insert** puts it as a sharp picture into the document or notebook you worked in last; you can also drag the region there. Below it, “Name.pdf, p. 3” opens the PDF in the side panel at exactly that page.
 
 ### Links and contents in PDFs {since=0.13.0}
 
 Links in a PDF work in the PDF viewer and in the side panel – handy for digital planners and textbooks. A link to another place in the PDF jumps to that page. A link to a website or an email address first asks **Open link: example.com?**; **Open** opens it in a new tab, **Cancel** stays. Only web (http, https) and email links are offered; scripts, links to files on your device and others are ignored. While you annotate, the pen has the page and links take no taps, also with **Annotate** or **Region** in the side panel.
 
-If the PDF has a table of contents (outline), **Contents** (the list icon in the viewer's bar, the **Contents** button in the side panel) shows it, nested as in the PDF; a tap jumps to the chapter, and the chapter of the page you are on is highlighted.
+If the PDF has a table of contents (outline), **Contents** (the list icon in the viewer's bar, the **Contents** button in the side panel) shows it, nested as in the PDF; a tap jumps to the chapter, the one you are on is highlighted.
 
 ### File previews
 

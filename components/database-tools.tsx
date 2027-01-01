@@ -39,7 +39,11 @@ export function DatabaseTools({
   databases,
   onAddProperty,
   onCheckLinks,
+  extra,
 }: {
+  // Phones: what the toolbar of a database inside a page keeps in this menu
+  // (import, export …, components/database-phone-embed.tsx).
+  extra?: ReactNode;
   // "Links prüfen …" (#1176): a database with a URL property.
   onCheckLinks?: () => void;
   // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
@@ -141,6 +145,14 @@ export function DatabaseTools({
               {/* A setup step, rarely opened: here rather than as a button of its own (#605). */}
               {moduleShown("calendar") && calendarSyncAvailable(database.fields, editable) && item(<CalendarSyncIcon />, t("Kalender-Sync", "Calendar sync"), () => setCalendarSync(true))}
             </Menu.Sub>
+            {extra && (
+              <>
+                <Menu.First>
+                  <Dropdown.Separator className="dropdown-separator" />
+                </Menu.First>
+                {extra}
+              </>
+            )}
             <Menu.First>
               <Dropdown.Separator className="dropdown-separator" />
               {onCheckLinks && item(<LinkBreak />, t("Links prüfen …", "Check links …"), onCheckLinks)}

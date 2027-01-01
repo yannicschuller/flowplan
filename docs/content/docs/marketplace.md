@@ -30,7 +30,7 @@ Gäste veröffentlichen nie etwas.
 1. Bei der Vorlage, dem Workflow oder in den Einstellungen **Im Marketplace veröffentlichen …** wählen.
 2. Im Dialog den Titel auf Deutsch (optional) und auf Englisch {since=0.9.6}, die Kurzbeschreibung (Deutsch und Englisch), Kategorie, Schlagwörter und Sprache prüfen und bis zu **vier Vorschaubilder** hinzufügen (PNG, JPEG oder WebP, je höchstens 1 MB). Für Dokumente und Datenbanken lohnt sich ein Bildschirmfoto – Flowplan erstellt selbst keins.
 3. Direkt einreichen oder **Im Marketplace öffnen**: Flowplan erstellt die Datei, öffnet die Einreichungsseite des Marketplace in einem neuen Fenster und übergibt sie dort. Du meldest dich an, wählst die **Lizenz** (Standard CC BY 4.0, außerdem CC0 und MIT), bestätigst, dass du die Rechte am Inhalt hast, und reichst ein.
-4. Alternativ **Als Datei herunterladen**: Die `.flowplan-template`-Datei lädst du dann auf der Einreichungsseite selbst hoch.
+4. Alternativ **Herunterladen** {since=0.18.0}: Die `.flowplan-template`-Datei lädst du dann auf der Einreichungsseite selbst hoch.
 
 :::
 
@@ -42,7 +42,7 @@ Der Marketplace zeigt Besucher:innen den Titel in ihrer Sprache – oben rechts 
 
 1. Im Dialog **Verbinden …** wählen. Ein kleines Fenster des Marketplace geht auf: Dort meldest du dich an, prüfst die Adresse deines Flowplan und wählst **Erlauben**. Das ist nur einmal nötig.
 2. Zurück im Dialog die **Lizenz** wählen und bestätigen, dass du die Rechte am Inhalt hast.
-3. **Zur Prüfung einreichen**. Danach führt **Einreichung ansehen** zum Stand der Prüfung.
+3. **Einreichen** {since=0.18.0}. Danach führt **Einreichung ansehen** zum Stand der Prüfung.
 
 :::
 
@@ -136,7 +136,7 @@ Ein [Flowlet](/flowlets) ist Code, der in euren Seiten läuft. Deshalb gelten st
 
 Flowplan lehnt ab:
 
-- Flowlets ohne Signatur des Marketplace – auch die eigene Datei aus **Als Datei herunterladen**. Eigene Flowlets lädst du als ZIP hoch.
+- Flowlets ohne Signatur des Marketplace – auch die eigene Datei aus **Herunterladen**. Eigene Flowlets lädst du als ZIP hoch.
 - Dateien, die nach dem Signieren geändert wurden, und Signaturen für ein anderes Flowlet, eine andere Version oder jemand anderen.
 - Versionen, die älter sind als die neueste, die im Arbeitsbereich je installiert war.
 - Updates von jemand anderem als bisher.

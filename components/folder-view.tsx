@@ -146,6 +146,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [insert, setInsert] = useState<FolderFile | null>(null),
     [collecting, setCollecting] = useState(false),
     [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null),
+    [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null),
     [drop, setDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null),
     [over, setOver] = useState<string | null>(null);
   // With a finger a long press opens the menu instead of starting a drag.
@@ -430,6 +431,11 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     if (input.current) input.current.value = "";
     input.current?.click();
   };
+  const zip = () => void downloadZip(folderZipUrl(folderId), t);
+  const more: ContextMenuItem[] = [
+    ...(publishing ? [{ icon: <TrayArrowDown />, label: t("Dateien sammeln …", "Collect files …"), run: () => setCollecting(true) }] : []),
+    ...(listing && !empty ? [{ icon: <FileZip />, label: t("Ordner als ZIP herunterladen", "Download folder as ZIP"), run: zip }] : []),
+  ];
 
   const pageEntry = (p: FolderPage) => (
     <li
@@ -600,22 +606,36 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 <CaretDown size={12} aria-hidden="true" />
               </button>
             )}
-            {canEdit && onAddFolder && (
-              <button type="button" className="button compact" onClick={onAddFolder}>
-                <FolderSimplePlus size={15} aria-hidden="true" />
-                {t("Neuer Unterordner", "New subfolder")}
-              </button>
-            )}
-            {/* Not last: alone in a second row it looks lost. */}
-            {listing && !empty && (
-              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
+            {canEdit ? (
+              // Together: alone in a second row "…" looks lost.
+              <span className="folder-actions-end">
+                {onAddFolder && (
+                  <button type="button" className="button compact" onClick={onAddFolder}>
+                    <FolderSimplePlus size={15} aria-hidden="true" />
+                    {t("Neuer Unterordner", "New subfolder")}
+                  </button>
+                )}
+                {more.length > 0 && (
+                  <button
+                    type="button"
+                    className="icon-button folder-more"
+                    aria-haspopup="menu"
+                    aria-expanded={!!moreMenu}
+                    aria-label={t("Weitere Aktionen", "More actions")}
+                    title={t("Weitere Aktionen", "More actions")}
+                    onClick={(e) => {
+                      const box = e.currentTarget.getBoundingClientRect();
+                      setMoreMenu({ x: box.left, y: box.bottom + 4 });
+                    }}
+                  >
+                    <DotsThree size={18} weight="bold" />
+                  </button>
+                )}
+              </span>
+            ) : (
+              // Readers have only this one.
+              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={zip}>
                 <FileZip size={17} />
-              </button>
-            )}
-            {canEdit && publishing && (
-              <button type="button" className="button compact" onClick={() => setCollecting(true)}>
-                <TrayArrowDown size={15} aria-hidden="true" />
-                {t("Dateien sammeln …", "Collect files …")}
               </button>
             )}
           </div>
@@ -802,6 +822,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           onClose={() => setNewMenu(null)}
         />
       )}
+      {moreMenu && <ContextMenu x={moreMenu.x} y={moreMenu.y} label={t("Weitere Aktionen", "More actions")} items={more} onClose={() => setMoreMenu(null)} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />}
     </section>
   );

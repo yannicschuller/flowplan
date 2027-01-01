@@ -348,8 +348,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [settingsOpen, setSettingsOpen] = useState<boolean | "passkey">(false);
   const [link, setLink] = useState<{ action: MailLinkAction; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
   const [query, setQuery] = useState("");
-  // `since`: how old the envelopes are (lib/mail-app/envelope-changes.ts).
-  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; since: number; done: boolean; error?: unknown; all?: { done: number; total: number } } | null>(null);
+  // `since`: how old the envelopes are (lib/mail-app/envelope-changes.ts);
+  // `from`: the list they were searched in.
+  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; from: string; since: number; done: boolean; error?: unknown; all?: { done: number; total: number } } | null>(null);
   // Search in every folder (components/mail/organise.ts searchAll).
   const [allFolders, setAllFolders] = useState(false);
   const searchRun = useRef(0);
@@ -376,9 +377,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // The folder's list: from the cache at once, then synced.
   useEffect(() => {
     if (!known || !accounts.length) return;
-    // Opening a hit of "Alle Ordner" in its folder keeps the hits.
+    // Opening a hit of "Alle Ordner" in its folder keeps the hits, and so does
+    // the way back on phones: it leads to the list they were searched in.
     if (keepSearch.current) keepSearch.current = false;
-    else {
+    else if (!(ctx.phone && results?.from === key)) {
       setResults(null);
       setQuery("");
     }
@@ -602,6 +604,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     },
     [ctx, unified, place.account, place.folder, results?.all],
   );
+  // On phones the top bar's arrow leads there (components/list-back.ts).
+  const toList = ctx.phone ? undefined : () => open(null);
 
   const runSearch = (text: string, everywhere = allFolders) => {
     const q = text.trim();
@@ -613,14 +617,14 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     };
     const since = snapshot.changes.seq;
     if (everywhere && org) {
-      setResults({ query: q, envelopes: [], since, done: false, all: { done: 0, total: 0 } });
+      setResults({ query: q, envelopes: [], from: key, since, done: false, all: { done: 0, total: 0 } });
       org
         .searchAll(place.account, q, (hits, done, total) => update((r) => ({ ...r, envelopes: hits, all: { done, total } })))
         .then((found) => update((r) => ({ ...r, envelopes: found, done: true })))
         .catch((error) => update((r) => ({ ...r, done: true, error })));
       return;
     }
-    setResults({ query: q, envelopes: [], since, done: false });
+    setResults({ query: q, envelopes: [], from: key, since, done: false });
     runtime
       .search(place.account, place.folder, q, (local) => update((r) => (r.done ? r : { ...r, envelopes: local })))
       .then((found) => update((r) => ({ ...r, envelopes: found, done: true })))
@@ -899,7 +903,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const avatars = ctx.boot.icons && (unified ? accounts.map((a) => a.id) : [place.account]).some((id) => snapshot.settings.iconAccounts.includes(id));
   const planned = snapshot.organise;
   const plannedCount = planned.scheduled.length + planned.snoozed.length + planned.followUps.filter((f) => f.fired).length;
-  // Above the open conversation; on phones below it (the back button stays on top).
+  // Above the open conversation; on phones below it.
   const teamPanel =
     selected && selectedRow && snapshot.shares[selected.account] ? (
       <Suspense fallback={null}>
@@ -1098,7 +1102,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 key={envelopeKey(selectedRow.messages[0])}
                 row={selectedRow}
                 selected={selected}
-                onBack={() => open(null)}
+                onBack={toList}
                 onReply={(kind, mail, envelope, aiText) => replyTo(kind, mail, envelope, aiText)}
                 onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
                 onOpen={open}
@@ -1111,7 +1115,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <MailReader
               key={envelopeKey(selected)}
               envelope={selected}
-              onBack={() => open(null)}
+              onBack={toList}
               onReply={reply}
               onLink={onLink}
               onClosed={() => closeRow(selectedRow)}
@@ -1125,7 +1129,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               icon={<EnvelopeSimple />}
               title={t("Die Mail lässt sich nicht laden", "The mail can't be loaded")}
               text={last.error ? mailErrorText(last.error, t, ctx.boot) : t("Diese E-Mail ist nicht mehr in der Liste.", "This e-mail is no longer in the list.")}
-              action={<Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
+              action={!ctx.phone && <Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">

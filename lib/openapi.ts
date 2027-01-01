@@ -153,7 +153,7 @@ export const commandActionNames = [
   "tabSet.create", "tabSet.update", "tabSet.delete",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
-  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "folder.checkTree", "folder.createTree", "file.move", "file.moveCheck", "file.copy",
+  "page.create", "page.update", "page.delete", "page.trashCheck", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "folder.checkTree", "folder.createTree", "file.move", "file.moveCheck", "file.copy",
   // Links to collect files (#1661, lib/collect-links.ts).
   "collect.create", "collect.update", "collect.renew", "collect.delete", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.movePlaces", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "database.lastView", "view.personalFilters", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
@@ -1743,6 +1743,14 @@ export const commandActions: ActionDoc[] = [
     description: "409 when the page is read-only (`locked`): switch that off with page.update first. Read-only sub-pages go along.",
     input: z.object({ action: z.literal("page.delete"), pageId: uuid }),
     result: okResult,
+  },
+  {
+    action: "page.trashCheck",
+    summary: "Which public links the trash would end",
+    description:
+      "Before page.delete, or pages.bulk with `delete`: which of the pages `pageIds` and the pages below them are published or have an open public link (to the page, to one of its records, or to collect files). The trash ends these for good; page.restore does not bring them back. `forms`: the pages with an open public form, which the trash switches off; restored, it stays off until someone switches it on again, at the same address. Changes nothing.",
+    input: z.object({ action: z.literal("page.trashCheck"), pageIds: z.array(uuid).min(1).max(1000) }),
+    result: z.object({ linked: z.array(uuid), forms: z.array(uuid) }),
   },
   {
     action: "page.archive",

@@ -44,6 +44,7 @@ import {
   sortChipLabel,
   canHideField,
   viewHiddenFields,
+  viewToolsOf,
 } from "@/lib/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/lib/types";
 import { hasSortByChoice, sortByOf, type SortBy } from "@/lib/sort-by";
@@ -106,14 +107,10 @@ export function DatabaseToolbarChips({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  // Reading (and anyone who may not change the view): Group, Properties
-  // and the view's settings would only open disabled panels – they are left
-  // out instead (#1347); filter, sort and search stay to look at.
-  const groupable = editable && ["table", "list", "board", "gallery"].includes(view.type);
-  // A study view orders its cards by the schedule and studies its filtered
-  // rows whatever is searched: sorting and searching do nothing there.
-  const study = view.type === "study";
-  const propertiesShown = editable && ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+  const tools = viewToolsOf(view.type, editable);
+  const groupable = tools.includes("group"),
+    study = !tools.includes("sort"),
+    propertiesShown = tools.includes("properties");
   const name = (base: string, chip: { label: string; active: boolean }) =>
     chip.active ? `${base} · ${chip.label}` : base;
   return (
@@ -770,7 +767,7 @@ export function GroupChipBody({
 }
 
 // Visible properties of the view; order and widths stay in the settings.
-function PropertiesChipBody({
+export function PropertiesChipBody({
   view,
   fields,
   editable,

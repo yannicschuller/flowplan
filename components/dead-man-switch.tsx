@@ -302,7 +302,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
         onClose={() => setPreview(null)}
         title={t("Vorschau der E-Mail", "Preview of the e-mail")}
         wide
-        actions={
+        footer={
           <button className="button" onClick={() => setPreview(null)}>
             {t("Schließen", "Close")}
           </button>

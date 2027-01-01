@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/clock";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CopyButton } from "./confirm-button";
 import { MenuContent } from "./menu-sheet";
+import * as Menu from "./page-menu";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 import {
@@ -26,7 +27,7 @@ import {
   TreeStructure,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { exportName } from "@/lib/export-name";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -218,8 +219,9 @@ const syncSummary = (r: SyncResult, t: Awaited<ReturnType<typeof useT>>) =>
       )
     : t(`${formatDateTime(new Date(r.at), LOCALE_TAG)} · Fehler: ${r.error || ""}`, `${formatDateTime(new Date(r.at), LOCALE_TAG)} · Error: ${r.error || ""}`);
 
-// The "Kontakte" menu of the database toolbar.
-export function ContactsMenu({
+// The entries of the "Kontakte" menu; `layers`: its file field and dialogs,
+// which stay when the menu closes.
+function useContactsMenu({
   pageId,
   title,
   editable,
@@ -297,63 +299,56 @@ export function ContactsMenu({
     "Only for administrators, accounts that sign in with LDAP and members invited to a workspace – not for guests.",
   );
   const exportAll = (rowIds?: string[]) => void downloadVCards(pageId, title || "Kontakte", rowIds).catch((e) => onError((e as Error).message));
-  return (
+  const items = (
     <>
-      <Dropdown.Root onOpenChange={(open) => open && void load()}>
-        <Dropdown.Trigger asChild>
-          <button title={t("Kontakte: Import, Export, Abgleich", "Contacts: import, export, sync")} aria-label={t("Kontakte", "Contacts")} aria-busy={busy || undefined}>
-            <AddressBook size={17} />
-          </button>
-        </Dropdown.Trigger>
-        <Dropdown.Portal>
-          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
-            {editable && status?.available && (
-              <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
-                <TreeStructure />
-                <span>
-                  {t("Aus LDAP importieren …", "Import from LDAP …")}
-                  {!directory && <small className="dropdown-hint">{directoryHint}</small>}
-                </span>
-              </Dropdown.Item>
-            )}
-            {editable && status?.connected && (
-              <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => void sync()}>
-                <ArrowsClockwise />
-                <span>
-                  {t("Jetzt abgleichen", "Sync now")}
-                  {status.lastSync && <small className="dropdown-hint">{syncSummary(status.lastSync, t)}</small>}
-                </span>
-              </Dropdown.Item>
-            )}
-            {editable && (status?.available || status?.connected) && <Dropdown.Separator className="dropdown-separator" />}
-            {editable && (
-              <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => file.current?.click()}>
-                <UploadSimple />
-                {t("vCard importieren (.vcf) …", "Import vCard (.vcf) …")}
-              </Dropdown.Item>
-            )}
-            <Dropdown.Item className="dropdown-item" onSelect={() => exportAll()}>
-              <DownloadSimple />
-              {t("Alle als vCard exportieren", "Export all as vCard")}
-            </Dropdown.Item>
-            {selected.length > 0 && (
-              <Dropdown.Item className="dropdown-item" onSelect={() => exportAll(selected)}>
-                <DownloadSimple />
-                {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
-              </Dropdown.Item>
-            )}
-            <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("duplicates")}>
-              <ArrowsMerge />
-              {t("Dubletten finden …", "Find duplicates …")}
-            </Dropdown.Item>
-            <Dropdown.Separator className="dropdown-separator" />
-            <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("carddav")}>
-              <AddressBook />
-              {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
-            </Dropdown.Item>
-          </MenuContent>
-        </Dropdown.Portal>
-      </Dropdown.Root>
+      {editable && status?.available && (
+        <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
+          <TreeStructure />
+          <span>
+            {t("Aus LDAP importieren …", "Import from LDAP …")}
+            {!directory && <small className="dropdown-hint">{directoryHint}</small>}
+          </span>
+        </Dropdown.Item>
+      )}
+      {editable && status?.connected && (
+        <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => void sync()}>
+          <ArrowsClockwise />
+          <span>
+            {t("Jetzt abgleichen", "Sync now")}
+            {status.lastSync && <small className="dropdown-hint">{syncSummary(status.lastSync, t)}</small>}
+          </span>
+        </Dropdown.Item>
+      )}
+      {editable && (status?.available || status?.connected) && <Dropdown.Separator className="dropdown-separator" />}
+      {editable && (
+        <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => file.current?.click()}>
+          <UploadSimple />
+          {t("vCard importieren (.vcf) …", "Import vCard (.vcf) …")}
+        </Dropdown.Item>
+      )}
+      <Dropdown.Item className="dropdown-item" onSelect={() => exportAll()}>
+        <DownloadSimple />
+        {t("Alle als vCard exportieren", "Export all as vCard")}
+      </Dropdown.Item>
+      {selected.length > 0 && (
+        <Dropdown.Item className="dropdown-item" onSelect={() => exportAll(selected)}>
+          <DownloadSimple />
+          {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
+        </Dropdown.Item>
+      )}
+      <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("duplicates")}>
+        <ArrowsMerge />
+        {t("Dubletten finden …", "Find duplicates …")}
+      </Dropdown.Item>
+      <Dropdown.Separator className="dropdown-separator" />
+      <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("carddav")}>
+        <AddressBook />
+        {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
+      </Dropdown.Item>
+    </>
+  );
+  const layers = (
+    <>
       <input
         ref={file}
         type="file"
@@ -386,6 +381,50 @@ export function ContactsMenu({
           onChange={(on, properties) => setStatus((s) => (s ? { ...s, carddav: on, ...(properties ? { carddavProperties: properties } : {}) } : s))}
         />
       )}
+    </>
+  );
+  return { items, layers, busy, load };
+}
+
+type ContactsMenuProps = Parameters<typeof useContactsMenu>[0];
+
+// The "Kontakte" menu of the database toolbar.
+export function ContactsMenu(props: ContactsMenuProps) {
+  const t = useT();
+  const { items, layers, busy, load } = useContactsMenu(props);
+  return (
+    <>
+      <Dropdown.Root onOpenChange={(open) => open && void load()}>
+        <Dropdown.Trigger asChild>
+          <button title={t("Kontakte: Import, Export, Abgleich", "Contacts: import, export, sync")} aria-label={t("Kontakte", "Contacts")} aria-busy={busy || undefined}>
+            <AddressBook size={17} />
+          </button>
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
+            {items}
+          </MenuContent>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+      {layers}
+    </>
+  );
+}
+
+// The same as a level of another menu (components/database-phone-embed.tsx).
+export function ContactsLevel({ children, ...props }: ContactsMenuProps & { children: (level: ReactNode) => ReactNode }) {
+  const t = useT();
+  const { items, layers } = useContactsMenu(props);
+  return (
+    <>
+      {children(
+        <Menu.Sub label={t("Kontakte", "Contacts")} icon={<AddressBook />}>
+          <div role="none" className="contacts-menu">
+            {items}
+          </div>
+        </Menu.Sub>,
+      )}
+      {layers}
     </>
   );
 }

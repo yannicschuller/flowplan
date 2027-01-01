@@ -293,7 +293,10 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     await expect(list).toBeHidden();
+    // One way back: the top bar's arrow, to the folder's list.
     const back = page.getByRole("button", { name: "Zurück zur Liste" });
+    await expect(back).toHaveCount(1);
+    await expect(page.locator(".topbar").getByRole("button", { name: "Zurück zur Liste" })).toBeVisible();
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button", { name: /^Antworten/ }).click();
     const compose = page.getByTestId("mail-compose");
@@ -326,6 +329,19 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
     await back.click();
     await expect(list).toBeVisible();
+
+    // A hit in another folder opens there; the arrow leads back to the hits.
+    fake.deliver("Archive", `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Werkstattbericht\nDate: ${new Date().toUTCString()}\nMessage-ID: <report-1@fake.test>\n\nMit Bildern.\n`);
+    await page.getByLabel("In allen Ordnern suchen").check();
+    const search = page.locator(".mail-search").getByRole("searchbox");
+    await search.fill("Werkstattbericht");
+    await search.press("Enter");
+    await list.locator(".mail-row", { hasText: "Werkstattbericht" }).locator("a").click({ timeout: 30_000 });
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Werkstattbericht");
+    await back.click();
+    await expect(search).toHaveValue("Werkstattbericht");
+    await expect(list.locator(".mail-row", { hasText: "Werkstattbericht" })).toBeVisible();
+    await expect(list.locator(".mail-row")).toHaveCount(1);
 
     // The account's heading in the menu collapses it with a tap (#1911).
     await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).click();

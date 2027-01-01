@@ -20,7 +20,7 @@ import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
+import { Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
 import { useChanged } from "./use-changed";
@@ -623,21 +623,22 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
               {!!sending.findings?.length && <FindingList findings={sending.findings} />}
             </div>
           )}
+          {/* Short names and no icons: three buttons fit the dialog's width. */}
           <div className="modal-actions marketplace-actions">
             <button type="button" className="button" disabled={!valid || busy} onClick={() => void download()}>
-              <DownloadSimple aria-hidden /> {t("Als Datei herunterladen", "Download as a file")}
+              {t("Herunterladen", "Download")}
             </button>
             <button type={direct ? "button" : "submit"} className={direct ? "button" : "button primary"} disabled={!valid || busy} onClick={direct ? () => openMarketplace() : undefined}>
-              <Storefront aria-hidden /> {busy && !direct ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
+              {busy && !direct ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
             </button>
             {direct === "connect" && (
               <button type="button" className="button primary" disabled={busy} onClick={connectHere}>
-                <PlugsConnected aria-hidden /> {t("Verbinden …", "Connect …")}
+                {t("Verbinden …", "Connect …")}
               </button>
             )}
             {direct === "connected" && (
               <button type="submit" className="button primary" disabled={!valid || busy}>
-                <PaperPlaneTilt aria-hidden /> {sending.step === "building" ? t("Wird erstellt …", "Building …") : sending.step === "submitting" ? t("Wird gesendet …", "Sending …") : t("Zur Prüfung einreichen", "Submit for review")}
+                {sending.step === "building" ? t("Wird erstellt …", "Building …") : sending.step === "submitting" ? t("Wird gesendet …", "Sending …") : t("Einreichen", "Submit||review")}
               </button>
             )}
           </div>

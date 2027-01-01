@@ -201,7 +201,8 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(css, /\[data-ui-active-row="quiet"\] \.sidebar/);
   assert.match(css, /\[data-ui-property-row="hover"\] \.page-properties\.empty \{\s*opacity: 0;/);
   assert.match(view, /const iconTools = useUiSwitches\(\)\.viewTools === "icons" && !quiet;/);
-  assert.match(view, /\{!quiet && \(!iconTools \|\| toolsOpen \|\| viewShaped\) && \(/);
+  // Inside a page on a phone the tools are one row of their own (#2063).
+  assert.match(view, /\{!quiet && !phoneEmbed && \(!iconTools \|\| toolsOpen \|\| viewShaped\) && \(/);
   assert.match(app, /quietTopbar && !recordFull && <TopbarEdited/);
   assert.match(css, /\[data-ui-topbar="quiet"\] \.breadcrumb-workspace/);
   assert.match(app, /ui\.emptyPageStarters && data\.page\.kind === "document"/);

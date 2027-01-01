@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ClockCounterClockwise, FileArrowDown, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import type { ContextMenuAction } from "./context-menu";
 import { api, ApiError, downloadBlob } from "./ui";
 import { InkLayer } from "./ink/ink-layer";
 import { InkToolbar } from "./ink/ink-toolbar";
@@ -391,14 +392,18 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
 }
 
 // "Mit Anmerkungen herunterladen" beside the plain download, once there are
-// annotations: in the viewer's bar and in the side panel's (#1993).
-export function AnnotatedDownload({ ann, doc, size = 18 }: { ann: PdfAnnotations; doc: PdfDocument | null; size?: number }) {
+// annotations: in the viewer's bar and in the side panel's (#1993); on phones
+// an entry of their "…" (components/pdf-more-menu.tsx).
+export function useAnnotatedDownload(ann: PdfAnnotations, doc: PdfDocument | null, size = 18): ContextMenuAction | null {
   const t = useT();
   if (!ann.annotated || !doc) return null;
-  const label = t("Mit Anmerkungen herunterladen", "Download with annotations");
+  return { icon: <FileArrowDown size={size} />, label: t("Mit Anmerkungen herunterladen", "Download with annotations"), disabled: ann.exporting, run: () => void ann.downloadAnnotated(doc) };
+}
+export function AnnotatedDownload({ action }: { action: ContextMenuAction | null }) {
+  if (!action) return null;
   return (
-    <button type="button" className="icon-button" aria-label={label} title={label} disabled={ann.exporting} onClick={() => void ann.downloadAnnotated(doc)}>
-      <FileArrowDown size={size} />
+    <button type="button" className="icon-button" aria-label={action.label} title={action.label} disabled={action.disabled} onClick={action.run}>
+      {action.icon}
     </button>
   );
 }

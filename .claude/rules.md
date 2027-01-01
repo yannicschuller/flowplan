@@ -91,6 +91,9 @@ follows them; existing interface is changed only where he picked it.
 - One way back, at the top left; it closes the topmost sheet first, in the browser as well.
 - On phones, menus, pickers and choices are sheets from the bottom with a real title, and touch
   targets are at least 44 px.
+- A dialog's buttons stand at its foot, bottom right, never in the title row (`footer` of `Modal`).
+  Large numbers use the interface font, not the serif. Moving something to the trash asks only when
+  a public link ends with it (all three 2026-12-31, #2063).
 - Never promise what the instance cannot do (e-mail, push).
 - English texts are British in the code; `npm run i18n` writes the American ones
   (`lib/american-english.mjs`).

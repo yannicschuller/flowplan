@@ -6351,6 +6351,29 @@ tr:hover .row-open,
   gap: var(--space-2);
   margin-top: 24px;
 }
+/* A Modal's `footer` (components/ui.tsx) stays at the dialog's foot while
+   longer content scrolls behind it, as every dialog's buttons do on phones
+   (app/mobile-ux.css, --dialog-foot); what gets the focus stops above it. */
+.modal > .modal-foot {
+  --foot: var(--dialog-foot, var(--modal-pad-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  z-index: 2;
+  margin-bottom: calc(-1 * var(--foot));
+  padding-bottom: var(--foot);
+  background: var(--modal-bg);
+}
+.modal > .modal-foot::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 auto;
+  height: 20px;
+  background: linear-gradient(to top, var(--modal-bg), transparent);
+  pointer-events: none;
+}
+.modal:has(> .modal-foot) {
+  scroll-padding-bottom: calc(var(--dialog-foot, var(--modal-pad-bottom)) + var(--control-touch) + var(--space-3));
+}
 .modal .settings-section {
   padding-top: 20px;
 }
@@ -19860,7 +19883,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-shadow: var(--shadow);
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
-.wb-sheet h2 {
+.wb-sheet section > h2 {
   margin: 0 6px 4px;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -24960,27 +24983,16 @@ button.task-assignee {
 .modal:is(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading > .icon-button {
   flex: none;
 }
-/* The move dialog's buttons get a row of their own below title and close
-   button, at every width, on one line: "„Seite“ öffnen" gives up width
-   (its page name ends in an ellipsis), "Abbrechen" and "Verschieben" never. */
-.modal.my-task-move-modal > .modal-heading {
-  flex-wrap: wrap;
-}
-.modal.my-task-move-modal > .modal-heading > .icon-button {
-  margin-left: auto;
-}
-.modal.my-task-move-modal .modal-heading-actions {
-  order: 2;
-  flex-basis: 100%;
+/* The move dialog's buttons stay on one line at every width: "„Seite“
+   öffnen" gives up width (its page name ends in an ellipsis), "Abbrechen"
+   and "Verschieben" never. */
+.my-task-move-modal > .modal-foot {
   flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-left: 0;
 }
-.modal.my-task-move-modal .modal-heading-actions > .button {
+.my-task-move-modal > .modal-foot > .button {
   flex: none;
 }
-.modal.my-task-move-modal .modal-heading-actions > .my-task-move-open {
+.my-task-move-modal > .modal-foot > .my-task-move-open {
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -27725,7 +27737,7 @@ h3 .block-reactions {
 .js-current-actions {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-2);
 }
 /* The current template's preview. */
 .js-current .journal-template-preview {
@@ -28349,7 +28361,7 @@ h3 .block-reactions {
   margin-left: auto;
   min-width: 0;
 }
-/* Text buttons (Cancel, Move) need air between them. */
+/* Text buttons (Discard, Publish) need air between them. */
 .modal-heading-actions:has(> :is(.button, .ui-button)) {
   gap: var(--space-2);
 }
@@ -29345,7 +29357,6 @@ h3 .block-reactions {
   color: var(--paint-grey-95-2);
 }
 @media (max-width: 600px) {
-  .pdf-viewer-zoom,
   .pdf-viewer-pages {
     display: none;
   }
@@ -30380,13 +30391,34 @@ h3 .block-reactions {
   padding: 4px;
   color: inherit;
 }
+/* The sheet of the header's "…" (components/pdf-more-menu.tsx) lies over the
+   viewer it belongs to. */
+.modal.pdf-more-sheet,
+.modal-overlay:has(+ .pdf-more-sheet) {
+  z-index: calc(var(--z-viewer) + 1);
+}
 @media (max-width: 600px) {
-  .pdf-viewer-annotate span,
-  .pdf-viewer-fit {
+  /* Four buttons a finger hits, the rest of the width for the file's name. */
+  .pdf-viewer-bar {
+    padding-right: var(--space-1);
+  }
+  .pdf-viewer-bar > strong {
+    flex: 1;
+  }
+  .pdf-viewer-actions {
+    gap: 0;
+  }
+  .pdf-viewer-actions :is(.icon-button, .pdf-viewer-annotate) {
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .pdf-viewer-annotate span {
     display: none;
   }
   .pdf-viewer-annotate {
-    padding: 0 9px;
+    margin-right: 0;
+    padding: 0;
   }
   .ink-toolbar {
     flex-wrap: nowrap;
@@ -30823,7 +30855,7 @@ h3 .block-reactions {
 .metric-value {
   margin-top: 4px;
   color: var(--text);
-  font: var(--font-display-weight) var(--display-xl)/1.05 var(--font-display);
+  font: 600 var(--display-xl)/1.05 var(--font-ui);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -31558,7 +31590,7 @@ h3 .block-reactions {
   margin-bottom: 8px;
 }
 .record-time-head strong {
-  font: var(--font-display-weight) var(--display-md)/1 var(--font-display);
+  font: 600 var(--display-md)/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 .record-time-head .button {
@@ -33411,7 +33443,7 @@ h3 .block-reactions {
   display: grid;
 }
 .result-hero strong {
-  font: var(--font-display-weight) var(--display-xl)/1 var(--font-display);
+  font: 600 var(--display-xl)/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 .result-hero span {
@@ -40775,8 +40807,9 @@ tr:hover .row-open-mark,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 2.6rem;
+  font-weight: 600;
   line-height: 1.05;
   color: var(--text);
   text-decoration: none;

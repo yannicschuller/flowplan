@@ -421,13 +421,20 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
     await startCell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
     const cellBox = (await startCell.boundingBox())!;
     await startCell.click({ position: { x: cellBox.width - 12, y: cellBox.height / 2 } });
-    // The date's editor opens in a popover beside the cell (#607).
-    const cellEditor = page.getByRole("dialog", { name: "Beginn", exact: true });
-    await expect(cellEditor.getByLabel("Beginn", { exact: true })).toHaveAttribute("type", "date");
-    const input = cellEditor.getByLabel("Beginn: Uhrzeit", { exact: true });
-    await expect(input).toHaveAttribute("type", "time");
-    await input.fill("01:45");
-    await clickBeside(page);
+    if (info.project.name === "mobile") {
+      // The date sheet of a record (#2063).
+      const sheet = page.getByRole("dialog", { name: "Beginn ändern", exact: true });
+      await sheet.getByLabel("Beginn: Minute", { exact: true }).selectOption("45");
+      await sheet.getByRole("button", { name: "Fertig", exact: true }).click();
+    } else {
+      // The date's editor opens in a popover beside the cell (#607).
+      const cellEditor = page.getByRole("dialog", { name: "Beginn", exact: true });
+      await expect(cellEditor.getByLabel("Beginn", { exact: true })).toHaveAttribute("type", "date");
+      const input = cellEditor.getByLabel("Beginn: Uhrzeit", { exact: true });
+      await expect(input).toHaveAttribute("type", "time");
+      await input.fill("01:45");
+      await clickBeside(page);
+    }
     await expect
       .poll(async () => (await f.row()).cells.start)
       .toBe("2026-10-25T01:45:00Z");

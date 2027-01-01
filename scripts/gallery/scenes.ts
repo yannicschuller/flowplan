@@ -926,6 +926,9 @@ async function openMore(page: Page, name = "More") {
   const sub = menu(page).getByRole("menuitem", { name, exact: true });
   await level.or(sub).first().waitFor();
   if (await level.count()) return level.click();
+  // The menu may have opened under the pointer, whose entry would take the
+  // focus back.
+  await page.mouse.move(0, 0);
   await sub.focus();
   await page.keyboard.press("ArrowRight");
 }
@@ -1039,6 +1042,21 @@ const folderScenes: Scene[] = [
       await folderDates(page);
       await button(page, "Actions for Offer kitchen.pdf").click();
       await page.getByRole("menuitem", { name: "Move …" }).waitFor();
+    },
+  },
+  {
+    id: "folder-more",
+    group: "Pages",
+    title: "Folder: the rarer actions",
+    covers: [...folderCovers, "components/context-menu.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (more)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Download folder as ZIP" }).waitFor();
     },
   },
   {
@@ -1175,7 +1193,8 @@ const collectScenes: Scene[] = [
       const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
       await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
       await ctx.open(`#page=${pageId}`);
-      await button(page, "Collect files …").first().click();
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Collect files …" }).click();
       await waitDialog(page, "Collect files");
       await dialog(page, "Collect files").getByText("paused").waitFor();
       // The addresses are new with every run.
@@ -1190,7 +1209,8 @@ const collectScenes: Scene[] = [
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Party (new)" });
       await ctx.open(`#page=${id}`);
-      await button(page, "Collect files …").first().click();
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Collect files …" }).click();
       await waitDialog(page, "Collect files");
       await button(dialog(page, "Collect files"), "New link to collect files").click();
       await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
@@ -1995,8 +2015,25 @@ const fileVersionScenes: Scene[] = [
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Versions", exact: true }).waitFor();
-      await page.getByRole("dialog").locator("canvas").first().waitFor();
+      const viewer = page.getByRole("dialog");
+      await button(viewer, ctx.phone ? "More actions" : "Versions").waitFor();
+      await viewer.locator("canvas").first().waitFor();
+    },
+  },
+  // On phones the header keeps annotating, the download and closing.
+  {
+    id: "file-version-viewer-more",
+    group: "Dialogs",
+    title: "PDF viewer: the rarer actions on phones",
+    devices: ["phone"],
+    covers: ["components/pdf-more-menu.tsx", "components/pdf-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (viewer, more)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
+      const viewer = page.getByRole("dialog");
+      await viewer.locator("canvas").first().waitFor();
+      await button(viewer, "More actions").click();
+      await page.getByRole("menuitem", { name: "Download with annotations" }).waitFor();
     },
   },
   {
@@ -2009,7 +2046,7 @@ const fileVersionScenes: Scene[] = [
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Open in side panel" }).click();
       const panel = page.locator(".side-panel-pdf");
-      await panel.getByRole("button", { name: "Download with annotations" }).waitFor();
+      await button(panel, ctx.phone ? "More actions" : "Download with annotations").waitFor();
       await panel.locator("canvas").first().waitFor();
     },
   },
@@ -2992,6 +3029,7 @@ const pages: Scene[] = [
     id: "meetings-detail",
     group: "Pages",
     title: "Meetings – one opened",
+    covers: ["components/scheduling/meeting-view.tsx", "components/list-back.ts"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -3576,7 +3614,7 @@ const pages: Scene[] = [
       if (ctx.phone) await openDrawer(page);
       await page.locator("aside.sidebar").getByRole("tab", { name: "Tasks" }).click();
       await page.locator("aside.sidebar .my-tasks-target button").first().click();
-      await page.locator(".my-tasks-target-panel .my-tasks-targets label").first().waitFor();
+      await page.getByRole("dialog", { name: "New tasks go to" }).locator(".my-tasks-targets label").first().waitFor();
     },
   },
   // "All calendars" (components/all-calendars.tsx, #1738), opened from the
@@ -4994,11 +5032,12 @@ const editorScenes: Scene[] = [
     id: "date-chip-dialog",
     group: "Documents & editor",
     title: "Date chip: change the date",
-    covers: ["components/date-chip-dialog.tsx"],
+    covers: ["components/date-chip-dialog.tsx", "components/database-phone-date.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, '<p>Review on <time data-date-chip datetime="2026-12-08T14:00+01:00" data-zone="Europe/Berlin">2026-12-08T14:00+01:00</time> with the team.</p>');
       await editor(page).locator("time.date-chip").click();
       await waitDialog(page, "Change date");
+      if (ctx.phone) await page.locator(".phone-date").waitFor();
     },
   },
   {
@@ -5934,8 +5973,11 @@ const databaseScenes: Scene[] = [
         await button(page, "Edit").first().waitFor();
       }
       await page.locator(".linked-database[data-reading]").waitFor();
-      await page.locator(".linked-database .quiet-tool.active").click();
-      await page.locator(".linked-database .personal-filter-bar").waitFor();
+      if (ctx.phone) {
+        await page.locator(".phone-embed-tools .phone-tool.active").click();
+        await page.getByRole("menuitem", { name: /^Filter/ }).click();
+      } else await page.locator(".linked-database .quiet-tool.active").click();
+      await page.locator(".personal-filter-bar").waitFor();
       await ctx.settle();
     },
   },
@@ -6005,10 +6047,41 @@ const databaseScenes: Scene[] = [
     id: "linked-database-borderless",
     group: "Databases",
     title: "Linked database without a border",
+    covers: ["components/database-phone-embed.tsx", "app/database-phone.css"],
     steps: async (page, ctx) => {
       await ctx.open(`#page=${await packingDocument(ctx, ' data-linked-border="none"')}`);
       await linkedReady(page);
       await page.locator(".linked-database.borderless").waitFor();
+    },
+  },
+  // On phones its tools are one row beside the tabs (#2063): sort, filter,
+  // group and properties are behind "View", import and export in the "…".
+  {
+    id: "phone-linked-database-view",
+    group: "Mobile-only",
+    title: "Linked database: the View menu",
+    devices: ["phone"],
+    covers: ["components/database-phone-embed.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      await page.locator(".phone-embed-tools").getByRole("button", { name: /^View/ }).click();
+      await page.getByRole("menuitem", { name: "View and properties", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "phone-linked-database-properties",
+    group: "Mobile-only",
+    title: "Linked database: visible properties",
+    devices: ["phone"],
+    covers: ["components/database-phone.tsx", "components/database-toolbar.tsx", "app/database-phone.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      await page.locator(".phone-embed-tools").getByRole("button", { name: /^View/ }).click();
+      await page.getByRole("menuitem", { name: /^Properties/ }).click();
+      await waitDialog(page, "Visible properties");
     },
   },
   // A grouped table with one group selected: the group's checkbox in the
@@ -8491,15 +8564,16 @@ const databaseScenes: Scene[] = [
     },
   },
   // A table's date opens its editor in a popover beside the cell (#607),
-  // also with "+ Time" (date, time, buttons and time zone).
+  // also with "+ Time" (date, time, buttons and time zone). Phones open the
+  // date sheet ("phone-database-table-date").
   {
     id: "record-date-cell",
     group: "Databases",
     title: "Date cell editor",
     path: dbPath,
+    devices: ["desktop"],
     covers: ["components/cell-popover.tsx"],
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover input[type=date]").waitFor();
     },
@@ -8509,8 +8583,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with a time",
     path: dbPath,
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    devices: ["desktop"],
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
       await page.locator(".cell-popover input[type=time]").waitFor();
@@ -8523,8 +8597,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with the calendar",
     path: dbPath,
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    devices: ["desktop"],
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover .date-calendar-toggle").click();
       await page.locator(".cell-popover .dp-day.selected").waitFor();
@@ -8707,6 +8781,7 @@ const whiteboardScenes: Scene[] = [
     id: "whiteboard-insert",
     group: "Whiteboard",
     title: "Insert and more",
+    covers: ["components/whiteboard/whiteboard.tsx"],
     steps: async (page, ctx) => {
       // "Flowlet" is offered where one is installed (as in "Add a view").
       await exampleFlowlet(ctx);
@@ -9838,6 +9913,19 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    id: "trash-public-link",
+    group: "Dialogs",
+    title: "Confirm: a page with a public link goes to the trash",
+    covers: ["lib/trash-question.ts"],
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Notice board" });
+      await ctx.command({ action: "share.create", pageId, name: "Visitors", role: "viewer" });
+      await ctx.open(`#page=${pageId}`);
+      await pageAction(page, "Move to trash");
+      await page.getByRole("alertdialog").waitFor();
+    },
+  },
+  {
     id: "home-add-widget",
     group: "Dialogs",
     title: "Start page: add a widget",
@@ -10251,7 +10339,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
     devices: ["desktop"],
-    covers: ["components/workflow/flowlet-config.tsx"],
+    covers: ["components/workflow/flowlet-config.tsx", "components/workflow/canvas.tsx"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
       await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
@@ -11933,14 +12021,14 @@ const mobileScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
-  // A table cell's date on a phone (#1354): a sheet along the bottom edge,
-  // not a small box beside the cell; the table ends above the round "+".
+  // A table cell's date on a phone (#2063): the date sheet of a record, not a
+  // small box beside the cell; the table ends above the round "+".
   {
     id: "phone-database-table-date",
     group: "Mobile-only",
     title: "Date cell editor as a sheet",
     devices: ["phone"],
-    covers: ["components/cell-popover.tsx", "app/database-phone.css"],
+    covers: ["components/database-phone-date.tsx", "app/database-phone.css"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.getByRole("button", { name: "Show as a table", exact: true }).click();
@@ -11948,7 +12036,7 @@ const mobileScenes: Scene[] = [
       await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
       const box = (await cell.boundingBox())!;
       await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
-      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
+      await page.locator(".phone-date").waitFor();
     },
   },
   {
@@ -12591,7 +12679,7 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", "components/list-back.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();

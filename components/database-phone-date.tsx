@@ -1,6 +1,7 @@
 "use client";
 // The date sheet on phones (#992): what a date property of the full-screen
-// record and of quick add opens. Quick choices as chips (Heute, Jetzt with
+// record and of quick add opens, a table's date cell and a date in the text
+// (components/date-chip-dialog.tsx, #2063). Quick choices as chips (Heute, Jetzt with
 // a time of day (#904), Morgen, Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
 // time of day with hour and minute in the person's clock (#986), the
 // reminder and the further date choices (recurrence, repeating task) as
@@ -37,6 +38,8 @@ export function PhoneDatePanel({
   onChange,
   reminder,
   extras,
+  timeZone,
+  action,
   onDone,
 }: {
   name: string;
@@ -49,12 +52,17 @@ export function PhoneDatePanel({
   reminder?: PhoneReminder | null;
   // Further rows below the reminder (recurrence, repeating task).
   extras?: ReactNode;
+  // The zone a time is written in, where it is not this device's (a date in
+  // the text keeps the zone of who wrote it).
+  timeZone?: string;
+  // A button beside "Fertig".
+  action?: ReactNode;
   onDone: () => void;
 }) {
   const t = useT();
   useClockVersion();
   const timeLabel = useId();
-  const zone = browserZone();
+  const zone = timeZone || browserZone();
   const today = dateInZone(zone);
   const [draft, setDraft] = useState(() => fieldValue(value, zone));
   const [choice, setChoice] = useState<TimeChoice>("reject");
@@ -221,6 +229,7 @@ export function PhoneDatePanel({
         </p>
       )}
       <div className="phone-sheet-footer">
+        {action}
         <button type="button" className="button primary" onClick={onDone}>
           {t("Fertig", "Done")}
         </button>
