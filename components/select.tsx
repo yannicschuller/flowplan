@@ -142,8 +142,13 @@ export function Select({
   value,
   defaultValue,
   onChange,
+  autoOpen = false,
   ...props
-}: ComponentProps<"select">) {
+}: ComponentProps<"select"> & {
+  // Opens its list as soon as it is shown: a row just added (a date's
+  // reminder in a record, #2080).
+  autoOpen?: boolean;
+}) {
   const native = useRef<HTMLSelectElement | null>(null),
     list = useRef<HTMLDivElement | null>(null),
     wrapper = useRef<HTMLSpanElement | null>(null);
@@ -252,6 +257,13 @@ export function Select({
     setOpen(true);
     el.focus({ preventScroll: true });
   }, [read, place_]);
+  // A frame later: the panel it was added from has closed by then.
+  useEffect(() => {
+    if (!autoOpen) return;
+    const frame = requestAnimationFrame(show);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const choose = useCallback((index: number) => {
     const el = native.current,
       choice = el?.options[index];

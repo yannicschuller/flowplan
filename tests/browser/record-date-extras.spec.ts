@@ -78,13 +78,21 @@ test("tasks: recurrence and repeating task only once set, added from the date's 
   // No "Keine" / "Nein" rows while nothing is set.
   await expect(properties.locator(".recurrence-property")).toHaveCount(0);
   await expect(properties.locator(".record-repeat")).toHaveCount(0);
-  // One date with a reminder row: plain "Erinnerung".
-  // (On a phone it is a row of the date's own sheet.)
-  const phone = onPhone(page);
-  await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(phone ? [] : ["Erinnerung"]);
-  // The date's own panel offers both.
+  await expect(properties.locator(".reminder-property")).toHaveCount(0);
   const date = properties.getByRole("button", { name: /^Fällig: .+, ändern$/ });
+  // The reminder too (#2080). One date with a reminder row: plain
+  // "Erinnerung". (On a phone it is a row of the date's own sheet.)
+  if (!onPhone(page)) {
+    await date.click();
+    await page.getByRole("button", { name: "Erinnerung", exact: true }).click();
+    await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(["Erinnerung"]);
+    await expect(page.getByLabel("Erinnerung für Fällig", { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".fp-select-list")).toHaveCount(0);
+  }
+  // The date's own panel offers the other two.
   await date.click();
+  await expect(page.getByRole("button", { name: "Erinnerung", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Wiederholung", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Wiederkehrende Aufgabe", exact: true }).click();
   // The row appears with its controls open.
@@ -127,5 +135,12 @@ test("reminders of several dates say which date they belong to", async ({ page }
     }
     return;
   }
-  await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(["Erinnerung (Fällig)", "Erinnerung (Start)"], { timeout: 30_000 });
+  for (const name of ["Fällig", "Start"]) {
+    await properties.getByRole("button", { name: new RegExp(`^${name}: .+, ändern$`) }).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Erinnerung", exact: true }).click();
+    await expect(page.getByLabel(`Erinnerung für ${name}`, { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".fp-select-list")).toHaveCount(0);
+  }
+  await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(["Erinnerung (Fällig)", "Erinnerung (Start)"]);
 });

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Einträge: Ein Datum zeigt die Zeile „Erinnerung“ nur noch, wenn eine gesetzt ist. Setzen geht im Menü des Datums mit „+ Erinnerung“",
+  "en": "Records: a date shows the “Reminder” row only once one is set. Add it from the date's menu with “+ Reminder”",
+  "fr": "Entrées : une date n’affiche la ligne « Rappel » que si un rappel est défini. Ajoutez-le dans le menu de la date avec « + Rappel »",
+  "zh": "记录：只有设置了提醒，日期下方才会显示“提醒”一行。在日期菜单中点“+ 提醒”即可添加",
+  "issues": [
+    2080
+  ]
+}

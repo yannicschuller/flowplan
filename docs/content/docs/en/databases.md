@@ -147,7 +147,7 @@ New records at fixed times – whether or not the last one is done – come from
 
 ## Date reminders
 
-In a record, everyone can set a personal reminder for each filled date field – with a time at the appointment or 5 minutes to 1 week before, for all-day dates on the day or 1, 2 or 7 days before at 09:00. Reminders arrive in the inbox and as push notifications; the record stays unchanged.
+Everyone can set their own reminder per filled date: click it, **+ Reminder** {since=0.18.0}. With a time, at the appointment or 5 minutes to 1 week before; all-day, on the day or 1, 2 or 7 days before at 09:00. It arrives in the inbox and by push.
 
 ## Permissions per record
 

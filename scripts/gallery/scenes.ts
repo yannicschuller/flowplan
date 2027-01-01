@@ -7734,6 +7734,19 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, RECORD);
     },
   },
+  // A date's panel: what it can add below the date, the reminder among it (#2080).
+  {
+    id: "record-date-panel",
+    group: "Databases",
+    title: "Date panel of a record (add a reminder)",
+    path: recordPath,
+    covers: ["components/database-view.tsx", "components/select.tsx"],
+    steps: async (page) => {
+      await waitDialog(page, RECORD);
+      await button(page, /^Due: .*, change$/).click();
+      await page.locator(".record-date-more, .phone-date").first().waitFor();
+    },
+  },
   // Previous / next record at the top of an open record (#1200), opened
   // from a page: "Back to …" above its title.
   {
