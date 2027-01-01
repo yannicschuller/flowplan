@@ -683,44 +683,49 @@ export default function DatabaseFilterEditor({
     );
   }
   return (
-    <div className="advanced-filter-editor">
-      <p className="muted">
-        {rule
-          ? t("Die Eigenschaft ist nur in Einträgen Pflicht, die zu diesen Bedingungen passen. Gespeichert wird mit der Eigenschaft.", "The property is required only in records that match these conditions. They are saved with the property.")
-          : t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
-      </p>
-      <div className="filter-preview" role="status">
-        {partial
-          ? t(`${preview} von ${rows.length} geladenen Einträgen passen`, `${preview} of ${rows.length} loaded records match`)
-          : rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
-      </div>
-      {stale && (
-        <div className="filter-conflict" role="alert">
-          {t("Die Ansicht wurde inzwischen geändert. Dein Entwurf bleibt erhalten. Lade vor dem Speichern den aktuellen Stand.", "The view was changed in the meantime. Your draft is kept. Load the current state before saving.")}
-          <button
-            type="button"
-            className="button compact"
-            onClick={() => {
-              setDirty(false);
-              setDraft(JSON.parse(remote));
-              setBaseVersion(version);
-              setError("");
-            }}
-          >
-            {t("Entwurf verwerfen und neu laden", "Discard draft and reload")}
-          </button>
-        </div>
-      )}
-      <fieldset className="schema-settings" disabled={!editable || busy}>
-        {group(draft)}
-      </fieldset>
-      {!draftValidation.success && (
-        <p role="alert">
-          {t("Bitte einen gültigen Zeitraum, eine Zeitzone und 1 bis 36.600 ganze Tage angeben.", "Please enter a valid period, a time zone and 1 to 36,600 whole days.")}
+    <>
+      <div className="advanced-filter-editor">
+        <p className="muted">
+          {rule
+            ? t("Die Eigenschaft ist nur in Einträgen Pflicht, die zu diesen Bedingungen passen. Gespeichert wird mit der Eigenschaft.", "The property is required only in records that match these conditions. They are saved with the property.")
+            : t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
         </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="modal-actions">
+        <div className="filter-preview" role="status">
+          {partial
+            ? t(`${preview} von ${rows.length} geladenen Einträgen passen`, `${preview} of ${rows.length} loaded records match`)
+            : rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
+        </div>
+        {stale && (
+          <div className="filter-conflict" role="alert">
+            {t("Die Ansicht wurde inzwischen geändert. Dein Entwurf bleibt erhalten. Lade vor dem Speichern den aktuellen Stand.", "The view was changed in the meantime. Your draft is kept. Load the current state before saving.")}
+            <button
+              type="button"
+              className="button compact"
+              onClick={() => {
+                setDirty(false);
+                setDraft(JSON.parse(remote));
+                setBaseVersion(version);
+                setError("");
+              }}
+            >
+              {t("Entwurf verwerfen und neu laden", "Discard draft and reload")}
+            </button>
+          </div>
+        )}
+        <fieldset className="schema-settings" disabled={!editable || busy}>
+          {group(draft)}
+        </fieldset>
+      </div>
+      {/* Beside the content, not in it: then the buttons, and why they do not
+          save, stay at the dialog's foot while a long filter scrolls
+          (.modal > .modal-actions). */}
+      <div className="modal-actions filter-editor-actions">
+        {!draftValidation.success && (
+          <p role="alert">
+            {t("Bitte einen gültigen Zeitraum, eine Zeitzone und 1 bis 36.600 ganze Tage angeben.", "Please enter a valid period, a time zone and 1 to 36,600 whole days.")}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
         <button
           type="button"
           className="button danger"
@@ -762,6 +767,6 @@ export default function DatabaseFilterEditor({
           </button>
         )}
       </div>
-    </div>
+    </>
   );
 }

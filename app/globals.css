@@ -13601,6 +13601,10 @@ tr.order-drop-after > td {
 .advanced-filter-editor {
   min-width: 0;
 }
+.filter-editor-actions > [role="alert"] {
+  flex: 1 0 100%;
+  margin: 0;
+}
 .advanced-filter-group {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
