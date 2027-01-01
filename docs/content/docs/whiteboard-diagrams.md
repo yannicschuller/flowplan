@@ -42,6 +42,8 @@ Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux <kbd>Strg<
 | <kbd>⇧</kbd> <kbd>F10</kbd> | Zur Leiste des ausgewählten Elements, <kbd>Esc</kbd> führt zurück |
 | <kbd>Esc</kbd>, dann <kbd>Tab</kbd> | Auswahl aufheben und das Board verlassen |
 
+Jede Leiste ist ein Halt für <kbd>Tab</kbd>; darin gehen die Pfeiltasten von Knopf zu Knopf (in der senkrechten Werkzeugleiste <kbd>↑</kbd> und <kbd>↓</kbd>), <kbd>Pos1</kbd> und <kbd>Ende</kbd> zum ersten und letzten. Nach einem Klick auf einen Knopf verschieben die Pfeiltasten weiter das ausgewählte Element.
+
 Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl.
 
 ## Größe und Verbindungen ohne Ziehen {since=0.18.0}

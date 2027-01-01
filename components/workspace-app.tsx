@@ -119,6 +119,7 @@ import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
 import { ContextMenu } from "./context-menu";
+import { useNextRow } from "./focus-after";
 import {
   currentSidebarTab,
   sidebarTabShortcut,
@@ -6115,6 +6116,16 @@ export default function WorkspaceApp({
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
   // The page just opened or created: its row in view.
   useActivePageInView(treeRoot, screen === "page" ? pageId : null);
+  // A row of the favourites that leaves them: the focus goes to the next one,
+  // without one to the sidebar's tab or the first page.
+  const favoriteLeaves = useNextRow(() => {
+    const rows = document.querySelectorAll("#favorites-list .favorite-nav");
+    return rows.length ? rows : document.querySelectorAll('.sidebar [role="tab"][aria-selected="true"], .sidebar [role="treeitem"][tabindex="0"]');
+  });
+  const pageMenuRow = ({ page, favorite, today }: NonNullable<typeof pageMenu>) => {
+    const id = CSS.escape(page.id);
+    return document.querySelector<HTMLElement>(today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`);
+  };
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -6400,6 +6411,7 @@ export default function WorkspaceApp({
         y={y}
         label={t(`Aktionen für ${row.title}`, `Actions for ${row.title}`)}
         onClose={() => setFavoriteRowMenu(null)}
+        onlyOpener
         items={[
           {
             icon: <FileText />,
@@ -6409,7 +6421,14 @@ export default function WorkspaceApp({
               location.hash = hash;
             },
           },
-          { icon: <Star />, label: t("Aus Favoriten entfernen", "Remove from favourites"), run: () => void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false }) },
+          {
+            icon: <Star />,
+            label: t("Aus Favoriten entfernen", "Remove from favourites"),
+            run: () => {
+              favoriteLeaves(document.querySelector(`#favorites-list a[href="${CSS.escape(hash)}"]`));
+              void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false });
+            },
+          },
           {
             icon: <LinkIcon />,
             label: t("Link kopieren", "Copy link"),
@@ -11482,12 +11501,9 @@ export default function WorkspaceApp({
                 // Its trigger is a point on the screen: back to the row,
                 // unless the entry chosen took the focus along.
                 e.preventDefault();
-                const { page, favorite, today } = pageMenu;
-                const id = CSS.escape(page.id);
-                const row = today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`;
                 requestAnimationFrame(() => {
                   if (document.activeElement && document.activeElement !== document.body) return;
-                  document.querySelector<HTMLElement>(row)?.focus({ preventScroll: true });
+                  pageMenuRow(pageMenu)?.focus({ preventScroll: true });
                 });
               }}
             >
@@ -11508,7 +11524,13 @@ export default function WorkspaceApp({
                         {t("Journal öffnen", "Open journal")}
                       </Dropdown.Item>
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "favorite.today", pageId: target.id, value: false })}>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() => {
+                          favoriteLeaves(pageMenuRow(pageMenu));
+                          void act({ action: "favorite.today", pageId: target.id, value: false });
+                        }}
+                      >
                         <X />
                         {t("Heute aus Favoriten entfernen", "Remove today from favourites")}
                       </Dropdown.Item>
@@ -11576,9 +11598,10 @@ export default function WorkspaceApp({
                     <PageMenu.First>
                       <Dropdown.Item
                         className="dropdown-item"
-                        onSelect={() =>
-                          act({ action: "favorite", pageId: target.id, value: !starred })
-                        }
+                        onSelect={() => {
+                          if (starred && pageMenu.favorite) favoriteLeaves(pageMenuRow(pageMenu));
+                          void act({ action: "favorite", pageId: target.id, value: !starred });
+                        }}
                       >
                         <Star />
                         {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}

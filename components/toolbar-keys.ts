@@ -5,11 +5,23 @@
 // their own, as they need these keys themselves. Usage:
 // <div role="toolbar" ref={useToolbarKeys()}>.
 //
+// A bar that stands upright says aria-orientation="vertical" and takes Up and
+// Down instead of Left and Right.
+//
 // It works on the DOM, not on React's props: the buttons of a bar come from
 // many components and change with the selection. So a button in it must not
-// carry a tabIndex that changes; one with tabIndex={-1} is left out.
-import { useCallback } from "react";
+// carry a tabIndex that changes; one with tabIndex={-1} is left out. In a
+// radiogroup inside the bar (the tools of the ink bars) Left and Right go on
+// through the bar, Up and Down choose in the group (choiceKeys).
+//
+// On a surface whose arrow keys move what is selected (whiteboard, notebook)
+// they are the bar's once the keyboard brought the focus there, and the
+// surface's after a click on a button: a board hears the keys after the bar
+// and says so with `leave`; what listens on the window hears them first and
+// asks ownToolbarKey.
+import { useCallback, useEffect, useRef } from "react";
 import { nextMenuIndex } from "@/lib/menu-keys";
+import { afterPress } from "./choice-keys";
 
 const BUTTONS = "button, a[href], [tabindex]";
 const FIELDS = "input, select, textarea, [contenteditable='true'], iframe, audio, video";
@@ -19,7 +31,11 @@ const LAYERS = "[role='menu'], [role='listbox'], [role='dialog']";
 // Buttons whose tabindex is ours: "-1" on any other means "left out".
 const managed = new WeakSet<Element>();
 
-export function useToolbarKeys<T extends HTMLElement = HTMLElement>() {
+export function useToolbarKeys<T extends HTMLElement = HTMLElement>(leave?: () => boolean) {
+  const leaveKey = useRef(leave);
+  useEffect(() => {
+    leaveKey.current = leave;
+  });
   return useCallback((bar: T | null) => {
     if (!bar) return;
     let stop: HTMLElement | null = null;
@@ -64,10 +80,11 @@ export function useToolbarKeys<T extends HTMLElement = HTMLElement>() {
       choose(button);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || leaveKey.current?.()) return;
       const now = usable();
       const from = now.indexOf(event.target as HTMLElement);
-      const next = from < 0 ? null : nextMenuIndex(event.key, from, now.length, "horizontal");
+      const upright = bar.getAttribute("aria-orientation") === "vertical";
+      const next = from < 0 ? null : nextMenuIndex(event.key, from, now.length, upright ? "vertical" : "horizontal");
       if (next === null) return;
       event.preventDefault();
       event.stopPropagation();
@@ -91,3 +108,10 @@ export function useToolbarKeys<T extends HTMLElement = HTMLElement>() {
     };
   }, []);
 }
+
+// Whether an arrow key, Home or End heard on the window belongs to the bar
+// whose button has the keyboard's focus (not to one just clicked).
+export const ownToolbarKey = (event: globalThis.KeyboardEvent) =>
+  (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") &&
+  !afterPress(event) &&
+  !!(event.target as Element | null)?.closest?.("[role='toolbar']");

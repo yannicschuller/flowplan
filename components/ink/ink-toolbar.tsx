@@ -22,8 +22,9 @@ import {
   Shapes,
   TextT,
 } from "@phosphor-icons/react";
-import { choiceKeys, tabStop } from "../choice-keys";
+import { choiceKeys } from "../choice-keys";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { colorName } from "@/lib/color-names";
 import type { InkTool } from "@/lib/ink/presets";
@@ -72,6 +73,8 @@ export function InkToolbar({
   const opener = useRef<HTMLButtonElement | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => fadeAtEnd(bar.current), []);
+  const toolbarKeys = useToolbarKeys();
+  useEffect(() => toolbarKeys(bar.current), [toolbarKeys]);
   // When the bar opens, the pen in hand is whole. After a press the row stays:
   // it would slide from under a finger that taps the same tool again.
   const pressed = useRef(false);
@@ -145,7 +148,6 @@ export function InkToolbar({
               type="button"
               role="radio"
               aria-checked={on}
-              tabIndex={on ? 0 : -1}
               aria-label={label}
               aria-haspopup={hasPanel ? "dialog" : undefined}
               title={label + toolKey(id) + (hasPanel ? ` – ${t("noch einmal tippen für Einstellungen", "tap again for settings")}` : "")}
@@ -186,13 +188,12 @@ export function InkToolbar({
       {styled && (
         <div className="ink-group">
           <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="ink-group" onKeyDown={choiceKeys}>
-            {editor.palette.map((c, i) => (
+            {editor.palette.map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={editor.style.color === c}
-                tabIndex={tabStop(i, editor.palette.indexOf(editor.style.color))}
                 aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
                 className={`ink-swatch${editor.style.color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
@@ -212,7 +213,6 @@ export function InkToolbar({
                 type="button"
                 role="radio"
                 aria-checked={editor.style.width === w}
-                tabIndex={tabStop(i, editor.widths.indexOf(editor.style.width))}
                 aria-label={widthLabel(i)}
                 title={widthLabel(i)}
                 className={editor.style.width === w ? "active" : ""}

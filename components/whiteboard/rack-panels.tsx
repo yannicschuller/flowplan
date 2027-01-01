@@ -1210,7 +1210,8 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
   const onlyCables = cables.length > 0 && cables.length === selected.length;
   const racks = selected.filter((i) => i.type === "rack");
   const rackish = selected.length === 1 && (selected[0].type === "rack" || selected[0].type === "device" || onlyCables);
-  if (!onlyCables && !racks.length && !rackish) return null;
+  // A device alone has only its details, and those on phones.
+  if (!onlyCables && !racks.length && !(rackish && board.dock)) return null;
   const setAll = (list: WhiteboardItem[], fn: (i: WhiteboardItem) => Partial<WhiteboardItem>) => board.transact(() => list.forEach((i) => !i.locked && board.setProps(i.id, fn(i))));
   const face = racks.length ? rackOf(racks[0])!.face || "front" : null;
   return (

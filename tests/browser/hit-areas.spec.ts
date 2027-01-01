@@ -481,7 +481,7 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a whiteboard's stamps reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page }, info) => {
+test("a whiteboard's stamps, shape sets and icon colours reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "A phone's touch targets.");
   test.setTimeout(90_000);
   await setup(page);
@@ -491,14 +491,54 @@ test("a whiteboard's stamps reach 44 × 44 px on a phone, the shape library cuts
   const board = page.locator(".whiteboard");
   await boardInsert(board, "Stempel");
   await expect(board.locator(".wb-stamp-choice").first()).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const still = () => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  await still();
   const found = report("stamps", await smallTargets(page, ".wb-shape-menu"));
-  expect(found, found.join("\n")).toEqual([]);
   await board.getByRole("button", { name: "Form", exact: true }).tap();
   await board.getByRole("menuitem", { name: "Weitere Formen …" }).tap();
   const names = page.locator(".wb-lib-shape span");
   await expect(names.first()).toBeVisible();
   expect(await names.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent))).toEqual([]);
+  await still();
+  found.push(...report("shape sets", await smallTargets(page, ".wb-lib-sets")));
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".wb-lib-sets")).toHaveCount(0);
+
+  await boardInsert(board, "Bilder und Symbole suchen");
+  await press(page.getByRole("dialog", { name: "Bilder und Symbole" }).getByRole("tab", { name: "Symbole" }));
+  await expect(page.locator(".wb-icon-colors button").first()).toBeVisible();
+  await still();
+  found.push(...report("icon colours", await smallTargets(page, ".wb-icon-colors")));
+  expect(found, found.join("\n")).toEqual([]);
+});
+
+test("a notebook's table of contents and search reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(90_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const { id } = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "notebook", title: `Inhalt ${Date.now()}` });
+  const { notebook } = await (await page.request.get(`/api/pages/${id}`)).json();
+  const sheetId = notebook.sheets[0].id as string;
+  await command(page, { action: "notebook.sheet.meta", pageId: id, sheetIds: [sheetId], title: "Zellteilung" });
+  const title = "Zellteilung und Zellatmung";
+  for (const level of [0, 1, 2]) await command(page, { action: "notebook.outline.add", pageId: id, sheetId, title: `${title} ${level}`, level });
+  await page.goto(`/#page=${id}`);
+  await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Alle Blätter und Inhalt" }).tap();
+  const overview = page.getByRole("dialog", { name: "Seitenübersicht" });
+  const search = overview.getByRole("searchbox", { name: "Im Notizbuch suchen" });
+  await search.fill("Zellteilung");
+  await expect(overview.getByText("1 von 1")).toBeVisible();
+  expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+  const found = report("search", await smallTargets(page, ".notebook-search-count"));
+  await press(overview.getByRole("tab", { name: "Inhalt" }));
+  const titles = overview.locator(".notebook-outline-title");
+  await expect(titles).toHaveCount(3);
+  found.push(...report("contents", await smallTargets(page, ".notebook-outline")));
+  expect(found, found.join("\n")).toEqual([]);
+  // The tools leave the title its room, also on the lowest level.
+  expect(await titles.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
 });
 
 test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", async ({ page, browser }, info) => {

@@ -12,6 +12,7 @@ import { inkClipboard, setInkClipboard, subscribeInkClipboard } from "@/lib/ink/
 import { fitOnPage, reorderItems, setItemsWidth, transformSelected, translation, type Affine } from "@/lib/ink/selection";
 import type { PageSize } from "@/lib/ink/coords";
 import { ownChoiceKey } from "../choice-keys";
+import { ownToolbarKey } from "../toolbar-keys";
 import { writeSystemClipboard } from "./system-clipboard";
 import {
   DEFAULT_PRESETS,
@@ -530,7 +531,7 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
       const ed = ref.current;
       if (!ed || panelInk !== panel) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=menu]") || ownChoiceKey(event)) return;
+      if (target?.closest?.("input, textarea, [contenteditable=true], [role=menu]") || ownChoiceKey(event) || ownToolbarKey(event)) return;
       const within = target?.closest?.("[role=dialog]");
       if (within && !(dialog && within.matches(dialog))) return;
       const mod = event.metaKey || event.ctrlKey;

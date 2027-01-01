@@ -46,7 +46,8 @@ const marker = (x1: number, x2: number, y: number, color = YELLOW): InkItem => (
 const sticker = (id: string, x: number, y: number, side: number): InkItem => ({ id: inkId(), type: "image", sticker: id, x, y, w: side, h: side });
 const heading = (text: string) => onLine(0, text, { size: 32, bold: true, color: BLUE });
 
-type Sheet = { title: string; bookmark?: boolean; paper?: PaperOverride; ink: () => InkItem[]; tapes?: NotebookTape[] };
+// `picture`: one of the sample pictures (tests/helpers/png.ts), at this place.
+type Sheet = { title: string; bookmark?: boolean; paper?: PaperOverride; ink: () => InkItem[]; picture?: { x: number; y: number; w: number; h: number }; tapes?: NotebookTape[] };
 
 // The four stages of a cell dividing, their names on a line below.
 const STAGES = ["Prophase", "Metaphase", "Anaphase", "Telophase"];
@@ -164,6 +165,24 @@ const BIOLOGY: Sheet[] = [
   },
 ];
 
+// What one goes around with the lasso: strokes, a shape and a word. It lies
+// low enough on the sheet to leave room for the bar.
+const LEAF: Sheet = {
+  title: "Chloroplast",
+  ink: () => [
+    ring(290, 330, 150, 88, GREEN, 2.4),
+    ring(290, 330, 138, 77, GREEN),
+    ...[215, 290, 365].flatMap((x) => [0, 1, 2, 3].map((n) => ring(x, 308 + n * 13, 24, 6, GREEN))),
+    arrow(395, 215, 325, 292, RED),
+    write(400, 197, "light", { color: RED }),
+  ],
+};
+const MICROSCOPE: Sheet = {
+  title: "Under the microscope",
+  ink: () => [heading("Under the microscope"), onLine(20, "Onion skin, enlarged 400 times."), onLine(21, "The large round one is the nucleus.")],
+  picture: { x: 140, y: 170, w: 300, h: 187.5 },
+};
+
 // A notebook of its own with these sheets, written on through the same
 // addresses as the app saves with. The ids of the notebook and its sheets.
 async function writtenNotebook(ctx: SceneContext, title: string, sheets: Sheet[]) {
@@ -173,9 +192,16 @@ async function writtenNotebook(ctx: SceneContext, title: string, sheets: Sheet[]
   const ids = (notebook.sheets as { id: string }[]).map((s) => s.id);
   for (const [i, sheet] of sheets.entries()) {
     const sheetId = ids[i];
+    const ink = sheet.ink();
+    if (sheet.picture) {
+      const { diagramPng } = await import("../../../tests/helpers/png");
+      const uploaded = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, file: { name: "onion-skin.png", mimeType: "image/png", buffer: diagramPng() } } });
+      if (!uploaded.ok()) throw new Error(`upload: ${uploaded.status()}`);
+      ink.push({ id: inkId(), type: "image", file: ((await uploaded.json()) as { id: string }).id, ...sheet.picture });
+    }
     const saved = await ctx.api.post(`/api/pages/${id}/ink?surface=${sheetId}`, {
       headers: { origin: ctx.origin },
-      data: { base: 0, doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: { [sheetId]: sheet.ink() } } },
+      data: { base: 0, doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: { [sheetId]: ink } } },
     });
     if (!saved.ok()) throw new Error(`ink: ${saved.status()} ${(await saved.text()).slice(0, 200)}`);
     await ctx.command({ action: "notebook.sheet.meta", pageId: id, sheetIds: [sheetId], title: sheet.title, ...(sheet.bookmark ? { bookmark: true } : {}) });
@@ -702,6 +728,42 @@ export const notebookScenes: Scene[] = [
       const panel = page.getByRole("dialog", { name: "Text", exact: true });
       await panel.getByRole("radio", { name: /Instrument Serif/ }).click();
       await button(panel, "Bold").click();
+    },
+  },
+  // The bars of what is chosen on a sheet: several things at once (with text
+  // among them its look in a second row), and a picture in its frame.
+  {
+    id: "notebook-selection",
+    group: "Documents & editor",
+    title: "Notebook – the tools of a selection",
+    covers: ["components/ink/ink-selection-bar.tsx", "components/ink/text-style-bar.tsx", "components/ink/ink-layer.tsx"],
+    steps: async (page, ctx) => {
+      await openNotebook(page, ctx, (await writtenNotebook(ctx, "Biology", [LEAF])).id);
+      await page.locator(".notebook-sheet").first().focus();
+      await page.keyboard.press("l");
+      await page.keyboard.press("Enter");
+      const bar = page.getByRole("toolbar", { name: "Selection", exact: true });
+      await bar.waitFor();
+      await page.keyboard.press("ControlOrMeta+a");
+      // One thing alone could be typed in again, all of them cannot.
+      await button(bar, "Edit text").waitFor({ state: "detached" });
+    },
+  },
+  {
+    id: "notebook-picture",
+    group: "Documents & editor",
+    title: "Notebook – a picture in its frame and its tools",
+    covers: ["components/ink/ink-picture.tsx"],
+    steps: async (page, ctx) => {
+      await openNotebook(page, ctx, (await writtenNotebook(ctx, "Biology", [MICROSCOPE])).id);
+      await page.locator(".notebook-sheet").first().focus();
+      await page.keyboard.press("l");
+      // From the top of the sheet down: the heading, then the picture.
+      for (const name of ["Selection", "Picture"]) {
+        await page.keyboard.press("Enter");
+        await page.getByRole("toolbar", { name, exact: true }).waitFor();
+      }
+      await button(page, "Crop").waitFor();
     },
   },
   // Presenting a document: one slide per heading, the controls below.

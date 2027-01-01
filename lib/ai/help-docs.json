@@ -14994,6 +14994,7 @@
     "⌘ S Sofort speichern",
     "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0}",
     "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.18.0}",
+    "← / → (Leiste fokussiert) Zum vorigen / nächsten Knopf; ↑ und ↓ wählen Werkzeug, Farbe und Breite {since=0.18.0}",
     "Unter Windows und Linux Strg statt ⌘ und Alt statt ⌥. Auf dem iPad mit Tastatur gelten dieselben Kürzel."
    ]
   },
@@ -21983,6 +21984,7 @@
     "Werkzeugtaste, dann Enter Das Element in der Mitte der Ansicht einfügen; Stempel und Kommentar auf dem Element, das du nach der Werkzeugtaste auswählst",
     "⇧ F10 Zur Leiste des ausgewählten Elements, Esc führt zurück",
     "Esc, dann Tab Auswahl aufheben und das Board verlassen",
+    "Jede Leiste ist ein Halt für Tab; darin gehen die Pfeiltasten von Knopf zu Knopf (in der senkrechten Werkzeugleiste ↑ und ↓), Pos1 und Ende zum ersten und letzten. Nach einem Klick auf einen Knopf verschieben die Pfeiltasten weiter das ausgewählte Element.",
     "Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl."
    ]
   },
@@ -38082,6 +38084,7 @@
     "⌘ S Save now",
     "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.18.0}",
     "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.18.0}",
+    "← / → (bar focused) To the previous / next button; ↑ and ↓ choose the tool, colour and width {since=0.18.0}",
     "On Windows and Linux use Ctrl instead of ⌘ and Alt instead of ⌥. On an iPad with a keyboard the same shortcuts apply."
    ]
   },
@@ -45068,6 +45071,7 @@
     "Tool key, then Enter Insert the element in the middle of the view; stamps and comments on the element you select after the tool key",
     "⇧ F10 To the bar of the selected element, Esc leads back",
     "Esc, then Tab Clear the selection and leave the board",
+    "Each bar is one stop for Tab; in it the arrow keys go from button to button (↑ and ↓ in the upright tool bar), Home and End to the first and last. After a click on a button the arrow keys go on moving the selected element.",
     "Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped."
    ]
   },

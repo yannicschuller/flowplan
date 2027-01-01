@@ -46,6 +46,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { useOnce } from "../use-once";
 import { choiceKeys } from "../choice-keys";
 import { FileSrcContext, fileSrc } from "../ink/ink-picture";
@@ -160,6 +161,8 @@ export default function NotebookView({
   workspaceId?: string;
 }) {
   const t = useT();
+  const controlKeys = useToolbarKeys<HTMLDivElement>(),
+    tapeKeys = useToolbarKeys<HTMLDivElement>();
   const keyHints = useKeyboardHints();
   const canEdit = editable && notebook.canEdit;
   // What only members have.
@@ -1015,7 +1018,7 @@ export default function NotebookView({
     <div className={`notebook-view${thumbs ? " with-thumbs" : ""}`}>
       <div className="notebook-bar">
         {canEdit && <InkToolbar editor={editor} toolKeys page={current} label={t("Schreibwerkzeuge", "Writing tools")} />}
-        <div className="notebook-controls" role="toolbar" aria-label={t("Notizbuch", "Notebook")}>
+        <div ref={controlKeys} className="notebook-controls" role="toolbar" aria-label={t("Notizbuch", "Notebook")}>
           <button
             type="button"
             className={`icon-button${thumbs ? " active" : ""}`}
@@ -1222,7 +1225,7 @@ export default function NotebookView({
       )}
       {taping && canEdit && member && (
         // The tape tool (#814): drag over a sheet to stick a strip.
-        <div className="notebook-tape-bar ink-ui" role="toolbar" aria-label={t("Klebeband", "Tape")}>
+        <div ref={tapeKeys} className="notebook-tape-bar ink-ui" role="toolbar" aria-label={t("Klebeband", "Tape")}>
           <span className="notebook-tape-hint">{t("Über das Blatt ziehen, um Klebeband aufzukleben. Antippen wählt einen Streifen aus.", "Drag over the sheet to stick tape. Tap a strip to select it.")}</span>
           <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")} onKeyDown={choiceKeys}>
             {TAPE_COLORS.map((c) => (
@@ -1231,7 +1234,6 @@ export default function NotebookView({
                 type="button"
                 role="radio"
                 aria-checked={tapeColor === c}
-                tabIndex={tapeColor === c ? 0 : -1}
                 className={`notebook-tape-swatch tape-${c}${tapeColor === c ? " is-chosen" : ""}`}
                 aria-label={{ blue: t("Blau", "Blue"), yellow: t("Gelb", "Yellow"), green: t("Grün", "Green"), pink: t("Rosa", "Pink"), grey: t("Grau", "Grey") }[c]}
                 onClick={() => setTapeColor(c)}

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 // An open menu hides everything else from screen readers while the page
 // beside it stays as it is – which is only right as long as the focus cannot
@@ -90,6 +90,7 @@ test("the sidebar's menus and a tile's menu work by keyboard", async ({ page }, 
   await command({ action: "favorite.row", pageId: db, rowId: row, value: true });
   const dashboard = (await command({ action: "page.create", ...where, title: `Übersicht ${tag}`, kind: "dashboard" })).id as string;
   await command({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "count", type: "number", size: "small", source: db, aggregate: "count" }] });
+  await command({ action: "favorite", pageId: dashboard, value: true });
   await page.goto(`/#page=${dashboard}`);
 
   // A page in the tree.
@@ -125,8 +126,28 @@ test("the sidebar's menus and a tile's menu work by keyboard", async ({ page }, 
   const favourite = page.locator("#favorites-list").getByRole("link", { name: `Eintrag Meier ${tag}` });
   await favourite.click({ button: "right" });
   await expect(page.getByRole("menu", { name: `Aktionen für Meier ${tag}` })).toBeVisible();
+  // What leaves the favourites hands the focus to the row that stands in its
+  // place then, the last one to the one before it.
+  const favourites = page.locator("#favorites-list .favorite-nav");
+  const placeOf = async (row: Locator) => {
+    const el = await row.elementHandle();
+    const at = await favourites.evaluateAll((all, one) => all.indexOf(one!), el);
+    return Math.min(at, (await favourites.count()) - 2);
+  };
+  const record = await placeOf(favourite);
   await menu.getByRole("menuitem", { name: "Aus Favoriten entfernen", exact: true }).click();
   await expect(favourite).toHaveCount(0);
+  await expect(favourites.nth(record)).toBeFocused();
+  // A page's row, by its own menu. Without any favourite left the focus is
+  // in the sidebar all the same.
+  const starred = page.locator(`#favorites-list [data-prefetch-page="${dashboard}"]`);
+  const alone = (await favourites.count()) === 1;
+  const own = await placeOf(starred);
+  await starred.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Aus Favoriten entfernen", exact: true }).click();
+  await expect(starred).toHaveCount(0);
+  if (alone) await expect(page.locator("aside.sidebar :focus")).toHaveCount(1);
+  else await expect(favourites.nth(own)).toBeFocused();
   await expect
     .poll(async () => JSON.stringify((await (await page.request.get("/api/bootstrap")).json()).favoriteRows ?? []))
     .not.toContain(row);

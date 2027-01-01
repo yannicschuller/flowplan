@@ -35,6 +35,7 @@ import { useT } from "../i18n";
 import { haptic } from "@/lib/haptics";
 import { BlockMenu, type BlockMenuItem } from "../block-menu";
 import { showUndo } from "../toast";
+import { useToolbarKeys } from "../toolbar-keys";
 import { WhiteboardShape } from "./render";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { formatCombo } from "@/lib/keymap";
@@ -223,6 +224,8 @@ export type MindMapApi = {
   docked: boolean;
   // The board is laid out for phones.
   phone: boolean;
+  // The focus is where a finger or the mouse pressed (components/toolbar-keys.ts).
+  clicked: () => boolean;
 };
 
 export function useMindMap(api: MindMapApi) {
@@ -1329,6 +1332,7 @@ export function useMindMap(api: MindMapApi) {
   const keepsStep = (e: React.PointerEvent) => !!session.current && !!(e.target as Element).closest?.("textarea.wb-editor");
 
   // ---- Phones: the actions of the selected topic (spec §4.9) ----
+  const dockKeys = useToolbarKeys<HTMLDivElement>(api.clicked);
   const dockItem = api.phone && editable && topic && !editing ? byId.get(topic) : undefined;
   const dock = (() => {
     if (!dockItem) return null;
@@ -1353,7 +1357,7 @@ export function useMindMap(api: MindMapApi) {
       { key: "remove", icon: <Trash size={20} />, label: t("Löschen", "Delete"), danger: true, disabled: !mindRemoveBranch(stored, id), run: () => act.remove(id) },
     ];
     return (
-      <div className="wb-mind-dock" role="toolbar" aria-label={t("Thema", "Topic")} onPointerDown={(e) => e.stopPropagation()}>
+      <div ref={dockKeys} className="wb-mind-dock" role="toolbar" aria-label={t("Thema", "Topic")} onPointerDown={(e) => e.stopPropagation()}>
         {actions.map((a) => (
           <button key={a.key} className={a.danger ? "danger" : a.pressed ? "active" : undefined} title={a.label} aria-pressed={a.pressed} disabled={a.disabled} onClick={a.run}>
             {a.icon}

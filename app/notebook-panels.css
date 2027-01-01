@@ -656,6 +656,16 @@
   inset: -8px 0;
   height: var(--control-touch);
 }
+/* Drawn 24 px high in the 10 px between its neighbours, which are its own. */
+.ink-sheet .ink-panel .color-picker-hue {
+  box-sizing: border-box;
+  height: var(--control-touch);
+  margin-block: -10px;
+  border: solid transparent;
+  border-width: 10px 0;
+  border-radius: var(--radius-full);
+  background-clip: padding-box;
+}
 
 /* ===== Paper dialog (components/notebook/paper-dialog.tsx) =====
    One column below 800 px, the preview on the left from there on, a bottom

@@ -42,6 +42,8 @@ While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> 
 | <kbd>⇧</kbd> <kbd>F10</kbd> | To the bar of the selected element, <kbd>Esc</kbd> leads back |
 | <kbd>Esc</kbd>, then <kbd>Tab</kbd> | Clear the selection and leave the board |
 
+Each bar is one stop for <kbd>Tab</kbd>; in it the arrow keys go from button to button (<kbd>↑</kbd> and <kbd>↓</kbd> in the upright tool bar), <kbd>Home</kbd> and <kbd>End</kbd> to the first and last. After a click on a button the arrow keys go on moving the selected element.
+
 Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped.
 
 ## Size and connections without dragging {since=0.18.0}

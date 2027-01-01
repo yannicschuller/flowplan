@@ -55,6 +55,15 @@ test("a text document: made in a folder, written by two people", async ({ page: 
   await expect(pages(tab)).toContainText("Unser Angebot");
   await tab.screenshot({ path: `test-results/office-document/editor-${info.project.name}.png` });
   expect(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (info.project.name === "mobile") {
+    // The zoom, its value included: a finger hits all three.
+    const zoom = tab.locator(".office-doc-zoom button");
+    await expect(zoom).toHaveCount(3);
+    for (const button of await zoom.all()) {
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height), (await button.textContent()) || (await button.getAttribute("aria-label"))!).toBeGreaterThanOrEqual(43.5);
+    }
+  }
   await expect(tab.getByText("Gespeichert", { exact: true })).toBeAttached({ timeout: 30_000 });
 
   await tab.reload();
