@@ -35,7 +35,7 @@ type Place = Pick<Row, "id" | "position" | "cells">;
 // one record reads neither the texts nor the other values of all of them.
 async function places(pageId: string, fields: Field[]): Promise<Place[]> {
   const columns = cellColumns(fields.map((f) => f.id));
-  if (!columns) return await records(pageId);
+  if (columns === null) return await records(pageId);
   return (await all<{ id: string; position: number } & Record<string, string | null>>(
     `SELECT r.id,r.position${columns} FROM rows r WHERE r.page_id=? ORDER BY r.position`,
     pageId,

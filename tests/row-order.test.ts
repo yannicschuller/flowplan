@@ -543,6 +543,11 @@ test("moving a card reads the grouped property of the records, not all of them n
   assert.deepEqual(statements.filter(readsEveryRecord), []);
   assert.deepEqual(await titles(page, "board"), ["B", "C", "D", "A"]);
   assert.deepEqual((await rows(page)).find((r) => r.id === a)!.cells, { title: "A", value: 4, status: "Done", links: [customer] });
+  // In a view without groups: only where the records stand.
+  const before = (await database(page)).version;
+  const plain = await statementsOf(() => act({ action: "row.move", pageId: page, viewId: "table", version: before, rowId: d, rowVersion: versions.get(d), targetId: b, placement: "before" }));
+  assert.deepEqual(plain.statements.filter(readsEveryRecord), []);
+  assert.deepEqual(await titles(page, "table"), ["A", "D", "B", "C"]);
   // Taking over a sorting by the related records' names needs them.
   const now = await database(page);
   await schema(page, now.fields, now.views.map((v) => (v.id === "list" ? { ...v, sorts: [{ field: "links", direction: "asc" }] } : v)));
