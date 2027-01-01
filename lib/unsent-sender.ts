@@ -61,3 +61,25 @@ export async function sendUnsent(options: {
   }
   return result;
 }
+
+// One round at a time in this window. What asks meanwhile gets the round that
+// runs – but "Jetzt senden" (`force`) sends everything, also what is not due:
+// during a round of what is due it comes right after, never instead.
+export function oneRound(run: (userId: string, force: boolean) => Promise<void>) {
+  let current: { force: boolean; done: Promise<void> } | null = null;
+  return (userId: string, force = false): Promise<void> => {
+    if (current && (current.force || !force)) return current.done;
+    const before = current?.done ?? Promise.resolve();
+    const round = {
+      force,
+      done: before
+        .then(() => run(userId, force))
+        .catch(() => {})
+        .finally(() => {
+          if (current === round) current = null;
+        }),
+    };
+    current = round;
+    return round.done;
+  };
+}

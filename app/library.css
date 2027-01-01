@@ -961,6 +961,10 @@ span.book-nav-step {
 .document-editor .library-nav-block .library-pages li {
   padding: 4px 0;
 }
+/* A target of its own next to the one above (WCAG 2.5.8). */
+.library-nav-block .library-pages a {
+  min-height: 24px;
+}
 .library-nav-block .library-chapter-link {
   font-size: var(--text-base);
 }

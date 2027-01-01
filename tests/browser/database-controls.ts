@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { arrived, press } from "./phone-bar";
 
 // A database's controls on both screens. On phones every view of a database
 // page shows the phone tools (#1013, #1605, components/database-phone.tsx):
@@ -77,10 +78,11 @@ export async function openEmbedAdvancedFilter(page: Page, block: Locator) {
   await expect(block.locator(".database-tab-tools")).toBeVisible();
   if (await embedTools(block).count()) {
     await openEmbedTool(page, block, /^Filtern/);
-    await page.getByRole("dialog", { name: "Filter", exact: true }).getByRole("button", { name: /^Erweitert(er Filter mit Gruppen)? …$/ }).click();
+    const sheet = await arrived(page.getByRole("dialog", { name: "Filter", exact: true }));
+    await press(sheet.getByRole("button", { name: /^Erweitert(er Filter mit Gruppen)? …$/ }));
   } else {
     await block.getByRole("button", { name: /^Filtern/ }).click();
-    await block.getByRole("button", { name: "Erweitert …", exact: true }).click();
+    await press(await arrived(block.getByRole("button", { name: "Erweitert …", exact: true })));
   }
 }
 

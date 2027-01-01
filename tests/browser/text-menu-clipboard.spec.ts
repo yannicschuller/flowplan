@@ -147,6 +147,38 @@ test("right click on a read-only page: copy, but no cut or paste", async ({ page
 });
 
 // The browser's spelling suggestions are only in its own menu (#1689).
+test("a right click right after a double click on a busy page keeps the word selected", async ({ page, context, baseURL }, info) => {
+  test.skip(info.project.name !== "desktop", "A right click with the mouse.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
+  const editor = await documentWith(page, "<p>Nur zum Lesen</p>", true);
+  await expect(editor).toHaveText("Nur zum Lesen");
+  const { x, y } = await wordAt(page, "Lesen");
+  await page.mouse.move(x, y);
+  // The page is busy from the first press on, and all the clicks wait: they
+  // are worked off in one go, before the browser reports the new selection.
+  await page.evaluate(() =>
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        const until = performance.now() + 500;
+        while (performance.now() < until);
+      },
+      { capture: true, once: true },
+    ),
+  );
+  const mouse = await context.newCDPSession(page);
+  const press = (button: "left" | "right", clickCount: number) =>
+    (["mousePressed", "mouseReleased"] as const).map((type) => mouse.send("Input.dispatchMouseEvent", { type, x, y, button, clickCount }));
+  await Promise.all([...press("left", 1), ...press("left", 2), ...press("right", 1)]);
+  const copy = page.locator(".text-menu.context").getByRole("menuitem", { name: "Kopieren", exact: true });
+  await expect(copy).toBeVisible();
+  // The menu for the selection does not take its place either (40 ms later).
+  await page.waitForTimeout(200);
+  await expect(copy).not.toHaveAttribute("aria-disabled", "true");
+  await copy.click();
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).trim())).toBe("Lesen");
+});
+
 test("right click twice on the same spot: the browser's menu", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "A right click with the mouse.");
   await documentWith(page, "<p>Ein Wrot mit Fehler</p>");

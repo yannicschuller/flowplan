@@ -58,7 +58,7 @@ test("a property goes into the sentence, follows its record and opens it", async
   const properties = dialog(page, `Eigenschaften von „${name}“`);
   const open = async () => {
     if (!phone) return page.keyboard.press("ArrowRight");
-    const more = records.getByRole("button", { name: "Eigenschaft einfügen" });
+    const more = records.getByRole("option", { name: "Eigenschaft einfügen" });
     const box = (await more.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived, press } from "./phone-bar";
 
 test("page icons come from the icon library in a colour and size", async ({
   page,
@@ -23,10 +24,11 @@ test("page icons come from the icon library in a colour and size", async ({
   await page.goto(`/#page=${p.id}`);
   await page.getByTitle("Seitensymbol ändern").click();
   const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
-  await dialog.getByRole("tab", { name: "Symbole" }).click();
+  await arrived(dialog);
+  await press(dialog.getByRole("tab", { name: "Symbole" }));
   await dialog.getByLabel("Symbole durchsuchen").fill("ziel");
-  await dialog.getByRole("radio", { name: "Farbe Rot" }).click();
-  await dialog.getByRole("option", { name: "Symbol Ziel" }).click();
+  await press(dialog.getByRole("radio", { name: "Farbe Rot" }));
+  await press(dialog.getByRole("option", { name: "Symbol Ziel" }));
   await expect
     .poll(async () => (await read()).icon)
     .toBe("icon:Target:#d44c47");

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { expectButtonsFree } from "./dialog-buttons";
 
 // The meeting block's interface (#229, #228, #199 comment): anchored menus
 // that float above the content, a calm state after processing, the pickers
@@ -309,6 +310,7 @@ test("transcribe again asks first whether corrected passages stay", async ({ pag
   await page.getByRole("menuitem", { name: "Erneut transkribieren" }).click();
   const dialog = page.getByRole("dialog", { name: "Erneut transkribieren" });
   await expect(dialog).toContainText("2 Stellen im Transkript wurden von Hand korrigiert.");
+  await expectButtonsFree(dialog);
   await dialog.getByRole("button", { name: "2 korrigierte Stellen behalten" }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => bodies.length).toBe(2);
@@ -359,6 +361,7 @@ test("a recording to upload waits for the consent, then uploads; no recording st
   await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toHaveCount(0);
   const upload = dialog.getByRole("button", { name: "Hochladen" });
   await expect(upload).toBeDisabled();
+  await expectButtonsFree(dialog);
   expect(sent).toEqual([]);
   // Inside the dialog, and not over its close button.
   const [area, button, close] = [(await dialog.boundingBox())!, (await upload.boundingBox())!, (await dialog.getByRole("button", { name: "Schließen" }).boundingBox())!];
@@ -369,6 +372,15 @@ test("a recording to upload waits for the consent, then uploads; no recording st
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => sent.map((x) => x.path), { timeout: 20_000 }).toEqual(["start", "chunk", "finish"]);
   expect(sent[0].body).toMatchObject({ consent: true, tracks: ["mixed"] });
+});
+
+test("the consent's “Aufnahme starten” is whole and beside the close button (#1249)", async ({ page }) => {
+  const { block } = await openMeeting(page, { settings: { consentRequired: true } });
+  await block.getByRole("button", { name: "Einstellungen der Besprechung" }).click();
+  await page.getByRole("menuitem", { name: "Weiter aufnehmen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Einwilligung" });
+  await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toBeDisabled();
+  await expectButtonsFree(dialog);
 });
 
 test("phones: the settings menu is a bottom sheet", async ({ page }, testInfo) => {

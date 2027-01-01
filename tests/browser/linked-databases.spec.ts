@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openEmbedAdvancedFilter } from "./database-controls";
-import { startWriting } from "./phone-bar";
+import { arrived, press, startWriting } from "./phone-bar";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -67,13 +67,8 @@ test("linked databases insert, filter independently, edit source records, add vi
     await page
       .getByRole("button", { name: "Block hinzufügen", exact: true })
       .click();
-    // The phone's sheet has slid in: pressed on its way, the press and its
-    // release can fall on two entries, which chooses none.
-    const menu = page.locator(".slash-menu");
-    await menu.waitFor();
-    // Not the animations without an end: a loading shimmer, a fade that follows the scrolling.
-    await menu.evaluate((el) => Promise.all((el.closest(".slash-sheet") ?? el).getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))));
-    await menu.getByRole("option", { name: /^Verknüpfte Datenbank/ }).first().click();
+    const menu = await arrived(page.locator(".slash-menu"));
+    await press(menu.getByRole("option", { name: /^Verknüpfte Datenbank/ }).first());
     const picker = page.getByRole("dialog", {
       name: "Datenbank verknüpfen",
       exact: true,
@@ -91,13 +86,14 @@ test("linked databases insert, filter independently, edit source records, add vi
     await picker
       .getByLabel("Datenquelle suchen", { exact: true })
       .fill(f.source.title || "Linked source");
+    await arrived(picker);
     // The create response contains only the ID; pick the unique source by its current title.
-    await picker
-      .getByRole("button", {
+    await press(
+      picker.getByRole("button", {
         name: (await f.read(f.source.id)).page.title,
         exact: true,
-      })
-      .click();
+      }),
+    );
     await expect(picker).not.toBeVisible();
   };
   await insert();
@@ -127,14 +123,13 @@ test("linked databases insert, filter independently, edit source records, add vi
     name: "Filter bearbeiten",
     exact: true,
   });
-  await filter
-    .getByRole("button", { name: "Bedingung hinzufügen", exact: true })
-    .click();
+  await arrived(filter);
+  await press(filter.getByRole("button", { name: "Bedingung hinzufügen", exact: true }));
   await filter
     .getByLabel("Filter-Eigenschaft", { exact: true })
     .selectOption("status");
   await filter.getByLabel("Filterwert", { exact: true }).selectOption("Done");
-  await filter.getByRole("button", { name: "Anwenden", exact: true }).click();
+  await press(filter.getByRole("button", { name: "Anwenden", exact: true }));
   await expect(filter).not.toBeVisible();
   await expect(first.locator(".title-cell")).toHaveText(["Beta", "Gamma"]);
   await expect(second.locator(".title-cell")).toHaveText([
@@ -144,9 +139,10 @@ test("linked databases insert, filter independently, edit source records, add vi
   ]);
   await first.locator(".title-cell").filter({ hasText: "Beta" }).click();
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
+  await arrived(entry);
   // The option search (#423).
-  await entry.getByRole("button", { name: /^Status: / }).click();
-  await page.getByRole("listbox", { name: "Optionen von Status" }).getByRole("option", { name: "Open", exact: true }).click();
+  await press(entry.getByRole("button", { name: /^Status: / }));
+  await press((await arrived(page.getByRole("listbox", { name: "Optionen von Status" }))).getByRole("option", { name: "Open", exact: true }));
   await expect
     .poll(
       async () =>
@@ -158,7 +154,7 @@ test("linked databases insert, filter independently, edit source records, add vi
   await entry
     .locator(".row-document .tiptap")
     .fill("Details from the linked view");
-  await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+  await press(entry.getByRole("button", { name: "Schließen", exact: true }));
   await expect(first.locator(".title-cell")).toHaveText(["Gamma"]);
   await expect(second.locator(".title-cell")).toHaveText([
     "Alpha",
@@ -170,11 +166,11 @@ test("linked databases insert, filter independently, edit source records, add vi
     name: "Ansicht hinzufügen",
     exact: true,
   });
+  await arrived(add);
   await add.getByLabel("Name", { exact: true }).fill("Lokale Liste");
-  await add.getByRole("radio", { name: /^Liste/ }).check();
-  await add
-    .getByRole("button", { name: "Ansicht erstellen", exact: true })
-    .click();
+  await press(add.getByRole("radio", { name: /^Liste/ }));
+  await expect(add.getByRole("radio", { name: /^Liste/ })).toBeChecked();
+  await press(add.getByRole("button", { name: "Ansicht erstellen", exact: true }));
   await expect(first.locator(".record-list-item")).toHaveCount(3);
   await expect(
     second.getByRole("button", { name: "Lokale Liste", exact: true }),
@@ -199,9 +195,8 @@ test("linked databases insert, filter independently, edit source records, add vi
     name: "Eintrag verschieben",
     exact: true,
   });
-  await move
-    .getByRole("button", { name: "An den Anfang", exact: true })
-    .click();
+  await arrived(move);
+  await press(move.getByRole("button", { name: "An den Anfang", exact: true }));
   await expect(second.locator(".title-cell")).toHaveText([
     "Gamma",
     "Alpha",
@@ -215,7 +210,8 @@ test("linked databases insert, filter independently, edit source records, add vi
   await expect(entry.locator(".row-document .tiptap")).toContainText(
     "Details from the linked view",
   );
-  await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+  await arrived(entry);
+  await press(entry.getByRole("button", { name: "Schließen", exact: true }));
   await first.scrollIntoViewIfNeeded();
   await page.screenshot({
     path: `test-results/${info.project.name}-linked-databases.png`,
@@ -264,9 +260,8 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
     name: "Filter bearbeiten",
     exact: true,
   });
-  await filter
-    .getByRole("button", { name: "Bedingung hinzufügen", exact: true })
-    .click();
+  await arrived(filter);
+  await press(filter.getByRole("button", { name: "Bedingung hinzufügen", exact: true }));
   await filter.getByLabel("Filterwert", { exact: true }).fill("Local draft");
   const current = await linked();
   await f.command({
@@ -295,7 +290,7 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   await expect(filter.getByLabel("Filterwert", { exact: true })).toHaveValue(
     "Local draft",
   );
-  await filter.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await press(filter.getByRole("button", { name: "Abbrechen", exact: true }));
   await f.command({
     action: "page.update",
     pageId: f.source.id,

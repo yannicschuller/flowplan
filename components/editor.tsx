@@ -2203,8 +2203,12 @@ function DocumentEditor({
       keepalive: new TextEncoder().encode(body).length < 60000,
     })
       .then((r) => {
+        if (!r.ok) return;
+        // The place one went to may show this text and have read it before
+        // the save arrived (a book's overview, components/library-view.tsx).
+        if (!rowId) announcePageSaved(pageId);
         // Nothing written since (the editor may still be open: a tab that stayed).
-        if (!r.ok || pending.current.at(-1) !== last) return;
+        if (pending.current.at(-1) !== last) return;
         if (store) markUnsent(store, false);
         note?.clear();
       })

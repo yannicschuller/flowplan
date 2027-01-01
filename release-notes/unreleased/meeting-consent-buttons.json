@@ -1,9 +1,9 @@
 {
   "section": "fixes",
-  "de": "Besprechungen: Im Dialog „Einwilligung“ liegen „Hochladen“ und „Aufnahme starten“ nicht mehr über dem Schließen-Knopf.",
-  "en": "Meetings: in the “Consent” dialog, “Upload” and “Start recording” no longer lie over the close button.",
-  "fr": "Réunions : dans la fenêtre de consentement, les boutons d’envoi et d’enregistrement ne recouvrent plus le bouton de fermeture.",
-  "zh": "会议：在同意对话框中，上传和开始录音按钮不再遮住关闭按钮。",
+  "de": "In der Einwilligungsabfrage einer Besprechung sind „Aufnahme starten“ und „Hochladen“ jetzt ganz zu sehen und zu treffen. Bisher ragten sie aus dem Dialog und lagen unter dem Schließen-Knopf, sodass ein Klick den Dialog schließen konnte.",
+  "en": "In a meeting's consent dialog, “Start recording” and “Upload” can now be seen and pressed in full. Until now, they ran out of the dialog and under its close button, so a click could close the dialog.",
+  "fr": "Dans la demande de consentement d’une réunion, « Démarrer l’enregistrement » et « Téléverser » sont maintenant entièrement visibles et cliquables. Jusqu’ici, ils dépassaient de la fenêtre et passaient sous le bouton de fermeture, si bien qu’un clic pouvait fermer la fenêtre.",
+  "zh": "在会议的同意对话框中，“开始录音”和“上传”按钮现在完整显示并可正常点击。此前它们会超出对话框并与关闭按钮重叠，点击时可能会关闭对话框。",
   "issues": [
     2027
   ]

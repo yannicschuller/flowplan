@@ -56,7 +56,7 @@ function HistoryButton({
   const sheet = useMedia(SHEET_MEDIA);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const press = useRef<{ timer: number; opened: boolean } | null>(null);
+  const press = useRef<{ timer: number; at: number; over: boolean; opened: boolean } | null>(null);
   // Nothing to go to by a click; the list may still have places (visited
   // before a reload, or dropped from the history by a new step): then the
   // arrow only looks disabled and still opens its list.
@@ -72,7 +72,19 @@ function HistoryButton({
     else if (steps[0]) goToStep(steps[0]);
   };
   const endPress = () => {
-    if (press.current) window.clearTimeout(press.current.timer);
+    if (!press.current) return;
+    window.clearTimeout(press.current.timer);
+    press.current.over = true;
+  };
+  // While the page is busy the timer comes late, after the finger has gone:
+  // how long it was down is what counts, or a long press would go back.
+  const release = (at: number) => {
+    const state = press.current;
+    if (state && !state.over && !state.opened && at - state.at >= LONG_PRESS_MS) {
+      state.opened = true;
+      setOpen(true);
+    }
+    endPress();
   };
   return (
     <Dropdown.Root open={open} onOpenChange={setOpen}>
@@ -92,14 +104,14 @@ function HistoryButton({
             e.preventDefault();
             if (e.button !== 0 || disabled) return;
             endPress();
-            const state = { timer: 0, opened: false };
+            const state = { timer: 0, at: e.timeStamp, over: false, opened: false };
             state.timer = window.setTimeout(() => {
               state.opened = true;
               setOpen(true);
             }, LONG_PRESS_MS);
             press.current = state;
           }}
-          onPointerUp={endPress}
+          onPointerUp={(e) => release(e.timeStamp)}
           onPointerLeave={endPress}
           onPointerCancel={endPress}
           onClick={(e) => {

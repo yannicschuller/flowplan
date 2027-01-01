@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { press } from "./phone-bar";
 
 // The tabs block (#272): insert with /tabs, add, rename, reorder and delete
 // tabs, type into a tab; switching tabs is no edit (nothing is synced, no
@@ -252,8 +253,8 @@ test("tabs: an icon and a text colour for a tab (#1954)", async ({ page, browser
   await more.click();
   await page.getByRole("menuitem", { name: "Symbol hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Symbol des Tabs" });
-  await dialog.getByRole("tab", { name: "Symbole" }).click();
-  await dialog.getByRole("option", { name: "Symbol Stern", exact: true }).click();
+  await press(dialog.getByRole("tab", { name: "Symbole" }));
+  await press(dialog.getByRole("option", { name: "Symbol Stern", exact: true }));
   await expect(dialog).toHaveCount(0);
   await expect(first.locator(".tabs-tab-icon svg")).toBeVisible();
   await expect.poll(html, { timeout: 15000 }).toMatch(/<h4(?=[^>]*data-block-color="red")(?=[^>]*data-tab-icon="icon:Star:#[0-9a-f]{6}")[^>]*>Erster/);

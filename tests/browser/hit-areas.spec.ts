@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { openShare } from "./page-top-bar";
+import { press } from "./phone-bar";
 import { boardInsert } from "./whiteboard-ui";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
@@ -480,7 +481,7 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
 
   await page.getByTitle("Seitensymbol ändern").click();
   const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
-  await dialog.getByRole("tab", { name: "Symbole" }).click();
+  await press(dialog.getByRole("tab", { name: "Symbole" }));
   await expect(dialog.locator(".icon-color").first()).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   found.push(...report("icons", await smallTargets(page, ".icon-tabs")), ...report("icons", await smallTargets(page, ".icon-colors")));

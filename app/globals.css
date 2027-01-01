@@ -6525,9 +6525,11 @@ button.check-display {
   margin: 0;
   font-weight: 600;
 }
-/* A subtitle may be a file's long name without a space: it wraps in the room
-   the buttons leave, instead of pushing them under the close button. */
-.modal-heading h2:has(> .modal-subtitle) {
+/* A subtitle may be a file's long name without a space, a title beside text
+   buttons a folder's ("„…“ hochladen"): it wraps in the room the buttons
+   leave, instead of pushing them under the close button. */
+.modal-heading h2:has(> .modal-subtitle),
+.modal-heading:has(> .modal-heading-actions > :is(.button, .ui-button)) > h2 {
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -18652,6 +18654,12 @@ textarea {
    usable – a tap ends the transition. */
 ::view-transition {
   pointer-events: none;
+}
+/* Only the main pane is a picture meanwhile. With the root captured as well,
+   the picture lay over the sidebar and the top bar: a press there reached
+   <html> instead of the button, and the click was lost (#1249). */
+html[data-view-transition="page"] {
+  view-transition-name: none;
 }
 html[data-view-transition="page"] .split-primary > .main-scroll {
   view-transition-name: fp-main;

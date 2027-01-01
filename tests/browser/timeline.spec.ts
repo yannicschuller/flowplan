@@ -438,6 +438,7 @@ for (const kind of ["timeline", "calendar"] as const)
       await expect(dialog.getByRole("alert")).toContainText("inzwischen geändert");
       await expect(dialog.getByRole("alert")).toContainText("24");
       expect((await plan()).cells).toMatchObject({ start: "2026-09-24", end: "2026-09-25" });
+      if (kind === "timeline") await expect(dialog.getByLabel("Ende", { exact: true })).toHaveValue("2026-09-29");
       // Saved once more, the draft counts.
       await save.click();
       await expect(dialog).toHaveCount(0);

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Bibliothek: Gehst du direkt nach dem Schreiben zur Übersicht eines Buchs oder Kapitels zurück, steht dort der neue Text. Bisher blieb manchmal der alte stehen.",
+  "en": "Library: when you go back to a book’s or chapter’s overview right after writing, it shows the new text. Until now, the old one sometimes stayed.",
+  "fr": "Bibliothèque : si vous revenez à la vue d’ensemble d’un livre ou d’un chapitre juste après avoir écrit, le nouveau texte s’affiche. Jusqu’ici, l’ancien restait parfois affiché.",
+  "zh": "资料库：写完后立即返回书籍或章节的概览时，会显示新的文字。此前有时仍显示旧文字。",
+  "issues": []
+}

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../lib/types";
 import { dropIfUnchanged, isDue, noteChange, readNote, refuse, unsentEntries, unsentKey, waitingPages, LOCKED_RETRY_MS, REFUSED_RETRY_MS, SETTLE_MS, SHOW_ONLINE_MS, type UnsentEntry } from "../lib/unsent";
-import { reasonOf, sendUnsent, type SendResult } from "../lib/unsent-sender";
+import { oneRound, reasonOf, sendUnsent, type SendResult } from "../lib/unsent-sender";
 import { otherAccount } from "../lib/account-header";
 
 class Memory {
@@ -222,4 +222,38 @@ test("a whiteboard's changes since the last answer, sent twice: the element once
   Y.applyUpdate(saved, row.state);
   assert.deepEqual(whiteboardItems(saved).map((i) => i.id), ["n1"]);
   assert.equal(await status({ action: "whiteboard.sync", pageId, generation: "older", update }), 409);
+});
+
+// #1249: "Jetzt senden" pressed while the app's own look at what is due ran:
+// the press got that round's end, and what had been refused stayed unsent.
+test("„Jetzt senden“ during a round of what is due comes after it, not instead", async () => {
+  const log: string[] = [];
+  const ends: (() => void)[] = [];
+  const send = oneRound(async (_user, force) => {
+    log.push(force ? "all" : "due");
+    await new Promise<void>((done) => ends.push(done));
+  });
+  const step = () => new Promise((r) => setTimeout(r, 5));
+  const due = send("u");
+  await step();
+  const pressed = send("u", true);
+  // Whatever else asks meanwhile is part of the press's round.
+  const later = send("u");
+  const again = send("u", true);
+  await step();
+  assert.deepEqual(log, ["due"]);
+  ends[0]();
+  await due;
+  await step();
+  assert.deepEqual(log, ["due", "all"]);
+  ends[1]();
+  await Promise.all([pressed, later, again]);
+  // Nothing runs any more: the next one starts anew, also after a failure.
+  const failing = oneRound(async () => Promise.reject(new Error("no")));
+  await failing("u", true);
+  await failing("u");
+  void send("u");
+  await step();
+  assert.deepEqual(log, ["due", "all", "due"]);
+  ends[2]();
 });

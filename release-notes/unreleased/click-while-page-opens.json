@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Klicks auf die Seitenleiste oder die obere Leiste zählen jetzt auch in dem kurzen Moment, in dem eine gerade geöffnete Seite einblendet. Bisher gingen sie dann verloren.",
+  "en": "Clicks on the sidebar or the top bar now also count in the short moment in which a page you just opened fades in. Until now, they were lost.",
+  "fr": "Les clics sur la barre latérale ou la barre supérieure comptent maintenant aussi pendant le bref instant où une page qui vient d’être ouverte apparaît en fondu. Jusqu’ici, ils étaient perdus.",
+  "zh": "刚打开的页面淡入的短暂瞬间，点击侧边栏或顶栏现在也会生效。此前这些点击会丢失。",
+  "issues": []
+}
