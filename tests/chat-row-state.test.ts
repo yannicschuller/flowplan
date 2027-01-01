@@ -11,7 +11,7 @@ const en = (_de: string, text: string) => text;
 const channel = (over: Partial<ChannelSummary>) => ({ id: "c", kind: "channel", name: "General", unread: 0, mentions: 0, notify: "mentions", archived: false, private: false, icon: "", ...over }) as ChannelSummary;
 
 test("unread messages in words, for one and for many", () => {
-  const words = (over: Partial<ChannelSummary>) => rowState(channel(over), en).unreadText;
+  const words = (over: Partial<ChannelSummary>) => rowState(channel(over), en).stateText;
   assert.equal(words({}), "");
   assert.equal(words({ unread: 3, notify: "all" }), "3 unread");
   assert.equal(words({ unread: 3, mentions: 1 }), "1 mention");
@@ -26,6 +26,10 @@ test("muted for good, or until a time that has not come", () => {
   assert.equal(look({ unread: 3, notify: "muted" }), " muted");
   assert.equal(look({ mutedUntil: Date.now() + 60_000 }), " muted");
   assert.equal(look({ mutedUntil: Date.now() - 60_000 }), "");
+  // Said as well, its colour alone tells nobody who cannot see it.
+  const words = (over: Partial<ChannelSummary>) => rowState(channel(over), en).stateText;
+  assert.equal(words({ notify: "muted" }), "Muted");
+  assert.equal(words({ kind: "direct", unread: 2, mutedUntil: Date.now() + 60_000 }), "2 unread, Muted");
 });
 
 test("a voice room has its own icon, before one that somebody chose", () => {

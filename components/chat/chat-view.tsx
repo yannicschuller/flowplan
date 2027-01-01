@@ -67,7 +67,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
   const words = useChatWords(list?.channels ?? NO_CHANNELS);
   const mayCreate = ctx.writableSpaces === null || ctx.writableSpaces.size > 0;
   const row = (c: ChannelSummary) => {
-    const { badge, unreadText, className } = rowState(c, t);
+    const { badge, stateText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== ctx.me.id);
     return (
       <li key={c.id}>
@@ -75,7 +75,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           <ConversationIcon conversation={c} userId={ctx.me.id} />
           <span className="chat-overview-name">
             {conversationTitle(c, ctx.me.id, words)}
-            {unreadText && <span className="sr-only">, {unreadText}</span>}
+            {stateText && <span className="sr-only">, {stateText}</span>}
           </span>
           {c.joined === false && <span className="chip">{t("Nicht beigetreten", "Not joined")}</span>}
           {c.kind === "direct" && others.length === 1 && <PresenceDot presence={presence[others[0].id]} withStatus />}

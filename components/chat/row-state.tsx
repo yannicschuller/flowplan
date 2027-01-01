@@ -1,7 +1,7 @@
 "use client";
 // What a conversation's row shows, the same in the sidebar (chat-nav.tsx) and
-// in the overview (chat-view.tsx): its icon, its unread messages in words for
-// the row's name, and whether it is muted.
+// in the overview (chat-view.tsx): its icon, and in words for the row's name
+// its unread messages and whether it is muted, which only its colour shows.
 import type { ReactNode } from "react";
 import { Hash, Lock, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "../ui";
@@ -10,7 +10,7 @@ import type { ChannelSummary } from "@/lib/chat";
 
 export function rowState(c: ChannelSummary, t: (de: string, en: string) => string) {
   const badge = badgeOf(c);
-  const unreadText =
+  const unread =
     badge.count > 0
       ? c.mentions > 0 && c.kind === "channel"
         ? c.mentions === 1 ? t("1 Erwähnung", "1 mention") : t(`${c.mentions} Erwähnungen`, `${c.mentions} mentions`)
@@ -19,7 +19,8 @@ export function rowState(c: ChannelSummary, t: (de: string, en: string) => strin
         ? t("Neue Nachrichten", "New messages")
         : "";
   const muted = c.notify === "muted" || (c.mutedUntil ?? 0) > Date.now();
-  return { badge, unreadText, className: `${badge.count || badge.dot ? " unread" : ""}${muted ? " muted" : ""}` };
+  const stateText = [unread, muted && t("Stumm", "Muted")].filter(Boolean).join(", ");
+  return { badge, stateText, className: `${badge.count || badge.dot ? " unread" : ""}${muted ? " muted" : ""}` };
 }
 
 // `children`: on the picture of a direct message's person (who is online).

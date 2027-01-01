@@ -114,7 +114,7 @@ export default function ChatNav({
   );
   const row = (c: ChannelSummary) => {
     const title = conversationTitle(c, userId, words);
-    const { badge, unreadText, className } = rowState(c, t);
+    const { badge, stateText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== userId);
     return (
       <a
@@ -122,7 +122,7 @@ export default function ChatNav({
         href={`#${chatHash(c.id)}`}
         className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${className}`}
         aria-current={current === c.id ? "page" : undefined}
-        aria-label={unreadText ? `${title}, ${unreadText}` : title}
+        aria-label={stateText ? `${title}, ${stateText}` : title}
         data-chat-conversation={c.id}
         data-open-place=""
         onClick={(e) => {
