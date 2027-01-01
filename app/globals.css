@@ -45906,7 +45906,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   border-radius: var(--radius-md);
 }
 @media (hover: hover) {
-  .notebook-cell:has(.notebook-cell-open:hover) {
+  .notebook-cell:not(.is-selected):has(.notebook-cell-open:hover) {
     background: var(--hover);
   }
 }
