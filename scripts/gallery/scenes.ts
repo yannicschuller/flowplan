@@ -12051,7 +12051,7 @@ const dialogScenes: Scene[] = [
     id: "subspace-overview",
     group: "Pages",
     title: "Overview of a sub-space with separate access",
-    covers: ["components/subspace-overview.tsx"],
+    covers: ["components/subspace-overview.tsx", "app/subspaces.css"],
     steps: async (page, ctx) => {
       const { workspaceId, spaceId } = ctx.ids;
       const id = (await ctx.command({ action: "space.create", workspaceId, name: `Purchasing ${ctx.variant.id}`, parentId: spaceId, private: true })).id as string;

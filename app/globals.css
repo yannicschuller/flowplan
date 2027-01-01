@@ -3781,8 +3781,11 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   }
 }
 @media (pointer: coarse) {
+  .subpages > button:not(.text-button),
+  .subpage-group-list > button,
+  .record-subpages .record-subpage,
   .linked-subpage {
-    min-height: 44px;
+    min-height: var(--control-touch);
   }
 }
 /* Above the document (#449): directly below the properties; an empty
@@ -23795,6 +23798,36 @@ th[data-field-drop] {
 }
 .journal-daybar-events small {
   color: var(--muted);
+}
+/* For a finger: 44 px for each choice, and an area as high around the links,
+   with the rows as far apart as these need. */
+@media (pointer: coarse) {
+  .journal-daybar,
+  .journal-daybar-place,
+  .journal-daybar-events li {
+    row-gap: var(--space-5);
+  }
+  .journal-daybar-events ul {
+    gap: calc(var(--control-touch) - 1.5em);
+  }
+  .journal-daybar .journal-daybar-tracker {
+    flex-wrap: wrap;
+    min-height: var(--control-touch);
+  }
+  .journal-scale button {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .journal-daybar-place > a,
+  .journal-daybar-events li > a {
+    position: relative;
+  }
+  .journal-daybar-place > a::after,
+  .journal-daybar-events li > a::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
 }
 /* Below a day page: records completed that day (#169). */
 .journal-completed {

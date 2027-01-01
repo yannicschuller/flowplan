@@ -450,6 +450,10 @@ test("a booking page in a frame of an allowed website, the visitor becomes a con
 
     await own.getByRole("button", { name: /^Kennenlernen/ }).click();
     await dialog.getByRole("tab", { name: "Buchen" }).click();
+    // Each reminder is a row for a finger.
+    const reminders = dialog.getByRole("group", { name: "Erinnerungen" }).locator("label");
+    await expect(reminders.first()).toBeVisible();
+    if (phone) for (const row of await reminders.all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await dialog.getByLabel("Besucher eintragen in").selectOption({ label: people });
     await picture(own, "2-contacts");
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();

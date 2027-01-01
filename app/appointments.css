@@ -467,6 +467,15 @@ html:has(.booking-embed-clear) {
 .booking-holidays small {
   color: var(--muted);
 }
+@media (pointer: coarse) {
+  .booking-reminders {
+    row-gap: 0;
+  }
+  .booking-reminders label,
+  .booking-holidays label {
+    min-height: var(--control-touch);
+  }
+}
 /* Links for one booking: labels above their fields, side by side while
    there is room. */
 .booking-link-form {
