@@ -32,15 +32,19 @@ const fromPayload = async (id: string) => {
 export const TRASH_WITH_HEADS = "row_trash t LEFT JOIN row_trash_heads h ON h.id=t.id";
 export const readTrashHead = async (r: { id: string; head: string | null }): Promise<TrashHead | null> =>
   r.head ? (JSON.parse(r.head) as TrashHead) : await fromPayload(r.id);
-export const keepTrashHead = async (id: string, head: TrashHead) =>
+// `missing`: only when it has none – one written meanwhile (restored and
+// deleted again, with other rights) is the newer one.
+export const keepTrashHead = async (id: string, head: TrashHead, missing = false) =>
   await run(
-    "INSERT INTO row_trash_heads(id,head) SELECT id,? FROM row_trash WHERE id=? ON CONFLICT(id) DO UPDATE SET head=excluded.head",
+    `INSERT INTO row_trash_heads(id,head) SELECT id,? FROM row_trash WHERE id=? ON CONFLICT(id) DO ${missing ? "NOTHING" : "UPDATE SET head=excluded.head"}`,
     JSON.stringify(head),
     id,
   );
 export async function keepMissingTrashHeads() {
   for (const { id } of await all<{ id: string }>("SELECT t.id FROM row_trash t WHERE NOT EXISTS(SELECT 1 FROM row_trash_heads h WHERE h.id=t.id)")) {
     const head = await fromPayload(id);
-    if (head) await keepTrashHead(id, head);
+    if (head) await keepTrashHead(id, head, true);
+    // Megabytes each: other requests go first between two.
+    await new Promise((resolve) => setImmediate(resolve));
   }
 }

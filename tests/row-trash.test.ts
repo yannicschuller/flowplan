@@ -17,6 +17,7 @@ const { replaceRowDocument } = await import("../lib/row-documents");
 const { trashCounts } = await import("../lib/trash");
 const { keepMissingTrashHeads } = await import("../lib/row-trash-head");
 const { statementsOf } = await import("./helpers/statements");
+const { database: openDatabase } = await import("../lib/db-driver");
 
 async function account(name: string) {
   const uid = id();
@@ -314,6 +315,34 @@ test("emptying the trash deletes all of its records, not the newest 500", async 
     await run("INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) SELECT ?,page_id,workspace_id,title,payload,deleted_by FROM row_trash WHERE id=?", id(), row);
   assert.equal((await listRowTrash(owner, wid)).length, 500);
   assert.equal((await trashCounts(owner, wid)).records, 701);
+  // Their heads are added with a turn for other requests after each.
+  let turns = 0;
+  let next = setImmediate(function count() {
+    turns++;
+    next = setImmediate(count);
+  });
+  await keepMissingTrashHeads();
+  clearImmediate(next);
+  assert.ok(turns >= 700, String(turns));
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM row_trash t WHERE NOT EXISTS(SELECT 1 FROM row_trash_heads h WHERE h.id=t.id)"))!.n), 0);
+  // Restored and deleted again while its old payload was read: its new head stays.
+  const head = async () => (await one<{ head: string }>("SELECT head FROM row_trash_heads WHERE id=?", row))!.head;
+  const newer = (await head()).replace('"inherit"', '"private"');
+  assert.match(newer, /"private"/);
+  await run("DELETE FROM row_trash_heads WHERE id=?", row);
+  const driver = openDatabase(),
+    read = driver.one;
+  driver.one = (async (sql: string, ...params: never[]) => {
+    const found = await read.call(driver, sql, ...params);
+    if (sql.startsWith("SELECT payload FROM row_trash ")) await run("INSERT INTO row_trash_heads(id,head) VALUES(?,?)", row, newer);
+    return found;
+  }) as never;
+  try {
+    await keepMissingTrashHeads();
+  } finally {
+    driver.one = read;
+  }
+  assert.equal(await head(), newer);
   const { result, statements } = await statementsOf(() => command(owner, { action: "trash.empty", workspaceId: wid }));
   assert.equal((result as { records: number }).records, 701);
   assert.equal(statements.filter((s) => s.startsWith("DELETE FROM page_ink ")).length, 1);
