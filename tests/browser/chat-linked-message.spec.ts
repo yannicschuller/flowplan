@@ -104,7 +104,10 @@ test("from a linked message far back one gets to the newest, and a message writt
 
     // More unread than one page holds: the "Neu" line stands above the first
     // unread message all the same, and the conversation opens there.
-    await expect.poll(() => read.at(-1), { timeout: 15_000 }).toBe(161);
+    // (The own message is read with being sent; the page says so only when it
+    // had not marked the others yet.)
+    const stored = () => (db.prepare("SELECT read_seq FROM chat_reads WHERE channel_id=? AND user_id=?").get(channel, lena) as { read_seq: number }).read_seq;
+    await expect.poll(stored, { timeout: 15_000 }).toBe(161);
     await page.goto("about:blank");
     db.prepare("UPDATE chat_reads SET read_seq=100 WHERE channel_id=? AND user_id=?").run(channel, lena);
     await page.goto(`${origin}/#chat/${channel}`);
