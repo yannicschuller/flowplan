@@ -26,6 +26,7 @@ import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant 
 import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
 import { desktopApp } from "@/lib/native-app";
 import { api, ApiError, isTransient } from "../ui";
+import { keepPlace, placeOf, takePlace } from "./call-place";
 import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/lib/calls/video-effects";
 import {
   camera,
@@ -289,29 +290,6 @@ export function devicePeers(people: Participant[], self: string) {
     for (const d of p.devices ?? []) if (d.peer !== self) out.push({ id: d.peer, person: p, media: d.media, hand: d.hand });
   }
   return out;
-}
-
-// A page reloaded while it still joined: the server may have let this tab in
-// and not know that it went. Joining again as the same tab takes that place
-// over at once, instead of asking about "another device". Written only when
-// the page goes and taken once, soon: a duplicated tab copies the storage, and
-// two tabs must never be the same one.
-const PLACE = "flowplan:call-place";
-const PLACE_MS = 60_000;
-const placeOf = (context: CallContext, userId: string) => `${context.kind}:${context.id}:${userId}`;
-function keepPlace(place: string, client: string) {
-  try {
-    sessionStorage.setItem(PLACE, JSON.stringify({ place, client, at: Date.now() }));
-  } catch {}
-}
-function takePlace(place: string): string | null {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(PLACE) ?? "null") as { place?: unknown; client?: unknown; at?: unknown } | null;
-    sessionStorage.removeItem(PLACE);
-    return kept?.place === place && typeof kept.client === "string" && Math.abs(Date.now() - Number(kept.at)) < PLACE_MS ? kept.client : null;
-  } catch {
-    return null;
-  }
 }
 
 // Where the session talks to: the members' /api/calls, or a meeting's guest

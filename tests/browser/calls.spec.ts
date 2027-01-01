@@ -322,8 +322,13 @@ test("a page reloaded while it joins a call is back in it without a question", a
   await page.getByRole("button", { name: "Anruf starten" }).click();
   await skipCheck(page);
   expect(await joined.promise).toBe(200);
-  await page.reload();
-  await page.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 30_000 });
+  await page.reload({ waitUntil: "commit" });
+  // Its own place is no other device's in the bar at the top either.
+  await page.waitForResponse(/\/api\/calls\/mine/);
+  const join = page.getByRole("button", { name: "Anruf läuft – beitreten" });
+  await expect(join).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".other-device-call")).toHaveCount(0);
+  await join.click();
   await skipCheck(page);
   const panel = page.locator(".side-panel-call");
   await expect(panel.getByRole("button", { name: "Auflegen" })).toBeVisible({ timeout: 15_000 });
