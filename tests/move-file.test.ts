@@ -2,10 +2,10 @@
 // another volume) – rename() fails with EXDEV there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { moveFile } from "../lib/move-file";
+import { moveFile, storeFile } from "../lib/move-file";
 
 const crossDevice = () => {
   throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
@@ -35,4 +35,26 @@ test("other errors still fail, and a failed copy leaves no partial file", () => 
   assert.throws(() => moveFile(join(dir, "missing"), join(dir, "b"), crossDevice), /ENOENT/);
   assert.deepEqual(readdirSync(dir), []);
   void renameSync;
+});
+
+test("a backup's copy is stored without holding the server up: moved, copied onto another file system, or kept for a second target", async () => {
+  const from = mkdtempSync(join(tmpdir(), "move-file-from-"));
+  const to = mkdtempSync(join(tmpdir(), "move-file-to-"));
+  const source = join(from, "copy.sqlite");
+  writeFileSync(source, "daten");
+  await storeFile(source, join(to, "a"), { keep: true });
+  assert.ok(existsSync(source), "still there for the SFTP target");
+  await storeFile(source, join(to, "b"), { rename: crossDevice });
+  assert.ok(!existsSync(source));
+  await storeFile(join(to, "b"), join(to, "c"));
+  assert.deepEqual(readdirSync(to).sort(), ["a", "c"], "no .part file left");
+  for (const name of ["a", "c"]) assert.equal(readFileSync(join(to, name), "utf8"), "daten");
+  // A failed copy leaves neither half a file nor one under the final name.
+  await assert.rejects(storeFile(source, join(to, "d"), { keep: true }), /ENOENT/);
+  await assert.rejects(storeFile(source, join(to, "d"), { rename: crossDevice }), /ENOENT/);
+  assert.deepEqual(readdirSync(to).sort(), ["a", "c"]);
+  // Nor when it was copied and cannot take its place.
+  mkdirSync(join(to, "e"));
+  await assert.rejects(storeFile(join(to, "c"), join(to, "e"), { keep: true }));
+  assert.deepEqual(readdirSync(to).sort(), ["a", "c", "e"]);
 });

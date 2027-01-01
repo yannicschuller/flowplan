@@ -26,6 +26,7 @@ class FakeBridge implements AppOfflineBridge {
   unreachable = false;
   caches = new Map<string, Map<string, StoredEntry>>();
   handed: string[] = [];
+  read: string[] = [];
   async names() {
     return [...this.caches.keys()];
   }
@@ -33,6 +34,7 @@ class FakeBridge implements AppOfflineBridge {
     return [...(this.caches.get(cache)?.keys() || [])];
   }
   async match(cache: string | null, key: string) {
+    this.read.push(key);
     if (cache !== null) return this.caches.get(cache)?.get(key) ?? null;
     for (const entries of this.caches.values()) if (entries.has(key)) return entries.get(key)!;
     return null;
@@ -250,6 +252,91 @@ for (const [name, within] of [
     });
   });
 }
+
+// Every read of the app's copy goes through the bridge as base64, and the app
+// asks for a refresh at every return to it.
+test("the app: a refresh without news reads nothing back, one with news reads each entry once", async () => {
+  const server = new Server(6);
+  const base = `/api/pages/${id(1)}`;
+  const row = `${base}/rows/${ROW}`;
+  const file = `/api/files/${FILE}`;
+  server.bodies.set(base, { rows: [{ id: ROW }] });
+  server.bodies.set(row, { html: `<img src="${file}">` });
+  await inApp(server, { ...START, includeRecords: true }, async (copy) => {
+    const bridge = copy.bridge!;
+    const content = () => bridge.read.filter((key) => key !== "/__flowplan-offline" && !key.startsWith("/_next/"));
+    const refresh = async () => {
+      bridge.read = [];
+      server.asked = [];
+      assert.equal(await copy.run(), "done");
+      return copy.marker();
+    };
+    await copy.run(true);
+    const first = await copy.marker();
+    assert.ok(await copy.has(file));
+    // Nothing new: the date and the position move on, the rest stays as it was.
+    const second = await refresh();
+    assert.deepEqual(content(), []);
+    assert.deepEqual({ ...second, lastRefresh: 0, cursor: "", settled: "" }, { ...first, lastRefresh: 0, cursor: "", settled: "" });
+    assert.notEqual(second.cursor, first.cursor);
+    // A changed page: each entry once.
+    server.changed = [id(2)];
+    await refresh();
+    assert.deepEqual(pagesAsked(server), [`/api/pages/${id(2)}`]);
+    assert.deepEqual(content().sort(), [...new Set(content())].sort());
+    server.changed = [];
+    await refresh();
+    assert.deepEqual(content(), []);
+    // The sizes come from the app where it knows them.
+    (bridge as AppOfflineBridge).sizes = async (cache) => [...(bridge.caches.get(cache) || [])].map(([key, entry]) => [key, (entry.body.length / 4) * 3 - (entry.body.match(/=*$/)?.[0].length ?? 0)]);
+    const bytes = (await copy.marker()).bytes;
+    server.changed = [id(2)];
+    const counted = await refresh();
+    server.changed = [];
+    assert.ok(!content().includes(file));
+    assert.equal(counted.bytes, bytes);
+  });
+});
+
+test("the app: whatever is missing or set differently ends the quiet refreshes", async () => {
+  const server = new Server(4);
+  await inApp(server, START, async (copy) => {
+    const bridge = copy.bridge!;
+    const again = async () => {
+      server.asked = [];
+      assert.equal(await copy.run(), "done");
+      return server.asked;
+    };
+    const change = async (next: Partial<OfflineMarker>) => bridge.put("flowplan-settings", "/__flowplan-offline", await responseEntry(json({ ...(await copy.marker()), ...next })));
+    await copy.run(true);
+    assert.equal((await again()).length, 3, "the workspace, the changes and the list of files");
+    // An entry the app lost (it was ended before it had noted it).
+    await bridge.delete("flowplan-data-v1", `/api/pages/${id(3)}`);
+    assert.ok((await again()).includes(`/api/pages/${id(3)}`));
+    await bridge.delete("flowplan-static-B1", BUILD_FILE);
+    assert.ok((await again()).includes(BUILD_FILE));
+    // "Also store record contents and files", switched on just now.
+    server.bodies.set(`/api/pages/${id(1)}`, { html: `<img src="/api/files/${FILE}">` });
+    server.changed = [id(1)];
+    await again();
+    server.changed = [];
+    await again();
+    assert.ok(!(await copy.has(`/api/files/${FILE}`)));
+    await change({ includeRecords: true });
+    assert.ok((await again()).includes(`/api/files/${FILE}`));
+    // The service worker (or an older version of this page) refreshed in between.
+    await again();
+    const before = (await copy.marker()).settled;
+    await change({ cursor: "elsewhere" });
+    await again();
+    assert.notEqual((await copy.marker()).settled, before);
+    // A page moved to another space.
+    const pages = server.pages;
+    server.pages = () => pages().slice(0, 3);
+    await again();
+    assert.ok(!(await copy.has(`/api/pages/${id(4)}`)));
+  });
+});
 
 // The reporter's case as the iPhone app makes it: "Also store record contents
 // and files" with a file over the app's 25 MB. Every run was incomplete, so

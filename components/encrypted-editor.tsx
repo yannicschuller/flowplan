@@ -70,6 +70,7 @@ import { BlockIdAttribute, blockLinkHref, linkableBlockAt, linkableBlocks, newBl
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast } from "./toast";
 import { shortcutLetter } from "@/lib/keymap";
+import { LiveSource } from "./live-source";
 
 type LogEntry = { seq: number; version: number; data: string };
 type Log = { keyVersion: number; snapshot: { upto: number; version: number; data: string } | null; updates: LogEntry[]; more: boolean; pending: number };
@@ -415,10 +416,10 @@ export default function EncryptedEditor({
     status("loading");
     void load();
     const poll = setInterval(() => void load(), 20_000);
-    let source: EventSource | null = null;
+    let source: LiveSource | null = null;
     if (typeof EventSource !== "undefined") {
       const params = new URLSearchParams({ page: pageId, generation: "e2ee", client: liveId });
-      source = new EventSource(`/api/documents/live?${params}`);
+      source = new LiveSource(`/api/documents/live?${params}`);
       source.onmessage = (event) => {
         let message: { type: string } & Partial<LogEntry>;
         try {

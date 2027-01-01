@@ -56,6 +56,7 @@ export type LiveEnv = {
   channel?: ((name: string) => { postMessage(m: Relay): void; onmessage: ((e: { data: Relay }) => void) | null; close(): void }) | null;
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (t: unknown) => void;
+  random?: () => number;
   // The tab (tests run several in one process; a browser tab has one).
   scope?: object;
 };
@@ -66,7 +67,14 @@ export type LiveEnv = {
 // monitor (60 × 401 in 10 minutes). A "ready" starts over.
 export const RETRY_MS = 30_000;
 export const MAX_RETRY_MS = 10 * 60_000;
-export const retryDelay = (failures: number) => Math.min(RETRY_MS * 2 ** Math.max(0, failures - 1), MAX_RETRY_MS);
+// The first time after a stream that worked: usually the server restarted
+// and answers again within seconds; until then there are no chat messages,
+// call rings or "… is typing".
+export const FIRST_RETRY_MS = 5_000;
+export const retryDelay = (failures: number) => (failures < 1 ? FIRST_RETRY_MS : Math.min(RETRY_MS * 2 ** (failures - 1), MAX_RETRY_MS));
+// All browsers lose their stream at the same moment: each comes back at one
+// of its own, up to a quarter earlier or later.
+const spread = (ms: number, random: () => number) => Math.round(ms * (0.75 + random() / 2));
 const CLOSED = 2;
 
 function browserEnv(): LiveEnv {
@@ -80,28 +88,32 @@ function browserEnv(): LiveEnv {
 }
 
 // The stream itself: parsed messages, the live state, reopened after
-// RETRY_MS when the browser gave up on it.
+// retryDelay when the browser gave up on it.
 export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env: LiveEnv): () => void {
   let source: SourceLike | null = null,
     retry: unknown = null,
     stopped = false,
     live = false,
-    failures = 0;
+    // Failures in a row; none yet after a stream that worked.
+    failures = 1;
   const setLive = (value: boolean) => {
     if (value === live) return;
     live = value;
     handlers.state(value);
   };
-  const again = () => {
+  const again = (revoked = false) => {
     source?.close();
     source = null;
     setLive(false);
     if (!stopped && retry === null) {
-      failures++;
-      retry = env.setTimeout(() => {
-        retry = null;
-        open();
-      }, retryDelay(failures));
+      if (revoked) failures = Math.max(failures, 1);
+      retry = env.setTimeout(
+        () => {
+          retry = null;
+          open();
+        },
+        spread(retryDelay(failures++), env.random ?? Math.random),
+      );
     }
   };
   const open = () => {
@@ -115,7 +127,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
       } catch {
         return;
       }
-      if (event.type === "revoked") return again();
+      if (event.type === "revoked") return again(true);
       if (event.type === "ready") {
         failures = 0;
         setLive(true);

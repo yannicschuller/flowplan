@@ -22,9 +22,11 @@ import { all, one, sql } from "./db";
 import { database, rows as allRows } from "./api";
 import { requirePage, pageRole } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
+import { underProtection } from "./protected-pages";
+import { offThread } from "./worker-pool";
 import { isEncryptedPage } from "./e2ee-server";
 import { visibleFields } from "./field-access";
-import { queryDatabaseRows, type DatabaseQuery } from "./database-query";
+import { comparesComputed, queryDatabaseRows, type DatabaseQuery } from "./database-query";
 import { presentRows, rowsCursor, slimRow } from "./row-delta";
 import { calculationFor, columnSummary, type ColumnSummary } from "./database-summary";
 import { databaseCsv, type CsvContext } from "./database-csv";
@@ -122,21 +124,75 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   const query = (request.query || "").slice(0, 200);
   const names = await labels(user, page, stored.settings?.sprints);
   const options = { query, searchIn: request.searchIn, role, labels: { members: names.members, sprints: names.sprints } };
+  const offset = Math.max(0, Math.floor(request.offset || 0));
+  const limit = Math.min(WINDOW_MAX, Math.max(1, Math.floor(request.limit || 200)));
+  if (!request.summaries && comparesComputed(fields, view, query)) {
+    const order = await keptOrder(user, page, role, stored.version, fields, view, cursor, options, !request.ids && !offset);
+    if (request.ids) return { ids: order.slice(0, ROWS_BULK_MAX + 1), total: order.length, cursor };
+    const records = await storedRows(page.id, order.slice(offset, offset + limit).map((r) => r.id));
+    return { total: order.length, offset, rows: slim(await presentRows(user, page, records, { only: true })), cursor };
+  }
   if (request.ids) {
     // One more than a bulk action takes: the view then says it is too many.
     const found = await queryDatabaseRows(user, page, fields, view, { ...options, limit: ROWS_BULK_MAX + 1, stored: true });
     return { ids: found.rows.map((r) => ({ id: r.id, version: r.version })), total: found.total, cursor };
   }
   if (request.summaries) return await viewSummaries(user, page, role, stored.version, fields, view, cursor, options);
-  const offset = Math.max(0, Math.floor(request.offset || 0));
-  const limit = Math.min(WINDOW_MAX, Math.max(1, Math.floor(request.limit || 200)));
   const found = await queryDatabaseRows(user, page, fields, view, { ...options, offset, limit, stored: true });
   return { total: found.total, offset, rows: slim(await presentRows(user, page, found.rows, { only: true })), cursor };
 }
 
-// Kept per reader, view and state of the records (the cursor moves with
-// every change this reader may see), for a minute at most: formulas with
-// now() change without one. A few views of a few databases at a time.
+// What a result over all of a view's records is kept under: the reader,
+// the view and the state of the records (the cursor moves with every
+// change this reader may see). `related`: a rollup sums up records of
+// related databases, so their changes count too (one level; deeper ones
+// wait until the result is worked out again).
+async function stateKey(user: Identity, page: Page, role: Role | null, version: unknown, fields: Field[], view: View, cursor: string, options: DatabaseQuery, related: boolean) {
+  const pages = related ? [...new Set(fields.flatMap((f) => (f.type === "relation" && f.relationPage && f.relationPage !== page.id ? [f.relationPage] : [])))].sort() : [];
+  const seqs = pages.length ? await all<{ page_id: string; seq: number; reset: number }>(`SELECT page_id,seq,reset FROM row_seq WHERE page_id IN ${sql.jsonValues()}`, JSON.stringify(pages)) : [];
+  return JSON.stringify([page.id, user.id, role, version, cursor, view, options.query, options.searchIn ?? "", fields.map((f) => f.id), seqs.map((r) => `${r.page_id}:${r.seq}:${r.reset}`).sort()]);
+}
+// The records of a view that is filtered, sorted or searched by computed
+// cells: every window of it would compute and compare all of them again.
+// Worked out with the first window, in a worker thread when one is free,
+// and kept for the windows after it, the further parts of a refresh and
+// "select all"; the first window of the next load works it out anew. Only
+// ids and versions, a few lists for a minute; each window's records are
+// read, and the rights to them checked, when it is asked for.
+type Order = { id: string; version: number }[];
+const ORDERS_KEPT = 8;
+const ORDER_TTL = 60_000;
+// By reader, view and search: a list of another state replaces the last.
+const orders = new Map<string, { state: string; order: Promise<Order>; timer?: NodeJS.Timeout }>();
+function dropOrder(name: string) {
+  clearTimeout(orders.get(name)?.timer);
+  orders.delete(name);
+}
+async function keptOrder(user: Identity, page: Page, role: Role | null, version: unknown, fields: Field[], view: View, cursor: string, options: DatabaseQuery, anew: boolean): Promise<Order> {
+  const name = JSON.stringify([page.id, user.id, view.id, options.query, options.searchIn ?? ""]);
+  const state = await stateKey(user, page, role, version, fields, view, cursor, options, true);
+  const kept = orders.get(name);
+  if (!anew && kept?.state === state) return await kept.order;
+  const args = [user, page.id, view.id, options.query, options.searchIn] as Parameters<typeof viewOrder>;
+  // A protected space is unlocked on this thread (lib/page-open.ts).
+  const order = (await underProtection(page.id)) ? viewOrder(...args) : offThread("view.order", args, () => viewOrder(...args), { ifFree: true });
+  const entry: { state: string; order: Promise<Order>; timer?: NodeJS.Timeout } = { state, order };
+  dropOrder(name);
+  orders.set(name, entry);
+  while (orders.size > ORDERS_KEPT) dropOrder(orders.keys().next().value!);
+  const drop = () => {
+    if (orders.get(name) === entry) dropOrder(name);
+  };
+  order.then(() => {
+    if (orders.get(name) !== entry) return;
+    entry.timer = setTimeout(drop, ORDER_TTL);
+    entry.timer.unref();
+  }, drop);
+  return await order;
+}
+
+// Formulas with now() change without a change of the records: a minute at
+// most. A few views of a few databases at a time.
 const SUMMARIES_KEPT = 64;
 const SUMMARIES_TTL = 60_000;
 const keptSummaries = new Map<string, { at: number; value: RowSummaries }>();
@@ -151,13 +207,7 @@ async function viewSummaries(
   options: DatabaseQuery,
 ): Promise<RowSummaries> {
   const totalled = view.type === "table" ? fields.filter((f) => summarised(view, f)) : [];
-  // A rollup sums up records of related databases: their changes count too
-  // (one level; deeper ones wait for the minute).
-  const related = totalled.some((f) => f.type === "rollup" || f.type === "formula")
-    ? [...new Set(fields.flatMap((f) => (f.type === "relation" && f.relationPage && f.relationPage !== page.id ? [f.relationPage] : [])))].sort()
-    : [];
-  const seqs = related.length ? await all<{ page_id: string; seq: number; reset: number }>(`SELECT page_id,seq,reset FROM row_seq WHERE page_id IN ${sql.jsonValues()}`, JSON.stringify(related)) : [];
-  const key = JSON.stringify([page.id, user.id, role, version, cursor, view, options.query, options.searchIn ?? "", fields.map((f) => f.id), seqs.map((r) => `${r.page_id}:${r.seq}:${r.reset}`).sort()]);
+  const key = await stateKey(user, page, role, version, fields, view, cursor, options, totalled.some((f) => f.type === "rollup" || f.type === "formula"));
   const kept = keptSummaries.get(key);
   if (kept && Date.now() - kept.at < SUMMARIES_TTL) return kept.value;
   // Only the cells the footer sums up, computed where they must be.
@@ -175,15 +225,21 @@ async function viewSummaries(
 // The ids of the records a view shows, in its order, filtered and searched
 // on the server (the server-side PDF of a view, #1205, lib/export-content.ts).
 export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = ""): Promise<string[]> {
+  return (await viewOrder(user, pageId, viewId, query)).map((r) => r.id);
+}
+// The same with their versions; also a job of the worker threads
+// (lib/worker-jobs.ts).
+export async function viewOrder(user: Identity, pageId: string, viewId: string, query = "", searchIn?: string): Promise<Order> {
   const { page, role, stored, fields } = await readableDatabase(user, pageId);
   const view = viewOf(stored.views, viewId);
   const names = await labels(user, page, stored.settings?.sprints);
-  const found = await queryDatabaseRows(user, page, fields, view, { query: query.slice(0, 200), role, labels: { members: names.members, sprints: names.sprints }, stored: true });
-  return found.rows.map((r) => r.id);
+  const found = await queryDatabaseRows(user, page, fields, view, { query: query.slice(0, 200), searchIn, role, labels: { members: names.members, sprints: names.sprints }, stored: true });
+  return found.rows.map((r) => ({ id: r.id, version: r.version }));
 }
 // Records by id in this order, with their stored cells (visibility is
 // checked again by presentRows()).
 async function storedRows(pageId: string, ids: string[]) {
+  if (!ids.length) return [];
   const byId = new Map(
     (await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN (${ids.map(() => "?").join(",")})`, pageId, ...ids)).map((r) => [r.id, { ...r, cells: JSON.parse(r.cells) as Row["cells"] }]),
   );

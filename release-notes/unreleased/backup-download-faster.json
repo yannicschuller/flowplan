@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Instanzsicherung und Arbeitsbereichsarchiv laden mit vielen Fotos, Videos und PDFs mehrfach so schnell herunter: Was schon komprimiert ist, wird nicht noch einmal komprimiert. Eine währenddessen gelöschte Datei hält den Download nicht mehr an, und ein Abbruch lässt nichts zurück.",
+  "en": "Instance backups and workspace archives with many photos, videos and PDFs download several times faster: what is compressed already is not compressed again. A file deleted meanwhile no longer leaves the download standing still, and cancelling leaves nothing behind.",
+  "fr": "Les sauvegardes d’instance et les archives d’espace riches en photos, vidéos et PDF se téléchargent plusieurs fois plus vite : ce qui est déjà compressé ne l’est plus une seconde fois. Un fichier supprimé entre-temps ne fige plus le téléchargement, et une annulation ne laisse rien.",
+  "zh": "包含大量照片、视频和 PDF 的实例备份与工作区归档，下载速度提高数倍：已压缩的内容不再重复压缩。下载期间若有文件被永久删除，下载不会再卡住；取消下载也不会留下数据库副本。"
+}

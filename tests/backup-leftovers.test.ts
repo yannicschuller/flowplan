@@ -18,7 +18,7 @@ delete process.env.S3_BUCKET;
 delete process.env.FLOWPLAN_ENCRYPTION_KEY;
 const { run, id } = await import("../lib/db");
 const { runScheduledBackup, backupDue, backupRuns, ABANDONED } = await import("../lib/scheduled-backup");
-const { sweepCopies, roomForCopy, copyPath } = await import("../lib/backup-copy");
+const { sweepCopies, sweepTemporary, roomForCopy, copyPath } = await import("../lib/backup-copy");
 const { STALE_MS } = await import("../lib/run-lock");
 
 const uid = id();
@@ -38,21 +38,45 @@ test("the next run sweeps the copies of killed runs; another owner's and fresh l
   const legacyFresh = file("backup-ca3b39b3-7b8f-4bfb-990a-f407692fb965.sqlite");
   const mine = file("backup-scheduled-0b6a.sqlite");
   const sealedHalf = file("backup-scheduled-0b6a.sqlite.enc");
+  const journal = file("backup-scheduled-0b6a.sqlite-journal");
   const sftp = file("backup-sftp-77aa.sqlite");
   const other = file("import-upload.zip", 5 * 3600_000);
   const swept = sweepCopies("scheduled");
-  assert.equal(swept.length, 3);
-  assert.ok(!existsSync(legacyOld) && !existsSync(mine) && !existsSync(sealedHalf));
+  assert.equal(swept.length, 4);
+  assert.ok(!existsSync(legacyOld) && !existsSync(mine) && !existsSync(sealedHalf) && !existsSync(journal));
   assert.ok(existsSync(legacyFresh) && existsSync(sftp) && existsSync(other));
   assert.match(copyPath("sftp"), /backup-sftp-[^/]+\.sqlite$/);
+});
+
+test("what a killed download, upload or import left goes after a day", () => {
+  const day = 25 * 3600_000;
+  const uuid = "c5d830b1-1a6f-4e4e-8b22-cdf403a03713";
+  const names = [`instance-${uuid}.sqlite`, `instance-${uuid}.sqlite-journal`, `instance-upload-${uuid}.zip`, `instance-upload-${uuid}.zip.plain`, `upload-${uuid}.zip`];
+  const old = names.map((name) => file(name, day));
+  const folder = join(tmp, `archive-${uuid}`);
+  mkdirSync(folder);
+  writeFileSync(join(folder, "1"), "unpacked");
+  utimesSync(folder, (Date.now() - day) / 1000, (Date.now() - day) / 1000);
+  // Under way, or somebody else's.
+  const fresh = file(`instance-${uuid.replace("c5", "d5")}.sqlite`);
+  const move = file(`move-snapshot-${uuid}.sqlite`, day);
+  assert.equal(sweepTemporary().length, 6);
+  assert.ok(![...old, folder].some((path) => existsSync(path)));
+  assert.ok(existsSync(fresh) && existsSync(move));
 });
 
 test("a run removes what killed runs left and its own copy", async () => {
   file("backup-scheduled-dead1.sqlite");
   file("backup-scheduled-dead2.sqlite");
+  const folder = join(dir, "backups");
+  mkdirSync(folder, { recursive: true });
+  // Killed while the copy went to a mounted folder.
+  writeFileSync(join(folder, "flowplan-2026-01-02-03-04.sqlite.4711.part"), "half");
+  writeFileSync(join(folder, "notes.part"), "somebody's own");
   const result = await runScheduledBackup(Date.now());
   assert.equal(result.error, null);
   assert.deepEqual(readdirSync(tmp).filter((n) => n.startsWith("backup-scheduled-")), []);
+  assert.deepEqual(readdirSync(folder).sort(), [result.name, "notes.part"].sort());
 });
 
 test("a run whose process was killed counts as failed; the next try waits an hour", async () => {

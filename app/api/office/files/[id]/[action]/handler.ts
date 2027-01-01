@@ -12,7 +12,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, HttpError, identityOfSession, refuseReadToken, requestSessionHash, requireUser } from "@/lib/auth";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { withRequestLocale } from "@/lib/content-locale";
 import { maxUploadMbFor } from "@/lib/user-limits";
 import { receiveBody } from "@/lib/multipart-stream";
@@ -73,65 +73,50 @@ async function live(req: Request, user: Identity, id: string, query: URLSearchPa
   };
   let left = false;
   const now = await look();
-  const encoder = new TextEncoder();
-  let stop = () => {};
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-      let over = false,
-        pageId = now?.page.id;
-      const tell = (found: OfficeNow | null) => {
-        if (over) return;
-        // The last seq with every ping: a message lost on the way shows.
-        send(`data: ${JSON.stringify(found ? { type: "here", ...found } : { type: "gone", generation })}\n\n`);
-        pageId = found?.page.id;
-        if (!found) stop();
-      };
-      const check = async () => {
-        try {
-          tell(await look());
-        } catch (error) {
-          // A database that is busy takes nobody's rights away.
-          if (!(error instanceof HttpError) || error.status >= 500) return false;
-          if (!over)
-            try {
-              send(`data: ${JSON.stringify({ type: "revoked", ...(error.status === 409 ? { error: error.message } : {}) })}\n\n`);
-            } catch {}
-          stop();
-        }
-        return !over;
-      };
-      const unwatch = watchOffice(id, client, send, {
-        check,
-        editing,
-        left: () => {
-          left = true;
-        },
-      });
-      const forget = onShutdown(() => stop());
-      const ping = setInterval(() => void check(), PING_MS);
-      // Rights, memberships or the file's folder changed: asked right away.
-      const unfollow = watchChanges(({ trees, pages }) => {
-        if (trees.has("*") || (pageId && pages.has(pageId))) void check();
-      });
-      stop = () => {
-        over = true;
-        clearInterval(ping);
-        unfollow();
-        unwatch();
-        forget();
-        try {
-          controller.close();
-        } catch {}
-      };
-      req.signal.addEventListener("abort", () => stop());
-      tell(now);
-    },
-    cancel() {
-      stop();
-    },
+  return eventStream(req, ({ send, stop }) => {
+    let over = false,
+      pageId = now?.page.id;
+    const tell = (found: OfficeNow | null) => {
+      if (over) return;
+      // The last seq with every ping: a message lost on the way shows.
+      send(`data: ${JSON.stringify(found ? { type: "here", ...found } : { type: "gone", generation })}\n\n`);
+      pageId = found?.page.id;
+      if (!found) stop();
+    };
+    const check = async () => {
+      try {
+        tell(await look());
+      } catch (error) {
+        // A database that is busy takes nobody's rights away.
+        if (!(error instanceof HttpError) || error.status >= 500) return false;
+        if (!over)
+          try {
+            send(`data: ${JSON.stringify({ type: "revoked", ...(error.status === 409 ? { error: error.message } : {}) })}\n\n`);
+          } catch {}
+        stop();
+      }
+      return !over;
+    };
+    const unwatch = watchOffice(id, client, send, {
+      check,
+      editing,
+      left: () => {
+        left = true;
+      },
+    });
+    const ping = setInterval(() => void check(), PING_MS);
+    // Rights, memberships or the file's folder changed: asked right away.
+    const unfollow = watchChanges(({ trees, pages }) => {
+      if (trees.has("*") || (pageId && pages.has(pageId))) void check();
+    });
+    tell(now);
+    return () => {
+      over = true;
+      clearInterval(ping);
+      unfollow();
+      unwatch();
+    };
   });
-  return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
 }
 
 export const POST = withRequestLocale(async (req: Request, { params }: Context) => {

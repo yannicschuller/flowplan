@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { all } from "./db";
 import { visibleFields } from "./field-access";
-import { relatedData } from "./related-data";
+import { relatedForQuery } from "./related-data";
 import { computedCells } from "./database";
 import { databaseSettings } from "./database-settings";
 import { ct } from "./content-locale";
@@ -54,11 +54,12 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
   const readable = new Set((await visibleFields(user, page, fields)).map((f) => f.id));
   const chosen = eventTextFields(config, fields, readable);
   const used = [...chosen.title, ...chosen.description];
+  const wanted = new Set(used.map((f) => f.id));
   const ctx: CellLabelContext = { fields, zone, t: ct };
   let related: Record<string, Row[]> = {},
     schemas: Record<string, Field[]> = {};
   if (used.some((f) => f.type === "relation" || f.type === "rollup" || f.type === "formula")) {
-    ({ related, relatedSchemas: schemas } = await relatedData(user, page));
+    ({ related, relatedSchemas: schemas } = await relatedForQuery(user, page, fields, wanted));
     ctx.schemas = schemas;
     ctx.related = Object.fromEntries(
       Object.entries(related).map(([pid, rows]) => {
@@ -78,7 +79,7 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
   const cells = (row: Row) => {
     let c = cellsOf.get(row);
     if (!c) {
-      c = computes ? computedCells(row, fields, related, schemas) : row.cells;
+      c = computes ? computedCells(row, fields, related, schemas, undefined, wanted) : row.cells;
       cellsOf.set(row, c);
     }
     return c;

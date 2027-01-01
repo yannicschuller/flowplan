@@ -21,6 +21,8 @@ import { Temporal } from "@js-temporal/polyfill";
 import { HttpError } from "../auth";
 import { all, one, sql } from "../db";
 import { calendarRange } from "../database-calendar";
+import { scheduleFields } from "../database-timeline";
+import { calendarWindow } from "../calendar-window";
 import { personIds } from "../person-values";
 import type { Field, Identity, View } from "../types";
 import { fullMember, timeOf, type MeetingRow } from "./meetings";
@@ -123,6 +125,11 @@ export function dayRange(first: string, last: string, zone: string): Block {
   const at = (date: Temporal.PlainDate) => date.toZonedDateTime({ timeZone: zone }).epochMilliseconds;
   return [at(Temporal.PlainDate.from(first)), at(Temporal.PlainDate.from(last).add({ days: 1 }))];
 }
+// The day of a time in UTC, within what a date property can hold.
+const isoDay = (ms: number) => new Date(Math.min(Math.max(ms, FIRST_MS), LAST_MS)).toISOString().slice(0, 10);
+const FIRST_MS = Date.UTC(1000, 0, 1),
+  LAST_MS = Date.UTC(9998, 0, 1);
+const MAX_ROWS = 5000;
 // Records of a database view in the window, each read once: timed ones
 // are busy; all-day ones are dates, not busy hours, and are left out –
 // unless `show` marks them out of office (then the whole days, in the
@@ -140,7 +147,18 @@ async function eachRowBlock(
   const fields = JSON.parse(db.fields) as Field[];
   const zone = (view.calendar as { timeZone?: string } | undefined)?.timeZone;
   const dayZone = zone && validZone(zone) ? zone : "UTC";
-  const rows = await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? LIMIT 5000", db.page_id);
+  // Placed by a formula: the stored cells hold no date to be busy at.
+  const { start } = scheduleFields(fields, view);
+  const within = calendarWindow(fields, view, { first: isoDay(from), last: isoDay(to) }, { repeating: false });
+  if (!start || !within) return;
+  // Only what may touch the window, by the text of its dates; the exact
+  // times are compared below.
+  const rows = await all<{ id: string; cells: string }>(
+    `SELECT id,cells FROM rows WHERE page_id=? AND ${within.sql} ORDER BY ${sql.jsonKey("cells")},id LIMIT ${MAX_ROWS}`,
+    db.page_id,
+    ...within.params,
+    start.id,
+  );
   for (const r of rows) {
     const kind = show.get(r.id) ?? null;
     if (kind === "free") continue;

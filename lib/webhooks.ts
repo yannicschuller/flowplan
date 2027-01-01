@@ -56,6 +56,9 @@ import { mapAsync } from "./each-async";
 import { mentionEvent } from "./workflows/hooks";
 import { workersPaused } from "./instance-read-only";
 import { ensureCatalog } from "./i18n-catalogs-server";
+import { afterTransaction } from "./db-driver/context";
+import { dutiesStopped } from "./cluster/leader";
+import { sendDue, wakeLanes, type LaneQueue } from "./queue-runs";
 
 export const webhookEvents = {
   "row.created": "Neuer Eintrag in einer Datenbank",
@@ -346,7 +349,6 @@ export async function deleteWebhook(user: Identity, input: unknown) {
 
 // The webhook whose own Slack thread a reply came from gets no echo of it.
 const runtime = globalThis as unknown as {
-  flowplanHookRun?: Promise<void>;
   flowplanHookTimer?: ReturnType<typeof setInterval>;
   flowplanHookQuiet?: string | null;
 };
@@ -428,7 +430,7 @@ export async function emitWebhook(
     });
     queued++;
   }
-  if (queued) queueMicrotask(() => void dispatchWebhooks());
+  if (queued) afterTransaction(dispatchWebhooks);
 }
 
 // A booking (#1657), for every webhook of the workspace whose maker may
@@ -444,7 +446,7 @@ export async function emitBookingWebhook(workspaceId: string, event: BookingEven
     await queueDelivery(hook, workspaceId, event, data, () => notice(data, parseConfig(hook.config)));
     queued++;
   }
-  if (queued) queueMicrotask(() => void dispatchWebhooks());
+  if (queued) afterTransaction(dispatchWebhooks);
 }
 
 // A person was mentioned in a page or record document.
@@ -494,7 +496,7 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
   await checkTarget(url);
   // Sent to the address that was checked (pinned DNS, no redirects).
   const slackApi = url === SLACK_POST_MESSAGE;
-  const response = await safeSend(url, body, headers, { method, allowPrivate: allowPrivate(), maxBytes: slackApi ? 20_000 : 0 });
+  const response = await safeSend(url, body, headers, { method, allowPrivate: allowPrivate(), maxBytes: slackApi ? 20_000 : 0, totalTimeout: 20_000 });
   if (response.status < 200 || response.status >= 300) return { status: response.status, error: `HTTP ${response.status}` };
   if (slackApi) {
     // chat.postMessage answers 200 with ok:false on errors.
@@ -518,6 +520,7 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
   return { status: response.status, error: null };
 }
 
+const retryIn = (attempts: number) => Math.min(3600_000, 30_000 * 2 ** attempts);
 async function deliverAndRecord(delivery: Delivery) {
   let result: { status: number | null; error: string | null };
   try {
@@ -534,7 +537,7 @@ async function deliverAndRecord(delivery: Delivery) {
       attempts,
       result.status,
       result.error,
-      Date.now() + Math.min(3600_000, 30_000 * 2 ** attempts),
+      Date.now() + retryIn(attempts),
       delivery.delivery_id,
     );
   }
@@ -542,21 +545,60 @@ async function deliverAndRecord(delivery: Delivery) {
 }
 
 const deliveryColumns = "d.id delivery_id,d.body,d.attempts,w.id,w.workspace_id,w.created_by,w.url,w.secret,w.format,w.config,w.templates,w.credentials";
-export async function flushWebhooks(now = Date.now()) {
-  if (await workersPaused()) return;
-  const due = await all<Delivery>(
-    `SELECT ${deliveryColumns} FROM webhook_deliveries d JOIN webhooks w ON w.id=d.webhook_id
-     WHERE d.delivered_at IS NULL AND d.attempts<6 AND d.next_at<=? ORDER BY d.next_at LIMIT 50`,
-    now,
-  );
-  for (const delivery of due) {
-    // Claimed first, so parallel runs never deliver twice.
-    if (!(await run("UPDATE webhook_deliveries SET next_at=? WHERE id=? AND delivered_at IS NULL AND next_at<=?", Date.now() + 10 * 60_000, delivery.delivery_id, now)).changes)
-      continue;
-    await deliverAndRecord(delivery);
-  }
+// Deliveries of one webhook before others have their turn, and how long a
+// receiver that does not answer is left alone at most.
+const SHARE = 20;
+const SILENT_MS = 120_000;
+// Each webhook is a receiver of its own (lib/queue-runs.ts): one that no
+// longer answers costs the other workspaces nothing.
+const webhookQueue: LaneQueue = {
+  name: "webhooks",
+  atOnce: 5,
+  due: async (now) =>
+    (
+      await all<{ id: string }>(
+        `SELECT d.webhook_id id FROM webhook_deliveries d JOIN webhooks w ON w.id=d.webhook_id
+         WHERE d.delivered_at IS NULL AND d.attempts<6 AND d.next_at<=? GROUP BY d.webhook_id ORDER BY MIN(d.next_at) LIMIT 200`,
+        now,
+      )
+    ).map((hook) => hook.id),
+  send: async (webhookId, now) => {
+    const due = await all<Delivery>(
+      `SELECT ${deliveryColumns} FROM webhook_deliveries d JOIN webhooks w ON w.id=d.webhook_id
+       WHERE d.webhook_id=? AND d.delivered_at IS NULL AND d.attempts<6 AND d.next_at<=? ORDER BY d.seq LIMIT ${SHARE}`,
+      webhookId,
+      now,
+    );
+    for (const delivery of due) {
+      if (dutiesStopped()) return;
+      // Claimed first, so parallel runs never deliver twice.
+      if (!(await run("UPDATE webhook_deliveries SET next_at=? WHERE id=? AND delivered_at IS NULL AND next_at<=?", Date.now() + 10 * 60_000, delivery.delivery_id, now)).changes)
+        continue;
+      const result = await deliverAndRecord(delivery);
+      // Nobody answered: what else waits for this webhook would only wait
+      // for the same timeout, one after another. It stays queued, no
+      // attempt lost, and is not overdue meanwhile (lib/ops-warnings-server.ts).
+      // Until this one is due again, so that a receiver that restarts gets
+      // them in their order.
+      if (result.error && result.status === null) {
+        const at = Date.now(),
+          pause = Math.min(SILENT_MS, retryIn(delivery.attempts + 1));
+        await run("UPDATE webhook_deliveries SET next_at=? WHERE webhook_id=? AND delivered_at IS NULL AND attempts<6 AND next_at<=?", at + pause, webhookId, at);
+        return pause;
+      }
+    }
+  },
+};
+async function sweepWebhooks(now: number) {
   await run("DELETE FROM webhook_deliveries WHERE created_at<?", now - 7 * 86400_000);
   await run("DELETE FROM webhook_messages WHERE created_at<?", now - 30 * 86400_000);
+}
+// What is due at `now`, once (tests); the server works the queue off
+// through dispatchWebhooks().
+export async function flushWebhooks(now = Date.now()) {
+  if (await workersPaused()) return;
+  await sendDue(webhookQueue, now);
+  await sweepWebhooks(now);
 }
 
 // "Testnachricht senden": a sample message, sent right away and not retried.
@@ -617,12 +659,7 @@ export async function processDigests(now = Date.now()) {
 }
 
 export function dispatchWebhooks() {
-  runtime.flowplanHookRun ??= flushWebhooks()
-    .catch((error) => console.error("Webhook-Zustellung fehlgeschlagen", error))
-    .finally(() => {
-      runtime.flowplanHookRun = undefined;
-    });
-  return runtime.flowplanHookRun;
+  wakeLanes(webhookQueue);
 }
 
 export function startWebhookWorker() {
@@ -631,10 +668,11 @@ export function startWebhookWorker() {
     if (await workersPaused()) return;
     try {
       await transaction(async () => await processDigests());
+      await sweepWebhooks(Date.now());
     } catch (error) {
       console.error("Webhook-Übersicht fehlgeschlagen", error);
     }
-    void dispatchWebhooks();
+    dispatchWebhooks();
   }, 30_000);
   runtime.flowplanHookTimer.unref?.();
 }
@@ -661,6 +699,6 @@ export async function queueWorkflowMessage(input: { hookId: string; workspaceId:
   const notice: Notice = { event: "workflow.message", title: input.title, page: input.page, url: input.url, actor: input.actor, at: new Date().toISOString(), changes: [], text: input.text };
   const data = { pageId: input.pageId, runId: input.runId, title: input.title, text: input.text, url: input.url };
   const deliveryId = await queueDelivery(hook, input.workspaceId, "workflow.message" as WebhookEvent, data, () => notice);
-  queueMicrotask(() => void dispatchWebhooks());
+  afterTransaction(dispatchWebhooks);
   return deliveryId;
 }

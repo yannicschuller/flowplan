@@ -315,6 +315,11 @@
   color: var(--ok);
   font-weight: 600;
 }
+/* "Reconnecting …" stands over the buttons, its sign in line with the words. */
+.call-hint.call-connecting {
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
 
 /* "Groß anzeigen": the call over the whole workspace (sidebar and page
    hidden), then the browser's full screen (F). */

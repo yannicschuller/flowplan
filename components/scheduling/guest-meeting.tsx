@@ -28,6 +28,7 @@ import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../
 import type { JoinStart } from "../calls/call-session";
 import { useGuestCallShare } from "../calls/call-features";
 import { SIDE_DOCK_ROOT } from "../side-panel";
+import { ask, sentAway } from "./guest-answer";
 import { formatWhen } from "./meeting-format";
 import "@/app/scheduling.css";
 
@@ -39,13 +40,6 @@ type Landing = { kind?: "meeting" | "call"; title: string; start: number | null;
 type Me = { guest: string; key: string; name: string };
 // "ended": the link no longer counts – the call ended, the link was withdrawn.
 type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
-
-async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
-  return data;
-}
 
 export function GuestMeeting({ token }: { token: string }) {
   const t = useT();
@@ -87,7 +81,9 @@ export function GuestMeeting({ token }: { token: string }) {
       setPosition(s.position ?? null);
       setCallRuns(s.call);
     } catch (e) {
-      setState((e as { status?: number }).status === 404 ? "ended" : "refused");
+      const away = sentAway(e);
+      if (!away) return;
+      setState(away);
       setError((e as Error).message);
     }
   }, [me, token]);

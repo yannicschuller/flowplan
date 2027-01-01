@@ -4,6 +4,7 @@ import { DOCUMENT_FORMAT } from "@/lib/document-format";
 import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
+import { LiveSource } from "./live-source";
 
 const to64 = (bytes: Uint8Array) => {
   let text = "";
@@ -137,7 +138,7 @@ export function useSharedLive({
     }, 1200);
     const params = new URLSearchParams({ pageId, client: clientId });
     if (rowId) params.set("rowId", rowId);
-    const source = typeof EventSource === "undefined" ? null : new EventSource(`/api/share/${token}/live?${params}`);
+    const source = typeof EventSource === "undefined" ? null : new LiveSource(`/api/share/${token}/live?${params}`);
     if (source) {
       source.onmessage = (event) => {
         let type = "";

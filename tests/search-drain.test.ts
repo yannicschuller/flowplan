@@ -10,7 +10,8 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-drai
 const { all, one, run, id, db: sqlite, refreshPlannerStatistics } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, database } = await import("../lib/api");
-const { searchWorkspace, refreshSearchIndex, drainSearchIndex } = await import("../lib/search-index");
+const { searchWorkspace, refreshSearchIndex, drainSearchIndex, processSearchIndex } = await import("../lib/search-index");
+const { dbContext } = await import("../lib/db-driver/context");
 
 // A large backlog (an import) is indexed in batches between other work;
 // a search refreshes only part of it itself (lib/search-index.ts).
@@ -55,9 +56,17 @@ test("a search refreshes a large backlog in part and the drain finishes it", asy
     rows: Array.from({ length: 1500 }, (_, i) => ({ title: `Lieferung ${i}`, note: i === 1499 ? "Zollpapiere" : "" })),
   });
   assert.equal(await backlog(), 1500);
-  // Up to 200 entries right away (#383); the rest follows in the background.
+  // At least 50 and up to 200 entries right away (#383), as many as fit in
+  // its time, with a turn of the event loop between the batches; the rest
+  // follows in the background.
+  let turns = 0;
+  const turn = () => void (turns++, (next = setImmediate(turn)));
+  let next = setImmediate(turn);
   await searchWorkspace(owner, wid, "Lieferung");
-  assert.equal(await backlog(), 1300);
+  clearImmediate(next);
+  const left = await backlog();
+  assert.ok(left <= 1450 && left >= 1300, `${left} left`);
+  assert.ok(turns > 0, "others get their turn");
   await drainSearchIndex();
   assert.equal(await backlog(), 0);
   assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE page_id=? AND row_id<>''", db))?.n), 1500);
@@ -73,6 +82,84 @@ test("an edited record keeps one entry with the new text", async () => {
   await refreshSearchIndex();
   assert.equal(await entries(row.id), 0);
   assert.deepEqual(await searchWorkspace(owner, wid, "Frachtbrief"), []);
+});
+
+// Damaged JSON of a faulty restore: the batch with it failed again and again,
+// and with it every search of the instance.
+test("a record that cannot be indexed is left out and named once, the others go on", async () => {
+  const add = async (title: string) => ((await command(owner, { action: "row.create", pageId: db, cells: { title } })) as { id: string }).id;
+  const broken = await add("Kaputtmacher");
+  await refreshSearchIndex();
+  assert.equal(await entries(broken), 1);
+  const before = await add("Vorläufer"),
+    page = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title: "Nachzügler", kind: "document" })) as { id: string }).id;
+  await run("UPDATE rows SET cells='{broken' WHERE id=?", broken);
+  const errors: string[] = [];
+  const log = console.error;
+  console.error = (...args: unknown[]) => void errors.push(String(args[0]));
+  try {
+    assert.equal((await searchWorkspace(owner, wid, "Vorläufer"))[0]?.rowId, before);
+    assert.equal((await searchWorkspace(owner, wid, "Nachzügler"))[0]?.id, page);
+    assert.deepEqual(await searchWorkspace(owner, wid, "Kaputtmacher"), [], "what it said before does not stay");
+    await drainSearchIndex();
+  } finally {
+    console.error = log;
+  }
+  assert.equal(errors.filter((e) => e.includes(broken)).length, 1, errors.join("\n"));
+  assert.equal(await backlog(), 0);
+  // Repaired, it is found again.
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Repariert" }), broken);
+  assert.equal((await searchWorkspace(owner, wid, "Repariert"))[0]?.rowId, broken);
+});
+
+test("when the index cannot be written the search answers from what it has and keeps the marks", async () => {
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Wartender" } })) as { id: string }).id;
+  // As a full disk or a lost connection would: every entry fails.
+  await run("ALTER TABLE ai_embed_dirty RENAME TO ai_embed_dirty_away");
+  await run("INSERT INTO search_dirty VALUES(?,'') ON CONFLICT DO NOTHING", db);
+  const log = console.error;
+  console.error = () => {};
+  try {
+    assert.ok((await searchWorkspace(owner, wid, "Zollpapiere")).length);
+    assert.ok(await one("SELECT 1 FROM search_dirty WHERE page_id=? AND row_id=''", db), "still marked");
+  } finally {
+    console.error = log;
+    await run("ALTER TABLE ai_embed_dirty_away RENAME TO ai_embed_dirty");
+  }
+  assert.equal((await searchWorkspace(owner, wid, "Wartender"))[0]?.rowId, row);
+  await drainSearchIndex();
+  assert.equal(await backlog(), 0);
+});
+
+test("a database that gives no connection for a moment takes no entry out of the index", async () => {
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Beständiger" } })) as { id: string }).id;
+  await refreshSearchIndex();
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Beständiger", note: "Nachtrag" }), row);
+  // The batch and the entry by itself find none, what follows does.
+  const { beforeCommit } = dbContext.hooks;
+  let refused = 0;
+  dbContext.hooks.beforeCommit = async (...args) => {
+    if (refused++ < 2) throw new Error("timeout exceeded when trying to connect");
+    await beforeCommit?.(...args);
+  };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    assert.equal((await searchWorkspace(owner, wid, "Beständiger"))[0]?.rowId, row);
+  } finally {
+    console.error = log;
+    dbContext.hooks.beforeCommit = beforeCommit;
+  }
+  assert.ok(refused >= 2);
+  assert.equal((await searchWorkspace(owner, wid, "Nachtrag"))[0]?.rowId, row);
+});
+
+test("two who index the same entries at the same time leave one of each", async () => {
+  await drainSearchIndex();
+  await command(owner, { action: "rows.import", pageId: db, rows: Array.from({ length: 20 }, (_, i) => ({ title: `Doppelgänger ${i}` })) });
+  await Promise.all([processSearchIndex(), processSearchIndex(), processSearchIndex()]);
+  assert.equal(await backlog(), 0);
+  assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE title LIKE 'Doppelgänger %'"))?.n), 20);
 });
 
 test("drains running at the same time share one pass", async () => {

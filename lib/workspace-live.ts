@@ -11,7 +11,9 @@
 // person in one workspace, /api/live):
 // - "tree": the page tree, the permissions or the people of the workspace
 //   changed (the versions of lib/cache-versions.ts moved) – ask for the
-//   bootstrap again;
+//   bootstrap again. Pages that only got a new time of their last change
+//   (text being written) say so at most every EDITS_GAP_MS per workspace:
+//   every tab builds the whole bootstrap for it;
 // - "notifications": this person's notifications changed;
 // - "profile": this person's own settings changed (#945: their look, the
 //   features they hide, shortcuts, notification channels, …) – in another
@@ -81,12 +83,13 @@ export type TypingSignal = { chat: string; thread: string | null; user: string; 
 
 type Listener = { user: Identity; workspaceId: string; send: (event: string) => void };
 // What changed since the last delivery: workspaces whose tree changed ("*":
-// all), people whose notifications changed, people whose own settings
+// all) or whose pages only were edited, people whose notifications changed, people whose own settings
 // changed, changed pages, the instance's notices.
-type Changes = { trees: Set<string>; people: Set<string>; profiles: Set<string>; pages: Set<string>; chats: Set<string>; notices: boolean; calls: Set<string>; rings: CallRing[]; typing: TypingSignal[] };
-type BusMessage = { trees: string[]; people: string[]; profiles?: string[]; pages: string[]; chats?: string[]; versions?: Record<string, string>; notices?: boolean; calls?: string[]; rings?: CallRing[]; typing?: TypingSignal[] };
+type Changes = { trees: Set<string>; edits: Set<string>; people: Set<string>; profiles: Set<string>; pages: Set<string>; chats: Set<string>; notices: boolean; calls: Set<string>; rings: CallRing[]; typing: TypingSignal[] };
+type BusMessage = { trees: string[]; edits?: string[]; people: string[]; profiles?: string[]; pages: string[]; chats?: string[]; versions?: Record<string, string>; notices?: boolean; calls?: string[]; rings?: CallRing[]; typing?: TypingSignal[] };
 
 const TICK_MS = 250;
+export const EDITS_GAP_MS = 30_000;
 const hub = globalThis as unknown as {
   flowplanWorkspaceLive?: {
     listeners: Set<Listener>;
@@ -95,6 +98,10 @@ const hub = globalThis as unknown as {
     // Received from the other instances, to deliver only.
     remote: Changes;
     versions: Map<string, string> | null;
+    // Workspaces with edited pages still to tell, and when their tabs last
+    // heard of the tree.
+    edited: Set<string>;
+    treeTold: Map<string, number>;
     generation: number;
     // writeGeneration() when the timer started: what the first look is held against.
     started: number;
@@ -104,12 +111,14 @@ const hub = globalThis as unknown as {
     bus: boolean;
   };
 };
-const empty = (): Changes => ({ trees: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), chats: new Set(), notices: false, calls: new Set(), rings: [], typing: [] });
+const empty = (): Changes => ({ trees: new Set(), edits: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), chats: new Set(), notices: false, calls: new Set(), rings: [], typing: [] });
 const state = (hub.flowplanWorkspaceLive ??= {
   listeners: new Set(),
   local: empty(),
   remote: empty(),
   versions: null,
+  edited: new Set(),
+  treeTold: new Map(),
   generation: -1,
   started: -1,
   timer: null,
@@ -238,6 +247,7 @@ export function instanceNoticesChanged() {
 
 function received(message: BusMessage) {
   for (const w of message.trees ?? []) state.remote.trees.add(w);
+  for (const w of message.edits ?? []) state.remote.edits.add(w);
   for (const u of message.people ?? []) state.remote.people.add(u);
   for (const u of message.profiles ?? []) state.remote.profiles.add(u);
   for (const p of message.pages ?? []) state.remote.pages.add(p);
@@ -273,7 +283,9 @@ async function versionChanges(changes: Changes): Promise<Record<string, string> 
   for (const [name, version] of now) {
     if (before.get(name) === version) continue;
     moved[name] = version;
-    if (name.startsWith("pages:")) changes.trees.add(name.slice(6));
+    if (name.startsWith("tree:")) changes.trees.add(name.slice(5));
+    // Without "tree:" (lib/db.ts migrateTreeVersions()) pages were only edited.
+    else if (name.startsWith("pages:")) changes.edits.add(name.slice(6));
     // Permissions or people anywhere: every workspace looks again.
     else if (name === "roles" || name === "people") changes.trees.add("*");
   }
@@ -312,6 +324,7 @@ async function round() {
     if (hasPeers() && (local.trees.size || local.people.size || local.profiles.size || local.pages.size || local.chats.size || versions || local.notices || local.calls.size || local.rings.length || local.typing.length))
       publish("workspace", {
         trees: [...local.trees],
+        ...(local.edits.size ? { edits: [...local.edits] } : {}),
         people: [...local.people],
         ...(local.profiles.size ? { profiles: [...local.profiles] } : {}),
         pages: [...local.pages],
@@ -322,8 +335,10 @@ async function round() {
         ...(local.rings.length ? { rings: local.rings } : {}),
         ...(local.typing.length ? { typing: local.typing } : {}),
       } satisfies BusMessage);
+    const edits = new Set([...local.edits, ...remote.edits]);
     const merged: Changes = {
-      trees: new Set([...local.trees, ...remote.trees]),
+      trees: withEdits(new Set([...local.trees, ...remote.trees]), edits),
+      edits,
       people: new Set([...local.people, ...remote.people]),
       profiles: new Set([...local.profiles, ...remote.profiles]),
       pages: new Set([...local.pages, ...remote.pages]),
@@ -353,8 +368,21 @@ async function round() {
       state.timer = null;
       // Looked at anew when someone follows again (no stale comparison).
       state.versions = null;
+      state.edited.clear();
+      state.treeTold.clear();
     }
   }
+}
+// The workspaces to tell of their tree now: those whose tree changed, and
+// those with edited pages that heard nothing for EDITS_GAP_MS.
+function withEdits(trees: Set<string>, edits: ReadonlySet<string>, now = Date.now()) {
+  for (const w of edits) state.edited.add(w);
+  for (const [w, at] of state.treeTold) if (now - at >= EDITS_GAP_MS) state.treeTold.delete(w);
+  if (!trees.has("*") && !state.treeTold.has("*")) for (const w of state.edited) if (!state.treeTold.has(w)) trees.add(w);
+  for (const w of trees) state.treeTold.set(w, now);
+  if (trees.has("*")) state.edited.clear();
+  else for (const w of trees) state.edited.delete(w);
+  return trees;
 }
 
 async function deliver(changes: Changes) {
@@ -372,7 +400,7 @@ async function deliver(changes: Changes) {
     ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify([...changes.pages]))
     : [];
   // Loaded when needed: lib/chat.ts signals through this module.
-  const readableChats = changes.chats.size || changes.typing.length ? (await import("./chat")).readableChats : null;
+  const chat = changes.chats.size || changes.typing.length ? await import("./chat") : null;
   // Typing (#951): the last word per person and place wins.
   const typing = [...new Map(changes.typing.map((t) => [`${t.chat}|${t.thread ?? ""}|${t.user}`, t])).values()];
   const asked = [...new Set([...changes.chats, ...typing.map((t) => t.chat)])];
@@ -380,7 +408,7 @@ async function deliver(changes: Changes) {
   const callKeys = [...changes.calls];
   const callPageIds = callKeys.filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
   const callPages = callPageIds.length ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(callPageIds)) : [];
-  for (const listener of [...state.listeners]) {
+  const tell = async (listener: Listener) => {
     for (const ring of changes.rings)
       if (ring.to === listener.user.id)
         try {
@@ -397,7 +425,7 @@ async function deliver(changes: Changes) {
     const mine = pages.filter((p) => p.workspace_id === listener.workspaceId);
     const readable = mine.length ? await readablePages(listener.user, mine) : [];
     if (readable.length) parts.push("pages");
-    const readableHere = readableChats ? await withReadMemo(async () => await readableChats(listener.user, listener.workspaceId, asked)) : [];
+    const readableHere = chat ? await chat.readableChats(listener.user, listener.workspaceId, asked) : [];
     const chats = readableHere.filter((c) => changes.chats.has(c));
     if (chats.length) parts.push("chat");
     for (const t of typing)
@@ -410,14 +438,30 @@ async function deliver(changes: Changes) {
     if (changes.notices) parts.push("maintenance");
     const calls = callKeys.length ? await readableCalls(listener, callKeys, callPages) : [];
     if (calls.length) parts.push("calls");
-    if (!parts.length) continue;
+    if (!parts.length) return;
     const signal: LiveSignal = { type: "changed", parts, ...(readable.length ? { pages: readable } : {}), ...(chats.length ? { chats } : {}), ...(calls.length ? { calls } : {}) };
     try {
       listener.send(`data: ${JSON.stringify(signal)}\n\n`);
     } catch {
       state.listeners.delete(listener);
     }
-  }
+  };
+  // Everyone connected is asked the same: spaces, channels and a person's
+  // rights are read once for the round (until something is written,
+  // lib/read-memo.ts), those of many people together.
+  const listeners = [...state.listeners].filter((l) => !l.user.apiScope);
+  await withReadMemo(async () => {
+    if (chat)
+      for (const [workspaceId, people] of Map.groupBy(listeners, (l) => l.workspaceId))
+        await chat.primeReadableChats(
+          workspaceId,
+          people.map((l) => l.user.id),
+          asked,
+        );
+    for (const listener of listeners) await tell(listener);
+  });
+  // An API token has rights of its own: never the answers for its person.
+  for (const listener of [...state.listeners]) if (listener.user.apiScope) await withReadMemo(() => tell(listener));
 }
 // The ids of `pages` the person may read: from the roles kept for the
 // workspace when they are current (lib/permissions.ts), else page by page –

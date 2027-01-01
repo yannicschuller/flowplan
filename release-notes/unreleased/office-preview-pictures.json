@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Die Bilder einer Präsentation oder eines Textdokuments in der Vorschau belasten den Server viel weniger: Für jedes Bild wurde bisher die ganze Datei gelesen, auch wenn der Browser es schon hatte.",
+  "en": "The pictures of a presentation or text document in the preview put far less load on the server: until now the whole file was read for every picture, even when the browser had it already.",
+  "fr": "Les images d’une présentation ou d’un document texte dans l’aperçu sollicitent beaucoup moins le serveur : jusqu’ici, le fichier entier était lu pour chaque image, même si le navigateur l’avait déjà.",
+  "zh": "预览演示文稿或文本文档中的图片时，服务器负担大大减轻：以前每张图片都要读取整个文件，即使浏览器已有该图片。"
+}

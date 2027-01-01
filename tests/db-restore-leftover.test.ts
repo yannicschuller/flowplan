@@ -11,6 +11,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-restore-leftover-"));
+// The test moves the data folder while the database is open. On PostgreSQL the
+// open connection makes the copy; here a worker thread would open the new
+// folder's file instead, so there are none.
+process.env.FLOWPLAN_WORKERS = "0";
 const { run, id } = await import("../lib/db");
 const { restorePendingIntoPostgres } = await import("../lib/db-restore");
 

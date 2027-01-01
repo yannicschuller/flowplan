@@ -40,7 +40,7 @@ import { checkShareProtection, protectionChanges } from "./share-access";
 import { publicHiddenFieldIds, readRestricted, stripCells } from "./field-access";
 import { publicFieldIds } from "./shared-content";
 import { imageFileId } from "./page-appearance";
-import { cleanHtml } from "./document-server";
+import { documentFiles } from "./shown-files";
 import { fileIdOf, fileUrls } from "./file-cells";
 import { isEncryptedPage } from "./e2ee-server";
 import { dropLiveProjections } from "./shared-live";
@@ -271,13 +271,7 @@ export async function recordFileIds(scope: RecordScope) {
         const fid = fileIdOf(url);
         if (fid) ids.add(fid);
       }
-  cleanHtml(await recordHtml(scope), (tagName, attribs) => {
-    for (const attr of ["src", "href", "data-pdf", "data-model"]) {
-      const m = /^\/api\/files\/([\w-]+)$/.exec(attribs[attr] || "");
-      if (m) ids.add(m[1]);
-    }
-    return { tagName, attribs };
-  });
+  for (const fid of documentFiles(await recordHtml(scope))) ids.add(fid);
   return ids;
 }
 // The record's document as stored (before publishedHtml() cleans it).

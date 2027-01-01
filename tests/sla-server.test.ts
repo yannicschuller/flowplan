@@ -14,6 +14,7 @@ import type { Field, Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sla-"));
 const { id, run, one, all } = await import("../lib/db");
+const { database: databaseDriver } = await import("../lib/db-driver");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { processSla, rowSla, slaInfo } = await import("../lib/sla-server");
@@ -173,6 +174,40 @@ test("a record missed straight away is not first announced as at risk", async ()
   await age(rid, 90);
   await processSla();
   assert.deepEqual((await notes(rid)).map((n) => n.subtype), ["sla_missed"]);
+});
+
+test("the round opens a transaction only for records where something changes, and lets requests in between", async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 12; i++) ids.push((await act({ action: "row.create", pageId, cells: { title: `Quiet ${i}`, status: "Open", prio: "High" } })).id as string);
+  await processSla();
+  const driver = databaseDriver();
+  const plain = driver.tx;
+  let opened = 0;
+  driver.tx = (async (...args: Parameters<typeof plain>) => {
+    if (!driver.inTransaction()) opened++;
+    return await plain.apply(driver, args);
+  }) as typeof plain;
+  const versions = async () => (await all<{ version: number }>("SELECT version FROM rows WHERE page_id=? ORDER BY id", pageId)).map((r) => r.version);
+  try {
+    const before = await versions();
+    assert.equal(await processSla(), 0);
+    assert.equal(opened, 0, "every record stands as it stood");
+    assert.deepEqual(await versions(), before);
+    await age(ids[3], 50);
+    await age(ids[7], 90);
+    assert.equal(await processSla(), 2);
+    assert.equal(opened, 2);
+    assert.equal((await cells(ids[3])).sla, "risk");
+    assert.equal((await cells(ids[7])).sla, "missed");
+    // The value was changed by hand: brought back.
+    await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...(await cells(ids[0])), sla: "missed" }), ids[0]);
+    opened = 0;
+    assert.equal(await processSla(), 0);
+    assert.equal(opened, 1);
+    assert.equal((await cells(ids[0])).sla, "ok");
+  } finally {
+    driver.tx = plain;
+  }
 });
 
 test("the state is a filterable value of the SLA property", async () => {

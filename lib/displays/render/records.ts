@@ -9,7 +9,7 @@ import { one, sql } from "../../db";
 import { translate, localeTag } from "../../i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "../../database-query";
 import { restrictedFieldIds, visibleFields } from "../../field-access";
-import { relatedData } from "../../related-data";
+import { relatedForQuery } from "../../related-data";
 import { calendarRange } from "../../database-calendar";
 import { calendarWindow } from "../../calendar-window";
 import { scheduleFields } from "../../database-timeline";
@@ -114,7 +114,7 @@ function viewFields(fields: Field[], view: View): Field[] {
 // read once, only when a shown property needs them.
 async function withRelated(source: Source, fields: Field[]) {
   if (source.related || !fields.some((f) => f.type === "relation" || COMPUTED.has(f.type))) return;
-  source.related = await relatedData(source.reader.user, source.page);
+  source.related = await relatedForQuery(source.reader.user, source.page, source.all);
   const { related, relatedSchemas } = source.related;
   source.cells.schemas = relatedSchemas;
   // Rollups count only what a display may bring along, too.

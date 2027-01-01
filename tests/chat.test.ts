@@ -15,6 +15,8 @@ import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-"));
 process.env.APP_URL = "https://flowplan.example.test";
+// Counts the statements (lib/runtime-metrics.ts).
+process.env.FLOWPLAN_METRICS_LOOP = "1";
 const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const api = await import("../lib/api");
@@ -26,6 +28,11 @@ const { isNotificationLink, notificationUrl } = await import("../lib/page-locati
 const { storedWorkspaceModules } = await import("../lib/workspace-modules");
 const { OPT_IN_MODULES } = await import("../lib/feature-modules");
 const { proposeFeatures } = await import("../lib/feature-assistant/rules");
+const { withReadMemo } = await import("../lib/read-memo");
+const live = await import("../lib/workspace-live");
+const { startRuntimeMetrics } = await import("../lib/runtime-metrics");
+startRuntimeMetrics();
+const statements = () => (globalThis as { flowplanRuntimeMetrics?: { sqlCount: number } }).flowplanRuntimeMetrics?.sqlCount ?? 0;
 
 async function account(name: string, admin = false) {
   const uid = id();
@@ -564,6 +571,150 @@ test("account merge and deletion take the chat along", async () => {
   const kept = (await chat.threadMessages(olga, hers.id)).parent;
   assert.equal(kept.text, "Tschüss");
   assert.equal(kept.author, null);
+});
+
+// People of every standing in a workspace of their own, and conversations
+// that some of them read and others do not.
+async function crowd(size: number) {
+  const place = await createWorkspace(olga.id, "Viele");
+  await act(olga, { action: "workspace.modules", workspaceId: place, turnOn: ["chat"] });
+  const open = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY name LIMIT 1", place))!.id;
+  const closed = (await act(olga, { action: "space.create", workspaceId: place, name: "Zu", private: true })).id;
+  const below = (await act(olga, { action: "space.create", workspaceId: place, name: "Darunter", parentId: closed })).id;
+  const narrow = (await act(olga, { action: "space.create", workspaceId: place, name: "Eng", parentId: open, private: true })).id;
+  const group = id();
+  await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", group, place, "Gruppe");
+  const people: Identity[] = [];
+  for (let i = 0; i < size; i++) {
+    const person = await account(`Person ${i}`);
+    people.push(person);
+    // Every tenth: not in the workspace at all; every ninth: a guest.
+    if (i % 10 === 9) continue;
+    await run("INSERT INTO members VALUES(?,?,?)", place, person.id, i % 3 ? "editor" : "viewer");
+    if (i % 9 === 8) await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", place, person.id);
+    if (i % 4 === 1) await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, person.id);
+  }
+  const grant = async (space: string, who: { user?: string; group?: string }, role: string) =>
+    await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,'space',?)", space, who.user ?? null, who.group ?? null, role, place);
+  await grant(closed, { group }, "viewer");
+  await grant(closed, { user: people[1].id }, "editor");
+  await grant(closed, { user: people[2].id }, "viewer");
+  await grant(narrow, { user: people[3].id }, "editor");
+  // A grant of someone who is no member: worth nothing.
+  await grant(closed, { user: people[9].id }, "editor");
+  const channel = async (spaceId: string, name: string, extra = {}) => (await act(olga, { action: "chat.channel.create", spaceId, name, ...extra })).id;
+  const channels = {
+    open: await channel(open, "Offen"),
+    closed: await channel(closed, "Zu"),
+    below: await channel(below, "Darunter"),
+    narrow: await channel(narrow, "Eng"),
+    few: await channel(open, "Wenige", { private: true, members: [people[4].id, people[5].id] }),
+    direct: (await act(people[0], { action: "chat.dm.open", workspaceId: place, userIds: [people[4].id] })).id,
+  };
+  return { place, people, channels, all: Object.values(channels) };
+}
+
+test("many people asked at once: each the answer they get on their own", async () => {
+  const { place, people, channels, all: ids } = await crowd(40);
+  const alone = new Map<string, string[]>();
+  for (const p of people) alone.set(p.id, (await chat.readableChats(p, place, ids)).sort());
+  // The expected standings are really there.
+  const reads = (i: number, name: keyof typeof channels) => alone.get(people[i].id)!.includes(channels[name]);
+  assert.deepEqual([reads(0, "open"), reads(8, "open"), reads(9, "open")], [true, false, false], "member, guest, stranger");
+  assert.deepEqual([reads(0, "closed"), reads(1, "closed"), reads(5, "closed"), reads(9, "closed")], [false, true, true, false], "none, granted, by group, stranger");
+  assert.deepEqual([reads(5, "below"), reads(0, "below"), reads(3, "narrow"), reads(4, "narrow")], [true, false, true, false]);
+  assert.deepEqual([reads(4, "few"), reads(5, "few"), reads(6, "few"), reads(0, "direct"), reads(6, "direct")], [true, true, false, true, false]);
+  await withReadMemo(async () => {
+    await chat.primeReadableChats(
+      place,
+      people.map((p) => p.id),
+      ids,
+    );
+    for (const p of people) assert.deepEqual((await chat.readableChats(p, place, ids)).sort(), alone.get(p.id), p.name);
+    // A right taken away counts at once.
+    await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", place, people[1].id);
+    assert.deepEqual(await chat.readableChats(people[1], place, ids), []);
+  });
+  const mayRead = async (name: keyof typeof channels) => (await chat.readers((await one<import("../lib/chat").ChatChannel>("SELECT * FROM chat_channels WHERE id=?", channels[name]))!)).filter((p) => p !== olga.id).sort();
+  for (const name of Object.keys(channels) as (keyof typeof channels)[])
+    assert.deepEqual(await mayRead(name), people.filter((p, i) => i !== 1 && alone.get(p.id)!.includes(channels[name])).map((p) => p.id).sort(), name);
+  assert.equal((await chat.readers((await one<import("../lib/chat").ChatChannel>("SELECT * FROM chat_channels WHERE id=?", channels.open))!, 5)).length, 5, "at most as many as asked for");
+});
+
+test("a message to many: who hears of it, asked with a handful of statements", async (t) => {
+  const { place, people, channels } = await crowd(40);
+  const told = async (list: Identity[]) => {
+    const out: Record<string, string> = {};
+    for (const p of list) for (const n of await notificationsOf(p)) out[p.name] = `${out[p.name] ? `${out[p.name]},` : ""}${n.subtype}${n.push_only ? ":push" : ""}`;
+    return out;
+  };
+  await clearNotifications();
+  // Muted, muted for now, left, and a mention that reaches who left.
+  await act(people[0], { action: "chat.notify", channelId: channels.open, level: "muted" });
+  await act(people[1], { action: "chat.notify", channelId: channels.open, mutedUntil: Date.now() + 60_000 });
+  for (const i of [2, 3]) {
+    await act(people[i], { action: "chat.read", channelId: channels.open, seq: 0 });
+    await run("INSERT INTO chat_reads(channel_id,user_id,read_seq,updated_at,left_at) VALUES(?,?,0,?,?) ON CONFLICT(channel_id,user_id) DO UPDATE SET left_at=excluded.left_at", channels.open, people[i].id, Date.now(), Date.now());
+  }
+  const before = statements();
+  await send(olga, channels.open, `<!channel> Bitte lesen, besonders <@${people[3].id}> und <@${people[9].id}>`);
+  const used = statements() - before;
+  const expected = Object.fromEntries(people.filter((_, i) => ![0, 1, 2].includes(i) && i % 10 !== 9 && i % 9 !== 8).map((p) => [p.name, "chat_mention"]));
+  assert.deepEqual(await told(people), expected);
+  if (!process.env.DATABASE_URL) {
+    const each = Object.keys(expected).length;
+    assert.ok(used < each + 60, `${used} statements for ${each} people`);
+  } else t.diagnostic("the statements are counted on SQLite");
+  // "All messages": push only, unless the person wants them in the inbox too.
+  await clearNotifications();
+  for (const i of [3, 4, 5, 6]) await act(people[i], { action: "chat.notify", channelId: channels.open, level: "all" });
+  await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email) VALUES(?,'chat',1,1,0)", people[4].id);
+  await run("INSERT INTO notification_prefs(user_id,kind,inbox,push,email) VALUES(?,'chat',0,0,0)", people[5].id);
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", place, people[6].id);
+  await send(olga, channels.open, "Für alle, die alles wollen");
+  assert.deepEqual(await told(people), { "Person 4": "chat_message" }, "left, in the inbox, switched off, no longer here");
+  await run("UPDATE chat_reads SET left_at=NULL WHERE user_id=?", people[3].id);
+  await clearNotifications();
+  const parent = await send(people[7], channels.open, "Frage");
+  await clearNotifications();
+  await send(olga, channels.open, "Antwort", { threadId: parent.id });
+  assert.deepEqual(await told(people), { "Person 3": "chat_message:push", "Person 4": "chat_message", "Person 7": "chat_message:push" });
+});
+
+test("someone writes: asked once for the round, not for every tab", async (t) => {
+  const { place, people, channels } = await crowd(40);
+  const heard = new Map<string, string[]>();
+  const stops = people.flatMap((p) =>
+    // Two browsers each.
+    [1, 2].map(() => live.watchWorkspace(p, place, (event) => void (event.includes('"typing"') && heard.set(p.id, [...(heard.get(p.id) ?? []), JSON.parse(event.slice(6)).chat])))),
+  );
+  // An API token of someone who reads it, and a workspace it is not about.
+  let token = 0,
+    elsewhere = 0;
+  stops.push(live.watchWorkspace({ ...people[0], apiScope: "read" } as Identity, place, (event) => void (event.includes('"typing"') && token++)));
+  stops.push(live.watchWorkspace(ed, wid, (event) => void (event.includes('"typing"') && elsewhere++)));
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+      await live.tick();
+    }
+  };
+  await settle();
+  const before = statements();
+  live.typingChanged([
+    { chat: channels.open, thread: null, user: olga.id, at: Date.now() },
+    { chat: channels.closed, thread: null, user: olga.id, at: Date.now() },
+  ]);
+  await settle();
+  const used = statements() - before;
+  for (const stop of stops) stop();
+  for (const p of people) {
+    const may = (await chat.readableChats(p, place, [channels.open, channels.closed])).sort();
+    assert.deepEqual((heard.get(p.id) ?? []).sort(), [...may, ...may].sort(), p.name);
+  }
+  assert.deepEqual([token, elsewhere], [1, 0]);
+  if (!process.env.DATABASE_URL) assert.ok(used < 60, `${used} statements for ${stops.length} streams`);
+  else t.diagnostic("the statements are counted on SQLite");
 });
 
 test("every new message has its English", () => {

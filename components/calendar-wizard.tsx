@@ -22,8 +22,9 @@
 // once to the server and is dropped from memory when it was accepted; a
 // CalDAV account this wizard connected is disconnected again when it is
 // left without finishing. Saving the view's sync is calendarSync.map, then
-// a first run.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+// a first run on the server: the last view shows how far it is and may be
+// closed.
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowsClockwise,
   CalendarBlank,
@@ -64,6 +65,7 @@ import {
   type CalendarStep,
   type KindTile,
 } from "@/lib/calendar-connect";
+import { serverMessage } from "@/lib/server-message";
 import type { Field, View } from "@/lib/types";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
@@ -71,7 +73,7 @@ import { api } from "./ui";
 import { Select } from "./select";
 import { showToast } from "./toast";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
-import { providerName } from "./calendar-sync-status";
+import { SyncProgress, providerName, useSyncFollow, type SyncBefore } from "./calendar-sync-status";
 import { CALENDAR_CHANGED_EVENT, type ConnectCalendar } from "./calendar-wizard-event";
 import "@/app/scheduling-wizards.css";
 
@@ -363,27 +365,16 @@ export function CalendarWizard({
       return;
     }
     finished.current = true;
-    let first = "";
+    let before: SyncBefore | null = null,
+      failed = "";
     try {
-      await api("/api/calendar-sync/run", { id: saved.id });
+      before = await api<SyncBefore>("/api/calendar-sync/run", { id: saved.id });
     } catch (e) {
-      first = (e as Error).message;
+      failed = (e as Error).message;
     }
     setBusy(false);
     showToast({ text: t("Kalender verbunden.", "Calendar connected.") });
-    setDone(
-      <DoneView onDone={() => void close()} failed={first}>
-        {first
-          ? t(
-              `Verbunden – die erste Synchronisierung ist fehlgeschlagen. Flowplan versucht es alle ${SYNC_INTERVAL_MIN} Minuten wieder; den Stand siehst du in der Datenbank unter „Kalender-Sync“.`,
-              `Connected – the first sync failed. Flowplan tries again every ${SYNC_INTERVAL_MIN} minutes; the database's “Calendar sync” shows where it stands.`,
-            )
-          : t(
-              `Verbunden und synchronisiert. Ab jetzt alle ${SYNC_INTERVAL_MIN} Minuten in beide Richtungen; beenden kannst du es in der Datenbank unter „Kalender-Sync“ oder in den Einstellungen.`,
-              `Connected and synced. From now on every ${SYNC_INTERVAL_MIN} minutes both ways; end it in the database's “Calendar sync” or in the settings.`,
-            )}
-      </DoneView>,
-    );
+    setDone(<FirstSync id={saved.id} before={before} failed={failed} onDone={() => void close()} />);
   };
 
   const calendarName = draft.icalName.trim() || testedNow(tested, draft)?.name || "";
@@ -947,13 +938,59 @@ function Choices({
   );
 }
 
-function DoneView({ children, failed, onDone }: { children: ReactNode; failed?: string; onDone: () => void }) {
+// The first sync after connecting, as the server goes through it; `before`:
+// the state it started from, null when it did not start.
+function FirstSync({ id, before, failed, onDone }: { id: string; before: SyncBefore | null; failed: string; onDone: () => void }) {
+  const t = useT();
+  const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
+  const [end, setEnd] = useState<{ failed: boolean; error: string } | null>(before ? null : { failed: true, error: failed });
+  const load = useCallback(
+    () =>
+      api<CalendarSyncStatus>("/api/calendar-sync/status")
+        .then((s) => (setStatus(s), s))
+        .catch(() => null),
+    [],
+  );
+  const follow = useSyncFollow(status, load);
+  useEffect(() => {
+    if (!before) return;
+    void follow(id, before).then((r) => {
+      if (r) setEnd({ failed: r.end === "failed", error: r.error ? serverMessage(r.error) : "" });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the sync just started
+  }, []);
+  if (!end)
+    return (
+      <DoneView onDone={onDone} progress={<SyncProgress syncing={status?.mappings.find((m) => m.id === id)?.syncing} />}>
+        {t(
+          "Verbunden. Die erste Synchronisierung läuft. Du kannst das Fenster schließen, sie geht dann weiter.",
+          "Connected. The first sync is running. You can close this window and it carries on.",
+        )}
+      </DoneView>
+    );
+  return (
+    <DoneView onDone={onDone} failed={end.error}>
+      {end.failed
+        ? t(
+            `Verbunden – die erste Synchronisierung ist fehlgeschlagen. Flowplan versucht es alle ${SYNC_INTERVAL_MIN} Minuten wieder; den Stand siehst du in der Datenbank unter „Kalender-Sync“.`,
+            `Connected – the first sync failed. Flowplan tries again every ${SYNC_INTERVAL_MIN} minutes; the database's “Calendar sync” shows where it stands.`,
+          )
+        : t(
+            `Verbunden und synchronisiert. Ab jetzt alle ${SYNC_INTERVAL_MIN} Minuten in beide Richtungen; beenden kannst du es in der Datenbank unter „Kalender-Sync“ oder in den Einstellungen.`,
+            `Connected and synced. From now on every ${SYNC_INTERVAL_MIN} minutes both ways; end it in the database's “Calendar sync” or in the settings.`,
+          )}
+    </DoneView>
+  );
+}
+
+function DoneView({ children, progress, failed, onDone }: { children: ReactNode; progress?: ReactNode; failed?: string; onDone: () => void }) {
   const t = useT();
   return (
     <div className="wizard-created cw-done">
       <p>
         <CheckCircle size={20} weight="fill" aria-hidden /> {children}
       </p>
+      {progress}
       {failed && (
         <p className="step-dialog-failed" role="alert">
           {failed}

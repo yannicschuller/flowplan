@@ -1013,9 +1013,12 @@ export async function pollInboundMailbox(options = imapOptionsFromEnv(), now: ()
     const cursor = imapState.flowplanInboundCursor ?? 0;
     const ordered = [...unseen.filter((u) => u > cursor), ...unseen.filter((u) => u <= cursor)];
     const full = new Map<string, string>(); // token → address id
-    for (const uid of ordered.slice(0, IMAP_BATCH)) {
+    const batch = ordered.slice(0, IMAP_BATCH);
+    const sizes = await client.messageSizes(batch);
+    for (const uid of batch) {
       imapState.flowplanInboundCursor = uid;
-      const raw = await client.fetchMessage(uid);
+      // Too large: not even downloaded.
+      const raw = (sizes.get(uid) ?? 0) > IMAP_MESSAGE_BYTES ? null : await client.fetchMessage(uid);
       if (!raw || raw.length > IMAP_MESSAGE_BYTES) {
         await client.markSeen(uid);
         continue;

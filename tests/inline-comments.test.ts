@@ -26,6 +26,7 @@ const { inlineThreads, withCommentDocument } =
 const { exportArchive, importArchive, readZip, writeZip } =
   await import("../lib/archive");
 const { rowDocumentData } = await import("../lib/row-documents");
+const { statementsOf } = await import("./helpers/statement-log");
 async function fixture() {
   async function user(name: string): Promise<Identity> {
     const uid = id();
@@ -1149,4 +1150,38 @@ test("thread colours (#450): chosen at creation, changed by the author or editor
   const imported = await importArchive(f.owner, f.wid, bytes);
   const colors = (await inlineThreads(f.owner, imported.pageIds[f.pageId])).map((t) => t.color);
   assert.deepEqual(colors.sort(), [null, "orange"].sort());
+});
+test("all threads of a page take the same few queries, summaries keep the first message and the count", async () => {
+  const f = await fixture();
+  const threads: { threadId: string; messageId: string }[] = [];
+  const add = async () => {
+    const t = await f.create(f.viewer, { body: `First ${threads.length}` });
+    threads.push(t);
+    const reply = id();
+    await f.act({ action: "thread.reply", pageId: f.pageId, threadId: t.threadId, messageId: reply, body: `Second ${threads.length - 1}` });
+    await f.act({ action: "thread.react", pageId: f.pageId, threadId: t.threadId, messageId: reply, emoji: "👍", active: true }, f.viewer);
+    await f.act({ action: "thread.react", pageId: f.pageId, threadId: t.threadId, messageId: t.messageId, emoji: "🎉", active: true });
+  };
+  await add();
+  const few = await statementsOf(() => inlineThreads(f.owner, f.pageId));
+  await add();
+  await add();
+  const many = await statementsOf(() => inlineThreads(f.owner, f.pageId));
+  assert.equal(many.statements.length, few.statements.length);
+  const byId = (list: typeof many.value, i: number) => list.find((t) => t.id === threads[i].threadId)!;
+  for (const i of [0, 1, 2]) {
+    const t = byId(many.value, i);
+    assert.deepEqual([t.messageCount, t.complete, t.messages.map((m) => m.body)], [2, true, [`First ${i}`, `Second ${i}`]]);
+    assert.deepEqual(t.messages.map((m) => m.reactions), [
+      [{ emoji: "🎉", count: 1, mine: true, names: ["Writer"] }],
+      [{ emoji: "👍", count: 1, mine: false, names: ["Reader"] }],
+    ]);
+  }
+  // Summaries, one of them opened.
+  const listed = await inlineThreads(f.owner, f.pageId, undefined, true, threads[1].threadId);
+  assert.deepEqual(byId(listed, 1), byId(many.value, 1));
+  for (const i of [0, 2]) {
+    const t = byId(listed, i);
+    assert.deepEqual([t.messageCount, t.complete, t.messages.map((m) => [m.body, m.reactions])], [2, false, [[`First ${i}`, []]]]);
+  }
 });
