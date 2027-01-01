@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "„Duplizieren“ einer offenen Seite nimmt jetzt auch die zuletzt getippten Worte mit. Bisher konnten sie in der Kopie fehlen.",
+  "en": "Duplicating an open page now takes the last words you typed along. Until now, they could be missing from the copy.",
+  "fr": "La duplication d’une page ouverte reprend maintenant aussi les derniers mots saisis. Jusqu’ici, ils pouvaient manquer dans la copie.",
+  "zh": "复制已打开的页面时，现在也会包含刚刚输入的内容。此前副本中可能会缺少这些内容。",
+  "issues": []
+}

@@ -43,7 +43,7 @@ g.recordText = ({ rowId }: { rowId: string }) => {
 };
 
 const row = (id: string, title: string, position: number) => ({ id, page_id: PAGE, cells: { title }, position, number: position, version: 1, created_at: "2026-12-01 10:00:00", updated_at: "2026-12-01 10:00:00", created_by: "anna", updated_by: "anna" });
-const database = (view = {}) =>
+const database = (view = {}, props = {}) =>
   createElement(DatabaseView as never, {
     data: {
       database: { page_id: PAGE, fields: [{ id: "title", name: "Name", type: "text" }], views: [{ id: "view", name: "Liste", type: "list", filters: [], sorts: [], ...view }], version: 1, settings: {} },
@@ -52,6 +52,7 @@ const database = (view = {}) =>
     page: { id: PAGE, title: "Datenbank", kind: "database", workspace_id: "w", space_id: "s", locked: 0 },
     userId: "anna", members: [{ id: "anna", name: "Anna Schmidt" }], pages: [], editable: true, routeNavigation: true,
     mutate: async (command: { action: string }) => (sent.push(command.action), null), onRefresh: async () => {}, onError: () => {},
+    ...props,
   } as never);
 const dialog = () => win.document.querySelector("[role=dialog]");
 const shown = () => dialog() ?? win.document.querySelector(".record-dock");
@@ -111,4 +112,24 @@ test("a record beside the page gives way to another panel without the question",
   assert.equal(open(), undefined);
   await page.end();
   column.remove();
+});
+
+test("a record shown over another page changes no address, and asks all the same", async () => {
+  win.location.hash = "#home";
+  [asked, answer, cancelled] = [[], false, 0];
+  const page = mount();
+  let closed = 0;
+  await page.draw(database({}, { routeNavigation: false, record: { id: ROW, onClose: () => void closed++, onOpenInDatabase: () => {} } }));
+  await until(() => assert.match(shown()?.textContent ?? "", /Text/));
+  await press(/Schließen/);
+  await pass();
+  assert.ok(dialog(), "the record stays open");
+  assert.deepEqual([asked.length, closed, cancelled], [1, 0, 0]);
+  assert.match(asked[0], /a\.mp4/);
+  answer = true;
+  await press(/Schließen/);
+  await until(() => assert.equal(closed, 1));
+  assert.deepEqual([asked.length, cancelled], [2, 1]);
+  assert.equal(win.location.hash, "#home");
+  await page.end();
 });

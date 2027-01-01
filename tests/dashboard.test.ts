@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Page, View } from "../lib/types";
+import type { Field, Identity, Page, View, Row } from "../lib/types";
 import type { TileLook } from "../lib/tile-look";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
@@ -18,6 +18,7 @@ const { copyDashboard, dashboardData, dashboardSummary, dashboardTiles } = await
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { currentStreak } = await import("../components/journal-view");
 const { chartPoints, chartSeries } = await import("../lib/database-chart");
+const { recordTitleText } = await import("../lib/record-title-text");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -105,6 +106,23 @@ test("a chart tile with several series (#1812): further values or a property, hi
   assert.deepEqual([chart("s").seriesField, chart("s").seriesMode, chart("s").showLegend], ["status", "stacked", true]);
   assert.deepEqual([chart("same").seriesField, chart("same").showLegend], [undefined, false]);
   assert.equal(chart("d").measures, undefined);
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("a chart over a database with a calculated title: its records are named, without the values the name is made of", async () => {
+  const orders = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Orders" })).id as string;
+  const calculated: Field[] = [
+    { id: "title", name: "Name", type: "formula", formula: 'concat({number}, " ", {customer})' },
+    { id: "number", name: "Number", type: "number" },
+    { id: "customer", name: "Customer", type: "text" },
+    { id: "status", name: "Status", type: "select", options: ["Open"] },
+  ];
+  await act({ action: "database.update", pageId: orders, version: (await database(orders)).version, fields: calculated, views: [views[0]] });
+  await act({ action: "row.create", pageId: orders, cells: { number: 7, customer: "Ada", status: "Open" } });
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "c", type: "chart", source: orders, kind: "bar", xField: "status", aggregate: "count" }] });
+  const { c } = (await dashboardData(viewer, await page(dashboard), "viewer")).data as Record<string, { rows: Row[]; fields: Field[] }>;
+  assert.equal(Object.hasOwn(c.rows[0].cells, "customer"), false);
+  assert.equal(recordTitleText(c.rows[0], c.fields, { members: [], t: (de) => de, calculated: true }), "7 Ada");
   await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 

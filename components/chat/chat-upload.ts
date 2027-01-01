@@ -14,5 +14,5 @@ export async function uploadToChat(channelId: string, file: File, watch: Watch):
   form.set("channelId", channelId);
   form.set("file", file);
   const data = await uploadFile<Partial<MediaPick> & { id: string }>(form, watch);
-  return { id: data.id, url: data.url || `/api/files/${data.id}`, name: data.name || file.name, mime: data.mime || file.type, size: Number(data.size ?? file.size) };
+  return { id: data.id, url: data.url || `/api/files/${data.id}`, name: data.name || file.name, mime: data.mime || file.type, size: Number(data.size ?? file.size), width: data.width, height: data.height };
 }

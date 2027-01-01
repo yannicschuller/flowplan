@@ -21,6 +21,7 @@ import { isPicture, notebookPictures, PICTURE_TYPES, preparePicture, uploadToPag
 import { StickerPanel } from "./sticker-panel";
 import { CLIP_TYPE, getClip, type PdfClip } from "@/lib/pdf-clip";
 import { isCancelled } from "@/lib/progress-fetch";
+import { useHeldUpload } from "../editor-work";
 
 type XY = { x: number; y: number };
 // Points per pixel of a picture (96 per inch).
@@ -77,6 +78,11 @@ export function useNotebookInsert({
     [editor, sizeOf, visibleCentre],
   );
 
+  // A picture is put on its sheet once it is stored: leaving the notebook
+  // before asks first (components/editor-work.ts).
+  const held = useHeldUpload(() => document.querySelector(".notebook-view"));
+  const upload = useCallback((file: File) => held(file.name, (stop) => uploadToPage(pageId, file, stop)), [held, pageId]);
+
   // Files from the picker, the camera, the clipboard or a drop.
   const insertFiles = useCallback(
     async (files: File[], sheetId = current(), at?: XY | null) => {
@@ -88,9 +94,13 @@ export function useNotebookInsert({
       if (!pictures.length && !pdf) onError(t("Bitte ein Bild wählen (PNG, JPEG, WebP, GIF, HEIC).", "Please choose a picture (PNG, JPEG, WebP, GIF, HEIC)."));
       let offset = 0;
       for (const file of pictures.slice(0, 20)) {
+        let left: AbortSignal | null = null;
         try {
-          const ready = await preparePicture(file);
-          const uploaded = await uploadToPage(pageId, ready.file);
+          const { ready, uploaded } = await held(file.name, async (stop) => {
+            left = stop;
+            const ready = await preparePicture(file);
+            return { ready, uploaded: await uploadToPage(pageId, ready.file, stop) };
+          });
           if (!uploaded.mime.startsWith("image/")) throw new Error(t("Dieses Bild kann Flowplan nicht anzeigen.", "Flowplan cannot show this picture."));
           const width = ready.width || uploaded.placeholder?.w || 400,
             height = ready.height || uploaded.placeholder?.h || 300;
@@ -98,11 +108,13 @@ export function useNotebookInsert({
           place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
           offset += 18;
         } catch (e) {
+          // The notebook is left: the others have no sheet to go to either.
+          if ((left as AbortSignal | null)?.aborted) return;
           if (!isCancelled(e)) onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
         }
       }
     },
-    [canEdit, current, onError, onPdf, pageId, place, refuse, t],
+    [canEdit, current, held, onError, onPdf, pageId, place, refuse, t],
   );
 
   // ⌘V with a picture on the clipboard (copied ink goes first, see useInkShortcuts).
@@ -157,7 +169,7 @@ export function useNotebookInsert({
     },
     [current, place],
   );
-  return { insertFiles, insertPicture, place, dropProps, visibleCentre };
+  return { insertFiles, insertPicture, place, upload, dropProps, visibleCentre };
 }
 export type NotebookInsert = ReturnType<typeof useNotebookInsert>;
 

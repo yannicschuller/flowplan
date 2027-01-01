@@ -1,24 +1,27 @@
 "use client";
-// What is on its way into a document – files going up, a voice note being
-// turned into text – is put in by its editor once it is there. Going to
+// What is on its way into a document, a board or a notebook – files going
+// up, a voice note being turned into text – is put in by its editor once it
+// is there. Going to
 // another page took the editor away, and the file with it, without a word:
 // while something is on its way, leaving the page, or closing the tab, asks
 // first (lib/leave-guard.ts). Leaving anyway ends it.
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { holdPlace, type HeldPlace } from "@/lib/leave-guard";
 import { parsePageLocation } from "@/lib/page-location";
 import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 
-// `file`: its name; none: a voice note that becomes text.
-type Work = { file?: string; cancel: () => void };
+// `file`: its name; none: a voice note that becomes text. `only`: a recording
+// that is nowhere else.
+type Work = { file?: string; only?: boolean; cancel: () => void };
 // Says that something is on its way; the answer that it is over.
 export type BeginWork = (work: Work) => () => void;
 
 // The page in the address, whichever block or view of it: a record opened
 // over the page does not leave it, closing that record leaves the record.
+const recordInAddress = () => !!parsePageLocation(location.hash)?.rowId;
 const placeReader = () => {
-  const inRecord = !!parsePageLocation(location.hash)?.rowId;
+  const inRecord = recordInAddress();
   return (hash: string) => {
     const at = parsePageLocation(hash);
     return at ? `${at.pageId}/${(inRecord && at.rowId) || ""}` : hash;
@@ -47,8 +50,11 @@ export function useEditorWork(dom: () => Element | null): BeginWork {
     ask: async () => {
       const { t } = latest.current;
       const files = [...running.current].flatMap((work) => work.file ?? []);
+      const recording = [...running.current].find((work) => work.only)?.file;
       const leave = await confirmDanger(
-        files.length > 1
+        recording
+          ? t(`„${recording}“ wird noch hochgeladen. Wenn du jetzt gehst, geht die Aufnahme verloren.`, `“${recording}” is still uploading. If you leave now, the recording is lost.`)
+          : files.length > 1
           ? t(`${files.length} Dateien werden noch hochgeladen. Wenn du jetzt gehst, fehlen sie auf der Seite.`, `${files.length} files are still uploading. If you leave now, they will be missing from the page.`)
           : files.length
             ? t(`„${files[0]}“ wird noch hochgeladen. Wenn du jetzt gehst, fehlt die Datei auf der Seite.`, `“${files[0]}” is still uploading. If you leave now, the file will be missing from the page.`)
@@ -64,6 +70,7 @@ export function useEditorWork(dom: () => Element | null): BeginWork {
       return true;
     },
     at: apart() ? () => "" : placeReader(),
+    over: !recordInAddress() && !!latest.current.dom()?.closest(".record-dialog, .record-dock"),
   });
   const begin = useRef<BeginWork>((work) => {
     running.current.add(work);
@@ -73,4 +80,22 @@ export function useEditorWork(dom: () => Element | null): BeginWork {
     };
   });
   return begin.current;
+}
+
+// One upload whose place puts in what it answers: held until it is there.
+// Left anyway, `stop` ends it and the answer is UploadCancelled.
+export function useHeldUpload(dom: () => Element | null) {
+  const begin = useEditorWork(dom);
+  return useCallback(
+    async <T>(file: string, send: (stop: AbortSignal) => Promise<T>): Promise<T> => {
+      const stop = new AbortController();
+      const over = begin({ file, cancel: () => stop.abort() });
+      try {
+        return await send(stop.signal);
+      } finally {
+        over();
+      }
+    },
+    [begin],
+  );
 }

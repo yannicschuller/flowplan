@@ -215,7 +215,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       // is many megabytes otherwise. The view's filter on the server
       // (lib/database-query.ts).
       const drawn = fields.filter((f) => [chart.xField, chart.yField, chart.seriesField, ...measures.map((m) => m.field)].includes(f.id));
-      const used = [...new Set(["title", ...drawn.map((f) => f.id)])];
+      const used = [...new Set(["title", ...(fields[0] ? [fields[0].id] : []), ...drawn.map((f) => f.id)])];
       const shown = (await queryDatabaseRows(user, page, db.fields, source, { cells: used, computeOnly: used })).rows;
       // Of related records the names of the groups and series.
       const grouped = drawn.filter((f) => f.id === chart.xField || f.id === chart.seriesField);

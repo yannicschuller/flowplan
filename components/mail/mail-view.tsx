@@ -25,7 +25,7 @@ import { clockOptions, formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
-import { showToast } from "../toast";
+import { dismissToast, showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
@@ -84,15 +84,18 @@ const TeamPanel = lazy(() => loadView(() => import("./team-inbox")));
 // What a mail being sent was written as, for putting it back.
 const sendDrafts = new WeakMap<SendJob, ComposeDraft>();
 // Mails that are nowhere but here: closed and not stored, or not sent while
-// another one is open. The toast opens the last one again, from any page;
-// after it come the ones before.
+// another one is open. One toast stands for all of them: it opens the last
+// one again, from any page; after it come the ones before.
 type Adrift = { draft: ComposeDraft; text: string; detail?: string; open: (draft: ComposeDraft) => void };
 const adrift: Adrift[] = [];
+let offered: number | undefined;
 function offerDraft(mail?: Adrift) {
   if (mail) adrift.push(mail);
   const last = adrift.at(-1);
+  if (offered !== undefined) dismissToast(offered);
+  offered = undefined;
   if (!last) return;
-  showToast({
+  offered = showToast({
     text: last.text,
     detail: last.detail,
     tone: "error",

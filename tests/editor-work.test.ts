@@ -8,7 +8,7 @@ import { mount, win } from "./helpers/react-page";
 const g = globalThis as Record<string, unknown>;
 g.history = win.history;
 const { createElement } = await import("react");
-const { useEditorWork } = await import("../components/editor-work");
+const { useEditorWork, useHeldUpload } = await import("../components/editor-work");
 const { leavesUnsaved, mayLeave } = await import("../lib/leave-guard");
 type Begin = ReturnType<typeof useEditorWork>;
 
@@ -94,4 +94,37 @@ test("a voice note whose page is closed already does not hold the next one", asy
   assert.equal(warns(), true);
   over();
   assert.equal(warns(), false);
+});
+
+test("a recording that is nowhere else is named as lost", async () => {
+  const { page, begin } = await editor("#chat=1");
+  begin({ file: "a.pdf", cancel: () => {} });
+  begin({ file: "clip.webm", only: true, cancel: () => {} });
+  assert.equal(await mayLeave("chat=2"), false);
+  assert.match(asked[0], /„clip\.webm“.*geht die Aufnahme verloren/);
+  await page.end();
+});
+
+test("an upload of a board or a notebook holds its page, and ends when it is left", async () => {
+  win.location.hash = `#page=${PAGE}`;
+  asked = [];
+  let held!: ReturnType<typeof useHeldUpload>;
+  let dom: Element | null = null;
+  const page = mount();
+  const Board = () => {
+    held = useHeldUpload(() => dom);
+    return createElement("div", { ref: (el: Element | null) => void (dom = el) });
+  };
+  await page.draw(createElement(Board));
+  assert.equal(await held("a.png", async () => "stored"), "stored");
+  assert.equal(warns(), false);
+  const ended = held("b.png", (stop) => new Promise((_, fail) => stop.addEventListener("abort", () => fail(new Error("ended")))));
+  assert.equal(warns(), true);
+  answer = true;
+  const over = assert.rejects(ended, /ended/);
+  assert.equal(await mayLeave(`page=${OTHER}`), true);
+  assert.match(asked[0], /„b\.png“/);
+  await over;
+  assert.equal(warns(), false);
+  await page.end();
 });

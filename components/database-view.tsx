@@ -40,7 +40,7 @@ import type { AskUnread, MappedImport, MatchPreview, RelationPreview } from "./i
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { fieldWritable, recordsWritable, recordWritable, scheduleWritable } from "@/lib/record-rights";
+import { fieldWritable, recordWritable, scheduleWritable, selectionWritable } from "@/lib/record-rights";
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
@@ -123,7 +123,7 @@ import { RelatedRecord } from "./related-record";
 import { useRelatedRecord } from "./use-related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { goToStep, leaveTo, openPlace, replaceHash } from "@/lib/history-nav";
-import { leaveFreely, leavesUnsaved, mayLeave } from "@/lib/leave-guard";
+import { holdsOver, leaveFreely, leavesUnsaved, mayLeave, mayLeaveOver } from "@/lib/leave-guard";
 import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
 import { RecordCameFrom, RecordPager } from "./record-pager";
 import { useHistorySteps } from "./history-buttons";
@@ -926,11 +926,11 @@ function DatabaseViewBody({
   // `replace`: the record before or after it (#1200) takes the open one's
   // entry in the history instead of adding a step.
   function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode, replace?: boolean) {
-    // The open record goes before its address does: a file still on its way
-    // into it asks here.
+    // The open record goes before its address does, or has none: a file
+    // still on its way into it asks here.
     const next = pageLocationHash({ pageId: page.id, rowId: id || undefined });
-    if (routeNavigation && rowId && id !== rowId && leavesUnsaved(next))
-      return void mayLeave(next).then((leave) => leave && setRowId(id, occurrence, zone, as, replace));
+    if (rowId && id !== rowId && (routeNavigation ? leavesUnsaved(next) : holdsOver()))
+      return void (routeNavigation ? mayLeave(next) : mayLeaveOver()).then((leave) => leave && setRowId(id, occurrence, zone, as, replace));
     if (id) lastOpened.current = id;
     setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
     const mode = as ? modeOnScreen(as) : openMode;
@@ -974,6 +974,7 @@ function DatabaseViewBody({
   // record as its page, as "Als Seite öffnen" does.
   function openRecordAs(id: string, mode: RecordOpenMode) {
     if (mode === "full" && !phoneLayout && (!routeNavigation || record)) {
+      if (rowId && holdsOver()) return void mayLeaveOver().then((leave) => leave && openRecordAs(id, mode));
       setLocalRowId(null);
       location.hash = pageLocationHash({ pageId: page.id, rowId: id, full: true });
       return;
@@ -2883,9 +2884,9 @@ function DatabaseViewBody({
   const rowEditable = (r: Row) => recordWritable(rights, r);
   // Changes of several records are made of all or none: not with one among
   // them that this person only reads.
-  const writableIds = (ids: string[]) => recordsWritable(rights, data.rows.filter((r) => ids.includes(r.id)));
-  const selectionWritable = editable && (selection.size === 0 || writableIds([...selection.keys()]));
-  const selectionHint = editable && !selectionWritable ? t("Die Auswahl enthält Einträge, die du nur lesen darfst.", "The selection contains records you may only read.") : undefined;
+  const writableIds = (ids: string[]) => selectionWritable(rights, ids, data.rows, !!data.rowsPaged);
+  const chosenWritable = editable && (selection.size === 0 || writableIds([...selection.keys()]));
+  const selectionHint = editable && !chosenWritable ? t("Die Auswahl enthält Einträge, die du nur lesen darfst.", "The selection contains records you may only read.") : undefined;
   // Properties only some people change (field-level permissions).
   const lockedFields = new Set(data.readOnlyFields || []);
   // The time tracking button of a record (#963): only for people who may
@@ -5776,7 +5777,7 @@ function DatabaseViewBody({
   }
   // The selection's bar: status, person and date, each with its editor.
   const phoneBulkFields: BulkField[] = (() => {
-    if (!phoneCards || !selectionWritable || phoneLocked) return [];
+    if (!phoneCards || !chosenWritable || phoneLocked) return [];
     const open = (f: Field | undefined) => !!f && !computedTypes.includes(f.type) && !lockedFields.has(f.id);
     const rule = doneRule(fields, data.database.settings)?.field;
     const status = [rule, ...phoneFields, ...fields].find((f) => f?.type === "select" && open(f));
@@ -5943,8 +5944,8 @@ function DatabaseViewBody({
             busy={bulkBusy}
             tooMany={tooManyRows}
             onApply={phoneBulkUpdate}
-            onMove={selectionWritable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
-            onDelete={selectionWritable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
+            onMove={chosenWritable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
+            onDelete={chosenWritable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
             onClear={() => setSelection(new Map())}
           />
         )}
@@ -6648,7 +6649,7 @@ function DatabaseViewBody({
           )}
           <button
             className="button compact"
-            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            disabled={bulkBusy || tooManyRows || !chosenWritable}
             title={selectionHint}
             onClick={() => {
               setBulkField(
@@ -6687,7 +6688,7 @@ function DatabaseViewBody({
           </button>
           <button
             className="button compact danger"
-            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            disabled={bulkBusy || tooManyRows || !chosenWritable}
             title={selectionHint}
             onClick={() => void bulkAction("delete")}
           >
@@ -8959,11 +8960,14 @@ function DatabaseViewBody({
             // "Mehrere Personen" off (#535): records with several people
             // keep the first one – said before it happens.
             if (stored && isMultiPerson(stored) && draft.type === "person" && !isMultiPerson(draft)) {
+              // Of a large database only a part is here: said without a number.
               const several = recordsWithSeveralPeople(data.rows, stored.id);
               if (
-                several > 0 &&
+                (several > 0 || !!data.rowsPaged) &&
                 !(await confirmDanger(
-                  several === 1
+                  data.rowsPaged
+                    ? t("„Mehrere Personen“ ausschalten? Einträge mit mehr als einer Person behalten nur die erste.", "Turn off “Several people”? Records with more than one person keep only the first.")
+                    : several === 1
                     ? t(
                         "„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste.",
                         "Turn off “Several people”? 1 record has more than one person – it keeps only the first.",
@@ -9474,7 +9478,7 @@ function DatabaseViewBody({
                 {t("Mit Uhrzeit", "With time")}
               </label>
               {fieldDraft.noTime && (() => {
-                const timed = data.rows.filter((r) => isTimed(r.cells[fieldDraft.id])).length;
+                const timed = data.rowsPaged ? 0 : data.rows.filter((r) => isTimed(r.cells[fieldDraft.id])).length;
                 return (
                   <p className="muted">
                     {t(
@@ -9860,7 +9864,11 @@ function DatabaseViewBody({
                     const { from, to } = r;
                     return (
                       <li key={`${r.field}:${from}`}>
-                        {merges.has(r)
+                        {data.rowsPaged
+                          ? merges.has(r)
+                            ? t(`„${from}“ mit „${to}“ zusammenführen.`, `Merge “${from}” into “${to}”.`)
+                            : t(`„${from}“ in „${to}“ umbenennen.`, `Rename “${from}” to “${to}”.`)
+                          : merges.has(r)
                           ? n === 1
                             ? t(`„${from}“ mit „${to}“ zusammenführen (1 Eintrag).`, `Merge “${from}” into “${to}” in 1 record.`)
                             : t(`„${from}“ mit „${to}“ zusammenführen (${n} Einträge).`, `Merge “${from}” into “${to}” in ${n} records.`)

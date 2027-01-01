@@ -281,6 +281,7 @@ import { controlTakesKey, SURFACE_CONTROLS } from "@/lib/surface-keys";
 import { itemFrame, itemKind, itemName, itemPlace, nextItem } from "@/lib/whiteboard-reader";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
+import { useHeldUpload } from "../editor-work";
 import { fadeAtEnd } from "../scroll-fade";
 import { LiveSource, refusedAccess } from "../live-source";
 import { keepLinkTexts } from "../page-link-icons-store";
@@ -3474,6 +3475,7 @@ export default function Whiteboard({
     }
   }
   // `watch`: a dialog that shows the progress itself (pdf-pages-dialog.tsx).
+  const held = useHeldUpload(() => container.current);
   async function upload(original: File, watch?: Watch): Promise<{ url: string; placeholder?: PlaceholderInfo }> {
     // Guests do not upload (#280): images from https addresses only.
     if (guest) throw new Error(t("Hochladen ist für Gäste nicht möglich.", "Uploading is not available to guests."));
@@ -3482,7 +3484,7 @@ export default function Whiteboard({
     const body = new FormData();
     body.set("pageId", pageId);
     body.set("file", file);
-    const result = await (watch ? uploadFile<{ url: string; placeholder?: PlaceholderInfo }>(body, watch) : trayUpload<{ url: string; placeholder?: PlaceholderInfo }>(body));
+    const result = await (watch ? uploadFile<{ url: string; placeholder?: PlaceholderInfo }>(body, watch) : held(original.name, (stop) => trayUpload<{ url: string; placeholder?: PlaceholderInfo }>(body, undefined, stop)));
     primePlaceholder(result.url, result.placeholder);
     return result;
   }

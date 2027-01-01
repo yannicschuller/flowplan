@@ -11,7 +11,10 @@ import { SECTION_TABS, tabOfAnchor } from "./settings-tabs";
 // `ask` resolves true when what was entered may go. `exact`: only this very
 // address is the place, not the section of the settings (or its tab). `at`:
 // the place reads addresses itself, the same answer is the same place.
-export type HeldPlace = { ask: () => Promise<boolean>; exact?: boolean; at?: (hash: string) => string };
+// `over`: a record shown over its address (one of a linked database, or
+// opened from another page): closing it changes no address, so whoever
+// closes it asks mayLeaveOver().
+export type HeldPlace = { ask: () => Promise<boolean>; exact?: boolean; at?: (hash: string) => string; over?: boolean };
 
 const held = new Map<HeldPlace, string>();
 // The held place's address and its entry in the tab's history.
@@ -48,6 +51,20 @@ export function mayLeave(hash: string): Promise<boolean> {
     if (leave) leaveFreely();
     return leave;
   });
+  return asking;
+}
+
+const over = () => [...held.keys()].filter((place) => place.over);
+export const holdsOver = () => over().length > 0;
+export function mayLeaveOver(): Promise<boolean> {
+  asking ??= (async () => {
+    for (const place of over()) {
+      if (!(await place.ask())) return false;
+      held.delete(place);
+    }
+    unwatch();
+    return true;
+  })().finally(() => (asking = null));
   return asking;
 }
 

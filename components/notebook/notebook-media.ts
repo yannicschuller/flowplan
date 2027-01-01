@@ -60,12 +60,12 @@ export async function preparePicture(file: File): Promise<{ file: File; width: n
 
 export type Uploaded = { id: string; url: string; name: string; mime: string; placeholder?: { w: number; h: number } };
 // A moment or more: its progress with "Cancel" at the window's corner.
-export async function uploadToPage(pageId: string, file: File): Promise<Uploaded> {
+export async function uploadToPage(pageId: string, file: File, stop?: AbortSignal): Promise<Uploaded> {
   requireConnection();
   const form = new FormData();
   form.append("pageId", pageId);
   form.append("file", file);
-  return await trayUpload<Uploaded>(form);
+  return await trayUpload<Uploaded>(form, undefined, stop);
 }
 
 // Pictures of the sheets for the PDF export: PNG or JPEG through a canvas

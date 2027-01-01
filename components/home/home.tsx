@@ -13,6 +13,7 @@ import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { api } from "../ui";
 import { CALENDAR_CHANGED_EVENT } from "../calendar-wizard-event";
+import { RECORD_OVER_CHANGED } from "../record-over";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { PageLocation } from "@/lib/page-location";
 import type { HomeState } from "@/lib/home-layout";
@@ -113,10 +114,12 @@ export default function HomeScreen(props: HomeProps) {
     };
   }, [request, workspaceId, today, version, editing]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // A calendar connected or changed, a task ticked off in the agenda (#1924).
+  // A calendar connected or changed, a task ticked off in the agenda (#1924),
+  // a record changed over this page (#2075).
   useEffect(() => {
-    window.addEventListener(CALENDAR_CHANGED_EVENT, reload);
-    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, reload);
+    const events = [CALENDAR_CHANGED_EVENT, RECORD_OVER_CHANGED];
+    for (const name of events) window.addEventListener(name, reload);
+    return () => events.forEach((name) => window.removeEventListener(name, reload));
   }, [reload]);
   // Back on the start page or the tab: fresh data, at most every 20 s.
   useEffect(() => {

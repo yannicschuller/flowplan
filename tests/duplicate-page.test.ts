@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { duplicatePage } from "../components/duplicate-page";
+import { registerDocumentFlush } from "../lib/document-flush";
 import { withBusyToast } from "../components/busy-toast";
 import { currentToast, dismissToast, showToast } from "../components/toast";
 
@@ -28,6 +29,17 @@ test("chosen twice, a page is copied once and its copy opened once", async () =>
   // Done: the next choice makes another copy.
   await duplicatePage("a", send, () => {});
   assert.deepEqual(sent, ["a", "b", "a"]);
+});
+
+test("the last words typed are stored before the page is copied; what cannot be stored is not left out without a word", async () => {
+  const order: string[] = [];
+  const off = registerDocumentFlush(async () => void order.push("saved"));
+  await duplicatePage("d", async () => (order.push("copied"), { id: "copy-d" }), () => order.push("opened"));
+  assert.deepEqual(order, ["saved", "copied", "opened"]);
+  off();
+  const failing = registerDocumentFlush(async () => Promise.reject(new Error("offline")));
+  await duplicatePage("d", async () => assert.fail("not copied"), () => assert.fail("nothing to open"));
+  failing();
 });
 
 test("a copy that failed opens nothing and can be tried again", async () => {

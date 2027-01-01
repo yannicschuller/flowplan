@@ -64,9 +64,10 @@ export function useSidePage<T extends SideData>(
     // Asked for since it was opened: until then a record missing in the
     // kept copy may just be new.
     [checked, setChecked] = useState(false);
-  // `turn`: answers for a page no longer shown are dropped; `seen`: the
-  // last answer's address and ETag.
-  const state = useRef({ data, failed: null as unknown, checked: false, turn: 0, seen: null as { url: string; tag: string | null } | null });
+  // `turn`: answers for a page no longer shown are dropped; `asked`: so is
+  // one overtaken by the next (lib/paced-reload.ts, one that hung); `seen`:
+  // the last answer's address and ETag.
+  const state = useRef({ data, failed: null as unknown, checked: false, turn: 0, asked: 0, seen: null as { url: string; tag: string | null } | null });
   const put = useCallback((next: T | null) => {
     state.current.data = next;
     setData(next);
@@ -76,13 +77,15 @@ export function useSidePage<T extends SideData>(
   }, []);
   const load = usePacedReload(
     async () => {
-      const turn = state.current.turn;
+      const turn = state.current.turn,
+        nth = ++state.current.asked;
+      const latest = () => turn === state.current.turn && nth === state.current.asked;
       const before = state.current.data;
       const url = pageRequest(pageId, before, rows);
       try {
         const { seen } = state.current;
         const answer = await askTogether<T>(url, seen?.url === url ? seen.tag : null);
-        if (turn !== state.current.turn) return;
+        if (!latest()) return;
         if (answer) {
           state.current.seen = { url, tag: answer.tag };
           put(withPageRows(answer.data, state.current.data));
@@ -91,7 +94,7 @@ export function useSidePage<T extends SideData>(
         if (state.current.failed) setFailed((state.current.failed = null));
         check(true);
       } catch (error) {
-        if (turn === state.current.turn) {
+        if (latest()) {
           if (sideRefused(error)) {
             appCache().delete(pageKey(pageId));
             state.current.seen = null;

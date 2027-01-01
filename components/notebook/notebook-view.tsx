@@ -723,7 +723,7 @@ export default function NotebookView({
       const bytes = Uint8Array.from(atob(png.slice(png.indexOf(",") + 1)), (c) => c.charCodeAt(0));
       // An upload that fails is said in the dialog, which keeps the answer.
       const picture = await preparePicture(new File([bytes], `${t("Diagramm", "Diagram")}.png`, { type: "image/png" }));
-      const uploaded = await uploadToPage(pageId, picture.file);
+      const uploaded = await insert.upload(picture.file);
       const natural = { width: (picture.width || 800) * 0.75, height: (picture.height || 600) * 0.75 };
       insert.place(sheetId, { file: uploaded.id }, natural, { x: box.x + box.w / 2, y: box.y + box.h + natural.height / 2 + 12 });
     },
@@ -742,7 +742,7 @@ export default function NotebookView({
     async (clip: PdfClip, sheetId = currentRef.current, at: { x: number; y: number } | null = null) => {
       if (!sheetId || guest) return false;
       try {
-        const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
+        const uploaded = await insertRef.current.upload(new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
         const pdf = pdfFileId(clip.src);
         insertRef.current.place(
           sheetId,
@@ -757,7 +757,7 @@ export default function NotebookView({
         return false;
       }
     },
-    [guest, onError, pageId, t],
+    [guest, onError, t],
   );
   const placeOf = (choice: string): Place => (choice === "start" ? { at: "start" } : choice.startsWith("after:") ? { after: choice.slice(6) } : { after: null });
   const insertRef = useRef(insert);

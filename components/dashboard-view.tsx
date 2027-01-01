@@ -526,6 +526,7 @@ function TileBody({
             sprints={data.sprints}
             editable={false}
             valuesFolded
+            calculated
             onSave={async () => undefined}
             onOpenRow={(row) => {
               location.hash = `page=${tile.source}&row=${row}`;

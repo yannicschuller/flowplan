@@ -3628,7 +3628,9 @@ function DocumentEditor({
       const form = new FormData();
       form.set("pageId", pageId);
       form.set("file", file);
-      const data = await trayUpload<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>(form);
+      const stop = new AbortController();
+      const arrived = beginWork({ file: original.name, cancel: () => stop.abort() });
+      const data = await trayUpload<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>(form, undefined, stop.signal).finally(arrived);
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
       const now = heldNode(editor.state, image);

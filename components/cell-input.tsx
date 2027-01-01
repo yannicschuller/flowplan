@@ -926,6 +926,8 @@ function FilesInput({
   const image = (url: string) =>
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||
     (!fileIdOf(url) && /\.(png|jpe?g|gif|webp|avif)$/i.test(url));
+  const latest = useRef(urls);
+  latest.current = urls;
   const full = urls.length >= MAX_CELL_FILES;
   const uploads = useUploadLines();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -1081,7 +1083,8 @@ function FilesInput({
                     }
                   setError(refused.join(" "));
                   setBusy(false);
-                  if (added.length) await onChange([...urls, ...added]);
+                  // To what the cell holds now: one can go on working in it.
+                  if (added.length) await onChange([...latest.current, ...added].slice(0, MAX_CELL_FILES));
                 }}
               />
             </>

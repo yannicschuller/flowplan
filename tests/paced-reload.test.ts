@@ -2,7 +2,7 @@
 // (lib/paced-reload.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIVE_PAUSE_MS, pacedReload, TICK_MS } from "../lib/paced-reload";
+import { HANGS_MS, LIVE_PAUSE_MS, pacedReload, TICK_MS } from "../lib/paced-reload";
 
 function setUp() {
   let now = 0;
@@ -55,4 +55,32 @@ test("a failed load reaches who asked, and the one after it still runs", async (
   await settled();
   open[1].done(2);
   assert.equal(await second, 2);
+});
+
+test("a load that hangs holds nobody up: who waited gets the next answer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { reload, open, pass, settled } = setUp();
+  const first = reload.ask(),
+    second = reload.ask();
+  t.mock.timers.tick(HANGS_MS - 1);
+  assert.equal(open.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(open.length, 2);
+  open[1].done(2);
+  assert.deepEqual(await Promise.all([first, second]), [2, 2]);
+  await settled();
+  // Nobody asked meanwhile: one more all the same, for the one who waits.
+  const third = reload.ask();
+  t.mock.timers.tick(HANGS_MS);
+  assert.equal(open.length, 4);
+  // It hangs as well: the timer goes on by itself.
+  t.mock.timers.tick(HANGS_MS);
+  assert.equal(open.length, 4);
+  pass(LIVE_PAUSE_MS);
+  reload.tick(LIVE_PAUSE_MS);
+  assert.equal(open.length, 5);
+  // The late answer of the one before is still one.
+  open[3].done(4);
+  assert.equal(await third, 4);
+  open[4].done(5);
 });

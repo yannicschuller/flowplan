@@ -18,6 +18,7 @@ import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/
 import { draftText, readChatDraft, writeChatDraft } from "@/lib/chat-drafts";
 import type { MediaPick } from "../media-picker";
 import { QueuedUploads, useUploadQueue } from "../upload-queue";
+import { useEditorWork } from "../editor-work";
 import { underWay } from "@/lib/upload-queue";
 import { isCancelled } from "@/lib/progress-fetch";
 import type { ChatUpload } from "./chat-upload";
@@ -122,7 +123,11 @@ export function ChatComposer({
   // How many more fit in: what is on its way, or may go again, has its place.
   const room = useRef(MAX_FILES);
   room.current = Math.max(0, MAX_FILES - files.length - uploads.length);
-  const uploading = underWay(uploads);
+  // A recorded clip, until it is attached and known as a clip. It is nowhere
+  // else: leaving the conversation meanwhile asks first.
+  const [clipping, setClipping] = useState(false);
+  const beginWork = useEditorWork(() => field.current);
+  const uploading = underWay(uploads) || clipping;
   const busy = sending || uploading;
   // Enter while a file is still on its way: the composer says what it waits for.
   const [waits, setWaits] = useState(false);
@@ -563,17 +568,22 @@ export function ChatComposer({
           // Its chip shows the share; given up or failed, the recording is back.
           aside
           onUse={async (clip) => {
+            setClipping(true);
+            const over = beginWork({ file: clip.file.name, only: true, cancel: () => {} });
             try {
-              const picked = await queue.one(clip.file);
               const { registerClip } = await import("../clip-client");
-              if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
+              const picked = await queue.one(clip.file);
               setFiles((f) => [...f, picked].slice(0, MAX_FILES));
+              if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
               setRecording(false);
               requestAnimationFrame(() => field.current?.focus());
             } catch (e) {
               if (isCancelled(e)) return;
               const { reportError } = await import("../ui");
               reportError(e);
+            } finally {
+              over();
+              setClipping(false);
             }
           }}
         />
