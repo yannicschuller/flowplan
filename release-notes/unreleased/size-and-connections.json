@@ -1,10 +1,11 @@
 {
   "section": "features",
-  "de": "Größe und Drehung eines Elements lassen sich auf Whiteboards und in Notizbüchern als Zahlen eingeben: im Menü ⋯ des Elements unter „Größe …“. Bei Verbindungslinien wählst du dort unter „Start …“ und „Ende …“, woran sie hängen.",
-  "en": "The size and rotation of an element on whiteboards and in notebooks can be entered as numbers: “Size …” in the element’s ⋯ menu. For connectors, “Start …” and “End …” there choose what they are attached to.",
-  "fr": "La taille et la rotation d’un élément se saisissent en chiffres sur les tableaux blancs et dans les carnets : « Taille … » dans le menu ⋯ de l’élément. Pour les connecteurs, « Début … » et « Fin … » y choisissent l’élément auquel ils sont attachés.",
-  "zh": "白板和笔记本中元素的尺寸和旋转角度现在可以直接输入数值：在元素的 ⋯ 菜单中选择“尺寸…”。对于连接线，可在其中通过“起点…”和“终点…”选择所连接的元素。",
+  "de": "Größe und Drehung eines Elements lassen sich auf Whiteboards und in Notizbüchern als Zahlen eingeben: im Menü ⋯ des Elements unter „Größe …“. Linien in Notizbüchern haben eine Länge. Bei Verbindungslinien wählst du dort unter „Start …“ und „Ende …“, woran sie hängen.",
+  "en": "The size and rotation of an element on whiteboards and in notebooks can be entered as numbers: “Size …” in the element’s ⋯ menu. Lines in notebooks have a length. For connectors, “Start …” and “End …” there choose what they are attached to.",
+  "fr": "La taille et la rotation d’un élément se saisissent en chiffres sur les tableaux blancs et dans les carnets : « Taille … » dans le menu ⋯ de l’élément. Les lignes des carnets ont une longueur. Pour les connecteurs, « Début … » et « Fin … » y choisissent l’élément auquel ils sont attachés.",
+  "zh": "白板和笔记本中元素的尺寸和旋转角度现在可以直接输入数值：在元素的 ⋯ 菜单中选择“尺寸…”。笔记本中的线条显示长度。对于连接线，可在其中通过“起点…”和“终点…”选择所连接的元素。",
   "issues": [
-    2026
+    2026,
+    2099
   ]
 }

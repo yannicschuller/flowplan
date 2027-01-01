@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Die klassischen Whiteboard-Vorlagen (Retrospektive, Kanban, Mindmap, SWOT, Flussdiagramm) und das Beispiel für ein neues Mermaid-Diagramm kommen in deiner Sprache. Auf dem Handy stehen aufgegebene E-Mails in der Verwaltung nicht mehr am Kartenrand.",
+  "en": "The classic whiteboard templates (retrospective, kanban, mind map, SWOT, flowchart) and the example of a new Mermaid diagram come in your language. On phones, given-up e-mails in the administration no longer touch the card's edge.",
+  "fr": "Les modèles classiques de tableau blanc (rétrospective, kanban, carte mentale, SWOT, organigramme) et l’exemple d’un nouveau diagramme Mermaid sont dans votre langue. Sur téléphone, les e-mails abandonnés dans l’administration ne touchent plus le bord de la carte.",
+  "zh": "经典白板模板（回顾、看板、思维导图、SWOT、流程图）以及新建 Mermaid 图表的示例现在使用您的语言。在手机上，管理界面中已放弃的邮件不再紧贴卡片边缘。",
+  "issues": [
+    2060
+  ]
+}

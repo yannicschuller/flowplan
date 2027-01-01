@@ -4,7 +4,7 @@ keywords: chat, channel, channels, channel settings, channel admin, announcement
 
 # Chat
 
-Channels in spaces, direct messages and threads – with the space's permissions, no permission model of its own.
+Channels in spaces, direct messages and threads, with the space's permissions and none of their own.
 
 {{screenshot:chat-general-desktop}}
 
@@ -54,7 +54,7 @@ The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code
 - **@** opens the list of the conversation's people; **@channel** reaches everyone who reads the channel.
 - **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title – a link never gives away the title of a page someone can't open.
 - The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.
-- **Upload** there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
+- **Upload** there uploads files from your device into the conversation. Only you see them until you send. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
 - Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}
 - The camera **Record a clip** records a short video and attaches it, see [Video clips](#video-clips). {since=0.14.0}
 - The clock next to **Send** sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.
@@ -97,7 +97,7 @@ Direct messages and mentions notify you; channels are quiet by default. The bell
 - **Mentions only** – the default for channels.
 - **Muted** – nothing at all, not even mentions.
 
-The [channel settings](#channel-settings) also mute a conversation for an hour or until 8:00 tomorrow; then your level applies again.
+The [channel settings](#channel-settings) also mute a conversation for an hour or until 8:00 tomorrow; then your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}
 
 How notifications reach you (inbox, push, e-mail) is set under [Notifications](/notifications). Chat messages come by push only by default, mentions also into the inbox.
 
@@ -115,11 +115,11 @@ A dot next to a name shows who is around – in the sidebar's direct messages, i
 | empty ring | **Offline**. |
 | red edge | **Do not disturb**. |
 
-Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.
+Only workspace members see this, and only the state, no pages or calls. It is not stored.
 
 **From calendars** {since=0.16.0}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
 
-**Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:
+**Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:
 
 - **Do not disturb** from 30 minutes until tomorrow morning: no push notifications, calls ring without sound or push. Your inbox still collects everything.
 - **Quiet hours every day**, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then.

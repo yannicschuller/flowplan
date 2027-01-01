@@ -14,6 +14,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowsIn, ArrowsOut, CircleNotch, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
 import { formatCombo, isMacPlatform, matchAction } from "@/lib/keymap";
+import { idleRingAction } from "@/lib/calls/ring-keys";
 import { desktopApp } from "@/lib/native-app";
 import { setIdentityCall } from "@/lib/desktop-identity";
 import { callKeyAction, CALL_SHORTCUTS, focusContext } from "@/lib/calls/shortcuts";
@@ -169,8 +170,10 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
       if (!action) return;
       // Full screen shows the panel alone and would hide the open settings.
       if (action === "fullscreen" && document.querySelector(".call-settings-dialog")) return;
-      // A global shortcut set to the same combination wins.
-      if ((action === "mic" || action === "cam") && matchAction(e, where.typing, mac)) return;
+      // A global shortcut set to the same combination wins – the one for an
+      // incoming call only while one rings.
+      const global = action === "mic" || action === "cam" ? matchAction(e, where.typing, mac) : null;
+      if (global && !idleRingAction(global)) return;
       if (action === "talk") {
         if (!v.speaker || (v.mic && !talking)) return;
         e.preventDefault();

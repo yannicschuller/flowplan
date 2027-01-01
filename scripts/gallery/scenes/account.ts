@@ -124,7 +124,7 @@ async function openGroups(page: Page, ctx: SceneContext) {
 // page of the seed, as the start page lists what other scenes just made.
 async function phoneBrowser(page: Page, userAgent: string) {
   patient(page);
-  await page.addInitScript(`Object.defineProperty(navigator, "userAgent", { get: () => ${JSON.stringify(userAgent)} })`);
+  await page.addInitScript((agent) => Object.defineProperty(navigator, "userAgent", { get: () => agent }), userAgent);
 }
 
 // A database of its own with a calendar of October 2026 (the gallery's day is
@@ -448,7 +448,7 @@ export const accountScenes: Scene[] = [
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await withBoot(page, ctx, settingsHash({ area: "settings", section: "members" }), withTeam);
-      await button(page, "Change Lena Fischer's name").click();
+      await page.getByRole("button", { name: /^Change name Lena Fischer/ }).click();
       const sheet = dialog(page, "Change Lena Fischer's name");
       await sheet.getByLabel("Display name").fill("Lena Fischer-Holm");
       if (ctx.phone) await leaveField(page);

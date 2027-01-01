@@ -91,7 +91,7 @@ In a channel or direct message the chat writes into the conversation: the messag
 
 ## The view in a call {since=0.14.0}
 
-- **Speaker or gallery:** the **speaker view** shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The **gallery view** shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.
+- **Speaker or gallery:** the **speaker view** shows large whoever is speaking, everyone else below it. Only whoever is speaking gets a green ring. {since=0.14.1} The **gallery view** shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.
 - **Pin:** hover over a tile and **Pin for yourself** keeps it large. A second click unpins it.
 - **Spotlight for everyone:** whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads **Spotlit for everyone** until the moderator ends it. What you pin yourself still comes first.
 - **Shared screen:** when someone shares their screen, it fills the call with the people small beside it. A double-click or **Full screen** on the tile shows it full screen. **Zoom in** and **Zoom out** on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.
@@ -105,9 +105,9 @@ In a channel or direct message the chat writes into the conversation: the messag
 | ++⌘ E++ | Camera on or off – not while writing, where it stays code |
 | Hold <kbd>Space</kbd> | Talk while muted; letting go mutes again |
 | <kbd>F</kbd> | Full screen in **Show large** |
-| <kbd>Esc</kbd> | Decline a ringing call – with the focus in its card {since=0.18.0} |
+| ++⌘ ⌥ ⇧ A++ / ++⌘ ⌥ ⇧ D++ | Accept / decline a ringing call, also while writing ([changeable](/keyboard-shortcuts#your-own-shortcuts)); with the focus in its card, <kbd>Esc</kbd> declines too {since=0.18.0} |
 
-On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
+On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd> and <kbd>Alt</kbd> for <kbd>⌥</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
 
 ## Video clips {since=0.14.0}
 

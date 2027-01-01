@@ -3,7 +3,8 @@
 // tools, favourite pens, colours (and an own one), widths, undo/redo, paste
 // and the gear. Tapping the tool in hand again – or the gear – opens its
 // panel (components/ink/ink-panel.tsx: free width, text face, colour
-// picker, favourites, eraser kinds, shape kind and style, pen settings);
+// picker, favourites, eraser kinds, shape kind and style, pen settings; on
+// phones a bottom sheet);
 // the ruler has its button in the row. `page`: the page the
 // person looks at (the eraser's "clear page"; else the last one drawn on).
 // `children` go at the end (save, done, …).
@@ -28,10 +29,12 @@ import { colorName } from "@/lib/color-names";
 import type { InkTool } from "@/lib/ink/presets";
 import { INK_TOOL_KEYS, type InkEditor } from "./use-ink-editor";
 import { InkCustomColor } from "./ink-style-picker";
-import { FavoriteChips, InkPanel } from "./ink-panel";
+import { FavoriteChips, InkPanel, InkPanelSheet } from "./ink-panel";
 import { RulerToggle } from "./shape-panel";
 import { fadeAtEnd } from "../scroll-fade";
 import { useBackLayer } from "../use-back-layer";
+import { useMedia } from "../use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 
 // Tools with a panel of their own (tap the tool in hand again).
 const PANEL_TOOLS: InkTool[] = ["pen", "highlighter", "text", "eraser", "shape"];
@@ -61,8 +64,10 @@ export function InkToolbar({
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  // The open panel: under the tool in hand, or under the gear.
+  // The open panel: under the tool in hand, or under the gear; on phones one
+  // sheet for both, which closes by itself (ink-sheet.tsx).
   const [panel, setPanel] = useState<"tool" | "gear" | null>(null);
+  const sheet = useMedia(SHEET_MEDIA);
   const anchor = useRef<HTMLElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -75,7 +80,7 @@ export function InkToolbar({
     if (chosen && !pressed.current) reveal(bar.current!, chosen);
   }, [editor.favorite]);
   useEffect(() => {
-    if (!panel) return;
+    if (!panel || sheet) return;
     const close = (event: PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) setPanel(null);
     };
@@ -92,16 +97,15 @@ export function InkToolbar({
       document.removeEventListener("pointerdown", close, true);
       window.removeEventListener("keydown", key, true);
     };
-  }, [panel]);
-  useBackLayer(!!panel, () => setPanel(null));
+  }, [panel, sheet]);
+  useBackLayer(!!panel && !sheet, () => setPanel(null));
   // The tool panel follows the tool in hand (a favourite, keys, Pencil
   // double-tap) and closes for a tool without one.
   useEffect(() => {
     if (!PANEL_TOOLS.includes(editor.tool)) setPanel((p) => (p === "tool" ? null : p));
   }, [editor.tool]);
-  const panelFor = (align: "start" | "end") => (
-    <InkPanel editor={editor} page={page || editor.lastPage.current} fromGear={panel === "gear"} align={align} onClose={() => (setPanel(null), opener.current?.focus())} />
-  );
+  const shown = { editor, page: page || editor.lastPage.current, fromGear: panel === "gear" };
+  const panelFor = (align: "start" | "end") => !sheet && <InkPanel {...shown} align={align} onClose={() => (setPanel(null), opener.current?.focus())} />;
   // Single-key tool shortcuts where they are on (useInkShortcuts `tools`).
   const toolKey = (tool: InkTool) => (toolKeys ? keyHints.suffix(Object.entries(INK_TOOL_KEYS).find(([, v]) => v === tool)?.[0].toUpperCase() || "") : "");
   const tools: [InkTool, string, React.ReactNode][] = [
@@ -264,6 +268,7 @@ export function InkToolbar({
         </div>
       </div>
       {children && <div className="ink-group ink-end">{children}</div>}
+      {panel && sheet && <InkPanelSheet {...shown} onClose={() => setPanel(null)} />}
     </div>
   );
 }

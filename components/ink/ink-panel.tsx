@@ -1,9 +1,11 @@
 "use client";
 // The panel of a tool (components/ink/ink-toolbar.tsx): opened by tapping
-// the tool in hand again, or the gear. Pen and highlighter: favourite pens,
-// a live preview, the width (presets and a slider), the colour (standard
-// colours, the last own one and the colour picker beside the panel) and the
-// input settings. Text: size, face, style (bold, italic, underline,
+// the tool in hand again, or the gear. It floats under its button; on phones
+// it is a bottom sheet with the tool's name as its title (ink-sheet.tsx).
+// Pen and highlighter: favourite pens, a live preview, the width (presets and
+// a slider), the colour (standard colours, the last own one and the colour
+// picker, beside the floating panel or inside a narrow one and the sheet) and
+// the input settings. Text: size, face, style (bold, italic, underline,
 // alignment, line height) and colour – for new text; text on the page has
 // its own bar (text-style-bar.tsx); the input settings folded
 // into one row. Eraser: its kind, the size of the partial eraser and
@@ -21,6 +23,7 @@ import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/in
 import { ERASER_SIZE, type EraserMode } from "@/lib/ink/eraser";
 import { MAX_FAVORITES, favoriteMark, type InkFavorite } from "@/lib/ink/favorites";
 import type { InkEditor } from "./use-ink-editor";
+import { InkSheet } from "./ink-sheet";
 import { placeMenu } from "./menu-placement";
 import { stopFollowing } from "@/lib/scroll-follow";
 import { ColorPicker } from "./color-picker";
@@ -28,6 +31,7 @@ import { InkSlider, SectionHead, Segmented, SettingSwitch } from "./panel-parts"
 import { RulerSection, ShapeFillSection, ShapeKindSection, ShapeLineSection, ShapePreview } from "./shape-panel";
 import { AlignControls, LookToggles } from "./text-style-bar";
 import { LINE_HEIGHT } from "@/lib/ink/model";
+import { takeEscape } from "../layer-host";
 import { useBackLayer } from "../use-back-layer";
 
 type T = ReturnType<typeof useT>;
@@ -249,7 +253,7 @@ function TextLookSection({ editor }: { editor: InkEditor }) {
   );
 }
 
-function ColorSection({ editor }: { editor: InkEditor }) {
+function ColorSection({ editor, sheet }: { editor: InkEditor; sheet: boolean }) {
   const t = useT();
   const id = useId();
   const color = editor.style.color;
@@ -267,7 +271,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
     const panel = el.closest<HTMLElement>(".ink-panel");
     const box = panel?.getBoundingClientRect();
     const width = 280;
-    if (!box || window.innerWidth - box.right < width + 16) {
+    if (sheet || !box || window.innerWidth - box.right < width + 16) {
       setInline(true);
       return;
     }
@@ -278,7 +282,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
     el.style.left = `${box.right + 10}px`;
     el.style.top = `${top}px`;
     el.style.setProperty("--arrow", `${Math.max(16, Math.min(height - 16, (at ? at.top + at.height / 2 : top + 110) - top))}px`);
-  }, []);
+  }, [sheet]);
   const swatch = (c: string, label: string) => (
     <button
       key={c}
@@ -294,6 +298,21 @@ function ColorSection({ editor }: { editor: InkEditor }) {
     />
   );
   useBackLayer(picker, () => setPicker(false));
+  // Opened inside the panel it may lie below what is in view.
+  useEffect(() => {
+    if (picker && inline) flyout.current?.scrollIntoView?.({ block: "nearest" });
+  }, [picker, inline]);
+  // In the sheet Escape closes the picker first, as back does; the floating
+  // panel goes with it (ink-toolbar.tsx).
+  useEffect(() => {
+    if (!picker || !sheet) return;
+    return takeEscape((event) => {
+      // An open list in the sheet closes by itself (select.tsx).
+      if (event.target instanceof Element && event.target.closest("[data-layer]")) return false;
+      setPicker(false);
+      plus.current?.focus();
+    });
+  }, [picker, sheet]);
   return (
     <section className="ink-panel-sec" aria-labelledby={id}>
       <SectionHead id={id} label={t("Farbe", "Colour")} value={color.toUpperCase()} />
@@ -512,13 +531,88 @@ function FavoritesEditor({ editor, onDone }: { editor: InkEditor; onDone: () => 
 
 // ---- The panel ----
 
-export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: InkEditor; page: string; fromGear: boolean; align: "start" | "end"; onClose: () => void }) {
+type PanelProps = { editor: InkEditor; page: string; fromGear: boolean; onClose: () => void };
+
+// Its title, and whether the favourites are being edited in it.
+function usePanel({ tool }: InkEditor, fromGear: boolean) {
   const t = useT();
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [tool]);
+  const named = STYLED.includes(tool) || tool === "shape" || tool === "eraser";
+  const title = editing ? t("Lieblingsstifte", "Favourite pens") : fromGear && !named ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
+  return { title, editing, setEditing, favorites: STYLED.includes(tool) && !editing };
+}
+
+// The favourite pens, keeping the one in hand and editing them.
+function PanelFavorites({ editor, onEdit }: { editor: InkEditor; onEdit: () => void }) {
+  const t = useT();
+  return (
+    <div className="ink-panel-head-favs" role="group" aria-label={t("Lieblingsstifte", "Favourite pens")}>
+      <FavoriteChips editor={editor} className="ink-preset" />
+      <button
+        type="button"
+        className="ink-panel-fav-add"
+        disabled={!editor.canAddFavorite}
+        aria-label={t("Als Lieblingsstift speichern", "Save as favourite pen")}
+        title={
+          editor.favorite >= 0
+            ? t("Schon ein Lieblingsstift", "Already a favourite pen")
+            : editor.favorites.length >= MAX_FAVORITES
+              ? t(`Höchstens ${MAX_FAVORITES} Lieblingsstifte`, `At most ${MAX_FAVORITES} favourite pens`)
+              : t("Als Lieblingsstift speichern", "Save as favourite pen")
+        }
+        onClick={editor.addFavorite}
+      >
+        <Plus size={14} weight="bold" />
+      </button>
+      {editor.favorites.length > 0 && (
+        <button type="button" className="ink-panel-fav-edit" aria-label={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} title={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} onClick={onEdit}>
+          <PencilSimpleLine size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PanelSections({ editor, page, fromGear, sheet = false }: Omit<PanelProps, "onClose"> & { sheet?: boolean }) {
   const tool = editor.tool;
   const styled = STYLED.includes(tool);
   // The shape tool draws with the pen's colour and width, but has no favourites.
   const shape = tool === "shape";
-  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      {(styled || shape) && (
+        <div className="ink-panel-sec ink-panel-preview-sec">{shape ? <ShapePreview editor={editor} /> : <Preview editor={editor} />}</div>
+      )}
+      {shape && <ShapeKindSection />}
+      {tool === "pen" && <PenStyleSection editor={editor} />}
+      {(styled || shape) && <WidthSection editor={editor} />}
+      {shape && <ShapeLineSection />}
+      {tool === "text" && <FontSection editor={editor} />}
+      {tool === "text" && <TextLookSection editor={editor} />}
+      {(styled || shape) && <ColorSection editor={editor} sheet={sheet} />}
+      {shape && <ShapeFillSection editor={editor} />}
+      {tool === "eraser" && <EraserSection editor={editor} page={page} />}
+      {(shape || fromGear) && <RulerSection editor={editor} />}
+      <InputSection key={tool} editor={editor} folded={!fromGear && (tool === "text" || tool === "eraser" || shape)} />
+    </>
+  );
+}
+
+// On phones: the sheet has the title and the button to close.
+export function InkPanelSheet({ editor, page, fromGear, onClose }: PanelProps) {
+  const { title, editing, setEditing, favorites } = usePanel(editor, fromGear);
+  return (
+    <InkSheet label={title} className="ink-panel" close={onClose}>
+      {favorites && <PanelFavorites editor={editor} onEdit={() => setEditing(true)} />}
+      {editing ? <FavoritesEditor editor={editor} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} sheet />}
+    </InkSheet>
+  );
+}
+
+export function InkPanel({ editor, page, fromGear, align, onClose }: PanelProps & { align: "start" | "end" }) {
+  const t = useT();
+  const { title, editing, setEditing, favorites } = usePanel(editor, fromGear);
   const panel = useRef<HTMLDivElement | null>(null);
   // Placed under its button (menu-placement.ts) and again whenever its
   // content changes size (a folded section opened, the eraser kind).
@@ -549,70 +643,24 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
     },
     [align],
   );
-  useEffect(() => setEditing(false), [tool]);
-  const title = fromGear && !styled && !shape && tool !== "eraser" ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
   return (
     <div
       ref={ref}
       className="ink-menu ink-panel"
       role="dialog"
-      aria-label={fromGear ? t("Stifteinstellungen", "Pen settings") : title}
+      aria-label={fromGear ? t("Stifteinstellungen", "Pen settings") : toolName(t, editor.tool)}
       tabIndex={-1}
-      data-tool={tool}
+      data-tool={editor.tool}
     >
       <div className="ink-panel-inner">
         <header className="ink-panel-head">
-          <h2>{editing ? t("Lieblingsstifte", "Favourite pens") : title}</h2>
-          {styled && !editing && (
-            <div className="ink-panel-head-favs" role="group" aria-label={t("Lieblingsstifte", "Favourite pens")}>
-              <FavoriteChips editor={editor} className="ink-preset" />
-              <button
-                type="button"
-                className="ink-panel-fav-add"
-                disabled={!editor.canAddFavorite}
-                aria-label={t("Als Lieblingsstift speichern", "Save as favourite pen")}
-                title={
-                  editor.favorite >= 0
-                    ? t("Schon ein Lieblingsstift", "Already a favourite pen")
-                    : editor.favorites.length >= MAX_FAVORITES
-                      ? t(`Höchstens ${MAX_FAVORITES} Lieblingsstifte`, `At most ${MAX_FAVORITES} favourite pens`)
-                      : t("Als Lieblingsstift speichern", "Save as favourite pen")
-                }
-                onClick={editor.addFavorite}
-              >
-                <Plus size={14} weight="bold" />
-              </button>
-              {editor.favorites.length > 0 && (
-                <button type="button" className="ink-panel-fav-edit" aria-label={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} title={t("Lieblingsstifte bearbeiten", "Edit favourite pens")} onClick={() => setEditing(true)}>
-                  <PencilSimpleLine size={15} />
-                </button>
-              )}
-            </div>
-          )}
+          <h2>{title}</h2>
+          {favorites && <PanelFavorites editor={editor} onEdit={() => setEditing(true)} />}
           <button type="button" className="ink-panel-close" aria-label={t("Schließen", "Close")} onClick={onClose}>
             <X size={16} />
           </button>
         </header>
-        {editing ? (
-          <FavoritesEditor editor={editor} onDone={() => setEditing(false)} />
-        ) : (
-          <>
-            {(styled || shape) && (
-              <div className="ink-panel-sec ink-panel-preview-sec">{shape ? <ShapePreview editor={editor} /> : <Preview editor={editor} />}</div>
-            )}
-            {shape && <ShapeKindSection />}
-            {tool === "pen" && <PenStyleSection editor={editor} />}
-            {(styled || shape) && <WidthSection editor={editor} />}
-            {shape && <ShapeLineSection />}
-            {tool === "text" && <FontSection editor={editor} />}
-            {tool === "text" && <TextLookSection editor={editor} />}
-            {(styled || shape) && <ColorSection editor={editor} />}
-            {shape && <ShapeFillSection editor={editor} />}
-            {tool === "eraser" && <EraserSection editor={editor} page={page} />}
-            {(shape || fromGear) && <RulerSection editor={editor} />}
-            <InputSection key={tool} editor={editor} folded={!fromGear && (tool === "text" || tool === "eraser" || shape)} />
-          </>
-        )}
+        {editing ? <FavoritesEditor editor={editor} onDone={() => setEditing(false)} /> : <PanelSections editor={editor} page={page} fromGear={fromGear} />}
       </div>
     </div>
   );

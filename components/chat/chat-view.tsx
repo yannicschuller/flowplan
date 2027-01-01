@@ -15,7 +15,7 @@ import { ListSkeleton } from "../skeleton";
 import { loadChatList, useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { PresenceDot, usePresence } from "./presence";
-import { ConversationIcon, rowState } from "./row-state";
+import { ConversationIcon, MutedMark, rowState } from "./row-state";
 const NO_CHANNELS: ChannelSummary[] = [];
 import { ChatConversation } from "./chat-conversation";
 import { chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
@@ -68,7 +68,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
   const words = useChatWords(list?.channels ?? NO_CHANNELS);
   const mayCreate = ctx.writableSpaces === null || ctx.writableSpaces.size > 0;
   const row = (c: ChannelSummary) => {
-    const { badge, stateText, className } = rowState(c, t);
+    const { badge, muted, stateText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== ctx.me.id);
     return (
       <li key={c.id}>
@@ -87,6 +87,8 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
             </span>
           ) : badge.dot ? (
             <span className="chat-nav-dot" aria-hidden="true" />
+          ) : muted ? (
+            <MutedMark />
           ) : null}
         </a>
       </li>

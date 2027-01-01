@@ -49,7 +49,7 @@
 //   so the buttons say what happens in the session (again soon / done)
 //   instead of an interval.
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -275,8 +275,12 @@ export function FocusSession({
     [menuOpen, setMenuOpen] = useState(false),
     sheetMenu = useMedia(SHEET_MEDIA),
     // The scratchpad (#812): open until closed, blank with every card.
-    [scratch, setScratch] = useState(false);
-  const busy = useRef(false),
+    [scratch, setScratch] = useState(false),
+    [undoTurn, setUndoTurn] = useState(0);
+  const busy = useRef<false | "save" | "undo" | "close">(false),
+    // Undo asked for while a rating or an action is still being saved: done
+    // as soon as it is (`undoTurn`), not dropped.
+    undoSoon = useRef(false),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
     backRef = useRef<HTMLDivElement>(null),
@@ -312,7 +316,7 @@ export function FocusSession({
   }, []);
   const close = useCallback(() => {
     if (!ratings.waiting().length) return closeRef.current();
-    busy.current = true;
+    busy.current = "close";
     setClosing(true);
     void Promise.race([ratings.settled(), new Promise((done) => setTimeout(done, CLOSE_WAIT))]).then(() => open.current && closeRef.current());
   }, [ratings]);
@@ -470,7 +474,8 @@ export function FocusSession({
   }, [shown?.reviewId]);
   useEffect(() => {
     if (!shown?.revealed) return;
-    backRef.current?.focus();
+    // A typed or choice card whose back only repeats the answer has none.
+    (backRef.current ?? cardRef.current)?.focus({ preventScroll: !backRef.current });
     // Image occlusion: the labels of the masks asked, else which area opened.
     const occlusion = shown.card.occlusion;
     const answer = speechOf(shown.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
@@ -558,20 +563,27 @@ export function FocusSession({
         return;
       }
       // The last card of the batch: what comes next depends on this rating.
-      busy.current = true;
+      busy.current = "save";
       try {
         await patiently(async () => {
           if (answered.current !== reviewId) {
-            if (!(await send((e) => setError(e.message)))) return;
+            // Refused: nothing to take back, least of all the rating before it.
+            const refusal = (e: Error) => {
+              undoSoon.current = false;
+              setError(e.message);
+            };
+            if (!(await send(refusal))) return;
             answered.current = reviewId;
             record();
           }
           await forward();
         });
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
         busy.current = false;
+        if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, deck, outcomes, ratings, adopt, putHistory, forward, patiently, t],
@@ -586,7 +598,7 @@ export function FocusSession({
         setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
         return;
       }
-      busy.current = true;
+      busy.current = "save";
       try {
         await ratings.settled();
         const answer = await actions.run(shown.card, request);
@@ -603,7 +615,10 @@ export function FocusSession({
           due: t("Fälligkeit festgelegt.", "Due date set."),
         };
         if (!LEAVES.has(request.op) || !answer.id || !queue.current.length) setAnnounce(said[request.op]);
-        if (!answer.id) return;
+        if (!answer.id) {
+          undoSoon.current = false;
+          return;
+        }
         putHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
         if (request.op === "flag") {
           setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
@@ -611,17 +626,24 @@ export function FocusSession({
         }
         if (LEAVES.has(request.op)) await patiently(() => forward(said[request.op]));
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
         busy.current = false;
+        if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, forward, patiently, adopt, putHistory, ratings, t],
   );
   const undo = useCallback(async () => {
+    if (busy.current) {
+      if (busy.current === "save") undoSoon.current = true;
+      return;
+    }
+    undoSoon.current = false;
     const wanted = historyNow.current.at(-1);
-    if (!wanted || busy.current) return;
-    busy.current = true;
+    if (!wanted) return;
+    busy.current = "undo";
     await ratings.settled();
     // As it is now: kept on the device meanwhile, or refused – then its card
     // is back already.
@@ -669,9 +691,13 @@ export function FocusSession({
       busy.current = false;
     }
   }, [phase, show, adopt, putHistory, ratings, t]);
-  // Keys win over the app's shortcuts while the session is open.
-  const actions = backend.actions;
   useEffect(() => {
+    if (undoSoon.current && !busy.current) void undo();
+  }, [undoTurn, undo]);
+  // Keys win over the app's shortcuts while the session is open. Renewed with
+  // the card shown, not a moment later: a quick Z takes back what is seen.
+  const actions = backend.actions;
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       // Dialogs and menus above the session and form fields keep their keys.
@@ -866,6 +892,8 @@ export function FocusSession({
   const spread = ([1, 2, 3, 4] as const).map((r) => ({ rating: r, n: rated.filter((x) => x.rating === r).length }));
   const percent = new Intl.NumberFormat(localeTag(locale), { style: "percent", maximumFractionDigits: 0 });
   const repeats = shown ? backRepeats(shown.card) : false;
+  const ownBack = !!shown && shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats;
+  const maskText = shown?.card.occlusion && "text" in shown.card.back ? shown.card.back.text : "";
   const flagNow = shown?.card.flag && shown.card.flag >= 1 && shown.card.flag <= 4 ? FLAG_NAMES[shown.card.flag as 1] : null;
   const flagLabel = flagNow ? t(`Markiert: ${t(flagNow.de, flagNow.en)}`, `Flagged: ${t(flagNow.de, flagNow.en)}`) : "";
   return (
@@ -1072,17 +1100,17 @@ export function FocusSession({
               {shown.revealed && (
                 <div className="study-answer-in">
                   {shown.card.typed && shown.result && <TypedVerdict result={shown.result} typed={shown.typed} />}
-                  <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
+                  {(ownBack || maskText || shown.card.note || shown.card.extra) && <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
                     {/* A typed or choice card whose back is just the expected
                         answer: shown once (the comparison, the marked option). */}
-                    {shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats && (
+                    {ownBack && (
                       <>
                         <hr />
                         {sideTools("back", shown.card.back, backRef)}
                         <Side side={shown.card.back} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </>
                     )}
-                    {shown.card.occlusion && "text" in shown.card.back && shown.card.back.text && <p className="study-text occlusion-answer">{shown.card.back.text}</p>}
+                    {maskText && <p className="study-text occlusion-answer">{maskText}</p>}
                     {shown.card.note && (
                       <div className="study-extra">
                         <Side side={shown.card.note} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
@@ -1093,7 +1121,7 @@ export function FocusSession({
                         <Side side={shown.card.extra} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </div>
                     )}
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>

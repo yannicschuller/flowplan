@@ -86,6 +86,24 @@ button.page-tag {
   color: inherit;
   border-radius: var(--radius-full);
 }
+/* The link to the tag's pages reaches from the chip's edge to the ✕: a tag
+   of one or two letters is large enough to hit as well (WCAG 2.5.8). */
+button.page-tag-name {
+  /* One of them lies under the ✕. */
+  min-width: 25px;
+  min-height: 24px;
+  margin-inline-start: -9px;
+  padding-inline-start: 9px;
+  text-align: start;
+}
+/* On touch screens the ✕ of the chip before reaches 5 px into this one
+   (below): the link starts after that. */
+@media (pointer: coarse) {
+  button.page-tag-name {
+    margin-inline-start: -4px;
+    padding-inline-start: 4px;
+  }
+}
 button.page-tag {
   padding: 0 9px;
   color: var(--tag-fg);
@@ -105,6 +123,8 @@ button.page-tag:focus-visible,
 /* 24 px target (WCAG 2.5.8) that still looks like the small ✕: the
    negative margins keep the chip's size. */
 .page-tag-remove {
+  /* A long name gives way, not the ✕. */
+  flex: none;
   width: 24px;
   height: 24px;
   margin: -3px -8px -3px -3px;
@@ -117,6 +137,35 @@ button.page-tag:focus-visible,
   .page-tag-remove:hover {
     opacity: 1;
     background: color-mix(in srgb, var(--tag-fg) 15%, transparent);
+  }
+}
+/* On touch screens 44 px to hit (#2099), the ✕ and its chip drawn as they
+   are. Up and down the lines of chips stand further apart for it, so no ✕
+   lies under the one above. To the side the area runs over the chip's own
+   name, where nothing can be tapped … */
+@media (pointer: coarse) {
+  .page-tag-remove {
+    position: relative;
+  }
+  .page-tag-remove::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--control-touch)) / 2));
+    inset-inline: min(0px, calc(100% - var(--control-touch))) 0;
+  }
+  /* … unless the name leads to the tag's pages: then it runs the other way,
+     into more room after the chip. It ends before the next chip's name and
+     before "+ Tag". */
+  button.page-tag-name + .page-tag-remove::after {
+    inset-inline: 0 min(0px, calc(100% - var(--control-touch)));
+  }
+  .page-tag:has(> button.page-tag-name + .page-tag-remove) {
+    max-width: calc(100% - var(--space-5));
+    margin-inline-end: var(--space-5);
+  }
+  .page-tag:has(> button.page-tag-name + .page-tag-remove):has(+ .page-tag) {
+    max-width: calc(100% - var(--space-3));
+    margin-inline-end: var(--space-3);
   }
 }
 
@@ -139,6 +188,18 @@ button.page-tag:focus-visible,
 .page-properties-tags:has(> .page-properties-add + .page-properties-add) {
   column-gap: 2px;
   min-height: 26px;
+}
+/* Chips with a ✕ to hit (above): their lines 44 px apart. A single line
+   stays as high as it was. */
+@media (pointer: coarse) {
+  :is(.page-properties-tags, .tag-cell-input, .tag-view-filters):has(.page-tag-remove) {
+    row-gap: var(--space-5);
+  }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  :is(.page-properties-tags, .tag-cell-input, .tag-view-filters):has(.page-tag-remove) {
+    row-gap: var(--space-4);
+  }
 }
 .page-properties-icon {
   color: var(--muted);

@@ -142,6 +142,24 @@ test("undo waits for the rating on its way, also for where it went", async (t) =
   assert.equal(view.question(), "Frage 2");
 });
 
+test("undo while the last card's rating is being saved: done after it, and dropped when it is refused", async (t) => {
+  for (const refused of [false, true]) {
+    const view = await session(t, (n) => deck(n === 1 ? [card(1), card(2)] : [], n === 1 ? 2 : 0));
+    await view.rate(3);
+    await view.sent[0].answer();
+    await view.rate(4);
+    await view.press("z");
+    await pass();
+    assert.deepEqual(view.undone, [], "its rating is still on its way");
+    if (refused) await view.sent[1].refuse(400);
+    else await view.sent[1].answer();
+    await pass();
+    // Refused: not the rating before it instead.
+    assert.deepEqual(view.undone, refused ? [] : ["r2"]);
+    assert.equal(view.question(), "Frage 2");
+  }
+});
+
 test("a refused rating brings its card back and is sent again under its id; a card that is gone stays away", async (t) => {
   const view = await session(t, () => deck([card(1), card(2), card(3), card(4)], 4));
   await view.rate(3);

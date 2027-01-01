@@ -20,7 +20,8 @@ for (const name of Object.keys(process.env)) if (name.startsWith("LIVEKIT_")) de
 const { id, run, one, all } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { setMailSender, flushMailQueue } = await import("../lib/mail");
+const { setMailSender } = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const { roomState, roomPlan, roomAction, onRoomChange } = await import("../lib/rooms/index");
 const { availability, listRooms, recordRoom, roomDay, setRecordRoom } = await import("../lib/rooms/book");
 const { checkIn } = await import("../lib/rooms/check-in");
@@ -481,11 +482,11 @@ test("joining: a Flowplan call that waits for its start, with a media server", a
 });
 
 test("invitations name the room", async () => {
-  await flushMailQueue(Date.now() + 1000);
+  await mailsSent();
   sent.length = 0;
   const r = await room({ name: "Elbe, 3rd floor" });
   await plan(anna, T, 60, { room: { id: r }, members: [ben.id] });
-  await flushMailQueue(Date.now() + 1000);
+  await mailsSent();
   const mail = sent.find((m) => m.to === ben.email)!;
   assert.match(mail.text, /Elbe, 3rd floor/);
   assert.match(mail.icalEvent!.content.replace(/\r\n /g, ""), /LOCATION:Elbe\\, 3rd floor/);

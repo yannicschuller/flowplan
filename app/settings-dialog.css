@@ -13,6 +13,9 @@
   /* What gets the focus scrolls clear of a sticky footer. */
   scroll-padding-bottom: 72px;
 }
+.modal:has(.sd-footer, .sd-dialog-footer) {
+  scroll-padding-bottom: 72px;
+}
 /* The dialog scrolls as a whole; its parts keep their height. */
 .modal.sd-dialog > *,
 .modal.sd-dialog > .sd-form > * {

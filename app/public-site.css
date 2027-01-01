@@ -111,6 +111,11 @@
   color: var(--secondary);
   text-decoration: none;
 }
+@media (pointer: coarse) {
+  .public-site-row a {
+    min-height: 44px;
+  }
+}
 .public-site-row a span {
   overflow: hidden;
   text-overflow: ellipsis;

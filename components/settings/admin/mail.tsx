@@ -184,8 +184,8 @@ function GivenUp({ failures }: { failures: MailFailures }) {
         {t("Erneut senden", "Send again")}
       </ConfirmButton>
       {!f.resolvedAt && (
-        <button type="button" className="text-button" aria-label={`${t("Erledigt", "Resolved")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
-          {t("Erledigt", "Resolved")}
+        <button type="button" className="text-button" aria-label={`${t("Als erledigt markieren", "Mark as resolved")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
+          {t("Als erledigt markieren", "Mark as resolved")}
         </button>
       )}
       <button type="button" className="text-button danger" aria-label={`${t("Verwerfen", "Discard")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id, to: f.recipient })}>

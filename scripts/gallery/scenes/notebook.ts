@@ -8,7 +8,7 @@ import type { StickerEntry, TemplateEntry } from "../../../lib/notebook-library"
 import type { NotebookTape } from "../../../lib/notebook-organize-model";
 import type { PaperOverride } from "../../../lib/notebook-paper";
 import { FIXED_TIME } from "../../../tests/visual/shared";
-import { button, dialog, documentReady, loaded, menuEntry, waitDialog } from "../helpers";
+import { button, dialog, documentReady, loaded, menuEntry, secondLevel, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Notebooks, ink, presenting a page and meetings on a page.
@@ -204,10 +204,10 @@ async function sheetStrip(page: Page) {
   await strip.waitFor();
   return strip;
 }
-// An entry of a sheet's ⋮ menu in the strip.
+// A sheet's ⋮ menu in the strip, and an entry of it.
 async function sheetAction(page: Page, sheet: number, name?: string) {
   await button(await sheetStrip(page), `Actions for sheet ${sheet}`).click();
-  if (name) await page.getByRole("menuitem", { name, exact: true }).click();
+  if (name) await menuEntry(page, name);
 }
 async function moreAction(page: Page, name: string) {
   await button(controls(page), "More actions").click();
@@ -402,11 +402,37 @@ export const notebookScenes: Scene[] = [
     id: "notebook-sheet-menu",
     group: "Documents & editor",
     title: "Notebook – the menu of a sheet",
-    covers: ["components/notebook/notebook-view.tsx", "components/notebook/sheet-thumb.tsx", "components/ink/ink-toolbar.tsx"],
+    covers: ["components/notebook/notebook-view.tsx", "components/notebook/sheet-menu.tsx", "components/notebook/sheet-thumb.tsx", "components/ink/ink-toolbar.tsx"],
     steps: async (page, ctx) => {
       await biology(page, ctx);
       await sheetAction(page, 2);
+      await page.getByRole("menuitem", { name: "Duplicate" }).waitFor();
+    },
+  },
+  // The rarer entries (#2099).
+  {
+    id: "notebook-sheet-menu-more",
+    group: "Documents & editor",
+    title: "Notebook – the menu of a sheet, More",
+    covers: ["components/notebook/sheet-menu.tsx"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await sheetAction(page, 2);
+      await secondLevel(page);
       await page.getByRole("menuitem", { name: "Mark page as a chapter …" }).waitFor();
+    },
+  },
+  {
+    id: "notebook-overview-menu",
+    group: "Documents & editor",
+    title: "Notebook – all sheets, the menu of one",
+    covers: ["components/notebook/notebook-overview.tsx", "components/notebook/sheet-menu.tsx"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await button(controls(page), "All sheets and contents").click();
+      const overview = dialog(page, "Page overview");
+      await button(overview, "Actions for sheet 2").click();
+      await page.getByRole("menuitem", { name: "Duplicate" }).waitFor();
     },
   },
   {
@@ -647,6 +673,37 @@ export const notebookScenes: Scene[] = [
       await page.mouse.click(box.x + box.width * 0.72, box.y + box.height * 0.3);
     },
   },
+  // The tool in hand, tapped again: its panel under the button, on phones a
+  // sheet with the tool's name. The pen's with the colour picker, beside the
+  // panel or in the sheet.
+  {
+    id: "notebook-pen-panel",
+    group: "Documents & editor",
+    title: "Notebook – the pen's panel with a colour of one's own",
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/color-picker.tsx", "app/notebook-panels.css"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await page.getByRole("toolbar", { name: "Writing tools" }).getByRole("radio", { name: "Pen", exact: true }).click();
+      const panel = page.getByRole("dialog", { name: "Pen", exact: true });
+      await button(panel, /^Custom colou?r …$/).click();
+      await dialog(page, /^Custom colou?r$/).getByRole("textbox").waitFor();
+    },
+  },
+  {
+    id: "notebook-text-panel",
+    group: "Documents & editor",
+    title: "Notebook – the text tool's panel",
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/ink-sheet.tsx", "components/ink/text-style-bar.tsx", "app/notebook-text-style.css"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      const text = page.getByRole("toolbar", { name: "Writing tools" }).getByRole("radio", { name: "Text", exact: true });
+      await text.click();
+      await text.click();
+      const panel = page.getByRole("dialog", { name: "Text", exact: true });
+      await panel.getByRole("radio", { name: /Instrument Serif/ }).click();
+      await button(panel, "Bold").click();
+    },
+  },
   // Presenting a document: one slide per heading, the controls below.
   {
     id: "document-present",
@@ -680,6 +737,19 @@ export const notebookScenes: Scene[] = [
       await block.getByText(/^32:14 recorded · transcribed · summari[sz]ed$/).waitFor();
       await button(block, "Meeting settings").click();
       await page.getByRole("menuitem", { name: /^Re-generate summary/ }).waitFor();
+    },
+  },
+  // … and filling the window, with the way back at the top left (#2099).
+  {
+    id: "meeting-block-expanded",
+    group: "Documents & editor",
+    title: "A meeting as a full page",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      const block = await meetingPage(page, ctx, true);
+      await block.getByText(/^32:14 recorded · transcribed · summari[sz]ed$/).waitFor();
+      await button(block, "Expand to full page").click();
+      await button(block, "Back").waitFor();
     },
   },
   {

@@ -158,6 +158,40 @@ test("card actions in the focus mode by key or menu, with undo and the card info
   expect(errors).toEqual([]);
 });
 
+test("Z right after a rating takes it back, also while the rating is still being saved", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "keys");
+  const { pageId } = await deck(page, `Schnell zurück ${Date.now()}`);
+  await page.goto(`/#page=${pageId}`);
+  await page.getByRole("button", { name: "Lernen starten" }).click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  await expect(focus.locator(".study-front")).toContainText("hola");
+  // The rating waits on its way to the server until the key was pressed.
+  let asked = () => {},
+    go = () => {};
+  const sent = new Promise<void>((resolve) => (asked = resolve)),
+    released = new Promise<void>((resolve) => (go = resolve));
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.action === "study.review") {
+      asked();
+      await released;
+    }
+    await route.continue();
+  });
+  const undone = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "study.undo");
+  await page.keyboard.press("Space");
+  await expect(focus.getByRole("button", { name: /^Gut/ })).toBeVisible();
+  await page.keyboard.press("3");
+  await sent;
+  // The next card is there already; the one before comes back once its
+  // rating is saved.
+  await expect(focus.locator(".study-front")).not.toContainText("hola");
+  await page.keyboard.press("z");
+  go();
+  expect((await undone).ok()).toBe(true);
+  await expect(focus.locator(".study-front")).toContainText("hola");
+  await expect(focus.locator(".study-focus-count.new b")).toHaveText("3");
+});
+
 test("the card list: filter, a row action, a bulk action and undo; deck options", async ({ page }, info) => {
   test.setTimeout(120_000);
   const errors: string[] = [];

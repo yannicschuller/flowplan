@@ -76,6 +76,10 @@
     "Zugangstoken",
     "Zugriffstoken"
   ],
+  "Action items": [
+    "Aufgaben",
+    "Maßnahmen"
+  ],
   "Actions": [
     "Aktionen",
     "Handlungen"
@@ -364,7 +368,6 @@
   ],
   "Collapse": [
     "Einklappen",
-    "Verkleinern",
     "Zuklappen"
   ],
   "Collapse {0}": [

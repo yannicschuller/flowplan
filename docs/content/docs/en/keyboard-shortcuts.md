@@ -32,6 +32,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Expand all sections |
 | <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (while typing, <kbd>⌥</kbd> <kbd>←</kbd> moves by words) |
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Accept / decline an incoming [call](/calls#calls-in-the-chat), also while typing {since=0.18.0} |
 | – | Light or dark theme (no default, you can set one) |
 | <kbd>Esc</kbd> | Close a dialog, menu or the search |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo a deletion, move or bulk edit while the **Undo** notice shows (outside text fields; in the editor: the last input) |
@@ -111,7 +112,7 @@ The overview names the keys as your device does; the API command `shortcuts.save
 | <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: only close it; with blocks selected: end the selection {since=0.9.6}; then <kbd>Tab</kbd> leaves the text {since=0.18.0} |
 | ++⌥ F10++ | Open the text menu, with table cells selected their menu {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them as blocks, also in another page {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Line break within the same block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Undo / redo |

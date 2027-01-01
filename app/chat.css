@@ -69,6 +69,12 @@
   background: var(--blue);
   flex: none;
 }
+/* Muted: the crossed-out bell where the number would be. */
+.chat-muted-mark {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+}
 /* On the axis of the section's own title (SectionHeader). */
 .chat-nav-group > .chat-nav-heading {
   margin: 12px 18px 2px;

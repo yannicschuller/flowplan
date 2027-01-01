@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Barrierefreiheit: Dialoge aus einem Menü, das am Mauszeiger aufgeht, geben den Fokus dorthin zurück, wo man war. Ein- und Ausgaben eines Workflow-Laufs lassen sich mit der Tastatur scrollen, und Zahlenfelder nennen Screenreadern ihren Fehler. Filterfelder schließen, wenn Tab sie verlässt.",
+  "en": "Accessibility: dialogs from a menu that opens at the pointer give the focus back to where you were. A workflow run's inputs and outputs scroll with the keyboard, and number fields tell screen readers their error. Filter panels close when Tab leaves them.",
+  "fr": "Accessibilité : les fenêtres ouvertes depuis un menu affiché au pointeur rendent le focus là où vous étiez. Les entrées et sorties d’un workflow défilent au clavier, et les champs numériques signalent leur erreur aux lecteurs d’écran. Les panneaux de filtre se ferment quand Tab les quitte.",
+  "zh": "无障碍：从指针处打开的菜单进入的对话框，关闭后焦点会回到原来的位置。工作流运行的输入和输出可以用键盘滚动，数字字段的错误也会告知屏幕阅读器。用 Tab 离开筛选面板时，面板会自动关闭。",
+  "issues": [
+    2025
+  ]
+}

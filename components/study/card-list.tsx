@@ -464,7 +464,9 @@ export default function StudyCardList({
                 {visible.slice(0, shownCount).map((c) => (
                   <tr key={keyOf(c)} className={c.suspended ? "is-suspended" : undefined}>
                     <td className="study-list-check">
-                      <input type="checkbox" aria-label={t(`„${cardName(c)}“ auswählen`, `Select “${cardName(c)}”`)} checked={selected.has(keyOf(c))} onChange={() => toggle(c)} />
+                      <label className="hit-check">
+                        <input type="checkbox" aria-label={t(`„${cardName(c)}“ auswählen`, `Select “${cardName(c)}”`)} checked={selected.has(keyOf(c))} onChange={() => toggle(c)} />
+                      </label>
                     </td>
                     <td className="study-list-card">
                       <span className="study-list-front">

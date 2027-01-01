@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Chat: Solange eine Unterhaltung für eine Stunde oder bis morgen stumm ist, zählt die Seitenleiste ihre Nachrichten nicht mit, wie schon die Apps und die Benachrichtigungen. Danach ist die Zahl von selbst wieder da. Stumme Unterhaltungen erkennst du an einer kleinen durchgestrichenen Glocke.",
+  "en": "Chat: while a conversation is muted for an hour or until tomorrow, the sidebar no longer counts its messages, like the apps and the notifications. Afterwards the number comes back by itself. A small crossed-out bell marks muted conversations.",
+  "fr": "Chat : tant qu’une conversation est en sourdine pour une heure ou jusqu’au lendemain, la barre latérale ne compte plus ses messages, comme les apps et les notifications. Le nombre revient ensuite tout seul. Une petite cloche barrée signale les conversations en sourdine.",
+  "zh": "聊天：会话静音一小时或静音到明天期间，侧边栏不再计入其消息，与应用和通知一致；时间一到，数字会自动恢复。静音的会话会显示一个带斜线的小铃铛。",
+  "issues": [
+    2099
+  ]
+}

@@ -45,6 +45,9 @@ export const SHORTCUT_ACTIONS = [
   "goTasks",
   "goHome",
   "goInbox",
+  // An incoming call (#2099), only while it rings (lib/calls/ring-keys.ts).
+  "callAccept",
+  "callDecline",
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 // The digit shortcuts (#991 and the favourites): a chord of modifiers held
@@ -103,6 +106,17 @@ export const DEFAULT_KEYMAP: Keymap = {
   goTasks: ["G T"],
   goHome: ["G H"],
   goInbox: ["G I"],
+  // An incoming call, also while writing, so never a bare key. A for accept
+  // and D for decline as in Microsoft Teams (Ctrl+Shift+A / D), with Alt as
+  // well: without it they belong to the browsers (search tabs, add-ons,
+  // bookmark every tab), without Shift to "KI fragen" and the Dock on the
+  // Mac. With all three they are free: macOS uses ⌥ ⇧ ⌘ with Q, V, Escape
+  // and ⌫, the Linux desktops Ctrl+Alt+Shift with R, the arrows, Delete and
+  // Page Up / Down, Windows only together with the Windows key. Where
+  // AltGr+Shift types a character (Polish Ą), it stays that character
+  // (eventKey).
+  callAccept: ["Mod+Alt+Shift+A"],
+  callDecline: ["Mod+Alt+Shift+D"],
   // ⌘ ⇧ / Ctrl + Shift + 1 … 9 (on the Mac ⌃ ⇧ as well while this default
   // holds: ⌘ ⇧ 3 … 5 are the system's screenshots).
   workspaceDigits: ["Mod+Shift"],

@@ -8,7 +8,7 @@
   padding: 36px 32px 40px;
 }
 :is(.workflow-page, .wf-dialog) {
-  --wf-ok: #3f7a55;
+  --wf-ok: #3b7350;
   --wf-ok-bg: #e8f3ec;
   --wf-error: #b2393e;
   --wf-error-bg: #fbecec;
@@ -999,7 +999,7 @@
   font-weight: 550;
 }
 .wf-io h3,
-.wf-timeline h3 {
+.wf-timeline h2 {
   font-size: var(--text-sm);
   margin: 10px 0 4px;
   color: var(--secondary);

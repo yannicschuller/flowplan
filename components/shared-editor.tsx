@@ -60,7 +60,7 @@ import {
   type DiagramTarget,
 } from "./mermaid-editor";
 import { FlowDiagramView } from "./flow-diagram-view";
-import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
+import { exampleDiagram } from "@/lib/mermaid-source";
 import { DocumentBlockControls } from "./document-block-controls";
 import { BlockShortcuts } from "@/lib/block-shortcuts";
 import { BlockGaps } from "@/lib/block-gaps";
@@ -346,7 +346,7 @@ export default function SharedEditor({
       : []),
     { id: "math", group: "math", name: t("Formel", "Block equation"), keywords: ["math", "formel", "latex", "equation", "$$"], description: t("Eine abgesetzte Formel in LaTeX", "A displayed equation in LaTeX"), icon: FunctionIcon, run: () => setMath({ type: "mathBlock", expression: "" }) },
     { id: "inline-math", group: "math", name: t("Inline-Formel", "Inline formula"), keywords: ["inline", "formel", "math", "$"], description: t("Eine Formel im Text", "A formula within the text"), icon: FunctionIcon, run: () => setMath({ type: "mathInline", expression: "" }) },
-    { id: "mermaid", group: "math", name: t("Mermaid-Diagramm", "Mermaid diagram"), keywords: ["mermaid", "diagramm", "diagram", "flowchart"], description: t("Diagramm aus Text", "A diagram from text"), icon: Graph, run: () => setDiagram({ source: DEFAULT_DIAGRAM }) },
+    { id: "mermaid", group: "math", name: t("Mermaid-Diagramm", "Mermaid diagram"), keywords: ["mermaid", "diagramm", "diagram", "flowchart"], description: t("Diagramm aus Text", "A diagram from text"), icon: Graph, run: () => setDiagram({ source: exampleDiagram() }) },
   ];
   const sections = slash ? slashSections(commands, slash.query) : [];
   const matches = sections.flatMap((section) => section.items);
@@ -437,7 +437,7 @@ export default function SharedEditor({
         <AlignMenu editor={editor} />
         <span className="toolbar-separator" />
         {tool(t("Inline-Formel", "Inline formula"), <FunctionIcon />, () => setMath({ type: "mathInline", expression: "" }))}
-        {tool(t("Mermaid-Diagramm", "Mermaid diagram"), <Graph />, () => setDiagram({ source: DEFAULT_DIAGRAM }))}
+        {tool(t("Mermaid-Diagramm", "Mermaid diagram"), <Graph />, () => setDiagram({ source: exampleDiagram() }))}
         {upload && tool(t("Datei einfügen", "Insert file"), <FileArrowUp />, () => fileInput.current?.click())}
         {tool(t("Block hinzufügen", "Add block"), <Plus />, () => {
           if (!editor) return;

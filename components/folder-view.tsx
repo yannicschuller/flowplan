@@ -45,7 +45,7 @@ import { FOLDER_PICKER } from "./folder-tree-uploads";
 import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
 import { useItemMenu } from "./item-menu";
-import { MediaTargetDialog } from "./media-target-dialog";
+import { MediaTargetDialog, type MediaTargetMode } from "./media-target-dialog";
 import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
@@ -145,7 +145,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [renaming, setRenaming] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [target, setTarget] = useState<Target | null>(null),
-    [insert, setInsert] = useState<FolderFile | null>(null),
+    // Into a database or a page (lib/media-reuse.ts): the file stays here.
+    [place, setPlace] = useState<{ mode: MediaTargetMode; file: FolderFile } | null>(null),
     [collecting, setCollecting] = useState(false),
     [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null),
     [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null),
@@ -324,7 +325,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
             ...readableFile(file, t),
             open: () => element.querySelector<HTMLElement>(".folder-file-link")?.click(),
             office: mode ? { mode, run: () => void openOfficePage(file.id) } : undefined,
-            insert: () => setInsert(file),
+            asRecord: () => setPlace({ mode: "record", file }),
+            insert: () => setPlace({ mode: "page", file }),
             ...(canEdit && {
               rename: () => setRenaming(file.id),
               newVersion: () => uploadFileVersion(file),
@@ -789,16 +791,16 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           }}
         />
       )}
-      {insert && (
+      {place && (
         <MediaTargetDialog
-          mode="page"
-          file={insert}
+          mode={place.mode}
+          file={place.file}
           workspaceId={page.workspace_id}
           spaces={spaces}
           pages={pages}
-          onClose={() => setInsert(null)}
+          onClose={() => setPlace(null)}
           onDone={(text, pageId) => {
-            setInsert(null);
+            setPlace(null);
             showToast({ text, tone: "info", action: { label: t("Öffnen", "Open"), run: () => onOpenPage(pageId) } });
           }}
         />

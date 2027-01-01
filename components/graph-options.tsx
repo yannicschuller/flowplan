@@ -151,7 +151,7 @@ function PlaceList({
       </label>
       {shownSpaces.length > 0 && (
         <div role="group" aria-label={t("Bereiche", "Spaces")}>
-          <h3>{t("Bereiche", "Spaces")}</h3>
+          <span className="graph-places-title" aria-hidden>{t("Bereiche", "Spaces")}</span>
           {shownSpaces.map((s) => (
             <label key={s.id} className="graph-option" data-depth={(!needle && Math.min(s.depth, 3)) || undefined}>
               <input
@@ -167,7 +167,7 @@ function PlaceList({
       )}
       {shownDatabases.length > 0 && (
         <div role="group" aria-label={t("Datenbanken", "Databases")}>
-          <h3>{t("Datenbanken", "Databases")}</h3>
+          <span className="graph-places-title" aria-hidden>{t("Datenbanken", "Databases")}</span>
           {shownDatabases.map((d) => (
             <label key={d.id} className="graph-option">
               <input

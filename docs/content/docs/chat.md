@@ -97,7 +97,7 @@ Direktnachrichten und Erwähnungen melden sich; Kanäle sind standardmäßig sti
 - **Nur Erwähnungen** – der Standard für Kanäle.
 - **Stumm** – gar nichts, auch keine Erwähnungen.
 
-In den [Kanaleinstellungen](#kanaleinstellungen) schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe.
+In den [Kanaleinstellungen](#kanaleinstellungen) schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe. Stumme Unterhaltungen zeigen in der Seitenleiste eine durchgestrichene Glocke statt einer Zahl. {since=0.18.0}
 
 Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du unter [Benachrichtigungen](/notifications) ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.
 
@@ -110,14 +110,14 @@ Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten 
 | Punkt | Bedeutung |
 |---|---|
 | grün | **Online** – Flowplan ist offen und die Person arbeitet gerade darin. |
-| orange Ring | **Abwesend** – Flowplan ist offen, aber seit ein paar Minuten unberührt, oder die Person war vor Kurzem da. |
+| orange Ring | **Abwesend** – Flowplan ist offen, aber seit Minuten unberührt, oder die Person war vor Kurzem da. |
 | rot | **Im Anruf** (oder im Meeting). |
 | leerer Ring | **Offline**. |
 | roter Rand | **Bitte nicht stören**. |
 
-Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.
+Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine Seiten, keine Anrufe. Gespeichert wird er nicht.
 
-**Aus Kalendern** {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
+**Aus Kalendern** {since=0.16.0}: Wer belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt) – aus Meetings, verbundenen Kalendern und Kalendereinträgen, nie mit einem Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
 
 **Dein Status** (das Smiley im Abschnitt **Chat** oder **Status** auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:
 

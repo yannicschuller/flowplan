@@ -12,7 +12,7 @@
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
 import { isCancelled } from "@/lib/progress-fetch";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
@@ -93,6 +93,7 @@ import { CustomPaperSection, PaperImageLayer } from "./custom-paper";
 import { NotebookOverview, type OverviewActions } from "./notebook-overview";
 import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { SheetLinks } from "./sheet-links";
+import { SheetMenu, sheetMenuAt, type SheetMenuAt } from "./sheet-menu";
 import { SheetTapes } from "./sheet-tapes";
 import { LinkDialog, TitleDialog, TransferDialog, TrashDialog } from "./notebook-dialogs";
 // "Lernkarten aus Klebeband" (#814): loaded when opened.
@@ -160,8 +161,6 @@ export default function NotebookView({
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  // The menus of the bar open under their button, those of the overview
-  // from the left edge of theirs; all stay inside the window.
   const canEdit = editable && notebook.canEdit;
   // What only members have.
   const member = !guest;
@@ -539,7 +538,7 @@ export default function NotebookView({
   useEffect(() => {
     if (!taping) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='dialog']")) setTaping(false);
+      if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) setTaping(false);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -977,57 +976,39 @@ export default function NotebookView({
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null), opener?: RefObject<HTMLElement | null>) => (
-    <InkMenu label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)} className="notebook-menu" align="start" opener={opener} close={close}>
-      {member && (<>
-      <button type="button" role="menuitem" onClick={() => (close(), void bookmark([sheet.id], !sheet.bookmark))}>
-        <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} /> {sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
-      </button>
-      <button type="button" role="menuitem" onClick={() => (close(), setTitleFor({ kind: "rename", sheet: sheet.id }))}>
-        <PencilSimpleLine size={16} /> {t("Umbenennen …", "Rename …")}
-      </button>
-      <button type="button" role="menuitem" onClick={() => (close(), setTitleFor({ kind: "chapter", sheet: sheet.id }))}>
-        <ListBullets size={16} /> {t("Seite als Kapitel markieren …", "Mark page as a chapter …")}
-      </button>
-      <button type="button" role="menuitem" onClick={() => (close(), setLinking({ sheet: sheet.id, link: null }))}>
-        <LinkSimple size={16} /> {t("Link einfügen …", "Insert link …")}
-      </button>
-      </>)}
-      <button type="button" role="menuitem" onClick={() => (close(), void addSheet(sheet.id))}>
-        <Plus size={16} /> {t("Neues Blatt danach", "New sheet after")}
-      </button>
-      {member && (<>
-      <button type="button" role="menuitem" onClick={() => (close(), choosePdf(index === 0 ? { at: "start" } : { after: sheets[index - 1].id }))}>
-        <FilePdf size={16} /> {t("PDF davor einfügen …", "Insert PDF before …")}
-      </button>
-      <button type="button" role="menuitem" onClick={() => (close(), choosePdf({ after: sheet.id }))}>
-        <FilePdf size={16} /> {t("PDF danach einfügen …", "Insert PDF after …")}
-      </button>
-      </>)}
-      <button type="button" role="menuitem" onClick={() => (close(), void duplicate(sheet.id))}>
-        <CopySimple size={16} /> {t("Duplizieren", "Duplicate")}
-      </button>
-      {!sheet.background && member && (
-        <button type="button" role="menuitem" onClick={() => (close(), openPaper(sheet.id))}>
-          <Rows size={16} /> {t("Papier ändern …", "Change paper …")}
-        </button>
-      )}
-      {member && (
-        <button type="button" role="menuitem" onClick={() => (close(), setTransferring([sheet.id]))}>
-          <FolderSimple size={16} /> {t("In anderes Notizbuch …", "To another notebook …")}
-        </button>
-      )}
-      <button type="button" role="menuitem" disabled={index === 0} onClick={() => (close(), void move(sheet.id, index - 1))}>
-        <ArrowUp size={16} /> {t("Nach oben", "Move up")}
-      </button>
-      <button type="button" role="menuitem" disabled={index === sheets.length - 1} onClick={() => (close(), void move(sheet.id, index + 1))}>
-        <ArrowDown size={16} /> {t("Nach unten", "Move down")}
-      </button>
-      <button type="button" role="menuitem" className="danger" disabled={sheets.length <= 1} onClick={() => (close(), void remove([sheet.id]))}>
-        <Trash size={16} /> {t("Löschen", "Delete")}
-      </button>
-    </InkMenu>
-  );
+  // A sheet's menu, in the strip and in the overview (sheet-menu.tsx).
+  const [sheetAt, setSheetAt] = useState<SheetMenuAt | null>(null);
+  const sheetMenu = (at: SheetMenuAt, close: () => void) => {
+    const index = sheets.findIndex((s) => s.id === at.sheet);
+    const sheet = sheets[index];
+    if (!sheet) return null;
+    const id = sheet.id;
+    return (
+      <SheetMenu
+        at={at}
+        label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)}
+        onClose={close}
+        actions={{
+          bookmarked: !!sheet.bookmark,
+          add: () => void addSheet(id),
+          duplicate: () => void duplicate(id),
+          up: { run: () => void move(id, index - 1), disabled: index === 0 },
+          down: { run: () => void move(id, index + 1), disabled: index === sheets.length - 1 },
+          remove: { run: () => void remove([id]), disabled: sheets.length <= 1 },
+          ...(member && {
+            bookmark: () => void bookmark([id], !sheet.bookmark),
+            rename: () => setTitleFor({ kind: "rename", sheet: id }),
+            chapter: () => setTitleFor({ kind: "chapter", sheet: id }),
+            link: () => setLinking({ sheet: id, link: null }),
+            pdfBefore: () => choosePdf(index === 0 ? { at: "start" } : { after: sheets[index - 1].id }),
+            pdfAfter: () => choosePdf({ after: id }),
+            paper: sheet.background ? undefined : () => openPaper(id),
+            transfer: () => setTransferring([id]),
+          }),
+        }}
+      />
+    );
+  };
 
   return (
     <FileSrcContext.Provider value={fileUrl}>
@@ -1343,6 +1324,8 @@ export default function NotebookView({
                     >
                       <span className="notebook-thumb-number">
                         {index + 1}
+                        {/* The space keeps number and title apart when read. */}
+                        {sheet.title && " "}
                         {sheet.title && <span className="notebook-thumb-title">{sheet.title}</span>}
                       </span>
                     </button>
@@ -1352,13 +1335,12 @@ export default function NotebookView({
                         className="icon-button"
                         aria-label={t(`Aktionen für Blatt ${index + 1}`, `Actions for sheet ${index + 1}`)}
                         aria-haspopup="menu"
-                        aria-expanded={menu === `sheet:${sheet.id}`}
+                        aria-expanded={sheetAt?.sheet === sheet.id}
                         hidden={!canEdit}
-                        onClick={() => setMenu(menu === `sheet:${sheet.id}` ? null : `sheet:${sheet.id}`)}
+                        onClick={(e) => setSheetAt(sheetAt?.sheet === sheet.id ? null : sheetMenuAt(sheet.id, e.currentTarget))}
                       >
                         <DotsThreeVertical size={16} weight="bold" />
                       </button>
-                      {menu === `sheet:${sheet.id}` && sheetMenu(sheet, index)}
                     </div>
                   </li>
                 );
@@ -1645,6 +1627,7 @@ export default function NotebookView({
           />
         );
       })()}
+      {sheetAt && sheetMenu(sheetAt, () => setSheetAt(null))}
       <TrashDialog open={trashOpen} pageId={pageId} onClose={() => setTrashOpen(false)} onRestore={restore} />
       {presentation && (!presentation.follow || followed) && (
         <NotebookPresentation

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Whiteboards: Der Knopf ⋯ neben den Listen in der Stilleiste und sein Menü heißen „Mehr“, wie in den anderen Leisten. Bisher stand dort „Mehr Textformate“, obwohl das Menü auch Titelbild und Größe enthält.",
+  "en": "Whiteboards: the ⋯ button next to the lists in the style bar and its menu are called “More”, as in the other bars. They used to say “More text formats”, although the menu also holds the cover and the size.",
+  "fr": "Tableaux blancs : le bouton ⋯ à côté des listes dans la barre de style et son menu s’appellent « Plus », comme dans les autres barres. Ils indiquaient « Plus de formats de texte », alors que le menu contient aussi la couverture et la taille.",
+  "zh": "白板：样式栏中列表旁的 ⋯ 按钮及其菜单现在叫“更多”，与其他工具栏一致。此前显示为“更多文本格式”，而菜单里还有封面和尺寸。",
+  "issues": [
+    2099
+  ]
+}

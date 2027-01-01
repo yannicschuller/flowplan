@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Eine Besprechung als ganze Seite hat jetzt oben links „Zurück“, auch wenn du weit hinuntergescrollt hast. Das kleine Symbol rechts oben fällt dort weg; Escape und die Zurück-Geste gehen weiter.",
+  "en": "A meeting as a full page now has “Back” at the top left, also when you have scrolled far down. The small symbol at the top right is gone there; Escape and the back gesture still work.",
+  "fr": "Une réunion en pleine page a maintenant « Retour » en haut à gauche, même après un long défilement. Le petit symbole en haut à droite y disparaît ; Échap et le geste de retour fonctionnent toujours.",
+  "zh": "以整页显示的会议现在左上角有“返回”按钮，向下滚动很远时也在。右上角的小图标在那里不再显示；Esc 和返回手势仍然有效。",
+  "issues": [
+    2099
+  ]
+}

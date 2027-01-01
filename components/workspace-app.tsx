@@ -20,6 +20,7 @@ import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
+import { topLayer } from "@/lib/back-layers";
 import { installPhoneBack } from "@/lib/phone-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
@@ -92,6 +93,7 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@/lib/edge-swipe";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { answerRing, idleRingAction } from "@/lib/calls/ring-keys";
 import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, setSingleKeys, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
 import { CollectionView } from "./collection-view";
@@ -213,6 +215,7 @@ import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
+import { restoreEarlyAddress } from "@/lib/early-address";
 import { routePendingDone } from "@/lib/route-pending";
 import { replayEarlyTap } from "@/lib/early-tap";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/lib/jump";
@@ -893,6 +896,8 @@ export default function WorkspaceApp({
   // joined, a member already, or why the link did not open.
   joinResult?: string;
 }) {
+  // Before any effect reads the address.
+  useLayoutEffect(() => restoreEarlyAddress(), []);
   const toggleReadingRef = useRef(() => {});
   const mayCreate = useRef(false);
   // What a global shortcut does (set each render, see runShortcut).
@@ -1594,7 +1599,7 @@ export default function WorkspaceApp({
   }, [overlayWidth]);
   const askNarrowWindow = useMedia(ASK_OVERLAY_MEDIA);
   // Presentation mode of the open document (components/presentation.tsx).
-  const [presenting, setPresenting] = useState<{ html: string; title: string } | null>(null);
+  const [presenting, setPresenting] = useState<{ html: string; title: string; pageId: string; encrypted: boolean } | null>(null);
   // Split view (components/split-pane.tsx): the frames beside the main one
   // (components/frame-tabs.tsx, #279; up to four, split side by side or
   // top and bottom as a tree, #910, #993) – the second frame's active page
@@ -2294,7 +2299,9 @@ export default function WorkspaceApp({
     if (!mobile) return;
     const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
     const frame = requestAnimationFrame(() => {
-      if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
+      // A menu opened in it while it still slid keeps the focus: losing it
+      // would close the menu.
+      if (sidebar && !topLayer() && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -3555,7 +3562,8 @@ export default function WorkspaceApp({
         dismissToast(sequenceHint.current);
         sequenceHint.current = null;
       }
-      if (!action) return;
+      // The keys for an incoming call, while none rings (lib/calls/ring-keys.ts).
+      if (!action || idleRingAction(action)) return;
       // A whiteboard has its own search for ⌘F (it marks the event handled).
       if (action === "find" && e.defaultPrevented) return;
       e.preventDefault();
@@ -3754,7 +3762,7 @@ export default function WorkspaceApp({
     }
     palette.current?.hide();
     setShortcuts(false);
-    setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled") });
+    setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled"), pageId: d.page.id, encrypted: !!d.encrypted });
   };
   // On a display of the workspace (#1479), where one is opened for it.
   const presentDisplays = !!boot.instance?.presentDisplays;
@@ -3906,6 +3914,11 @@ export default function WorkspaceApp({
         break;
       case "goInbox":
         go("inbox");
+        break;
+      // While a call rings; its card hears them first (components/calls/call-host.tsx).
+      case "callAccept":
+      case "callDecline":
+        answerRing(action);
         break;
     }
   };
@@ -10349,7 +10362,7 @@ export default function WorkspaceApp({
       )}
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
-      {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
+      {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} onAccept={() => setPresenting(null)} />}
       <AppPromo paused={onboarding} firstSession={!!initial.onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
@@ -11978,11 +11991,10 @@ export default function WorkspaceApp({
         title={presenting.title}
         // The full screen ends: the display shows the page instead.
         onShow={
-          presentDisplays && !dataRef.current?.encrypted
+          presentDisplays && !presenting.encrypted
             ? (index) => {
-                const pageId = dataRef.current?.page.id;
                 setPresenting(null);
-                if (pageId) showOnDisplay({ pageId, index });
+                showOnDisplay({ pageId: presenting.pageId, index });
               }
             : undefined
         }

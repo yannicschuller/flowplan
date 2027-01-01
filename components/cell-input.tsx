@@ -4,7 +4,7 @@ import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { focusKeys, tabStop } from "./choice-keys";
 import { Select } from "./select";
-import { useState, useEffect, useRef, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useState, useEffect, useId, useRef, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { isEmptyValue } from "@/lib/empty-value";
 import { InlineText } from "./inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/lib/field-format";
@@ -232,6 +232,7 @@ function CellInputBody({
   // browser's language; what cannot be read is marked, never saved.
   const decimal = useDecimalSeparator();
   const notANumber = useNotANumber();
+  const errorId = useId();
   const isNumber = f.type === "number";
   const shown = (v: unknown) => (isNumber ? numberDraft(v, decimal) : cellText(v));
   const readNumber = (text: string) => (text.trim() === "" ? null : parseNumberInput(text, decimal));
@@ -526,7 +527,7 @@ function CellInputBody({
   const input = (
     <input
       aria-label={unit ? `${f.name} (${unit})` : f.name}
-      aria-describedby={describedBy}
+      aria-describedby={[describedBy, numberInvalid && !inCell && errorId].filter(Boolean).join(" ") || undefined}
       autoComplete={autoComplete}
       onPaste={
         unit
@@ -583,7 +584,7 @@ function CellInputBody({
   );
   // Outside a table cell the message shows under the input.
   const error = numberInvalid && !inCell && (
-    <span className="field-error number-input-error" role="alert">
+    <span className="field-error number-input-error" id={errorId} role="alert">
       {notANumber}
     </span>
   );

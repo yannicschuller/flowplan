@@ -25,11 +25,12 @@ const valueIn = (el: Element | null) => [...(el?.querySelector("[data-focus-valu
 // A toolbar chip with a small panel anchored below it (filters, sorting,
 // grouping …). The panel is a dialog: it takes the focus when it opens,
 // Escape closes it and hands the focus back to the chip, a click elsewhere
-// closes it as well. It stays inside the window. Children given as a
-// function get `close`, for an action that opens a dialog: the panel goes
-// first and the focus to the chip, so the dialog does not open under the
-// panel and returns the focus to the chip (#346). A panel taller than the
-// room below its chip scrolls inside (#694): its content is one scroll area
+// or leaving it with Tab closes it as well. It stays inside the window.
+// Children given as a function get `close`, for an action that opens a
+// dialog: the panel goes first and the focus to the chip, so the dialog does
+// not open under the panel and returns the focus to the chip (#346). A panel
+// taller than the room below its chip scrolls inside (#694): its content is
+// one scroll area
 // (.chip-popover-body), with the room as --chip-popover-room; the lists of
 // selects, rendered into the panel itself, are not cut off by it.
 // In the sidebar, whose list scrolls and would cut the panel off at its
@@ -208,6 +209,16 @@ export function ChipPopover({
           tabIndex={-1}
           className={`chip-popover${spot ? " chip-popover-layer" : ""} ${panelClassName}`}
           style={spot ?? (shift ? { left: shift } : undefined)}
+          // Left with Tab, it closes like after a click elsewhere: what has the
+          // focus now would lie under it. While capturing, as the calendar of a
+          // date field keeps its keys to itself.
+          onKeyDownCapture={(e) => {
+            if (e.key !== "Tab") return;
+            requestAnimationFrame(() => {
+              const now = document.activeElement;
+              if (wrap.current && now && now !== document.body && !wrap.current.contains(now)) setOpen(false);
+            });
+          }}
           onKeyDown={(e) => {
             // A select that only closed its own list keeps the panel open.
             if (e.key !== "Escape" || e.defaultPrevented) return;

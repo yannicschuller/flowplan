@@ -119,6 +119,7 @@ import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { ROUTE_PENDING_SCRIPT } from "@/lib/route-pending";
 import { EARLY_TAP_SCRIPT } from "@/lib/early-tap";
+import { EARLY_ADDRESS_SCRIPT } from "@/lib/early-address";
 import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { KeepHtmlAttributes } from "@/components/html-attributes";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
@@ -228,6 +229,8 @@ export default async function RootLayout({
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: ROUTE_PENDING_SCRIPT }} />
         {/* A tap before the app answers is carried out once it does (lib/early-tap.ts). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
+        {/* A link tapped before the app is ready (lib/early-address.ts). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: EARLY_ADDRESS_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: UUID_POLYFILL_SCRIPT }} />
         {/* The Android app's own bars instead of the page's safe areas
             (lib/app-safe-areas.ts, #61). */}

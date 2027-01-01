@@ -198,7 +198,10 @@
   .step-dialog-body {
     flex: 1 1 auto;
   }
-  .step-dialog-steps li:not([aria-current="step"]) .step-dialog-label {
+  /* From seven steps on there is no room for the name of the current one
+     either; it stands below as the title. */
+  .step-dialog-steps li:not([aria-current="step"]) .step-dialog-label,
+  .step-dialog-steps:has(> li:nth-child(7)) .step-dialog-label {
     position: absolute;
     width: 1px;
     height: 1px;

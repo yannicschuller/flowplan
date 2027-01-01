@@ -81,6 +81,11 @@
   gap: 8px;
   min-width: 0;
 }
+/* As wide as the dialog, not as the rule with the longest destination. */
+.inbox-sort-rules,
+.inbox-sort-rule-list {
+  grid-template-columns: minmax(0, 1fr);
+}
 .inbox-sort-label {
   display: inline-flex;
   align-items: center;

@@ -401,6 +401,16 @@ textarea,
   min-width: 0;
   outline: none;
 }
+/* Choices that stay the browser's own (a block outside React, a form that
+   works without scripts) with the thin arrow of components/select.tsx. */
+:is(.flowlet-binding-row, .report-form) select {
+  padding-inline-end: 30px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='gray' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+}
 input:where(:not([type="checkbox"], [type="radio"])):focus,
 textarea:focus,
 :is(select, .fp-select):focus,
@@ -429,7 +439,7 @@ input:where([type="checkbox"], [type="radio"]) {
   margin-inline-start: 0;
 }
 /* Alone in the middle of its cell: nothing at its end either. */
-:is(.hit-check, .getting-started-tick, .workflow-matrix td) > input[type="checkbox"] {
+:is(.hit-check, .getting-started-tick) > input[type="checkbox"] {
   margin-inline-end: 0;
 }
 /* The browser's cross in a search field is bold and blue; here a thin grey
@@ -480,6 +490,7 @@ p.muted > a:not([class]),
 .content-report-facts a,
 .marketplace-choice a,
 .booking-text a,
+.activity-line a,
 .ai-preview a {
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -2263,7 +2274,7 @@ a.icon-button {
   padding: var(--space-1) var(--space-2) 0;
 }
 .save-status-alert {
-  color: var(--warn);
+  color: var(--warn-text);
   font-weight: 600;
 }
 /* Everything saved: the cloud fades out on wide screens too (#599), as
@@ -8641,7 +8652,7 @@ mark[data-color],
 }
 .template-preview > .button {
   display: inline-block;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-7);
 }
 .instance-announcement {
   padding: 8px 16px;
@@ -9034,6 +9045,10 @@ mark[data-color],
 }
 .setting-row.wide {
   grid-template-columns: minmax(0, 1fr);
+}
+/* A button of its own is as wide as its text. */
+.setting-row.wide > .button {
+  justify-self: start;
 }
 .setting-text {
   display: grid;
@@ -12797,7 +12812,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
-.template-content-edit h4 {
+.template-content-edit h3 {
   margin: 0;
   font-size: var(--text-base);
 }
@@ -14791,6 +14806,10 @@ tr.order-drop-after > td {
 @media (max-width: 600px) {
   .cover-actions > .cover-remove {
     flex-basis: 100%;
+  }
+  /* More specific than the footer's own rule in settings-dialog.css. */
+  .modal:has(.sd-dialog-footer > .cover-actions) {
+    scroll-padding-bottom: 128px;
   }
 }
 .gallery-cover {
@@ -19534,7 +19553,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   color: var(--muted);
 }
 .wb-status-failed {
-  color: var(--warn);
+  color: var(--warn-text);
   font-weight: 600;
 }
 .wb-style-bar {
@@ -21384,6 +21403,10 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   .responsive-table tr {
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
+  }
+  /* Right in a settings card: its entries stand in line with the rows. */
+  .setting-rows > .responsive-table tr {
+    padding-inline: var(--card-inset);
   }
   /* What holds the table has an edge of its own below the last entry. */
   .responsive-table tbody:last-child > tr:last-child {
@@ -25128,6 +25151,10 @@ button.task-assignee {
   font: inherit;
   font-weight: 400;
 }
+/* The picker's button beside the field, not below it. */
+.page-reminder-field .date-field > input {
+  flex-basis: 0;
+}
 .page-reminder-when {
   margin: 0 0 12px;
   font-weight: 600;
@@ -26103,58 +26130,59 @@ button.task-assignee {
 
 /* Indented paragraphs and headings (Tab / Shift+Tab). Padding, not margin:
    the editor's and the published page's "p { margin: … }" rules are more
-   specific and would reset a margin. */
+   specific and would reset a margin. A large heading's step follows the
+   width of a phone, so the deepest one leaves room for its words. */
 [data-indent="1"] {
-  padding-inline-start: 1.75em;
+  padding-inline-start: min(1.75em, 7.2vw);
 }
 [data-indent="2"] {
-  padding-inline-start: 3.5em;
+  padding-inline-start: min(3.5em, 14.4vw);
 }
 [data-indent="3"] {
-  padding-inline-start: 5.25em;
+  padding-inline-start: min(5.25em, 21.6vw);
 }
 [data-indent="4"] {
-  padding-inline-start: 7.0em;
+  padding-inline-start: min(7em, 28.8vw);
 }
 [data-indent="5"] {
-  padding-inline-start: 8.75em;
+  padding-inline-start: min(8.75em, 36vw);
 }
 [data-indent="6"] {
-  padding-inline-start: 10.5em;
+  padding-inline-start: min(10.5em, 43.2vw);
 }
 [data-indent="7"] {
-  padding-inline-start: 12.25em;
+  padding-inline-start: min(12.25em, 50.4vw);
 }
 [data-indent="8"] {
-  padding-inline-start: 14.0em;
+  padding-inline-start: min(14em, 57.6vw);
 }
 /* Indented lists and task lists: the whole list by the same step, as a
    margin – the list keeps its own padding for the bullets, numbers and
    boxes. The repeated :is() outweighs the editor's ".document-editor ul"
    margin. */
 :is(ul, ol)[data-indent="1"]:is(ul, ol) {
-  margin-inline-start: 1.75em;
+  margin-inline-start: min(1.75em, 7.2vw);
 }
 :is(ul, ol)[data-indent="2"]:is(ul, ol) {
-  margin-inline-start: 3.5em;
+  margin-inline-start: min(3.5em, 14.4vw);
 }
 :is(ul, ol)[data-indent="3"]:is(ul, ol) {
-  margin-inline-start: 5.25em;
+  margin-inline-start: min(5.25em, 21.6vw);
 }
 :is(ul, ol)[data-indent="4"]:is(ul, ol) {
-  margin-inline-start: 7.0em;
+  margin-inline-start: min(7em, 28.8vw);
 }
 :is(ul, ol)[data-indent="5"]:is(ul, ol) {
-  margin-inline-start: 8.75em;
+  margin-inline-start: min(8.75em, 36vw);
 }
 :is(ul, ol)[data-indent="6"]:is(ul, ol) {
-  margin-inline-start: 10.5em;
+  margin-inline-start: min(10.5em, 43.2vw);
 }
 :is(ul, ol)[data-indent="7"]:is(ul, ol) {
-  margin-inline-start: 12.25em;
+  margin-inline-start: min(12.25em, 50.4vw);
 }
 :is(ul, ol)[data-indent="8"]:is(ul, ol) {
-  margin-inline-start: 14.0em;
+  margin-inline-start: min(14em, 57.6vw);
 }
 
 /* Move page dialog */
@@ -27062,7 +27090,7 @@ h3 .block-reactions {
   gap: var(--space-3);
   width: 100%;
 }
-.graph-places h3 {
+.graph-places-title {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
@@ -30700,19 +30728,20 @@ h3 .block-reactions {
   line-height: 1;
 }
 /* Favourites on a light chip, so a black pen shows on a dark bar too. */
-.ink-toolbar .ink-preset {
+:is(.ink-toolbar, .ink-sheet) .ink-preset {
   min-width: 34px;
   height: 30px;
   margin: 0 1px;
+  border-radius: var(--radius-md);
   background: var(--paint-grey-95);
   box-shadow: inset 0 0 0 1px var(--shade-14);
 }
 @media (hover: hover) {
-  .ink-toolbar .ink-preset:hover:not(:disabled) {
+  :is(.ink-toolbar, .ink-sheet) .ink-preset:hover:not(:disabled) {
     background: var(--white);
   }
 }
-.ink-toolbar .ink-preset.active {
+:is(.ink-toolbar, .ink-sheet) .ink-preset.active {
   background: var(--white);
   outline: 2px solid var(--ink-bar-active);
   outline-offset: 1px;
@@ -30958,6 +30987,28 @@ h3 .block-reactions {
 .ink-status {
   font-size: var(--text-sm);
   white-space: nowrap;
+}
+/* All the texts it may have, unseen: the width of the widest. */
+.ink-status[data-texts] {
+  text-align: end;
+}
+.ink-status[data-texts]::after {
+  content: attr(data-texts);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+/* The annotating bar of a PDF in more than one row (lib/ink/bar-rows.ts): its
+   end closes the first row, these groups come after it. Phones have one row. */
+@media (min-width: 601px) {
+  .ink-toolbar > [data-below] {
+    order: 2;
+  }
+  .ink-toolbar > [data-below] ~ .ink-end {
+    order: 1;
+  }
 }
 .ink-toolbar .ink-done {
   display: flex;
@@ -32066,6 +32117,13 @@ h3 .block-reactions {
 }
 .workflow-matrix th[scope="row"] {
   text-align: left;
+}
+@media (pointer: coarse) {
+  .workflow-matrix td {
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+  }
 }
 .workflow-statuses details {
   padding: 6px 0;
@@ -34900,6 +34958,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin-bottom: 6px;
   padding: 0;
   font-weight: 600;
+}
+.sheet-import-sheets > label {
+  margin: 0;
 }
 .sheet-import p {
   margin: 0 0 12px;
@@ -42145,6 +42206,13 @@ tr:hover .row-open-mark,
   .mobile-tab[aria-current="page"] > span:last-child {
     font-weight: 600;
   }
+  /* 64 px each: "Posteingang" just fits without its padding. */
+  @media (max-width: 340px) {
+    .mobile-tab {
+      padding-inline: 0;
+      letter-spacing: -0.02em;
+    }
+  }
   .mobile-tab:disabled {
     opacity: var(--disabled-opacity);
   }
@@ -45491,9 +45559,11 @@ label.ws-search input {
 .notebook-menu button:disabled {
   opacity: var(--disabled-opacity);
 }
-/* A tablet's menu; phones show a sheet. */
+/* A tablet's menus, a sheet's (components/notebook/sheet-menu.tsx) as well;
+   phones show a sheet from the bottom. */
 @media (pointer: coarse) {
-  .notebook-menu button {
+  .notebook-menu button,
+  .notebook-view .record-menu .dropdown-item {
     min-height: var(--control-touch);
   }
 }
@@ -45577,7 +45647,7 @@ label.ws-search input {
 }
 /* Pressed, it does not give like other buttons: a scaled button would hold
    its own ::after, and a click on the picture would miss it. */
-.notebook-thumb-open:is(:active, [data-pressing]):not(:disabled) {
+:is(.notebook-thumb-open, .notebook-cell-open):is(:active, [data-pressing]):not(:disabled) {
   scale: none;
 }
 .notebook-thumb-open:focus-visible {
@@ -46041,6 +46111,12 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 }
 .notebook-cell {
   position: absolute;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px;
   border-radius: var(--radius-md);
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -46054,18 +46130,27 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: 100%;
-  height: 100%;
-  padding: 6px;
+  padding: 0;
+}
+/* The whole cell is the button, the sheet's picture included. */
+.notebook-cell-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius-md);
-  align-content: start;
-  gap: 6px;
 }
 @media (hover: hover) {
-  .notebook-cell-open:hover {
+  .notebook-cell:not(.is-selected):has(.notebook-cell-open:hover) {
     background: var(--hover);
+  }
+  .notebook-cell-open:hover {
+    background: none;
   }
 }
 .notebook-cell-open:focus-visible {
+  outline: none;
+}
+.notebook-cell-open:focus-visible::after {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
@@ -46086,7 +46171,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
-.notebook-cell.is-selected .notebook-cell-open {
+.notebook-cell.is-selected {
   background: var(--blue-light);
 }
 .notebook-cell.is-selected .notebook-thumb-paper {
@@ -46223,7 +46308,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 .notebook-outline section + section {
   margin-top: 22px;
 }
-.notebook-outline h3 {
+.notebook-outline h2 {
   margin: 0 0 8px;
   font-size: var(--text-md);
   text-transform: uppercase;
@@ -46238,7 +46323,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   gap: 8px;
   margin-bottom: 8px;
 }
-.notebook-outline-head h3 {
+.notebook-outline-head h2 {
   margin: 0;
 }
 .notebook-outline-list {
@@ -51356,12 +51441,32 @@ html.native-app body {
 }
 .meeting-block.meeting-expanded {
   position: fixed;
-  inset: 12px;
+  inset: calc(12px + var(--safe-top, 0px)) calc(12px + var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px));
   /* Over the page, under the dialogs and sheets it opens. */
   z-index: calc(var(--z-modal-overlay) - 1);
   margin: 0;
   overflow: auto;
   box-shadow: var(--shadow);
+  /* What gets the focus is not left under the bar below. */
+  scroll-padding-top: calc(var(--control-md) + var(--space-5));
+}
+/* The handles of the page's blocks stay behind with the page: on phones they
+   looked out beside the meeting. */
+.block-editor-surface:has(.meeting-expanded) .block-handle-layer {
+  visibility: hidden;
+}
+/* The way back at the top left (#2099): it stays there while a long
+   transcript scrolls under it. Edge to edge, over the block's padding. */
+.meeting-back-bar {
+  position: sticky;
+  /* Counted from inside the block's padding, which it covers. */
+  top: -10px;
+  /* Over the tools of a drawing in the agenda, like a dialog's heading. */
+  z-index: 20;
+  display: flex;
+  margin: -10px -14px 0;
+  padding: var(--space-2) var(--space-1);
+  background: var(--bg);
 }
 .meeting-head {
   display: grid;
@@ -51446,9 +51551,11 @@ html.native-app body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* As high as the chip, over its edge: the cross itself stays small, and
+     takes no more room in the line. */
   width: 24px;
   height: 24px;
-  margin: -6px;
+  margin: 0 -6px;
   padding: 0;
   border: 0;
   background: none;
@@ -52180,6 +52287,10 @@ sup.meeting-cite,
 @media (max-width: 640px) {
   .meeting-block {
     padding: 8px 10px 10px;
+  }
+  .meeting-back-bar {
+    top: -8px;
+    margin: -8px -10px 0;
   }
   .meeting-tabs button {
     padding-inline: var(--space-2);

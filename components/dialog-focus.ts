@@ -26,7 +26,10 @@ function remember(target: EventTarget | null) {
   let el: HTMLElement | null = target;
   for (let menu = el.closest(MENU); menu; menu = el?.closest(MENU) ?? null) {
     el = document.getElementById(menu.getAttribute("aria-labelledby") || "");
-    if (!el || menu.contains(el)) return;
+    // A menu opened at the pointer hangs on a point that goes with it and
+    // never has the focus; what had it before the menu is the place to come
+    // back to. (Not by aria-hidden: an open menu hides the whole page.)
+    if (!el || menu.contains(el) || (el.tabIndex < 0 && !el.hasAttribute("tabindex"))) return;
   }
   const kept = history.filter((place) => place.el !== el && place.el.isConnected).slice(1 - KEPT);
   history.splice(0, history.length, ...kept, { el, region: el.closest(REGION) });
