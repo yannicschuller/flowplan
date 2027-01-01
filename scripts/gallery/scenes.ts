@@ -12391,6 +12391,30 @@ const publicScenes: Scene[] = [
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  // The pictures of a published page on their way: each has its room and its
+  // blurred picture, the text stands where it stays.
+  {
+    id: "public-pictures-arriving",
+    group: "Public",
+    title: "Published document: a picture on its way",
+    signedOut: true,
+    covers: ["components/read-only-document.tsx", "components/read-only-pictures.ts"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { htmlState } = await import("../../lib/document-server");
+      const pageId = await ctx.fixture({ title: "Our workshop" });
+      const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+      const { url } = await upload.json();
+      const { generation } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      const html = `<p>The sketch of the new bench:</p><img src="${url}" alt="Sketch"><p>We start on Monday with the worktop.</p>`;
+      await ctx.command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+      await ctx.command({ action: "page.publish", pageId, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+      await page.route("**/api/share/*/files/*", () => undefined);
+      await ctx.open(`/share/${token}`);
+      await page.locator('.document-editor img[data-thumb][style*="background"]').waitFor();
+    },
+  },
   // Copying a publication with a page a copy cannot hold (#1414): the
   // copy names it before it opens. The command's answer is set here, so
   // the gallery's workspace gets no copy.

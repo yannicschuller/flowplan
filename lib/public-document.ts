@@ -7,6 +7,7 @@ import { cleanHtml } from "./document-server";
 import { withInkPictures } from "./ink-export";
 import { withFlowletFigures } from "./flowlet-snapshots";
 import { flowletIdsIn } from "./flowlet-copy";
+import { withPictureRoom } from "./published-pictures";
 import { publishedLibraryBlocks } from "./page-blocks-server";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
@@ -56,5 +57,5 @@ async function documentHtml(html: string, options: PublicDocumentOptions) {
   const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);
   const drawn = await withInkPictures(shortShareLinks(withPublicPlugins(embedded, shown), token, options.customHost), page, row ? { row } : {});
   // Flowlets as their still pictures, last: nothing cleans or rewrites them.
-  return await withFlowletFigures(drawn, { page, rowId: row });
+  return await withFlowletFigures(await withPictureRoom(drawn), { page, rowId: row });
 }

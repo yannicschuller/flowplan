@@ -3,7 +3,7 @@ import { readNumber } from "@/lib/table-database";
 import { LocaleProvider, useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
 import { mountNextcloudEmbeds } from "./nextcloud-embed-lazy";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { WhiteboardEmbedView } from "./whiteboard/embed";
 import { revealSpoiler } from "./link-preview";
@@ -24,6 +24,8 @@ import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
 import { mountRecordValues } from "./record-value-view";
 import { decorateExpandImages } from "@/lib/expand-items";
+import { lazyImages } from "@/lib/lazy-html";
+import { holdPictures } from "./read-only-pictures";
 // Callers provide server-sanitized HTML. Generated math is never stored as document content.
 export function ReadOnlyDocument({
   html,
@@ -37,6 +39,7 @@ export function ReadOnlyDocument({
   embedChain,
   rowId,
   textPage,
+  eager = false,
 }: {
   // Inside a live embed (#809, components/page-embed-view.tsx): how deep,
   // and the pages it is shown inside – for the embeds in this HTML.
@@ -59,13 +62,18 @@ export function ReadOnlyDocument({
   // The page the text belongs to where `pageId` is not given (the feed):
   // which vocabularies apply (#1879).
   textPage?: string;
+  // Slides: the whole document is looked at now, or printed.
+  eager?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
   const ref = useRef<HTMLDivElement>(null);
+  // In the HTML itself, as the browser starts loading while it reads it.
+  const shown = useMemo(() => (eager ? html : lazyImages(html)), [html, eager]);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
+    const letGoPictures = eager ? () => {} : holdPictures(root);
     // Right-to-left blocks and footnotes (numbers, list at the end).
     finishDocumentHtml(root, { captionNumbers });
     wrapTables(root);
@@ -159,7 +167,6 @@ export function ReadOnlyDocument({
         const chain = embedChain ?? (pageId ? [pageId] : []);
         for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken }));
       });
-    for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Click-to-load embeds (#1095): their card; on share links and published
     // pages never loaded on their own.
     const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
@@ -300,6 +307,7 @@ export function ReadOnlyDocument({
       mountWorkflowButton(element, { workflow: element.dataset.workflowButton || "", label: element.dataset.label || "", hostPageId: pageId, editable: false, shareToken }),
     );
     return () => {
+      letGoPictures();
       undecorate();
       undecorateTabs();
       unmountRecordValues();
@@ -321,7 +329,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, textPage, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale]);
+  }, [html, shareToken, pageId, textPage, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale, eager]);
   return (
     <div
       ref={ref}
@@ -330,7 +338,7 @@ export function ReadOnlyDocument({
       onClick={(event) => {
         if (!event.defaultPrevented) revealSpoiler(event);
       }}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: shown }}
     />
   );
 }
