@@ -53,9 +53,10 @@ async function serve(answer: (req: Request) => Response, checked: () => Promise<
   const port = (server.address() as AddressInfo).port;
   const open = () => {
     const req = request({ port, host: "127.0.0.1", agent: false });
-    req.on("error", () => {});
+    const response = new Promise<IncomingMessage>((r, failed) => req.on("response", r).on("error", failed));
+    response.catch(() => {});
     req.end();
-    return { req, response: new Promise<IncomingMessage>((r) => req.on("response", r)) };
+    return { req, response };
   };
   return { open, piped, close: () => new Promise((r) => (server.closeAllConnections(), server.close(r))) };
 }
