@@ -67,7 +67,7 @@ test("workspace as library: every space a shelf, My tasks and journal hidden; of
     // As it was: My tasks in the navigation, the space's page tree.
     await expect(nav.getByRole("button", { name: "Meine Aufgaben" })).toBeVisible({ timeout: 30_000 });
     await expect(section.getByRole("treeitem", { name: new RegExp(`Urlaub ${tag}`) })).toBeVisible();
-    await expect(section.getByRole("link", { name: "Bibliothek öffnen" })).toHaveCount(0);
+    await expect(section.locator("a.space-open")).toHaveCount(0);
 
     // Switched on in the settings: the question with My tasks and journal ticked.
     await openSettings(page);
@@ -106,10 +106,10 @@ test("workspace as library: every space a shelf, My tasks and journal hidden; of
     await openNavigation(page, mobile);
     await expect(nav.getByRole("button", { name: "Bibliothek" })).toBeVisible({ timeout: 30_000 });
     await expect(nav.getByRole("button", { name: "Meine Aufgaben" })).toHaveCount(0);
-    await expect(section.getByRole("link", { name: "Bibliothek öffnen" })).toBeVisible();
+    await expect(section.locator("a.space-open")).toBeVisible();
     await expect(section.getByRole("treeitem", { name: new RegExp(`Urlaub ${tag}`) })).toHaveCount(0);
     const first = page.locator(`.sidebar .nav-section[data-space-id="${f.boot.spaces[0].id}"]`);
-    await expect(first.getByRole("link", { name: "Bibliothek öffnen" })).toBeVisible();
+    await expect(first.locator("a.space-open")).toBeVisible();
     await shot(page, "sidebar", mobile);
     // The library shows the new space as a shelf with its book.
     await nav.getByRole("button", { name: "Bibliothek" }).click();
@@ -130,7 +130,7 @@ test("workspace as library: every space a shelf, My tasks and journal hidden; of
     await openNavigation(page, mobile);
     await expect(nav.getByRole("button", { name: "Meine Aufgaben" })).toBeVisible({ timeout: 30_000 });
     await expect(section.getByRole("treeitem", { name: new RegExp(`Urlaub ${tag}`) })).toBeVisible();
-    await expect(section.getByRole("link", { name: "Bibliothek öffnen" })).toHaveCount(0);
+    await expect(section.locator("a.space-open")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await f.command({ action: "workspace.update", workspaceId: f.boot.workspace.id, library: false, hidden: [] });

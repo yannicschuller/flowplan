@@ -3,6 +3,7 @@
 // calls, exports into a page, and what administrators do.
 import { ADMIN, NOBODY, OWNER } from "./access-common";
 import { EDITORS, EVERYONE } from "./matrix";
+import { daysAroundNow } from "./routes-content";
 import { gate, mine, READERS, upload, type RouteCase, type Routes } from "./routes-common";
 
 const edit = (body: RouteCase["body"], more: Partial<RouteCase> = {}): RouteCase => ({ as: EDITORS, body, ...more });
@@ -51,7 +52,7 @@ export const writeRoutes: Routes = {
   "POST time-reports": [
     { name: "a rate", as: OWNER, body: { action: "rate", workspace: "[workspace]", kind: "project", targetId: "[first]", rate: 10 }, noHidden: "owners set rates for the projects of the workspace" },
     { name: "the currency", as: OWNER, body: { action: "currency", workspace: "[workspace]", currency: "EUR" }, noHidden: "one of the workspace", noMixed: "one id" },
-    { name: "billed", as: EDITORS, body: { action: "billing", status: "billed", filter: { page: "[plan]" } }, noMixed: "one id" },
+    { name: "billed", as: EDITORS, body: { action: "billing", status: "billed", filter: { page: "[plan]", ...daysAroundNow } }, noMixed: "one id" },
   ],
 
   "POST whiteboards/[board]/comments": read({ trash: ["[doc]"] }),

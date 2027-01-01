@@ -8,7 +8,10 @@
 //   fetched again when the settings change and when the workspace's live
 //   signal says pages or the tree changed (debounced).
 // - the library block (#1980, components/library-nav.tsx): the same way.
-// Published pages and share links show no sub-pages or recent pages; their
+// - "Verlinkt von" and "Nicht verlinkte Erwähnungen" (#2011): the lists
+//   below the page or record, with the same choices of the reader.
+// Published pages and share links show no sub-pages, recent pages, links
+// from elsewhere or mentions; their
 // library blocks come as lists of the pages they serve.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -25,9 +28,15 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { shownText } from "@/lib/shown-text";
 import { RECENT_LIMITS, libraryNavAttribute, recentAttribute, recentConfig, subPagesAttribute, subPagesConfig, tocLevel } from "@/lib/page-blocks";
-import type { PageListItem, PageListResult } from "@/lib/page-blocks-server";
+import type { DiscoveryBlock } from "@/lib/page-blocks";
+import { discoveryBlockOf } from "@/lib/page-blocks-node";
+import { useDiscoveryListsSaved } from "@/lib/discovery-lists-client";
+import { pageLocationHash } from "@/lib/page-location";
+import { DiscoveryGroups } from "./discovery-groups";
+import { MentionList } from "./unlinked-mentions";
+import type { DiscoveryBlockEntry, PageListItem, PageListResult } from "@/lib/page-blocks-server";
 
-export type PageBlockKind = "toc" | "sub-pages" | "recent" | "library";
+export type PageBlockKind = "toc" | "sub-pages" | "recent" | "library" | DiscoveryBlock;
 type ListKind = Exclude<PageBlockKind, "toc">;
 const loading = () => <div className="page-list-loading" aria-busy="true" />;
 const LibraryNavView = dynamic(() => loadView(() => import("./library-nav")), { ssr: false, loading });
@@ -87,7 +96,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
 }
 
 // The list of a sub-page or "recently updated" block, for this reader.
-function usePageList(pageId: string, kind: ListKind, config: string) {
+function usePageList(pageId: string, kind: ListKind, config: string, rowId?: string) {
   const [result, setResult] = useState<PageListResult | null>(null);
   const [error, setError] = useState("");
   const request = useRef(0);
@@ -95,18 +104,20 @@ function usePageList(pageId: string, kind: ListKind, config: string) {
     if (!pageId) return;
     const mine = ++request.current;
     try {
-      const result = await api<PageListResult>(`/api/page-list?${new URLSearchParams({ page: pageId, kind, config })}`);
+      const result = await api<PageListResult>(`/api/page-list?${new URLSearchParams({ page: pageId, kind, config, ...(rowId ? { row: rowId } : {}) })}`);
       if (mine !== request.current) return;
       setResult(result);
       setError("");
     } catch (e) {
       if (mine === request.current) setError((e as Error).message);
     }
-  }, [pageId, kind, config]);
+  }, [pageId, kind, config, rowId]);
+  // What the reader leaves out of these lists changed (#2011).
+  const saved = useDiscoveryListsSaved();
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
-  }, [load]);
+  }, [load, saved]);
   // The workspace's live signal: pages or the tree changed somewhere.
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -128,7 +139,7 @@ function usePageList(pageId: string, kind: ListKind, config: string) {
       if (timer !== null) window.clearTimeout(timer);
     };
   }, []);
-  return { result, error };
+  return { result, error, reload: load };
 }
 
 function PageLink({ item, detail }: { item: PageListItem; detail?: string }) {
@@ -147,6 +158,7 @@ function PageLink({ item, detail }: { item: PageListItem; detail?: string }) {
 export default function PageBlockView({
   kind,
   pageId,
+  rowId,
   config,
   editable,
   editor,
@@ -156,6 +168,8 @@ export default function PageBlockView({
 }: {
   kind: PageBlockKind;
   pageId: string;
+  // The record whose text holds the block (of the database `pageId`).
+  rowId?: string;
   config: string;
   editable: boolean;
   editor?: Editor | null;
@@ -169,22 +183,26 @@ export default function PageBlockView({
   const [open, setOpen] = useState(startOpen && editable);
   const self = useRef<HTMLDivElement>(null);
   const [named, setNamed] = useState("");
-  const title = kind === "library" ? named || t("Buch oder Regal", "Book or shelf") : kind === "toc" ? t("Inhaltsverzeichnis", "Table of contents") : kind === "sub-pages" ? t("Unterseiten", "Sub-pages") : t("Zuletzt geändert", "Recently updated");
+  const discovery = kind === "backlinks" || kind === "mentions" ? kind : null;
+  const title = discovery ? (discovery === "mentions" ? t("Nicht verlinkte Erwähnungen", "Unlinked mentions") : rowId ? t("Verknüpft von", "Linked from") : t("Verlinkt von", "Linked from")) : kind === "library" ? named || t("Buch oder Regal", "Book or shelf") : kind === "toc" ? t("Inhaltsverzeichnis", "Table of contents") : kind === "sub-pages" ? t("Unterseiten", "Sub-pages") : t("Zuletzt geändert", "Recently updated");
   return (
     <div className="page-list-view" ref={self}>
       <div className="page-list-head">
         <span className="page-list-title">{title}</span>
-        {editable && onChange && (
+        {/* How the two lists of #2011 show is the reader's choice (Settings → Appearance & language). */}
+        {editable && onChange && !discovery && (
           <button type="button" className="icon-button" aria-expanded={open} aria-label={t("Einstellungen", "Settings")} title={t("Einstellungen", "Settings")} onClick={() => setOpen(!open)}>
             <GearSix size={15} />
           </button>
         )}
       </div>
-      {open && editable && onChange && (kind === "library" ? <LibraryNavSettings pageId={pageId} config={config} onChange={onChange} /> : <Settings kind={kind} config={config} onChange={onChange} />)}
+      {open && editable && onChange && !discovery && (kind === "library" ? <LibraryNavSettings pageId={pageId} config={config} onChange={onChange} /> : <Settings kind={kind as "toc" | "sub-pages" | "recent"} config={config} onChange={onChange} />)}
       {kind === "toc" ? (
         <TocList max={tocLevel(config)} editor={editor} root={root} self={self.current} />
+      ) : discovery ? (
+        <DiscoveryList list={discovery} pageId={pageId} rowId={rowId} editable={editable} />
       ) : (
-        <PageList kind={kind} pageId={pageId} config={config} locale={locale} editable={editable} onTitle={setNamed} />
+        <PageList kind={kind as Exclude<ListKind, DiscoveryBlock>} pageId={pageId} config={config} locale={locale} editable={editable} onTitle={setNamed} />
       )}
     </div>
   );
@@ -214,7 +232,57 @@ function TocList({ max, editor, root, self }: { max: number; editor?: Editor | n
   );
 }
 
-function PageList({ kind, pageId, config, locale, editable, onTitle }: { kind: ListKind; pageId: string; config: string; locale: ReturnType<typeof useLocale>; editable: boolean; onTitle: (title: string) => void }) {
+// "Verlinkt von" or "Nicht verlinkte Erwähnungen" of the page or record.
+function DiscoveryList({ list, pageId, rowId, editable }: { list: DiscoveryBlock; pageId: string; rowId?: string; editable: boolean }) {
+  const t = useT();
+  const { result, error, reload } = usePageList(pageId, list, "", rowId);
+  const [failed, setFailed] = useState("");
+  if (error) return <p className="page-list-empty">{error}</p>;
+  if (!result) return loading();
+  const entries = result.entries ?? [];
+  if (!entries.length) return <p className="page-list-empty">{list === "mentions" ? t("Keine Erwähnungen ohne Link", "No mentions without a link") : t("Noch nichts verlinkt hierher", "Nothing links here yet")}</p>;
+  if (list === "mentions")
+    return (
+      <div className="unlinked-mentions">
+        {failed && <p className="page-list-empty" role="alert">{failed}</p>}
+        <MentionList
+          mentions={entries.map((e) => ({ ...e, snippet: e.snippet || "" }))}
+          target={{ pageId, rowId }}
+          editable={editable}
+          onOpen={(id, row) => {
+            location.hash = pageLocationHash({ pageId: id, rowId: row });
+          }}
+          onLinked={reload}
+          onError={setFailed}
+        />
+      </div>
+    );
+  return (
+    <DiscoveryGroups list="backlinks" items={entries}>
+      {(items, grouped) => (
+        <ul className="page-list">
+          {items.map((entry) => (
+            <EntryLink key={`${entry.id}-${entry.rowId || ""}-${entry.field || ""}`} entry={entry} detail={[grouped === "database" ? "" : entry.pageTitle, entry.field].filter(Boolean).join(" · ")} />
+          ))}
+        </ul>
+      )}
+    </DiscoveryGroups>
+  );
+}
+function EntryLink({ entry, detail }: { entry: DiscoveryBlockEntry; detail: string }) {
+  const t = useT();
+  return (
+    <li>
+      <a href={`/${pageLocationHash({ pageId: entry.id, rowId: entry.rowId })}`}>
+        <PageIcon name={shownPageIcon(entry.icon, entry.kind)} size={16} />
+        <span>{entry.title || t("Ohne Titel", "Untitled")}</span>
+      </a>
+      {detail && <span className="page-list-detail">{detail}</span>}
+    </li>
+  );
+}
+
+function PageList({ kind, pageId, config, locale, editable, onTitle }: { kind: Exclude<ListKind, DiscoveryBlock>; pageId: string; config: string; locale: ReturnType<typeof useLocale>; editable: boolean; onTitle: (title: string) => void }) {
   const t = useT();
   const normalized = useMemo(() => (kind === "sub-pages" ? subPagesAttribute(config) : kind === "library" ? libraryNavAttribute(config) : recentAttribute(config)), [kind, config]);
   const { result, error } = usePageList(pageId, kind, normalized);
@@ -233,7 +301,7 @@ function PageList({ kind, pageId, config, locale, editable, onTitle }: { kind: L
   );
 }
 
-function Settings({ kind, config, onChange }: { kind: Exclude<PageBlockKind, "library">; config: string; onChange: (config: string) => void }) {
+function Settings({ kind, config, onChange }: { kind: "toc" | "sub-pages" | "recent"; config: string; onChange: (config: string) => void }) {
   const t = useT();
   if (kind === "toc")
     return (
@@ -312,16 +380,16 @@ function Settings({ kind, config, onChange }: { kind: Exclude<PageBlockKind, "li
 // Read-only views (components/read-only-document.tsx): every block of the
 // document drawn into its element. `lists`: false on published pages and
 // share links – they show no sub-pages or recent pages.
-export function mountPageBlocks(root: HTMLElement, pageId: string, lists: boolean) {
+export function mountPageBlocks(root: HTMLElement, pageId: string, lists: boolean, rowId?: string) {
   const handles: { unmount(): void }[] = [];
   for (const element of root.querySelectorAll<HTMLElement>("[data-toc-block],[data-sub-pages],[data-recent-pages],[data-library-nav]")) {
-    const kind: PageBlockKind = element.hasAttribute("data-toc-block") ? "toc" : element.hasAttribute("data-sub-pages") ? "sub-pages" : element.hasAttribute("data-library-nav") ? "library" : "recent";
+    const kind: PageBlockKind = element.hasAttribute("data-toc-block") ? "toc" : element.hasAttribute("data-sub-pages") ? "sub-pages" : element.hasAttribute("data-library-nav") ? "library" : (discoveryBlockOf(element.getAttribute("data-recent-pages")) ?? "recent");
     if (kind !== "toc" && !lists) continue;
     const config = element.getAttribute(kind === "toc" ? "data-toc-block" : kind === "sub-pages" ? "data-sub-pages" : kind === "library" ? "data-library-nav" : "data-recent-pages") || "";
     const view = createRoot(element);
     view.render(
       <LocaleProvider locale={PAGE_LOCALE}>
-        <PageBlockView kind={kind} pageId={pageId} config={config} editable={false} root={root} />
+        <PageBlockView kind={kind} pageId={pageId} rowId={rowId} config={config} editable={false} root={root} />
       </LocaleProvider>,
     );
     handles.push(view);

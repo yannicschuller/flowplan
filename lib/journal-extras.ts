@@ -29,6 +29,7 @@ import { Temporal, validZone } from "./date-values";
 import { safeFetch } from "./safe-fetch";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, sidebarMode, type SidebarMode } from "./journal-nav";
+import { MAX_LIST_PROPERTIES } from "./journal-overview";
 import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, type DayTitleFormat } from "./journal-title";
 import { someAsync } from "./each-async";
 import { keepUntil } from "./read-memo";
@@ -108,6 +109,23 @@ export const journalOptionsSchema = z.object({
     .record(z.string().min(1).max(80), z.string().min(1).max(80))
     .refine((value) => Object.keys(value).length <= 1000)
     .default({}),
+  // "Übersicht" (#2015, lib/journal-overview.ts): the parts of the journal's
+  // own page …
+  showStreak: z.boolean().default(true),
+  showCounts: z.boolean().default(true),
+  showHeatmap: z.boolean().default(true),
+  showMemories: z.boolean().default(true),
+  showTrends: z.boolean().default(true),
+  // … what each day shows in the list, with trackers and page properties
+  // (ids) on top …
+  listExcerpt: z.boolean().default(true),
+  listPlace: z.boolean().default(true),
+  listMood: z.boolean().default(true),
+  listPhoto: z.boolean().default(true),
+  listTrackers: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(12).default([]),
+  listProperties: z.array(z.string().min(1).max(80)).max(MAX_LIST_PROPERTIES).default([]),
+  // … and the heatmap above each day, folded.
+  dayOverview: z.boolean().default(false),
 });
 // The id of the journal's iCal calendar in `eventsOff`.
 export const EVENTS_ICS = "ics";
@@ -124,7 +142,7 @@ export async function journalSettings(journalId: string) {
   try {
     if (row) trackers = z.array(trackerSchema).parse(JSON.parse(row.trackers)).map(localizedTracker);
   } catch {}
-  let options: JournalOptions = { place: true, events: true, completed: true, keepCompleted: false, create: "auto", sidebar: DEFAULT_SIDEBAR_MODE, carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "", eventsOff: [], eventDates: {} };
+  let options: JournalOptions = journalOptionsSchema.parse({});
   try {
     options = journalOptionsSchema.parse(JSON.parse(row?.options || "{}"));
   } catch {}
@@ -139,6 +157,9 @@ export async function journalSettings(journalId: string) {
 export async function setJournalOptions(journal: Page, input: unknown) {
   await ensureSettings(journal.id);
   const options = journalOptionsSchema.parse({ ...(await journalSettings(journal.id)).options, ...(input as object) });
+  // Only what the days can have; a deleted property leaves with the next change.
+  if (options.listProperties.length)
+    options.listProperties = (await (await import("./journal-day-properties")).listableProperties(journal, options.listProperties)).map((d) => d.id);
   await run("UPDATE journal_settings SET options=? WHERE page_id=?", JSON.stringify(options), journal.id);
 }
 async function ensureSettings(journalId: string) {

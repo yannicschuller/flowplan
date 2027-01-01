@@ -9,7 +9,11 @@
 // is in tests/pdf-import-choice.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { Window } from "happy-dom";
+
+// The marketplace's part of the wizard brings its styles, which Node does not read.
+registerHooks({ load: (url, context, next) => (url.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(url, context)) });
 
 const win = new Window({ url: "https://flowplan.test/" });
 Object.assign(globalThis, {

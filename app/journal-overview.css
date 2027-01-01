@@ -1,0 +1,158 @@
+/* The journal's own page (#2015): the heatmap
+   (components/journal-heatmap.tsx, also above a day page) and the list of
+   days by month and year (components/journal-list.tsx). */
+.journal-heatmap-box {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-width: 0;
+}
+.journal-heatmap-years {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+  color: var(--secondary);
+}
+.journal-heatmap-years strong {
+  min-width: 9em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* As wide as the journal is long: a square never grows past 14 px. */
+.journal-heatmap {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-columns: minmax(8px, 14px);
+  gap: 3px;
+  padding: 3px 3px var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.journal-heatmap > * {
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 25%;
+  background: var(--hover);
+  padding: 0;
+  border: 0;
+}
+.journal-heatmap > .outside {
+  background: transparent;
+}
+/* Room to grow. */
+.journal-heatmap > .future {
+  opacity: 0.5;
+}
+.journal-heatmap button.level-1 { background: color-mix(in srgb, var(--blue) 30%, var(--bg)); }
+.journal-heatmap button.level-2 { background: color-mix(in srgb, var(--blue) 52%, var(--bg)); }
+.journal-heatmap button.level-3 { background: color-mix(in srgb, var(--blue) 75%, var(--bg)); }
+.journal-heatmap button.level-4 { background: var(--blue); }
+.journal-heatmap button[aria-current],
+.journal-heatmap button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .journal-heatmap button:hover {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+  }
+}
+/* The list: what to jump to and the order above, months (and years) to fold. */
+.journal-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.journal-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.journal-list-tools .fp-select {
+  width: auto;
+  font-size: var(--text-md);
+}
+.journal-year {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.journal-year > h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+.journal-month h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.journal-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--control-sm);
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-transform: inherit;
+  scroll-margin-top: 16px;
+}
+.journal-group > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.journal-group[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .journal-group:hover {
+    background: var(--hover);
+  }
+}
+.journal-day-properties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.journal-day-properties > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Narrow: larger squares that scroll. */
+@container main (max-width: 700px) {
+  .journal-heatmap {
+    grid-auto-columns: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .journal-group,
+  .journal-list-tools .fp-select,
+  .js-list-properties .js-source {
+    min-height: var(--control-touch);
+  }
+  .js-list-properties .js-source {
+    align-items: center;
+  }
+  .journal-heatmap-years .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}

@@ -55,17 +55,23 @@ export const notificationKinds = {
   // SLA tracking (#1264, lib/sla-server.ts): a record's target at risk or
   // missed – to its people and the database's owners.
   sla: "SLA-Fristen von Einträgen",
+  // Newer versions of Flowlets in the Marketplace (lib/flowlet-updates.ts):
+  // to a workspace's owners, only where one switched "Täglich nachsehen" on.
+  flowlet_update: "Neue Versionen von Flowlets",
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 // Kinds only administrators get and see in the settings.
 export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest", "ops_warning", "ops_critical", "content_report"];
+// Kinds without a row in the notification settings: they come only where
+// somebody switched them on, in the inbox alone, and that switch ends them.
+export const switchedKinds: readonly NotificationKind[] = ["flowlet_update"];
 // Kinds whose other channels do not hang on the inbox: a study reminder is
 // pushed without being kept in the inbox (notifications.push_only,
 // lib/study-reminders.ts). For every other kind push, e-mail and chat apps
 // carry what the inbox holds.
 export const inboxFreeKinds: readonly NotificationKind[] = ["study", "chat"];
 export const kindsFor = (admin: boolean) =>
-  (Object.keys(notificationKinds) as NotificationKind[]).filter((kind) => admin || !adminOnlyKinds.includes(kind));
+  (Object.keys(notificationKinds) as NotificationKind[]).filter((kind) => (admin || !adminOnlyKinds.includes(kind)) && !switchedKinds.includes(kind));
 // What applies until a person changes it: what concerns them directly
 // arrives everywhere; changes on followed pages and automations only in the
 // inbox, so small edits do not become push messages or e-mails. The chat
@@ -102,6 +108,7 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   meeting: { inbox: true, push: true, email: false, messenger: true },
   // A deadline about to pass concerns the people directly.
   sla: { inbox: true, push: true, email: true, messenger: true },
+  flowlet_update: { inbox: true, push: false, email: false, messenger: false },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it

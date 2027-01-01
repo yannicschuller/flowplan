@@ -121,6 +121,8 @@ export const postRoutes: Routes = {
   "POST flowlets/events": edit({ pluginId: FLOWLET, pageId: "[doc]", event: "done" }),
   "POST flowlets/snapshot": edit({ pluginId: FLOWLET, pageId: "[doc]", blockId: "block1", blockType: "tasks", snapshot: { parts: [{ type: "text", text: "Still" }] } }),
   "POST flowlets": { as: OWNER, body: async (c) => upload({ workspaceId: "[workspace]" }, "x.zip", new Uint8Array(await writeZip(files)), "application/zip")(c), noHidden: "a Flowlet belongs to the workspace", noMixed: "one id" },
+  // Without `daily` the marketplace is asked (tests/flowlet-updates.test.ts).
+  "POST flowlets/updates": { as: OWNER, body: { workspaceId: "[workspace]", daily: true }, noHidden: "a switch of the workspace", noMixed: "one id" },
   "POST flowlets/drafts": { as: OWNER, body: { pluginId: FLOWLET, files: [...files].map(([path, data]) => ({ path, base64: data.toString("base64") })), expect: null }, noHidden: "a Flowlet belongs to the workspace", noMixed: "one id" },
   "POST flowlets/drafts/new": { as: OWNER, body: { workspaceId: "[workspace]", name: "Mine" }, noHidden: "a Flowlet belongs to the workspace", noMixed: "one id" },
   "POST flowlets/drafts/preview": { ...drafted, body: async () => ({ pluginId: FLOWLET, hash: await draft() }), noHidden: "a Flowlet belongs to the workspace", noMixed: "one id" },
