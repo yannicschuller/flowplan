@@ -122,6 +122,20 @@ test("the keyboard walks through every row, screen readers hear its place", asyn
     await page.keyboard.press("ArrowUp");
     expect(await focusedTitle(page)).toBe(name(n));
   }
+  // To the last record and back to the first in the same column (#2033),
+  // neither drawn before; upwards no cell stays below the stuck header.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect(row(page, COUNT).locator("> td").nth(2)).toBeFocused();
+  await expect(row(page, COUNT)).toBeInViewport();
+  for (let n = COUNT - 1; n > COUNT - 30; n--) await page.keyboard.press("ArrowUp");
+  await expect(row(page, COUNT - 29).locator("> td").nth(2)).toBeFocused();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().top - document.querySelector(".data-table thead th")!.getBoundingClientRect().bottom))
+    .toBeGreaterThanOrEqual(-1);
+  await page.keyboard.press("ControlOrMeta+Home");
+  await expect(row(page, 1).locator("> td").nth(2)).toBeFocused();
+  expect(await rows(page).count()).toBeLessThan(BOUND);
   expect(app.errors).toEqual([]);
 });
 

@@ -190,6 +190,22 @@ test("a database target: subject, sender e-mail, date as created, attachments in
   if (future.status === "stored") assert.ok(new Date((await one<{ created_at: string }>("SELECT created_at FROM rows WHERE id=?", future.rowId!))!.created_at + "Z").getTime() <= Date.now() + 1000);
 });
 
+test("the lines above a mail are in the language, zone and clock of the person whose address it is (#2060)", async () => {
+  const kim = await person("Kim");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, kim.id, "owner");
+  await run("UPDATE users SET locale='en',device_zone='Europe/Berlin',clock='24' WHERE id=?", kim.id);
+  const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] }, kim);
+  const result = await inbound.receiveInboundMail(await tokenOf(addressId), mail({ subject: "" }));
+  assert.equal(result.status, "stored");
+  if (result.status !== "stored") return;
+  assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", result.pageId))!.title, "E-mail from ada@example.org");
+  const { html } = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", result.pageId))!;
+  assert.match(html, /From:<\/strong> ada@example\.org/);
+  // 08:00 UTC on 20 October is 10:00 in Berlin.
+  assert.match(html, /Date:<\/strong> 20 October 2026[^<]* 10:00/);
+  assert.doesNotMatch(html, /Von:|Datum:|2026-10-20/);
+});
+
 test("attachments: size limits, the daily budget per address and the workspace quota", async () => {
   const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
   const token = await tokenOf(addressId);

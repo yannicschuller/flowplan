@@ -14,10 +14,16 @@ export async function boardInsert(wb: Locator, name: string) {
   await wb.locator(".wb-plus, .wb-sheet").getByRole("button", { name, exact: true }).click();
 }
 
-// "Moderation" top right: vote, timer, private mode, estimating, gathering, follow me.
+// "Moderation" top right: vote, timer, private mode, estimating, gathering,
+// follow me – a panel in the board, on phones the sheet of every menu.
+export const moderationPanel = (wb: Locator) => wb.page().getByRole("dialog", { name: "Moderation", exact: true });
+export function moderationEntry(wb: Locator, name: string) {
+  const panel = moderationPanel(wb);
+  return panel.getByRole("button", { name, exact: true }).or(panel.getByRole("menuitem", { name, exact: true })).or(panel.getByRole("menuitemcheckbox", { name, exact: true }));
+}
 export async function boardModeration(wb: Locator, name: string) {
   await wb.getByRole("button", { name: "Moderation", exact: true }).click();
-  await wb.getByRole("dialog", { name: "Moderation" }).getByRole("button", { name, exact: true }).click();
+  await moderationEntry(wb, name).click();
 }
 
 // "Ansicht und Aktionen" in the bottom bar (top right on phones).

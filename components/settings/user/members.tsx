@@ -15,7 +15,7 @@ import { Avatar, Modal } from "../../ui";
 import { useChanged } from "../../use-changed";
 import { showToast } from "../../toast";
 import { Select } from "../../select";
-import { EmptyState, SaveState, SettingGroup, StatusBadge, useSaveState } from "../../settings-ui";
+import { EmptyState, GroupLoading, SaveState, SettingGroup, StatusBadge, useSaveState } from "../../settings-ui";
 import { useUserSettings, type InviteLinkRow, type WorkspaceSettingsData } from "../user-context";
 import { useSsoVia } from "./sso-via";
 import { RenameSheet, useNameLockText } from "../../member-rename";
@@ -490,7 +490,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
 
 export default function MembersSection() {
   const t = useT();
-  const { boot, owner, workspace: settings } = useUserSettings();
+  const { boot, owner, workspace: settings, workspaceError, reload } = useUserSettings();
   const [inviting, setInviting] = useState(false),
     [linking, setLinking] = useState(false);
   const links = settings?.inviteLinks || [];
@@ -524,8 +524,10 @@ export default function MembersSection() {
         </ul>
       </SettingGroup>
       {owner && (
-        <SettingGroup id="invitations" title={t(`Ausstehende Einladungen · ${invites.length}`, `Pending invitations · ${invites.length}`)} description={t("Eingeladen, aber noch nicht angenommen.", "Invited, but not accepted yet.")}>
-          {invites.length ? (
+        <SettingGroup id="invitations" title={settings ? t(`Ausstehende Einladungen · ${invites.length}`, `Pending invitations · ${invites.length}`) : t("Ausstehende Einladungen", "Pending invitations")} description={t("Eingeladen, aber noch nicht angenommen.", "Invited, but not accepted yet.")}>
+          {!settings ? (
+            <GroupLoading error={workspaceError} onRetry={reload} />
+          ) : invites.length ? (
             <ul className="ws-list" aria-label={t("Ausstehende Einladungen", "Pending invitations")}>
               {invites.map((i) => (
                 <InviteItem key={i.id} invite={i} />

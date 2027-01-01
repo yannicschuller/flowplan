@@ -73,6 +73,11 @@ function listTouchesPrivate(r: Routing, type: unknown) {
   for (let n = internal(type)._start; n; n = n.right) if (r.own.has(n.id.client)) return true;
   return false;
 }
+// What is written in private stays without a name, also once it is revealed:
+// a silent round is honest only when nobody can look up who wrote what.
+function withoutAuthor(r: Routing, type: unknown, value: unknown) {
+  if (type === r.items && value instanceof Y.Map) internal(value)._prelimContent?.delete("author");
+}
 function mapTarget(r: Routing, type: unknown, key: string, value: unknown) {
   const latest = internal(type)._map.get(key);
   if (type === r.items) {
@@ -125,7 +130,15 @@ function patchYjs() {
   const map = Y.Map.prototype as unknown as { set: (key: string, value: unknown) => unknown };
   const set = map.set;
   map.set = function (this: unknown, key: string, value: unknown) {
-    return routed(this, (r) => mapTarget(r, this, key, value), () => set.call(this, key, value));
+    return routed(
+      this,
+      (r) => {
+        const mine = mapTarget(r, this, key, value);
+        if (mine) withoutAuthor(r, this, value);
+        return mine;
+      },
+      () => set.call(this, key, value),
+    );
   };
   const list = Y.Array.prototype as unknown as Record<"insert" | "push" | "unshift", (...args: unknown[]) => unknown>;
   for (const name of ["insert", "push", "unshift"] as const) {

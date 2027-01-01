@@ -72,7 +72,7 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
 
   await page.goto(`/#page=${p.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const card = editor.getByRole("button", { name: "3D-Modell „Würfel.stl“ öffnen" });
+  const card = editor.getByRole("button", { name: /^Würfel\.stl .*Im 3D-Viewer öffnen$/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("Im 3D-Viewer öffnen");
   await card.click();
@@ -89,17 +89,18 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
   const iso = await picture(canvas);
   expect(iso.covered).toBeLessThan(0.9);
 
-  // Standard views (the View menu, #791): each one changes the picture.
+  // Standard views (the View menu, #791; on phones a sheet over the viewer):
+  // each one changes the picture.
   const chooseView = async (name: string) => {
     await viewer.getByRole("button", { name: "Ansicht", exact: true }).click();
-    await viewer.getByRole("menuitemradio", { name, exact: true }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
   };
   await chooseView("Oben");
   await expect(canvas).toHaveAttribute("data-view", "top");
   await viewer.getByRole("button", { name: "Ansicht", exact: true }).click();
-  await expect(viewer.getByRole("menuitemradio", { name: "Oben" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: "Oben" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
-  await expect(viewer.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(viewer).toBeVisible();
   await expect.poll(async () => (await picture(canvas)).print).not.toBe(iso.print);
   const topPicture = await picture(canvas);
@@ -146,7 +147,7 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
 
   // STEP: OpenCascade triangulates the box in a worker.
   const wasm = page.waitForResponse((r) => r.url().endsWith("/occt/occt-import-js.wasm"));
-  await editor.getByRole("button", { name: "3D-Modell „Gehäuse.step“ öffnen" }).click();
+  await editor.getByRole("button", { name: /^Gehäuse\.step .*Im 3D-Viewer öffnen$/ }).click();
   const cad = page.getByRole("dialog", { name: "Gehäuse.step" });
   await expect(cad).toBeVisible();
   const answer = await wasm;

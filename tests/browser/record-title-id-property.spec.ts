@@ -30,7 +30,7 @@ async function setup(page: Page, name: string) {
   })) as { id: string };
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   await page.goto(`/#page=${db.id}`);
-  await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true })).toBeVisible({ timeout: 30_000 });
   return { db, read, errors };
 }
 
@@ -58,7 +58,7 @@ for (const [label, title, withCheck] of [
     await addProperty(page, "Nr.", "id", prefix);
     if (withCheck) await addProperty(page, "Erledigt", "checkbox");
 
-    await page.getByRole("button", { name: "Neue Zeile" }).click();
+    await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
     const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
     const titleInput = record.getByLabel("Titel des Eintrags");
     await expect(titleInput).toHaveValue("Neuer Eintrag");

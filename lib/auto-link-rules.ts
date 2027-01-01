@@ -21,7 +21,6 @@ const MESSAGES: Record<AutoLinkProblem, string> = {
   "template-unsafe": "Die Link-Vorlage ergibt keine gültige Adresse.",
   "name-long": "Der Name ist länger als 60 Zeichen.",
 };
-export const autoLinkProblemMessage = (problem: AutoLinkProblem) => MESSAGES[problem];
 
 // Stored rules; anything unreadable counts as none.
 export async function workspaceLinkRules(workspaceId: string): Promise<AutoLinkRule[]> {

@@ -368,7 +368,7 @@ async function requireRecordSharer(user: Identity, raw: unknown) {
     b.rowId,
     page.id,
   );
-  if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (!row) throw new HttpError(404, "Eintrag nicht gefunden.");
   await assertRowAccess(user, page, row, true);
   return { page, row, b };
 }

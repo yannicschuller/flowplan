@@ -33,7 +33,7 @@ test("locked record comments: switched on in the menu, no edit or delete, remove
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).first().click({ timeout: LOAD });
   await menuLevel(page, "Regeln");
-  const item = page.getByRole("menuitemcheckbox", { name: "Kommentare nach dem Absenden nicht mehr änderbar" });
+  const item = page.getByRole("menuitemcheckbox", { name: "Kommentare nach dem Absenden sperren" });
   await expect(item).toHaveAttribute("aria-checked", "false");
   await item.click();
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.settings.lockComments, { timeout: LOAD }).toBe(true);

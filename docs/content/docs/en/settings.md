@@ -69,13 +69,17 @@ So that not everything is there at once at the start, every personal setting bel
 
 New accounts start with the instance's default – **Normal**, unless admins set another one ([Settings level for new accounts](/administration#instance)); the answer in the [introduction](#the-introduction) can adjust it. Accounts that existed before the levels are on **Expert** and so see everything as before. Admins can set a person's level under [Users](/user-management#users). The **Instance**'s sections have no levels: admins always see everything there.
 
-## Symbols at the bottom of the sidebar {since=0.12.1}
+## Icons at the bottom of the sidebar {since=0.12.1}
 
-You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customise toolbar…** in the same menu leads to the setting, **Show all** brings everything back. Applies on all devices.
+You choose which icons sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per icon, or right-click an icon – a long press on touch screens – and pick **Hide from toolbar**. **Customise toolbar …** in the same menu leads to the setting, **Show all** brings everything back. Applies on all devices.
 
 Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. If you hide **Settings**, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.
 
 **Install the app:** in the browser, a small card at the bottom of the sidebar leads to **Settings → Offline & devices → Apps**. **×** closes it until your next visit; after three closes, or with **“Install the app” hint in the sidebar** off, it stays away. Not in the apps. {since=0.16.0}
+
+## Single-key shortcuts {since=0.18.0}
+
+With speech input or a slip, a single letter can trigger something, such as <kbd>E</kbd> in [Mail](/mail-client). Then switch off **Single-key shortcuts** in the [shortcut overview](/keyboard-shortcuts#your-own-shortcuts) under **Everywhere**: letters, digits and punctuation alone do nothing outside text fields, nor does <kbd>G</kbd>, then <kbd>T</kbd>. Combinations with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, the space bar, <kbd>Enter</kbd>, <kbd>Esc</kbd>, the arrow keys and <kbd>Delete</kbd> keep working. Applies on all devices.
 
 ## Help and feedback {since=0.13.0}
 
@@ -93,7 +97,7 @@ Using flowplan.org and something isn't working right now? The [status page](http
 
 ### Feedback goes to
 
-Under **Administration → Maintenance & notices** admins decide where **Report a bug** and **Suggest an idea** lead {since=0.13.0}:
+Under **Settings → Instance → Maintenance & notices** admins decide where **Report a bug** and **Suggest an idea** lead {since=0.13.0}:
 
 - **Flowplan project (GitHub)** (default): the forms on GitHub and the Discord.
 - **A form of this instance:** a form view of a database you can see whose form is enabled ([Forms](/forms)). Text or select properties named **Version**, **Browser**, **Betriebssystem**/**OS**, **Bereich**/**Area** and **Art**/**Type** (option “Bug” or “Idea”) are prefilled. Whoever may not fill in the form – for “Members only”, everyone outside its workspace – gets a notice instead of an error page. If the form disappears (deleted, view removed, disabled), the entries are off and this section says why.
@@ -135,7 +139,7 @@ Hover over a card, or move the focus to it, and a short silent animation plays w
 
 Hidden means: the feature is left out of **New page**, the "/" menu and the formatting toolbar, the quick search, the sidebar (such as **Study**), the home page widgets and **Add view**. With **AI**, every way into the AI goes. **What exists stays:** pages, records and views of that kind – also other people's – still show and open from links, the sidebar and the search, and permissions do not change. The choice applies to your account on all devices.
 
-**Feature assistant → Open assistant** asks a few questions and proposes a set, each feature with its reason; nothing changes until **Apply**. What off means for you, a workspace and the instance is in [Choosing features](/feature-assistant). {since=0.13.0}
+**Feature assistant → Open assistant …** asks a few questions and proposes a set, each feature with its reason; nothing changes until **Apply**. What off means for you, a workspace and the instance is in [Choosing features](/feature-assistant). {since=0.13.0}
 
 New accounts start with the choice admins set ([Features for new accounts](/administration#instance)); as long as you switch nothing, it says **Instance default** there. Once you have chosen yourself, **Default** goes back to it. Accounts that existed before see everything.
 

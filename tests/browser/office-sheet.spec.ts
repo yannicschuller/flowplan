@@ -113,6 +113,20 @@ async function data(page: Page, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+test("the path above a workbook names its folder and the page above it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A phone folds the path to its last part.");
+  const { boot, command, file, end } = await workbook(page, info.project.name);
+  const above = `Haushalt ${Date.now()}`;
+  const { id: parent } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "document", title: above });
+  const { id: folder } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: parent, kind: "folder", title: "Belege" });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: folder, kind: "sheet", name: "Kosten" } });
+  await page.goto(`/#office/${((await made.json()) as typeof file).id}`);
+  await ready(page);
+  await expect(page.getByRole("navigation", { name: "Pfad" }).getByRole("link")).toHaveText([above, "Belege"]);
+  await end();
+  await command({ action: "page.delete", pageId: parent });
+});
+
 test("text from an input method goes into a cell that is only selected", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "a finger opens the cell first");
   const { file, end } = await workbook(page, info.project.name);
@@ -141,6 +155,9 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
   await data(page, /^Bedingte Formatierung/);
   await page.getByRole("button", { name: "Neue Regel" }).click();
   await expect(page.getByRole("textbox", { name: "Zellbereich", exact: true })).toHaveValue("A1:A2");
+  // The two colours stay side by side.
+  const colours = await page.locator(".sheet-letters .sheet-color").evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
+  expect(colours).toEqual([colours[0], colours[0]]);
   // Without a value it says so and stays.
   await page.getByRole("button", { name: "Regel speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Hier fehlt noch ein Wert." })).toBeVisible();
@@ -436,6 +453,40 @@ test("a cell still being written survives a reload, and a new version from outsi
   await expect(page.locator(".office-mode")).toHaveCount(0);
   await write(page, "A1", "weiter");
   await saved(page);
+  await end();
+});
+
+test("the grid is no trap: Escape, then Tab leaves it; a screen reader hears the cell", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a keyboard");
+  test.setTimeout(90_000);
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "12,5");
+  const name = page.getByRole("textbox", { name: "Zelle, zu der es geht" }),
+    spoken = page.locator(".sheet-body > p[aria-live=polite]");
+  await goTo(page, "A1");
+  await expect(spoken).toHaveText("A1: 12,5");
+  // Tab alone goes to the next cell.
+  await page.keyboard.press("Tab");
+  await expect(name).toHaveValue("B1");
+  await expect(spoken).toHaveText("B1: leer");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(spoken).toHaveText("B1:B2");
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest(".sheet-grid"));
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  expect(await inside()).toBe(false);
+  await goTo(page, "B1");
+  // Another key in between: Tab belongs to the cells again.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(name).toHaveValue("C2");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Tab");
+  await expect(name).toBeFocused();
   await end();
 });
 

@@ -20,7 +20,7 @@ import {
   type Mat,
   type Pt,
 } from "./drawing-geometry";
-import { BYBLOCK, BYLAYER, INK, resolveColor, type ColorRef, type Drawing, type DrawingEntity, type TextAnchor } from "./drawing-model";
+import { BYLAYER, INK, resolveColor, type ColorRef, type Drawing, type DrawingEntity, type TextAnchor } from "./drawing-model";
 
 export type BatchKind = "stroke" | "fill" | "tint";
 export type Batch = {
@@ -419,4 +419,4 @@ export function layerCounts(scene: DrawingScene): number[] {
   for (const t of scene.texts) counts[t.layer]++;
   return counts;
 }
-export { BYBLOCK, BYLAYER, INK };
+export { BYLAYER, INK };

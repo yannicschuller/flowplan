@@ -54,10 +54,10 @@ test("the print dialog: options leave cover and icon out of the copy, page numbe
   const dialog = page.getByRole("dialog", { name: "Drucken / PDF" });
   await expect(dialog).toBeVisible();
   // As before: everything on.
-  for (const name of ["Titelbild", "Icon", "Tags", "Eigenschaften", "Seitenzahlen"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
+  for (const name of ["Titelbild", "Symbol", "Tags", "Eigenschaften", "Seitenzahlen"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Titelseite" })).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "Titelbild" }).uncheck();
-  await dialog.getByRole("checkbox", { name: "Icon" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Symbol" }).uncheck();
   await dialog.getByRole("button", { name: "Drucken", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => printed(page)).toBe(1);
@@ -99,6 +99,12 @@ test("a preset saved in the dialog is offered again", async ({ page }) => {
   await dialog.getByRole("textbox", { name: "Name der Vorlage" }).fill(name);
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Vorlage löschen" })).toBeVisible();
+  // "Drucken" prints with the name field still open as well.
+  await dialog.getByRole("button", { name: "Vorlage umbenennen", exact: true }).click();
+  await expect(dialog.getByRole("textbox", { name: "Name der Vorlage" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Drucken", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => printed(page)).toBe(1);
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const saved = boot.print.presets.find((p: { name: string }) => p.name === name);
   expect(saved.options).toMatchObject({ tags: false, properties: false, cover: true });

@@ -6,11 +6,13 @@
 // → Kontingente). The server decides where a membership is stored and
 // what may be removed; this shows it. A membership from LDAP or the SSO
 // sign-in is read-only here: the next sync or sign-in would bring it back.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { MagnifyingGlass, Plus, Trash, Users } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { Avatar, Modal, showNotice } from "../../ui";
 import { StatusBadge } from "../../settings-ui";
+import { LoadFailed } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { useAdmin } from "../admin-context";
 import { MAX_DIRECTORY_NAME } from "@/lib/group-keys";
 import type { DirectoryGroupInfo, DirectoryMembership } from "@/lib/directory-groups";
@@ -47,20 +49,12 @@ const fixedHint = (m: Pick<DirectoryMembership, "fixed" | "removable">, t: T) =>
 export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"> }) {
   const t = useT();
   const { mutate, load, onError } = useAdmin();
-  const [view, setView] = useState<PersonView | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const inputId = useId(),
     listId = useId(),
     hintId = useId();
-  const refresh = useCallback(async () => {
-    try {
-      setView((await mutate({ action: "admin.directoryGroups", userId: user.id })) as PersonView);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [mutate, onError, user.id]);
-  useEffect(() => void refresh(), [refresh]);
+  const { data: view, error, reload: refresh } = useLoad(async () => (await mutate({ action: "admin.directoryGroups", userId: user.id })) as PersonView, { key: user.id, onError });
   // A change, then this list and the administration's data (the person's limits).
   const change = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -91,8 +85,10 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
         {t("Verzeichnisgruppen", "Directory groups")}
         {view && <strong>{view.groups.length}</strong>}
       </h3>
-      {!view ? (
-        <p className="ux-more-note muted">{t("Lädt …", "Loading …")}</p>
+      {error ? (
+        <LoadFailed size="sm" error={error} onRetry={refresh} />
+      ) : !view ? (
+        <p className="ux-more-note muted">{t("Wird geladen …", "Loading …")}</p>
       ) : view.groups.length === 0 ? (
         <p className="ux-more-note muted">{t("In keiner Verzeichnisgruppe (SCIM, LDAP, SSO).", "In no directory group (SCIM, LDAP, SSO).")}</p>
       ) : (
@@ -179,8 +175,7 @@ export function DirectoryMembersButton({ name, label }: { name: string; label: s
 
 export function DirectoryMembersDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const t = useT();
-  const { data, have, ensure, mutate, load, onError } = useAdmin();
-  const [info, setInfo] = useState<DirectoryGroupInfo | null>(null);
+  const { data, have, failed, ensure, mutate, load, onError } = useAdmin();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   // The people to choose from come with the administration's data (its
@@ -189,14 +184,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
   useEffect(() => {
     if (!people) ensure("people");
   }, [people, ensure]);
-  const refresh = useCallback(async () => {
-    try {
-      setInfo((await mutate({ action: "admin.directoryGroupMembers", name })) as DirectoryGroupInfo);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [mutate, onError, name]);
-  useEffect(() => void refresh(), [refresh]);
+  const { data: info, error, reload: refresh } = useLoad(async () => (await mutate({ action: "admin.directoryGroupMembers", name })) as DirectoryGroupInfo, { key: name, onError });
   const change = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
     try {
@@ -223,8 +211,10 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
           ? t("SCIM-Gruppe: SCIM-Clients sehen von Hand hinzugefügte Mitglieder, die sie selbst erstellt haben; die Abrechnung meldet sie nur, sie entfernt sie nicht.", "SCIM group: SCIM clients see members added by hand that they provisioned themselves; billing only reports them, it does not remove them.")
           : t("Mitglieder aus LDAP oder der SSO-Anmeldung ändern sich dort; von Hand hinzugefügte gelten zusätzlich und überstehen Abgleich und Anmeldung.", "Members from LDAP or the SSO sign-in change there; members added by hand apply in addition and survive syncs and sign-ins.")}
       </p>
-      {!info ? (
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+      {error ? (
+        <LoadFailed size="sm" error={error} onRetry={refresh} />
+      ) : !info ? (
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : info.members.length === 0 ? (
         <p className="muted">{t("Noch keine Mitglieder.", "No members yet.")}</p>
       ) : (
@@ -258,7 +248,8 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
         <MagnifyingGlass size={16} aria-hidden />
         <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </span>
-      {needle && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
+      {needle && !people && (failed ? <LoadFailed size="sm" error={failed} onRetry={() => ensure("people")} /> : <p className="muted">{t("Wird geladen …", "Loading …")}</p>)}
+      {needle && people && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
       <ul className="merge-candidates">
         {candidates.map((u) => (
           <li key={u.id}>

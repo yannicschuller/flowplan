@@ -31,7 +31,8 @@ export function AfterTab({ config, set }: { config: TypeConfig; set: (patch: Par
             compact
             value={after.kind}
             options={[
-              { value: "none", title: t("Nur die Bestätigung", "Only the confirmation"), hint: t("Mit Zeit und Hinweis auf die E-Mail.", "With the time and a note about the e-mail.") },
+              // A non-breaking hyphen: no line ends with "e-".
+              { value: "none", title: t("Nur die Bestätigung", "Only the confirmation"), hint: t("Mit Zeit und Hinweis auf die E‑Mail.", "With the time and a note about the e‑mail.") },
               { value: "text", title: t("Eigener Text", "Your own text"), hint: t("Steht darunter, auch mit Links.", "Below it, with links if you like.") },
               { value: "redirect", title: t("Eigene Seite", "Your own page"), hint: t("Danach geht es dorthin weiter.", "Visitors go on there.") },
             ]}

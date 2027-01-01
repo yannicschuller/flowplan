@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { ArrowUp, CaretDown, Plus, Trash } from "@phosphor-icons/react";
 import type { CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
 import { holds, newId, type Rule } from "./own";
@@ -354,7 +355,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
           <>
             <div className="sheet-choices" role="group" aria-label={t("Farbe der Balken", "Colour of the bars")}>
               {BARS.map((one) => (
-                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${one}`, `Colour ${one}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
+                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${colorName(one, t)}`, `Colour ${colorName(one, t)}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
               ))}
             </div>
             {color(t("Andere Farbe", "Other colour"), draft.bar, t("Blau", "Blue"), (next) => set({ bar: next || BARS[0] }))}
@@ -399,8 +400,10 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
               <button type="button" aria-label={t("Durchgestrichen", "Strikethrough")} aria-pressed={!!look.font?.strike} onClick={() => letters({ strike: look.font?.strike ? undefined : true })}>
                 <s>S</s>
               </button>
-              {color(t("Text", "Text"), hex(look.font?.color), t("Automatisch", "Automatic"), (next) => letters({ color: next || undefined }))}
-              {color(t("Füllfarbe", "Fill colour"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
+              <span className="sheet-letter-colours">
+                {color(t("Text", "Text"), hex(look.font?.color), t("Automatisch", "Automatic"), (next) => letters({ color: next || undefined }))}
+                {color(t("Füllfarbe", "Fill colour"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
+              </span>
             </div>
             <p className="sheet-preview">
               {t("Vorschau", "Preview")}

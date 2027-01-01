@@ -129,16 +129,24 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   const dialog = page.getByRole("dialog", { name: "Bild markieren" });
   const canvas = dialog.getByLabel("Bild zum Markieren");
   await expect(canvas).toBeVisible();
+  // The editor fills a phone's screen, its buttons at the foot (#2060).
+  const save = dialog.getByRole("button", { name: "Speichern", exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  if (mobile)
+    await expect.poll(async () => {
+      const button = (await save.boundingBox())!;
+      return page.viewportSize()!.height - button.y - button.height;
+    }).toBeLessThan(40);
   const zoom = dialog.locator(".annotator-zoom-value");
   const fitButton = dialog.getByRole("button", { name: "Einpassen" });
   await expect(zoom).toHaveText("100 %");
   await expect(fitButton).toBeDisabled();
   // A colour swatch under the pointer (or the hovering pen) keeps its colour – it did turn grey.
-  const green = dialog.getByRole("radio", { name: "Farbe #2f9e44" });
+  const green = dialog.getByRole("radio", { name: "Farbe Grün" });
   await green.hover();
   await expect(green).toHaveCSS("background-color", "rgb(47, 158, 68)");
-  await dialog.getByRole("radio", { name: "Farbe #e03131" }).hover();
-  await expect(dialog.getByRole("radio", { name: "Farbe #e03131" })).toHaveCSS("background-color", "rgb(224, 49, 49)");
+  await dialog.getByRole("radio", { name: "Farbe Rot" }).hover();
+  await expect(dialog.getByRole("radio", { name: "Farbe Rot" })).toHaveCSS("background-color", "rgb(224, 49, 49)");
   const box = (await canvas.boundingBox())!;
   const fit = box.width / W;
   const cdp = await page.context().newCDPSession(page);

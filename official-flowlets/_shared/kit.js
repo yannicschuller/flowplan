@@ -343,6 +343,7 @@
       kit.mapped = (property) => !!info.bindings[source]?.properties.includes(property);
       locale = info.context?.locale || "en";
       const surface = info.context?.surface || "page";
+      document.body.classList.toggle("in-card", surface === "home" || surface === "dashboard");
       state.limit = surface === "home" ? 3900 : surface === "page" ? 64 * 1024 : 16 * 1024;
       state.data = object(info.data);
       if (text) state.text = text;

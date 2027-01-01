@@ -72,6 +72,12 @@ test("search, flyouts, all block types, colours and shortcuts in the block menu"
   // "Umwandeln in" as a flyout beside the menu, by keyboard (→) and mouse.
   await open("Bravo");
   const turn = page.getByRole("menuitem", { name: "Umwandeln in …" });
+  // Pointing at another entry takes the keys' place with it: one is lit, not two.
+  await turn.focus();
+  await page.getByRole("menuitem", { name: "Duplizieren" }).hover();
+  await expect(page.getByRole("menuitem", { name: "Duplizieren" })).toBeFocused();
+  // Past the pause after which pointing closes a level (components/block-menu.tsx).
+  await page.waitForTimeout(250);
   await turn.focus();
   await page.keyboard.press("ArrowRight");
   const flyout = page.getByRole("menu", { name: "Umwandeln in …" });

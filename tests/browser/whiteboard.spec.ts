@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { boardDraw, boardInsert, boardModeration, boardView } from "./whiteboard-ui";
+import { boardDraw, boardInsert, boardModeration, boardView, moderationEntry, moderationPanel } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { pageErrors } from "./engines";
 
@@ -141,7 +141,10 @@ test("two people see each other's board changes live", async ({
     });
     // B changes the colour; A sees it.
     await b.locator(".wb-sticky").click();
-    await b.getByRole("button", { name: "Farbe #b2f2bb" }).click();
+    const green = b.getByRole("button", { name: "Farbe Grün", exact: true });
+    await expect(green).toHaveAttribute("aria-pressed", "false");
+    await green.click();
+    await expect(green).toHaveAttribute("aria-pressed", "true");
     await expect(a.locator(".wb-sticky rect").first()).toHaveAttribute(
       "fill",
       "#b2f2bb",
@@ -444,6 +447,8 @@ test("comment pins, tables, voting, timer and full screen", async ({
     .getByRole("dialog", { name: "Abstimmung" })
     .getByRole("button", { name: "Abstimmung starten" })
     .click();
+  // Without words of its own an element is called what it is.
+  await expect(wb.getByRole("button", { name: "Stimme für Tabelle: 0" })).toBeVisible();
   await wb.getByRole("button", { name: /Stimme für Option A: 0/ }).click();
   await expect(
     wb.getByRole("button", { name: /Stimme für Option A: 1/ }),
@@ -600,15 +605,29 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   // The page opens with the whole board and its tools in view.
   expect(await fits(".wb-dock")).toEqual({ overflow: 0, inside: true });
   await expect(dock.getByRole("button")).toHaveCount(7);
+  // The line before "Weitere Werkzeuge" stands free between the two buttons.
+  const [before, more] = await dock.getByRole("button").evaluateAll((all) => all.slice(-2).map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+  expect(more.left - before.right).toBeGreaterThanOrEqual(4);
   await expect(wb.getByRole("button", { name: "Als PNG exportieren" })).toHaveCount(0);
   await expect(wb.locator(".wb-empty")).toContainText("Unten ein Werkzeug wählen");
   const hint = (await wb.locator(".wb-empty span").boundingBox())!;
   const bar = (await dock.boundingBox())!;
   expect(hint.y + hint.height).toBeLessThanOrEqual(bar.y);
   // The other tools wait in a sheet – the same sections as the "+" panel on
-  // larger screens, with a search.
-  await dock.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  // larger screens, with a search. Its title and ✕ stay while it scrolls.
+  const tools = dock.getByRole("button", { name: "Weitere Werkzeuge" });
+  await tools.click();
   const sheet = wb.getByRole("dialog", { name: "Weitere Werkzeuge" });
+  const close = sheet.getByRole("button", { name: "Schließen", exact: true });
+  await expect(sheet.getByRole("heading", { name: "Weitere Werkzeuge" })).toBeVisible();
+  await sheet.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(sheet.getByRole("heading", { name: "Weitere Werkzeuge" })).toBeInViewport({ ratio: 1 });
+  // (Once the sheet has come in: it grows by a few percent meanwhile.)
+  await expect.poll(async () => (await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(tools).toBeFocused();
+  await tools.click();
   await expect(sheet.getByRole("heading", { name: "Einfügen" })).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "Vorlagen & Bibliothek" })).toBeVisible();
   expect((await fits(".wb-sheet")).inside).toBe(true);
@@ -627,7 +646,7 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   // Not focused by itself (no keyboard over the sheet), filters by name.
   await expect(sheet.getByRole("searchbox")).not.toBeFocused();
   await sheet.getByRole("searchbox").fill("rahm");
-  await expect(sheet.getByRole("button")).toHaveCount(1);
+  await expect(sheet.locator(".wb-sheet-grid button")).toHaveCount(1);
   await sheet.getByRole("button", { name: "Rahmen", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(dock.getByRole("button", { name: "Weitere Werkzeuge" })).toHaveClass(/active/);
@@ -637,10 +656,13 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   await expect(dock.getByRole("button", { name: "Zeichnen" })).toHaveAttribute("aria-pressed", "true");
   // Moderation sits top right, next to the actions.
   await wb.locator(".wb-corner-end").getByRole("button", { name: "Moderation" }).click();
-  const moderation = wb.getByRole("dialog", { name: "Moderation" });
-  for (const name of ["Abstimmung", "Timer", "Privater Modus", "Schätzen", "Alle zu mir holen"])
-    await expect(moderation.getByRole("button", { name, exact: true })).toBeVisible();
-  expect((await fits(".wb-moderation")).inside).toBe(true);
+  const moderation = moderationPanel(wb);
+  await expect(moderation.getByRole("heading", { name: "Moderation" })).toBeVisible();
+  await expect(moderation.getByRole("button", { name: "Schließen", exact: true })).toBeVisible();
+  for (const name of ["Abstimmung", "Timer", "Privater Modus", "Schätzen", "Alle zu mir holen"]) {
+    await expect(moderationEntry(wb, name)).toBeInViewport({ ratio: 1 });
+    expect((await moderationEntry(wb, name).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await page.keyboard.press("Escape");
   await expect(moderation).toHaveCount(0);
   // View and export actions sit in one menu.

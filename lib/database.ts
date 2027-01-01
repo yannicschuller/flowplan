@@ -4,7 +4,6 @@ import type { Field, Row, View } from "./types";
 import { cellText } from "./cell-text";
 import { isFormattedText, toPlain } from "./inline-markdown";
 export { cellText } from "./cell-text";
-export { matches } from "./database-filters";
 import { effectiveFilterGroup, matchesFilterGroup } from "./database-filters";
 import { resolveMeGroup } from "./me-filter";
 import {

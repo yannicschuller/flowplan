@@ -56,7 +56,7 @@ test("moving a page into another space asks what becomes of its space's tags", a
   await command({ action: "page.properties", pageId: doc.id, addTags: [tag.id] });
   await page.goto(`/#page=${doc.id}`);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
-  await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Verschieben …", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
   // The other space's top level, found by its name (#929).
   await dialog.getByRole("combobox", { name: "Ziel suchen" }).fill(other.name);

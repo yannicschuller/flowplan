@@ -3,9 +3,13 @@
 // the meeting – title, time, organiser, agenda – and the answer, or the
 // poll's times to vote on. Nothing about the other people invited. An
 // answer is sent only with a click (POST), never by opening the link.
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { Select } from "../select";
+import { LoadState } from "../load-state";
+import { useLoad } from "../use-load";
+import { LOCALE_TAG, tr } from "@/lib/locale-tag";
+import { serverAsk } from "@/lib/server-fetch";
 import { formatWhen, formatWholeDay, type MeetingResponse } from "./meeting-format";
 import "@/app/scheduling.css";
 
@@ -22,48 +26,49 @@ type Invitation = {
   poll: { id: string; startsAt: number; vote: string | null }[] | null;
   join: string | null;
 };
-async function ask<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-  return data;
-}
+const ask = <T extends object>(url: string, body?: unknown) => serverAsk<T>(tr, url, body);
 
-export function InvitationAnswer({ token }: { token: string }) {
+export function InvitationAnswer({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
-  const [inv, setInv] = useState<Invitation | null>(null);
+  const { data: inv, error: failed, reload, set: setInv } = useLoad(() => ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`), { key: token });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`)
-      .then(setInv)
-      .catch((e) => setError((e as Error).message));
-  }, [token]);
+  // Emptied first: no old message beside the new one, and the same words
+  // are said again.
+  const begin = () => {
+    setError(null);
+    setSaved(null);
+  };
   const respond = async (response: MeetingResponse) => {
+    begin();
     try {
       await ask("/api/meet/respond", { t: token, response });
-      setInv((i) => (i ? { ...i, response } : i));
+      setInv((i) => ({ ...i, response }));
       setSaved(t("Deine Antwort ist gespeichert.", "Your answer is saved."));
     } catch (e) {
       setError((e as Error).message);
     }
   };
   const vote = async (slot: string, value: string) => {
+    begin();
     try {
       const { poll } = await ask<{ poll: Invitation["poll"] }>("/api/meet/vote", { t: token, votes: { [slot]: value } });
-      setInv((i) => (i ? { ...i, poll } : i));
+      setInv((i) => ({ ...i, poll }));
       setSaved(t("Deine Stimme ist gespeichert.", "Your vote is saved."));
     } catch (e) {
       setError((e as Error).message);
     }
   };
+  const slotTime = (at: number) => formatWhen(at, inv!.duration, inv!.timeZone, LOCALE_TAG);
   return (
     <main className="meet-public">
       <div className="meet-card">
         {!inv ? (
           <>
             <h1>{t("Einladung", "Invitation")}</h1>
-            <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+            <LoadState size="sm" error={failed} onRetry={reload}>
+              <p role="status">{t("Wird geladen …", "Loading …")}</p>
+            </LoadState>
           </>
         ) : (
           <>
@@ -89,16 +94,16 @@ export function InvitationAnswer({ token }: { token: string }) {
                 <tbody>
                   {inv.poll.map((s) => (
                     <tr key={s.id}>
-                      <td>{formatWhen(s.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)}</td>
+                      <th scope="row">{slotTime(s.startsAt)}</th>
                       <td>
-                        <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
+                        <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
                           <option value="" disabled>
                             –
                           </option>
                           <option value="yes">{t("Ja", "Yes")}</option>
                           <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                           <option value="no">{t("Nein", "No")}</option>
-                        </select>
+                        </Select>
                       </td>
                     </tr>
                   ))}
@@ -112,11 +117,12 @@ export function InvitationAnswer({ token }: { token: string }) {
                 </a>
               </p>
             )}
-            {saved && <p role="status">{saved}</p>}
+            <p role="status" className="meet-said">{saved}</p>
             {error && <p role="alert">{error}</p>}
           </>
         )}
       </div>
+      {footer}
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openEmbedAdvancedFilter } from "./database-controls";
 import { mkdirSync } from "node:fs";
 import { startWriting } from "./phone-bar";
 
@@ -65,8 +66,7 @@ test("linked views filtered by this record, + New and record templates", async (
   await insertTasks(false);
   const embed = entry.locator(".linked-database");
   await expect(titles(embed)).toHaveCount(4, { timeout: 30_000 });
-  await embed.getByRole("button", { name: /^Filtern/ }).click();
-  await embed.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openEmbedAdvancedFilter(page, embed);
   const filter = page.getByRole("dialog", { name: "Filter bearbeiten", exact: true });
   await filter.getByRole("button", { name: "Bedingung hinzufügen", exact: true }).click();
   await filter.getByLabel("Filter-Eigenschaft", { exact: true }).selectOption("project");

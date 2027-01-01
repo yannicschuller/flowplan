@@ -39,10 +39,10 @@ test("notification kinds are switched per channel in the settings", async ({
   // Restore the defaults for other tests.
   await page.getByLabel("Erinnerungen im Posteingang", { exact: true }).check();
   await page.getByLabel("Erinnerungen als Push", { exact: true }).check();
-  await page.getByLabel("Erinnerungen per E-Mail", { exact: true }).check();
-  await expect
-    .poll(reminder)
-    .toEqual({ inbox: true, push: true, email: true });
+  // This server sends no e-mail: the settings do not offer it either.
+  await expect(page.getByLabel("Erinnerungen per E-Mail", { exact: true })).toHaveCount(0);
+  await expect(page.locator("#kinds")).not.toContainText("E-Mail");
+  await expect.poll(async () => (await reminder()).push).toBe(true);
   const restored = await page.request.post("/api/command", {
     headers: { origin },
     data: { action: "notification.prefs", kind: "reminder", inbox: true, push: true, email: true, messenger: true },

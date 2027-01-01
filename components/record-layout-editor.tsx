@@ -19,20 +19,27 @@ export function RecordLayoutEditor({
 }: {
   layout: RecordLayout;
   fields: Field[];
+  // Nothing comes back when it failed (the reason is already shown).
   save: (layout: RecordLayout) => Promise<unknown>;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(layout),
+  // The choice being saved, over the stored layout it was made on: it shows
+  // until the stored one changes, or saving failed.
+  const [choice, setChoice] = useState<{ layout: RecordLayout; over: string } | null>(null),
     [busy, setBusy] = useState(false);
+  const stored = JSON.stringify(layout);
+  if (choice && !busy && choice.over !== stored) setChoice(null);
+  const draft = choice?.layout ?? layout;
   async function change(next: RecordLayout) {
     // The order and the sections (#646) are changed on the properties
     // themselves (components/record-property-order.tsx): the current ones
     // are kept.
     const { order: _order, sections: _sections, ...rest } = next;
     next = { ...rest, ...(layout.order && { order: layout.order }), ...(layout.sections && { sections: layout.sections }) };
-    setDraft(next);
+    setChoice({ layout: next, over: stored });
     setBusy(true);
-    await save(next);
+    const saved = await save(next);
+    if (!saved) setChoice(null);
     setBusy(false);
   }
   return (

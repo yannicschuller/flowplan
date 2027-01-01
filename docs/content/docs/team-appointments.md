@@ -6,11 +6,11 @@ keywords: Team-Buchungsseite, Terminbuchung im Team, reihum, Round Robin, gemein
 
 Eine Buchungsseite für ein ganzes Team: Wer bucht, bekommt einen Termin bei einem Mitglied, das gerade frei ist, oder mit mehreren gemeinsam. Alles Weitere funktioniert wie bei der eigenen [Terminbuchung](/appointments).
 
-## Teamseite anlegen {since=0.17.0}
+## Teamseite erstellen {since=0.17.0}
 
 Teamseiten legen die Eigentümer des Arbeitsbereichs an: unter **Einstellungen → Arbeitsbereich → Terminbuchung → Team-Buchungsseiten**. Die Seite ist zunächst aus.
 
-1. Namen des Teams eingeben und **Teamseite anlegen**.
+1. Namen des Teams eingeben und **Teamseite erstellen**.
 2. Unter **Mitglieder** jemanden auswählen und **Fragen**. Dich selbst nimmst du mit **Mitmachen** auf.
 3. **Terminart hinzufügen** und im Reiter **Team** festlegen, mit wem der Termin ist.
 4. **Buchungsseite einschalten** und die Adresse weitergeben.

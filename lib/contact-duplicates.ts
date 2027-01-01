@@ -308,7 +308,7 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
     await assertFieldsWritable(user, page, fields, changed);
     await assertContactWritable(page.id, keep.id, before, next);
     next = deriveContactCells(fields, before, next, changed);
-    if (JSON.stringify(next).length > 200000) throw new HttpError(413, "Datensatz zu groß.");
+    if (JSON.stringify(next).length > 200000) throw new HttpError(413, "Eintrag zu groß.");
     await run("UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?", JSON.stringify(next), nowText(), user.id, keep.id);
     // An empty symbol (the photo) from the first merged record that has one.
     const icon = keep.icon ? null : merged.find((r) => r.icon)?.icon;

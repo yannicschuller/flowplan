@@ -133,7 +133,7 @@ export default function SpaceMenu(props: SpaceMenuProps) {
             {entry(<ArrowSquareOut />, t("Öffnen", "Open"), props.onOpen)}
             {entry(<GearSix />, t("Bereichseinstellungen …", "Space settings …"), props.onSettings)}
             {entry(<FilePlus />, t("Neue Seite", "New page"), props.onNewPage)}
-            {entry(<FolderSimplePlus />, t("Unterbereich hinzufügen", "Add sub-space"), props.onNewSubspace)}
+            {entry(<FolderSimplePlus />, t("Unterbereich hinzufügen …", "Add sub-space …"), props.onNewSubspace)}
             {place && props.onMove && (
               <>
                 {entry(<ArrowUp />, t("Nach oben", "Move up"), () => props.onMove!(-1), place.at === 0)}

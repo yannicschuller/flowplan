@@ -280,7 +280,7 @@ export default function StudyCardList({
         <input
           type="search"
           className="study-list-search"
-          placeholder={t("Suchen, z. B. is:due tag:bio prop:lapses>2", "Search, e.g. is:due tag:bio prop:lapses>2")}
+          placeholder={t("Karten durchsuchen", "Search cards")}
           aria-label={t("Karten durchsuchen", "Search cards")}
           value={search}
           spellCheck={false}
@@ -289,7 +289,7 @@ export default function StudyCardList({
         />
         <Dropdown.Root>
           <Dropdown.Trigger asChild>
-            <button className="button compact" aria-label={t("Spalten wählen", "Choose columns")}>
+            <button className="button" aria-label={t("Spalten wählen", "Choose columns")}>
               <Columns aria-hidden /> {t("Spalten", "Columns")} <CaretDown aria-hidden />
             </button>
           </Dropdown.Trigger>

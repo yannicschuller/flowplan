@@ -244,7 +244,8 @@ export function NewPageDialog({
     sheet: { icon: FileXls, label: t("Tabelle", "Spreadsheet"), description: t("Eine Excel-Datei (.xlsx) mit Formeln, direkt in Flowplan bearbeitet", "An Excel file (.xlsx) with formulas, edited right in Flowplan") },
     slides: { icon: FilePpt, label: t("Präsentation", "Presentation"), description: t("Eine PowerPoint-Datei (.pptx), direkt in Flowplan bearbeitet", "A PowerPoint file (.pptx), edited right in Flowplan") },
   };
-  const description = office ? officeTypes[office].description : (types.find((x) => x.id === chosen)?.description ?? "");
+  // A closing "…" never stands alone on a line.
+  const description = (office ? officeTypes[office].description : (types.find((x) => x.id === chosen)?.description ?? "")).replace(" …", "\u00a0…");
   return (
     <Modal
       open={open}

@@ -43,6 +43,12 @@ test("IconButton: its label is the name and the tooltip; pressed toggles say so"
   assert.match(on, /data-active="true"/);
   assert.match(html(h(IconButton, { label: "Star", icon, pressed: false })), /aria-pressed="false"/);
   assert.match(html(h(IconButton, { label: "Edit", icon, active: true, size: "sm" })), /data-active="true" class="ui-icon-button ui-size-sm"/);
+  // Its key is in the tooltip, never in the name.
+  const keyed = html(h(IconButton, { label: "Bold", icon, shortcut: "Mod+B" }));
+  assert.match(keyed, /aria-label="Bold"/);
+  assert.match(keyed, /title="Bold \(Ctrl \+ B\)"/);
+  assert.match(keyed, /aria-keyshortcuts="Control\+B"/);
+  assert.doesNotMatch(plain, /aria-keyshortcuts/);
   // The label is required: no icon-only button without a name.
   // @ts-expect-error label is missing
   void h(IconButton, { icon });
@@ -131,7 +137,7 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   const heading = html(h(DialogHeader, { title: "Settings", subtitle: "Sheet 3", onClose: () => {}, stuck: true, actions: h("button", null, "x") }));
   assert.equal(
     heading,
-    '<div class="modal-heading" data-stuck="true"><h2>Settings<span class="modal-subtitle" title="Sheet 3">Sheet 3</span></h2>' +
+    '<div class="modal-heading" data-stuck="true"><h2><span class="modal-title">Settings</span><span class="modal-subtitle" title="Sheet 3">Sheet 3</span></h2>' +
       '<button type="button" class="icon-button" aria-label="Schließen">' +
       heading.match(/<svg[\s\S]*?<\/svg>/)![0] +
       '</button><div class="modal-heading-actions"><button>x</button></div></div>',

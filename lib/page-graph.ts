@@ -473,7 +473,7 @@ export async function linkMention(
       source.rowId,
       sourcePage.id,
     );
-    if (!row) throw new HttpError(404, "Datensatz fehlt.");
+    if (!row) throw new HttpError(404, "Eintrag fehlt.");
     await assertRowAccess(user, sourcePage, row, true);
   } else if (sourcePage.kind !== "document") throw new HttpError(400, "Kein Dokument.");
   const names = await namesOf({ page: targetPage, rowId: target.rowId });

@@ -18,8 +18,8 @@ import { TagSymbol } from "./tag-symbol";
 import { tr } from "@/lib/locale-tag";
 import { tagLabel } from "@/lib/tag-paths";
 
-import { mentionTags, setMentionTags, subscribeMentionTags, useMentionTags } from "./tag-mention-store";
-export { mentionTags, setMentionTags, useMentionTags };
+import { mentionTags, subscribeMentionTags, useMentionTags } from "./tag-mention-store";
+export { mentionTags, useMentionTags };
 
 // Opens the tag's pages: true when the chip stands for a known tag.
 export function openTagMention(id: unknown) {

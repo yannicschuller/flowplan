@@ -9,14 +9,16 @@
 import "@/app/themes.css";
 import dynamic from "next/dynamic";
 import { loadView } from "../../load-view";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CopySimple, DownloadSimple, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
+import { useInlineForm } from "../../focus-after";
 import { useLocale, useT } from "../../i18n";
 import { Select } from "../../select";
-import { CONTROL, SettingGroup, SettingRow } from "../../settings-ui";
+import { CONTROL, GroupLoading, SettingGroup, SettingRow } from "../../settings-ui";
 import { confirmDanger } from "../../confirm-dialog";
 import { showToast } from "../../toast";
 import { api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { ThemeSwatch, useThemeName } from "../../theme-swatch";
 import { PublishButton } from "../../marketplace";
 import { useUserSettings } from "../user-context";
@@ -43,23 +45,15 @@ export default function ThemesSection() {
   const locale = useLocale();
   const { boot, mutate, onError } = useUserSettings();
   const workspaceId = boot.workspace.id;
-  const [view, setView] = useState<View | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // The editor loads first and focuses its field itself (theme-editor.tsx).
+  useInlineForm(!!editing);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(
-    () =>
-      api<View>("/api/command", { action: "theme.list", workspaceId })
-        .then(setView)
-        .catch((e) => errorRef.current((e as Error).message)),
-    [workspaceId],
-  );
-  useEffect(() => void load(), [load]);
+  const { data: view, error, reload: load } = useLoad(() => api<View>("/api/command", { action: "theme.list", workspaceId }), { key: workspaceId, onError });
 
   const scopeLabel = (scope: ThemeEntry["scope"]) =>
-    scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Own");
+    scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Yours");
   const nameOf = useThemeName();
   const newScopes = (v: View): EditorScope[] => ["user", ...(v.canSetDefault ? (["workspace"] as const) : []), ...(v.canInstall ? (["instance"] as const) : [])];
 
@@ -148,11 +142,11 @@ export default function ThemesSection() {
       )}
     >
       {!view ? (
-        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+        <GroupLoading error={error} onRetry={load} />
       ) : (
         <>
           <SettingRow anchor="theme-choice" id="theme-choice-select" label={t("Dein Theme", "Your theme")} description={t("In allen Arbeitsbereichen und auf allen Geräten.", "In every workspace and on every device.")}>
-            <Select id="theme-choice-select" className={CONTROL.md} value={view.choice ?? ""} disabled={busy} onChange={(e) => void choose(e.target.value || null)}>
+            <Select id="theme-choice-select" className={CONTROL.lg} value={view.choice ?? ""} disabled={busy} onChange={(e) => void choose(e.target.value || null)}>
               <option value="">{t(`Wie der Arbeitsbereich (${activeName})`, `As the workspace (${activeName})`)}</option>
               {view.themes.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -163,7 +157,7 @@ export default function ThemesSection() {
           </SettingRow>
           {view.canSetDefault && (
             <SettingRow anchor="workspace-theme-default" id="workspace-theme-select" label={t("Standard des Arbeitsbereichs", "The workspace's default")} description={t("Für alle, die kein eigenes Theme gewählt haben.", "For everyone who hasn't chosen a theme of their own.")}>
-              <Select id="workspace-theme-select" className={CONTROL.md} value={view.workspaceDefault ?? DEFAULT_THEME_ID} disabled={busy} onChange={(e) => void setDefault(e.target.value)}>
+              <Select id="workspace-theme-select" className={CONTROL.lg} value={view.workspaceDefault ?? DEFAULT_THEME_ID} disabled={busy} onChange={(e) => void setDefault(e.target.value)}>
                 {workspaceChoices.map((e) => (
                   <option key={e.id} value={e.id}>
                     {nameOf(e)} · {scopeLabel(e.scope)}

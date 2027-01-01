@@ -46,7 +46,6 @@ export type WorkflowTemplate = {
 };
 
 export const TEMPLATE_IDS = ["subpages-overview", "due-reminder", "form-triage", "weekly-report", "mail-ticket", "webhook-record"] as const;
-export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /* ---------- Building blocks ---------- */
 
@@ -376,7 +375,6 @@ export function workflowTemplates(t: T): WorkflowTemplate[] {
     },
   ];
 }
-export const workflowTemplate = (id: string, t: T) => workflowTemplates(t).find((x) => x.id === id) || null;
 
 /* ---------- Gaps ---------- */
 
@@ -409,4 +407,3 @@ export function fillTokens(graph: WorkflowGraph, answers: GapAnswers): WorkflowG
   };
   return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, config: walk(n.config) as Record<string, unknown> })) };
 }
-export const hasTokens = (graph: WorkflowGraph) => /\$ask:[a-z0-9_]/.test(JSON.stringify(graph.nodes));

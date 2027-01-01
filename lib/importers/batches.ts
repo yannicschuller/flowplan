@@ -3,7 +3,7 @@
 // same process waited for it, those of the other processes
 // (FLOWPLAN_PROCESSES) failed after the busy timeout with "database is
 // locked". Now the writers (lib/importers/write.ts, lib/zip-import.ts)
-// hand their work to an ImportRun: `each` groups items into transactions
+// hand their work to importRun(): `each` groups items into transactions
 // of about BATCH_MS, `step` runs one piece of work in a transaction of its
 // own. Between transactions the run gives way: on SQLite, once it held the
 // lock for BATCH_MS, it pauses as long (at most BATCH_MS), so a writer of
@@ -40,8 +40,6 @@ type Header = { workspaceId: string; userId: string; at: number };
 type Created = { pages?: string[]; templates?: string[] };
 
 const pause = (ms: number) => new Promise<void>((resolve) => (ms > 0 ? setTimeout(resolve, ms) : setImmediate(resolve)));
-
-export type ImportRun = ReturnType<typeof importRun>;
 
 export function importRun(user: Identity, workspaceId: string) {
   const runId = randomUUID();

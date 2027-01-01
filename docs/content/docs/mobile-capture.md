@@ -77,7 +77,7 @@ Was du erfasst – in der App, mit Siri, über Teilen, den Web-Clipper oder **Sc
 - **KI**: wenn KI für dich eingeschaltet ist, ein Ziel aus deiner Struktur (etwa Projekte, Bereiche, Ressourcen und Archiv nach PARA), mit deinem Modell und deinem [KI-Kontingent](/ai-quotas).
 - **Zuletzt benutzt**: sonst das Ziel, das du zuletzt gewählt hast.
 
-**Einsortieren** (++Enter++) verschiebt den Eintrag – in eine andere Datenbank als Eintrag, auf eine Seite als Unterseite, in einen Bereich auf dessen oberste Ebene. **Ziel ändern** (++E++) öffnet die Zielsuche wie beim Verschieben, **Überspringen** (++→++) geht weiter, **Löschen** (++Entf++) legt den Eintrag in den Papierkorb, ++Esc++ schließt. **Rückgängig** holt den zuletzt sortierten oder gelöschten Eintrag zurück. Ziele, in die du nicht schreiben darfst, gesperrte Seiten und Ende-zu-Ende-verschlüsselte Bereiche sind nicht wählbar.
+**Einsortieren** (++Enter++) verschiebt den Eintrag – in eine andere Datenbank als Eintrag, auf eine Seite als Unterseite, in einen Bereich auf dessen oberste Ebene. **Ziel ändern** (++E++) öffnet die Zielsuche wie beim Verschieben, **Überspringen** (++→++) geht weiter, **In den Papierkorb** (++Entf++) löscht den Eintrag, ++Esc++ schließt. **Rückgängig** holt den zuletzt sortierten oder gelöschten Eintrag zurück. Ziele, in die du nicht schreiben darfst, gesperrte Seiten und Ende-zu-Ende-verschlüsselte Bereiche sind nicht wählbar.
 
 Mit KI kommen ein besserer Titel und ein aufgeräumter Text dazu – etwa eine Sprachnotiz als Stichpunkte oder Aufgaben –, alt und neu nebeneinander. Übernommen wird nur, was du ankreuzt, und erst mit **Einsortieren**; der bisherige Text bleibt als Version des Eintrags erhalten, Anhänge bleiben darunter.
 

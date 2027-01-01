@@ -22,7 +22,11 @@ import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { PdfMoreMenu } from "./pdf-more-menu";
+import type { ContextMenuItem } from "./context-menu";
+import { useMedia } from "./use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { currentPageOf } from "@/lib/pdf-current-page";
 import { useViewerDialog } from "./use-viewer-dialog";
 import type { BeforeBack } from "./use-viewer-entry";
@@ -68,7 +72,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   const { editor, ink, save, saveOrDiscard, notice, setNotice } = ann;
   const [cards, setCards] = useState(false);
   useEffect(() => setCards(!!fileIdOf(src) && flashcardsAvailable()), [src]);
-  useInkShortcuts(editor, annotating);
+  useInkShortcuts(editor, annotating, { dialog: ".pdf-viewer" });
   async function finish() {
     if (!(await saveOrDiscard())) return;
     editor.setSelection(null);
@@ -160,6 +164,25 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   const outline = usePdfOutline(doc);
   const [contents, setContents] = useState(false);
   const go = (place: PdfPlace) => doc && void scrollToPlace(scroller.current, doc, place);
+  const zoomBy = (step: 1 | -1) => setZoom((z) => stepZoom(z, step, ZOOMS.step, ZOOMS));
+  const canMakeCards = cards && !!doc && !annotating;
+  const annotated = useAnnotatedDownload(ann, doc);
+  const rename = renamable?.canRename ? () => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed(name)) : null;
+  const versions = renamable?.canVersion ? () => void close().then((closed) => closed && openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime })) : null;
+  // Phones: annotating, the download and closing stay in the header, which
+  // leaves the file's name room; the rest is behind "…".
+  const phone = useMedia(SHEET_MEDIA);
+  const more: ContextMenuItem[] = [
+    ...(canMakeCards ? [{ icon: <Cards size={18} />, label: t("Lernkarten erstellen", "Create flashcards"), run: () => void createCards() }] : []),
+    ...(outline.length > 0 ? [{ icon: <ListBullets size={18} />, label: t("Inhalt", "Contents"), checkbox: true, checked: contents, run: () => setContents((on) => !on) }] : []),
+    "separator",
+    { icon: <MagnifyingGlassMinus size={18} />, label: t("Verkleinern", "Zoom out"), keepOpen: true, run: () => zoomBy(-1) },
+    { icon: <MagnifyingGlassPlus size={18} />, label: t("Vergrößern", "Zoom in"), hint: `${Math.round(zoom * 100)} %`, keepOpen: true, run: () => zoomBy(1) },
+    "separator",
+    ...(rename ? [{ icon: <PencilSimple size={18} />, label: t("Umbenennen", "Rename"), run: rename }] : []),
+    ...(versions ? [{ icon: <ClockCounterClockwise size={18} />, label: t("Versionen", "Versions"), run: versions }] : []),
+    ...(annotated ? [annotated] : []),
+  ];
   return (
     <div className={`pdf-viewer${annotating ? " is-annotating" : ""}`} role="dialog" aria-modal="true" aria-label={title || "PDF"} ref={dialog} tabIndex={-1}>
       <header className="pdf-viewer-bar">
@@ -177,7 +200,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               <span>{t("Anmerken", "Annotate")}</span>
             </button>
           )}
-          {cards && doc && !annotating && (
+          {!phone && canMakeCards && (
             <button
               type="button"
               className="pdf-viewer-annotate pdf-viewer-cards"
@@ -189,7 +212,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               <span>{t("Lernkarten erstellen", "Create flashcards")}</span>
             </button>
           )}
-          {outline.length > 0 && (
+          {!phone && outline.length > 0 && (
             <button
               type="button"
               className={`icon-button pdf-viewer-contents-toggle${contents ? " is-active" : ""}`}
@@ -201,42 +224,34 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               <ListBullets size={18} />
             </button>
           )}
-          <button type="button" className="icon-button" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS))}>
-            <MagnifyingGlassMinus size={18} />
-          </button>
-          <span className="pdf-viewer-zoom">{Math.round(zoom * 100)} %</span>
-          <button type="button" className="icon-button" aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")} onClick={() => setZoom((z) => stepZoom(z, 1, ZOOMS.step, ZOOMS))}>
-            <MagnifyingGlassPlus size={18} />
-          </button>
-          <button type="button" className="icon-button pdf-viewer-fit" aria-label={t("An Breite anpassen", "Fit to width")} title={t("An Breite anpassen", "Fit to width")} onClick={() => setZoom(1)}>
-            <ArrowsOut size={18} />
-          </button>
+          {!phone && (
+            <>
+              <button type="button" className="icon-button" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => zoomBy(-1)}>
+                <MagnifyingGlassMinus size={18} />
+              </button>
+              <span className="pdf-viewer-zoom">{Math.round(zoom * 100)} %</span>
+              <button type="button" className="icon-button" aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")} onClick={() => zoomBy(1)}>
+                <MagnifyingGlassPlus size={18} />
+              </button>
+              <button type="button" className="icon-button" aria-label={t("An Breite anpassen", "Fit to width")} title={t("An Breite anpassen", "Fit to width")} onClick={() => setZoom(1)}>
+                <ArrowsOut size={18} />
+              </button>
+            </>
+          )}
           <a className="icon-button" href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={18} />
           </a>
-          {renamable?.canRename && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Umbenennen", "Rename")}
-              title={t("Umbenennen", "Rename")}
-              onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed(name))}
-            >
+          {!phone && rename && (
+            <button type="button" className="icon-button" aria-label={t("Umbenennen", "Rename")} title={t("Umbenennen", "Rename")} onClick={rename}>
               <PencilSimple size={18} />
             </button>
           )}
-          {renamable?.canVersion && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Versionen", "Versions")}
-              title={t("Versionen", "Versions")}
-              onClick={() => void close().then((closed) => closed && openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime }))}
-            >
+          {!phone && versions && (
+            <button type="button" className="icon-button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} onClick={versions}>
               <ClockCounterClockwise size={18} />
             </button>
           )}
-          <AnnotatedDownload ann={ann} doc={doc} />
+          {phone ? <PdfMoreMenu items={more} /> : <AnnotatedDownload action={annotated} />}
           <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={() => void close()}>
             <X size={18} />
           </button>

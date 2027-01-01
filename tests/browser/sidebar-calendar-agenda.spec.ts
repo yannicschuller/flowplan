@@ -146,6 +146,24 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   expect(errors).toEqual([]);
 });
 
+test("calendar tab: the titles start in one line with a 12-hour clock too", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  test.setTimeout(60_000);
+  const clock = (value: string) => page.request.post("/api/command", { headers: { origin }, data: { action: "profile.clock", clock: value } });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await clock("12");
+  try {
+    const panel = await openTab(page);
+    const times = panel.locator(".sidebar-event-time").filter({ hasText: /^\d/ });
+    await expect(times.filter({ hasText: "12:30" })).toHaveCount(1);
+    const ends = await times.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().right)));
+    expect(ends.length).toBeGreaterThan(2);
+    expect(new Set(ends).size, ends.join(", ")).toBe(1);
+  } finally {
+    await clock("auto");
+  }
+});
+
 test("calendar tab: one quiet line when nothing is planned", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
   test.setTimeout(60_000);

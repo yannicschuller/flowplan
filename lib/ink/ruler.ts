@@ -40,13 +40,6 @@ export function rulerPoint(state: Pick<RulerState, "x" | "y" | "angle">, lx: num
     s = Math.sin(rad(state.angle));
   return { x: state.x + lx * c - ly * s, y: state.y + lx * s + ly * c };
 }
-export function toRuler(state: Pick<RulerState, "x" | "y" | "angle">, p: XY): XY {
-  const c = Math.cos(rad(state.angle)),
-    s = Math.sin(rad(state.angle));
-  const dx = p.x - state.x,
-    dy = p.y - state.y;
-  return { x: dx * c + dy * s, y: -dx * s + dy * c };
-}
 
 export type Edge = { a: XY; b: XY; scale: boolean };
 // The straight edges strokes are drawn along.
@@ -78,14 +71,6 @@ export function projectOnLine(p: XY, a: XY, b: XY): XY {
   const len = dx * dx + dy * dy || 1;
   const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len;
   return { x: a.x + t * dx, y: a.y + t * dy };
-}
-// Is p inside the tool's body (moving it, not drawing)?
-export function insideRuler(state: RulerState, size: PageSize, p: XY, minThickness = 0) {
-  const { length, thickness } = rulerSize(state, size, minThickness);
-  const l = toRuler(state, p);
-  if (state.mode === "ruler") return Math.abs(l.x) <= length / 2 && Math.abs(l.y) <= thickness / 2;
-  if (state.mode === "protractor") return l.y <= 0 && l.y >= -length / 2 && Math.abs(l.x) <= length / 2 + l.y;
-  return dist(p, state) <= minThickness;
 }
 // The edge a stroke beginning at p follows: within `reach` of it (outside
 // the body or just inside), along its length.

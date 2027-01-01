@@ -29,7 +29,7 @@ import { groupsOf } from "./page-activity";
 import { requirePageSharer } from "./permissions";
 import { publicUrl } from "./public-pages";
 import { assertMayPublish } from "./public-sharing";
-import { protectionChanges, SHARE_COOKIE, validUnlock } from "./share-access";
+import { protectionChanges, validUnlock } from "./share-access";
 import type { Identity, Page } from "./types";
 import { runnerIdentity } from "./workflows/runner";
 import { moduleOffIn, requireModuleIn } from "./workspace-modules";
@@ -52,7 +52,6 @@ export type CollectRow = {
 };
 const LINK_GONE = "Link nicht gefunden.";
 const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export { SHARE_COOKIE };
 
 /* ---------- Whether a link is open ---------- */
 

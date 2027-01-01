@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ClockCounterClockwise, FileArrowDown, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import type { ContextMenuAction } from "./context-menu";
 import { api, ApiError, downloadBlob } from "./ui";
 import { InkLayer } from "./ink/ink-layer";
 import { InkToolbar } from "./ink/ink-toolbar";
@@ -23,6 +24,7 @@ import { fileIdOf } from "@/lib/file-cells";
 import { confirmDanger } from "./confirm-dialog";
 import { fileContentChanged, useFileContent } from "./file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
+import { PdfPageText } from "./pdf-page-text";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
@@ -63,6 +65,7 @@ export function ViewerPage({
   // The proportions until the page's own are known (useFirstPageSize).
   placeholder?: PageSize | null;
 }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(number <= 2);
   const [size, setSize] = useState<PageSize | null>(null);
@@ -114,8 +117,9 @@ export function ViewerPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, number, visible]);
   return (
-    <div className="pdf-page-wrap" data-page={number} style={{ width }}>
-      <canvas ref={canvas} className="pdf-page" data-page={number} style={{ width, aspectRatio: aspectOf(size ?? placeholder) }} />
+    <div className="pdf-page-wrap" data-page={number} role="group" aria-label={t(`Seite ${number} von ${doc.numPages}`, `Page ${number} of ${doc.numPages}`)} style={{ width }}>
+      {visible && <PdfPageText source={doc} page={number} sayEmpty />}
+      <canvas ref={canvas} aria-hidden="true" className="pdf-page" data-page={number} style={{ width, aspectRatio: aspectOf(size ?? placeholder) }} />
       {size && ink.show && (
         <InkLayer
           page={String(number)}
@@ -391,14 +395,18 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
 }
 
 // "Mit Anmerkungen herunterladen" beside the plain download, once there are
-// annotations: in the viewer's bar and in the side panel's (#1993).
-export function AnnotatedDownload({ ann, doc, size = 18 }: { ann: PdfAnnotations; doc: PdfDocument | null; size?: number }) {
+// annotations: in the viewer's bar and in the side panel's (#1993); on phones
+// an entry of their "…" (components/pdf-more-menu.tsx).
+export function useAnnotatedDownload(ann: PdfAnnotations, doc: PdfDocument | null, size = 18): ContextMenuAction | null {
   const t = useT();
   if (!ann.annotated || !doc) return null;
-  const label = t("Mit Anmerkungen herunterladen", "Download with annotations");
+  return { icon: <FileArrowDown size={size} />, label: t("Mit Anmerkungen herunterladen", "Download with annotations"), disabled: ann.exporting, run: () => void ann.downloadAnnotated(doc) };
+}
+export function AnnotatedDownload({ action }: { action: ContextMenuAction | null }) {
+  if (!action) return null;
   return (
-    <button type="button" className="icon-button" aria-label={label} title={label} disabled={ann.exporting} onClick={() => void ann.downloadAnnotated(doc)}>
-      <FileArrowDown size={size} />
+    <button type="button" className="icon-button" aria-label={action.label} title={action.label} disabled={action.disabled} onClick={action.run}>
+      {action.icon}
     </button>
   );
 }

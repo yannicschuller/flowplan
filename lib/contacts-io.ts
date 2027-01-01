@@ -84,7 +84,7 @@ export async function exportVCards(user: Identity, pageId: string, rowIds?: stri
   await requireContactsDatabase(page.id);
   if (rowIds && rowIds.length > 5000) throw new HttpError(400, "Zu viele Einträge ausgewählt.");
   const rows = await readableContactRows(user, page, rowIds);
-  if (rowIds && !rows.length) throw new HttpError(404, "Datensatz nicht gefunden.");
+  if (rowIds && !rows.length) throw new HttpError(404, "Eintrag nicht gefunden.");
   await audit(user.id, "contacts.vcard.export", page.id, String(rows.length));
   return { text: serializeVCards(await contactsAsVCards(user, page, rows), version), count: rows.length, title: page.title };
 }

@@ -23,7 +23,7 @@ Quick capture is part of the [desktop app for macOS, Windows and Linux](/desktop
 | <kbd>↓</kbd> in the empty field | **Recently captured** |
 | <kbd>Esc</kbd> | closes an open list, otherwise the window – the text stays as a draft |
 
-The buttons in the window do the same: **Paste**, **Attach…**, **Region**, **Hold to talk**, **Suggest** and **As a task**. The first line becomes the title, the rest the text.
+The buttons in the window do the same: **Paste**, **Attach…**, **Region**, **Hold to talk**, **Suggest**, **As a task** and, after 1.6.3, **Save**. The first line becomes the title, the rest the text.
 
 ## Where it goes: targets
 
@@ -101,9 +101,9 @@ Only properties you may see and change are offered – never the title, computed
 
 ## Files, screen regions and voice notes
 
-- **Files:** drop images, PDFs, Markdown and text files on the window, or choose them with **Attach…**. They are checked as when [dropping files on the main window](/desktop-app#more-from-the-desktop-app), at most 10 attachments. The list below the text shows them, **×** removes one. Images and PDFs go into the files property and the text, Markdown and text files into the text.
+- **Files:** drop images, PDFs, Markdown and text files on the window, or choose them with **Attach…**. They are checked as when [dropping files on the main window](/desktop-app#more-from-the-desktop-app), at most 10 attachments. The list below the text shows them, **×** removes one. Images and PDFs go into the files property and the text, other files into the text.
 - **Screen region:** **Region** – the window steps aside and you drag a region; it is attached as a PNG. On the Mac this uses the system's screenshot tool (Space picks a window, <kbd>Esc</kbd> cancels); on Windows and Linux Flowplan shows the screen under the pointer, you drag the region, <kbd>Enter</kbd> takes the whole screen, <kbd>Esc</kbd> cancels. Temporary files are deleted right away.
-- **Voice note:** press and hold **Hold to talk** (or ++⌘/Ctrl Shift R++), release to stop. If your instance has transcription (Whisper, see [Configuration](/configuration)), the recording becomes text there and appears in the field – to check before saving; the recording stays attached as well (switch this off in the settings with **Keep the recording**, desktop app 1.4.3 or later). Without transcription, offline or if it fails, the recording is attached; the instance tries again when it is saved.
+- **Voice note:** press and hold **Hold to talk** (or ++⌘/Ctrl Shift R++), release to stop. After 1.6.3 a key press starts and stops it too. If your instance has transcription (Whisper, see [Configuration](/configuration)), the recording becomes text there and appears in the field – to check before saving; the recording stays attached as well (switch this off in the settings with **Keep the recording**, desktop app 1.4.3 or later). Without transcription, offline or if it fails, the recording is attached; the instance tries again when it is saved.
 
 ### Permissions per system
 
@@ -113,20 +113,20 @@ Only properties you may see and change are offered – never the title, computed
 | **Windows** | no permission needed | **Settings → Privacy & security → Microphone** must allow desktop apps |
 | **Linux** | X11: none. Wayland: the desktop asks (portal) and often offers a screen or a window – Flowplan takes what it hands over. | depends on the desktop (PipeWire/PulseAudio) |
 
-Flowplan never uses the camera, and the capture window may only use the microphone – and only while you hold the button.
+Flowplan never uses the camera, and the capture window may only use the microphone – and only while a recording runs.
 
 ## Offline: the queue
 
-If the instance cannot be reached, the capture goes into a **queue** – with text, target, shorthand, link and attachments. The window says “No connection to … – queued, sent automatically”; window, tray icon and settings show the count.
+If the instance cannot be reached, the capture goes into a **queue** – with text, target, shorthand, link and attachments. Window, tray icon and settings show the count.
 
 - **Sent by itself:** as soon as the connection is back, the computer wakes up or is unlocked, otherwise with growing pauses (5 s, 15 s, 30 s … at most every 15 minutes). **Send now** (window, tray icon, settings) tries right away.
 - **Nothing twice:** every capture has its own key (`Idempotency-Key`); if an answer gets lost after saving, the next attempt receives the stored answer instead of a second record.
-- **Nothing lost:** if the instance refuses something for good (target deleted, file too large), it stays in the queue and the window shows it with **Copy** (back into the field) and **Discard**. While signed out, the capture waits until you are signed in again.
-- **Stored encrypted:** the queue and “Recently captured” are kept per profile in the app's data folder (`capture/`), encrypted with the system's key store (macOS Keychain, Windows DPAPI, Secret Service/KWallet on Linux). Without a key store on Linux they are stored unencrypted, readable only by your user account – the settings say which applies. Removing a profile deletes them.
+- **Nothing lost:** if the instance refuses something for good (target deleted, file too large), it stays in the queue and the window shows it with **Copy** (to the clipboard, up to 1.6.3 into the field) and **Discard**. While signed out, the capture waits until you are signed in again.
+- **Stored encrypted:** the queue and “Recently captured” are kept per profile in the app's data folder (`capture/`), encrypted with the system's key store (macOS Keychain, Windows DPAPI, Secret Service/KWallet on Linux). Without a key store on Linux they are stored unencrypted, readable only by your user account (see the settings). Removing a profile deletes them.
 
 ## Undo and “Recently captured”
 
-After saving, the window shows “✓ Saved to …” with **Open** (the record or page in the Flowplan window) and **Undo** – for ten seconds. Then the window goes away unless you started something new.
+After saving, the window shows “✓ Saved to …” with **Open** (the record or page in the Flowplan window) and **Undo** – for ten seconds, after 1.6.3 longer with the keyboard. Then the window goes away unless you started something new.
 
 - **Undo** moves a captured record to the database's trash (restorable from there) and removes appended content from a page or the journal again – as long as it is still unchanged where it was put. If someone has written on since, it stays, and the window says so. A capture still in the queue is simply not sent.
 - **Recently captured:** <kbd>↓</kbd> in the empty field shows the profile's last 20 captures with target and time; <kbd>Enter</kbd> or **Open** opens one. The same list (the last 8) is in the menu bar or tray icon under **Recently Captured**; waiting ones are marked with ⏳.
@@ -143,7 +143,7 @@ Under **Settings → Quick actions** you add more shortcuts that open the window
 | **Meeting note** | with a chosen database and one of its templates (default, or e.g. “Meeting”), the text starting with “Meeting: ” |
 | **Note** | with a fixed target, optionally as a task |
 
-Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove**. None is active without a shortcut. A shortcut another app holds is shown at the action; each shortcut belongs to one action only. At most eight quick actions.
+Each has a name, a target, a shortcut (**Change**, **Off**), **Try it** and **Remove** (after 1.6.3 with **Undo**). None is active without a shortcut. A shortcut another app holds is shown at the action. At most eight quick actions.
 
 ## AI suggestion (optional)
 

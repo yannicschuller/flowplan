@@ -335,15 +335,6 @@ function placeFitted(tr: Transaction, pos: number, fitted: Fitted | undefined) {
 // paragraph dropped into a task list becomes a task, items switch between
 // list kinds, and items dropped outside any list stay items of a list of
 // their former kind (`origin`); only where that cannot go they become text.
-export function fitBlocks(
-  parent: Node,
-  index: number,
-  content: Fragment,
-  origin?: Node | null,
-) {
-  const fitted = fitInto(parent, index, content, origin);
-  return fitted && !fitted.lead?.size ? fitted.content : undefined;
-}
 // Into a list (#254): items stay items at the level of the drop, the items
 // of a moved list become items there too, paragraphs become items, and
 // other blocks (a table, a heading …) become children of the item before

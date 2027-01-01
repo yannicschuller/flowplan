@@ -76,7 +76,9 @@ export function DeleteOwnAccount() {
               <li>{t("Name, E-Mail-Adresse, Passwort, Passkeys, Sitzungen und persönliche Einstellungen werden gelöscht.", "Name, e-mail address, password, passkeys, sessions and personal settings are deleted.")}</li>
               {plan.removed.length > 0 && (
                 <li>
-                  {t("Diese Arbeitsbereiche haben nur dich als Mitglied und werden mit allen Inhalten gelöscht:", "These workspaces have only you as a member and are deleted with all content:")}{" "}
+                  {plan.removed.length === 1
+                    ? t("Dieser Arbeitsbereich hat nur dich als Mitglied und wird mit allen Inhalten gelöscht:", "This workspace has only you as a member and is deleted with all content:")
+                    : t("Diese Arbeitsbereiche haben nur dich als Mitglied und werden mit allen Inhalten gelöscht:", "These workspaces have only you as a member and are deleted with all content:")}{" "}
                   <strong>{plan.removed.map((w) => w.name).join(", ")}</strong>
                 </li>
               )}
@@ -102,7 +104,7 @@ export function DeleteOwnAccount() {
                   <li key={w.id}>{t(`„${w.name}“ bekommt ${w.to} als Eigentümer.`, `“${w.name}” gets ${w.to} as owner.`)}</li>
                 ),
               )}
-              {plan.privateSpaces > 0 && <li>{t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
+              {plan.privateSpaces > 0 && <li>{plan.privateSpaces === 1 ? t("1 privater Bereich wird gelöscht.", "1 private space is deleted.") : t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
               <li>{t("Beiträge in gemeinsamen Arbeitsbereichen (Seiten, Einträge, Kommentare, Dateien) bleiben und erscheinen als „Gelöschtes Konto“.", "Contributions to shared workspaces (pages, records, comments, files) stay and appear as “Deleted account”.")}</li>
             </ul>
             {!plan.refusal && (

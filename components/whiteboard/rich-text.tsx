@@ -12,7 +12,7 @@
 // once, records and other pages asked for in batches of up to 100 and
 // cached for a minute (GET /api/link-targets, only what the reader may
 // read), the way mention colours (#1066) come. Nothing is asked per render.
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import { LibraryIcon } from "../library-icons";
 import { linkIconFor, shownLinkText, useLinkTargetsVersion } from "../page-link-icons-store";
@@ -57,6 +57,16 @@ function MentionText({ href, text }: { href: string; text: string }) {
   return <>{shownLinkText(href, text)}</>;
 }
 
+// A link to an element of this board is no address the browser could open:
+// Enter clicks it (board-extras.tsx takes the click).
+const elementLinkProps = {
+  role: "link",
+  tabIndex: 0,
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter") e.currentTarget.click();
+  },
+} as const;
+
 function SpanView({ span }: { span: Span }) {
   const mentioned = span.href ? parseMention(span.href) : null;
   // A library symbol (#1084): drawn at the size of the text around it.
@@ -91,7 +101,7 @@ function SpanView({ span }: { span: Span }) {
   const element = parseElementLink(span.href);
   if (element && !element.pageId)
     return (
-      <span className="wb-link" role="link" data-wb-item={element.itemId}>
+      <span className="wb-link" {...elementLinkProps} data-wb-item={element.itemId}>
         {node}
       </span>
     );
@@ -194,7 +204,7 @@ export function LinkBadge({ item }: { item: WhiteboardItem }) {
   return (
     <foreignObject x={item.w - size / 2} y={-size / 2} width={size} height={size} className="wb-link-badge-box">
       {element && !element.pageId ? (
-        <span className="wb-link-badge" role="link" data-wb-item={element.itemId} title={href}>
+        <span className="wb-link-badge" {...elementLinkProps} data-wb-item={element.itemId} title={href}>
           <LinkSimple size={13} weight="bold" />
         </span>
       ) : (

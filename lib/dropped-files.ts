@@ -86,9 +86,6 @@ export async function resolveDropped(dropped: Dropped): Promise<{ files: File[];
   return { files, errors };
 }
 
-// Both in one: for handlers that need nothing in between.
-export const droppedFiles = (data: TransferLike | null | undefined) => resolveDropped(takeDropped(data));
-
 // Folders of a drop that are more than one file: they go up with everything
 // in them (#1660, components/folder-tree-uploads.tsx), where the target
 // takes folders. A package alone stays one file.

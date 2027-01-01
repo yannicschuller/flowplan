@@ -571,7 +571,7 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
   }
   // A dormant account goes on: the sign-in then sends its reactivation link
   // instead of a session (lib/dormant-accounts.ts). A locked one stops here.
-  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   if (awaitsConfirmation(account)) {
     const user = await db.one<User>("SELECT * FROM users WHERE id=?", account.user_id);
     if (user && !(await recentlySent(account.user_id))) await sendVerification(user, locale);
@@ -644,6 +644,12 @@ async function issueToken(userId: string, kind: TokenKind) {
   await run("DELETE FROM auth_tokens WHERE (user_id=? AND kind=?) OR expires<?", userId, kind, Date.now());
   await run("INSERT INTO auth_tokens(id,user_id,kind,expires) VALUES(?,?,?,?)", hash(token), userId, kind, Date.now() + TOKEN_HOURS[kind] * 3600_000);
   return token;
+}
+// Whether a reset link still works, for the page behind it (app/reset). Only
+// reads: the link is used up when the password is set.
+export async function resetLinkWorks(token: unknown, now = Date.now()) {
+  if (typeof token !== "string" || !token || token.length > 200) return false;
+  return !!(await one("SELECT 1 ok FROM auth_tokens WHERE id=? AND kind='reset' AND expires>=?", hash(token), now));
 }
 async function takeToken(token: string, kind: TokenKind) {
   const row = await one<{ user_id: string; expires: number }>("SELECT user_id,expires FROM auth_tokens WHERE id=? AND kind=?", hash(token), kind);
@@ -1028,7 +1034,7 @@ export async function passkeyLogin(token: string | undefined, input: unknown, ad
     await attempt.end();
   }
   const account = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", passkey.user_id);
-  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   // Without user verification the passkey is one factor (lib/two-factor.ts
   // afterPasskey): a code may follow.
   return { userId: passkey.user_id, groups: await localGroups(passkey.user_id), userVerified: passkey.userVerified };

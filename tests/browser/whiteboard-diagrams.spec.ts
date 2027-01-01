@@ -144,6 +144,8 @@ test("shape library, Mermaid import, auto layout, copy as Mermaid and a clickabl
   const player = page.getByRole("dialog", { name: "Prototyp" });
   await expect(player).toBeVisible();
   await expect(player.locator(".wb-player-bar strong")).toHaveText("Startseite");
+  // Over the whole window: the rule of a video's player made it a band (#2069).
+  expect(await player.evaluate((el) => [el.clientWidth, el.clientHeight])).toEqual(await page.evaluate(() => [innerWidth, innerHeight]));
   if (shots) await page.screenshot({ path: `${shots}/desktop-prototype.png` });
   await player.getByRole("button", { name: "Gehe zu Konto" }).click();
   await expect(player.locator(".wb-player-bar strong")).toHaveText("Konto");

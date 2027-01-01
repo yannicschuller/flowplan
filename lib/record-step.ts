@@ -4,6 +4,7 @@
 // order – its sort, filter, grouping and search, as shown. And "Zurück zu
 // …" when the record was opened from somewhere else (a page linking it, a
 // mention, the search): the place before it in the tab's history.
+import { singleKeyOff } from "./keymap";
 import { parsePageLocation } from "./page-location";
 import type { Step, Steps } from "./history-nav";
 
@@ -31,6 +32,7 @@ export type StepKey = { key: string; altKey: boolean; ctrlKey: boolean; metaKey:
 export function recordStepOf(e: StepKey): -1 | 1 | null {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return null;
   if (e.altKey) return e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : null;
+  if (singleKeyOff(e)) return null;
   const key = e.key.toLowerCase();
   return key === "k" ? -1 : key === "j" ? 1 : null;
 }

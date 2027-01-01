@@ -21,6 +21,7 @@ import { useWeekNumbers } from "@/lib/week-numbers-pref-client";
 import { api } from "./ui";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
+import { prefersReducedMotion } from "@/lib/motion";
 import { addDays, endOfWeek, moveFocus, startOfWeek } from "@/lib/date-grid";
 import { agendaDays, dayOf, entryTime, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/lib/sidebar-month";
 import { localDay, localZone } from "./home/format";
@@ -247,7 +248,7 @@ export default function SidebarCalendar({
     setPicked(day === today ? null : day);
     setWeek(startOfWeek(day, WEEK_START));
     if (day === today || (inAgenda(day) && agendaHas(day)))
-      requestAnimationFrame(() => document.getElementById(headingId(day))?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      requestAnimationFrame(() => document.getElementById(headingId(day))?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }));
   };
   const toToday = () => {
     setPicked(null);
@@ -302,6 +303,7 @@ export default function SidebarCalendar({
   const dayShort = (day: string) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "short", day: "numeric" }).format(new Date(`${day}T12:00:00`));
   const dayHeading = (day: string) =>
     day === today ? `${t("Heute", "Today")} · ${dayShort(day)}` : day === addDays(today, 1) ? `${t("Morgen", "Tomorrow")} · ${dayShort(day)}` : dayShort(day);
+  const twelveHour = clockOptions({ timeStyle: "short" }).hourCycle === "h12";
   const time = (ms: number) => new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ timeStyle: "short" })).format(ms);
   const current = monthOpen ? shownDays.includes(today) : weekDays.includes(today);
   const openUrl = (url: string | undefined) => {
@@ -344,7 +346,7 @@ export default function SidebarCalendar({
     const inner = (
       <>
         {!task && <span className={`sidebar-agenda-bar ${e.color ? "own" : `tone-${e.tone}`}`} style={e.color ? ({ "--swatch": e.color } as CSSProperties) : undefined} aria-hidden />}
-        {!task && <span className="sidebar-event-time">{!e.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock}</span>}
+        {!task && <span className={`sidebar-event-time${twelveHour ? " twelve-hour" : ""}`}>{!e.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock}</span>}
         <span className="sidebar-event-title">
           <span>{task ? task.title : e.title}</span>
           {(e.source || m) && <small>{m ? t("Meeting", "Meeting") : e.source}</small>}

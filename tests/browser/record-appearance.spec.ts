@@ -61,7 +61,7 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
   await expect(entry).toBeVisible();
   // Seen without the pointer over the title.
   if (!onPhone(page)) await expect(entry.getByRole("button", { name: "Symbol hinzufügen" })).toHaveCSS("opacity", "1");
-  await recordAction(page, entry, "Symbol hinzufügen");
+  await recordAction(page, entry, "Symbol hinzufügen", "Symbol hinzufügen …");
   const iconDialog = page.getByRole("dialog", {
     name: "Symbol des Eintrags",
     exact: true,
@@ -77,7 +77,7 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
     entry.getByRole("heading", { name: "Messestand", exact: true }),
   ).toContainText("🚀");
 
-  await recordAction(page, entry, "Cover hinzufügen");
+  await recordAction(page, entry, "Cover hinzufügen", "Cover hinzufügen …");
   const coverDialog = page.getByRole("dialog", {
     name: "Cover auswählen",
     exact: true,

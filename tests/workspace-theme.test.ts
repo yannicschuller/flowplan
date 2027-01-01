@@ -63,6 +63,25 @@ test("every derived palette reaches 4.5:1 for text on the accent and the accent 
       }
 });
 
+test("the border of a focused field reaches 3:1 on every surface and to the border it replaces (#2024)", () => {
+  for (const accent of ["#3b3fd8", "#ffe066", "#a16207", "#be123c", "#475569", "#111111"])
+    for (const mode of ["light", "dark"] as const)
+      for (const preset of theme.BACKGROUND_PRESETS) {
+        const { focusBorder } = theme.derivePalette(accent, mode, preset[mode]);
+        for (const [name, color] of Object.entries(preset[mode])) {
+          const ratio = theme.contrast(focusBorder, color);
+          assert.ok(ratio >= 3, `${accent} ${mode} ${preset.id}: ${focusBorder} on ${name} ${ratio.toFixed(2)}`);
+        }
+      }
+});
+
+test("a chart's share labels reach 4.5:1 on every colour of every palette (#2024)", async () => {
+  const { chartPalettes } = await import("../lib/database-chart");
+  for (const [name, colors] of Object.entries(chartPalettes))
+    for (const color of colors) assert.ok(theme.contrast(theme.inkOn(color), color) >= 4.5, `${name}: ${color}`);
+  assert.equal(theme.inkOn("#1f3b73"), "#ffffff");
+});
+
 test("a readable accent stays as picked in light mode; unreadable ones are adjusted and say so", () => {
   const flowplan = theme.derivePalette("#3b3fd8", "light");
   assert.equal(flowplan.blue, "#3b3fd8");
@@ -246,7 +265,7 @@ test("the default look writes no CSS; a look sets variables for light and dark a
 
 test("the default look of app/globals.css is unchanged by the new variables", () => {
   const css = readFileSync("app/globals.css", "utf8");
-  for (const declaration of ["--focus-border: #8ab4f4;", "--focus-ring: #3b3fd81a;", "--cell-selection: #3b3fd81f;", "--primary-hover: var(--accent-strong);", "--font-page-serif: Georgia, serif;"])
+  for (const declaration of ["--focus-border: #6a7bc9;", "--focus-ring: #3b3fd81a;", "--cell-selection: #3b3fd81f;", "--primary-hover: var(--accent-strong);", "--font-page-serif: Georgia, serif;"])
     assert.ok(css.slice(0, 6000).includes(declaration), declaration);
   assert.ok(!/#8ab4f4|#3b3fd81a|#3b3fd81f|#2468cf/.test(css.slice(6000)), "the old literals are variables now");
 });

@@ -32,6 +32,14 @@ const role = z.enum(["editor", "viewer"]);
 const spaceName = z.string().trim().min(1).max(200);
 export const MAX_SETUP_SPACES = 12;
 export const MAX_SETUP_INVITES = 20;
+// The invitations with the address that stands in the field (the wizard):
+// the same list for an empty field, null for something that is no address.
+export function withTypedInvite<T extends { email: string; role: "editor" | "viewer" }>(invites: T[], typed: T): Pick<T, "email" | "role">[] | null {
+  const email = typed.email.trim().toLowerCase();
+  if (!email) return invites;
+  if (!z.email().max(320).safeParse(email).success) return null;
+  return [...invites.filter((i) => i.email !== email), { email, role: typed.role }];
+}
 export const workspaceSetupSchema = z
   .object({
     // What the workspace is for (lib/workspace-presets.ts): only in the

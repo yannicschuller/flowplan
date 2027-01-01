@@ -11,7 +11,7 @@ export type PlaybookStep = Text & { action?: PlaybookAction; link?: { href: stri
 export type Playbook = { meaning: Text; harmless: Text; steps: PlaybookStep[] };
 
 const ACCOUNT_CHECK = { href: "#settings/security", de: "Sicherheitscheck", en: "Security check" };
-const PEOPLE = { href: "#settings/instance/users", de: "Personen", en: "People" };
+const USERS = { href: "#settings/instance/users", de: "Benutzer", en: "Users" };
 const SIGN_IN = { href: "#settings/instance/signin", de: "Anmeldung & SSO", en: "Sign-in & SSO" };
 const AUDIT = { href: "#settings/instance/audit", de: "Aktivitätsprotokoll", en: "Activity log" };
 const SETUP = { href: "#settings/instance/threats/setup", de: "Anbindung", en: "Setup" };
@@ -82,7 +82,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
       {
         de: "Die Personen unter „Probierte Konten“ informieren: Wer das Passwort auch woanders nutzt, ändert es überall.",
         en: "Tell the people under “Accounts tried”: whoever uses the password elsewhere too changes it everywhere.",
-        link: PEOPLE,
+        link: USERS,
       },
       { de: "Zwei-Faktor für alle empfehlen oder unter Anmeldung & SSO verlangen.", en: "Recommend two-factor for everyone or require it under Sign-in & SSO.", link: SIGN_IN },
       RESOLVE,
@@ -98,7 +98,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
       { de: "Die Person fragen, ob sie das war; Gerät und Netz im Verlauf mit ihren üblichen vergleichen.", en: "Ask the person whether it was them; compare device and network in the timeline with their usual ones." },
       {
         de: "Wenn nicht oder unklar: alle Sitzungen beenden, das Konto vorübergehend sperren und das Passwort zurücksetzen.",
-        en: "If not or unclear: end all sessions, disable the account for now and reset the password.",
+        en: "If not or unclear: end all sessions, block the account for now and reset the password.",
         action: "disable",
       },
       { de: "Im Aktivitätsprotokoll prüfen, was das Konto seitdem getan hat (Exporte, Freigaben, neue Tokens).", en: "Check in the activity log what the account has done since (exports, shares, new tokens).", link: AUDIT },
@@ -116,7 +116,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     steps: [
       { de: "Den Admin fragen, ob das Gerät neu ist.", en: "Ask the admin whether the device is new." },
       { de: "Wenn nicht: alle Sitzungen beenden und Passwort bzw. Passkey erneuern lassen.", en: "If not: end all sessions and have the password or passkey renewed.", action: "sessions" },
-      { de: "Unter Personen prüfen, wer Adminrechte hat, und im Aktivitätsprotokoll, was seit der Anmeldung geändert wurde.", en: "Check under People who has admin rights, and in the activity log what changed since the sign-in.", link: AUDIT },
+      { de: "Unter „Benutzer“ prüfen, wer Adminrechte hat, und im Aktivitätsprotokoll, was seit der Anmeldung geändert wurde.", en: "Check under “Users” who has admin rights, and in the activity log what changed since the sign-in.", link: AUDIT },
       RESOLVE,
     ],
   },
@@ -142,9 +142,9 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     harmless: { de: "Eine geplante Änderung durch einen Admin – dann reicht es, sie zu bestätigen.", en: "A planned change by an admin – then it is enough to confirm it." },
     steps: [
       { de: "Im Verlauf nachsehen, wer was geändert hat, und mit der Person klären, ob es geplant war.", en: "See in the timeline who changed what, and check with the person whether it was planned." },
-      { de: "War es nicht geplant: die Änderung rückgängig machen (Personen bzw. Anmeldung & SSO).", en: "If it was not planned: undo the change (People or Sign-in & SSO).", link: PEOPLE },
-      { de: "Das Konto, das die Änderung gemacht hat, sperren – damit enden auch seine Sitzungen und Tokens.", en: "Disable the account that made the change – its sessions and tokens end with it.", action: "disable" },
-      { de: "Alle Admins durchgehen und deren Passwörter, Passkeys und API-Tokens erneuern lassen.", en: "Go through all admins and have their passwords, passkeys and API tokens renewed.", link: PEOPLE },
+      { de: "War es nicht geplant: die Änderung rückgängig machen (unter „Benutzer“ bzw. „Anmeldung & SSO“).", en: "If it was not planned: undo the change (under “Users” or “Sign-in & SSO”).", link: USERS },
+      { de: "Das Konto, das die Änderung gemacht hat, sperren – damit enden auch seine Sitzungen und Tokens.", en: "Block the account that made the change – its sessions and tokens end with it.", action: "disable" },
+      { de: "Alle Admins durchgehen und deren Passwörter, Passkeys und API-Tokens erneuern lassen.", en: "Go through all admins and have their passwords, passkeys and API tokens renewed.", link: USERS },
       RESOLVE,
     ],
   },
@@ -170,7 +170,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     steps: [
       { de: "Im Verlauf nachsehen, wer was geändert hat, und mit der Person klären, ob es geplant war.", en: "See in the timeline who changed what, and check with the person whether it was planned." },
       { de: "War es nicht geplant: die Einstellung oder Zuordnung zurücknehmen (Anmeldung & SSO).", en: "If it was not planned: undo the setting or mapping (Sign-in & SSO).", link: SIGN_IN },
-      { de: "Das Konto, das die Änderung gemacht hat, sperren – damit enden auch seine Sitzungen und Tokens.", en: "Disable the account that made the change – its sessions and tokens end with it.", action: "disable" },
+      { de: "Das Konto, das die Änderung gemacht hat, sperren – damit enden auch seine Sitzungen und Tokens.", en: "Block the account that made the change – its sessions and tokens end with it.", action: "disable" },
       RESOLVE,
     ],
   },
@@ -251,7 +251,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     harmless: { de: "Eine Schulung oder ein Test, bei dem mehrere Personen die Verschlüsselung neu eingerichtet haben.", en: "A training or a test where several people set up encryption again." },
     steps: [
       { de: "Im Verlauf nachsehen, welche Konten betroffen sind, und bei den Personen nachfragen.", en: "See in the timeline which accounts are affected and ask the people." },
-      { de: "Bei Konten, die es nicht selbst waren: Sitzungen beenden und Passwörter ändern lassen.", en: "For accounts that didn't do it themselves: end their sessions and have their passwords changed.", link: PEOPLE },
+      { de: "Bei Konten, die es nicht selbst waren: Sitzungen beenden und Passwörter ändern lassen.", en: "For accounts that didn't do it themselves: end their sessions and have their passwords changed.", link: USERS },
       { de: "Kamen die Resets von einer fremden Adresse, diese sperren.", en: "If the resets came from an unknown address, block it.", action: "block" },
       { de: "Die Personen in ihren verschlüsselten Bereichen wieder hinzufügen lassen.", en: "Have the people added to their encrypted spaces again." },
       RESOLVE,
@@ -265,7 +265,7 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     harmless: { de: "Ein Umzug, eine Sicherung oder eine Migration, die die Person selbst angestoßen hat.", en: "A move, a backup or a migration the person started themselves." },
     steps: [
       { de: "Die Person fragen, wofür sie exportiert hat.", en: "Ask the person what they exported for." },
-      { de: "Wenn sie es nicht war: Konto sperren – Sitzungen und API-Tokens enden damit.", en: "If it was not them: disable the account – sessions and API tokens end with it.", action: "disable" },
+      { de: "Wenn sie es nicht war: Konto sperren – Sitzungen und API-Tokens enden damit.", en: "If it was not them: block the account – sessions and API tokens end with it.", action: "disable" },
       { de: "Im Aktivitätsprotokoll nachsehen, was exportiert wurde.", en: "See in the activity log what was exported.", link: AUDIT },
       {
         de: "Waren personenbezogene Daten dabei, prüfen, ob eine Meldung an die Aufsichtsbehörde nötig ist (DSGVO Art. 33: innerhalb von 72 Stunden).",
@@ -281,14 +281,14 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     },
     harmless: {
       de: "Eine eigene Integration oder App mit abgelaufenem Token, oder ein Monitoring mit falscher Adresse. Ein offener Browser-Tab, dessen Sitzung abgelaufen ist, oder einer, der einen inzwischen gelöschten Eintrag immer wieder abfragt, zählt nicht: Derselbe Pfad zählt nur einmal.",
-      en: "An own integration or app with an expired token, or monitoring with a wrong address. An open browser tab whose session ended, or one that keeps asking for a record deleted meanwhile, does not count: the same path counts only once.",
+      en: "One of your own integrations or apps with an expired token, or monitoring with a wrong address. An open browser tab whose session ended, or one that keeps asking for a record deleted meanwhile, does not count: the same path counts only once.",
     },
     steps: [
       {
         de: "Die abgefragten Pfade ansehen: Gezielt auf Flowplan (z. B. /api/admin, /api/pages/:id) ist ernster als ein breiter Scan (wp-login, .env).",
         en: "Look at the requested paths: aimed at Flowplan (e.g. /api/admin, /api/pages/:id) is more serious than a broad scan (wp-login, .env).",
       },
-      { de: "Ist es eine eigene Integration (401 mit Token)? Dann dort Token oder Adresse korrigieren.", en: "Is it an own integration (401 with a token)? Then fix the token or address there." },
+      { de: "Ist es eine eigene Integration (401 mit Token)? Dann dort Token oder Adresse korrigieren.", en: "Is it one of your own integrations (401 with a token)? Then fix the token or address there." },
       { de: "Sonst die Adresse sperren; bei Scannern aus Rechenzentren auch das Netz.", en: "Otherwise block the address; for scanners from data centres the network too.", action: "block" },
       { de: "Dauerhaft hilft CrowdSec oder fail2ban vor dem Reverse Proxy – die Anleitung steht unter Anbindung.", en: "For good, CrowdSec or fail2ban in front of the reverse proxy helps – see Setup.", link: SETUP },
       RESOLVE,
@@ -301,11 +301,11 @@ export const securityPlaybooks: Record<SecurityRule, Playbook> = {
     },
     harmless: {
       de: "Inhalte aus anderen Werkzeugen mit Skripten eingefügt, oder Links auf Dienste im eigenen Netz.",
-      en: "Content with scripts pasted from other tools, or links to services in the own network.",
+      en: "Content with scripts pasted from other tools, or links to services in your own network.",
     },
     steps: [
       { de: "Im Verlauf nachsehen, welches Konto es war und was eingefügt wurde.", en: "See in the timeline which account it was and what was inserted." },
-      { de: "Ist das Konto fremd oder übernommen: Konto sperren.", en: "If the account is foreign or taken over: disable it.", action: "disable" },
+      { de: "Ist das Konto fremd oder übernommen: Konto sperren.", en: "If the account is foreign or taken over: block it.", action: "disable" },
       { de: "Kam es über einen Freigabelink: den Link unter Offene Zugänge widerrufen.", en: "If it came through a share link: revoke it under Open ways in.", link: { href: "#settings/instance/threats/access", de: "Offene Zugänge", en: "Open ways in" } },
       { de: "Die Adresse sperren.", en: "Block the address.", action: "block" },
       RESOLVE,

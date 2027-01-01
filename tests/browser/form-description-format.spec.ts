@@ -127,6 +127,13 @@ test("form and question descriptions take inline formatting", async ({ page, bro
   // The legacy hint shows as written in its editor.
   await expect(design.getByRole("textbox", { name: "Hinweis zu Notiz", exact: true })).toHaveText("Zeile einsZeile zwei");
 
+  // A new text block is empty, with the caret in its heading.
+  await design.getByRole("button", { name: "Textblock am Ende" }).click();
+  const heading = design.getByLabel("Überschrift", { exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveValue("");
+  await design.getByRole("button", { name: "Textblock entfernen" }).click();
+
   await design.getByRole("button", { name: "Formular speichern", exact: true }).click();
   await expect(design).not.toBeVisible();
   const saved = (await read()).form.config;

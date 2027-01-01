@@ -37,7 +37,7 @@ In a first [introduction](/settings#the-introduction), administrators only decid
 
 ## Workspaces
 
-All workspaces with members, pages, usage (a bar when there is a quota) and **Own quota** – saved when you leave the field. Empty = default, 0 = unlimited. The default is set under [Limits & retention](#limits-retention).
+All workspaces with members, pages, usage (a bar when there is a quota) and **Separate quota** – saved when you leave the field. Empty = default, 0 = unlimited. The default is set under [Limits & retention](#limits-retention).
 
 ## Storage & backup
 
@@ -59,7 +59,7 @@ Details: [Storage and backups](/storage-and-backups).
 | --- | --- |
 | Storage per workspace | For workspaces without their own quota. |
 | Storage per person | For people without their own limit; everything they upload or copy. |
-| Own workspaces per person | Workspaces a person may own. |
+| Owned workspaces per person | Workspaces a person may own. |
 | Largest upload | Per file, in MB, at most 10 GB ([large files](/en/coolify-and-proxy#uploading-large-files)) {since=0.11.3}. Also for [importing an AFFiNE workspace file](/migrate-affine) (100–1024 MB; `FLOWPLAN_IMPORT_MAX_MB` wins). |
 | Keep versions | Days after which automatic versions are deleted. |
 | Versions per file | How many [earlier versions](/media-library#versions-of-a-file) stay (default 20), for how many days (default 90). {since=0.17.0} |
@@ -94,7 +94,7 @@ Relay, reachability, signing keys and deliveries in detail: [State in the instan
 **Settings → Instance → Chat apps** governs [notifications to chat apps](/notifications#chat-apps). At the top: allowed services, the instance's bot, active connections and those switched off after errors, and the deliveries of the last 24 hours.
 
 - **Allowed services:** Telegram, Gotify, ntfy and Matrix can be switched off one by one (default: `FLOWPLAN_MESSENGERS`). Services switched off get no more messages; people's connections stay stored and resume when the service is switched on again.
-- **Instance Telegram bot:** bot token from @BotFather and optionally an own API address (Bot API server or relay/proxy, also in the own network). **Check and save** asks Telegram for the bot with `getMe` and stores the token only when it is accepted – encrypted, shown only as “…abcd”. **Remove bot** deletes it (a token from `FLOWPLAN_TELEGRAM_BOT_TOKEN` then applies again). A conflict with a webhook or another program polling the bot shows under **Last error**.
+- **Instance Telegram bot:** bot token from @BotFather and optionally your own API address (Bot API server or relay/proxy, also in your own network). **Check and save** asks Telegram for the bot with `getMe` and stores the token only when it is accepted – encrypted, shown only as “…abcd”. **Remove bot** deletes it (a token from `FLOWPLAN_TELEGRAM_BOT_TOKEN` then applies again). A conflict with a webhook or another program polling the bot shows under **Last error**.
 - **Server addresses:** empty allows any public server; otherwise only the hosts listed, one per line (`*.example.org` for subdomains). `api.telegram.org` and `ntfy.sh` always work. Internal addresses need `FLOWPLAN_MESSENGER_ALLOW_PRIVATE=true`.
 
 Changing the bot is recorded as the security event “Instance Telegram bot changed”, changing services and hosts as “Security-relevant setting changed” – both also in the [activity log](#activity-log).

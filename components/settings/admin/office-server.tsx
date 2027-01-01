@@ -108,7 +108,7 @@ export function OfficeServerSettings() {
       <InstanceSelect
         field="officeNewFormat"
         label={t("Format neuer Dateien", "Format of new files")}
-        description={t("Als was Flowplan eine neue Office-Datei in einem Ordner anlegt.", "What Flowplan creates a new office file in a folder as.")}
+        description={t("Als was Flowplan eine neue Office-Datei in einem Ordner erstellt.", "What Flowplan creates a new office file in a folder as.")}
         options={[
           { value: "ooxml", label: "Microsoft Office (.docx, .xlsx, .pptx)" },
           { value: "odf", label: "OpenDocument (.odt, .ods, .odp)" },

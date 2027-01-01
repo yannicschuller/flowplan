@@ -60,6 +60,13 @@ test("table of contents beside a document", async ({ page }, info) => {
     await page.keyboard.press("Escape");
     await expect(outline).toHaveCount(0);
     await expect(toggle).toBeFocused();
+    // At the page's end the round button covers no word of "Unterseite hinzufügen".
+    const end = await page.locator(".subpages").getByRole("button", { name: "Unterseite hinzufügen" }).evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return words.getBoundingClientRect().right;
+    });
+    expect(end).toBeLessThan((await toggle.boundingBox())!.x);
     expect(errors).toEqual([]);
     return;
   }

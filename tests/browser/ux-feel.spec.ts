@@ -82,14 +82,15 @@ test("a page moved to the trash comes back with Rückgängig", async ({ page }, 
   const id = await doc(title, "Inhalt, der zurückkommt.");
   await page.goto(`/#page=${id}`);
   await expect(page.getByText("Inhalt, der zurückkommt.")).toBeVisible({ timeout: 20_000 });
-  // Slow server: the page leaves the tree at once anyway.
+  // Slow server: the page leaves the tree at once anyway – after the
+  // short look for a public link (page.trashCheck), long before the answer.
   await page.route("**/api/command", async (route) => {
     if (route.request().postData()?.includes('"page.delete"')) await new Promise((r) => setTimeout(r, 1200));
     await route.continue();
   });
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "In den Papierkorb" }).click();
-  if (!mobile) await expect(tree(page, title)).toHaveCount(0, { timeout: 400 });
+  if (!mobile) await expect(tree(page, title)).toHaveCount(0, { timeout: 900 });
   const toast = page.locator(".toast-undo");
   await expect(toast).toContainText(`„${title}“ in den Papierkorb gelegt`);
   // Not into the trash (#553): a top-level page leads to the start page.
@@ -158,6 +159,10 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   });
   await page.goto("/#home");
   await expect(page.locator(`.page-nav[data-page-id="${a}"]`)).toBeAttached({ timeout: 20_000 });
+  // The tree comes from the server: a click before the workspace has hydrated goes nowhere.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
   // First visit (also loads the editor's code): the placeholder in the shape of a page.
   const first = timeToText(page, a, `Alter Stand ${stamp}`);
   await expect(page.locator(".page-skeleton")).toBeVisible();

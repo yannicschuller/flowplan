@@ -58,8 +58,8 @@ await act({
     },
   ],
 });
-const first = (await act({ action: "row.create", pageId: db, cells: { title: "Eins", salary: 98765, points: 3, sprint: "" } })).id;
-await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Eins", salary: 98765, points: 3, sprint: "s1", clock: "missed", link: [first] }), first);
+const first = (await act({ action: "row.create", pageId: db, cells: { title: "Eins", salary: 9876.25, points: 3, sprint: "" } })).id;
+await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Eins", salary: 9876.25, points: 3, sprint: "s1", clock: "missed", link: [first] }), first);
 const template = (await act({ action: "row.template.save", pageId: db, rowId: first, name: "Vorlage" })).id;
 await savePdfTemplate(ana, { databaseId: db, name: "Rechnung", source: "= PDF", isDefault: true });
 
@@ -105,7 +105,7 @@ test("a copy keeps every setting that describes the database and no connection",
   assert.ok(Date.parse(sla!.since!) > Date.parse(`${row.created_at.replace(" ", "T")}Z`), "no clock for the copied records");
   assert.equal(row.cells.clock, undefined);
   assert.equal(row.cells.sprint, "s1");
-  assert.equal(row.cells.salary, 98765);
+  assert.equal(row.cells.salary, 9876.25);
   // Rules: those that stay inside, acting for the copier, on the copies.
   const templates = await all<{ id: string }>("SELECT id FROM row_templates WHERE page_id=?", copy);
   assert.deepEqual(automations!.map((a) => a.id), ["inside", "weekly", "secret"]);
@@ -152,7 +152,7 @@ test("the copy has the properties the copier sees", async () => {
     await all("SELECT cells FROM row_templates WHERE page_id=?", copy),
     await one("SELECT fields,views,settings,record_layout FROM databases WHERE page_id=?", copy),
   ]);
-  for (const word of ["98765", "salary", "Gehalt", "band"]) assert.equal(stored.includes(word), false, word);
+  for (const word of ["9876.25", "salary", "Gehalt", "band"]) assert.equal(stored.includes(word), false, word);
   // The copy's view can be saved as it is.
   await act({ action: "database.update", pageId: copy, version: got.version, fields: got.fields, views: got.views }, ben);
 });

@@ -80,7 +80,7 @@ export function MailClientSettings() {
           disabled={!on}
           label={t("Serienmails erlauben", "Allow serial mail")}
           description={t(
-            "„An diese Ansicht senden …“ in Datenbanken: eine Mail je Datensatz, höchstens 200 je Lauf, aus dem Browser über das eigene Mailkonto, mit Abmeldelink. Ausgeschaltet startet niemand einen neuen Lauf; Abmeldelinks gesendeter Mails gelten weiter.",
+            "„An diese Ansicht senden …“ in Datenbanken: eine Mail je Eintrag, höchstens 200 je Lauf, aus dem Browser über das eigene Mailkonto, mit Abmeldelink. Ausgeschaltet startet niemand einen neuen Lauf; Abmeldelinks gesendeter Mails gelten weiter.",
             "“Send to this view …” in databases: one mail per record, at most 200 per run, from the browser through one's own mail account, with an unsubscribe link. Off, nobody starts a new run; unsubscribe links of mails already sent keep working.",
           )}
         />

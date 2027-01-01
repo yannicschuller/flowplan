@@ -92,15 +92,15 @@ function PeerList({
       <input type="search" value={query} placeholder={t("Suchen …", "Search …")} aria-label={t("Seiten durchsuchen", "Search pages")} onChange={(e) => setQuery(e.target.value)} />
       <ul role="listbox" aria-label={label}>
         {list.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} role="presentation">
             <button type="button" role="option" aria-selected={p.id === value} className={p.id === value ? "chosen" : ""} onClick={() => onPick(p.id)}>
               {p.kind === "notebook" ? <Notebook size={16} /> : p.kind === "document" ? <FileText size={16} /> : <FolderSimple size={16} />}
               <span>{peerPath(peers, p)}</span>
             </button>
           </li>
         ))}
-        {!list.length && <li className="notebook-peers-empty">{t("Nichts gefunden.", "Nothing found.")}</li>}
       </ul>
+      {!list.length && <p className="notebook-peers-empty">{t("Nichts gefunden.", "Nothing found.")}</p>}
     </div>
   );
 }

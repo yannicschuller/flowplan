@@ -37,6 +37,12 @@ async function oidcWay(page: Page, prefix: string, save: boolean) {
   await next();
   // 3 Verbindung: nothing goes on before the fields are complete.
   await expect(dialog.getByRole("button", { name: "Weiter", exact: true })).toBeDisabled();
+  // Only the field that was left is marked, with its message (#2025).
+  await dialog.getByLabel("Client-ID").focus();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByLabel("Client-ID")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByLabel("Client-ID")).toHaveAccessibleDescription(/Client-ID/);
+  await expect(dialog.getByLabel("Server des Anbieters")).not.toHaveAttribute("aria-invalid", "true");
   await dialog.getByLabel("Server des Anbieters").fill("sso.example.org");
   await dialog.getByLabel("Realm").fill("main");
   await dialog.getByLabel("Client-ID").fill("flowplan");

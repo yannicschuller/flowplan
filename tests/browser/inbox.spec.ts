@@ -47,7 +47,10 @@ test("the inbox filters unread items and marks or removes single ones", async ({
   await expect(item(`Zweite ${tag}`)).toBeVisible();
   await tool(page, item(`Zweite ${tag}`), mobile ? "Entfernen" : `Benachrichtigung entfernen: Zweite ${tag}`, mobile);
   await expect(item(`Zweite ${tag}`)).toHaveCount(0);
-  await inbox.getByRole("radio", { name: "Alle" }).click();
+  // Back with the arrow key (#2024).
+  await inbox.getByRole("radio", { name: /Ungelesen/ }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(inbox.getByRole("radio", { name: "Alle" })).toBeChecked();
   await tool(page, item(`Erste ${tag}`), "Als ungelesen markieren", mobile);
   await expect(item(`Erste ${tag}`)).toHaveClass(/unread/);
   await inbox.getByRole("button", { name: "Alle als gelesen markieren" }).click();
@@ -126,6 +129,21 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
     if (r.url().endsWith("/api/command")) commands.push(String(r.postDataJSON()?.action));
   });
   const cluster = inbox.locator(".inbox-cluster");
+  // It stays open when another one of the kind arrives, and when its newest goes.
+  const third = database();
+  third
+    .prepare("INSERT INTO notifications(id,user_id,body,kind,link,created_at,subtype,severity,params) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", `#settings/instance/threats/incident/${randomUUID()}`, at(shift + 4), "incident", "warn", JSON.stringify({ rule: "probing", detail: `9 × 404 ${tag}` }));
+  third.close();
+  // Any command brings the notifications again.
+  await tool(page, comment, "Als gelesen markieren", testInfo.project.name === "mobile");
+  await expect(cluster).toContainText("3 Sicherheitsvorfälle");
+  await expect(inbox.getByRole("button", { name: /^Zum Vorfall: / })).toHaveCount(3);
+  const newest = inbox.locator(".notification-item:not(.inbox-cluster)").filter({ hasText: `9 × 404 ${tag}` });
+  await tool(page, newest, testInfo.project.name === "mobile" ? "Entfernen" : /^Benachrichtigung entfernen: /, testInfo.project.name === "mobile");
+  await expect(cluster).toContainText("2 Sicherheitsvorfälle");
+  await expect(inbox.getByRole("button", { name: /^Zum Vorfall: / })).toHaveCount(2);
+  commands.length = 0;
   if (testInfo.project.name === "mobile") {
     // By touch the same ⋯ menu as a single one, no buttons beside it (#1594).
     await expect(cluster.locator(".inbox-tools")).toBeHidden();
@@ -157,7 +175,7 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
   // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator(".main-nav .inbox-unread")).toHaveText("121");
+  if (testInfo.project.name === "desktop") await expect(page.locator(".main-nav .inbox-unread")).toHaveText("120");
   expect(errors).toEqual([]);
 });
 

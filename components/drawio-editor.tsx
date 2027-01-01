@@ -12,6 +12,7 @@ import { Modal } from "./ui";
 import { beginUndoStep, nodeTargetPosition, openedNode } from "@/lib/node-target";
 import { onEditableChange } from "./editor-editable";
 import { DrawioBlock } from "@/lib/drawio-node";
+import { diagramTool } from "@/lib/diagram-tools";
 import { mountDrawioPreview, drawioLabel } from "@/lib/drawio-preview";
 import { ArrowsIn, ArrowsOut } from "@phosphor-icons/react";
 import { drawioEditor, drawioMaximized, setDrawioMaximized, useDrawioPrefs } from "@/lib/drawio-prefs";
@@ -32,22 +33,6 @@ export type DrawioTarget = {
   xml: string;
   getPos?: () => number | undefined;
 };
-
-function toolButton(label: string, text: string, onClick: () => void) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "diagram-tool";
-  button.setAttribute("aria-label", label);
-  button.title = label;
-  button.textContent = text;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onClick();
-  });
-  button.addEventListener("keydown", (event) => event.stopPropagation());
-  return button;
-}
 
 // The shipped draw.io kept for offline use once a page with a diagram is
 // shown online (#454, lib/drawio-offline.ts) – on devices with offline use on.
@@ -83,27 +68,29 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           const svg = String(current.attrs.svg || "");
           mountDrawioPreview(dom, svg, !!current.attrs.xml);
           const editable = editor.isEditable;
-          dom.setAttribute("role", editable ? "button" : "figure");
-          dom.setAttribute("aria-label", editable ? tr("draw.io-Diagramm bearbeiten", "Edit draw.io diagram") : drawioLabel());
-          dom.tabIndex = editable ? 0 : -1;
+          // A group with its tools, "Bearbeiten" among them: screen readers
+          // reach no button inside a button.
+          dom.setAttribute("role", editable ? "group" : "figure");
+          dom.setAttribute("aria-label", drawioLabel());
+          dom.tabIndex = -1;
           const tools = document.createElement("div");
           tools.className = "diagram-tools";
           tools.setAttribute("role", "toolbar");
           tools.setAttribute("aria-label", drawioLabel());
           // Enlarged in the viewer of images and diagrams (#1046), alone.
           if (svg) {
-            const expand = toolButton(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () =>
+            const expand = diagramTool(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () =>
               requestExpand({ from: expand, items: [{ kind: "diagram", url: drawioImageUrl(svg), title: drawioLabel() }] }),
             );
             tools.append(expand);
           }
           if (editable) {
-            const button = toolButton(tr("In draw.io bearbeiten", "Edit in draw.io"), tr("Bearbeiten", "Edit"), edit);
+            const button = diagramTool(tr("In draw.io bearbeiten", "Edit in draw.io"), tr("Bearbeiten", "Edit"), edit);
             if (!drawioEditor()) {
               button.disabled = true;
               button.title = tr("draw.io ist auf diesem Server nicht eingerichtet.", "draw.io is not set up on this server.");
             }
-            tools.append(button, toolButton(tr("Diagramm löschen", "Delete diagram"), "×", remove));
+            tools.append(button, diagramTool(tr("Diagramm löschen", "Delete diagram"), "×", remove));
           }
           if (tools.childElementCount) dom.append(tools);
         };
@@ -111,12 +98,6 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           if ((event.target as Element | null)?.closest?.(".diagram-tools")) return;
           event.preventDefault();
           edit();
-        });
-        dom.addEventListener("keydown", (event) => {
-          if (event.target === dom && event.key === "Enter") {
-            event.preventDefault();
-            edit();
-          }
         });
         render();
         const unsubscribe = onEditableChange(editor, () => {
@@ -135,7 +116,7 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           destroy: unsubscribe,
           ignoreMutation: () => true,
           // Clicks select the block (for the block menu and Backspace);
-          // double-click, Enter and the tools belong to the view.
+          // double-click and the tools belong to the view.
           stopEvent: (event) =>
             event.type === "dblclick" ||
             (event.type === "keydown" && (event as KeyboardEvent).key === "Enter") ||
@@ -295,7 +276,6 @@ export function DrawioEditorDialog({
         <button
           type="button"
           className="icon-button drawio-size"
-          aria-pressed={maximized}
           aria-label={sizeLabel}
           title={sizeLabel}
           onClick={toggleSize}

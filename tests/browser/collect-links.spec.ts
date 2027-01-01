@@ -46,15 +46,19 @@ test("a link is made in the folder, a visitor sends files, the owner sees who", 
   const title = `Interner Ordner ${info.project.name}${Date.now()}`;
   const id = await folder(title);
   await page.goto(`/#page=${id}`);
-  await page.getByRole("button", { name: "Dateien sammeln …" }).click();
+  await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dateien sammeln …" }).click();
   const dialog = page.getByRole("dialog", { name: "Dateien sammeln" });
   await dialog.getByRole("button", { name: "Neuer Link zum Sammeln" }).click();
+  // The long form shows how to go on without scrolling.
+  await expect(dialog.getByRole("button", { name: "Link erstellen" })).toBeInViewport({ ratio: 1 });
   // Never filled in with the folder's name.
   await expect(dialog.getByRole("textbox", { name: "Titel" })).toHaveValue("");
   await dialog.getByRole("textbox", { name: "Titel" }).fill("Fotos vom Fest");
   await dialog.getByRole("textbox", { name: "Text (optional)" }).fill("Bitte bis Ende Juni.");
   await dialog.getByRole("button", { name: "Link erstellen" }).click();
   await expect(dialog.getByText("nimmt Dateien an")).toBeVisible();
+  await expect(dialog.getByText(/^Link erstellt/)).toBeVisible();
   const url = await dialog.getByRole("textbox", { name: "Adresse von Fotos vom Fest" }).inputValue();
   await page.keyboard.press("Escape");
 
@@ -96,6 +100,8 @@ test("the wrong kind stays out, one is cancelled, one sent again", async ({ page
   await guest.goto(new URL(link.url).pathname);
   await picker(guest).setInputFiles([{ name: "Bild.png", mimeType: "image/png", buffer: png }]);
   await expect(item(guest, "Bild.png")).toContainText("Diese Art von Datei wird hier nicht angenommen.");
+  // Said as well, although nothing was sent (#2025).
+  await expect(guest.getByRole("status").filter({ hasText: "Eine Datei ist nicht angekommen: Bild.png – Diese Art von Datei" })).toBeAttached();
   // One hangs on its way and is cancelled.
   await guest.route("**/api/collect/*/files/*?offset=*", () => undefined);
   await picker(guest).setInputFiles([text("Haengt.txt")]);

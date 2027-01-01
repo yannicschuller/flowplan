@@ -379,7 +379,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     if (!active) return;
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .ink-shield, .fp-select-list")) return;
+      if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .modal-overlay, .ink-shield, .fp-select-list")) return;
       // Shielded, a pen or a touch never ends drawing – only Done or
       // Escape do: not on the strip the shield leaves open around the block
       // for its focus ring, where a resting hand's edge lands (#441), and

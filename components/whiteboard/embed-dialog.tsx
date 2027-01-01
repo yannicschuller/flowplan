@@ -96,7 +96,7 @@ export function EmbedDialog({
               <FilePdf size={16} aria-hidden="true" /> {t("PDF", "PDF")}
             </>
           }
-          hint={t("Die Seiten erscheinen als Vorschau auf dem Board; ein Doppelklick öffnet den PDF-Betrachter.", "The pages appear as a preview on the board; a double click opens the PDF viewer.")}
+          hint={t("Die Seiten erscheinen als Vorschau auf dem Board; Doppelklick oder Doppeltippen öffnet den PDF-Betrachter.", "The pages appear as a preview on the board; a double click or double tap opens the PDF viewer.")}
         >
           <button type="button" className="button" disabled={busy} onClick={() => file.current?.click()}>
             {busy ? t("Wird hochgeladen …", "Uploading …") : t("PDF hochladen …", "Upload PDF …")}

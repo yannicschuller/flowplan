@@ -55,7 +55,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
 
   // The first level fits the screen: what one looks for, the trash last.
   await openPageMenu(page);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Umbenennen …", "Verschieben", "Duplizieren", "Kommentare", "Exportieren", "Darstellung …", "Mehr …", "In den Papierkorb"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Umbenennen …", "Verschieben …", "Duplizieren", "Kommentare", "Exportieren …", "Darstellung …", "Mehr …", "In den Papierkorb"]);
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeInViewport({ ratio: 1 });
   // A level of its own names itself and leads back, by its row and by the
   // browser's back; the page stays.
@@ -106,4 +106,23 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
 
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId });
+});
+
+test("the path in the phone top bar cuts the page above, not the open page", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const create = async (title: string, parentId?: string) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: parentId ?? null, title, kind: "document" } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).id as string;
+  };
+  const above = await create("Veranstaltungsplanung im Herbst");
+  const pageId = await create("Startplan", above);
+  await page.goto(`/#page=${pageId}`);
+  const crumb = page.locator(".topbar .breadcrumb-current .breadcrumb-link > span");
+  await expect(crumb).toHaveText("Startplan");
+  await expect.poll(() => crumb.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "page.delete", pageId: above } });
 });

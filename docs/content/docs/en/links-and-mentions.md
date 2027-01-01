@@ -42,7 +42,7 @@ Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=
 
 Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.
 
-A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date**. The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
+A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date** (on phones **No date**). The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
 
 **Date or journal link?** `@today` lists both: first **Link to journal day**, a page link to today's entry, which lists it under **Linked from**; below it **Insert date**, a date and nothing else. For every other date (`@tomorrow`, `@yesterday`, `@2026-10-27` …) the date comes first. Existing journal links stay as they are.
 
@@ -50,13 +50,13 @@ What is stored is an unambiguous value: the day, with a time together with its t
 
 ### Picking a date in the calendar {since=0.15.0}
 
-Every small date picker shows the same calendar: a month in your language's weekday order, with today highlighted and the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is open right away; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.
+Every small date picker shows the same calendar: a month in your language's weekday order, today highlighted, the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is already open; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, on a phone also the system's picker.
 
 With the keyboard: <kbd>Alt</kbd>+<kbd>↓</kbd> in a date field opens the calendar. The arrow keys move by a day or a week, <kbd>Page ↑</kbd>/<kbd>Page ↓</kbd> by a month (with <kbd>Shift</kbd> by a year), <kbd>Home</kbd>/<kbd>End</kbd> to the start and end of the week; <kbd>Enter</kbd> or <kbd>Space</kbd> picks, <kbd>Esc</kbd> closes.
 
 ### Adding links to the web {since=0.11.6}
 
-**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, <kbd>Esc</kbd> cancels.
+**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text or a link at the cursor is prefilled. Without a selection, an empty text inserts the address itself. {since=0.18.0} Flowplan adds a missing `https://` or `mailto:`. Changed text keeps its formatting. Saving is one undo step, <kbd>Esc</kbd> cancels.
 
 ### Automatic links
 
@@ -79,13 +79,13 @@ The address is copied; pasted into other apps (mail, chat, Word) it shows as a l
 
 **Pasting a link**
 
-Paste a copied block link into a document or record of the same workspace (++⌘ V++): it becomes a link styled like a page link, with the text "Page › start of the block". If text is selected, that text becomes the link. `@` also finds headings and blocks of other pages: `@Project › Goals` (or `@Project#Goals`) shows the headings of the page "Project" that contain "Goals"; a single search word also finds paragraphs with that text. Headings of the current page are listed as "This page › …".
+Paste a copied block link into a document or record of the same workspace (++⌘ V++): it becomes a page link with the text "Page › start of the block". If text is selected, that text becomes the link. `@` also finds headings and blocks of other pages: `@Project › Goals` (or `@Project#Goals`) shows the headings of the page "Project" that contain "Goals"; a single search word also finds paragraphs with that text. Headings of the current page are listed as "This page › …".
 
 When the linked page (or record) is renamed, the page title in the link text changes along; the part after "›" stays as it is. On hover, the preview shows the block's current text.
 
 **Opening a link**
 
-A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with the notice "This block no longer exists – the page is open."
+A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with a notice.
 
 **Good to know**
 
@@ -100,7 +100,7 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 
 - **Always current:** the block shows the content as it is right now. When someone changes the source, the embed follows within seconds, without reloading.
 - **A section** runs from its heading to the next heading of the same or a higher level. Renaming the heading keeps the section embedded.
-- **Read-only:** you edit at the source – a click on the header with title and section, or on **Open**, takes you there. Writing directly in the embed is not possible (yet).
+- **Read-only:** you edit at the source – a click on the header with title and section, or on **Open**, takes you there.
 - **Permissions:** everyone sees the content with their own permissions. Whoever may not read the source sees only **No access** – no title, no content. When the source is in the trash or the archive, behind a journal PIN or in an [encrypted space](/encrypted-spaces), a note says so.
 - **Limits:** documents can be embedded; at most 300 blocks are shown, the rest is on the page. An embed inside an embed still shows, one level deeper only as a link. A page that embeds itself shows a note.
 - **Linked from:** an embed counts as a link to its source – under **Linked from** and in the graph.
@@ -109,9 +109,9 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 
 ## Graph of links
 
-The network icon at the bottom of the sidebar (or `> graph` in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.
+The network icon at the bottom of the sidebar (or `> graph` in the quick search) shows all pages as dots and their links as lines. Database records appear once a link connects them. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.
 
-- Drag to pan, scroll or use two fingers to zoom, click to open a page or record.
+- Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> shows everything. {since=0.18.0}
 - Hovering highlights a page and its neighbours; **Highlight** marks pages by title.
 - **Connect sub-pages** also shows the page hierarchy (dashed), **Pages without connections** shows or hides single pages.
 - **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; it gathers the links of all its days, a click opens the journal) or **show each day**.

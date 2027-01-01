@@ -63,11 +63,11 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 ### Mehrere Mails auswählen {since=0.17.1}
 
-`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, `E` archiviert sie, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; Tastatur: `X`, `Umschalt`+`X`. `Entf`/`#`, `E`, `S` und `U` gelten der Auswahl, sonst der Zeile mit dem Fokus, sonst der offenen Mail. `Esc` hebt die Auswahl auf. Endgültiges Löschen fragt nach.
 
 Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **In den Papierkorb**. Zurück beendet die Auswahl.
 
-Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails), [Kürzel aus einer Taste ausschalten](/settings#kuerzel-aus-einer-taste).
 
 ## Unterhaltungen {since=0.16.0}
 
@@ -102,7 +102,7 @@ Der Pfeil neben **Senden** bietet **Später senden …** (die Mail wartet in **E
 
 Die **Signatur** legst du je Konto unter **Konto bearbeiten** fest, als Text oder HTML. In Antworten steht sie über dem Zitat oder, mit **Unter dem Zitat**, am Ende. Eine HTML-Signatur geht als HTML-Teil der Mail hinaus.
 
-**Textbausteine** legst du in den Mail-Einstellungen an. Beim Schreiben tippst du `/` und den Anfang des Namens, oder du klickst auf **Textbaustein einfügen**. Unter **Kontakte aus Datenbank** wählst du eine Datenbank, deren Datensätze (Titel und E-Mail-Eigenschaften) als Empfänger vorgeschlagen werden. All das liegt verschlüsselt in deinem Mail-Tresor.
+**Textbausteine** legst du in den Mail-Einstellungen an. Beim Schreiben tippst du `/` und den Anfang des Namens, oder du klickst auf **Textbaustein einfügen**. Unter **Kontakte aus Datenbank** wählst du eine Datenbank, deren Einträge (Titel und E-Mail-Eigenschaften) als Empfänger vorgeschlagen werden. All das liegt verschlüsselt in deinem Mail-Tresor.
 
 ## Suchen {since=0.16.0}
 
@@ -114,16 +114,16 @@ Im Menü **…** einer Mail unter **In Flowplan übernehmen** {since=0.18.0}:
 
 - **Als Aufgabe …** erstellt eine Aufgabe in **Meine Aufgaben** mit dem Betreff als Titel, auf Wunsch mit Fälligkeit. Nur der Titel wird gespeichert.
 - **Als Seite …** erstellt eine Seite mit Absender, Datum und dem Text der Mail als Zitat.
-- **Zu Datensatz …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
+- **Als Eintrag …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
 - **In Seite einfügen …** fügt eine Mail-Karte in ein Dokument ein (siehe unten).
 
 Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
 
-Am Datensatz eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-datensatz)).
+Am Eintrag eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-eintrag)).
 
 ## Mail-Karten in Seiten {since=0.16.0}
 
-**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, zum Einfügen an beliebiger Stelle einer Seite mit Blöcken.
+**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen**; die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, für jede Seite mit Blöcken.
 
 Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für alle mit Zugriff auf die Seite sichtbar. Ordner und Message-ID speichert Flowplan nur als Prüfsumme. Wer das Postfach hat – das eigene oder ein geteiltes –, öffnet mit **Mail öffnen** die ganze Mail (ist Mail gesperrt, erst nach dem Entsperren). Alle anderen sehen nur die Karte mit dem Hinweis, dass die Mail im Postfach einer Person liegt. Im Markdown-Export wird die Karte ein Zitat mit Betreff, Absender und Datum.
 

@@ -82,6 +82,23 @@ test("quotas: the administrator sets the default, the person sees what is left",
   }
 });
 
+test("prices: a removed model takes its prices along", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The administration: the desktop run.");
+  const { command } = await setup(page);
+  const prices = [1, 2, 3].map((n) => ({ model: `modell-${n}`, input: n, output: n * 10 }));
+  await command({ action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: "http://127.0.0.1:9/v1", model: "quota-model", embeddingModel: "" }, prices } });
+  await page.goto("/#settings/instance/ai/quota-limits");
+  const rows = page.locator(".ai-price-row");
+  await expect(rows).toHaveCount(3, { timeout: 30_000 });
+  await rows.first().getByRole("button", { name: "Entfernen" }).click();
+  await expect(rows).toHaveCount(2);
+  for (const [i, n] of [2, 3].entries()) {
+    await expect(rows.nth(i).getByLabel("Modell")).toHaveValue(`modell-${n}`);
+    await expect(rows.nth(i).getByLabel(/^Eingabe/)).toHaveValue(String(n));
+    await expect(rows.nth(i).getByLabel(/^Ausgabe/)).toHaveValue(String(n * 10));
+  }
+});
+
 // "Danach: weiter mit …" with a limit of its own (schema 122): the
 // administrator sets "höchstens" next to the model, the person sees what is
 // left of the continuation once the quota is used up.

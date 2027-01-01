@@ -719,7 +719,8 @@ button.page-tag:focus-visible,
 
 /* ---- Property dialog ---- */
 .property-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .property-form label:where(:not(.checkbox-label)) {
@@ -812,6 +813,7 @@ button.page-tag:focus-visible,
   gap: 6px;
   flex: 1 1 200px;
   max-width: 320px;
+  margin: 0;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -883,7 +885,7 @@ button.page-tag:focus-visible,
 .tag-settings-add {
   display: flex;
   gap: 8px;
-  padding: 4px 22px 14px;
+  padding: 4px var(--card-inset) 14px;
 }
 .tag-settings-add input {
   flex: 1;
@@ -955,7 +957,7 @@ button.page-tag:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 22px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .tag-settings-bulk[data-chosen] {
@@ -971,7 +973,7 @@ button.page-tag:focus-visible,
   font-size: var(--text-md);
 }
 .tag-settings-more {
-  margin: 8px 22px 14px;
+  margin: 8px var(--card-inset) 14px;
 }
 .tag-bulk {
   display: grid;
@@ -1027,9 +1029,6 @@ button.page-tag:focus-visible,
   margin-left: auto;
 }
 @media (max-width: 767.98px) {
-  .tag-settings-bulk {
-    padding-inline: 16px;
-  }
   .tag-settings-bulk[data-chosen] {
     top: 53px;
   }
@@ -1108,6 +1107,7 @@ button.page-tag:focus-visible,
 }
 .search-filters .search-tag-filter > input {
   width: 128px;
+  padding-block: 3px;
   padding-right: 30px;
   font-size: var(--text-sm);
 }
@@ -1123,6 +1123,11 @@ button.page-tag:focus-visible,
 .tag-suggest-list .fp-select-option {
   justify-content: flex-start;
   gap: 8px;
+}
+@media (pointer: coarse) {
+  .tag-suggest-list .fp-select-option {
+    min-height: var(--control-touch);
+  }
 }
 .tag-suggest-name {
   min-width: 0;
@@ -1152,16 +1157,6 @@ button.page-tag:focus-visible,
 }
 
 /* ---- Database properties with the workspace's tags as options (#79) ---- */
-/* Cells and board columns: the chip in the tag's colour (the defaults have
-   no weight, so page-tag-<colour> sets the colour). */
-:where(.tag-from-tags) {
-  --tag-bg: var(--chip-gray-bg);
-  --tag-fg: var(--chip-gray-fg);
-}
-.tag.tag-from-tags {
-  background: var(--tag-bg);
-  color: var(--tag-fg);
-}
 .tag-cell-input {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1235,6 +1230,7 @@ button.page-tag:focus-visible,
   font-size: var(--text-xs);
 }
 .tag-view-same-name {
+  margin: 0;
   font-size: var(--text-md);
 }
 .meta-resolution {
@@ -1262,8 +1258,7 @@ button.page-tag:focus-visible,
 .meta-resolution-name > :first-child {
   justify-self: start;
 }
-.meta-resolution-item select,
-.meta-resolution-item .select {
+.meta-resolution-item .fp-select {
   max-width: 100%;
 }
 .scope-dialog {

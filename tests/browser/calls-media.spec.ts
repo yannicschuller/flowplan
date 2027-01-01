@@ -256,15 +256,16 @@ test("the settings dialog leaves the call running: shortcuts, focus, camera, han
   const preview = dialogs.locator(".call-settings-preview");
   await expect(preview).toContainText("Kamera aus");
   await expect(preview.locator("video")).toHaveCount(0);
-  await expect(cam).toHaveAttribute("aria-pressed", "false");
+  // The panel behind the dialog is hidden from screen readers: no computed name.
+  await expect(cam).toHaveAttribute("aria-label", "Kamera an");
 
   // Its shortcuts work meanwhile.
   await page.keyboard.press("ControlOrMeta+e");
   await expect(preview.locator("video")).toHaveCount(1);
-  await expect(cam).toHaveAttribute("aria-pressed", "true");
-  const muted = await mic.getAttribute("aria-pressed");
+  await expect(cam).toHaveAttribute("aria-label", "Kamera aus");
+  const before = (await mic.getAttribute("aria-label"))!;
   await page.keyboard.press("ControlOrMeta+d");
-  await expect(mic).toHaveAttribute("aria-pressed", muted === "true" ? "false" : "true");
+  await expect(mic).toHaveAttribute("aria-label", before === "Stummschalten" ? "Mikrofon an" : "Stummschalten");
 
   // Escape: the focus is back where the dialog was opened from.
   await closeSettings(page);

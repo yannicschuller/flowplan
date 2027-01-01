@@ -51,14 +51,14 @@
   flex-shrink: 0;
   margin-inline-start: calc(2px - var(--space-2));
 }
+.os-bar.os-bar-format .os-bar-delete:not(:disabled) {
+  color: var(--danger);
+}
 @media (pointer: coarse) {
   .os-bar.os-bar-format .os-bar-delete {
     min-width: var(--control-touch);
     height: var(--control-touch);
     margin-inline-start: 0;
-  }
-  .os-bar .os-bar-delete:not(:disabled) {
-    color: var(--danger);
   }
 }
 .os-gap {
@@ -67,11 +67,10 @@
   margin: 0 var(--space-1);
   background: var(--border);
 }
+/* Symbol and word as close with a menu as without one. */
 .os-bar .ui-button-ghost {
-  font-weight: 400;
-}
-.os-menu-button {
   gap: var(--space-1);
+  font-weight: 400;
 }
 .os-menu-button > svg:first-child:not(.os-caret) {
   width: 18px;
@@ -690,6 +689,10 @@
   flex-shrink: 0;
   border-top: 1px solid var(--border);
 }
+.os-notes:has(textarea:focus) {
+  border-top-color: var(--focus-border);
+  box-shadow: inset 0 1px 0 var(--focus-border);
+}
 .os-notes-head {
   display: flex;
   width: 100%;
@@ -1064,7 +1067,6 @@
   }
   .os-slide-button {
     padding: var(--space-1);
-    gap: var(--space-1);
   }
   .os-number {
     width: 14px;

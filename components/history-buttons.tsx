@@ -17,9 +17,10 @@ import { safeCollisionPadding } from "./safe-area";
 import { goToRecent, goToStep, historySteps, NO_STEPS, recentList, recentPlaces, rememberTitle, subscribeHistory, type RecentPlace, type Step } from "@/lib/history-nav";
 
 export type StepLook = { title: string; detail?: string; icon: ReactNode; remember?: { title: string; icon?: string } };
-// Back to a place of the screen's own choosing, named beside the arrow (the
-// settings on phones, components/settings-back.tsx).
-export type HistoryBack = { title: string; go: () => void };
+// Back to a place of the screen's own choosing: named beside the arrow by its
+// `title` (the settings on phones, components/settings-back.tsx), or the arrow
+// alone with a `label` that says where it goes (components/list-back.ts).
+export type HistoryBack = { go: () => void } & ({ title: string; label?: undefined } | { label: string; title?: undefined });
 const LONG_PRESS_MS = 450;
 // How a place reads (components/workspace-app.tsx describeStep), for parts
 // of the page that name one – "Zurück zu …" in a record (#1200).
@@ -62,7 +63,7 @@ function HistoryButton({
   const noStep = !named && steps.length === 0;
   const listed = places ? places.some((p) => !p.current) : !noStep;
   const disabled = noStep && !listed;
-  const label = named ? t(`Zurück zu „${named.title}“`, `Back to “${named.title}”`) : direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
+  const label = named ? (named.label ?? t(`Zurück zu „${named.title}“`, `Back to “${named.title}”`)) : direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
   useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
@@ -91,7 +92,7 @@ function HistoryButton({
         <button
           ref={button}
           type="button"
-          className={`icon-button history-button${named ? " named" : ""}`}
+          className={`icon-button history-button${named?.title ? " named" : ""}`}
           data-direction={direction}
           aria-label={label}
           title={`${label}${hint ? ` (${hint})` : ""}`}
@@ -143,7 +144,7 @@ function HistoryButton({
           }}
         >
           {direction === "back" ? <ArrowLeft size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
-          {named && <span>{named.title}</span>}
+          {named?.title && <span>{named.title}</span>}
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>

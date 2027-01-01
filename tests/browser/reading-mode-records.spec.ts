@@ -4,6 +4,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { toggleReadingMode } from "./page-top-bar";
+import { embedTools, openEmbedTool } from "./database-controls";
 
 // Reading mode keeps a linked database's records editable (#1347): a field,
 // a checkbox and a board card change while the view stays as saved. And
@@ -98,6 +99,13 @@ test("reading mode: a field, a checkbox and a board card change, the view stays 
   await alpha.locator("> td:nth-child(4)").click();
   await expect(alpha.locator("> td:nth-child(4) .check-display.checked")).toBeVisible();
   await expect.poll(async () => (await f.cells(f.rows.Alpha)).done, { timeout: 15_000 }).toBe(true);
+  // And with the keyboard, named and with its state (#2024).
+  const packed = alpha.getByRole("checkbox", { name: "Gepackt: Alpha" });
+  await expect(packed).toHaveAttribute("aria-checked", "true");
+  await packed.focus();
+  await page.keyboard.press("Space");
+  await expect(packed).toHaveAttribute("aria-checked", "false");
+  await expect.poll(async () => !!(await f.cells(f.rows.Alpha)).done, { timeout: 15_000 }).toBe(false);
   // A text field: opened by a click, saved on leaving it.
   await alpha.locator("> td:nth-child(3)").click();
   const input = alpha.getByRole("textbox", { name: "Notiz" });
@@ -126,19 +134,48 @@ test("reading mode: a field, a checkbox and a board card change, the view stays 
   expect(errors).toEqual([]);
 });
 
+test("reading mode on a phone: filters of one's own in the view's sheet, the order to look at", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones have the tools behind “Ansicht”.");
+  test.setTimeout(120_000);
+  const f = await fixture(page);
+  const before = await f.saved();
+  await page.goto(`/#page=${f.host.id}`);
+  const block = page.locator(".linked-database");
+  await expect(block.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
+  await toggleReadingMode(page, "Lesemodus");
+  await expect(page.locator(".linked-database[data-reading]")).toHaveCount(1);
+  const view = embedTools(block).getByRole("button", { name: /^Ansicht/ });
+  await expect(view).toHaveAccessibleName("Ansicht");
+  // Only what helps to read: no grouping, no properties, no settings.
+  await view.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Sortieren", "Filtern"]);
+  await page.getByRole("menuitem", { name: "Filtern", exact: true }).click();
+  const sheet = page.locator(".phone-tool-sheet"),
+    condition = page.locator(".chip-sheet");
+  await sheet.getByRole("button", { name: "Filter hinzufügen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Gepackt", exact: true }).click();
+  // The new filter's own sheet, on top.
+  await condition.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(condition).toHaveCount(0);
+  await expect(sheet.locator(".personal-filter-badge")).toHaveCount(1);
+  await sheet.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(block.locator("tbody tr")).toHaveCount(1);
+  await expect(view).toHaveAccessibleName("Ansicht · eigene Filter aktiv");
+  await openEmbedTool(page, block, /^Sortieren/);
+  await expect(page.getByRole("dialog", { name: "Sortierung", exact: true })).toContainText("Noch keine Sortierung");
+  expect(await f.saved()).toBe(before);
+});
+
 test("reading mode: filters of one's own, highlighted, kept and not seen by others", async ({ page, browser }, info) => {
+  test.skip(info.project.name === "mobile", "Phones have the tools behind “Ansicht” (the test above).");
   test.setTimeout(120_000);
   mkdirSync(shots, { recursive: true });
-  const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const f = await fixture(page);
   const before = await f.saved();
   await page.goto(`/#page=${f.host.id}`);
-  if (mobile) {
-    const shade = page.locator(".nav-shade");
-    if (await shade.isVisible()) await shade.click({ position: { x: 300, y: 600 } });
-  }
   const block = page.locator(".linked-database");
   await expect(block.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
   await toggleReadingMode(page, "Lesemodus");
@@ -175,20 +212,19 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
   await expect(filter).toHaveClass(/active/);
 
   // Someone else sees every record and no highlight.
-  if (!mobile) {
-    const other = await reader(browser, f.boot.workspace.id);
-    await other.goto(`${origin}/#page=${f.host.id}`);
-    const theirs = other.locator(".linked-database");
-    await expect(theirs.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
-    const theirFilter = theirs.locator(".database-tab-tools").getByRole("button", { name: /^Filter/ });
-    await expect(theirFilter).toBeVisible();
-    await expect(theirFilter).not.toHaveClass(/active/);
-    await other.close();
-  }
+  const other = await reader(browser, f.boot.workspace.id);
+  await other.goto(`${origin}/#page=${f.host.id}`);
+  const theirs = other.locator(".linked-database");
+  await expect(theirs.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
+  const theirFilter = theirs.locator(".database-tab-tools").getByRole("button", { name: /^Filter/ });
+  await expect(theirFilter).toBeVisible();
+  await expect(theirFilter).not.toHaveClass(/active/);
+  await other.close();
 
   // Removed from its badge: all records again, no highlight.
   await filter.click();
-  await bar.getByRole("button", { name: "Filter 1 entfernen", exact: true }).click();
+  await bar.getByRole("button", { name: /^Filter „.+“ entfernen$/ }).click();
+  await expect(bar.getByRole("button", { name: "Filter hinzufügen" })).toBeFocused();
   await expect(block.locator("tbody tr")).toHaveCount(2);
   await expect(filter).not.toHaveClass(/active/);
   await expect.poll(async () => JSON.stringify((await f.linked()).personalFilters), { timeout: 15_000 }).toBe("{}");
@@ -196,6 +232,20 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
   await tools.getByRole("button", { name: "Sortierung", exact: true }).click();
   await expect(block.locator(".view-sort-line")).toContainText("Noch keine Sortierung");
   expect(await f.saved()).toBe(before);
+  // Without a hit: the empty view names the filter as the reason, not an
+  // empty database, and takes it away.
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "row.delete", pageId: f.source.id, rowId: f.rows.Beta } });
+  await page.reload();
+  await expect(block.locator("tbody tr")).toHaveCount(1, { timeout: LOAD });
+  await filter.click();
+  await bar.getByRole("button", { name: "Filter hinzufügen", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Gepackt", exact: true }).click();
+  await page.keyboard.press("Escape");
+  const nothing = block.locator(".database-empty");
+  await expect(nothing).toContainText("Passe deine Suche oder Filter an.");
+  await nothing.getByRole("button", { name: "Eigene Filter entfernen" }).click();
+  await expect(block.locator("tbody tr")).toHaveCount(1);
+  await expect.poll(async () => JSON.stringify((await f.linked()).personalFilters), { timeout: 15_000 }).toBe("{}");
   await toggleReadingMode(page, "Bearbeiten");
   expect(errors).toEqual([]);
 });

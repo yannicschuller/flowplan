@@ -5,24 +5,17 @@
 import type { ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { dueSetting, guessDueField, type AutomationAction, type DatabaseSettings, type ScheduleTrigger } from "@/lib/database-settings-schema";
+import { isoWeekdayOrder } from "@/lib/date-grid";
+import { WEEK_START } from "@/lib/locale-tag";
+import { WEEKDAY_NAMES, repeatUnit } from "@/lib/task-repeat";
 import type { Field } from "@/lib/types";
 
 export type RowTemplateRef = { id: string; name: string; is_default?: number };
 type CreateAction = Extract<AutomationAction, { type: "create" }>;
 type T = (de: string, en: string) => string;
-
-// i18n-table: 1 – [German, English] pairs
-const WEEKDAYS: [string, string][] = [
-  ["Montag", "Monday"],
-  ["Dienstag", "Tuesday"],
-  ["Mittwoch", "Wednesday"],
-  ["Donnerstag", "Thursday"],
-  ["Freitag", "Friday"],
-  ["Samstag", "Saturday"],
-  ["Sonntag", "Sunday"],
-];
 
 export function scheduledTrigger(timeZone: string): ScheduleTrigger {
   return { type: "schedule", freq: "weekly", interval: 1, weekday: 1, day: 1, time: "09:00", timeZone };
@@ -38,7 +31,7 @@ export function createAction(templates: RowTemplateRef[], fields: Field[], setti
 }
 
 export function scheduleLabel(s: ScheduleTrigger, t: T) {
-  const [de, en] = WEEKDAYS[s.weekday - 1] || WEEKDAYS[0];
+  const [de, en] = WEEKDAY_NAMES[s.weekday - 1] || WEEKDAY_NAMES[0];
   // The weekday in the reader's language, inserted into either sentence.
   const weekday = t(de, en);
   if (s.freq === "daily")
@@ -52,11 +45,6 @@ export function scheduleLabel(s: ScheduleTrigger, t: T) {
     : t(`Alle ${s.interval} Monate am ${s.day}. um ${s.time}`, `Every ${s.interval} months on day ${s.day} at ${s.time}`);
 }
 
-const whole = (value: string, min: number, max: number) => {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
-};
-
 export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger; onChange: (next: ScheduleTrigger) => void }) {
   const t = useT();
   return (
@@ -68,21 +56,14 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
       </Select>
       <label>
         {t("alle", "every")}
-        <input
-          type="number"
-          min={1}
-          max={365}
-          aria-label={t("Intervall", "Interval")}
-          value={trigger.interval}
-          onChange={(e) => onChange({ ...trigger, interval: whole(e.target.value, 1, 365) })}
-        />
-        {trigger.freq === "daily" ? t("Tage", "days") : trigger.freq === "weekly" ? t("Wochen", "weeks") : t("Monate", "months")}
+        <NumberInput min={1} max={365} aria-label={t("Intervall", "Interval")} value={trigger.interval} onValue={(interval) => onChange({ ...trigger, interval })} />
+        {repeatUnit(trigger.freq, trigger.interval, t)}
       </label>
       {trigger.freq === "weekly" && (
         <Select aria-label={t("Wochentag", "Weekday")} value={String(trigger.weekday)} onChange={(e) => onChange({ ...trigger, weekday: Number(e.target.value) })}>
-          {WEEKDAYS.map(([de, en], i) => (
-            <option key={de} value={i + 1}>
-              {t(de, en)}
+          {isoWeekdayOrder(WEEK_START).map((day) => (
+            <option key={day} value={day}>
+              {t(...WEEKDAY_NAMES[day - 1])}
             </option>
           ))}
         </Select>
@@ -90,14 +71,7 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
       {trigger.freq === "monthly" && (
         <label>
           {t("am", "on day")}
-          <input
-            type="number"
-            min={1}
-            max={31}
-            aria-label={t("Tag des Monats", "Day of the month")}
-            value={trigger.day}
-            onChange={(e) => onChange({ ...trigger, day: whole(e.target.value, 1, 31) })}
-          />
+          <NumberInput min={1} max={31} aria-label={t("Tag des Monats", "Day of the month")} value={trigger.day} onValue={(day) => onChange({ ...trigger, day })} />
         </label>
       )}
       <label>
@@ -136,9 +110,9 @@ export function CreateActionFields({
     <div className="automation-create">
       <div className="automation-row">
         {typeSelect}
-        <span className={typeSelect ? "automation-word" : undefined}>{typeSelect ? t("aus", "from") : t("Datensatz erstellen aus", "Create a record from")}</span>
-        <Select aria-label={t("Datensatzvorlage", "Record template")} value={action.template} onChange={(e) => onChange({ ...action, template: e.target.value })}>
-          <option value="">{t("leerem Datensatz", "an empty record")}</option>
+        <span className={typeSelect ? "automation-word" : undefined}>{typeSelect ? t("aus", "from") : t("Eintrag erstellen aus", "Create a record from")}</span>
+        <Select aria-label={t("Eintragsvorlage", "Record template")} value={action.template} onChange={(e) => onChange({ ...action, template: e.target.value })}>
+          <option value="">{t("leerem Eintrag", "an empty record")}</option>
           {templates.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
@@ -152,24 +126,24 @@ export function CreateActionFields({
         )}
       </div>
       {!templates.length && (
-        <p className="muted">{t("Vorlagen erstellst du im Menü „…“ unter „Datensatzvorlagen“.", "Create templates in the “…” menu under “Record templates”.")}</p>
+        <p className="muted">{t("Vorlagen erstellst du im Menü „…“ unter „Eintragsvorlagen“.", "Create templates in the “…” menu under “Record templates”.")}</p>
       )}
       {dates.map((f) => {
         const days = action.dates[f.id];
         return (
           <label key={f.id} className="automation-row">
             <span>{f.name}</span>
-            <input
-              type="number"
+            <NumberInput
               min={-3650}
               max={3650}
               aria-label={t(`${f.name}: Tage nach der Ausführung`, `${f.name}: days after the run`)}
               placeholder={t("nicht setzen", "leave as is")}
-              value={days ?? ""}
-              onChange={(e) => {
+              value={days}
+              empty
+              onValue={(n) => {
                 const next = { ...action.dates };
-                if (e.target.value === "") delete next[f.id];
-                else next[f.id] = whole(e.target.value, -3650, 3650);
+                if (n === null) delete next[f.id];
+                else next[f.id] = n;
                 onChange({ ...action, dates: next });
               }}
             />

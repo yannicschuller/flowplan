@@ -149,7 +149,7 @@
   gap: 6px;
   min-width: 0;
 }
-.content-manager-set select,
+.content-manager-set .fp-select,
 .content-manager-set input {
   max-width: 100%;
 }

@@ -38,7 +38,7 @@ Admins legen außerdem fest, mit welchen Funktionen **neue Konten** starten ([Fu
 
 ## Wo der Assistent erscheint {since=0.13.0}
 
-- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.16.0}
+- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen …** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.16.0}
 - **Für Admins** als **Was braucht deine Instanz?** – siehe [Für die ganze Instanz](#fuer-die-ganze-instanz).
 
 **Abbrechen** ändert nichts. Die Einführung eines neuen Kontos stellt nur noch eine Frage: wofür du Flowplan vor allem nutzt ([Die Einführung](/settings#die-einfuehrung)). {since=0.17.0}
@@ -82,7 +82,7 @@ Admins schalten die Funktion unter **Einstellungen → Instanz → KI** ab, du s
 
 ## Für die ganze Instanz {since=0.13.0}
 
-Admins öffnen **Was braucht deine Instanz?** unter **Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz → Assistent öffnen** {since=0.14.1} oder aus der Übersicht [Instanz einrichten](/administration#instanz-einrichten) {since=0.17.0}. Zu den Fragen kommen zwei:
+Admins öffnen **Was braucht deine Instanz?** unter **Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz → Assistent öffnen …** {since=0.14.1} oder aus der Übersicht [Instanz einrichten](/administration#instanz-einrichten) {since=0.17.0}. Zu den Fragen kommen zwei:
 
 - **Wer kann sich auf deiner Instanz registrieren?** Nur eingeladene Personen oder jeder.
 - **Wie viele Personen werden sie ungefähr nutzen?** Bis 10, bis 100 oder mehr als 100.

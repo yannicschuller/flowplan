@@ -3,7 +3,7 @@ import * as Y from "yjs";
 import { Node } from "prosemirror-model";
 import { updateYFragment } from "y-prosemirror";
 import { all, one, run, id } from "./db";
-import { cleanHtml, htmlState, stateHtml, htmlJson } from "./document-server";
+import { cleanHtml, htmlState, htmlJson } from "./document-server";
 import { documentSchema } from "./document-schema";
 
 // Live editing for guests. Each share link works on its own projection of
@@ -84,4 +84,3 @@ export function newProjection(html: string) {
   Y.applyUpdate(doc, htmlState(html));
   return { doc, pgen: id() };
 }
-export { stateHtml };

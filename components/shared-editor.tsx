@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useEffect, useRef, useState } from "react";
 import {
   CheckSquare,
@@ -88,6 +89,7 @@ export default function SharedEditor({
   presence?: { token: string; pageId: string; rowId?: string; clientId: string };
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const [diagram, setDiagram] = useState<DiagramTarget | null>(null);
   const [math, setMath] = useState<MathTarget | null>(null);
   // The "/" menu (#278), as in the app: typed in the text ("inline", the
@@ -402,6 +404,7 @@ export default function SharedEditor({
   return (
     <div className="shared-rich-editor">
       <div
+        ref={toolbarKeys}
         className="editor-toolbar shared-toolbar"
         role="toolbar"
         aria-label={t("Textformatierung", "Text formatting")}

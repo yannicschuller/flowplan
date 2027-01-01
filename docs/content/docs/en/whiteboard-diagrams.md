@@ -29,6 +29,30 @@ Drag a topic with the mouse or a pen: its subtopics come along. Onto another top
 
 People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
 
+## Board by keyboard {since=0.18.0}
+
+While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>):
+
+| Key | Effect |
+| --- | --- |
+| <kbd>⌘</kbd> + arrow key | Select the next or previous element, frames together with what lies in them |
+| <kbd>⌘</kbd> <kbd>Home</kbd> / <kbd>End</kbd> | First / last element |
+| <kbd>Enter</kbd> | Open the selected element: write its text, open a comment, card or table, or the details of a device |
+| Tool key, then <kbd>Enter</kbd> | Insert the element in the middle of the view; stamps and comments on the element you select after the tool key |
+| <kbd>⇧</kbd> <kbd>F10</kbd> | To the bar of the selected element, <kbd>Esc</kbd> leads back |
+| <kbd>Esc</kbd>, then <kbd>Tab</kbd> | Clear the selection and leave the board |
+
+Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped.
+
+## Size and connections without dragging {since=0.18.0}
+
+The **…** button (**More**) in the bar of a selected element changes what otherwise only the handles do:
+
+- **Size …**: width, height and rotation in degrees as numbers. Sticky notes, images and emojis keep their proportions, rotated elements their centre. Fields an element does not have are left out: a frame cannot be rotated, and the height of a text that grows follows its lines.
+- **Start …** and **End …** (connectors): choose the element this end is attached to. **Not connected** detaches it and leaves it where it is.
+
+Racks and devices change their height in whole rack units in their details.
+
 ## Diagrams: shape libraries
 
 **Shape library** under **+** (or **More shapes …** in the shape menu) opens a searchable side panel – a sheet from the bottom on phones. A click or <kbd>Enter</kbd> puts the shape in the middle of the view, or drag it where you want it; arrow keys move between the shapes. Search works in English and German (“decision”, “Raute”, “gateway” …). The library stays open when you switch to another page and come back – with the chosen category and at the same spot; the search starts empty. On phones it does not open by itself. {since=0.14.0}
@@ -121,4 +145,4 @@ When copying, duplicating and pasting, links point to the frames copied along; a
 
 A double click or **Edit timeline** opens the settings: title, scale (**weeks**, **months**, **quarters**), period (up to about three years), today marker, lanes and bars with title, lane, dates and colour (up to 40 lanes and 400 bars).
 
-As the **source** you can choose a **database** instead of own bars: records with a date become bars (start, optional end), a select property provides the lanes. The timeline is live: it shows the current state, and anyone who may edit the records moves a record's dates by moving its bar (a time of day is kept). Everyone sees only the records they may read in the database; the records are not stored in the board and therefore do not appear in the board's exports or search.
+As the **source** you can choose a **database** instead of its own bars: records with a date become bars (start, optional end), a select property provides the lanes. The timeline is live: it shows the current state, and anyone who may edit the records moves a record's dates by moving its bar (a time of day is kept). Everyone sees only the records they may read in the database; the records are not stored in the board and therefore do not appear in the board's exports or search.

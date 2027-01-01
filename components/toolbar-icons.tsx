@@ -6,7 +6,9 @@
 // entries there (`commands`) – keep them in step.
 import type { ComponentType, ReactNode } from "react";
 import {
+  ArrowDown,
   ArrowsClockwise,
+  ArrowUp,
   ArrowUUpLeft,
   ArrowUUpRight,
   Books,
@@ -88,8 +90,8 @@ export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "li
   orderedList: () => <ListNumbers />,
   taskList: () => <CheckSquare />,
   taskDue: () => <CalendarBlank />,
-  blockUp: () => <span aria-hidden>↑</span>,
-  blockDown: () => <span aria-hidden>↓</span>,
+  blockUp: () => <ArrowUp />,
+  blockDown: () => <ArrowDown />,
   indent: () => <TextIndent />,
   outdent: () => <TextOutdent />,
   outline: () => <TreeView />,

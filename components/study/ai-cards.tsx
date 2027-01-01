@@ -11,12 +11,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsClockwise, PencilSimple, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Modal, api, needsConnection } from "../ui";
 import { confirmDiscard } from "../confirm-dialog";
 import { Select } from "../select";
 import { AiProviderFooter } from "../ai-context";
 import { studyZoneNow } from "./focus";
 import { browserZone } from "@/lib/date-values";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { addAiFlashcards, proposeAiFlashcards } from "@/lib/ai/client";
 import { AI_CARDS_MAX, AI_CARD_TYPES, type AiCardType, type CardSuggestion, type FlashcardSourceInput, type ProposeCardsResult } from "@/lib/ai/flashcards-shared";
 import { parseClozeText } from "@/lib/study-cloze";
@@ -325,25 +327,9 @@ export function StudyAiCards({
                     <input type="radio" name="study-ai-pages" checked={!!range} onChange={() => setRange(start.file?.pages || { from: 1, to: Math.min(pageCount || 1, 10) })} />
                     {t("Seiten von", "Pages from")}
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={pageCount || undefined}
-                    value={range?.from ?? ""}
-                    disabled={!range}
-                    aria-label={t("Erste Seite", "First page")}
-                    onChange={(e) => range && setRange({ ...range, from: Number(e.target.value) })}
-                  />
+                  <NumberInput min={1} max={pageCount || undefined} value={range?.from} disabled={!range} aria-label={t("Erste Seite", "First page")} live onValue={(from) => range && setRange({ ...range, from })} />
                   <span>{t("bis", "to||range")}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={pageCount || undefined}
-                    value={range?.to ?? ""}
-                    disabled={!range}
-                    aria-label={t("Letzte Seite", "Last page")}
-                    onChange={(e) => range && setRange({ ...range, to: Number(e.target.value) })}
-                  />
+                  <NumberInput min={1} max={pageCount || undefined} value={range?.to} disabled={!range} aria-label={t("Letzte Seite", "Last page")} live onValue={(to) => range && setRange({ ...range, to })} />
                 </span>
                 {range && pages && (
                   <p className="muted" role="status">
@@ -351,7 +337,7 @@ export function StudyAiCards({
                       ? t("Die Seiten werden gelesen …", "Reading the pages …")
                       : !pagesText.trim()
                         ? t("Auf diesen Seiten steht kein lesbarer Text (z. B. ein Scan). Mit „Alle Seiten“ nimmt Flowplan den erkannten Text der Datei.", "These pages have no readable text (a scan, for example). With “All pages” Flowplan takes the file’s recognised text.")
-                        : t(`Seiten ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString()} Zeichen`, `Pages ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString()} characters`)}
+                        : t(`Seiten ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString(LOCALE_TAG)} Zeichen`, `Pages ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString(LOCALE_TAG)} characters`)}
                   </p>
                 )}
               </fieldset>
@@ -396,7 +382,7 @@ export function StudyAiCards({
               )}
               <label>
                 {t("Höchstens", "At most")}
-                <input type="number" min={1} max={AI_CARDS_MAX} value={count} onChange={(e) => setCount(Math.max(1, Math.min(AI_CARDS_MAX, Math.round(Number(e.target.value)) || 1)))} />
+                <NumberInput min={1} max={AI_CARDS_MAX} value={count} onValue={setCount} />
               </label>
             </div>
             <fieldset className="study-ai-types">
@@ -419,8 +405,8 @@ export function StudyAiCards({
             {estimate && (
               <p className="muted study-ai-estimate">
                 {estimate.parts > 1
-                  ? t(`Etwa ${estimate.tokens.toLocaleString()} Tokens in ${estimate.parts} Teilen.`, `About ${estimate.tokens.toLocaleString()} tokens in ${estimate.parts} parts.`)
-                  : t(`Etwa ${estimate.tokens.toLocaleString()} Tokens.`, `About ${estimate.tokens.toLocaleString()} tokens.`)}
+                  ? t(`Etwa ${estimate.tokens.toLocaleString(LOCALE_TAG)} Tokens in ${estimate.parts} Teilen.`, `About ${estimate.tokens.toLocaleString(LOCALE_TAG)} tokens in ${estimate.parts} parts.`)
+                  : t(`Etwa ${estimate.tokens.toLocaleString(LOCALE_TAG)} Tokens.`, `About ${estimate.tokens.toLocaleString(LOCALE_TAG)} tokens.`)}
               </p>
             )}
             <p className="muted">
@@ -506,7 +492,7 @@ export function StudyAiCards({
                 <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("z. B. Kapitel 3", "e.g. Chapter 3")} />
               </label>
               <p className="muted">
-                {t("Ziel:", "Target:")} {deck === NEW_DECK ? t(`neuer Stapel „${newTitle}“`, `new deck “${newTitle}”`) : `„${deckTitle(deck)}“`}
+                {t("Ziel:", "Target:")} {deck === NEW_DECK ? t(`neuer Stapel „${newTitle}“`, `new deck “${newTitle}”`) : t(`„${deckTitle(deck)}“`, `“${deckTitle(deck)}”`)}
               </p>
             </div>
           </>

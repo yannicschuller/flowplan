@@ -25,6 +25,7 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
   const [status, run] = useSaveState();
   const type = data.types.find((x) => x.id === typeId) ?? data.types[0];
   if (!type) return null;
+  const nameOf = (l: OneTimeLink) => l.note || data.types.find((x) => x.id === l.typeId)?.name || "";
   const create = () =>
     run(async () => {
       setMade(await api<{ id: string; url: string }>("/api/command", { action: "appointments.link", typeId: type.id, days, note: note.trim() }));
@@ -90,7 +91,7 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
           {data.links.map((l) => (
             <li key={l.id}>
               <span>
-                <strong>{l.note || data.types.find((x) => x.id === l.typeId)?.name}</strong>
+                <strong>{nameOf(l)}</strong>
                 <small>
                   {l.note && `${data.types.find((x) => x.id === l.typeId)?.name ?? ""} · `}
                   {l.state === "over" ? t(`Abgelaufen am ${dayText(l.expires)}`, `Ended on ${dayText(l.expires)}`) : t(`Gültig bis ${dayText(l.expires)}`, `Valid until ${dayText(l.expires)}`)}
@@ -100,7 +101,7 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
                 <StatusBadge tone={l.state === "open" ? "ok" : l.state === "held" ? "warn" : "off"}>
                   {{ open: t("Offen", "Open||link"), held: t("Wird gerade gebucht", "Being booked"), used: t("Benutzt", "Used||link"), over: t("Abgelaufen", "Ended||link") }[l.state]}
                 </StatusBadge>
-                <button type="button" className="button compact" disabled={status.state === "saving"} onClick={() => void withdraw(l)}>
+                <button type="button" className="button compact" aria-label={l.state === "over" || l.state === "used" ? t(`Entfernen: ${nameOf(l)}`, `Remove: ${nameOf(l)}`) : t(`Zurückziehen: ${nameOf(l)}`, `Withdraw: ${nameOf(l)}`)} disabled={status.state === "saving"} onClick={() => void withdraw(l)}>
                   {l.state === "over" || l.state === "used" ? t("Entfernen", "Remove") : t("Zurückziehen", "Withdraw")}
                 </button>
               </span>

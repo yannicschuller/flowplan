@@ -12,6 +12,7 @@
 // language of each side, what is read by itself, sound on cards.
 import { useEffect, useState } from "react";
 import { useLocale, useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { localeTag } from "@/lib/i18n";
 import { Select } from "../select";
 import { SPEAK_AUTO, formatSteps, parseSteps, type DeckOptions } from "@/lib/study-schema";
@@ -88,18 +89,18 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
   const number = (key: "maxInterval" | "leechThreshold", label: string, min: number, max: number) => (
     <label>
       {label}
-      <input
-        type="number"
+      <NumberInput
         min={min}
         max={max}
-        value={value[key] ?? ""}
+        value={value[key]}
         placeholder={own ? String(defaults![key]) : undefined}
-        onChange={(e) => {
+        // Own options: empty is the deck's.
+        empty={own}
+        live
+        onValue={(n: number | null) => {
           const next = { ...value };
-          const n = Math.round(Number(e.target.value));
-          if (!e.target.value.trim() || !Number.isFinite(n)) {
-            if (own) delete next[key];
-          } else next[key] = Math.min(max, Math.max(min, n));
+          if (n === null) delete next[key];
+          else next[key] = n;
           change(next);
         }}
       />

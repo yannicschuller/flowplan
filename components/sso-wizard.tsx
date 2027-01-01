@@ -59,6 +59,7 @@ import { showToast } from "./toast";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { useAdminData } from "./settings/admin-context";
 import type { DirectoryOverview } from "./admin-directory";
+import { invalid } from "@/lib/field-error";
 import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, type SummaryRow } from "./setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
@@ -360,10 +361,17 @@ function ConnectionStep({
 }: StepProps & { scimToken: { name: string; token: string } | null; busy: string; error: string; onCreateToken: (name: string) => Promise<void> }) {
   const t = useT();
   const [tokenName, setTokenName] = useState("");
-  const [touched, setTouched] = useState(false);
-  const problems = ssoDraftProblems(draft);
+  // What is wrong with a field is said once it was left.
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const preset = oidcPreset(draft.preset);
-  const show = touched && problems.length > 0;
+  // The issuer is made of the preset's fields: the first empty one is meant.
+  const issuerField = preset.fields.find((key) => !draft.fields[key]?.trim()) ?? preset.fields[0];
+  const problems = ssoDraftProblems(draft).map((problem) => ({ problem, field: problem === "issuer" || problem === "issuerHttp" ? (issuerField ?? "") : problem }));
+  const shown = problems.filter(({ field }) => left.has(field));
+  const tied = (field: FieldKey | SsoDraftProblem) => ({
+    onBlur: () => setLeft((now) => new Set(now).add(field)),
+    ...invalid(`sso-problem-${field}`, shown.some((p) => p.field === field)),
+  });
   if (draft.kind === "scim")
     return (
       <div className="setup-step">
@@ -396,22 +404,22 @@ function ConnectionStep({
   const field = (key: FieldKey) => (
     <label key={key} className={key === "issuer" ? "wide" : undefined}>
       {fieldLabel(t, key)}
-      <input value={draft.fields[key] ?? ""} spellCheck={false} autoComplete="off" placeholder={preset.examples[key]} onBlur={() => setTouched(true)} onChange={(e) => change({ fields: { ...draft.fields, [key]: e.target.value } })} />
+      <input value={draft.fields[key] ?? ""} spellCheck={false} autoComplete="off" placeholder={preset.examples[key]} {...tied(key)} onChange={(e) => change({ fields: { ...draft.fields, [key]: e.target.value } })} />
     </label>
   );
   return (
-    <div className="setup-step" onBlur={() => setTouched(true)}>
+    <div className="setup-step">
       {draft.kind === "oidc" ? (
         <>
           <div className="setup-fields">
             {preset.fields.map(field)}
             <label className="wide">
               {t("Client-ID", "Client ID")}
-              <input value={draft.clientId} spellCheck={false} autoComplete="off" onChange={(e) => change({ clientId: e.target.value })} />
+              <input {...tied("clientId")} value={draft.clientId} spellCheck={false} autoComplete="off" onChange={(e) => change({ clientId: e.target.value })} />
             </label>
             <label className="wide">
               {t("Client-Secret", "Client secret")}
-              <input type="password" value={draft.clientSecret} autoComplete="new-password" onChange={(e) => change({ clientSecret: e.target.value })} />
+              <input {...tied("clientSecret")} type="password" value={draft.clientSecret} autoComplete="new-password" onChange={(e) => change({ clientSecret: e.target.value })} />
               <small>{t("Bleibt in diesem Browser: Flowplan speichert es nicht und schickt es nirgendwohin. Es kommt nur in die Zeilen, die du kopierst.", "Stays in this browser: Flowplan does not store it or send it anywhere. It only goes into the lines you copy.")}</small>
             </label>
           </div>
@@ -421,7 +429,7 @@ function ConnectionStep({
         <div className="setup-fields">
           <label className="wide">
             {t("Server", "Server")}
-            <input value={draft.ldapUrl} spellCheck={false} autoComplete="off" placeholder="ldaps://ldap.example.org" onChange={(e) => change({ ldapUrl: e.target.value })} />
+            <input {...tied("ldapUrl")} value={draft.ldapUrl} spellCheck={false} autoComplete="off" placeholder="ldaps://ldap.example.org" onChange={(e) => change({ ldapUrl: e.target.value })} />
           </label>
           <div className="setup-switch-row setup-field wide">
             <span>
@@ -432,16 +440,16 @@ function ConnectionStep({
           </div>
           <label className="wide">
             {t("Basis-DN", "Base DN")}
-            <input value={draft.baseDn} spellCheck={false} autoComplete="off" placeholder="dc=example,dc=org" onChange={(e) => change({ baseDn: e.target.value })} />
+            <input {...tied("baseDn")} value={draft.baseDn} spellCheck={false} autoComplete="off" placeholder="dc=example,dc=org" onChange={(e) => change({ baseDn: e.target.value })} />
           </label>
           <label>
             {t("Suchkonto (Bind-DN)", "Search account (bind DN)")}
-            <input value={draft.bindDn} spellCheck={false} autoComplete="off" placeholder="cn=flowplan,ou=services,dc=example,dc=org" onChange={(e) => change({ bindDn: e.target.value })} />
+            <input {...tied("bindDn")} value={draft.bindDn} spellCheck={false} autoComplete="off" placeholder="cn=flowplan,ou=services,dc=example,dc=org" onChange={(e) => change({ bindDn: e.target.value })} />
             <small>{t("Leer: anonyme Suche.", "Empty: anonymous search.")}</small>
           </label>
           <label>
             {t("Passwort des Suchkontos", "Search account's password")}
-            <input type="password" value={draft.bindPassword} autoComplete="new-password" onChange={(e) => change({ bindPassword: e.target.value })} />
+            <input {...tied("bindPassword")} type="password" value={draft.bindPassword} autoComplete="new-password" onChange={(e) => change({ bindPassword: e.target.value })} />
             <small>{t("Bleibt in diesem Browser – nur in den Zeilen, die du kopierst.", "Stays in this browser – only in the lines you copy.")}</small>
           </label>
           <label className="wide">
@@ -451,10 +459,12 @@ function ConnectionStep({
           </label>
         </div>
       )}
-      {show && (
+      {shown.length > 0 && (
         <ul className="setup-list setup-field-error" role="status">
-          {problems.map((p) => (
-            <li key={p}>{problemText(t, p)}</li>
+          {shown.map(({ problem, field }) => (
+            <li key={problem} id={`sso-problem-${field}`}>
+              {problemText(t, problem)}
+            </li>
           ))}
         </ul>
       )}
@@ -487,7 +497,7 @@ function TestStep({
   const lines = ssoEnvLines(draft);
   const reload = (
     <button type="button" className="button" disabled={!!busy} onClick={() => void onReload()}>
-      {busy === "reload" ? t("Lädt …", "Loading …") : t("Erneut prüfen", "Check again")}
+      {busy === "reload" ? t("Wird geladen …", "Loading …") : t("Erneut prüfen", "Check again")}
     </button>
   );
   if (draft.kind === "scim") {

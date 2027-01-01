@@ -194,7 +194,7 @@ import { loadView } from "./load-view";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, UserPlus, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, UserPlus, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { captureFieldKey, captureSearchKey, filterCaptureTargets, stepCaptureTarget } from "@/lib/capture-target-keys";
 import { MoveToButton, useMoveMenu, type MoveItem } from "./move-to-menu";
@@ -207,7 +207,7 @@ import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type Fo
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showToast, showUndo, UNDO_COMBO } from "./toast";
-import { eventMatches, isMacPlatform } from "@/lib/keymap";
+import { eventMatches, isMacPlatform, singleKeyOff } from "@/lib/keymap";
 import { compareTimes, dueDay, dueMinutes } from "@/lib/task-order";
 import { valueOnDay } from "@/lib/postpone-options";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -545,7 +545,7 @@ export function MyTasks({
   useEffect(() => {
     if (compact) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || singleKeyOff(e)) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
@@ -904,9 +904,10 @@ export function MyTasks({
   const fetchTargets = () => api<{ databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget }>(`/api/tasks/targets?workspace=${workspaceId}`);
   // The destinations in the panel's order: the own page, the task
   // databases, the journals (#1023: what the search and Alt+↑/↓ go through).
-  type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string | null };
+  const pageTargetIcon = shownPageIcon(personal.pageIcon, "document");
+  type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string };
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
-    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: personal.pageId && personal.pageIcon ? personal.pageIcon : null },
+    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: pageTargetIcon },
     ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
@@ -1690,6 +1691,8 @@ export function MyTasks({
     entry.kind === "task"
       ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
       : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
+  // Records go to the trash, tasks of a page are deleted for good.
+  const onlyRecords = (list: Entry[]) => list.every((entry) => entry.kind === "record");
   type BatchOp = { kind: "due"; due?: string | null; zone?: string } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
   const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
     if (!list.length || batchBusy) return;
@@ -1715,7 +1718,9 @@ export function MyTasks({
           : op.kind === "done"
             ? n === 1 ? t("1 Aufgabe erledigt", "1 task completed") : t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
             : op.kind === "delete"
-              ? n === 1 ? t("1 Aufgabe gelöscht", "1 task deleted") : t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+              ? onlyRecords(list.map((x) => x.entry))
+                ? n === 1 ? t("1 Eintrag in den Papierkorb gelegt", "1 record moved to the trash") : t(`${n} Einträge in den Papierkorb gelegt`, `${n} records moved to the trash`)
+                : n === 1 ? t("1 Aufgabe gelöscht", "1 task deleted") : t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
               : n === 1 ? t(`1 Aufgabe nach „${targetTitle}“ verschoben`, `1 task moved to “${targetTitle}”`) : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
       const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
       if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
@@ -2472,9 +2477,16 @@ export function MyTasks({
       if (isCurrentTarget(choice)) backToField();
       else void chooseTarget(choice.databaseId, choice.journalId);
     };
+    const withIcon = (icon: string, name: string) => (
+      <span className="my-tasks-target-name">
+        <PageIcon name={icon} size={14} />
+        {name}
+      </span>
+    );
     return (
       <ChipPopover
-        icon={<Tray size={15} />}
+        // The same icon as its entry in the list below.
+        icon={<PageIcon name={!target || target.kind === "page" ? pageTargetIcon : shownPageIcon(target.icon, target.kind)} size={15} />}
         label={targetName(target)}
         name={t(`Ziel: ${targetName(target)}`, `Goes to: ${targetName(target)}`)}
         active={!!target && target.kind !== "page"}
@@ -2533,7 +2545,7 @@ export function MyTasks({
             <label data-active={!target || target.kind === "page"}>
               <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
               <span>
-                {pageName}
+                {withIcon(pageTargetIcon, pageName)}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
               </span>
             </label>
@@ -2542,7 +2554,7 @@ export function MyTasks({
             <label data-active="true">
               <input type="radio" name={uid("my-tasks-target")} checked readOnly />
               <span>
-                {targetName(target)}
+                {withIcon(shownPageIcon(target.icon, target.kind), targetName(target))}
                 <small>
                   {target.problem
                     ? t("Nimmt gerade keine Aufgaben an", "Takes no tasks right now")
@@ -2567,14 +2579,7 @@ export function MyTasks({
                   onChange={() => void chooseTarget(choice.databaseId, choice.journalId)}
                 />
                 <span>
-                  {choice.icon === null ? (
-                    choice.name
-                  ) : (
-                    <span className="my-tasks-target-name">
-                      <PageIcon name={choice.icon} size={14} />
-                      {choice.name}
-                    </span>
-                  )}
+                  {withIcon(choice.icon, choice.name)}
                   <small>{choice.detail}</small>
                 </span>
               </label>
@@ -3364,7 +3369,7 @@ export function MyTasks({
             <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
           </button>
           <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
-            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
+            <span className="toolbar-chip-text">{onlyRecords(picked()) ? t("In den Papierkorb", "Move to trash") : t("Löschen", "Delete")}</span>
           </button>
           <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
             {t("Auswahl aufheben", "Clear selection")}

@@ -22,25 +22,8 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
-/* A checkbox beside its text, not the forms' stacked label. */
-.room-picker label.room-show {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--space-2);
+.room-picker > .checkbox-label {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 400;
-}
-.room-show input {
-  flex: none;
-  width: auto;
-  margin-block-start: 3px;
-}
-.room-show small {
-  display: block;
-  color: var(--secondary);
-  font-size: var(--text-sm);
 }
 .room-state {
   display: flex;

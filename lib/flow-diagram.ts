@@ -25,7 +25,6 @@ export const MAX_FLOW_UNIT = 16;
 export const MAX_FLOWS = 200;
 export const MAX_FLOW_NAME = 60;
 export const FLOW_COLORS = ["#4f70d5", "#299287", "#d98a2b", "#8d62bb", "#c26373", "#51849b", "#8c853b", "#2f9e44", "#e0644f", "#1098ad"];
-export const DEFAULT_FLOW = "Hauptjob -> Budget: 2750\nNebenjob -> Budget: 550\nBudget -> Fixkosten: 1100\nBudget -> Sparen: 1250\nBudget -> Konsum: 950";
 
 type Translate = (de: string, en: string) => string;
 export type Flow = { source: string; target: string; value: number };

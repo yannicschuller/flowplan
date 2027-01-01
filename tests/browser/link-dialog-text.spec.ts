@@ -61,7 +61,13 @@ test("the link dialog sets and changes the text with the address, in one undo st
   // Nothing to remove where there is no link.
   await expect(dialog.getByRole("button", { name: "Link entfernen" })).toHaveCount(0);
   await text.fill("schöne Welt");
-  await address.fill("https://a.example/");
+  // What is no address is refused at the field; https:// is added.
+  await address.fill("kein Link");
+  await address.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("gültige URL");
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  await address.fill("a.example/");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
   await address.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(content.locator('a[href="https://a.example/"]')).toHaveText("schöne Welt");

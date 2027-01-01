@@ -69,6 +69,34 @@ test("a dialog opened from a menu entry gives the focus back to the menu's butto
   await expect(button).toBeFocused();
 });
 
+// Its field has the focus before the dialog watches over it; the menu that
+// closes after that used to take it away, behind the open dialog.
+for (const how of ["click", "Enter"] as const)
+  test(`a dialog with a field opened from a sub-menu keeps the focus in the field (${how})`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "the sub-menu of a computer");
+    const { create } = await signedIn(page);
+    await page.goto(`/#page=${await create("document", `Dialogtest ${Date.now()}`)}`);
+    const button = page.getByRole("button", { name: "Seitenaktionen", exact: true });
+    await expect(button).toBeVisible({ timeout: 20_000 });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const more = page.getByRole("menuitem", { name: "Mehr", exact: true });
+    await more.focus();
+    await page.keyboard.press("ArrowRight");
+    const entry = page.getByRole("menuitem", { name: "Als Vorlage speichern …", exact: true });
+    await expect(entry).toBeVisible();
+    await entry.focus();
+    await (how === "Enter" ? page.keyboard.press("Enter") : entry.click());
+    const dialog = page.getByRole("dialog", { name: "Vorlage speichern" });
+    await expect(dialog).toBeVisible();
+    // The menu has gone and given its focus away.
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.waitForTimeout(400);
+    await page.keyboard.type("Besprechung");
+    await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Besprechung");
+    await page.keyboard.press("Escape");
+  });
+
 test("a dialog whose field has the focus from the start gives it back to the text", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "⌘K on a keyboard");
   const { create } = await signedIn(page);

@@ -16,7 +16,7 @@ Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek
 - **Übersicht:** Jedes Buch ist eine Kachel mit Symbol, Cover, Zahl der Seiten und letzter Bearbeitung, in der Reihenfolge des Seitenbaums. Ein Klick zeigt das Inhaltsverzeichnis mit zuklappbaren Kapiteln, **Lesen beginnen** und **Weiterlesen** (die Seite des Buchs, die du zuletzt geöffnet hast).
 - **Lesen:** Über jeder Seite stehen Buch und Kapitel und Pfeile zur vorherigen und nächsten Seite in Lesereihenfolge, unten führt **Weiter** zur nächsten.
 - **Suchen:** Das Suchfeld der Bibliothek sucht nur in diesem Bereich.
-- **Anlegen:** **Neues Buch** in der Übersicht, **Neues Kapitel** im Buch, **+** an einem Kapitel für eine Seite.
+- **Erstellen:** **Neues Buch** in der Übersicht, **Neues Kapitel** im Buch, **+** an einem Kapitel für eine Seite.
 
 Du siehst nur Seiten, die du sehen darfst; Journaltage stehen nicht in der Bibliothek. Über die API schaltet `space.update` mit `library` die Ansicht um, `GET /api/spaces/{spaceId}/library` liefert Bücher und Kapitel.
 

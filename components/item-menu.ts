@@ -5,7 +5,7 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from "react";
 import { haptic } from "@/lib/haptics";
 
-export type ItemMenu<T> = { x: number; y: number; item: T; element: HTMLElement };
+export type ItemMenu<T> = { x: number; y: number; above?: number; item: T; element: HTMLElement };
 
 export function useItemMenu<T>() {
   const [menu, setMenu] = useState<ItemMenu<T> | null>(null);

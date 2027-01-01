@@ -28,7 +28,7 @@ test("page icons come from the icon library in a colour and size", async ({
   await press(dialog.getByRole("tab", { name: "Symbole" }));
   await dialog.getByLabel("Symbole durchsuchen").fill("ziel");
   await press(dialog.getByRole("radio", { name: "Farbe Rot" }));
-  await press(dialog.getByRole("option", { name: "Symbol Target" }));
+  await press(dialog.getByRole("option", { name: "Symbol Ziel" }));
   await expect
     .poll(async () => (await read()).icon)
     .toBe("icon:Target:#d44c47");

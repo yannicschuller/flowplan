@@ -28,9 +28,10 @@ import {
   type JournalSettings,
 } from "./journal-parts";
 import { deviceOffline, isTransient } from "./ui";
+import { flash } from "@/lib/motion";
 import { localDay } from "./journal-day";
 
-export { localDay, localZone } from "./journal-day";
+export { localDay } from "./journal-day";
 
 export type JournalDay = {
   id: string;
@@ -229,9 +230,17 @@ export function JournalView({
   });
   const chooseLayout = (next: "list" | "calendar") => {
     setLayout(next);
+    if (next === "list") setShownDay(null);
     try {
       localStorage.setItem("flowplan:journal-layout", next);
     } catch {}
+  };
+  // The day whose month the heatmap shows on phones; `at` tells one tap from
+  // the next. For this visit only: the layout chosen above stays the choice.
+  const [shownDay, setShownDay] = useState<{ date: string; at: number } | null>(null);
+  const showMonth = (date: string) => {
+    setLayout("calendar");
+    setShownDay((was) => ({ date, at: (was?.at ?? 0) + 1 }));
   };
   const [review, setReview] = useState(false);
   const daysRef = useRef<HTMLDivElement>(null);
@@ -266,10 +275,9 @@ export function JournalView({
   return (
     <div className="journal">
       <div className="journal-toolbar">
-        <div className="journal-layout" role="group" aria-label={t("Darstellung", "Display")}>
+        <div className="segmented" role="group" aria-label={t("Darstellung", "Display")}>
           <button
             type="button"
-            className={layout === "list" ? "active" : ""}
             aria-pressed={layout === "list"}
             onClick={() => chooseLayout("list")}
           >
@@ -277,7 +285,6 @@ export function JournalView({
           </button>
           <button
             type="button"
-            className={layout === "calendar" ? "active" : ""}
             aria-pressed={layout === "calendar"}
             onClick={() => chooseLayout("calendar")}
           >
@@ -424,7 +431,7 @@ export function JournalView({
               </div>
             </>
           )}
-          {showHeatmap && <JournalHeatmap days={days} today={today} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />}
+          {showHeatmap && <JournalHeatmap days={days} today={today} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} onMonth={showMonth} />}
         </section>
       )}
 
@@ -453,7 +460,7 @@ export function JournalView({
 
       <div ref={daysRef} className="journal-days" tabIndex={-1} aria-label={t("Alle Tage", "All days")} role="region">
       {layout === "calendar" ? (
-        <JournalCalendar days={days} today={today} mood={mood?.id} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />
+        <JournalCalendar key={shownDay?.at ?? 0} show={shownDay?.date} days={days} today={today} mood={mood?.id} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />
       ) : past.length ? (
         <JournalList journalId={pageId} days={past} today={today} settings={settings} properties={properties} members={members} onOpen={onOpen} />
       ) : (
@@ -565,13 +572,16 @@ function TrackerTrends({
 // A month as a calendar with the first photo of each day.
 // The grid is lib/journal-nav.ts monthGrid(), as in the day page's month
 // picker (#743): there as here a past day without an entry can be created.
+// `show`: the day to start at, in view and with the focus.
 function JournalCalendar({
+  show,
   days,
   today,
   mood,
   onOpen,
   onCreate,
 }: {
+  show?: string;
   days: JournalDay[];
   today: string;
   mood?: string;
@@ -579,14 +589,22 @@ function JournalCalendar({
   onCreate?: (date: string) => void;
 }) {
   const t = useT();
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [month, setMonth] = useState((show ?? today).slice(0, 7));
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!show || !root.current) return;
+    root.current.scrollIntoView({ block: "center" });
+    const day = root.current.querySelector<HTMLElement>(`[data-day="${show}"]`);
+    (day?.matches("button") ? day : root.current).focus({ preventScroll: true });
+    flash(day);
+  }, [show]);
   const byDate = new Map(days.map((d) => [d.journal_date, d]));
   const first = `${month}-01`;
   const weekdays = weekdayOrder(t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" "), WEEK_START);
   const cells = monthGrid(month, WEEK_START).flat();
   const move = (n: number) => setMonth(shiftMonths(first, n).slice(0, 7));
   return (
-    <section className="journal-calendar" aria-label={t("Kalender", "Calendar")}>
+    <section ref={root} className="journal-calendar" tabIndex={-1} aria-label={t("Kalender", "Calendar")}>
       <header>
         <button type="button" className="icon-button" aria-label={t("Vorheriger Monat", "Previous month")} onClick={() => move(-1)}>
           <CaretLeft size={16} />
@@ -614,6 +632,7 @@ function JournalCalendar({
             <button
               key={date}
               type="button"
+              data-day={date}
               className={`has-entry${date === today ? " today" : ""}${day.image ? " has-image" : ""}`}
               style={day.image ? { backgroundImage: `url(${day.image})` } : undefined}
               aria-label={t(`${longDate.format(utc(date))} öffnen`, `Open ${longDate.format(utc(date))}`)}
@@ -625,6 +644,7 @@ function JournalCalendar({
             <button
               key={date}
               type="button"
+              data-day={date}
               className={`can-create${date === today ? " today" : ""}`}
               aria-label={t(`Eintrag für ${longDate.format(utc(date))} erstellen`, `Create an entry for ${longDate.format(utc(date))}`)}
               title={t("Eintrag erstellen", "Create entry")}
@@ -633,7 +653,7 @@ function JournalCalendar({
               {content}
             </button>
           ) : (
-            <span key={date} className={date === today ? "today" : ""}>
+            <span key={date} data-day={date} className={date === today ? "today" : ""}>
               {content}
             </span>
           );

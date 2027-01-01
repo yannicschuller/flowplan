@@ -15,7 +15,7 @@ Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste. 
 1. **Willkommen**: Sprache und Erscheinungsbild (automatisch, hell oder dunkel). {since=0.16.0} Darunter wählst du ein [Theme](/workspace-appearance#themes), ein eigenes baust du später. {since=0.17.0} Mit [KI](/ai) auf der Instanz wählst du außerdem **Mit KI-Vorschlägen** oder **Ohne KI**; das schaltet KI nur für dich aus. {since=0.16.0}
 2. **Instanz einrichten** (nur in der ersten Einführung eines Admins): **Wer darf ein Konto erstellen?** – nur wer eingeladen ist oder alle, die die Adresse kennen. Darunter steht, was noch rot ist, etwa eine fehlende Sicherung. Alles andere richtest du danach in Ruhe ein ([Instanz einrichten](/administration#instanz-einrichten)). {since=0.17.0}
 3. **Woher kommst du?** **Notion**, **AFFiNE**, **Obsidian**, **Evernote**, **Confluence**, **Google Docs / Word**, **BookStack** {since=0.10.0} oder **Neu anfangen**. Wählst du ein Werkzeug, zeigt Flowplan Schritt für Schritt, wo dort der Export steckt und welche Datei du brauchst, und importiert sie mit **Datei auswählen und importieren** gleich in deinen ersten Bereich – mit Fortschritt und Ergebnis ([Umzug zu Flowplan](/migrate)). {since=0.9.7} Bei BookStack trägst du stattdessen Adresse und API-Token ein ([Von BookStack](/migrate-office#von-bookstack)). {since=0.10.0} Darunter klappst du auf, wie die gewohnten Dinge hier heißen ([Begriffe beim Umzug](/migrate-glossary)). {since=0.17.0}
-4. **Wofür nutzt du Flowplan vor allem?** **Persönlich**, **Team & Wissen**, **Projekte & Tickets**, **Studium & Schreiben** oder **Etwas anderes**. Die Antwort schaltet zum [ruhigen Start](#funktionen-ein-und-ausblenden) ein, was dazu passt; was, steht bei jeder Antwort. Hast du noch keine eigene [Einstellungsstufe](#einstellungsstufen), stellt sie auch die ein. Unter **Gleich Seiten anlegen (optional)** wählst du Seiten zum Start, etwa Aufgabenliste oder Team-Wiki, oder erstellst einen **Beispielbereich**, den du jederzeit wieder entfernen kannst. {since=0.17.0}
+4. **Wofür nutzt du Flowplan vor allem?** **Persönlich**, **Team & Wissen**, **Projekte & Tickets**, **Studium & Schreiben** oder **Etwas anderes**. Die Antwort schaltet zum [ruhigen Start](#funktionen-ein-und-ausblenden) ein, was dazu passt; was, steht bei jeder Antwort. Hast du noch keine eigene [Einstellungsstufe](#einstellungsstufen), stellt sie auch die ein. Unter **Gleich Seiten erstellen (optional)** wählst du Seiten zum Start, etwa Aufgabenliste oder Team-Wiki, oder erstellst einen **Beispielbereich**, den du jederzeit wieder entfernen kannst. {since=0.17.0}
 5. **Alles bereit!** Die angelegten und importierten Seiten zum Öffnen und die wichtigsten Tastenkürzel. {since=0.17.0}
 
 :::
@@ -77,6 +77,10 @@ Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreic
 
 **App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.16.0}
 
+## Kürzel aus einer Taste {since=0.18.0}
+
+Bei Spracheingabe oder nach einem Vertipper kann ein einzelner Buchstabe etwas auslösen, etwa <kbd>E</kbd> in der [Mail](/mail-client). Schalte dann in der [Übersicht der Tastenkürzel](/keyboard-shortcuts#eigene-tastenkuerzel) unter **Überall** den Schalter **Kürzel aus einer Taste** aus: Buchstaben, Ziffern und Satzzeichen allein lösen außerhalb von Textfeldern nichts mehr aus, auch nicht <kbd>G</kbd>, dann <kbd>T</kbd>. Kombinationen mit <kbd>Strg</kbd>, <kbd>⌘</kbd> oder <kbd>Alt</kbd>, die Leertaste, <kbd>Enter</kbd>, <kbd>Esc</kbd>, die Pfeiltasten und <kbd>Entf</kbd> wirken weiter. Das gilt für dich auf allen Geräten.
+
 ## Hilfe und Feedback {since=0.13.0}
 
 Das **?** unten in der Seitenleiste öffnet das Hilfe-Menü mit **Tastenkürzel**, **Dokumentation** und **Feedback**:
@@ -93,7 +97,7 @@ Nutzt du flowplan.org und etwas geht gerade nicht? Ob eine Störung oder Wartung
 
 ### Feedback geht an
 
-Unter **Administration → Wartung & Hinweise** legen Admins fest, wohin **Fehler melden** und **Idee vorschlagen** führen {since=0.13.0}:
+Unter **Einstellungen → Instanz → Wartung & Hinweise** legen Admins fest, wohin **Fehler melden** und **Idee vorschlagen** führen {since=0.13.0}:
 
 - **Flowplan-Projekt (GitHub)** (Standard): die Formulare auf GitHub und der Discord.
 - **Formular dieser Instanz:** eine Formularansicht einer Datenbank, die du sehen kannst und deren Formular aktiviert ist ([Formulare](/forms)). Text- oder Auswahl-Eigenschaften namens **Version**, **Browser**, **Betriebssystem**/**OS**, **Bereich**/**Area** und **Art**/**Type** (Option „Fehler“ oder „Idee“) werden vorausgefüllt. Wer das Formular nicht ausfüllen darf – bei „Nur für Mitglieder“ alle außerhalb seines Arbeitsbereichs –, bekommt einen Hinweis statt einer Fehlerseite. Verschwindet das Formular (gelöscht, Ansicht entfernt, deaktiviert), sind die Einträge aus, und dieser Abschnitt sagt, warum.
@@ -135,7 +139,7 @@ Fährst du mit der Maus über eine Karte oder steht der Fokus darauf, spielt ein
 
 Ausgeblendet heißt: Die Funktion fehlt in **Neue Seite**, im „/“-Menü und in der Formatierungsleiste, in der Schnellsuche, in der Seitenleiste (etwa **Lernen**), bei den Widgets der Startseite und bei **Ansicht hinzufügen**. Bei **KI** verschwinden alle Einstiege in die KI. **Vorhandenes bleibt:** Seiten, Einträge und Ansichten dieser Art – auch die von anderen – siehst und öffnest du weiter über Links, die Seitenleiste und die Suche, und an den Rechten ändert sich nichts. Die Wahl gilt für dein Konto auf allen Geräten.
 
-**Funktionsassistent → Assistent öffnen** stellt ein paar Fragen und schlägt eine Auswahl vor, jede Funktion mit ihrem Grund; geändert wird erst mit **Übernehmen**. Was „aus“ für dich, einen Arbeitsbereich und die Instanz heißt, steht in [Funktionen auswählen](/feature-assistant). {since=0.13.0}
+**Funktionsassistent → Assistent öffnen …** stellt ein paar Fragen und schlägt eine Auswahl vor, jede Funktion mit ihrem Grund; geändert wird erst mit **Übernehmen**. Was „aus“ für dich, einen Arbeitsbereich und die Instanz heißt, steht in [Funktionen auswählen](/feature-assistant). {since=0.13.0}
 
 Neue Konten beginnen mit der Auswahl, die Admins vorgeben ([Funktionen für neue Konten](/administration#instanz)); solange du nichts umschaltest, steht dort **Standard der Instanz**. Hast du selbst gewählt, führt **Standard** zur Vorgabe zurück. Konten, die es schon vorher gab, sehen alles.
 

@@ -6,27 +6,12 @@
 // and dark), a title and description for screen readers, keyboard and
 // touch to read values (arrow keys, tap or drag), and the data as a table
 // below each chart (ChartTable).
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useT } from "./i18n";
 
 import { SERIES, seriesColor } from "@/lib/chart-colors";
 import { shownLabels } from "@/lib/chart-text";
-export { SERIES, Sparkline } from "./sparkline";
-
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
+import { useWidth } from "./use-width";
 
 // 0, a "nice" step and its multiples up to at least max.
 export function niceTicks(max: number, count = 3): number[] {
@@ -67,7 +52,7 @@ export function ChartTable({ caption, head, rows }: { caption: string; head: str
   const t = useT();
   return (
     <details className="vz-table">
-      <summary>{t("Als Tabelle", "As a table")}</summary>
+      <summary className="fold-summary">{t("Als Tabelle", "As a table")}</summary>
       <div className="data-table-scroll">
         <table className="data-table">
           <caption className="sr-only">{caption}</caption>

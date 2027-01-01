@@ -44,7 +44,7 @@ export type OidcProfile = {
 };
 export const PENDING_LINK_SECONDS = 600;
 
-const disabledError = (locale: Locale) => new HttpError(403, translate(locale)("Dieses Konto ist deaktiviert.", "This account is disabled."));
+const disabledError = (locale: Locale) => new HttpError(403, translate(locale)("Dieses Konto ist gesperrt.", "This account is blocked."));
 
 // The account of a known identity (SCIM claim included), or null.
 export async function knownAccount(p: OidcProfile, locale: Locale) {

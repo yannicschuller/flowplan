@@ -21,7 +21,8 @@ import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
+import { Storefront, X } from "@phosphor-icons/react";
+import { FileButton } from "./file-button";
 import { useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
 import { useChanged } from "./use-changed";
@@ -296,10 +297,10 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.kind, source.workspaceId, source.id]);
 
-  function addPictures(files: FileList | null) {
+  function addPictures(files: File[]) {
     setPictureError("");
     const next = [...pictures];
-    for (const file of Array.from(files || [])) {
+    for (const file of files) {
       if (next.length >= 4) {
         setPictureError(t("Höchstens 4 Bilder.", "At most 4 pictures."));
         break;
@@ -459,7 +460,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
   const host = new URL(config.origin).host;
   const note = (n: { code: string; count?: number }) =>
     n.code === "images-dropped"
-      ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Datensatzkarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
+      ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Eintragskarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
       : n.code === "references-cleared"
         ? (n.count === 1 ? t("1 Verweis auf eine Seite, eine Person oder einen Zugang dieses Arbeitsbereichs wird beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.", "1 reference to a page, person or credential of this workspace is matched again or cleared on import. Names of people and the address of this instance are not included.") : t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`))
         : n.code === "theme-fonts"
@@ -561,19 +562,9 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
                 </figure>
               ))}
               {pictures.length < 4 && (
-                <label className="button compact marketplace-add-picture">
+                <FileButton className="button compact" accept="image/png,image/jpeg,image/webp" multiple inputLabel={t("Bild hinzufügen", "Add picture")} onFiles={addPictures}>
                   {t("Bild hinzufügen", "Add picture")}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    hidden
-                    onChange={(e) => {
-                      addPictures(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
+                </FileButton>
               )}
             </div>
             <p className="muted">
@@ -626,21 +617,22 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
               {!!sending.findings?.length && <FindingList findings={sending.findings} />}
             </div>
           )}
+          {/* Short names and no icons: three buttons fit the dialog's width. */}
           <div className="modal-actions marketplace-actions">
             <button type="button" className="button" disabled={!valid || busy} onClick={() => void download()}>
-              <DownloadSimple aria-hidden /> {t("Als Datei herunterladen", "Download as a file")}
+              {t("Herunterladen", "Download")}
             </button>
             <button type={direct ? "button" : "submit"} className={direct ? "button" : "button primary"} disabled={!valid || busy} onClick={direct ? () => openMarketplace() : undefined}>
-              <Storefront aria-hidden /> {busy && !direct ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
+              {busy && !direct ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
             </button>
             {direct === "connect" && (
               <button type="button" className="button primary" disabled={busy} onClick={connectHere}>
-                <PlugsConnected aria-hidden /> {t("Verbinden …", "Connect …")}
+                {t("Verbinden …", "Connect …")}
               </button>
             )}
             {direct === "connected" && (
               <button type="submit" className="button primary" disabled={!valid || busy}>
-                <PaperPlaneTilt aria-hidden /> {sending.step === "building" ? t("Wird erstellt …", "Building …") : sending.step === "submitting" ? t("Wird gesendet …", "Sending …") : t("Zur Prüfung einreichen", "Submit for review")}
+                {sending.step === "building" ? t("Wird erstellt …", "Building …") : sending.step === "submitting" ? t("Wird gesendet …", "Sending …") : t("Einreichen", "Submit||review")}
               </button>
             )}
           </div>
@@ -710,19 +702,9 @@ export function TemplateFileButton({ config, className = "button compact" }: { c
   const t = useT();
   if (!config) return null;
   return (
-    <label className={className}>
+    <FileButton className={className} accept=".flowplan-template,application/zip" inputLabel={t("Vorlage aus Datei importieren …", "Import template from file …")} onFiles={([file]) => openTemplateFile(file)}>
       {t("Vorlage aus Datei importieren …", "Import template from file …")}
-      <input
-        type="file"
-        accept=".flowplan-template,application/zip"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) openTemplateFile(file);
-        }}
-      />
-    </label>
+    </FileButton>
   );
 }
 
@@ -1017,7 +999,7 @@ function ImportDialog({
       : preview.kind === "database"
         ? t(`Eine Datenbankvorlage „${c.name}“ mit ${c.fields} Eigenschaften, ${c.views} Ansichten und ${c.rows} Beispieleinträgen.`, `A database template “${c.name}” with ${c.fields} properties, ${c.views} views and ${c.rows} sample records.`)
         : preview.kind === "whiteboard"
-          ? (c.items === 1 ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit 1 Element (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with 1 element (under “Own templates” of every whiteboard).`) : t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Own templates” of every whiteboard).`))
+          ? (c.items === 1 ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit 1 Element (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with 1 element (under “Your templates” of every whiteboard).`) : t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Your templates” of every whiteboard).`))
           : preview.kind === "workflow"
             ? t(`Eine neue Workflow-Seite „${c.name}“.`, `A new workflow page “${c.name}”.`)
             : preview.kind === "appearance"
@@ -1072,7 +1054,7 @@ function ImportDialog({
           <section className="marketplace-creates">
             <h4>{t("Was entsteht", "What will be created")}</h4>
             {flowlet ? <FlowletImport name={c?.name ?? preview.title} flowlet={flowlet} workspaceId={ws.id} /> : <p>{what}</p>}
-            {preview.kind === "whiteboard" && !!c?.dropped && <p className="muted">{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Datensatzkarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
+            {preview.kind === "whiteboard" && !!c?.dropped && <p className="muted">{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Eintragskarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
             {preview.kind === "appearance" && (
               <p className="marketplace-look">
                 {c?.accent && <span className="marketplace-swatch" style={{ background: c.accent }} aria-hidden />}

@@ -219,7 +219,7 @@ export async function proposeInstanceFeatures(
     ...(notes.length ? { leftOut: notes } : {}),
     settingsFile: setupSettingsFile(config),
     howToApply:
-      "Give the link to an administrator of this instance: opened in the browser while signed in as an administrator, it shows the proposal in the feature assistant; nothing changes until they apply it. The settings file is the same proposal for Administration → Instance → Export / import settings (check first).",
+      "Give the link to an administrator of this instance: opened in the browser while signed in as an administrator, it shows the proposal in the feature assistant; nothing changes until they apply it. The settings file is the same proposal for Settings → Instance → Name & version → Export / import settings (check first).",
   };
 }
 

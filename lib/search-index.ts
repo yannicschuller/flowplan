@@ -103,6 +103,18 @@ function markupText(html: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
+// The same text for people to read (preview cards, the document list): a dot
+// between two blocks, unless the first ends with a mark of its own, so a
+// heading and the text below it do not read as one sentence.
+const BLOCK_END = /<\/(?:p|h[1-6]|li|blockquote|pre|td|th|figcaption|summary|dt|dd)>/gi;
+const BLOCK = "\u001e";
+export function excerptText(html: string) {
+  return htmlText(html.replace(BLOCK_END, ` ${BLOCK} `))
+    .split(BLOCK)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .reduce((text, part) => (!text ? part : `${text}${/[.!?:;,…。！？：]["'”“’»)]?$/.test(text) ? " " : " · "}${part}`), "");
+}
 // The text of a document with its footnotes (kept in the markers).
 export function documentText(html: string) {
   return [htmlText(html), ...footnoteTexts(html)].join(" ");

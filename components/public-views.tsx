@@ -291,7 +291,7 @@ export async function PublicChecklist({
   const doneList = (list: Row[]) =>
     list.length > 0 && (
       <details className="checklist-done">
-        <summary className="checklist-done-toggle">
+        <summary className="fold-summary checklist-done-toggle">
           {t("Erledigt", "Completed")} ({list.length})
         </summary>
         <ul className="checklist-items">{list.map((r) => item(r, true))}</ul>

@@ -17,10 +17,11 @@ import { serverMessage } from "@/lib/server-message";
 import { securityPlaybooks, type PlaybookStep } from "@/lib/security-playbooks";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
+import { Select } from "../../select";
 import { api } from "../../ui";
 import { showToast } from "../../toast";
 import { BarChart, Legend } from "../../charts";
-import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
+import { EmptyState, GroupLoading, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { Kpi, LiveBadge } from "./live";
@@ -192,7 +193,7 @@ function Verdict({ d }: { d: Overview }) {
         {notes.map((note, i) => (
           <p key={i} className="mon-note">
             <Info size={16} aria-hidden />
-            {note}
+            <span>{note}</span>
           </p>
         ))}
       </div>
@@ -207,7 +208,7 @@ function SignInChart({ d }: { d: Overview }) {
     { key: "failures", label: t("fehlgeschlagen", "failed"), values: d.hourly.map((h) => h.failures), color: 1 },
   ];
   return (
-    <SettingGroup title={t("Anmeldungen je Stunde", "Sign-ins per hour")} description={t("Die letzten 24 Stunden – ein Berg roter Balken ist ein Angriff auf Passwörter.", "The last 24 hours – a mountain of red bars is an attack on passwords.")}>
+    <SettingGroup title={t("Anmeldungen je Stunde", "Sign-ins per hour")} description={t("Die letzten 24 Stunden – viele fehlgeschlagene auf einmal sind meist ein Angriff auf Passwörter.", "The last 24 hours – many failed ones at once are usually an attack on passwords.")}>
       <Legend items={series.map((s) => ({ label: s.label, color: s.color }))} />
       <BarChart
         title={t("Anmeldungen je Stunde", "Sign-ins per hour")}
@@ -235,6 +236,11 @@ const kindTitle = (kind: string, t: T) => {
 const person = (p: { name: string; email: string } | null) => (p ? p.name || p.email : "");
 // An event's or incident's detail in the reader's language (#1016).
 const detailText = (detail: string, t: T, kind = "") => securityDetail(detail, t, kind, serverMessage);
+// The network once: some details name it with its count ("203.0.113.0/24: 5").
+const incidentLine = (i: Incident, t: T) => {
+  const detail = detailText(i.detail, t);
+  return [detail, person(i.actor), detail.includes(i.network || " ") ? null : i.network].filter(Boolean).join(" · ");
+};
 
 // A page of the incidents (#535): the first 20 come with the overview;
 // a search, a filter or "Weitere laden" ask the server for their own page,
@@ -337,11 +343,11 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             </button>
           ))}
         </div>
-        <select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
+        <Select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
           <option value="all">{t("Jede Schwere", "Any severity")}</option>
           <option value="critical">{t("Kritisch", "Critical")}</option>
           <option value="warn">{t("Warnung", "Warning")}</option>
-        </select>
+        </Select>
       </div>
       <p className="security-incident-count muted" role="status" aria-live="polite">
         {!list
@@ -416,11 +422,13 @@ function MyAlerts({ alerts }: { alerts: Overview["alerts"] }) {
     <p className="mon-note security-my-alerts">
       <Info size={16} aria-hidden />
       <span>
+        <span>
         {channels.length
           ? t(`Wie du benachrichtigt wirst: ${channels.join(", ")} – ${which}.`, `How you are notified: ${channels.join(", ")} – ${which}.`)
           : t("Wie du benachrichtigt wirst: gar nicht – Vorfälle siehst du nur hier.", "How you are notified: not at all – you only see incidents here.")}
+        </span>
+        <a href="#settings/notifications/kinds">{t("In den Benachrichtigungen ändern", "Change in notifications")}</a>
       </span>
-      <a href="#settings/notifications/kinds">{t("In den Benachrichtigungen ändern", "Change in notifications")}</a>
     </p>
   );
 }
@@ -433,7 +441,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
     <li className={`security-incident ${i.resolvedAt ? "resolved" : i.severity}`}>
       <div className="security-incident-head">
         <StatusBadge tone={i.resolvedAt ? "off" : tone(i.severity)}>
-          {i.resolvedAt ? t("erledigt", "resolved") : i.severity === "critical" ? t("kritisch", "critical") : t("Warnung", "warning")}
+          {i.resolvedAt ? t("Erledigt", "Resolved") : i.severity === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
         </StatusBadge>
         <a className="security-incident-title" href={incidentHref(i.id)}>
           {ruleTitle(i.rule, t)}
@@ -441,7 +449,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
         {i.count > 1 && <span className="muted">× {num(i.count)}</span>}
       </div>
       <p>
-        {[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}
+        {incidentLine(i, t)}
         <br />
         <small className="muted">
           {i.count > 1 ? t(`zuerst ${dateTime(i.firstAt)}, zuletzt ${ago(i.lastAt, t)}`, `first ${dateTime(i.firstAt)}, last ${ago(i.lastAt, t)}`) : dateTime(i.firstAt)}
@@ -449,7 +457,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
         </small>
       </p>
       <div className="security-actions">
-        <a className="button" href={incidentHref(i.id)}>
+        <a className="button compact" href={incidentHref(i.id)}>
           {t("Details & nächste Schritte", "Details & next steps")}
         </a>
         <IncidentActions i={i} act={act} busy={busy} />
@@ -464,28 +472,29 @@ function IncidentActions({ i, act, busy }: { i: Incident; act: Act; busy: boolea
   return (
     <>
       {i.resolvedAt ? (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.reopen", id: i.id })}>
+        <button type="button" className="button compact" disabled={busy} onClick={() => void act({ action: "incident.reopen", id: i.id })}>
           {t("Wieder öffnen", "Reopen")}
         </button>
       ) : (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "incident.resolve", id: i.id })}>
-          {t("Erledigt", "Resolved")}
+        <button type="button" className="button compact" disabled={busy} onClick={() => void act({ action: "incident.resolve", id: i.id })}>
+          {t("Als erledigt markieren", "Mark as resolved")}
         </button>
       )}
-      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={act} busy={busy} />}
-      {!i.resolvedAt && i.actor && <EndSessions actor={i.actor} act={act} busy={busy} />}
-      {!i.resolvedAt && i.actor && <DisableAccount actor={i.actor} act={act} busy={busy} />}
+      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={act} busy={busy} look="button compact" />}
+      {!i.resolvedAt && i.actor && <EndSessions actor={i.actor} act={act} busy={busy} look="button compact" />}
+      {!i.resolvedAt && i.actor && <DisableAccount actor={i.actor} act={act} busy={busy} look="button compact" />}
     </>
   );
 }
 
 type Actor = NonNullable<Incident["actor"]>;
-function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boolean }) {
+// `look`: the class of the buttons – words in tables and steps, framed beside other buttons.
+function EndSessions({ actor, act, busy, look = "text-button" }: { actor: Actor; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   return (
     <button
       type="button"
-      className="text-button"
+      className={look}
       disabled={busy}
       onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End||sessions"), ask: true })}
     >
@@ -493,16 +502,16 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
     </button>
   );
 }
-function DisableAccount({ actor, act, busy }: { actor: Actor; act: Act; busy: boolean }) {
+function DisableAccount({ actor, act, busy, look = "text-button" }: { actor: Actor; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   return (
     <button
       type="button"
-      className="text-button"
+      className={look}
       disabled={busy}
-      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable"), ask: true })}
+      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter „Benutzer“ lässt es sich wieder entsperren.`, `Block the account of ${person(actor)}? All sessions and tokens end; you can unblock it again under “Users”.`), confirm: t("Sperren", "Block||account"), ask: true })}
     >
-      {t("Konto sperren", "Disable account")}
+      {t("Konto sperren", "Block account")}
     </button>
   );
 }
@@ -571,7 +580,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
   }, [id, version, listed?.count, listed?.lastAt, listed?.resolvedAt]);
   useEffect(() => {
     document.getElementById("incident-title")?.focus({ preventScroll: false });
-  }, [id]);
+  }, [id, d?.incident.id]);
   // Actions answer with the overview; the page then loads the incident again.
   const actHere: Act = async (body, question, done) => {
     const worked = await act(body, question, done);
@@ -628,12 +637,12 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
       {back}
       <header className="security-incident-page-head">
         <StatusBadge tone={i.resolvedAt ? "off" : tone(i.severity)}>
-          {i.resolvedAt ? t("erledigt", "resolved") : i.severity === "critical" ? t("kritisch", "critical") : t("Warnung", "warning")}
+          {i.resolvedAt ? t("Erledigt", "Resolved") : i.severity === "critical" ? t("Kritisch", "Critical") : t("Warnung", "Warning")}
         </StatusBadge>
         <h2 id="incident-title" tabIndex={-1}>
           {ruleTitle(i.rule, t)}
         </h2>
-        <p>{[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}</p>
+        <p>{incidentLine(i, t)}</p>
         <div className="security-actions">
           <IncidentActions i={i} act={actHere} busy={busy} />
         </div>
@@ -787,10 +796,10 @@ type Blocked = Incident["blocked"];
 // The events table has no block state (`blocked` left out): there the
 // buttons stay, and the block shows under Sperren.
 const NOT_BLOCKED: Blocked = { address: null, network: null };
-function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { address: string; network: string; blocked?: Blocked; act: Act; busy: boolean }) {
+function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy, look = "text-button" }: { address: string; network: string; blocked?: Blocked; act: Act; busy: boolean; look?: string }) {
   const t = useT();
   const lift = (id: string, done: string) => (
-    <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id }, undefined, done)}>
+    <button type="button" className={look} disabled={busy} onClick={() => void act({ action: "block.remove", id }, undefined, done)}>
       {t("Sperre aufheben", "Unblock")}
     </button>
   );
@@ -805,7 +814,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
       ) : (
         <button
           type="button"
-          className="text-button"
+          className={look}
           disabled={busy}
           onClick={() =>
             void act(
@@ -827,7 +836,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
         ) : (
           <button
             type="button"
-            className="text-button"
+            className={look}
             disabled={busy}
             onClick={() =>
               void act(
@@ -896,26 +905,40 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
   const [kind, setKind] = useState("");
   const [page, setPage] = useState<EventPage | null>(null);
   const [loading, setLoading] = useState(false);
+  // The chosen filter's events could not be loaded: not "none".
+  const [failed, setFailed] = useState<unknown>(null);
+  // The newest request counts: an older answer that arrives later is dropped.
+  const asked = useRef(0);
   const filtered = severity !== "all" || kind !== "";
   // The first page follows the live overview; filters and "more" load their own.
   const shown = page ?? (filtered ? { events: [], more: false } : first);
   const load = async (next: { severity: string; kind: string }, before?: number) => {
+    const request = ++asked.current;
     setLoading(true);
+    setFailed(null);
+    if (!before) setPage(null);
     try {
       const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(before ? { before: String(before) } : {}) });
       const answer = await api<EventPage>(`${URL}?${query}`);
-      setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
+      if (request !== asked.current) return;
+      setPage(before ? { events: [...shown.events, ...answer.events], more: answer.more } : answer);
     } catch (e) {
-      onError((e as Error).message);
+      if (request !== asked.current) return;
+      if (before) onError((e as Error).message);
+      else setFailed(e);
     } finally {
-      setLoading(false);
+      if (request === asked.current) setLoading(false);
     }
   };
   const filter = (next: { severity: string; kind: string }) => {
     setSeverity(next.severity);
     setKind(next.kind);
-    if (next.severity === "all" && !next.kind) setPage(null);
-    else void load(next);
+    if (next.severity === "all" && !next.kind) {
+      asked.current++;
+      setPage(null);
+      setFailed(null);
+      setLoading(false);
+    } else void load(next);
   };
   return (
     <SettingGroup id="events" title={t("Ereignisse", "Events")} description={t("Jedes sicherheitsrelevante Ereignis der Instanz, das neueste zuerst.", "Every security-relevant event of the instance, newest first.")}>
@@ -934,19 +957,19 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             </button>
           ))}
         </div>
-        <select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
+        <Select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
           {GROUPS.map(([value, deLabel, enLabel]) => (
             <option key={value} value={value}>
               {t(deLabel, enLabel)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <ResponsiveTable<SecurityEventRow>
         label={t("Sicherheitsereignisse", "Security events")}
         rows={shown.events}
         rowKey={(e) => String(e.id)}
-        empty={loading ? <p className="muted">{t("Wird geladen …", "Loading …")}</p> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
+        empty={loading || failed ? <GroupLoading error={failed} onRetry={() => void load({ severity, kind })} /> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
         columns={[
           { key: "at", header: t("Zeit", "Time||moment"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {
@@ -1008,7 +1031,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
+              <button type="button" className="text-button" aria-label={`${t("Sitzungen beenden", "End sessions")}: ${s.name || s.email}`} disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -1021,7 +1044,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
 
 function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view"), collect: t("Dateien schicken", "send files") };
+  const roles: Record<string, string> = { editor: t("Bearbeiten", "Edit"), commenter: t("Kommentieren", "Comment"), viewer: t("Ansehen", "View||role"), collect: t("Dateien schicken", "Send files") };
   return (
     <SettingGroup
       id="access"
@@ -1050,7 +1073,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}: ${r.name}`} disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1071,7 +1094,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Widerrufen", "Revoke")}: ${r.owner || r.email}`} disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1093,7 +1116,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Löschen", "Delete")}: ${r.name}, ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                 {t("Löschen", "Delete")}
               </button>
             ),
@@ -1112,7 +1135,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Veröffentlichung beenden", "Stop publishing")}: ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                 {t("Veröffentlichung beenden", "Stop publishing")}
               </button>
             ),
@@ -1146,7 +1169,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (b) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
+              <button type="button" className="text-button" aria-label={`${t("Aufheben", "Lift")}: ${b.label}`} disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
                 {t("Aufheben", "Lift")}
               </button>
             ),
@@ -1169,13 +1192,13 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </label>
         <label>
           {t("Dauer", "Duration")}
-          <select value={hours} onChange={(e) => setHours(e.target.value)}>
+          <Select value={hours} onChange={(e) => setHours(e.target.value)}>
             <option value="1">{t("1 Stunde", "1 hour")}</option>
             <option value="24">{t("24 Stunden", "24 hours")}</option>
             <option value="168">{t("7 Tage", "7 days")}</option>
             <option value="720">{t("30 Tage", "30 days")}</option>
             <option value="">{t("unbefristet", "indefinitely")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}

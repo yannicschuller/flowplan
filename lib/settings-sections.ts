@@ -98,7 +98,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Speicher", en: "Storage" }, keywords: { de: "speicherplatz belegt voll dateien bilder", en: "space used full files images" }, anchor: "storage" },
       { title: { de: "Größte Datei beim Hochladen", en: "Largest upload" }, keywords: { de: "upload hochladen dateigröße", en: "upload file size" }, anchor: "upload" },
-      { title: { de: "Eigene Arbeitsbereiche", en: "Own workspaces" }, keywords: { de: "anzahl grenze", en: "number limit" }, anchor: "workspaces" },
+      { title: { de: "Eigene Arbeitsbereiche", en: "Owned workspaces" }, keywords: { de: "anzahl grenze", en: "number limit" }, anchor: "workspaces" },
       {
         title: { de: "KI-Kontingent", en: "AI quota" },
         keywords: { de: "kontingent limit grenze tokens kosten übrig verbraucht zurückgesetzt", en: "quota limit tokens cost left used remaining reset" },
@@ -263,7 +263,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "beginner",
       },
       {
-        title: { de: "Symbole unten in der Seitenleiste", en: "Symbols at the bottom of the sidebar" },
+        title: { de: "Symbole unten in der Seitenleiste", en: "Icons at the bottom of the sidebar" },
         keywords: {
           de: "seitenleiste leiste symbole icons werkzeuge ausblenden einblenden vorlagen medien lernen tags graph papierkorb einstellungen tastenkürzel aufgeräumt",
           en: "sidebar toolbar symbols icons tools hide show templates media study tags graph trash settings keyboard shortcuts tidy",
@@ -446,7 +446,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "personal",
     icon: "Sparkle",
     title: { de: "KI", en: "AI" },
-    description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, an own provider and what the AI may access." },
+    description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, your own provider and what the AI may access." },
     keywords: { de: "ki künstliche intelligenz anbieter ollama openai schlüssel zugriff", en: "ai artificial intelligence provider ollama openai key access" },
     entries: [
       {
@@ -711,7 +711,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
       { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
-      { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
+      { title: { de: "Eigene Schriften", en: "Custom fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
     ],
   },
   {
@@ -822,7 +822,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "workspace",
     icon: "PuzzlePiece",
     title: { de: "Block-Erweiterungen", en: "Block extensions" },
-    description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and own block types from allowed web addresses." },
+    description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and custom block types from allowed web addresses." },
     keywords: { de: "erweiterungen plugins blöcke flowlets eigene blöcke zip", en: "extensions plugins blocks flowlets custom blocks zip" },
     entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }, { title: { de: "Nach Updates für Flowlets suchen", en: "Look for Flowlet updates" }, keywords: { de: "aktualisieren neue version täglich marketplace", en: "update new version daily marketplace" }, anchor: "flowlet-updates" }],
   },
@@ -948,7 +948,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Konten der Instanz: Status, Grenzen, Sitzungen, Sperren und Löschen.", en: "Accounts of the instance: state, limits, sessions, blocking and deleting." },
     keywords: { de: "benutzer konten personen sperren deaktivieren aktivieren inaktiv sitzungen admin grenzen speicher passwort zurücksetzen löschen", en: "users accounts people block disable enable inactive sessions admin limits storage reset password delete" },
     entries: [
-      { title: { de: "Konto deaktivieren", en: "Disable account" }, keywords: { de: "sperren", en: "block lock" } },
+      { title: { de: "Konto sperren", en: "Block account" }, keywords: { de: "deaktivieren entsperren", en: "disable lock suspend unblock" } },
       { title: { de: "Grenzen einer Person", en: "Limits of a person" }, keywords: { de: "speicher upload", en: "storage upload" } },
       { title: { de: "Link zum Zurücksetzen des Passworts", en: "Password reset link" } },
       { title: { de: "Konten zusammenführen", en: "Merge accounts" }, keywords: { de: "doppelt duplikat sso verbinden", en: "duplicate sso link merge" } },
@@ -984,7 +984,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "people",
     icon: "Stack",
     title: { de: "Arbeitsbereiche", en: "Workspaces" },
-    description: { de: "Alle Arbeitsbereiche mit Belegung und eigenem Speicherkontingent.", en: "All workspaces with usage and own storage quota." },
+    description: { de: "Alle Arbeitsbereiche mit Belegung und eigenem Speicherkontingent.", en: "All workspaces with usage and their own storage quota." },
     keywords: { de: "arbeitsbereiche kontingent speicher belegung voll", en: "workspaces quota storage usage full" },
   },
   {
@@ -1200,7 +1200,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Was Besucher auf veröffentlichten und geteilten Seiten melden – prüfen, Veröffentlichung beenden oder abweisen.", en: "What visitors report on published and shared pages – review, end the publication or dismiss." },
     keywords: {
       de: "melden meldung inhalt melden rechtswidrig missbrauch urheberrecht phishing spam dsa digital services act notice and action veröffentlichung beenden freigabe deaktivieren konto sperren abweisen begründung",
-      en: "report reports report content illegal abuse copyright phishing spam dsa digital services act notice and action end publication disable share suspend account dismiss statement of reasons",
+      en: "report reports report content illegal abuse copyright phishing spam dsa digital services act notice and action end publication disable share block suspend account dismiss statement of reasons",
     },
     entries: [
       { title: { de: "Offene Meldungen", en: "Open reports" }, anchor: "list" },

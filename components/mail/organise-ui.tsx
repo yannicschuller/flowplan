@@ -7,6 +7,7 @@
 // cannot act on them.
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretUp, Info, PaperPlaneTilt, Plus, Trash, X } from "@phosphor-icons/react";
+import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import {
   fromLocalInput,
@@ -32,7 +33,7 @@ import { folderName } from "./folder-icon";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import type { Organiser } from "./organise";
 
-const formatWhen = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const formatWhen = (ms: number) => formatDateTime(ms, LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function DeviceNote({ text }: { text: string }) {
   return (
@@ -186,7 +187,7 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
                         {account(s.accountId)}
                       </span>
                       <span className={s.error ? "form-error" : "muted"}>{s.error ? t(`Nicht gesendet: ${s.error}`, `Not sent: ${s.error}`) : formatWhen(s.due)}</span>
-                      {s.remindDays > 0 && <span className="muted">{t(`Erinnerung, wenn ${s.remindDays} Tag(e) keine Antwort`, `Reminder after ${s.remindDays} day(s) without an answer`)}</span>}
+                      {s.remindDays > 0 && <span className="muted">{s.remindDays === 1 ? t("Erinnerung, wenn 1 Tag keine Antwort", "Reminder after 1 day without an answer") : t(`Erinnerung, wenn ${s.remindDays} Tage keine Antwort`, `Reminder after ${s.remindDays} days without an answer`)}</span>}
                     </div>
                     <div className="mail-actions-row">
                       <Button size="sm" icon={<PaperPlaneTilt size={14} />} loading={busy === `send:${s.id}`} onClick={() => run(`send:${s.id}`, () => org.sendNow(s.id))}>
@@ -380,28 +381,31 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
           <EmptyState size="sm" title={t("Noch keine Regeln", "No rules yet")} text={t("Zum Beispiel: Mails von einem Newsletter als gelesen markieren und in einen Ordner verschieben.", "For example: mark mail from a newsletter as read and move it into a folder.")} />
         ) : (
           <ol className="mail-rules-list">
-            {rules.map((rule, index) => (
+            {rules.map((rule, index) => {
+              const name = rule.name || t(`Regel ${index + 1}`, `Rule ${index + 1}`);
+              return (
               <li key={rule.id} className="mail-rule" data-off={rule.enabled ? undefined : ""}>
                 <label className="checkbox-label mail-check">
                   <input type="checkbox" checked={rule.enabled} onChange={(e) => run(`on:${rule.id}`, () => save(rules.map((r) => (r.id === rule.id ? { ...r, enabled: e.target.checked } : r))))} />
-                  <span className="mail-rule-name">{nameOf(rule, index)}</span>
+                  <span className="mail-rule-name">{name}</span>
                 </label>
                 <span className="muted mail-rule-summary">
                   {accountName(rule.accountId)} · {summary(rule)}
                 </span>
                 <div className="mail-actions-row">
-                  <IconButton size="sm" label={t("Nach oben", "Move up")} icon={<CaretUp size={14} />} disabled={index === 0} onClick={() => move(index, -1)} />
-                  <IconButton size="sm" label={t("Nach unten", "Move down")} icon={<CaretDown size={14} />} disabled={index === rules.length - 1} onClick={() => move(index, 1)} />
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(rule)}>
+                  <IconButton size="sm" label={`${t("Nach oben", "Move up")}: ${name}`} icon={<CaretUp size={14} />} disabled={index === 0} onClick={() => move(index, -1)} />
+                  <IconButton size="sm" label={`${t("Nach unten", "Move down")}: ${name}`} icon={<CaretDown size={14} />} disabled={index === rules.length - 1} onClick={() => move(index, 1)} />
+                  <Button size="sm" variant="ghost" aria-label={`${t("Bearbeiten", "Edit")}: ${name}`} onClick={() => setEditing(rule)}>
                     {t("Bearbeiten", "Edit")}
                   </Button>
-                  <Button size="sm" variant="ghost" loading={busy === `apply:${rule.id}`} onClick={() => void apply(rule, index)}>
+                  <Button size="sm" variant="ghost" aria-label={`${t("Auf vorhandene Mails anwenden", "Apply to existing mail")}: ${name}`} loading={busy === `apply:${rule.id}`} onClick={() => void apply(rule, index)}>
                     {t("Auf vorhandene Mails anwenden", "Apply to existing mail")}
                   </Button>
-                  <IconButton size="sm" label={t("Regel löschen", "Delete rule")} icon={<Trash size={14} />} onClick={() => remove(rule, index)} />
+                  <IconButton size="sm" label={`${t("Regel löschen", "Delete rule")}: ${name}`} icon={<Trash size={14} />} onClick={() => remove(rule, index)} />
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ol>
         )}
         {status && (
@@ -559,7 +563,7 @@ function RuleEditor({ initial, onSave, onCancel }: { initial: FilterRule; onSave
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onCancel}>{t("Zurück", "Back")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
             {t("Regel speichern", "Save rule")}

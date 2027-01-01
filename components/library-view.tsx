@@ -9,13 +9,14 @@
 // to the space. Loaded when a library opens.
 import { formatHeaders } from "@/lib/document-format";
 import { PAGE_SAVED_EVENT } from "@/lib/page-saved";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import { ArrowLeft, ArrowRight, BookOpen, Books, GearSix, Lock, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { SearchFailed } from "./load-state";
 import { PageIcon } from "./ui";
+import { focusSoon } from "./focus-after";
 import { EmptyState } from "./ui-kit";
 import { CoverFrame } from "./cover-frame";
 import { SpaceIcon, SubspaceIcon } from "./space-appearance";
@@ -239,7 +240,7 @@ function Subspaces({ subspaces, pages }: { subspaces: Space[]; pages: Page[] }) 
             <a className="subspace-card-head" href={`#${sub.library ? libraryHash(sub.id) : subspaceHash(sub.id)}`}>
               <SubspaceIcon space={sub} />
               <span className="subspace-card-name">{sub.name}</span>
-              {sub.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+              {sub.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Separate access")} />}
               <span className="subspace-card-count">
                 {pagesLabel(t, pages.filter((p) => p.space_id === sub.id).length)} <ArrowRight size={13} aria-hidden />
               </span>
@@ -364,15 +365,20 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const title = untitled(t, page.title);
-  const save = async () => {
+  const rename = useRef<HTMLButtonElement>(null);
+  // Ended by key: the focus goes back to the pencil that opened the field.
+  const back = () => focusSoon(() => rename.current, document.body);
+  const save = async (byKey = false) => {
     const next = (draft ?? "").trim();
     setDraft(null);
+    if (byKey) back();
     if (!onRename || !next || next === page.title) return;
     setSaving(true);
     try {
       await onRename(page.id, next);
     } finally {
       setSaving(false);
+      if (byKey) back();
     }
   };
   if (draft !== null)
@@ -390,10 +396,11 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              (e.target as HTMLInputElement).blur();
+              void save(true);
             } else if (e.key === "Escape") {
               e.preventDefault();
               setDraft(null);
+              back();
             }
           }}
         />
@@ -404,6 +411,7 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
       <h1>{title}</h1>
       {onRename && (
         <button
+          ref={rename}
           type="button"
           className="icon-button library-rename"
           disabled={saving}

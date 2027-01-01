@@ -32,9 +32,18 @@
   font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
-.link-question .modal-actions > a {
+:is(.link-question, .link-question-sheet) .modal-actions > a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   text-decoration: none;
+}
+/* On phones the sheet of every dialog, over the viewer as well. */
+.modal.link-question-sheet,
+.modal-overlay:has(+ .link-question-sheet) {
+  z-index: calc(var(--z-viewer) + 10);
+}
+.link-question-sheet > .modal-heading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

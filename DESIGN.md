@@ -31,6 +31,7 @@ Dekoration, die beim Arbeiten stört.
 | `--blue-light` | `#ecebfc` | `#2a2a55` | aktive Einträge, Hinweisflächen |
 | `--accent-strong` | `#2c2fb5` | `#b9bcff` | Akzent auf Akzentflächen, Hover des Hauptknopfs |
 | `--on-accent` | `#ffffff` | `#121117` | Schrift/Symbol auf `--blue` |
+| `--focus-border` | `#6a7bc9` | `#9fb3ff` | Rahmen eines Eingabefelds mit Fokus (3:1 auf jeder Fläche und gegen `--border`); Akzentthemen leiten ihn ab (`lib/workspace-theme.ts`) |
 | `--signal` | `#f0663a` | `#ff8a5c` | nur Markenmomente (Punkt der Begrüßung) |
 | `--danger` | `#b42318` | `#ff8f96` | Fehlertexte, Pflicht-`*`, rote Schrift destruktiver Aktionen, „voll“ bei Speicher und Kontingent |
 | `--danger-solid` | `#b42318` | `#c62f33` | gefüllte destruktive Knöpfe (`.button.danger-solid`), Schrift `--on-danger` (weiß) |
@@ -78,7 +79,8 @@ Regeln:
 - Grundgröße 14 px, Überschriften mit leicht negativer Laufweite
   (`-0.018em`, Seitentitel `-0.028em`, Gewicht 650).
 - Die Serifenschrift erscheint **nur an Eingängen**, nie in Menüs, Tabellen
-  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift.
+  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift. Auch große Zahlen
+  (Kennzahlen, Zeiten, Ergebnisse) stehen in `--font-ui`, Gewicht 600.
 - Zahlen, die verglichen werden (Tabellen, Zähler, Timer, Statistiken),
   nutzen `font-variant-numeric: tabular-nums`.
 - Die Seitenoption „Serif“ im Editor bleibt Georgia (Lesetext des Nutzers,
@@ -127,10 +129,10 @@ Standardwerte in `var(--accent, #…)`.
 ## Form und Tiefe
 
 - Ecken nur aus der Skala (#1354): `--radius-xs` 4 px (Tags, Inline-Code),
-  `--radius-sm` 6 px (Chips, kleine Knöpfe), `--radius-md` 8 px (Knöpfe,
-  Felder, Karten), `--radius-lg` 12 px (Dialoge, Popover, große Karten),
-  `--radius-full` (Pillen, runde Knöpfe). Die Anmeldekarte bleibt runder
-  (16–17 px).
+  `--radius-sm` 6 px (alle Knöpfe, auch die großen der Anmeldung; Chips),
+  `--radius-md` 8 px (Felder, Karten), `--radius-lg` 12 px (Dialoge,
+  Popover, große Karten), `--radius-full` (Pillen, runde Knöpfe). Die
+  Anmeldekarte bleibt runder (16–17 px).
 - Linien vor Schatten. Schatten (`--shadow`) nur für schwebende Ebenen:
   Menüs, Dialoge, Popover, gezogene Elemente. Warm getönt, nie grau-blau.
 
@@ -141,10 +143,18 @@ Tab) zeigt dieselben Zustände (#1354):
 
 | Zustand | So sieht er aus |
 | --- | --- |
-| Fokus (Tastatur) | `:focus-visible` mit `outline: 2px solid var(--blue)`; der Abstand (`outline-offset`) passt sich an, in Listen und Tabs nach innen (`-2px`). Nicht `--focus-border` oder `--focus-ring`: die sind für den Rahmen und Schein von Eingabefeldern und auf Knöpfen kaum zu sehen. Ausnahmen nur auf dunklen Flächen (Anruf, Bildschirm-Bühne) |
+| Fokus (Tastatur) | `:focus-visible` mit `outline: 2px solid var(--blue)`; der Abstand (`outline-offset`) passt sich an, in Listen und Tabs nach innen (`-2px`). Nicht `--focus-border` oder `--focus-ring`: die sind für den Rahmen und Schein von Eingabefeldern und auf Knöpfen kaum zu sehen. Auswahlfelder (`.fp-select`) haben keinen Textcursor und bekommen deshalb mit der Tastatur auch den Ring; liegt ein unsichtbares Feld über seinem Label (`.segmented`), zeigt das Label ihn. Ausnahmen nur auf dunklen Flächen (Anruf, Bildschirm-Bühne) |
 | Hover | `--hover`-Fläche, nur in `@media (hover: hover)` |
 | Gedrückt | Maus: `scale: 0.98`; Finger: `data-pressing` (`components/touch-feedback.tsx`) |
 | Deaktiviert | `opacity: var(--disabled-opacity)` (0,45), Zeiger `not-allowed` |
+| Schalter aus | Rand und Knopf in `--muted` auf `--hover`; an: `--blue` mit Knopf in `--bg` |
+| Kontrastthemen | `app/forced-colors.css` (`forced-colors: active`): Fokus, Gewähltes, Schalter und Farbfelder in Systemfarben; Neues, das nur Hintergrund oder Schatten zeigt, kommt dort dazu |
+
+Gemeinsame Bausteine statt eigener Lösungen: Pfeiltasten, Pos1, Ende und ein
+Tab-Halt in Gruppen aus Radios und Tabs (`components/choice-keys.ts`),
+Hochladen als echter Knopf (`components/file-button.tsx`), Namen der Farben
+der eigenen Paletten (`lib/color-names.ts`). Ein Umschalter behält seinen
+Namen und hat `aria-pressed`, oder er wechselt den Namen und hat keins.
 
 ## Bewegung
 
@@ -220,7 +230,10 @@ englisch nebeneinander (`t("…", "…")`), deutsch in der Du-Form.
 | Checkbox | checkbox | der Eigenschaftstyp (nicht „Kontrollkästchen“) |
 | URL | URL | der Eigenschaftstyp (nicht „Webadresse“) |
 | erstellen | create | etwas Neues machen: „Seite erstellen“, „Konto erstellt“ (nicht „anlegen“) |
-| löschen | delete | das Ding ist danach weg (Seite, Eintrag, Kommentar, Regel, Datei) |
+| Benachrichtigung | notification | was Flowplan meldet (nicht „Mitteilung“; so heißt nur die Seite in den Systemeinstellungen von macOS und iOS) |
+| Konto sperren, gesperrt | block account, blocked | die Administration lässt ein Konto nicht mehr hinein (nicht „deaktiviert“, „stillgelegt“, disabled, suspended) |
+| in den Papierkorb (legen) | move to trash | das Ding lässt sich wiederherstellen: Seite, Eintrag, Bereich, Datei. Eintrag im Menü, Frage, Bestätigung und Meldung sagen es gleich, nie „löschen“ |
+| löschen | delete | das Ding ist danach weg (Kommentar, Regel, Ansicht, Eigenschaft); aus dem Papierkorb heraus „endgültig löschen“ |
 | entfernen | remove | das Ding bleibt, nur seine Verknüpfung, Zuordnung oder sein Platz hier geht (Tag von einer Seite, Link aus dem Text, Person aus einer Gruppe, Eigenschaft aus einer Ansicht, Filter); auch das Entfernen eines Kommentars durch die Moderation, das einen Platzhalter stehen lässt |
 
 - Englische Knöpfe und Menüeinträge in Satzschreibung: „New page“, nicht

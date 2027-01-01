@@ -34,6 +34,10 @@
   .html-viewer-note {
     flex-wrap: wrap;
   }
+  /* The whole first row beside the mark; the rest goes below it. */
+  .html-viewer-note-text {
+    flex-basis: calc(100% - 24px);
+  }
   .html-viewer-stage {
     padding: 0;
   }
@@ -49,6 +53,8 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
+  /* A label has a margin elsewhere. */
+  margin-bottom: 0;
   color: var(--text);
   cursor: pointer;
   user-select: none;
@@ -63,6 +69,7 @@
 /* Focus in a frame running scripts (#731): its keys stay there. */
 .html-viewer-keys {
   flex-shrink: 0;
+  max-width: 100%;
   color: var(--text);
   font-weight: 500;
 }

@@ -88,6 +88,7 @@ export function ColorPicker({
       <div
         ref={area}
         className="color-picker-area"
+        data-sheet-no-drag=""
         role="slider"
         tabIndex={0}
         aria-label={t("Sättigung und Helligkeit", "Saturation and brightness")}

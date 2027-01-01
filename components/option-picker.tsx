@@ -609,7 +609,8 @@ function OptionSearch({
                 key={`${entry.kind}:${entry.value}`}
                 id={`${listId}-${i}`}
                 role="option"
-                aria-selected={i === current}
+                // The chosen one; the marked one is the field's aria-activedescendant.
+                aria-selected={!multi && entry.kind === "option" && chosen[0] === entry.value}
                 aria-disabled={busy || undefined}
                 className={`fp-select-option${i === current ? " active" : ""}${!multi && entry.kind === "option" && chosen[0] === entry.value ? " selected" : ""}`}
                 onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}

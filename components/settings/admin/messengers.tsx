@@ -3,8 +3,10 @@
 // which chat apps people may connect for notifications, the instance's
 // Telegram bot (token checked with getMe, stored sealed, shown as "…abcd"),
 // which server addresses people may use, and the deliveries of 24 hours.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/lib/messenger-services";
+import { LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { ConfirmButton } from "../../confirm-button";
 import { confirmDanger } from "../../confirm-dialog";
 import { useT } from "../../i18n";
@@ -18,19 +20,7 @@ export default function MessengersSection() {
   const t = useT();
   const docs = useDocs();
   const { onError } = useAdmin();
-  const [status, setStatus] = useState<MessengerAdminStatus | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api<MessengerAdminStatus>("/api/admin/messengers"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { data: status, error, reload, set: setStatus } = useLoad(() => api<MessengerAdminStatus>("/api/admin/messengers"), { onError });
   const [saveState, run] = useSaveState();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
@@ -38,7 +28,12 @@ export default function MessengersSection() {
   const [removal, runRemoval] = useSaveState();
   const [hosts, setHosts] = useState<string | null>(null);
   const [hostState, runHosts] = useSaveButton();
-  if (!status) return <AdminLoading />;
+  if (!status)
+    return (
+      <LoadState error={error} onRetry={reload}>
+        <AdminLoading />
+      </LoadState>
+    );
 
   const post = async (body: Record<string, unknown>) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
   const allowed = messengerServices.filter((s) => status.services[s]);
@@ -118,7 +113,7 @@ export default function MessengersSection() {
         title={t("Telegram-Bot der Instanz", "Instance Telegram bot")}
         description={t(
           "Mit einem Bot der Instanz verbinden Personen Telegram mit einem Link und einem Einmal-Code – ohne eigenen Bot. Flowplan fragt die Nachrichten des Bots nur ab, während ein Code wartet (getUpdates); eine öffentliche Adresse ist nicht nötig. Erstelle den Bot bei @BotFather.",
-          "With a bot of the instance people connect Telegram with a link and a one-time code – without an own bot. Flowplan only asks for the bot's messages while a code waits (getUpdates); no public address is needed. Create the bot with @BotFather.",
+          "With a bot of the instance people connect Telegram with a link and a one-time code – without a bot of their own. Flowplan only asks for the bot's messages while a code waits (getUpdates); no public address is needed. Create the bot with @BotFather.",
         )}
         actions={<SaveState status={removal} />}
       >
@@ -156,7 +151,7 @@ export default function MessengersSection() {
           <label>
             {t("API-Adresse", "API address")}
             <input type="url" placeholder={TELEGRAM_API} value={apiUrl ?? (bot.apiUrlDefault ? "" : bot.apiUrl)} onChange={(e) => setApiUrl(e.target.value)} />
-            <small>{t("Leer: api.telegram.org. Sonst ein eigener Bot-API-Server oder ein Relay/Proxy (auch im eigenen Netz).", "Empty: api.telegram.org. Otherwise an own Bot API server or a relay/proxy (also in the own network).")}</small>
+            <small>{t("Leer: api.telegram.org. Sonst ein eigener Bot-API-Server oder ein Relay/Proxy (auch im eigenen Netz).", "Empty: api.telegram.org. Otherwise your own Bot API server or a relay/proxy (also in your own network).")}</small>
           </label>
           <div className="messenger-actions">
             <ConfirmButton type="submit" className="button primary" state={confirmOf(botState)} done={t("Gespeichert", "Saved")} disabled={botState.state === "saving" || (!token.trim() && bot.source !== "stored")}>
@@ -180,14 +175,14 @@ export default function MessengersSection() {
         title={t("Server-Adressen", "Server addresses")}
         description={t(
           "Leer: Personen dürfen jeden öffentlichen Server für Gotify, ntfy, Matrix und eigene Telegram-Bots angeben. Sonst nur diese Hosts, einer pro Zeile (*.example.org für Subdomains); api.telegram.org und ntfy.sh gehen immer.",
-          "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.",
+          "Empty: people may name any public server for Gotify, ntfy, Matrix and their own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.",
         )}
       >
         <SettingRow
           label={t("Interne Adressen", "Internal addresses")}
           description={t(
             "Server im eigenen Netz erlaubt FLOWPLAN_MESSENGER_ALLOW_PRIVATE=true (sonst gilt FLOWPLAN_WEBHOOK_ALLOW_PRIVATE).",
-            "FLOWPLAN_MESSENGER_ALLOW_PRIVATE=true allows servers in the own network (otherwise FLOWPLAN_WEBHOOK_ALLOW_PRIVATE applies).",
+            "FLOWPLAN_MESSENGER_ALLOW_PRIVATE=true allows servers in your own network (otherwise FLOWPLAN_WEBHOOK_ALLOW_PRIVATE applies).",
           )}
         >
           <StatusBadge tone={status.allowPrivate ? "warn" : "ok"}>{status.allowPrivate ? t("erlaubt", "allowed") : t("gesperrt", "blocked")}</StatusBadge>

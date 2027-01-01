@@ -1,10 +1,11 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { arrived, press } from "./phone-bar";
 
 // A database's controls on both screens. On phones every view of a database
 // page shows the phone tools (#1013, #1605, components/database-phone.tsx):
 // view chips instead of the tabs, one row of tools (Suchen, Filter,
 // Sortieren, Gruppieren) whose sheets replace the toolbar's chips, and the
-// bottom bar's "+" instead of "Neu" (#1606) – the table's own "Neue Zeile"
+// bottom bar's "+" instead of "Neu" (#1606) – the table's own "Neuer Eintrag"
 // stays. The specs run with the real table on phones (playwright.config.ts).
 
 // The views' tabs, or on a phone its view chips: find a view
@@ -21,11 +22,11 @@ export async function showsPhoneTools(page: Page) {
   return (await page.locator(".phone-tool-row").count()) > 0;
 }
 
-// "Neu" in the toolbar; with the phone tools the table's "Neue Zeile" –
+// "Neu" in the toolbar; with the phone tools the table's "Neuer Eintrag" –
 // both create a record and open it.
 export async function newRecordButton(page: Page) {
   return (await showsPhoneTools(page))
-    ? page.locator(".data-table").getByRole("button", { name: "Neue Zeile", exact: true })
+    ? page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true })
     : page.getByRole("button", { name: "Neu", exact: true }).first();
 }
 
@@ -60,6 +61,28 @@ export async function openAdvancedFilter(page: Page) {
   } else {
     await page.getByRole("button", { name: /^Filtern/ }).first().click();
     await page.getByRole("button", { name: "Erweitert …", exact: true }).first().click();
+  }
+}
+
+// A database inside a page (`block`): on phones its tools are one row beside
+// the tabs (#2063, components/database-phone-embed.tsx), sort, filter, group
+// and properties behind "Ansicht".
+export const embedTools = (block: Locator) => block.getByRole("group", { name: "Werkzeuge der Ansicht" });
+export async function openEmbedTool(page: Page, block: Locator, name: RegExp) {
+  await embedTools(block).getByRole("button", { name: /^Ansicht/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
+// The advanced filter of a database inside a page.
+export async function openEmbedAdvancedFilter(page: Page, block: Locator) {
+  await expect(block.locator(".database-tab-tools")).toBeVisible();
+  if (await embedTools(block).count()) {
+    await openEmbedTool(page, block, /^Filtern/);
+    const sheet = await arrived(page.getByRole("dialog", { name: "Filter", exact: true }));
+    await press(sheet.getByRole("button", { name: /^Erweitert(er Filter mit Gruppen)? …$/ }));
+  } else {
+    await block.getByRole("button", { name: /^Filtern/ }).click();
+    await press(await arrived(block.getByRole("button", { name: "Erweitert …", exact: true })));
   }
 }
 

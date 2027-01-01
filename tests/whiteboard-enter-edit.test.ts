@@ -16,11 +16,16 @@ test("only unlocked, uncovered elements with a text of their own open for editin
   assert.equal(textEditable(undefined), false);
 });
 
-test("Enter and the double click use the same check", () => {
-  const enter = board.slice(board.indexOf('if (e.key === "Enter" && selection.size === 1 && editable)'));
-  assert.ok(enter.length < board.length, "the Enter handler");
-  const handler = enter.slice(0, enter.indexOf("\n    }\n"));
-  assert.match(handler, /if \(textEditable\(chosen\)\) setEditing\(chosen\.id\);/);
-  assert.doesNotMatch(handler, /setEditing\(\[\.\.\.selection\]\[0\]\)/);
-  assert.match(board, /if \(textEditable\(item\)\) \{\n\s*setSelection\(new Set\(\[item\.id\]\)\);/);
+// Both go through openItem, whose only way into the text is textEditable().
+test("Enter and the double click open an element the same way", () => {
+  const body = (start: string, end: string) => {
+    const from = board.indexOf(start);
+    assert.ok(from >= 0, start);
+    return board.slice(from, board.indexOf(end, from));
+  };
+  assert.match(body('if (e.key === "Enter" && selection.size === 1)', "\n    }\n"), /openItem\(chosen\)/);
+  assert.match(body("function onDoubleClick(", "\n  }\n"), /if \(item\) return openItem\(item, p\);/);
+  const open = body("function openItem(", "\n  }\n");
+  assert.match(open, /if \(textEditable\(item\)\) \{/);
+  assert.equal(open.match(/setEditing\(/g)?.length, 1);
 });

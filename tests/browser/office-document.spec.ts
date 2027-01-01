@@ -239,7 +239,7 @@ test("a text document: outline to jump with", async ({ page: tab }, info) => {
   test.setTimeout(120_000);
   const { done } = await fresh(tab, info, "Gliederung");
   await chapters(tab, ["Lage"]);
-  for (let i = 0; i < 2; i++) await insert(tab, "Seitenumbruch (Strg+↵)");
+  for (let i = 0; i < 2; i++) await insert(tab, "Seitenumbruch");
   await chapters(tab, ["Ausblick"]);
   const toggle = tab.getByRole("button", { name: "Gliederung", exact: true });
   const nav = tab.getByRole("navigation", { name: "Gliederung" });

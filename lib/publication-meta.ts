@@ -3,17 +3,23 @@
 // address there. Pages under a custom domain may be indexed; the app's own
 // /share addresses stay out of search engines.
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { CUSTOM_HOST_HEADER } from "./custom-domain-routing";
 import { customHostFor, publicationHost, renderedTheme } from "./custom-domains";
+import { computedCells } from "./database";
 import { one } from "./db";
 import { withReadMemo } from "./read-memo";
 import { excerpt } from "./excerpt";
 import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
+import { serverT } from "./i18n-server";
+import { recordCrumb } from "./public-nav";
+import { SHARE_COOKIE, shareProtection, shareState, withShareCookie } from "./share-access";
+import { publicFieldIds } from "./shared-content";
 import { recordScope, recordTitle } from "./record-share";
-import { htmlText } from "./search-index";
+import { excerptText } from "./search-index";
 import { publicBase } from "./public-pages";
+import type { Field, Row } from "./types";
 import { DEFAULT_APP_NAME, requestBrand, workspaceBrand } from "./branding";
 import { publicationShareImage, shareImagePath } from "./publication-share-image";
 
@@ -28,7 +34,7 @@ export async function publicationPreview(
 ): Promise<{ description?: string; image?: string }> {
   const { page, pages } = context;
   const html = String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "");
-  const description = html ? excerpt(htmlText(await publishedHtml(html, token, pages))) : "";
+  const description = html ? excerpt(excerptText(await publishedHtml(html, token, pages))) : "";
   let image: string | undefined;
   const coverId = imageFileId(page.cover || "");
   if (coverId)
@@ -72,9 +78,31 @@ async function drawnImageOf(token: string, pageId: string) {
   return await drawnImage(token, context, { preview, branding, host: customHost ?? new URL(publicBase()).host });
 }
 
-export const publicationMetadata = async (token: string, pageId?: string): Promise<Metadata> => await withReadMemo(() => metadataOf(token, pageId));
-async function metadataOf(token: string, pageId?: string): Promise<Metadata> {
-  const base: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+const base: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+// `row`: the record of a published database the address names (?row=).
+export async function publicationMetadata(token: string, pageId?: string, row?: string | string[]): Promise<Metadata> {
+  let unlock: string | undefined;
+  try {
+    unlock = (await cookies()).get(SHARE_COOKIE)?.value;
+  } catch {}
+  const state = await shareState(token, unlock);
+  // The page's name stays behind its password: the heading that is shown.
+  if (state === "password" || state === "expired") {
+    const t = await serverT();
+    return { ...base, title: state === "password" ? t("Passwort erforderlich", "Password required") : t("Link abgelaufen", "Link expired") };
+  }
+  return withShareCookie(unlock, () => openMetadata(token, pageId, typeof row === "string" ? row : undefined));
+}
+// The record's title as in the page's path: null when visitors may not read it.
+async function publicRecordTitle(pageId: string, rowId: string) {
+  const row = await one<{ cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=? AND COALESCE(access,'')!='private'", rowId, pageId);
+  const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
+  if (!row || !stored) return null;
+  const fields = JSON.parse(stored.fields) as Field[];
+  return recordCrumb(computedCells({ ...row, cells: JSON.parse(row.cells) } as unknown as Row, fields), fields, publicFieldIds(fields), 120);
+}
+
+async function openMetadata(token: string, pageId?: string, rowId?: string): Promise<Metadata> {
   // A shared record (lib/record-share.ts): its title, never indexed – the
   // app's /share addresses stay out of search engines.
   try {
@@ -113,10 +141,11 @@ async function metadataOf(token: string, pageId?: string): Promise<Metadata> {
   const customHost = await requestCustomHost(token);
   const host = customHost || (isPublication ? (await publicationHost(root.id)) : null);
   const path = page.id === root.id ? "/" : `/${page.id}`;
-  const title = page.title || root.title;
+  const record = rowId && page.kind === "database" ? await publicRecordTitle(page.id, rowId).catch(() => null) : null;
+  const title = record || page.title || root.title;
   // The page's own preview for messengers and social networks (#531); a
   // private share link keeps the general one of the layout.
-  const preview = isPublication ? await publicationPreview(token, context).catch(() => ({}) as { description?: string; image?: string }) : null;
+  const preview = isPublication && !(await shareProtection(token))?.password_hash ? await publicationPreview(token, context).catch(() => ({}) as { description?: string; image?: string }) : null;
   // Without a cover: the workspace's (or the host's, the instance's) icon;
   // without an own branding the drawn image (#1547).
   const origin = customHost ? `https://${customHost}` : publicBase();
@@ -153,6 +182,17 @@ async function metadataOf(token: string, pageId?: string): Promise<Metadata> {
       : {}),
     ...(customHost ? { metadataBase: new URL(`https://${customHost}`), robots: { index: true, follow: true } } : {}),
   };
+}
+
+// The logo and the name at the head of a public page (components/public-brand.tsx):
+// a workspace's, or without one the host's or the instance's.
+export async function brandHead(workspaceId?: string | null): Promise<{ logo: string | null; name: string }> {
+  if (workspaceId) {
+    const { logo, siteName } = await publicBranding(workspaceId);
+    return { logo, name: siteName };
+  }
+  const brand = await requestBrand();
+  return { logo: brand?.logo ?? null, name: brand?.name || brand?.appName || DEFAULT_APP_NAME };
 }
 
 // What a public page of a workspace shows of branding (#1127): the

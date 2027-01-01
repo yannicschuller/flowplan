@@ -54,9 +54,9 @@
   font-variant-numeric: tabular-nums;
 }
 .ink-text-size-label small {
-  margin-left: 2px;
   font-size: var(--badge-text);
   font-weight: 500;
+  color: inherit;
   opacity: 0.7;
 }
 .ink-text-sep {
@@ -98,7 +98,7 @@
 .ink-text-menu .ink-panel-sec-head {
   min-height: 18px;
 }
-.ink-selection-bar .ink-text-menu .ink-panel-fonts button {
+:is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-panel-fonts button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,15 +111,15 @@
   color: var(--text);
 }
 @media (hover: hover) {
-  .ink-selection-bar .ink-text-menu .ink-panel-fonts button:hover {
+  :is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-panel-fonts button:hover {
     background: var(--hover);
   }
 }
-.ink-selection-bar .ink-text-menu .ink-panel-fonts button.active {
+:is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-panel-fonts button.active {
   border-color: var(--blue);
   background: var(--blue-light);
 }
-.ink-selection-bar .ink-text-menu .ink-segmented button {
+:is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-segmented button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -135,17 +135,17 @@
   white-space: nowrap;
 }
 @media (hover: hover) {
-  .ink-selection-bar .ink-text-menu .ink-segmented button:hover {
+  :is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-segmented button:hover {
     background: color-mix(in srgb, var(--bg) 45%, transparent);
     color: var(--text);
   }
 }
-.ink-selection-bar .ink-text-menu .ink-segmented button.active {
+:is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-segmented button.active {
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-14);
 }
-[data-theme="dark"] .ink-selection-bar .ink-text-menu .ink-segmented button.active {
+[data-theme="dark"] :is(.ink-selection-bar, .ink-sheet) .ink-text-menu .ink-segmented button.active {
   background: var(--raised);
   box-shadow: 0 1px 2px var(--shade-40);
 }
@@ -243,4 +243,21 @@
     background: var(--blue-light);
     color: var(--blue);
   }
+}
+/* "Mehr" in the bars over a selection (components/ink/ink-size-menu.tsx). */
+.ink-selection-bar .ink-menu [role="menuitem"] {
+  justify-content: flex-start;
+}
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+/* "Größe …" (components/size-dialog.tsx) is also opened in the PDF viewer,
+   so above it. */
+.modal.size-dialog {
+  z-index: calc(var(--z-viewer) + 2);
+}
+body:has(.modal.size-dialog) .modal-overlay {
+  z-index: calc(var(--z-viewer) + 1);
 }

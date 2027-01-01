@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, FilePlus, PencilSimple, Sparkle, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { Select } from "./select";
 import { Modal, api } from "./ui";
 import { confirmAsk, confirmDanger, promptText } from "./confirm-dialog";
 import { showToast } from "./toast";
@@ -168,7 +169,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         ? t("Diese Datei gibt es schon.", "This file exists already.")
         : null;
   async function addFile() {
-    const path = await promptText(t("Name der neuen Datei", "Name of the new file"), { value: "script.js", confirm: t("Anlegen", "Create"), maxLength: 200, check: (value) => nameProblem(value) || (TEXT.test(value) ? null : t("Eine Textdatei wie .js, .css oder .html.", "A text file such as .js, .css or .html.")) });
+    const path = await promptText(t("Name der neuen Datei", "Name of the new file"), { value: "script.js", confirm: t("Erstellen", "Create"), maxLength: 200, check: (value) => nameProblem(value) || (TEXT.test(value) ? null : t("Eine Textdatei wie .js, .css oder .html.", "A text file such as .js, .css or .html.")) });
     if (!path) return;
     const file = { id: ++serial, path, text: "" };
     change([...now.current.files, file]);
@@ -481,13 +482,13 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
       <header>
         <h3>{t("Vorschau", "Preview")}</h3>
         {plugin && plugin.blocks.length > 1 && (
-          <select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
+          <Select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
             {plugin.blocks.map((b) => (
               <option key={b.type} value={b.type}>
                 {b.label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         {hash && (
           <button type="button" className="icon-button" aria-label={t("Vorschau neu laden", "Reload the preview")} title={t("Vorschau neu laden", "Reload the preview")} onClick={() => setRound((n) => n + 1)}>
@@ -503,7 +504,7 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
       {hash ? (
         <>
           <div ref={frame} />
-          <p className="flowlet-muted">{t("Mit Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Deine Datensätze werden hier nur gelesen, das Netzwerk bleibt gesperrt.", "With sample data until you bind a database under “Data sources”. Your records are only read here, the network stays blocked.")}</p>
+          <p className="flowlet-muted">{t("Mit Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Deine Einträge werden hier nur gelesen, das Netzwerk bleibt gesperrt.", "With sample data until you bind a database under “Data sources”. Your records are only read here, the network stays blocked.")}</p>
         </>
       ) : (
         <p className="flowlet-preview-start">
@@ -568,14 +569,14 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
       </div>
       <div className="flowlet-field">
         <label htmlFor={`${id}d`}>{t("Passend zu dieser Datenbank (freiwillig)", "To fit this database (optional)")}</label>
-        <select id={`${id}d`} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
+        <Select id={`${id}d`} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
           <option value="">–</option>
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <p className="flowlet-muted">
         {t("Die KI sieht deine Beschreibung, den Code und von der Datenbank nur Namen und Typen der Eigenschaften – keine Einträge. Sie ändert deinen Entwurf, veröffentlichen musst du selbst.", "The AI sees your description, the code and of the database only the names and types of its properties – no records. It changes your draft, publishing is up to you.")}

@@ -283,7 +283,7 @@ export async function completeSignIn(token: string | undefined, input: unknown, 
   const { code } = z.object({ code: z.string().max(40) }).parse(input);
   // A dormant account goes on to its reactivation link (lib/dormant-accounts.ts).
   const user = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", pending.userId);
-  if (lockedOut(user)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (lockedOut(user)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   await checkSecondFactor(pending.userId, code, address, t, now);
   await run("DELETE FROM login_failures WHERE key=?", `totp:${pending.userId}`);
   return { userId: pending.userId, groups: await signInGroups(pending.userId), remember: pending.remember };

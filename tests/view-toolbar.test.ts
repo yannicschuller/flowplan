@@ -10,6 +10,7 @@ import {
   sortChipLabel,
   viewHiddenFields,
   viewRecordOpenMode,
+  viewToolsOf,
   visibleViewTabs,
 } from "../lib/view-toolbar";
 import { view as viewSchema } from "../lib/database-schema";
@@ -104,4 +105,15 @@ test("a condition that was never filled in is no filter, and closing drops it", 
   assert.deepEqual(withoutUnfinished(group(empty, open, meant, blank, group(empty))), group(open, blank));
   // One that was there before the panel opened and does filter stays.
   assert.deepEqual(withoutUnfinished(group(empty, meant), group(empty, meant)), group(meant));
+});
+
+// #2063: the phone's "Ansicht" menu and the chips offer the same tools.
+test("a view's tools in the toolbar's order; readers only sort and filter", () => {
+  assert.deepEqual(viewToolsOf("table", true), ["sort", "filter", "group", "properties"]);
+  assert.deepEqual(viewToolsOf("board", true), ["sort", "filter", "group", "properties"]);
+  assert.deepEqual(viewToolsOf("calendar", true), ["sort", "filter", "properties"]);
+  assert.deepEqual(viewToolsOf("chart", true), ["sort", "filter"]);
+  assert.deepEqual(viewToolsOf("study", true), ["filter"]);
+  assert.deepEqual(viewToolsOf("table", false), ["sort", "filter"]);
+  assert.deepEqual(viewToolsOf("study", false), ["filter"]);
 });

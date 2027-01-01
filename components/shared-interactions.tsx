@@ -1,6 +1,6 @@
 "use client";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { isFormattedText } from "@/lib/inline-markdown";
-import { serverMessage } from "@/lib/server-message";
 import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
 import { confirmDiscard } from "./confirm-dialog";
@@ -13,6 +13,7 @@ import { CellInput, FieldLabel, type CellFile } from "./cell-input";
 import type { SharedComment } from "@/lib/shared-content";
 import type { Field, Row } from "@/lib/types";
 import { compressImage } from "@/lib/image-compress";
+import { useInlineForm } from "./focus-after";
 const SharedEditor = dynamic(() => loadView(() => import("./shared-editor")), { ssr: false });
 type Content = {
   pageId: string;
@@ -54,8 +55,11 @@ export function SharedInteractions({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [status, setStatus] = useState(""),
+    // What the message is about: it stands there, not below all comments.
+    [about, setAbout] = useState("save"),
     [newTitle, setNewTitle] = useState(""),
     [uploaded, setUploaded] = useState<CellFile[]>([]);
+  const inline = useInlineForm(editing);
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
   versionRef.current = data.version;
@@ -69,20 +73,16 @@ export function SharedInteractions({
       setData((d) => (d.version === version ? d : { ...d, version }));
     },
   });
+  const saved = t("Live · Inhalt gespeichert, Änderungen anderer erscheinen automatisch", "Live · content saved, changes by others appear automatically");
   async function upload(original: File) {
+    setAbout("save");
     setError("");
     const file = await compressImage(original);
     const form = new FormData();
     form.set("pageId", data.pageId);
     form.set("file", file);
     try {
-      const response = await fetch(`/api/share/${token}/files`, {
-        method: "POST",
-        body: form,
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
-      const file = result as CellFile;
+      const file = await serverJson<CellFile>(t, `/api/share/${token}/files`, { method: "POST", body: form });
       setUploaded((list) => [...list, file]);
       return file;
     } catch (e) {
@@ -90,24 +90,15 @@ export function SharedInteractions({
       return null;
     }
   }
-  async function send(payload: Record<string, unknown>) {
+  async function send(payload: Record<string, unknown> & { action: string }) {
     setBusy(true);
+    setAbout(payload.action);
     setError("");
     setStatus("");
     try {
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...payload,
-          pageId: data.pageId,
-          rowId: data.rowId,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      const result = await serverJson<Content>(t, `/api/share/${token}`, jsonPost({ ...payload, pageId: data.pageId, rowId: data.rowId }));
       setData(result);
-      return result as Content;
+      return result;
     } catch (e) {
       setError((e as Error).message);
       return null;
@@ -117,17 +108,15 @@ export function SharedInteractions({
   }
   async function startEdit() {
     setBusy(true);
+    setAbout("save");
     setError("");
+    setStatus("");
     try {
       const query = new URLSearchParams({
         pageId: data.pageId,
         ...(data.rowId ? { rowId: data.rowId } : {}),
       });
-      const response = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      const result = await serverJson<Content>(t, `/api/share/${token}?${query}`, { cache: "no-store" });
       setData(result);
       setTitle(titleInField(result.title));
       setHtml(result.html);
@@ -139,6 +128,17 @@ export function SharedInteractions({
       setBusy(false);
     }
   }
+  const message = (action: string) =>
+    about === action && (
+      <>
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+        {status && <p role="status">{status}</p>}
+      </>
+    );
   const cellsChanged = () =>
     Object.fromEntries(
       data.fields
@@ -155,6 +155,7 @@ export function SharedInteractions({
       const left = title !== titleInField(data.title) || !!Object.keys(cellsChanged()).length;
       if (live.unsent() ? !(await confirmDiscard()) : left && !(await confirmDiscard(t("Änderungen an Titel und Eigenschaften verwerfen? Der Inhalt ist schon gespeichert.", "Discard the changes to the title and the properties? The content is already saved."))))
         return;
+      setError("");
       setEditing(false);
       router.refresh();
     } finally {
@@ -175,12 +176,12 @@ export function SharedInteractions({
         {data.locked && t(" Die Seite ist schreibgeschützt.", " The page is read-only.")}
       </p>
       {data.role === "editor" && !data.locked && !editing && (
-        <button className="button" disabled={busy} onClick={startEdit}>
+        <button ref={inline.opener} className="button" disabled={busy} onClick={startEdit}>
           {data.canEditContent || data.rowId ? t("Inhalt bearbeiten", "Edit content") : t("Titel bearbeiten", "Edit title")}
         </button>
       )}
       {editing && (
-        <div className="shared-edit-form">
+        <div ref={inline.form} className="shared-edit-form">
           {!data.rowId && (
             <label>
               {t("Seitentitel", "Page title")}
@@ -231,12 +232,8 @@ export function SharedInteractions({
                   disabled={busy}
                   upload={upload}
                 />
-                <p className="shared-live-status" aria-live="polite">
-                  {live.state === "error"
-                    ? t(`Live-Bearbeitung: ${live.error}`, `Live editing: ${live.error}`)
-                    : live.state === "saving"
-                      ? t("Live · wird gespeichert …", "Live · saving …")
-                      : t("Live · Inhalt gespeichert, Änderungen anderer erscheinen automatisch", "Live · content saved, changes by others appear automatically")}
+                <p className="shared-live-status" aria-live="polite" data-room={saved}>
+                  <span>{live.state === "error" ? t(`Live-Bearbeitung: ${live.error}`, `Live editing: ${live.error}`) : live.state === "saving" ? t("Live · wird gespeichert …", "Live · saving …") : saved}</span>
                 </p>
               </>
             ) : (
@@ -251,6 +248,7 @@ export function SharedInteractions({
                   try {
                     await live.flush();
                   } catch (e) {
+                    setAbout("save");
                     setError((e as Error).message);
                     return;
                   }
@@ -283,13 +281,18 @@ export function SharedInteractions({
             <button
               className="button"
               disabled={busy}
-              onClick={() => (data.canEditContent ? void close() : setEditing(false))}
+              onClick={() => {
+                if (data.canEditContent) return void close();
+                setError("");
+                setEditing(false);
+              }}
             >
               {data.canEditContent ? t("Schließen", "Close") : t("Abbrechen", "Cancel")}
             </button>
           </div>
         </div>
       )}
+      {message("save")}
       {data.role === "editor" && !data.locked && data.titleField && (
         <form
           className="shared-new-record"
@@ -324,6 +327,7 @@ export function SharedInteractions({
           </button>
         </form>
       )}
+      {message("create")}
       {guestComments && !data.commentsOff && (
         <>
           <h2>{t("Kommentare zur Freigabe", "Comments on this share")}</h2>
@@ -356,6 +360,7 @@ export function SharedInteractions({
             {t("Dein Name", "Your name")}
             <input
               aria-label={t("Dein Name", "Your name")}
+              autoComplete="name"
               required
               maxLength={80}
               value={name}
@@ -380,12 +385,7 @@ export function SharedInteractions({
           </button>
         </form>
       )}
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
-      {status && <p role="status">{status}</p>}
+      {message("comment")}
     </section>
   );
 }

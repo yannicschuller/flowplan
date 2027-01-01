@@ -4,9 +4,10 @@
 // display, a name, the browser's own choice of screen, and then this page
 // stays open while the screen is shown: it keeps the share alive and follows
 // it into a call the room joins. The ticket lives in this tab's memory only.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle, MonitorArrowUp, XCircle } from "@phosphor-icons/react";
-import { serverMessage } from "@/lib/server-message";
+import { tr } from "@/lib/locale-tag";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "../i18n";
 import type { ScreenMedia, ScreenTransport } from "./screen-transport";
 import "@/app/scheduling.css";
@@ -15,16 +16,11 @@ type Step = "code" | "ready" | "starting" | "sharing" | "ended";
 type Refused = Error & { status: number };
 const ALIVE_MS = 5000;
 
-async function ask<T>(action: string, body: Record<string, unknown>): Promise<T> {
-  const r = await fetch(`/api/share-screen/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || `HTTP ${r.status}`), { status: r.status });
-  return data;
-}
+const ask = <T extends object>(action: string, body: Record<string, unknown>) => serverJson<T>(tr, `/api/share-screen/${action}`, jsonPost(body));
 const letters = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 const spaced = (code: string) => letters(code).replace(/^(.{4})(.+)$/, "$1 $2");
 
-export function ShareScreen({ initial }: { initial: string }) {
+export function ShareScreen({ initial, footer }: { initial: string; footer?: ReactNode }) {
   const t = useT();
   const [step, setStep] = useState<Step>("code");
   const [code, setCode] = useState(spaced(initial));
@@ -183,7 +179,7 @@ export function ShareScreen({ initial }: { initial: string }) {
             >
               {step === "code" ? (
                 <>
-                  <label className="meet-name">
+                  <label key="code" className="meet-name">
                     <span>{t("Code auf dem Display", "Code on the display")}</span>
                     <input className="input share-screen-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" required placeholder="7K4M 2QXP" value={code} onChange={(e) => setCode(spaced(e.target.value))} />
                   </label>
@@ -191,7 +187,8 @@ export function ShareScreen({ initial }: { initial: string }) {
                 </>
               ) : (
                 <>
-                  <label className="meet-name">
+                  {/* Keys: the name is a field of its own and takes the focus. */}
+                  <label key="name" className="meet-name">
                     <span>{t("Dein Name", "Your name")}</span>
                     <input className="input" value={name} maxLength={60} required autoComplete="name" autoFocus placeholder={t("So steht er auf dem Display", "As the display shows it")} onChange={(e) => setName(e.target.value)} />
                   </label>
@@ -210,6 +207,7 @@ export function ShareScreen({ initial }: { initial: string }) {
           </>
         )}
       </section>
+      {footer}
     </main>
   );
 }

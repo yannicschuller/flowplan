@@ -109,7 +109,7 @@ export default function SubspaceOverview({ space, spaces, pages, taxonomy, membe
           <p className="subspace-eyebrow">{parent ? t(`Unterbereich in ${parent.name}`, `Sub-space in ${parent.name}`) : space.parent_id ? t("Unterbereich", "Sub-space") : t("Bereich", "Space")}</p>
           <h1>
             {space.name}
-            {space.visibility === "private" && <Lock size={18} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
+            {space.visibility === "private" && <Lock size={18} className="subspace-lock" aria-label={t("Eigene Rechte", "Separate access")} />}
           </h1>
         </div>
         <div className="subspace-actions">
@@ -245,7 +245,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
                       >
                         <SubspaceIcon space={child} />
                         <span className="subspace-card-name">{child.name}</span>
-                        {child.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+                        {child.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Separate access")} />}
                         <span className="subspace-card-count">
                           {pagesLabel(countOf(child.id))} <ArrowRight size={13} aria-hidden />
                         </span>
@@ -430,7 +430,7 @@ function Cards({
                 <SubspaceIcon space={s} size={28} />
               </span>
               <span className="subspace-tile-name">
-                {s.name} {s.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+                {s.name} {s.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Separate access")} />}
               </span>
               <span className="subspace-tile-detail">{pagesLabel(countOf(s.id))}</span>
             </button>

@@ -24,11 +24,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowArcLeft, ArrowArcRight, Circle, Cursor, ExcludeSquare, Eye, Info, Plus, Polygon, Square, Trash, UniteSquare } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { Modal } from "../ui";
 import { useChanged } from "../use-changed";
 import { MaskShape, OcclusionImage, OcclusionTextShape } from "./occlusion-image";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
+import { counted } from "@/lib/counted";
 import {
   MAX_MASKS,
   MAX_POINTS,
@@ -323,7 +325,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     } else if (event.key === "Enter" && polygon) {
       event.preventDefault();
       finishPolygon();
-    } else if (shortcutLetter(event.nativeEvent) === "g" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    } else if (!singleKeyOff(event) && shortcutLetter(event.nativeEvent) === "g" && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       if (canGroup) group();
       else ungroup();
@@ -385,13 +387,14 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
         }}
       >
         <div className="annotator-tools occlusion-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
-          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
-            {tools.map(([id, label, icon]) => (
+          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} onKeyDown={choiceKeys}>
+            {tools.map(([id, label, icon], i) => (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={tool === id}
+                tabIndex={tabStop(i, tools.findIndex(([x]) => x === tool))}
                 aria-label={label}
                 title={label}
                 className={tool === id ? "active" : ""}
@@ -417,10 +420,10 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             >
               <Plus size={18} />
             </button>
-            <button type="button" aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren: gemeinsam abfragen (G)", "Group: ask together (G)")} disabled={!canGroup} onClick={group}>
+            <button type="button" aria-label={t("Gruppieren", "Group||action")} title={t("Gruppieren: gemeinsam abfragen", "Group: ask together") + keyHints.suffix("G")} disabled={!canGroup} onClick={group}>
               <UniteSquare size={18} />
             </button>
-            <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen (G)", "Ungroup (G)")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">
+            <button type="button" aria-label={t("Gruppe lösen", "Ungroup")} title={t("Gruppe lösen", "Ungroup") + keyHints.suffix("G")} disabled={!canUngroup} onClick={ungroup} className="occlusion-ungroup">
               <ExcludeSquare size={18} />
             </button>
             <button type="button" aria-label={t("Auswahl löschen", "Delete selection")} title={t("Auswahl löschen", "Delete selection") + keyHints.suffix("Delete")} disabled={!chosen.length} onClick={() => remove(selected)}>
@@ -558,7 +561,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
             <p className="muted occlusion-count">
               {masks.length === 0
                 ? t("Noch keine Masken: Zieh ein Rechteck über das Bild.", "No masks yet: drag a rectangle over the picture.")
-                : t(`${masks.length} Masken · ${targets.length} Karten`, `${masks.length} masks · ${targets.length} cards`)}
+                : `${masks.length === 1 ? t("1 Maske", "1 mask") : t(`${masks.length} Masken`, `${masks.length} masks`)} · ${counted(t, "cards", targets.length)}`}
             </p>
             {masks.length > 0 && (
               <ol className="occlusion-list" aria-label={t("Masken", "Masks")}>
@@ -658,19 +661,19 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
         <p className="sr-only" role="status" aria-live="polite">
           {status}
         </p>
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose}>
+          {t("Abbrechen", "Cancel")}
+        </button>
+        {polygon && (
+          <button type="button" className="button" onClick={() => finishPolygon()} disabled={polygon.length < 3}>
+            {t("Polygon fertig", "Finish polygon")}
           </button>
-          {polygon && (
-            <button type="button" className="button" onClick={() => finishPolygon()} disabled={polygon.length < 3}>
-              {t("Polygon fertig", "Finish polygon")}
-            </button>
-          )}
-          <button type="button" className="button primary" disabled={failed} onClick={save}>
-            {t("Speichern", "Save")}
-          </button>
-        </div>
+        )}
+        <button type="button" className="button primary" disabled={failed} onClick={save}>
+          {t("Speichern", "Save")}
+        </button>
       </div>
     </Modal>
   );

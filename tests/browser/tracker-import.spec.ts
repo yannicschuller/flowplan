@@ -14,7 +14,7 @@ test("import a Trello board with the import assistant", async ({ page }) => {
     cards: [{ id: "c1", name: "Erste Karte", idList: "l1", labels: [] }],
   };
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
   // Recognised as Trello: its cards counted before the import.

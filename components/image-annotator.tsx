@@ -41,6 +41,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { colorName } from "@/lib/color-names";
 import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction, palmLikely, penOnlySetting, samples, stylusTouch } from "@/lib/stylus";
 import { FRAME_VIEW, distance, frameZoom, framePan, framePinch, midpoint, pinchFactor, resizeView, settleView, wheelFactor, type FrameView, type XY } from "@/lib/pinch-zoom";
 import { MARKUP_ZOOM, clampView, imageToScreen, pixelScale, screenToImage, stepView, wheelPan } from "@/lib/image-markup-view";
@@ -74,7 +75,7 @@ import {
 } from "@/lib/image-markup-edit";
 import { Modal } from "./ui";
 import { useToolbarKeys } from "./toolbar-keys";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff, singleKeysOn } from "@/lib/keymap";
 
 export { parseShapes, shapeHit, type Shape };
 type Tool = "select" | "pen" | "marker" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
@@ -849,6 +850,7 @@ export function ImageAnnotator({
           return;
         }
       }
+      if (singleKeyOff(event)) return;
       if (event.key === "+" || event.key === "=") zoomBy(1);
       else if (event.key === "-" || event.key === "−") zoomBy(-1);
       else if (event.key === "0") fitView();
@@ -900,7 +902,7 @@ export function ImageAnnotator({
   }
 
   // A single key in a title, where keyboard hints are shown.
-  const plainKey = (key: string) => (keyHints.visible ? ` (${key})` : "");
+  const plainKey = (key: string) => (keyHints.visible && singleKeysOn() ? ` (${key})` : "");
   const scale = pixelScale(view, layout.fit);
   // Where the text being typed sits on the canvas (it follows the view), in
   // the size it is drawn in.
@@ -1022,7 +1024,8 @@ export function ImageAnnotator({
                 type="button"
                 role="radio"
                 aria-checked={color === c}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
+                title={colorName(c, t)}
                 className={`annotator-color${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
                 onClick={() => pickColor(c)}
@@ -1167,14 +1170,14 @@ export function ImageAnnotator({
             {error}
           </p>
         )}
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void save()}>
-            {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
-          </button>
-        </div>
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose}>
+          {t("Abbrechen", "Cancel")}
+        </button>
+        <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void save()}>
+          {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
+        </button>
       </div>
     </Modal>
   );

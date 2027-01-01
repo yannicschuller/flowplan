@@ -60,13 +60,13 @@ export function RecordCommentBox({
             aria-pressed={replying}
             className={replying ? "selected" : ""}
             disabled={!status!.mail || !recipients.length}
-            title={!status!.mail ? noMail : !recipients.length ? unknown : undefined}
             onClick={() => setReply(true)}
           >
             <EnvelopeSimple aria-hidden /> {t("Antwort an Anfragende", "Reply to requester")}
           </button>
         </div>
       )}
+      {offered && !(status!.mail && recipients.length > 0) && <p className="record-comment-reply-note">{status!.mail ? unknown : noMail}</p>}
       {replying && (
         <p className="record-comment-reply-note">
           {t(

@@ -42,6 +42,7 @@ import {
   ListMagnifyingGlass,
   ChatTeardropText,
   TextAa,
+  Timer,
   Globe,
   PuzzlePiece,
   Circle,
@@ -91,6 +92,7 @@ const ICONS: Record<string, Icon> = {
   ListMagnifyingGlass,
   ChatTeardropText,
   TextAa,
+  Timer,
   Globe,
   PuzzlePiece,
 };

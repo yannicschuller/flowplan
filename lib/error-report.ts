@@ -234,7 +234,7 @@ function issueFields(r: PublicErrorReport, frames: string[], message: string): G
       "",
       `Error signature: ${r.signature}`,
     ].join("\n"),
-    steps: "Not known – recorded by the server's error monitoring (Settings → Administration → Monitoring → Errors in detail).",
+    steps: "Not known – recorded by the server's error monitoring (Settings → Instance → Monitoring → Errors in detail).",
     expected: "No server error.",
     // The template's "Installation details" (#630): what the error report
     // knows of the server – the version and commit, no instance details.
@@ -261,7 +261,6 @@ export function githubIssue(r: PublicErrorReport): GithubIssue {
     else return { url: issueAddress(title.slice(0, 60), { ...fields, what: fields.what.slice(-300) }), title: title.slice(0, 60), fields: { ...fields, what: fields.what.slice(-300) } };
   }
 }
-export const githubIssueUrl = (r: PublicErrorReport) => githubIssue(r).url;
 // GitHub's issue search for the signature: was it reported already?
 export const githubSearchUrl = (signature: string) => `https://github.com/${ISSUE_REPOSITORY}/issues?q=${encodeURIComponent(`"${signature}"`)}`;
 // The public report as plain text ("Bericht kopieren").

@@ -136,8 +136,6 @@ export const SECTION_TABS = {
   }),
 } as const;
 
-export type TabbedSection = keyof typeof SECTION_TABS;
-
 // The tab an anchor opens: a tab's own id, the tab holding that card or
 // row, else the first tab.
 export function tabOfAnchor(def: SectionTabs, anchor: string | null | undefined): string {

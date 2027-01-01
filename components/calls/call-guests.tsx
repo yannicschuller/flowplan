@@ -173,6 +173,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
                   <button
                     type="button"
                     className="button compact"
+                    aria-label={`${t("Entfernen", "Remove")}: ${g.name}`}
                     onClick={async () => {
                       if (await confirmAsk(t(`${g.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${g.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))) void act(callId, "guest-admit", { guest: g.id, allow: false });
                     }}

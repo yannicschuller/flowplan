@@ -93,3 +93,46 @@ test("embeds from several providers are inserted, stored and published", async (
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
 });
+
+test("an embed that takes long is looked up once, and not inserted after closing", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Langsame Einbettung ${Date.now()}` },
+  });
+  let asked = 0,
+    release = () => {};
+  await page.route("**/api/embed?*", async (route) => {
+    asked++;
+    await new Promise<void>((done) => (release = done));
+    await route.fulfill({ json: { kind: "card", url: "https://example.com/bericht", title: "Bericht", description: "", site: "example.com", image: "" } }).catch(() => {});
+  });
+  await page.goto(`/#page=${(await created.json()).id}`);
+  const dialog = page.getByRole("dialog", { name: "Inhalt einbetten" });
+  const start = async () => {
+    await startWriting(page);
+    await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
+    await page.locator(".slash-menu").getByRole("option", { name: /^Einbetten / }).first().click();
+    await dialog.getByLabel(/^Link/).fill("https://example.com/bericht");
+    await dialog.getByRole("button", { name: "Einbetten", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Wird geladen …" })).toBeDisabled();
+  };
+  const content = page.getByLabel("Dokumentinhalt", { exact: true });
+  await start();
+  await dialog.getByLabel(/^Link/).press("Enter");
+  await expect.poll(() => asked).toBe(1);
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(content.getByText("Bericht", { exact: true })).toHaveCount(1);
+  // Closed while it loads: the late answer inserts nothing.
+  await start();
+  await expect.poll(() => asked).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/embed?*");
+  release();
+  await answered;
+  await expect(content.getByText("Bericht", { exact: true })).toHaveCount(1);
+});

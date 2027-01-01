@@ -530,7 +530,6 @@ export async function monitoringOverview(now = Date.now(), range: RequestRange =
     advice: await recommendations(now),
   };
 }
-export type MonitoringOverview = Awaited<ReturnType<typeof monitoringOverview>>;
 export type MonitoringLive = Awaited<ReturnType<typeof monitoringLive>>;
 
 /* ---------- One tab of the dashboard (?view=overview|usage|security|operations) ---------- */

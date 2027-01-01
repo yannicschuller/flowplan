@@ -50,8 +50,10 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { fadeAtEnd } from "../../scroll-fade";
 import { ToolbarDropdown } from "../../format-menus";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
@@ -124,7 +126,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
         {tints.flatMap((tint) => theme.colours.map((c, i) => swatch(tint ? mix(c, tint > 0 ? 255 : 0, Math.abs(tint)) : c, tint ? `${names[i]}, ${tint > 0 ? t(`${tint * 100} % heller`, `${tint * 100}% lighter`) : t(`${-tint * 100} % dunkler`, `${-tint * 100}% darker`)}` : names[i])))}
       </div>
       <Dropdown.Label className="menu-label">{t("Standardfarben", "Standard colours")}</Dropdown.Label>
-      <div className="os-swatches">{STANDARD.map((c) => swatch(c, c))}</div>
+      <div className="os-swatches">{STANDARD.map((c) => swatch(c, colorName(c, t)))}</div>
       <Dropdown.Item
         className="dropdown-item"
         onSelect={(event) => {
@@ -195,7 +197,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
   return (
     <div className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
       {!readOnly && (
-        <div className="os-bar-scroll">
+        <div className="os-bar-scroll" ref={fadeAtEnd}>
           <IconButton label={t("Rückgängig", "Undo")} icon={<ArrowArcLeft />} disabled={!undo} onClick={() => undo?.()} {...keep} />
           <IconButton label={t("Wiederholen", "Redo")} icon={<ArrowArcRight />} disabled={!redo} onClick={() => redo?.()} {...keep} />
           <span className="os-gap" />
@@ -304,7 +306,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
   if (!format)
     return (
       <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Folie", "Slide")}>
-        <div className="os-bar-scroll">
+        <div className="os-bar-scroll" ref={fadeAtEnd}>
           <ColourMenu label={t("Hintergrund der Folie", "Slide background")} icon={<PaintRoller aria-hidden />} value={slide.background} theme={theme} none={t("Vom Layout", "From the layout")} onPick={slide.setBackground} />
           <Menu label={t("Übergang zu dieser Folie", "Transition to this slide")} text={t("Übergang", "Transition")} icon={<Slideshow aria-hidden />}>
             {slide.transition?.k === "other" && (
@@ -340,7 +342,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
   const size = run.s && Math.round(run.s * 10) / 10;
   return (
     <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-      <div className="os-bar-scroll">
+      <div className="os-bar-scroll" ref={fadeAtEnd}>
         {text && (
           <>
             <Select className="os-font" aria-label={t("Schriftart", "Font")} value={run.f ?? ""} onChange={(event) => { format.style({ f: event.target.value }); back(); }}>

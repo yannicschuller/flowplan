@@ -17,7 +17,7 @@ import { ROWS_BULK_MAX } from "./bulk-limits";
 import type { DatabaseSettings } from "./database-settings-schema";
 import type { Field, Row, User, View } from "./types";
 
-export { CHECKLIST_META_MAX, checklistSchema, defaultChecklist, type ChecklistConfig } from "./checklist-schema";
+export type { ChecklistConfig } from "./checklist-schema";
 export const checklistConfig = (view: Pick<View, "checklist">): Required<ChecklistConfig> => ({
   meta: view.checklist?.meta ?? defaultChecklist.meta,
   completed: view.checklist?.completed ?? defaultChecklist.completed,
@@ -131,7 +131,7 @@ export function canTick(row: Pick<Row, "role">, who: { editable: boolean; readOn
   return ![...(who.readOnlyFields || [])].includes(rule.field.id);
 }
 
-// "Erledigte löschen" (one-off lists: into the trash, with "Undo") and
+// "Erledigte in den Papierkorb" (one-off lists: into the trash, with "Undo") and
 // "Alle wieder öffnen" (reusable lists, with "Undo"): the commands for the
 // done records this person may change. Online: rows.bulk in batches of at
 // most ROWS_BULK_MAX (all or nothing per batch, the workspace offers "Undo");

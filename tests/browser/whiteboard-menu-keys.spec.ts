@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
+import { boardView } from "./whiteboard-ui";
 
 // #770: the whiteboard's menus – shapes, arrange, auto layout – take the
 // arrow keys, Home and End, close on Escape and give the focus back to
@@ -182,4 +183,27 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
   // The note is still chosen: Escape was the popover's.
   await expect(bar).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// A dialog opened from the board is no part of it: Delete on one of its
+// buttons removed the selected elements.
+test("a dialog's keys stay off the board", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Keyboard on the desktop layout");
+  const board = await setup(page);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  const notes = wb.locator(".wb-sticky");
+  await expect(notes).toHaveCount(2);
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(wb.getByRole("button", { name: "Anordnen", exact: true })).toBeVisible();
+  await boardView(wb, "Exportieren … (PNG, SVG, PDF)");
+  const dialog = page.getByRole("dialog", { name: "Exportieren" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button").last().focus();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(notes).toHaveCount(2);
 });

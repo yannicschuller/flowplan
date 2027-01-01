@@ -8,7 +8,6 @@ import { z } from "zod";
 // NULL = the default, 0 = off, 1 = on), so the choice follows the person to
 // every device. Published pages, exports and print never load on their own,
 // nor does a share that asks for a password.
-export const DEFAULT_NEXTCLOUD_EMBEDS_AUTO = false;
 export const nextcloudEmbedsAutoSchema = z.boolean();
 
 // What a stored value means: only an explicit "on" loads right away.

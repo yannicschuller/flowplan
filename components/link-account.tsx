@@ -11,7 +11,7 @@ import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/br
 import type { PendingLinkInfo } from "@/lib/oidc-link";
 import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
 import { useT } from "./i18n";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 
 type Result = { twoFactor?: boolean; returnTo?: string };
 
@@ -91,10 +91,14 @@ export default function LinkAccount({ info, ...frame }: AuthFrame & { info: Pend
           </label>
         ) : (
           info.password && (
-            <label>
-              {info.ldap ? t("Passwort deines Verzeichniskontos", "Password of your directory account") : t("Passwort des bestehenden Kontos", "Password of the existing account")}
-              <PasswordInput name="password" autoComplete="current-password" required maxLength={200} autoFocus />
-            </label>
+            <PasswordField
+              label={info.ldap ? t("Passwort deines Verzeichniskontos", "Password of your directory account") : t("Passwort des bestehenden Kontos", "Password of the existing account")}
+              name="password"
+              autoComplete="current-password"
+              required
+              maxLength={200}
+              autoFocus
+            />
           )
         )}
         {(code || info.password) && (

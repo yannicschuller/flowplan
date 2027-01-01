@@ -77,6 +77,23 @@ export function propertiesChipLabel(
   };
 }
 
+// Which tools a view has, in the toolbar's order. A study view orders its
+// cards by the schedule and studies its filtered rows whatever is searched:
+// sorting does nothing there. Reading (and anyone who may not change the
+// view): grouping and the properties would only open disabled panels, so they
+// are left out (#1347); sort and filter stay to look at.
+export type ViewTool = "sort" | "filter" | "group" | "properties";
+const GROUPABLE: View["type"][] = ["table", "list", "board", "gallery"];
+const WITH_PROPERTIES: View["type"][] = [...GROUPABLE, "calendar", "timeline"];
+export function viewToolsOf(type: View["type"], editable: boolean): ViewTool[] {
+  return [
+    ...(type === "study" ? [] : (["sort"] as const)),
+    "filter",
+    ...(editable && GROUPABLE.includes(type) ? (["group"] as const) : []),
+    ...(editable && WITH_PROPERTIES.includes(type) ? (["properties"] as const) : []),
+  ];
+}
+
 // The small filter popover edits one flat list of conditions; nested groups
 // (AND inside OR) need the full editor.
 export function hasNestedFilterGroups(group: FilterGroup): boolean {

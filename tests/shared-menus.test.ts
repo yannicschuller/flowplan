@@ -56,8 +56,8 @@ test("a file has one menu in every place", () => {
     if (can.trash) binLast(menu, name);
   }
   // Several chosen ones; a single rarer entry needs no level of its own.
-  const many = fileMenu(de, { many: 3, download: { run, disabled: true }, move: run, copyTo: run, trash: run });
-  assert.deepEqual(labels(many), ["3 Dateien als ZIP herunterladen", "Verschieben …", "In Ordner kopieren …", "In den Papierkorb"]);
+  const many = fileMenu(de, { many: true, download: { run, disabled: true }, move: run, copyTo: run, trash: run });
+  assert.deepEqual(labels(many), ["Als ZIP herunterladen", "Verschieben …", "In Ordner kopieren …", "In den Papierkorb"]);
   assert.ok(many[0] !== "separator" && many[0].disabled);
   binLast(many, "several files");
 });
@@ -71,18 +71,22 @@ const mails: Record<string, MailMenuActions> = {
 
 test("a mail has one menu in the list and in the reader", () => {
   const menu = mailMenu(de, mails.row);
-  assert.deepEqual(labels(menu), ["Öffnen", "Antworten (R)", "Als ungelesen markieren (U)", "Verschieben nach …", "Archivieren (E)", "Zurückstellen …", "In Flowplan übernehmen", "Mehr", "In den Papierkorb (#)"]);
-  assert.deepEqual(level(menu, "In Flowplan übernehmen"), ["Als Aufgabe …", "Als Seite …", "Zu Datensatz …", "In Seite einfügen …"]);
-  assert.deepEqual(level(menu, "Mehr"), ["Allen antworten (A)", "Weiterleiten (F)", "Markieren (S)", "Als .eml herunterladen"]);
+  assert.deepEqual(labels(menu), ["Öffnen", "Antworten", "Als ungelesen markieren", "Verschieben nach …", "Archivieren", "Zurückstellen …", "In Flowplan übernehmen", "Mehr", "In den Papierkorb"]);
+  assert.deepEqual(level(menu, "In Flowplan übernehmen"), ["Als Aufgabe …", "Als Seite …", "Als Eintrag …", "In Seite einfügen …"]);
+  assert.deepEqual(level(menu, "Mehr"), ["Allen antworten", "Weiterleiten", "Markieren", "Als .eml herunterladen"]);
   assert.deepEqual(level(menu, "Verschieben nach …"), ["Archiv"]);
   binLast(menu, "row");
   // The reader's one rarer entry stands for itself, in the place of "Mehr".
   const reader = mailMenu(de, mails.reader);
-  assert.deepEqual(labels(reader), ["Als ungelesen markieren (U)", "Verschieben nach …", "Zurückstellen …", "In Flowplan übernehmen", "Als .eml herunterladen"]);
+  assert.deepEqual(labels(reader), ["Als ungelesen markieren", "Verschieben nach …", "Zurückstellen …", "In Flowplan übernehmen", "Als .eml herunterladen"]);
   within(reader.slice(0, -1), menu, "reader");
   const chosen = mailMenu(de, { read: { run }, unread: { run, several: true }, move, archive: run, remove: { final: false, run } });
-  assert.deepEqual(labels(chosen), ["Als gelesen markieren", "Als ungelesen markieren", "Verschieben nach …", "Archivieren (E)", "In den Papierkorb (#)"]);
+  assert.deepEqual(labels(chosen), ["Als gelesen markieren", "Als ungelesen markieren", "Verschieben nach …", "Archivieren", "In den Papierkorb"]);
   binLast(chosen, "several mails");
+  // The keys beside the words, not in them; "unread" has none for several.
+  const keys = (items: ContextMenuItem[]): string[] => items.flatMap((item) => (item === "separator" ? [] : item.items ? keys(item.items) : item.shortcut ? [`${item.label} ${item.shortcut}`] : []));
+  assert.deepEqual(keys(menu), ["Antworten R", "Als ungelesen markieren U", "Archivieren E", "Allen antworten A", "Weiterleiten F", "Markieren S", "In den Papierkorb #"]);
+  assert.deepEqual(keys(chosen), ["Archivieren E", "In den Papierkorb #"]);
 });
 
 test("deleting a mail says whether it is for good, in the same words everywhere", () => {
@@ -96,7 +100,7 @@ test("deleting a mail says whether it is for good, in the same words everywhere"
   assert.equal(finalRemoval([mail("Trash", "unknown")], known), false, "its folders are not there yet");
   assert.equal(finalRemoval([], known), false);
   assert.deepEqual([false, true].map((final) => removeText(en, final)), ["Move to trash", "Delete permanently"]);
-  for (const final of [false, true]) assert.equal(labels(mailMenu(en, { remove: { final, run } }))[0], `${removeText(en, final)} (#)`);
+  for (const final of [false, true]) assert.equal(labels(mailMenu(en, { remove: { final, run } }))[0], removeText(en, final));
 });
 
 test("no place writes entries of its own", () => {

@@ -177,13 +177,17 @@ export function derivePalette(accent: string, mode: Mode, background: Background
     const fitted = fitLightness(start, 0.005, ok);
     [blue, l, adjusted] = [fitted.hex, fitted.l, fitted.l - start.l > 0.004];
   }
+  // The border of a focused field: a softer accent, 3:1 to every surface and
+  // to the border it replaces (WCAG 1.4.11).
+  const around = [surfaces.bg, surfaces.surface, surfaces.sidebar, surfaces.hover, surfaces.border];
+  const focusBorder = fitLightness({ l: 0.78, c: Math.min(chroma * 0.6, 0.12), h: base.h }, mode === "light" ? -0.005 : 0.005, (hex) => around.every((b) => contrast(hex, b) >= 3)).hex;
   const accentStrong = oklchToHex({ ...base, l: mode === "light" ? (l >= 0.25 ? l - 0.08 : l + 0.2) : Math.min(0.97, l + 0.08) });
   return {
     blue,
     blueLight,
     accentStrong,
     onAccent,
-    focusBorder: oklchToHex({ l: 0.78, c: Math.min(chroma * 0.6, 0.12), h: base.h }),
+    focusBorder,
     focusRing: `${blue}${mode === "light" ? "1a" : "33"}`,
     cellSelection: `${blue}${mode === "light" ? "1f" : "33"}`,
     adjusted,
@@ -195,6 +199,10 @@ export function derivePalette(accent: string, mode: Mode, background: Background
 // Flowplan's ink (--text in light mode), the dark alternative to white.
 export const INK = "#1d1c22";
 const WHITE = "#ffffff";
+
+// White or black on a colour that stays as it is (a chart's segment): one of
+// the two always reaches 4.5:1.
+export const inkOn = (color: string) => (contrast(color, WHITE) >= MIN_CONTRAST ? WHITE : "#000000");
 
 // Text on a colour: white or Flowplan's ink, whichever reads better. Where
 // neither reaches 4.5:1 (mid-tones), the colour's lightness moves away from

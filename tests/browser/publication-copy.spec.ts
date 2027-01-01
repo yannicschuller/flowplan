@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 test("published pages show metadata and can be copied into a workspace", async ({
   page,
@@ -24,6 +24,9 @@ test("published pages show metadata and can be copied into a workspace", async (
     spaceId: boot.spaces[0].id,
     title,
   });
+  const { htmlState } = await import("../../lib/document-server");
+  const generation = (await (await page.request.get(`/api/pages/${p.id}`)).json()).generation;
+  await command({ action: "document.sync", pageId: p.id, generation, update: Buffer.from(htmlState("<blockquote><p>Ein Zitat</p></blockquote>")).toString("base64") });
   await command({ action: "page.publish", pageId: p.id, enabled: true });
   const token = (await (await page.request.get(`/api/pages/${p.id}`)).json())
     .page.public_token;
@@ -45,9 +48,26 @@ test("published pages show metadata and can be copied into a workspace", async (
   await anonymous.close();
 
   await page.goto(`/share/${token}`);
-  await page
-    .getByRole("button", { name: "In meinen Arbeitsbereich kopieren" })
-    .click();
+  if (testInfo.project.name === "desktop") {
+    // The dates and the button beside them stand on one line.
+    const middle = async (of: Locator) => {
+      const box = (await of.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const copy = page.getByRole("button", { name: "In meinen Arbeitsbereich kopieren" });
+    expect(Math.abs((await middle(copy)) - (await middle(page.getByText(/Zuletzt geändert/))))).toBeLessThan(3);
+  } else {
+    // A page one only reads has no handles beside a quote, and no room for them.
+    await expect(page.locator("blockquote", { hasText: "Ein Zitat" })).toHaveCSS("padding-left", "22px");
+  }
+  // A dialog that can be left again (#2025).
+  const copy = page.getByRole("button", { name: "In meinen Arbeitsbereich kopieren" });
+  await copy.click();
+  const dialog = page.getByRole("dialog", { name: "In meinen Arbeitsbereich kopieren" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(copy).toBeFocused();
+  await copy.click();
   // This spec's space: the suggested private one can be another spec's
   // book, where the copy opens as a book cover without the title's field.
   await page

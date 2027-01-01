@@ -264,6 +264,10 @@ test("rack panels: roles, host name, IP and MAC addresses, port addresses (#187)
   await expect(overview.locator("tbody tr")).toHaveCount(1);
   await expect(overview.locator("tbody tr")).toContainText("eth1");
   await expect(overview.locator("tbody tr")).toContainText("10.0.0.6/24 · 00:11:22:33:44:55");
+  // The row is a button: the dialog makes way for the device it selects.
+  await overview.locator("tbody").getByRole("button").press("Enter");
+  await expect(overview).toHaveCount(0);
+  await expect(wb.locator(".wb-device.selected")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -280,6 +284,10 @@ test("rack card: a long press on a device opens it on touch screens (#187)", asy
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const card = page.getByRole("dialog", { name: /^Visitenkarte: / });
   await expect(card).toBeVisible();
+  // A sheet from the bottom with the device's name (#2069); as a small card
+  // it cut the last digit off a long address.
+  await expect(card).toHaveClass(/modal-sheet/);
+  await expect(card.getByRole("heading")).toBeVisible();
   const cardBox = (await card.boundingBox())!;
   expect(cardBox.x).toBeGreaterThanOrEqual(0);
   expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(390);

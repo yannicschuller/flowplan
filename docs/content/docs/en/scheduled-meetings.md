@@ -43,11 +43,11 @@ The quickest way to plan one is [from “All calendars”](/device-calendars#pla
 
 The organiser and everyone who may edit the meeting's space change and cancel it (without a space: the workspace's owners and editors). A new time, title or agenda goes out as a change of the same invitation – calendar apps replace the event instead of adding a second one; with a new time Flowplan asks everyone for their answer again. Whoever is taken off the list gets a cancellation.
 
-**Cancel** sends everyone a cancellation and deletes the meeting with all invited addresses; the minutes pages stay. In a series, **Cancel the next meeting** cancels only that one.
+**Cancel meeting** sends everyone a cancellation and deletes the meeting with all invited addresses; the minutes pages stay. In a series, **Cancel the next meeting** cancels only that one.
 
 ## The meeting at a glance {since=0.14.0}
 
-An opened meeting shows a card at the top with the title, the time, the time zone and the status (**Planned**, **Running now**, **Time is being voted on**) and the two main buttons **Join** and **Minutes**. Groups follow below: your answer, the agenda, **Participants** with their roles and answers, the **Guest link** and **Take over action items**. **Edit** and **Cancel** sit in a bar that stays at the bottom while you scroll. On a phone everything fits the width; the buttons share the line. {since=0.14.0}
+An opened meeting shows a card at the top with the title, the time, the time zone and the status (**Planned**, **Running now**, **Time is being voted on**) and the two main buttons **Join** and **Minutes**. Groups follow below: your answer, the agenda, **Participants** with their roles and answers, the **Guest link** and **Take over action items**. **Edit** and **Cancel meeting** sit in a bar that stays at the bottom while you scroll. On a phone everything fits the width; the buttons share the line. {since=0.14.0}
 
 ## Accepting, declining, joining {since=0.14.0}
 

@@ -55,10 +55,6 @@ export async function readRun<P>(key: string, now = Date.now()): Promise<RunStat
   if (!state || !isStale(state, now)) return state;
   return { ...state, running: false, finishedAt: state.heartbeat, error: state.error || "Abgebrochen (keine Rückmeldung mehr)." };
 }
-export async function runActive(key: string, now = Date.now()) {
-  if (local().has(key)) return true;
-  return !!(await readRun(key, now))?.running;
-}
 
 export type RunHandle<P> = {
   readonly state: RunState<P>;

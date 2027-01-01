@@ -49,7 +49,7 @@ A deck as a template – built in, saved, exported or from the marketplace, wher
 
 ::: steps
 
-1. On a page, choose **Page actions → Save as template**.
+1. On a page, choose **Page actions → Save as template …**.
 2. Choose a name, category and visibility:
    - **Only me**,
    - **Workspace**: all members of this workspace,
@@ -152,7 +152,7 @@ Under `/templates`, the built-in templates and all templates with the visibility
 
 On a whiteboard, **Templates** inserts a retrospective, a kanban board, a mind map, a SWOT analysis or a flowchart at the current spot.
 
-Own whiteboard templates can be published to the [marketplace](/marketplace) with the marketplace icon under **Own templates**; uploaded pictures and record cards stay in the workspace.
+Your whiteboard templates can be published to the [marketplace](/marketplace) with the marketplace icon under **Your templates**; uploaded pictures and record cards stay in the workspace.
 
 ## Workflow templates
 

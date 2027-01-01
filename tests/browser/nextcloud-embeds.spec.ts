@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { samplePdf } from "../helpers/pdf";
@@ -79,6 +79,19 @@ test("a Nextcloud embed shows its card, loads through Flowplan on a click and as
   await expect(live).toContainText("Q3.pdf");
   await expect(live.locator(".pdf-inline")).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
   expect(loads[0]).toMatchObject({ url: SHARE, pageId: doc.id });
+  // One bar with the whole name, phones included; the viewer below does not repeat it.
+  const name = live.getByText("Q3.pdf", { exact: true });
+  await expect(name).toHaveCount(1);
+  expect(await name.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+  // The page begins right below the bar; the button that enlarges it and the
+  // bar's cross stand on one axis.
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const bar = await box(live.locator(".consent-embed-bar")),
+    pdf = await box(live.locator("button.pdf-inline-page")),
+    close = await box(live.getByRole("button", { name: "Schließen", exact: true })),
+    enlarge = await box(live.getByRole("button", { name: "Im PDF-Viewer öffnen" }));
+  expect(pdf.y - bar.y - bar.height).toBeLessThan(20);
+  expect(Math.abs(close.x + close.width / 2 - enlarge.x - enlarge.width / 2)).toBeLessThan(2);
   if (process.env.SHOTS_DIR) await live.screenshot({ path: join(process.env.SHOTS_DIR, `1274-loaded-${info.project.name}.png`) });
 
   // A password: asked on the card, sent with that load only.

@@ -62,6 +62,8 @@ export default function HomeScreen(props: HomeProps) {
 
   // ---- Data of the server widgets ----
   const [data, setData] = useState<Record<string, WidgetResult | undefined>>({});
+  // Why the last request failed: shown where a widget has nothing yet.
+  const [dataError, setDataError] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
   const serverWidgets = useMemo(
     () => (layout?.widgets || []).filter((w) => isServerKind(w.kind) && (w.kind !== "instance" || boot.user.isAdmin)),
@@ -77,6 +79,7 @@ export default function HomeScreen(props: HomeProps) {
     const timer = setTimeout(
       () => {
         lastLoad.current = Date.now();
+        setDataError(null);
         api<{ widgets: WidgetResult[] }>("/api/home/data", { workspaceId, today, zone: localZone(), widgets })
           .then((result) => {
             if (!current) return;
@@ -86,8 +89,9 @@ export default function HomeScreen(props: HomeProps) {
               return next;
             });
           })
-          .catch(() => {
+          .catch((e) => {
             // Offline or failed: what was shown stays.
+            if (current) setDataError(e);
           });
       },
       editing ? 350 : 0,
@@ -194,6 +198,7 @@ export default function HomeScreen(props: HomeProps) {
     canCreate: props.canCreate,
     editing,
     data,
+    dataError,
     // A record shows over the start page where its database opens records in
     // the middle (#2075); a place inside it (a task's line) goes there.
     openPage: (id, target) => {

@@ -10,7 +10,9 @@ import { offlineOfferPossible, readOfferAnswer, saveOfferAnswer, shouldOfferOffl
 import { settingsHash } from "@/lib/settings-sections";
 import { OFFLINE_CHANGED, enableOffline, offlineMarker, offlineSupported } from "./offline";
 import { isStorageRefusal } from "@/lib/offline-store";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useT } from "./i18n";
+import { useMedia } from "./use-media";
 
 // Whether this device may be asked; null while it is being found out.
 export function useOfflineOffer(userId: string, guest: boolean, demo: boolean, respectAnswer: boolean) {
@@ -37,6 +39,7 @@ export function OfflineOfferPanel({
   onStart,
   onAnswered,
   headingId,
+  brief = false,
 }: {
   userId: string;
   workspaceId: string;
@@ -44,12 +47,16 @@ export function OfflineOfferPanel({
   onStart?: () => void;
   onAnswered?: (answer: "enabled" | "later" | "never") => void;
   headingId?: string;
+  // One sentence instead of all of it: the card on a phone.
+  brief?: boolean;
 }) {
   const t = useT();
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
+  // Offline use is on, but the copy is not there: only the person can help.
+  const [stuck, setStuck] = useState(false);
   const answer = (value: "enabled" | "later" | "never") => {
     saveOfferAnswer(value);
     onAnswered?.(value);
@@ -72,10 +79,15 @@ export function OfflineOfferPanel({
           ? t("Du wurdest abgemeldet – melde dich erneut an, um die Offline-Kopie zu aktualisieren.", "You were signed out – sign in again to update the offline copy.")
           : result.status === "storage"
             ? storageText()
-            : result.status === "incomplete"
-              ? t("Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.", "Not every page could be stored – they follow with the next update.")
-              : pages === 1 ? t("1 Seite auf diesem Gerät offline verfügbar.", "1 page available offline on this device.") : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
+            : result.status === "disabled"
+              ? t("Offline-Nutzung konnte nicht eingeschaltet werden.", "Offline use could not be switched on.")
+              : result.status === "incomplete"
+                ? t("Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.", "Not every page could be stored – they follow with the next update.")
+                : pages === 1 ? t("1 Seite auf diesem Gerät offline verfügbar.", "1 page available offline on this device.") : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
       );
+      const failed = result.status === "signed-out" || result.status === "storage" || result.status === "disabled";
+      setStuck(failed);
+      if (failed) return;
       setDone(true);
       answer("enabled");
     } catch (error) {
@@ -88,7 +100,10 @@ export function OfflineOfferPanel({
   return (
     <div className="offline-offer-panel">
       <p id={headingId ? `${headingId}-text` : undefined}>
-        {t(
+        {brief ? t(
+          "Flowplan speichert dann die App (etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät.",
+          "Flowplan then stores the app (about 60 MB) and this workspace's pages on this device.",
+        ) : t(
           "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert Flowplan die App (einmal je Version, etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange Flowplan geöffnet ist, bleibt die Kopie aktuell.",
           "Offline use starts switched off on every device. Switched on, Flowplan stores the app (once per version, about 60 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While Flowplan is open, the copy stays current.",
         )}
@@ -101,9 +116,10 @@ export function OfflineOfferPanel({
         <a href={settingsHash({ area: "settings", section: "devices", anchor: "offline" })}>{t("Zu den Einstellungen", "To the settings")}</a>
       </p>
       {progress && (
-        <div className="import-sources-progress" role="status">
-          <progress max={progress[1] || 1} value={progress[0]} />
-          <span>{`${t("Wird gespeichert …", "Saving …")} ${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
+        <div className="import-sources-progress">
+          <progress max={progress[1] || 1} value={progress[0]} aria-label={t("Fortschritt", "Progress")} />
+          <span role="status">{t("Wird gespeichert …", "Saving …")}</span>
+          <span>{`${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
         </div>
       )}
       {message && (
@@ -114,14 +130,18 @@ export function OfflineOfferPanel({
       {!done && (
         <div className="offline-offer-actions">
           <button type="button" className="button primary" disabled={busy} onClick={() => void enable()}>
-            <CloudArrowDown size={16} aria-hidden /> {t("Offline nutzen", "Use offline")}
+            <CloudArrowDown size={16} aria-hidden /> {stuck ? t("Erneut versuchen", "Try again") : t("Offline nutzen", "Use offline")}
           </button>
-          <button type="button" className="button" disabled={busy} onClick={() => answer("later")}>
-            {t("Später", "Later")}
-          </button>
-          <button type="button" className="text-button" disabled={busy} onClick={() => answer("never")}>
-            {t("Nicht mehr fragen", "Don't ask again")}
-          </button>
+          {!stuck && (
+            <>
+              <button type="button" className="button" disabled={busy} onClick={() => answer("later")}>
+                {t("Später", "Later")}
+              </button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => answer("never")}>
+                {t("Nicht mehr fragen", "Don't ask again")}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -151,6 +171,7 @@ export default function OfflineOfferPrompt({
   onClosed?: () => void;
 }) {
   const t = useT();
+  const phone = useMedia(PHONE_MEDIA);
   const show = useOfflineOffer(userId, guest, demo, !request);
   const [ready, setReady] = useState(request);
   const [closed, setClosed] = useState(false);
@@ -187,7 +208,7 @@ export default function OfflineOfferPrompt({
   }, [request, show]);
   if (!show || !ready || closed) return null;
   return (
-    <section className="offline-offer" aria-labelledby="offline-offer-title">
+    <section className={`offline-offer${request ? " requested" : ""}`} aria-labelledby="offline-offer-title">
       <div className="offline-offer-head">
         <CloudArrowDown size={20} weight="duotone" aria-hidden />
         <h2 id="offline-offer-title">{t("Auf diesem Gerät auch offline arbeiten?", "Work offline on this device too?")}</h2>
@@ -215,9 +236,11 @@ export default function OfflineOfferPrompt({
       <OfflineOfferPanel
         userId={userId}
         workspaceId={workspaceId}
+        brief={phone}
         onStart={() => (own.current = true)}
         onAnswered={(answer) => {
-          // After switching on the outcome stays a moment.
+          // After switching on the outcome stays a moment; without a copy
+          // the card stays with its message and another try.
           if (answer === "enabled") {
             onEnabled?.();
             window.setTimeout(close, 5000);

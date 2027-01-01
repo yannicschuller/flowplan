@@ -37,8 +37,8 @@ export type PgSchema = {
 
 // The DDL itself (and ensurePostgresSchema) is plain JavaScript in
 // pg-ddl.mjs, so scripts/db-migrate.mjs runs without the TypeScript loader.
-import { RESERVED, quoteIdent, createTableSql, foreignKeySql, ensurePostgresSchema as ensure } from "./pg-ddl.mjs";
-export { quoteIdent, createTableSql, foreignKeySql };
+import { RESERVED, quoteIdent, ensurePostgresSchema as ensure } from "./pg-ddl.mjs";
+export { quoteIdent };
 
 function pgType(declared: string, primaryKeyInteger: boolean) {
   const t = declared.toUpperCase();

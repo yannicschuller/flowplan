@@ -187,9 +187,10 @@ export const PageTreeRow = memo(function PageTreeRow({
       data-handles={handles ? "" : undefined}
       role="treeitem"
       aria-level={level + 1}
-      aria-selected={active}
+      aria-selected={selectMode ? multiSelected : active}
       aria-expanded={children ? !closed : undefined}
       aria-owns={children && !closed ? `tree-group-${p.id}` : undefined}
+      aria-keyshortcuts={canCreate && !root && !p.journal_date ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
       tabIndex={tabStop ? 0 : -1}
       onFocus={() => actions.focus(p.id)}
       onKeyDown={(e) => actions.key(e, p, children, closed, parentTree, root)}

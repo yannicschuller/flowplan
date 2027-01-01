@@ -35,10 +35,12 @@ import { attachmentView } from "@/lib/mail-app/attachment-view";
 import { isFlagged, isUnread, threadRows, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
+import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
 import { layerHost } from "../layer-host";
+import { fadeAtEnd } from "../scroll-fade";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { confirmRemoval } from "./confirm-removal";
@@ -93,8 +95,8 @@ export function MailReader({
   focusOnLoad?: boolean;
   // "Zurückstellen …" (components/mail/organise-ui.tsx).
   onSnooze?: (messages: ListedEnvelope[]) => void;
-  // Back to the list, where list and reader take turns (phones and a
-  // narrow main area: app/mail.css .mail-reader-back).
+  // Back to the list, where list and reader take turns (a narrow main area:
+  // app/mail.css .mail-reader-back; not on phones, whose top bar leads there).
   onBack?: () => void;
   // `draft`: the AI's reply text to start with.
   onReply: (kind: ReplyKind, mail: ParsedMail, draft?: string) => void;
@@ -189,7 +191,7 @@ export function MailReader({
 
   const files = (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment");
   const date = mail?.date ?? new Date(envelope.date);
-  const dateText = date.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const dateText = formatDateTime(date, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const flagged = isFlagged(envelope);
   const archive = runtime.folderOf(account, "archive");
   const act = (work: () => Promise<unknown>, closes = false) => {
@@ -258,41 +260,44 @@ export function MailReader({
   return (
     <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
       {embedded && head}
-      <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
+      <div className="mail-reader-bar" ref={fadeAtEnd} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         {onEdit && (
           <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>
             {t("Bearbeiten", "Edit")}
           </Button>
         )}
-        <IconButton label={t("Antworten (R)", "Reply (R)")} icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
-        <IconButton label={t("Allen antworten (A)", "Reply all (A)")} icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
-        <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
+        <IconButton label={t("Antworten", "Reply")} shortcut="R" icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
+        <IconButton label={t("Allen antworten", "Reply all")} shortcut="A" icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
+        <IconButton label={t("Weiterleiten", "Forward||mail")} shortcut="F" icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
         <span className="mail-reader-bar-gap" />
         {archive && archive.path !== folder && (
-          <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
+          <IconButton label={t("Archivieren", "Archive")} shortcut="E" icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
         )}
-        <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders), true)} icon={<Trash size={18} />} onClick={() => void remove()} />
+        <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders))} shortcut="#" icon={<Trash size={18} />} onClick={() => void remove()} />
         <IconButton
-          label={flagged ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)")}
-          pressed={flagged}
+          label={flagged ? t("Markierung entfernen", "Unflag") : t("Markieren", "Flag||action")}
+          shortcut="S"
+          active={flagged}
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
         />
-        <IconButton
-          label={t("Weitere Aktionen", "More actions")}
-          icon={<DotsThree size={18} weight="bold" />}
-          aria-haspopup="menu"
-          aria-expanded={!!menu}
-          // A press on it while its menu is open closes the menu, not more.
-          onPointerDown={() => void (wasOpen.current = !!menu)}
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            const from = e.currentTarget;
-            if (!(wasOpen.current && e.detail)) setMenu({ x: box.right - 230, y: box.bottom + 4, from });
-            wasOpen.current = false;
-          }}
-        />
+        <span className="bar-end">
+          <IconButton
+            label={t("Weitere Aktionen", "More actions")}
+            icon={<DotsThree size={18} weight="bold" />}
+            aria-haspopup="menu"
+            aria-expanded={!!menu}
+            // A press on it while its menu is open closes the menu, not more.
+            onPointerDown={() => void (wasOpen.current = !!menu)}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              const from = e.currentTarget;
+              if (!(wasOpen.current && e.detail)) setMenu({ x: box.right - 230, y: box.bottom + 4, from });
+              wasOpen.current = false;
+            }}
+          />
+        </span>
         {menu &&
           createPortal(
             <MailRowMenu

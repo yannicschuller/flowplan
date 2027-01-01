@@ -47,6 +47,7 @@ import { publicWidthScript } from "@/lib/public-width";
 import { headers } from "next/headers";
 import { truncateTitle } from "@/lib/public-nav";
 import { publicBranding } from "@/lib/publication-meta";
+import { PublicBrand } from "./public-brand";
 import type { Field, Row } from "@/lib/types";
 import { shownPageIcon } from "@/lib/page-link-icons";
 
@@ -176,17 +177,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       {/* The sharer's font, icon placement and done tasks (#526). */}
       <PersonalFontStyle font={look.font} />
       <header className="public-header">
-        <a href="/" className={branding.logo ? "public-brand public-logo" : "public-brand"}>
-          {branding.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={branding.logo} alt={branding.own ? branding.workspaceName : "flowplan"} />
-          ) : (
-            "flowplan"
-          )}{" "}
-          <span className="muted">
-            / {scope.publication ? t("Veröffentlichter Eintrag", "Published record") : t("Geteilter Eintrag", "Shared record")}
-          </span>
-        </a>
+        <PublicBrand brand={{ logo: branding.logo, name: branding.siteName }} place={scope.publication ? t("Veröffentlichter Eintrag", "Published record") : t("Geteilter Eintrag", "Shared record")} />
         <span className="public-header-tools">
           <PublicWidthToggle id={row.id} own={!!page.full_width} />
           <PublicThemeToggle />

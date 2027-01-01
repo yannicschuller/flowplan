@@ -3,7 +3,8 @@
 // the handwriting and PDF annotations (components/ink/color-picker.tsx) with
 // the colours used lately – the same list on this device as there
 // (lib/ink/presets.ts). In the style bar it opens as a small menu under the
-// bar; in a tool's options (pen, notes) it unfolds in place.
+// bar, on phones as a sheet; in a tool's options (pen, notes) it unfolds in
+// place.
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -11,6 +12,7 @@ import { ColorPicker } from "../ink/color-picker";
 import { loadRecentColors, rememberColor } from "@/lib/ink/presets";
 import { isHexColor } from "@/lib/whiteboard-own-colors";
 import { fitBarMenu } from "./item-tools";
+import { BarMenu, useBoardSheet } from "./board-sheet";
 import { useBackLayer } from "../use-back-layer";
 
 const FALLBACK = "#1f2937";
@@ -37,10 +39,13 @@ export function BoardColorPicker({
   const anchor = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const own = isOwn(value, presets);
+  const sheet = useBoardSheet();
+  const floating = open && !inline && !sheet;
   useEffect(() => {
-    if (!open) return;
-    setRecent(loadRecentColors());
-    if (inline) return;
+    if (open) setRecent(loadRecentColors());
+  }, [open]);
+  useEffect(() => {
+    if (!floating) return;
     const close = (event: PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -56,8 +61,8 @@ export function BoardColorPicker({
       document.removeEventListener("pointerdown", close, true);
       window.removeEventListener("keydown", key, true);
     };
-  }, [open, inline]);
-  useBackLayer(open && !inline, () => setOpen(false));
+  }, [floating]);
+  useBackLayer(floating, () => setOpen(false));
   const commit = (color: string) => {
     onPick(color, true);
     if (!presets.some((p) => p.toLowerCase() === color.toLowerCase())) setRecent(rememberColor(color));
@@ -87,10 +92,10 @@ export function BoardColorPicker({
             {picker}
           </span>
         ) : (
-          <span ref={fitBarMenu} className="wb-arrange-menu wb-own-color-menu" role="dialog" aria-label={label} onKeyDown={(e) => e.stopPropagation()}>
+          <BarMenu panel={{ ref: fitBarMenu, onKeyDown: (e) => e.stopPropagation() }} className="wb-own-color-menu" label={label} onClose={() => setOpen(false)}>
             {picker}
             <small className="wb-own-color-hint">{t("Bleibt auch auf der dunklen Fläche so.", "Stays like this on the dark canvas too.")}</small>
-          </span>
+          </BarMenu>
         ))}
     </span>
   );

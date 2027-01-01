@@ -2,13 +2,17 @@ import { serverT } from "@/lib/i18n-server";
 import { publicTemplates } from "@/lib/public-templates";
 import { templateCategories, templateKindLabel } from "@/lib/template-categories";
 import { PageIcon } from "@/components/ui";
+import { PublicBrand } from "@/components/public-brand";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { brandedTitle } from "@/lib/branding";
+import { brandHead } from "@/lib/publication-meta";
 import { catalogFor } from "@/lib/template-catalogs";
 import { requestLocale } from "@/lib/i18n-server";
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const t = await serverT();
   return {
-    title: t("Vorlagen · Flowplan", "Templates · Flowplan"),
+    title: await brandedTitle(t("Vorlagen", "Templates")),
     description: t(
       "Fertige Seiten und Datenbanken für Flowplan: Projektplanung, Meeting-Notizen, Team-Wiki, OKRs, Kontakte und mehr – ansehen ohne Konto, mit einem Klick übernehmen.",
       "Ready-made pages and databases for Flowplan: project plans, meeting notes, a team wiki, OKRs, contacts and more – view without an account, take over in one click.",
@@ -31,10 +35,9 @@ export default async function Templates({
   // Templates that come with Flowplan, then those admins published.
   const builtIn = Object.entries(catalogFor(await requestLocale())).filter(([, t]) => !active || t.category === active);
   return (
+    <>
     <main className="public-page template-gallery-page">
-      <a href="/" className="public-brand">
-        flowplan <span className="muted">/ {t("Vorlagen", "Templates")}</span>
-      </a>
+      <PublicBrand brand={await brandHead()} place={t("Vorlagen", "Templates")} />
       <h1>{t("Vorlagengalerie", "Template gallery")}</h1>
       <p className="muted">
         {t("Fertige Seiten und Datenbanken zum Übernehmen in deinen Arbeitsbereich.", "Ready-made pages and databases to take into your workspace.")}
@@ -84,5 +87,7 @@ export default async function Templates({
       </div>
       <footer className="home-footnote">{t("Mit Flowplan veröffentlicht", "Published with Flowplan")}</footer>
     </main>
+    <PublicLegalFooter />
+    </>
   );
 }

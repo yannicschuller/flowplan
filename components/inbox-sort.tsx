@@ -5,10 +5,10 @@
 // ("Regel", "Wie zuletzt", "KI", "Zuletzt benutzt"). ✓ moves the item there
 // (POST /api/command inbox.apply: rows.transfer or record.toPage on the
 // server, checked there), "Ziel ändern" opens the move picker (#929),
-// "Überspringen" goes on, "Löschen" puts the record in the trash. With AI a
+// "Überspringen" goes on, "In den Papierkorb" deletes the record. With AI a
 // better title and a cleaned-up text are offered, old and new side by side;
 // only ticked and with ✓ are they applied (the old text stays a version).
-// Keys: Enter ✓, → skip, Del delete, E change destination, Esc close.
+// Keys: Enter ✓, → skip, Del trash, E change destination, Esc close.
 // Rules ("Wenn Titel enthält … → Ziel") are edited under "Regeln".
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -37,11 +37,13 @@ import { LoadState } from "./load-state";
 import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
+import { singleKeyOff } from "@/lib/keymap";
 import { rememberMoveTarget, type MoveTarget } from "@/lib/move-targets";
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/lib/inbox-sort-match";
 import type { UndoState } from "@/lib/undo";
 import { moduleShown } from "@/lib/feature-modules-client";
 import type { Command } from "@/lib/optimistic-commands";
+import { focusAdded } from "./focus-after";
 
 type SortFile = { id: string; name: string; kind: "audio" | "image" | "file" };
 type SortItem = {
@@ -262,7 +264,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey || singleKeyOff(e)) return;
     // Wherever the focus is in the dialog – also when it fell back to the
     // page because the focused button was disabled or removed (✓ clicked,
     // "Übersprungene ansehen") – but not in another layer on top of it.
@@ -506,7 +508,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             <div className="inbox-sort-actions">
               <button type="button" className="button danger" onClick={() => void remove()} disabled={busy} aria-keyshortcuts="Delete">
                 <Trash size={16} aria-hidden="true" />
-                {t("Löschen", "Delete")}
+                {t("In den Papierkorb", "Move to trash")}
               </button>
               <button type="button" className="button" onClick={skip} disabled={busy} aria-keyshortcuts="ArrowRight">
                 <ArrowRight size={16} aria-hidden="true" />
@@ -528,7 +530,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
               </button>
             </div>
             <p className="inbox-sort-keys muted small" aria-hidden="true">
-              {t("Enter einsortieren · → überspringen · Entf löschen · E Ziel ändern · Esc schließen", "Enter sort in · → skip · Del delete · E change destination · Esc close")}
+              {t("Enter einsortieren · → überspringen · Entf in den Papierkorb · E Ziel ändern · Esc schließen", "Enter sort in · → skip · Del move to trash · E change destination · Esc close")}
             </p>
             {skipped > 0 && <span className="sr-only">{t(`${skipped} übersprungen`, `${skipped} skipped`)}</span>}
           </>
@@ -642,7 +644,11 @@ function SortRules({
           type="button"
           className="button"
           disabled={rules.length >= RULES_MAX || !firstTarget}
-          onClick={() => setRules((list) => [...list, { id: newRuleId(), field: "any", contains: "", target: firstTarget }])}
+          onClick={(e) => {
+            const list = e.currentTarget.closest(".inbox-sort-rules")?.querySelector("ol");
+            focusAdded(() => list?.children);
+            setRules((list) => [...list, { id: newRuleId(), field: "any", contains: "", target: firstTarget }]);
+          }}
         >
           <Plus size={16} aria-hidden="true" />
           {t("Regel hinzufügen", "Add rule")}

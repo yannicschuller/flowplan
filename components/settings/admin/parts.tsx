@@ -10,6 +10,7 @@ import { docsLanguage } from "@/lib/i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { PAGE_SIZES, pageList } from "@/lib/admin-pager";
 import { useLocale, useT } from "../../i18n";
+import { NumberInput as NumberEntry } from "../../number-field";
 import { Select } from "../../select";
 import { SaveState, SettingRow, StatusBadge, Switch, useSaveState, useSaveButton, SaveActions, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
@@ -185,8 +186,8 @@ export function InstanceNumber({
   );
 }
 
-// A number field that reports its value when it is left: empty → null (or
-// the fallback), otherwise clamped to min…max.
+// A number field that reports its value when it is left (or with Enter,
+// which submits nothing here): empty → null (or the fallback).
 export function NumberInput({
   id,
   value,
@@ -209,35 +210,19 @@ export function NumberInput({
   label?: string;
   onCommit: (value: number | null) => void;
 }) {
-  const [raw, setRaw] = useState(value === null ? "" : String(value));
-  useEffect(() => setRaw(value === null ? "" : String(value)), [value]);
-  const commit = () => {
-    const text = raw.trim();
-    let next: number | null = text === "" ? (fallback ?? null) : Math.round(Number(text));
-    if (next !== null && !Number.isFinite(next)) next = value;
-    if (next !== null) next = Math.min(max ?? next, Math.max(min, next));
-    setRaw(next === null ? "" : String(next));
-    if (next !== value) onCommit(next);
-  };
   return (
     <span className="number-field">
-      <input
+      <NumberEntry
         id={id}
-        type="number"
-        inputMode="numeric"
         min={min}
         max={max}
         aria-label={label}
         placeholder={placeholder}
-        value={raw}
-        onChange={(e) => setRaw(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          }
-        }}
+        value={value}
+        empty
+        fallback={fallback}
+        onValue={onCommit}
+        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
       />
       {unit && <span aria-hidden>{unit}</span>}
     </span>

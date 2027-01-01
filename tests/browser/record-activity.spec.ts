@@ -67,11 +67,34 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
     expect(r.beside && r.sameTop, JSON.stringify(rows)).toBe(true);
     expect(r.toEdge).toBeLessThan(2);
   }
+  // The icon is level with the name, also beside chips; a change too long for
+  // the name's line starts at the left edge below it.
+  const level = await feed.locator(".activity-entry").evaluateAll((entries) =>
+    entries.map((entry) => {
+      const middle = (r: DOMRect) => r.top + r.height / 2;
+      const [icon, name] = [entry.querySelector(".activity-icon > svg")!, entry.querySelector(".activity-line > strong")!].map((el) => el.getBoundingClientRect());
+      return Math.abs(middle(icon) - middle(name));
+    }),
+  );
+  for (const off of level) expect(off, JSON.stringify(level)).toBeLessThanOrEqual(1.5);
+  const edges = () => feed.locator(".activity-entry", { hasText: "Zitate der Testenden" }).evaluate((entry) => ["strong", ".activity-change"].map((s) => entry.querySelector(`.activity-line > ${s}`)!.getBoundingClientRect().left));
+  const [nameLeft, changeLeft] = await edges();
+  expect(Math.abs(nameLeft - changeLeft)).toBeLessThan(1);
   // Activity alone: no comments, no composer.
   await expect(feed.getByText("Entwurf liegt bereit.")).toHaveCount(0);
   await record.getByRole("button", { name: "Verlauf", exact: true }).click();
   await expect(feed.getByText("Entwurf liegt bereit.")).toBeVisible();
   await expect(feed.locator(".activity-entry").first()).toBeVisible();
+  // A comment's name stands in the column of the entries' names, its time on
+  // the name's line.
+  const comment = await feed.locator(".comment").first().evaluate((el) => {
+    const name = el.querySelector("strong")!.getBoundingClientRect();
+    const time = document.createRange();
+    time.selectNodeContents(el.querySelector("small")!);
+    return { left: name.left, lower: time.getBoundingClientRect().bottom - name.bottom };
+  });
+  expect(Math.abs(comment.left - (await edges())[0])).toBeLessThan(1);
+  expect(Math.abs(comment.lower)).toBeLessThanOrEqual(1.5);
   if (shots) await feed.screenshot({ path: `${shots}/1091-activity.png` });
   // Remembered on this device.
   await page.reload();

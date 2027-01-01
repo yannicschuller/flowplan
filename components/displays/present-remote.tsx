@@ -9,28 +9,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Cursor, DeviceMobile, MagnifyingGlassMinus, MagnifyingGlassPlus, Monitor, Stop, Timer } from "@phosphor-icons/react";
 import type { RemoteSlide, RemoteState } from "@/lib/displays/present";
+import { classifyError } from "@/lib/error-kinds";
+import { loadFailure } from "@/lib/load-failure";
 import { QR_QUIET_ZONE, qrModules, qrPath } from "@/lib/qr";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { api, ApiError, Modal, reportError } from "../ui";
+import { ALIVE_MS, isEnded } from "./present-alive";
 import { Blocks } from "./render-blocks";
+import { keepPresentation } from "./show-on-display";
 import "@/app/present-remote.css";
 
 type Point = { x: number; y: number };
 type Zoom = Point & { scale: number };
-const ALIVE_MS = 25_000;
 const MOVE_MS = 70;
 const SCALES = [1, 1.5, 2, 3, 4];
 // A step of one's own comes back over the stream: not taken for a new one.
 const ECHO_MS = 800;
-const isEnded = (e: unknown) => e instanceof ApiError && (e.status === 410 || e.status === 404);
 
-export function PresentRemote({ id, onClose }: { id: string; onClose: () => void }) {
+// `onClose`: it is over. `onLeave`: back to the app while it goes on.
+export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: () => void; onLeave: () => void }) {
   const t = useT();
   const base = `/api/displays/present/${id}`;
   const [info, setInfo] = useState<RemoteState | null>(null),
     [index, setIndex] = useState(0),
     [ended, setEnded] = useState(false),
-    [offline, setOffline] = useState(false),
+    // What the last request said while it failed.
+    [failed, setFailed] = useState<unknown>(null),
     [slides, setSlides] = useState<Record<number, RemoteSlide>>({}),
     [pointer, setPointer] = useState<Point | null>(null),
     [zoom, setZoom] = useState<Zoom>({ x: 0.5, y: 0.5, scale: 1 }),
@@ -41,6 +46,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   live.current.count = info?.count ?? 1;
   const finish = useCallback(() => {
     live.current.ended = true;
+    keepPresentation(null);
     setEnded(true);
   }, []);
 
@@ -50,7 +56,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     if (live.current.ended) return;
     try {
       const next = await api<RemoteState>(`${base}/alive`, {});
-      setOffline(false);
+      setFailed(null);
       setInfo(next);
       if (Date.now() - live.current.moved > ECHO_MS) {
         live.current.index = next.index;
@@ -58,7 +64,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
       }
     } catch (e) {
       if (isEnded(e)) finish();
-      else setOffline(true);
+      else setFailed(e);
     }
   }, [base, finish]);
   useEffect(() => {
@@ -154,12 +160,12 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
         const { index: at, pointer: point, zoom: seen } = live.current;
         const started = Date.now();
         await api(base, { index: at, ...(point ? { pointer: point } : {}), ...(seen.scale > 1 ? { zoom: seen } : {}) });
-        setOffline(false);
+        setFailed(null);
         await new Promise((done) => setTimeout(done, Math.max(0, MOVE_MS - (Date.now() - started))));
       } while (s.again && !live.current.ended);
     } catch (e) {
       if (isEnded(e)) finish();
-      else setOffline(true);
+      else setFailed(e);
     } finally {
       s.busy = false;
     }
@@ -237,6 +243,11 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     }
   };
 
+  const back = (
+    <button type="button" className="icon-button present-remote-leave" onClick={onLeave} aria-label={t("Zurück zu Flowplan", "Back to Flowplan")} title={t("Zurück zu Flowplan", "Back to Flowplan")}>
+      <ArrowLeft size={20} />
+    </button>
+  );
   if (ended)
     return (
       <div className="present-remote present-remote-ended">
@@ -249,7 +260,16 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   if (!info)
     return (
       <div className="present-remote present-remote-ended">
-        <p role="status">{offline ? t("Keine Verbindung. Es wird weiter versucht …", "No connection. Still trying …") : t("Lädt …", "Loading …")}</p>
+        {back}
+        <LoadState
+          error={failed}
+          onRetry={() => {
+            setFailed(null);
+            void alive();
+          }}
+        >
+          <p role="status">{t("Wird geladen …", "Loading …")}</p>
+        </LoadState>
       </div>
     );
   const slide = slides[index],
@@ -260,6 +280,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   return (
     <div className="present-remote">
       <header className="present-remote-header">
+        {back}
         <h1>{info.title || t("Ohne Titel", "Untitled")}</h1>
         <span className="present-remote-where">
           <Monitor size={16} aria-hidden="true" />
@@ -280,9 +301,11 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
           </button>
         </span>
       </header>
-      {offline && (
+      {!!failed && (
         <p className="present-remote-offline" role="status">
-          {t("Keine Verbindung. Der Bildschirm zeigt weiter diese Folie, nach zwei Minuten endet die Präsentation.", "No connection. The display keeps showing this slide; after two minutes the presentation ends.")}
+          {classifyError(failed).kind === "offline"
+            ? t("Keine Verbindung. Der Bildschirm zeigt weiter diese Folie, nach zwei Minuten endet die Präsentation.", "No connection. The display keeps showing this slide; after two minutes the presentation ends.")
+            : loadFailure(failed, false, t).advice}
         </p>
       )}
       <section className="present-remote-current" aria-label={t("Aktuelle Folie", "Current slide")}>
@@ -313,7 +336,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
       </p>
       <section className="present-remote-next" aria-label={t("Nächste Folie", "Next slide")}>
         <h2>{t("Als Nächstes", "Up next")}</h2>
-        {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Lädt …", "Loading …")}</p>}
+        {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Wird geladen …", "Loading …")}</p>}
       </section>
       <section className="present-remote-notes" aria-label={t("Notizen", "Notes")}>
         <h2>{t("Notizen", "Notes")}</h2>

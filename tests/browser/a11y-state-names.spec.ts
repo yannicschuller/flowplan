@@ -66,3 +66,26 @@ test("security events name their severity", async ({ page }, info) => {
   await expect(page.getByRole("img", { name: "warn", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// "Ältere laden" used to put the older events in the place of the newest.
+test("older security events are added to the newest ones", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The table on the desktop");
+  const d = database();
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `older:${uid}`, "Olga Ordnung", `${uid}@example.test`, Date.now());
+  d.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(["flowplan-admins"]), Date.now() + 600_000);
+  const insert = d.prepare("INSERT INTO security_events(at,kind,severity,actor_id,subject) VALUES(?,?,?,?,?)");
+  for (let i = 220; i > 0; i--) insert.run(Date.now() - i * 1000, "login.success", "info", uid, "");
+  insert.run(Date.now(), "login.failure", "warn", null, `newest-${uid}`);
+  d.close();
+  await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/#settings/instance/threats/events");
+  const table = page.getByRole("table", { name: "Sicherheitsereignisse", exact: true });
+  const newest = table.locator("tr", { hasText: `newest-${uid}` });
+  await expect(newest).toHaveCount(1, { timeout: 20_000 });
+  const before = await table.locator("tbody tr").count();
+  await page.getByRole("button", { name: "Ältere laden", exact: true }).click();
+  await expect.poll(() => table.locator("tbody tr").count()).toBeGreaterThan(before);
+  await expect(newest).toHaveCount(1);
+});

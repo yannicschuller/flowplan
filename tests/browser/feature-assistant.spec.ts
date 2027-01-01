@@ -92,7 +92,7 @@ const adminSettings = async (page: Page) => (await (await page.request.get(`${or
 async function openAssistant(page: Page, language: "de" | "en" = "de") {
   await page.goto("about:blank");
   await page.goto(`${origin}/#settings/features`);
-  await page.locator("#modules").getByRole("button", { name: language === "de" ? "Assistent öffnen" : "Open assistant" }).click({ timeout: LOAD });
+  await page.locator("#modules").getByRole("button", { name: language === "de" ? "Assistent öffnen …" : "Open assistant …" }).click({ timeout: LOAD });
   const assistant = page.getByRole("dialog", { name: language === "de" ? "Was brauchst du?" : "What do you need?" });
   await expect(assistant).toBeVisible();
   return assistant;
@@ -161,6 +161,8 @@ test("questions, the proposal with reasons, Übernehmen – settings and Neue Se
     await expect(intro.locator(".assistant-count", { hasText: "Frage 7 von 7" })).toBeVisible();
     await shot(page, info, "838-onboarding-q6");
     await answer(intro, ["Nein"], "Vorschlag ansehen");
+    // It starts at its heading, not on "Übernehmen" (#2025).
+    await expect(intro.getByRole("heading", { name: "Vorschlag", exact: true })).toBeFocused();
 
     // The proposal: as the rules compute it.
     const proposal = proposeFeatures({ purpose: ["study"], team: "alone", writing: ["pen"], planning: ["tasks"], mail: "no", automation: "none", ai: "no" });
@@ -288,7 +290,7 @@ test("Administration → Instanz → Assistent öffnen: hidden for new accounts,
     before = pick(await adminSettings(page));
     await command(page, { action: "admin.settings", settings: { allowSignup: false, publicMinAgeDays: 0, publicDailyLimit: 0, modulesDefault: [] } });
     await page.goto(`${origin}/#settings/instance/general/modules-off`);
-    await page.locator("#modules-off").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
+    await page.locator("#modules-off").getByRole("button", { name: "Assistent öffnen …" }).click({ timeout: LOAD });
     const intro = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
     await expect(intro).toBeVisible();
     await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 12" })).toBeVisible();
@@ -356,7 +358,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
     await page.goto(`${origin}/#settings/instance/general/modules-off`);
     const group = page.locator("#modules-off");
     await expect(group).toBeVisible({ timeout: LOAD });
-    await group.getByRole("button", { name: "Assistent öffnen" }).click();
+    await group.getByRole("button", { name: "Assistent öffnen …" }).click();
     const assistant = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
     await answer(assistant, ["Arbeit & Projekte"]);
     for (let i = 0; i < 8; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
@@ -458,7 +460,7 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
 
     // An unusable answer: an error, the questions keep working.
     mock.answer = () => "Das weiß ich leider nicht.";
-    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click();
+    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen …" }).click();
     await assistant.getByRole("textbox", { name: "Beschreib kurz, wofür du Flowplan nutzt" }).fill("Irgendwas mit Notizen.");
     await assistant.getByRole("button", { name: "Mit KI vorschlagen" }).click();
     await expect(assistant.getByRole("alert")).toContainText("Die KI hat keine verwertbare Antwort geliefert");
@@ -470,7 +472,7 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     // AI off for the instance: no field.
     await command(admin, { action: "admin.ai", settings: { enabled: false } });
     await page.reload();
-    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
+    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen …" }).click({ timeout: LOAD });
     await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
     await expect(assistant.getByRole("textbox")).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -511,7 +513,7 @@ test("Ohne KI on the first screen: AI off for the person, no assistant", async (
     await page.goto("about:blank");
     await page.goto(`${origin}/#settings/features`);
     await expect(page.locator("#modules").getByRole("switch", { name: "KI", exact: true })).not.toBeChecked({ timeout: LOAD });
-    await expect(page.getByRole("button", { name: "Assistent öffnen" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Assistent öffnen …" })).toHaveCount(0);
     expect(mock.prompts).toHaveLength(0);
     expect(errors).toEqual([]);
   } finally {

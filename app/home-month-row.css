@@ -71,8 +71,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
+  /* Leaves room for the dot between it and the next row's. */
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-full);
 }
 @media (hover: hover) {
@@ -103,7 +104,7 @@
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 1px;
+  bottom: -2px;
   width: 4px;
   height: 4px;
   margin-left: -2px;
@@ -128,6 +129,9 @@
     width: var(--control-md);
     height: var(--control-md);
   }
+  .home-month-grid td.marked::after {
+    bottom: 1px;
+  }
 }
 
 /* ---- Recently edited / viewed: one row of cards ---- */
@@ -141,7 +145,8 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--space-1);
+  /* A card stops beside the soft edge and the arrow, not under them. */
+  scroll-padding-inline: 48px var(--space-1);
   /* Room for the cards' shadow and the focus ring. */
   padding: var(--space-1) var(--space-1) var(--space-2);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0;

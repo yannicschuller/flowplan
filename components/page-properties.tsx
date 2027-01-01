@@ -35,6 +35,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { CellInput } from "./cell-input";
 import { LinkValue } from "./link-cell";
 import { Modal, api } from "./ui";
@@ -689,13 +690,14 @@ export function TagPicker({
         (chooseColor && creating ? (
           <div className="tag-picker-pop">
             {list}
-            <div className="tag-picker-colors" role="radiogroup" aria-label={t("Farbe des neuen Tags", "Colour of the new tag")}>
-              {([null, ...PAGE_TAG_COLORS] as (PageTagColor | null)[]).map((c) => (
+            <div className="tag-picker-colors" role="radiogroup" aria-label={t("Farbe des neuen Tags", "Colour of the new tag")} onKeyDown={choiceKeys}>
+              {([null, ...PAGE_TAG_COLORS] as (PageTagColor | null)[]).map((c, i, all) => (
                 <button
                   key={c ?? "auto"}
                   type="button"
                   role="radio"
                   aria-checked={color === c}
+                  tabIndex={tabStop(i, all.indexOf(color))}
                   aria-label={c ? colorLabel(c, t) : t("Automatisch", "Automatic")}
                   title={c ? colorLabel(c, t) : t("Automatisch: die Farbe eines Farbnamens, sonst die nächste", "Automatic: a colour name's colour, else the next one")}
                   className={`tag-color-swatch${c ? ` page-tag-${c}` : " tag-color-auto"}`}

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Seiten und Arbeitsbereiche lassen sich ohne Ziehen ordnen, mit „Nach oben“ und „Nach unten“ im Menü oder Alt + Pfeiltasten. Kürzel aus einer Taste sind ausschaltbar, etwa bei Spracheingabe. Einen geteilten Bildschirm vergrößerst du im Anruf jetzt auch mit Knöpfen.",
+  "en": "Pages and workspaces can be put in order without dragging, with “Move up” and “Move down” in the menu or Alt + arrow keys. Single-key shortcuts can be switched off, for example with speech input. In a call, buttons now enlarge a shared screen too.",
+  "fr": "Pages et espaces de travail s’ordonnent sans glisser, avec « Monter » et « Descendre » dans le menu ou Alt + flèches. Les raccourcis à une seule touche se désactivent, utile avec la saisie vocale. En appel, des boutons agrandissent aussi un écran partagé.",
+  "zh": "页面和工作区无需拖动即可排序：使用菜单中的“向上移动”和“向下移动”，或 Alt + 方向键。单键快捷键可以关闭，例如在使用语音输入时。在通话中，现在也可以用按钮放大共享的屏幕。",
+  "issues": [
+    2033
+  ]
+}

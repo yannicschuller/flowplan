@@ -8,17 +8,19 @@
 // list the switch "Meldungen auf öffentlichen Seiten" and a contact line.
 // Anchors: #settings/instance/reports/<list|settings>; a report's page:
 // #settings/instance/reports/report/<id>.
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Flag, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Flag, MagnifyingGlass } from "@phosphor-icons/react";
 import type { ReportDetail, reportList } from "@/lib/content-reports";
 import { isReportReason, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportTarget } from "@/lib/content-report-reasons";
+import { LoadFailed, LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
-import { serverMessage } from "@/lib/server-message";
+import { Select } from "../../select";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
-import { AdminLoading } from "../shell";
+import { AdminLoading, AdminPending } from "../shell";
 import { dateTime } from "./monitoring-format";
 import { InstanceSwitch, InstanceText } from "./parts";
 
@@ -52,7 +54,7 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
   decision === "dismissed"
     ? t("Abgewiesen", "Dismissed")
     : decision === "suspended"
-      ? t("Eingeschränkt und Konto gesperrt", "Restricted and account suspended")
+      ? t("Eingeschränkt und Konto gesperrt", "Restricted and account blocked")
       : target === "publication"
         ? t("Veröffentlichung beendet", "Publication ended")
         : target === "form"
@@ -62,7 +64,7 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
           : t("Freigabe deaktiviert", "Sharing disabled");
 const stateBadge = (i: Pick<Item, "status" | "decision" | "target" | "reason">, t: T) =>
   i.status === "open" ? (
-    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("offen", "open")}</StatusBadge>
+    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("Offen", "Open||task status")}</StatusBadge>
   ) : (
     <StatusBadge tone="off">{decisionText(i.decision, i.target, t)}</StatusBadge>
   );
@@ -96,31 +98,16 @@ function ReportList() {
   const { onError } = useAdmin();
   const [filter, setFilter] = useState<Filter>({ status: "open", reason: "all", q: "" });
   const [query, setQuery] = useState("");
-  const [data, setData] = useState<List | null>(null);
-  const [more, setMore] = useState<Item[]>([]);
-  const load = useCallback(
-    async (offset = 0) => {
-      const params = new URLSearchParams({ status: filter.status, reason: filter.reason, q: filter.q, offset: String(offset), limit: String(PAGE) });
-      return await api<List>(`${URL}?${params}`);
-    },
-    [filter],
-  );
-  useEffect(() => {
-    let alive = true;
-    load().then(
-      (d) => alive && (setData(d), setMore([])),
-      (e) => alive && onError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [load, onError]);
+  const load = (offset = 0) => api<List>(`${URL}?${new URLSearchParams({ status: filter.status, reason: filter.reason, q: filter.q, offset: String(offset), limit: String(PAGE) })}`);
+  const { data, error, reload } = useLoad(() => load(), { key: JSON.stringify(filter), keep: true, onError });
+  // The further pages, and the list they continue.
+  const [more, setMore] = useState<{ of: List | null; items: Item[] }>({ of: null, items: [] });
   // The search follows typing after a moment.
   useEffect(() => {
     const timer = setTimeout(() => setFilter((f) => (f.q === query.trim() ? f : { ...f, q: query.trim() })), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const items = data ? [...data.items, ...more] : [];
+  const items = data ? [...data.items, ...(more.of === data ? more.items : [])] : [];
   return (
     <SettingGroup
       id="list"
@@ -134,22 +121,22 @@ function ReportList() {
       <div className="content-report-filters">
         <label>
           {t("Status", "Status")}
-          <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
+          <Select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
             <option value="open">{t("Offen", "Open||task status")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}
-          <select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
+          <Select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
             <option value="all">{t("Alle Gründe", "All reasons")}</option>
             {REPORT_REASONS.map((r) => (
               <option key={r} value={r}>
                 {reasonText(r, t)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="content-report-search">
           {t("Suchen", "Search")}
@@ -160,7 +147,9 @@ function ReportList() {
         </label>
       </div>
       {!data ? (
-        <AdminLoading />
+        <LoadState error={error} onRetry={reload}>
+          <AdminLoading />
+        </LoadState>
       ) : !items.length ? (
         <EmptyState icon={<Flag size={20} />} title={filter.status === "open" && !filter.q && filter.reason === "all" ? t("Keine offenen Meldungen", "No open reports") : t("Keine Meldungen gefunden", "No reports found")}>
           {!data.enabled && t("Meldungen sind ausgeschaltet – unter öffentlichen Seiten steht kein Link „Inhalt melden“.", "Reports are switched off – public pages show no “Report content” link.")}
@@ -188,7 +177,7 @@ function ReportList() {
             {t(`${items.length} von ${data.total}`, `${items.length} of ${data.total}`)}
           </p>
           {items.length < data.total && (
-            <button type="button" className="button" onClick={() => void load(items.length).then((d) => setMore((m) => [...m, ...d.items]), (e) => onError((e as Error).message))}>
+            <button type="button" className="button" onClick={() => void load(items.length).then((d) => setMore((m) => ({ of: data, items: [...(m.of === data ? m.items : []), ...d.items] })), (e) => onError((e as Error).message))}>
               {t("Weitere laden", "Load more")}
             </button>
           )}
@@ -212,7 +201,7 @@ function ReportSettings() {
         "Under published and shared pages, shared records and public forms there is an unobtrusive “Report content” link. Every report arrives here and as a notification to all administrators (Settings → Notifications → Reports of public content).",
       )}
     >
-      {!data && <AdminLoading />}
+      {!data && <AdminPending />}
       <InstanceSwitch
         disabled={!data}
         field="contentReports"
@@ -240,22 +229,10 @@ function ReportSettings() {
 function ReportPage({ id }: { id: string }) {
   const t = useT();
   const { onError } = useAdmin();
-  const [d, setD] = useState<ReportDetail | null>(null);
-  const [error, setError] = useState("");
+  const { data: d, error, reload, set: setD } = useLoad(() => api<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`), { key: id, onError });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ notified: number; notifierMailed: boolean } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setD(null);
-    api<ReportDetail>(`${URL}?report=${encodeURIComponent(id)}`).then(
-      (x) => alive && (setD(x), setError("")),
-      (e) => alive && setError((e as Error).message),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id]);
   useEffect(() => {
     document.getElementById("report-title")?.focus({ preventScroll: false });
   }, [id, d?.id]);
@@ -268,9 +245,7 @@ function ReportPage({ id }: { id: string }) {
     return (
       <div className="content-report-page">
         {back}
-        <EmptyState icon={<WarningCircle size={20} />} title={t("Meldung nicht verfügbar", "Report not available")}>
-          {serverMessage(error)}
-        </EmptyState>
+        <LoadFailed error={error} name={t("Meldung nicht verfügbar", "Report not available")} onRetry={reload} />
       </div>
     );
   if (!d)
@@ -294,10 +269,10 @@ function ReportPage({ id }: { id: string }) {
         : decision === "suspended"
           ? {
               text: t(
-                `${restrictLabel(d.target, t)} und das Konto von ${name} sperren? Die Person wird abgemeldet und kann sich nicht mehr anmelden, bis du das Konto unter Konten wieder entsperrst. Sie bekommt eine Begründung per E-Mail.`,
-                `${restrictLabel(d.target, t)} and suspend the account of ${name}? The person is signed out and cannot sign in until you unlock the account under Accounts. They get a statement of reasons by e-mail.`,
+                `${restrictLabel(d.target, t)} und das Konto von ${name} sperren? Die Person wird abgemeldet und kann sich nicht mehr anmelden, bis du das Konto unter „Benutzer“ wieder entsperrst. Sie bekommt eine Begründung per E-Mail.`,
+                `${restrictLabel(d.target, t)} and block the account of ${name}? The person is signed out and cannot sign in until you unblock the account under “Users”. They get a statement of reasons by e-mail.`,
               ),
-              confirm: t("Konto sperren", "Suspend account"),
+              confirm: t("Konto sperren", "Block account"),
             }
           : {
               text: t(
@@ -320,7 +295,7 @@ function ReportPage({ id }: { id: string }) {
     }
   };
   const person = (p: { name: string; email: string; disabled: boolean } | null) =>
-    p ? `${p.name}${p.email ? ` <${p.email}>` : ""}${p.disabled ? ` · ${t("gesperrt", "suspended")}` : ""}` : "–";
+    p ? `${p.name}${p.email ? ` <${p.email}>` : ""}${p.disabled ? ` · ${t("gesperrt", "blocked")}` : ""}` : "–";
   return (
     <div className={`content-report-page ${d.status}`} aria-busy={busy}>
       {back}
@@ -405,7 +380,7 @@ function ReportPage({ id }: { id: string }) {
               {restrictLabel(d.target, t)}
             </button>
             <button type="button" className="button danger" disabled={busy || !d.responsible || d.responsible.disabled} onClick={() => void decide("suspended")}>
-              {t("Konto sperren", "Suspend account")}
+              {t("Konto sperren", "Block account")}
             </button>
             <button type="button" className="button" disabled={busy} onClick={() => void decide("dismissed")}>
               {t("Abweisen", "Dismiss||reject")}
@@ -414,7 +389,7 @@ function ReportPage({ id }: { id: string }) {
           <p className="muted small">
             {t(
               "„Konto sperren“ beendet auch die Veröffentlichung bzw. Freigabe. Jede Entscheidung steht im Aktivitätsprotokoll; Name und E-Mail-Adresse der meldenden Person werden danach gelöscht.",
-              "“Suspend account” ends the publication or sharing as well. Every decision is in the activity log; the notifier's name and e-mail address are deleted afterwards.",
+              "“Block account” ends the publication or sharing as well. Every decision is in the activity log; the notifier's name and e-mail address are deleted afterwards.",
             )}
           </p>
         </section>

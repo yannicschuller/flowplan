@@ -26,7 +26,7 @@ Click the extension's icon or press **Alt+Shift+F**. Choose the target – the e
 
 - **Whole page:** the extension finds the actual article and leaves out navigation, ads, cookie notices, comments and sidebars. Links and images keep pointing to the original page. The link to the source sits at the top of the new page. On Wikipedia and on pages whose text is not in paragraphs, too, the article wins: references, navigation boxes, edit links and tiles of icons with short texts next to the article are no longer taken for it. Pictures a page loads only when you scroll come along with their real address. {since=0.14.0}
 - **Selection:** only the selected part of the page, with formatting and links.
-- **Bookmark only:** title, address, description and favicon go into the space's **Lesezeichen** (bookmarks) database (see [Web clipper](/import-export-versions)). Duplicate links are refused. If the bookmarks database is locked or lies below a journal whose PIN you haven't entered, the extension refuses bookmarks into that space. {since=0.11.5} [Sharing as a bookmark and the bookmarks import](/offline-and-apps#bookmarks) don't save into a locked bookmarks database either. {since=0.11.5}
+- **Bookmark only:** title, address, description and favicon go into the space's **Bookmarks** database (see [Web clipper](/import-export-versions)). Duplicate links are refused. If the bookmarks database is locked or lies below a journal whose PIN you haven't entered, the extension refuses bookmarks into that space. {since=0.11.5} [Sharing as a bookmark and the bookmarks import](/offline-and-apps#bookmarks) don't save into a locked bookmarks database either. {since=0.11.5}
 
 **From the context menu:** right-click an empty spot of a web page and choose **Save page to Flowplan** to save the whole page into the target chosen last, with the tags entered last – without opening the extension's window. If you haven't chosen a target yet, the extension's window opens where the browser allows it, and the page tells you to choose one. {since=0.13.2}
 
@@ -64,7 +64,7 @@ The same passage of the same web page is added only once: highlighting it again 
 
 A green check mark on the icon confirms the save, a red exclamation mark reports an error (such as an expired token).
 
-After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows **Saving …**, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}
+After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds (not while the pointer or the focus is in it; <kbd>Esc</kbd> closes it {since=0.18.0}) and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows **Saving …**, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}
 
 Change the shortcuts in Chrome at `chrome://extensions/shortcuts`, in Firefox under **Add-ons → gear → Manage Extension Shortcuts**.
 

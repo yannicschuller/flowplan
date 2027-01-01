@@ -102,7 +102,7 @@ test("the document list shows the place chosen in a ⋯ menu, filters, sorts and
   await expect(row(page, p.gone)).toHaveCount(0);
   // A line of text per page – none for the protected one, with its mark;
   // the locked one with its lock.
-  await expect(row(page, p.js).locator(".doclist-preview")).toHaveText("Grundlagen Variablen, Funktionen und Scopes.");
+  await expect(row(page, p.js).locator(".doclist-preview")).toHaveText("Grundlagen · Variablen, Funktionen und Scopes.");
   await expect(row(page, p.secret)).not.toContainText("STRENG GEHEIM");
   await expect(row(page, p.secret).locator(".page-mark")).toHaveCount(1);
   await expect(row(page, p.rust).locator(".page-mark")).toHaveCount(1);

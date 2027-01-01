@@ -15,6 +15,13 @@
   flex-shrink: 0;
   gap: var(--space-2);
   margin: 0 10px var(--space-2);
+  container-type: inline-size;
+}
+/* A narrow sidebar keeps the words and leaves the shortcuts out. */
+@container (max-width: 210px) {
+  .sidebar-actions kbd {
+    display: none;
+  }
 }
 .sidebar-new {
   justify-content: flex-start;
@@ -229,16 +236,29 @@
 /* With a mouse the + and … wait for the pointer or the focus (an open
    menu, page selection on, keep them); touch screens always show them,
    an iPad with a trackpad too (any-pointer: coarse, #1354).
-   They keep their room meanwhile: the title is as wide with a mouse as on
-   a touch screen, and nothing lies over it. */
+   A space's name has the whole row meanwhile and makes room when they come:
+   the narrowest sidebar cut every name to a few letters. */
 @media (hover: hover) and (not (any-pointer: coarse)) {
   .sidebar :is(.ui-section-header-actions, .nav-section-title > .nav-section-tools) {
     opacity: 0;
     transition: opacity 0.12s ease;
   }
+  .sidebar .nav-section-title {
+    position: relative;
+    /* Nothing below moves when they come, also four of them at 200 px. */
+    flex-wrap: nowrap;
+  }
+  .sidebar .nav-section-title > .space-toggle {
+    min-width: 0;
+  }
+  .sidebar .nav-section-title > .nav-section-tools {
+    position: absolute;
+    inset-inline-end: 10px;
+  }
   .sidebar :is(.ui-section-header, .nav-section-title):is(:hover, :focus-within) > :is(.ui-section-header-actions, .nav-section-tools),
   .sidebar :is(.ui-section-header-actions, .nav-section-tools):has([aria-expanded="true"], [aria-pressed="true"], [data-active]) {
     opacity: 1;
+    position: static;
   }
 }
 @media (prefers-reduced-motion: reduce) {

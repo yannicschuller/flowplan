@@ -6,14 +6,16 @@
 // the meetings are held in (#778), and the results suggested from
 // transcripts (#1317, lib/ai/results.ts).
 // Members read, owners change.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
-import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
+import { NumberInput } from "../../number-field";
+import { CONTROL, GroupLoading, SaveState, SettingGroup, SettingRow, SwitchRow, useSaveState } from "../../settings-ui";
 import { Select } from "../../select";
+import { api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { useUserSettings } from "../user-context";
 import { MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/lib/meeting-core";
-import { getJson, postJson } from "@/lib/meeting-recorder";
 import { RESULT_TYPES, type ResultSettings, type ResultType } from "@/lib/ai/results-core";
 
 type Settings = {
@@ -33,9 +35,12 @@ type Settings = {
 
 export default function MeetingsSection() {
   const t = useT();
-  const { boot, owner, onError } = useUserSettings();
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const { boot, owner } = useUserSettings();
   const workspaceId = boot.workspace.id;
+  const { data: settings, error, reload, set: setSettings } = useLoad(() => api<Settings>(`/api/meetings/settings?workspaceId=${workspaceId}`), { key: workspaceId });
+  // One save at a time is shown, in the heading of the group it belongs to.
+  const [status, runSave] = useSaveState();
+  const [savedIn, setSavedIn] = useState("");
   const locale = useLocale();
   // A language's name in the interface language, next to its own name.
   const languageName = useMemo(() => {
@@ -48,23 +53,22 @@ export default function MeetingsSection() {
       return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
     };
   }, [locale]);
-  useEffect(() => {
-    void getJson<Settings>(`/api/meetings/settings?workspaceId=${workspaceId}`)
-      .then(setSettings)
-      .catch((e) => onError((e as Error).message));
-  }, [workspaceId, onError]);
-  const save = async (change: Partial<Settings>) => {
+  const save = async (group: string, change: Partial<Settings>) => {
     if (!settings) return;
     // Optimistic; a failed save puts back what the server still has (#746).
     const before = Object.fromEntries(Object.keys(change).map((key) => [key, settings[key as keyof Settings]])) as Partial<Settings>;
-    setSettings((s) => s && { ...s, ...change });
-    try {
-      setSettings(await postJson<Settings>("/api/meetings/settings", { workspaceId, settings: change }));
-    } catch (e) {
-      setSettings((s) => s && { ...s, ...before });
-      onError((e as Error).message);
-    }
+    setSettings((s) => ({ ...s, ...change }));
+    setSavedIn(group);
+    await runSave(async () => {
+      try {
+        setSettings(await api<Settings>("/api/meetings/settings", { workspaceId, settings: change }));
+      } catch (e) {
+        setSettings((s) => ({ ...s, ...before }));
+        throw e;
+      }
+    });
   };
+  const saveState = (group: string) => savedIn === group && status.state !== "idle" && <SaveState status={status} />;
   const typeLabel = (type: ResultType) =>
     ({
       task: t("Aufgaben", "Tasks"),
@@ -75,12 +79,7 @@ export default function MeetingsSection() {
       database: t("Neue Datenbanken", "New databases"),
     })[type];
   const databases = boot.pages.filter((p) => p.kind === "database" && !p.deleted_at);
-  if (!settings)
-    return (
-      <p className="settings-loading" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
-    );
+  if (!settings) return <GroupLoading error={error} onRetry={reload} />;
   return (
     <>
       {!settings.transcription && (
@@ -96,11 +95,12 @@ export default function MeetingsSection() {
       )}
       <SettingGroup
         id="instructions"
+        actions={saveState("instructions")}
         title={t("Anweisungen", "Instructions")}
         description={t("Womit neue Besprechungsblöcke zusammengefasst werden; jeder Block kann sie ändern.", "How new meeting blocks are summarised; each block can change it.")}
       >
         <SettingRow label={t("Standard", "Default")} id="meeting-instructions">
-          <Select id="meeting-instructions" value={settings.instructions} disabled={!owner} onChange={(e) => void save({ instructions: e.target.value })}>
+          <Select id="meeting-instructions" value={settings.instructions} disabled={!owner} onChange={(e) => void save("instructions", { instructions: e.target.value })}>
             {MEETING_PRESETS.map((p) => (
               <option key={p} value={p}>
                 {t(MEETING_PRESET_LABELS[p][0], MEETING_PRESET_LABELS[p][1])}
@@ -116,13 +116,14 @@ export default function MeetingsSection() {
               maxLength={4000}
               disabled={!owner}
               defaultValue={settings.prompt}
-              onBlur={(e) => e.target.value !== settings.prompt && void save({ prompt: e.target.value })}
+              onBlur={(e) => e.target.value !== settings.prompt && void save("instructions", { prompt: e.target.value })}
             />
           </SettingRow>
         )}
       </SettingGroup>
       <SettingGroup
         id="languages"
+        actions={saveState("languages")}
         title={t("Sprachen der Besprechungen", "Meeting languages")}
         description={t(
           "In welchen Sprachen eure Besprechungen stattfinden. Keine Auswahl: Die Sprache wird unter allen erkannt. Eine: Zusammenfassungen sind immer in dieser Sprache. Mehrere: Die Sprache wird nur unter diesen erkannt.",
@@ -154,7 +155,7 @@ export default function MeetingsSection() {
                       checked={settings.languages.includes(code)}
                       disabled={!owner}
                       onChange={(e) =>
-                        void save({ languages: MEETING_LANGUAGES.filter((l) => (l === code ? e.target.checked : settings.languages.includes(l))) })
+                        void save("languages", { languages: MEETING_LANGUAGES.filter((l) => (l === code ? e.target.checked : settings.languages.includes(l))) })
                       }
                     />
                     <span lang={code}>{MEETING_LANGUAGE_NAMES[code]}</span>
@@ -168,6 +169,7 @@ export default function MeetingsSection() {
       </SettingGroup>
       <SettingGroup
         id="results"
+        actions={saveState("results")}
         title={t("Ergebnisse", "Results")}
         description={t(
           "Aufgaben, Entscheidungen, Einträge und Folgetermine aus Besprechungen und Aufzeichnungen vorschlagen. Geschrieben wird nur, was jemand prüft und annimmt – mit den eigenen Rechten.",
@@ -175,7 +177,7 @@ export default function MeetingsSection() {
         )}
       >
         <SettingRow label={t("Ergebnisse aus Transkripten vorschlagen", "Suggest results from transcripts")} id="meeting-results">
-          <Select id="meeting-results" value={settings.results.mode} disabled={!owner} onChange={(e) => void save({ results: { ...settings.results, mode: e.target.value as ResultSettings["mode"] } })}>
+          <Select id="meeting-results" value={settings.results.mode} disabled={!owner} onChange={(e) => void save("results", { results: { ...settings.results, mode: e.target.value as ResultSettings["mode"] } })}>
             <option value="off">{t("Aus", "Off")}</option>
             <option value="button">{t("Auf Knopfdruck", "On a button")}</option>
             <option value="auto">{t("Automatisch nach der Verarbeitung", "Automatically after processing")}</option>
@@ -196,7 +198,7 @@ export default function MeetingsSection() {
                         type="checkbox"
                         checked={settings.results.types.includes(type)}
                         disabled={!owner}
-                        onChange={(e) => void save({ results: { ...settings.results, types: RESULT_TYPES.filter((x) => (x === type ? e.target.checked : settings.results.types.includes(x))) } })}
+                        onChange={(e) => void save("results", { results: { ...settings.results, types: RESULT_TYPES.filter((x) => (x === type ? e.target.checked : settings.results.types.includes(x))) } })}
                       />
                       <span>{typeLabel(type)}</span>
                     </label>
@@ -209,7 +211,7 @@ export default function MeetingsSection() {
                 id="meeting-results-tasks"
                 value={settings.results.taskDatabaseId || ""}
                 disabled={!owner}
-                onChange={(e) => void save({ results: { ...settings.results, taskDatabaseId: e.target.value || null } })}
+                onChange={(e) => void save("results", { results: { ...settings.results, taskDatabaseId: e.target.value || null } })}
               >
                 <option value="">{t("Die Besprechung oder Seite", "The meeting or page")}</option>
                 {databases.map((d) => (
@@ -224,6 +226,7 @@ export default function MeetingsSection() {
       </SettingGroup>
       <SettingGroup
         id="glossary"
+        actions={saveState("glossary")}
         title={t("Vokabular", "Vocabulary")}
         description={t(
           "Namen, Abkürzungen und Fachbegriffe, die die Spracherkennung richtig schreiben soll – einer pro Zeile oder durch Kommas getrennt. Nur die ersten rund 550 Zeichen werden verwendet.",
@@ -238,12 +241,13 @@ export default function MeetingsSection() {
             disabled={!owner || !settings.transcription}
             placeholder={t("z. B. Flowplan, OKR, Ada Lovelace", "e.g. Flowplan, OKR, Ada Lovelace")}
             defaultValue={settings.glossary}
-            onBlur={(e) => e.target.value !== settings.glossary && void save({ glossary: e.target.value })}
+            onBlur={(e) => e.target.value !== settings.glossary && void save("glossary", { glossary: e.target.value })}
           />
         </SettingRow>
       </SettingGroup>
       <SettingGroup
         id="audio"
+        actions={saveState("audio")}
         title={t("Audio aufbewahren", "Keep audio")}
         description={t(
           "Nach einem erfolgreichen Transkript. Aufbewahrtes Audio zählt zum Speicher und spielt beim Klick auf eine Quelle ab.",
@@ -251,7 +255,7 @@ export default function MeetingsSection() {
         )}
       >
         <SettingRow label={t("Audio", "Audio")} id="meeting-retention">
-          <Select id="meeting-retention" value={settings.retention} disabled={!owner} onChange={(e) => void save({ retention: e.target.value as Settings["retention"] })}>
+          <Select id="meeting-retention" value={settings.retention} disabled={!owner} onChange={(e) => void save("audio", { retention: e.target.value as Settings["retention"] })}>
             <option value="delete">{t("Nach dem Transkript löschen", "Delete after the transcript")}</option>
             <option value="days">{t("Nach einigen Tagen löschen", "Delete after some days")}</option>
             <option value="keep">{t("Behalten", "Keep")}</option>
@@ -259,28 +263,17 @@ export default function MeetingsSection() {
         </SettingRow>
         {settings.retention === "days" && (
           <SettingRow label={t("Tage", "Days")} id="meeting-days">
-            <input
-              id="meeting-days"
-              type="number"
-              min={1}
-              max={3650}
-              disabled={!owner}
-              defaultValue={settings.retentionDays}
-              onBlur={(e) => {
-                const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
-                if (days !== settings.retentionDays) void save({ retentionDays: days });
-              }}
-            />
+            <NumberInput id="meeting-days" className={CONTROL.sm} min={1} max={3650} disabled={!owner} value={settings.retentionDays} onValue={(retentionDays) => void save("audio", { retentionDays })} />
           </SettingRow>
         )}
       </SettingGroup>
-      <SettingGroup id="consent" title={t("Einwilligung", "Consent")} description={t("Vor jeder Aufnahme erscheint der Hinweis; er lässt sich vorlesen.", "The notice appears before every recording and can be read aloud.")}>
+      <SettingGroup id="consent" actions={saveState("consent")} title={t("Einwilligung", "Consent")} description={t("Vor jeder Aufnahme erscheint der Hinweis; er lässt sich vorlesen.", "The notice appears before every recording and can be read aloud.")}>
         <SwitchRow
           label={t("Einwilligung erforderlich", "Consent required")}
           description={t("Aufnehmen erst, nachdem bestätigt wurde, dass alle Transkribierten zugestimmt haben.", "Recording only after confirming that everyone transcribed has agreed.")}
           checked={settings.consentRequired}
           disabled={!owner}
-          onChange={(consentRequired) => void save({ consentRequired })}
+          onChange={(consentRequired) => void save("consent", { consentRequired })}
         />
         <SettingRow label={t("Hinweistext", "Notice text")} id="meeting-consent" wide>
           <textarea
@@ -290,7 +283,7 @@ export default function MeetingsSection() {
             disabled={!owner}
             placeholder={settings.defaultConsentText}
             defaultValue={settings.consentText}
-            onBlur={(e) => e.target.value !== settings.consentText && void save({ consentText: e.target.value })}
+            onBlur={(e) => e.target.value !== settings.consentText && void save("consent", { consentText: e.target.value })}
           />
         </SettingRow>
       </SettingGroup>

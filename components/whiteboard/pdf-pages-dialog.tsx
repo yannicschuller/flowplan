@@ -107,7 +107,7 @@ export function PdfPagesDialog({
       className="wb-pdf-pick"
       wide
       sheet
-      actions={
+      footer={
         <>
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}

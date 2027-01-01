@@ -8,7 +8,6 @@ import { contentBounds } from "@/lib/whiteboard-geometry";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useBoardColors } from "./board-colors";
 
-type View = { x: number; y: number; zoom: number };
 type Rect = { x: number; y: number; w: number; h: number };
 const W = 200,
   H = 136;
@@ -16,14 +15,12 @@ const W = 200,
 export function Minimap({
   items,
   byId,
-  view,
   viewport,
   onCenter,
   small,
 }: {
   items: WhiteboardItem[];
   byId: Map<string, WhiteboardItem>;
-  view: View;
   // The visible part of the board, in board coordinates.
   viewport: Rect;
   onCenter: (point: { x: number; y: number }, animate: boolean) => void;
@@ -78,11 +75,9 @@ export function Minimap({
         ref={ref}
         width={width}
         height={height}
-        role="slider"
+        role="application"
         tabIndex={0}
         aria-label={t("Minikarte: klicken oder ziehen, um dorthin zu gehen; Pfeiltasten verschieben die Ansicht", "Minimap: click or drag to go there; arrow keys move the view")}
-        aria-valuenow={Math.round(view.zoom * 100)}
-        aria-valuetext={`Zoom ${Math.round(view.zoom * 100)} %`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={() => (dragging.current = false)}

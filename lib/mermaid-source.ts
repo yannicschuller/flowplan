@@ -1,18 +1,20 @@
+import { tr } from "./locale-tag";
+
 export const MAX_DIAGRAM_LENGTH = 20_000;
 export const DEFAULT_DIAGRAM =
   "flowchart LR\n  A[Idee] --> B[Planung]\n  B --> C[Umsetzung]";
 export function diagramSourceError(source: string): string | null {
-  if (!source.trim()) return "Bitte Mermaid-Quelltext eingeben.";
+  if (!source.trim()) return tr("Bitte Mermaid-Quelltext eingeben.", "Please enter Mermaid source text.");
   if (source.length > MAX_DIAGRAM_LENGTH)
-    return "Das Diagramm darf höchstens 20.000 Zeichen enthalten.";
+    return tr("Das Diagramm darf höchstens 20.000 Zeichen enthalten.", "The diagram may have at most 20,000 characters.");
   // Configuration is controlled by the application; diagrams cannot enable callbacks,
   // inject CSS or fetch external resources while Mermaid measures their layout.
   if (/%%\s*\{|^\s*---/m.test(source))
-    return "Konfigurationsdirektiven und YAML-Kopfbereiche werden nicht unterstützt.";
+    return tr("Konfigurationsdirektiven und YAML-Kopfbereiche werden nicht unterstützt.", "Configuration directives and YAML headers are not supported.");
   // Line breaks in labels (<br>, <br/>) are Mermaid's own syntax; any other
   // tag is not.
   const withoutBreaks = source.replace(/<br\s*\/?>/gi, " ");
   if (/<\s*\/?[a-z!]|\bimg\s*:|\burl\s*\(|@import|@font-face/i.test(withoutBreaks))
-    return "Bitte Textbeschriftungen ohne HTML, externe Bilder oder CSS-Ressourcen verwenden.";
+    return tr("Bitte Textbeschriftungen ohne HTML, externe Bilder oder CSS-Ressourcen verwenden.", "Please use text labels without HTML, external images or CSS resources.");
   return null;
 }

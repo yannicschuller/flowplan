@@ -99,7 +99,7 @@ Under **Settings → Instance**, admins set (see [Administering the instance](/a
 
 - **Instance**: the instance name and whether the instance offers a public **demo** (running and total started demos are shown under **Settings → Instance → Monitoring → Instance in numbers**),
 - **Sign-in & SSO**: whether anyone may sign up with e-mail and password, whether everyone may create workspaces of their own, after how many days without sign-in accounts are blocked, required two-factor sign-in,
-- **Limits & retention**: the default storage quota, storage and own workspaces per person, the maximum upload size, how long versions are kept,
+- **Limits & retention**: the default storage quota, storage and owned workspaces per person, the maximum upload size, how long versions are kept,
 - **Storage & backup**: the daily or hourly database backup and how many copies are kept,
 - **Maintenance & notices**: a notice banner for everyone and the maintenance notice,
 - **Extensions & domains**: **Custom domains for publications** (off), **Block extensions from any HTTPS address** (off) and **Allow Google embeds** (on) – see [Coolify and reverse proxies](/coolify-and-proxy#custom-domains-for-publications) and [Block extensions](/plugins); **Nextcloud servers** (empty) for [Nextcloud embeds](/media-and-files#nextcloud-embeds), one HTTPS address per line {since=0.16.0},

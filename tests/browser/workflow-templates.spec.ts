@@ -168,11 +168,16 @@ test("every template: created through its assistant, dry-run and activated", asy
       await open(page, workflow);
       await expect(page.getByRole("heading", { name: "Wie soll der Workflow beginnen?" })).toBeVisible({ timeout: 20_000 });
       if (id === "subpages-overview") await shot(page, "templates-gallery");
+      // A template is a button, not only an entry of a list (#2024).
+      if (id === "subpages-overview") await expect(page.locator(".wf-templates").getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
       await page.locator(`[data-template="${id}"]`).click();
       const dialog = page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Als Entwurf erstellen" })).toBeDisabled();
+      // What is missing stands beside the button.
+      await expect(dialog.getByText(/^Noch offen: /)).toBeVisible();
       await fill(dialog);
+      await expect(dialog.getByText(/^Noch offen: /)).toHaveCount(0);
       if (id === "form-triage") await shot(page, "templates-assistant");
       await dialog.getByRole("button", { name: "Als Entwurf erstellen" }).click();
       await expect(dialog).toBeHidden();

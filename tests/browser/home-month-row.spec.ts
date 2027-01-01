@@ -91,6 +91,12 @@ test("agenda as a month: today, marks, a picked day, paging and the keyboard", a
   await expect(third).toHaveAttribute("aria-pressed", "true");
   await expect(widget.locator(".home-month-list")).toContainText("Kick-off");
   await expect(widget.locator(".home-month-list")).toContainText("Review");
+  // The dot of a picked day stands below its circle, not on it.
+  const below = await widget.locator("td.marked.picked").evaluate((cell) => {
+    const dot = getComputedStyle(cell, "::after");
+    return cell.getBoundingClientRect().bottom - parseFloat(dot.bottom) - parseFloat(dot.height) - cell.querySelector("button > span")!.getBoundingClientRect().bottom;
+  });
+  expect(below).toBeGreaterThan(0.5);
   // The keyboard: the arrows move the day, Enter picks it.
   await third.focus();
   await page.keyboard.press("ArrowDown");
@@ -142,6 +148,16 @@ test("recently edited as a row: one line that scrolls sideways, arrows only when
   await right.click();
   await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await expect(left).toBeVisible();
+  // It stops with a card beside the soft edge (48 px) and the arrow, not under
+  // them: after the arrow, which glides there, and wherever it is scrolled to.
+  const firstCard = () =>
+    track.evaluate((el) => {
+      const from = el.getBoundingClientRect().left;
+      return Math.round(Math.min(...[...el.querySelectorAll(".recent-card")].map((c) => c.getBoundingClientRect().left - from).filter((x) => x >= 0)));
+    });
+  await expect.poll(firstCard).toBe(48);
+  await track.evaluate((el) => el.scrollTo({ left: 200 }));
+  await expect.poll(firstCard).toBe(48);
   // At the end: no arrow to the right.
   await track.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
   await expect(right).toBeHidden();

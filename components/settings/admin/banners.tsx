@@ -5,15 +5,17 @@
 // ready-made starts (the apps, the community), and pause, show again and
 // delete for banners that already went out.
 import { clockOptions } from "@/lib/clock";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { AdminBanner, Banner } from "@/lib/instance-banners";
+import { useInlineForm } from "../../focus-after";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger, confirmDiscard } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
-import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
 import { InstanceBanners } from "../../instance-banners";
 import { useChanged } from "../../use-changed";
 import { useLeaveGuard } from "../../use-leave-guard";
@@ -39,27 +41,20 @@ const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOption
 
 export function BannersSection() {
   const t = useT();
-  const [banners, setBanners] = useState<AdminBanner[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const inline = useInlineForm<HTMLFormElement>(draft && (draft.id ?? "new"));
   const [error, setError] = useState("");
   const [status, run] = useSaveState();
+  const ask = async (body: Record<string, unknown>) => (await api<{ banners: AdminBanner[] }>("/api/admin/operations", body)).banners;
+  const { data: banners, error: failed, reload, set: setBanners } = useLoad(() => ask({ action: "banners.list" }), { onError: setError });
   const act = async (body: Record<string, unknown>) => {
     setError("");
     try {
-      const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", body);
-      setBanners(answer.banners);
-      return true;
+      setBanners(await ask(body));
     } catch (e) {
       setError((e as Error).message);
-      return false;
     }
   };
-  const loaded = useRef(false);
-  useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    void act({ action: "banners.list" });
-  }, []);
   const presets: { label: string; draft: Draft }[] = [
     {
       label: t("Vorlage: Apps", "Template: apps"),
@@ -68,7 +63,7 @@ export function BannersSection() {
         tone: "promo",
         surface: "browser",
         title: t("Flowplan als App", "Flowplan as an app"),
-        message: t("Für iPhone, iPad, Android und den Computer – mit Widgets, Mitteilungen und Schnellerfassung.", "For iPhone, iPad, Android and your computer – with widgets, notifications and quick capture."),
+        message: t("Für iPhone, iPad, Android und den Computer – mit Widgets, Benachrichtigungen und Schnellerfassung.", "For iPhone, iPad, Android and your computer – with widgets, notifications and quick capture."),
         linkUrl: "https://flowplan.org/download",
         linkLabel: t("Apps ansehen", "See the apps"),
       },
@@ -103,26 +98,29 @@ export function BannersSection() {
     ) : (
       <StatusBadge tone="off">{t("Beendet", "Ended")}</StatusBadge>
     );
+  // What failed stands at the button (SaveState), not over the form as well.
   const save = (d: Draft) =>
     run(async () => {
-      const ok = await act({
-        action: "banners.save",
-        banner: {
-          id: d.id,
-          title: d.title,
-          message: d.message,
-          linkUrl: d.linkUrl,
-          linkLabel: d.linkLabel,
-          tone: d.tone,
-          audience: d.audience,
-          surface: d.surface,
-          startsAt: fromInput(d.start),
-          endsAt: fromInput(d.end),
-          paused: d.paused,
-        },
-      });
-      if (ok) setDraft(null);
-      return ok;
+      setError("");
+      setBanners(
+        await ask({
+          action: "banners.save",
+          banner: {
+            id: d.id,
+            title: d.title,
+            message: d.message,
+            linkUrl: d.linkUrl,
+            linkLabel: d.linkLabel,
+            tone: d.tone,
+            audience: d.audience,
+            surface: d.surface,
+            startsAt: fromInput(d.start),
+            endsAt: fromInput(d.end),
+            paused: d.paused,
+          },
+        }),
+      );
+      setDraft(null);
     });
   return (
     <SettingGroup
@@ -147,6 +145,7 @@ export function BannersSection() {
       )}
       {draft ? (
         <form
+          ref={inline.form}
           className="admin-banner-form"
           aria-label={t("Banner bearbeiten", "Edit banner")}
           onSubmit={(e) => {
@@ -234,7 +233,9 @@ export function BannersSection() {
             </button>
           </div>
         </form>
-      ) : banners === null ? null : banners.length === 0 ? (
+      ) : banners === null ? (
+        <GroupLoading error={failed} onRetry={reload} />
+      ) : banners.length === 0 ? (
         <div className="setting-row wide">
           <EmptyState icon={<Megaphone size={18} />} title={t("Noch keine Banner", "No banners yet")}>
             {t("Etwa für die Apps oder euren Discord-Server – mit „Neuer Banner“ oder einer Vorlage.", "For instance for the apps or your Discord server – with “New banner” or a template.")}
@@ -242,7 +243,9 @@ export function BannersSection() {
         </div>
       ) : (
         <ul className="admin-banner-list">
-          {banners.map((b) => (
+          {banners.map((b) => {
+            const name = b.title || b.message;
+            return (
             <li key={b.id}>
               <div className="admin-banner-head">
                 <span className="admin-banner-text">
@@ -262,6 +265,7 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button"
+                  aria-label={`${t("Bearbeiten", "Edit")}: ${name}`}
                   onClick={() =>
                     setDraft({
                       id: b.id,
@@ -284,6 +288,7 @@ export function BannersSection() {
                   <button
                     type="button"
                     className="text-button"
+                    aria-label={`${b.paused ? t("Fortsetzen", "Resume") : t("Pausieren", "Pause")}: ${name}`}
                     onClick={() =>
                       void act({
                         action: "banners.save",
@@ -298,6 +303,7 @@ export function BannersSection() {
                   <button
                     type="button"
                     className="text-button"
+                    aria-label={`${t("Wieder anzeigen", "Show again")}: ${name}`}
                     title={t("Auch wer ihn schon geschlossen hat, sieht ihn wieder.", "Also those who closed it see it again.")}
                     onClick={async () => {
                       if (await confirmAsk(b.closed === 1 ? t("Allen wieder anzeigen? 1 Person hat ihn geschlossen; sie sieht ihn beim nächsten Öffnen wieder.", "Show to everyone again? 1 person closed it; they see it again the next time they open Flowplan.") : t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`), t("Wieder anzeigen", "Show again")))
@@ -310,6 +316,7 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button admin-banner-delete"
+                  aria-label={`${t("Löschen", "Delete")}: ${name}`}
                   onClick={async () => {
                     if (await confirmDanger(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it."), t("Löschen", "Delete")))
                       void act({ action: "banners.delete", id: b.id });
@@ -319,7 +326,8 @@ export function BannersSection() {
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </SettingGroup>

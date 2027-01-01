@@ -279,7 +279,7 @@ export function setupSettingsFile(config: SetupConfig): Record<string, unknown> 
   return {
     format: "flowplan-settings",
     version: 1,
-    _comment: "Proposal of the Flowplan feature assistant – check it under Administration → Instance → Export / import settings before applying.",
+    _comment: "Proposal of the Flowplan feature assistant – check it under Settings → Instance → Name & version → Export / import settings before applying.",
     instance: {
       ...(config.level === "instance-off" ? { modulesOff: list } : { modulesDefault: list }),
       ...Object.fromEntries(SETTING_KEYS.filter((k) => config.settings[k] !== undefined).map((k) => [k, config.settings[k]])),

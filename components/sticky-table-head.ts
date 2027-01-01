@@ -38,7 +38,7 @@ function selectionBar(scroll: HTMLElement): HTMLElement | null {
 const SCROLLS = /^(auto|scroll|overlay)$/;
 
 /** The nearest ancestor that really scrolls vertically, or null for the window. */
-function verticalScroller(from: HTMLElement): HTMLElement | null {
+export function verticalScroller(from: HTMLElement): HTMLElement | null {
   for (let el = from.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
     if (el.scrollHeight > el.clientHeight + 1 && SCROLLS.test(getComputedStyle(el).overflowY)) return el;
   }

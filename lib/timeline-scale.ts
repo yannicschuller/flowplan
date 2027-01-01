@@ -287,22 +287,42 @@ export function scheduleSpan(anchor: number, day: number, dayWidth: number, rang
     b = scheduleSlot(Math.max(anchor, day), dayWidth);
   return { start: a.start, end: b.end };
 }
-// A top label stays readable while its segment is scrolled half away: it
-// sits at the left edge of the visible part, but inside its segment.
-export function stickyLabelLeft(segmentLeft: number, segmentRight: number, visibleLeft: number, labelWidth: number) {
-  return Math.max(segmentLeft, Math.min(visibleLeft, segmentRight - labelWidth));
+// A label of the axis stays readable while its segment is scrolled half
+// away: how far into the segment it starts, at the left edge of the visible
+// part. null where it does not fit there: no label rather than the end of
+// one ("26" of September 2026).
+export function axisLabelOffset(segment: { left: number; width: number }, visibleLeft: number, labelWidth: number): number | null {
+  const hidden = visibleLeft - segment.left;
+  // Up to the label's own space before the first letter.
+  if (hidden <= 4) return 0;
+  return segment.width - hidden >= labelWidth ? hidden : null;
 }
 
 // Where a bar's title goes: inside when it fits, else beside the bar where
 // there is room for it (estimated at 11 px text, about 6.3 px a letter),
 // with the gap that keeps it clear of the arrows (--timeline-label-gap).
 export const BESIDE_GAP = 17;
-export function outsideLabel(bar: { left: number; width: number }, name: string, lane: number): "right" | "left" | null {
-  const text = Math.min(name.length * 6.3, 220);
-  if (bar.width >= text + 26) return null;
-  if (lane - bar.left - bar.width >= text + BESIDE_GAP + 6) return "right";
-  if (bar.left >= text + BESIDE_GAP + 6) return "left";
-  return null;
+type Bar = { left: number; width: number };
+// The part of the lanes in view after the last zoom, jump or "Fit"
+// (components/timeline-frame.tsx): a bar in it has its title on the side
+// where that is in view as well, not cut off at the edge.
+export type SeenPart = { left: number; right: number };
+const textWidth = (name: string) => Math.min(name.length * 6.3, 220);
+function sideWithRoom(bar: Bar, name: string, from: number, to: number): "right" | "left" | null {
+  const room = textWidth(name) + BESIDE_GAP + 6;
+  return to - bar.left - bar.width >= room ? "right" : bar.left - from >= room ? "left" : null;
+}
+function seenSide(bar: Bar, name: string, seen?: SeenPart | null) {
+  return seen && bar.left >= seen.left && bar.left + bar.width <= seen.right ? sideWithRoom(bar, name, seen.left, seen.right) : null;
+}
+export function outsideLabel(bar: Bar, name: string, lane: number, seen?: SeenPart | null): "right" | "left" | null {
+  if (bar.width >= textWidth(name) + 26) return null;
+  return seenSide(bar, name, seen) ?? sideWithRoom(bar, name, 0, lane);
+}
+// A summary bar's or milestone's title is always beside it: on the right, or
+// on the left where the window ends.
+export function besideLabel(bar: Bar, name: string, lane: number, seen?: SeenPart | null): "right" | "left" {
+  return seenSide(bar, name, seen) ?? (lane - bar.left - bar.width >= 120 || bar.left < 120 ? "right" : "left");
 }
 
 // Bars at least this wide get their edge handles (narrower ones only move,

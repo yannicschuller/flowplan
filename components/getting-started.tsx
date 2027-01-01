@@ -150,7 +150,7 @@ export default function GettingStarted({
                 onClick={async () => {
                   // Gone for good, not into the trash (lib/sample-space.ts).
                   const question = t(
-                    `„${sample.name}“ entfernen? Die Beispielseiten werden endgültig gelöscht, auch was du darin geschrieben hast. Seiten, die du selbst angelegt hast, bleiben.`,
+                    `„${sample.name}“ entfernen? Die Beispielseiten werden endgültig gelöscht, auch was du darin geschrieben hast. Seiten, die du selbst erstellt hast, bleiben.`,
                     `Remove “${sample.name}”? The sample pages are deleted permanently, including what you wrote on them. Pages you created yourself stay.`,
                   );
                   if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;

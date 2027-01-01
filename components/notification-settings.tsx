@@ -66,8 +66,8 @@ const kindHints: Partial<Record<NotificationKind, [string, string]>> = {
     "Administrators only: when the AI quota of the whole instance is almost or fully used up. A tap opens Settings → Instance → AI → Quotas.",
   ],
   error_digest: [
-    "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Administration → Überwachung.",
-    "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Administration → Monitoring.",
+    "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Instanz → Überwachung.",
+    "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Instance → Monitoring.",
   ],
   ops_warning: [
     "Nur für Administratoren: wenn Arbeitsspeicher, Speicherplatz oder CPU knapp werden, viele Serverfehler auftreten oder eine Warteschlange steht – mit Entwarnung. Schwellen unter Einstellungen → Instanz → Überwachung → Betrieb.",
@@ -103,6 +103,7 @@ export function NotificationSettings({
   prefs,
   onChange,
   onReset,
+  mail = false,
   messenger = false,
   admin = false,
   threshold = "all",
@@ -113,6 +114,9 @@ export function NotificationSettings({
   admin?: boolean;
   threshold?: IncidentThreshold;
   onThreshold?: (value: IncidentThreshold) => Promise<unknown>;
+  // The e-mail column: when the instance can send any. What was chosen for
+  // it stays stored.
+  mail?: boolean;
   // The chat-app column: when the instance allows at least one chat app.
   messenger?: boolean;
   // Rejects when saving failed; the error is shown next to the switches.
@@ -154,7 +158,7 @@ export function NotificationSettings({
     void run(() => next);
   };
   const kinds = kindsFor(admin);
-  const shown = (["inbox", "push", "email", ...(messenger ? (["messenger"] as const) : [])] as const);
+  const shown = ["inbox", "push", ...(mail ? (["email"] as const) : []), ...(messenger ? (["messenger"] as const) : [])] as const;
   const changed =
     kinds.some((kind) => shown.some((channel) => local[kind][channel] !== notificationDefaults[kind][channel])) || (admin && localThreshold !== "all");
   const thresholdNames: Record<IncidentThreshold, string> = {
@@ -168,15 +172,19 @@ export function NotificationSettings({
     { key: "email", name: "E-Mail", label: (kind: NotificationKind) => t(`${notificationKinds[kind]} per E-Mail`, `${t(notificationKinds[kind])} by e-mail`) },
     { key: "messenger", name: t("Chat-Apps", "Chat apps"), label: (kind: NotificationKind) => t(`${notificationKinds[kind]} in Chat-Apps`, `${t(notificationKinds[kind])} in chat apps`) },
   ] as const;
-  const channels = allChannels.filter((c) => c.key !== "messenger" || messenger);
+  const channels = allChannels.filter((c) => (shown as readonly string[]).includes(c.key));
   return (
     <SettingGroup
       id="kinds"
       title={t("Benachrichtigungsarten", "Notification kinds")}
       description={`${t(
-        "Was dich direkt betrifft, kommt standardmäßig überall an; fällige Aufgaben, Änderungen an Seiten, denen du folgst, und Automationen nur im Posteingang. Per E-Mail kommt eine Zusammenfassung, wenn eine Benachrichtigung zehn Minuten ungelesen bleibt (geteilte Seiten sofort) – sofern die Instanz E-Mails versenden kann.",
-        "What concerns you directly arrives everywhere by default; due tasks, changes on pages you follow and automations only in the inbox. By e-mail you get a summary when a notification stays unread for ten minutes (shared pages right away) – if the instance can send e-mail.",
-      )}${messenger ? ` ${t("Chat-Apps bekommen sie sofort, sobald du unter „Kanäle“ eine verbunden hast.", "Chat apps get them right away once you connected one under “Channels”.")}` : ""}`}
+        "Was dich direkt betrifft, kommt standardmäßig überall an; fällige Aufgaben, Änderungen an Seiten, denen du folgst, und Automationen nur im Posteingang.",
+        "What concerns you directly arrives everywhere by default; due tasks, changes on pages you follow and automations only in the inbox.",
+      )}${
+        mail
+          ? ` ${t("Per E-Mail kommt eine Zusammenfassung, wenn eine Benachrichtigung zehn Minuten ungelesen bleibt (geteilte Seiten sofort).", "By e-mail you get a summary when a notification stays unread for ten minutes (shared pages right away).")}`
+          : ""
+      }${messenger ? ` ${t("Chat-Apps bekommen sie sofort, sobald du unter „Kanäle“ eine verbunden hast.", "Chat apps get them right away once you connected one under “Channels”.")}` : ""}`}
       actions={
         <>
           <SaveState status={status} />

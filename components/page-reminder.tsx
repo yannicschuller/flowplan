@@ -7,6 +7,7 @@
 import { clockOptions, formatClockTime } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
+import { choiceKeys } from "./choice-keys";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { Modal, api } from "./ui";
@@ -104,13 +105,13 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
       subtitle={target.title || t("Ohne Titel", "Untitled")}
       className="page-reminder-dialog"
     >
-      <div className="page-reminder-choices" role="radiogroup" aria-label={t("Wann?", "When?")}>
+      <div className="page-reminder-choices" role="radiogroup" aria-label={t("Wann?", "When?")} onKeyDown={choiceKeys}>
         {quick.map(([key, label]) => (
-          <button key={key} type="button" role="radio" aria-checked={choice === key} className="chip" onClick={() => setChoice(key)}>
+          <button key={key} type="button" role="radio" aria-checked={choice === key} tabIndex={choice === key ? 0 : -1} className="chip" onClick={() => setChoice(key)}>
             {label}
           </button>
         ))}
-        <button type="button" role="radio" aria-checked={choice === "custom"} className="chip" onClick={() => setChoice("custom")}>
+        <button type="button" role="radio" aria-checked={choice === "custom"} tabIndex={choice === "custom" ? 0 : -1} className="chip" onClick={() => setChoice("custom")}>
           {t("Eigene Zeit …", "Custom …")}
         </button>
       </div>

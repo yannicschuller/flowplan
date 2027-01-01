@@ -27,7 +27,7 @@ test("the reaction picker closes on a press outside and on Escape", async ({ pag
   await smiley.click();
   await expect(smiley).toHaveAttribute("aria-expanded", "true");
   await expect(picker).toBeVisible();
-  await page.locator(".comments-panel h3").click();
+  await page.locator(".comments-panel h2").click();
   await expect(picker).toHaveCount(0);
   await expect(smiley).toHaveAttribute("aria-expanded", "false");
 

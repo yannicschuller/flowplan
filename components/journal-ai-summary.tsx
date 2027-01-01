@@ -153,8 +153,9 @@ export function JournalAiSummary({
                 <ArrowsClockwise size={14} /> {phase === "exists" && answer.trim() ? t("Durch diese ersetzen", "Replace with this one") : t("Neu erstellen und ersetzen", "Create again and replace")}
               </button>
             )}
+            {/* "ask": nothing written yet, the existing summary stays. */}
             <button type="button" className="button compact" onClick={discard}>
-              <Trash size={14} /> {t("Verwerfen", "Discard")}
+              {phase === "ask" ? t("Abbrechen", "Cancel") : <><Trash size={14} /> {t("Verwerfen", "Discard")}</>}
             </button>
           </div>
         </>
@@ -201,7 +202,7 @@ export function JournalAiSummary({
                   <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
                 )}
                 <button type="button" className="button compact" onClick={() => void run()}>
-                  <ArrowsClockwise size={14} /> {t("Erneut", "Retry")}
+                  <ArrowsClockwise size={14} /> {t("Erneut versuchen", "Try again")}
                 </button>
               </>
             )}

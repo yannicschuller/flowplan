@@ -70,9 +70,6 @@ export function imageAt(items: InkItem[], p: XY, tolerance = 0): InkImage | null
 export type ImageHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 export const IMAGE_HANDLES: ImageHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const SIGNS: Record<ImageHandle, [number, number]> = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
-export const handleSigns = (handle: ImageHandle) => SIGNS[handle];
-// Where a handle sits, in the picture's own frame.
-export const handleLocal = (item: Pick<InkImage, "w" | "h">, handle: ImageHandle): XY => ({ x: (SIGNS[handle][0] * item.w) / 2, y: (SIGNS[handle][1] * item.h) / 2 });
 
 function withLocalBox(base: InkImage, left: number, top: number, right: number, bottom: number): InkImage {
   const w = right - left,
@@ -113,6 +110,10 @@ export function rotateImage(base: InkImage, p: XY, { steps = false }: { steps?: 
     const right = Math.round(degrees / 90) * 90;
     if (Math.abs(degrees - right) < 4) degrees = right;
   }
+  return turnImage(base, degrees);
+}
+// The picture at this turn, around its middle.
+export function turnImage(base: InkImage, degrees: number): InkImage {
   const normal = round2((((degrees % 360) + 540) % 360) - 180);
   const next = { ...base };
   if (normal) next.rotation = normal;

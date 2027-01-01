@@ -63,6 +63,32 @@
     width: 100%;
     max-width: none;
   }
+  /* No sheet (components/ui.tsx, sheet={false}: an editor with a canvas, a
+     wizard): it fills the screen, its buttons at the foot. */
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) {
+    --modal-pad: 20px;
+    --modal-edge: 0px;
+    --modal-pad-top: calc(20px + var(--safe-top));
+    --dialog-foot: max(var(--modal-pad-bottom), calc(20px + var(--safe-bottom)));
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: var(--modal-pad-top) calc(20px + var(--safe-right)) var(--dialog-foot) calc(20px + var(--safe-left));
+    border: 0;
+    border-radius: 0;
+    outline: none;
+  }
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > * {
+    flex-shrink: 0;
+  }
+  .modal.modal-wide:not(.modal-sheet, .modal-full, .modal-side, .drawio-dialog, .center-page) > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))) {
+    margin-top: auto;
+    padding-top: var(--space-4);
+  }
   :is(.modal.modal-sheet, .menu-sheet) > .sheet-handle {
     display: block;
     position: sticky;
@@ -151,6 +177,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* With a subtitle the "…" is the subtitle's, in its size and colour. */
+  .modal:not(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading h2:has(> .modal-subtitle) {
+    display: flex;
+    align-items: baseline;
+  }
+  .modal:not(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading h2 > :is(.modal-title, .modal-subtitle) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modal-heading h2 > .modal-title {
+    flex: none;
+    max-width: 100%;
+  }
   :is(.modal, .menu-sheet) > .modal-heading > .icon-button {
     flex: none;
   }
@@ -197,29 +237,6 @@
     --dialog-foot: 76px;
     padding-bottom: 76px;
   }
-
-  /* A dialog's buttons stay at its foot while longer content scrolls below
-     them (a soft edge above says that there is more), so one always sees how
-     to go on. They reach into the dialog's bottom padding (--dialog-foot,
-     set with a sheet's own above). */
-  .modal > .modal-actions:last-child,
-  .modal > form > .modal-actions:last-child {
-    --foot: var(--dialog-foot, var(--modal-pad-bottom));
-    position: sticky;
-    bottom: calc(-1 * var(--foot));
-    z-index: 2;
-    margin-bottom: calc(-1 * var(--foot));
-    padding-bottom: var(--foot);
-    background: var(--modal-bg);
-  }
-  :is(.modal > .modal-actions:last-child, .modal > form > .modal-actions:last-child)::before {
-    content: "";
-    position: absolute;
-    inset: -20px 0 auto;
-    height: 20px;
-    background: linear-gradient(to top, var(--modal-bg), transparent);
-    pointer-events: none;
-  }
 }
 /* A context menu's rows are buttons (components/context-menu-sheet.tsx):
    the look of a menu's items. */
@@ -261,6 +278,20 @@
   background: var(--bg);
   touch-action: none;
 }
+/* Its title and close button stay below the handle while the tools scroll. */
+.wb-sheet {
+  --modal-bg: var(--bg);
+  --modal-pad-top: 0px;
+}
+.wb-sheet > .modal-heading {
+  top: 8px;
+  margin: 0 0 var(--space-1);
+  padding: 0 0 var(--space-1) 6px;
+}
+.wb-sheet > .modal-heading > .icon-button {
+  width: var(--control-touch);
+  height: var(--control-touch);
+}
 /* While a finger holds a sheet nothing in it reacts to hovering. */
 [data-sheet-dragging] {
   user-select: none;
@@ -299,17 +330,15 @@
   .public-calendar-date,
   .public-calendar-weekday,
   .survey-rank,
-  .live-strip-state,
   .home-agenda-day,
   .home-progress,
   .calendar-hour,
   .calendar-hours-heading,
-  .calendar-day > button:first-child,
+  .calendar-day > :is(button, .calendar-day-number):first-child,
   .timeline-axis,
   .time-report-entries,
   .record-time-entries,
   time,
-  .kpi-grid,
   .admin-list-card td,
   .responsive-table td,
   .mobile-tab-badge,
@@ -328,7 +357,6 @@
   .modal-heading h2,
   .settings-home-head h1,
   .settings-detail-head h1,
-  .settings-tile-group h2,
   .settings-tile-text strong,
   .home-greeting h1,
   .home-widget-head h2,
@@ -337,7 +365,6 @@
   .home-gallery h3,
   .empty-state :is(h1, h2, h3),
   .ui-empty-state-title,
-  .login-card h1,
   .public-page h1,
   .onboarding-body h2,
   .template-grid strong,
@@ -354,7 +381,6 @@
   .settings-detail-head p,
   .settings-tile-text small,
   .setting-text small,
-  .login-card > p,
   .onboarding-body > section > p,
   .home-unconfigured
 ) {
@@ -472,6 +498,16 @@ label.hit-check {
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
   }
+  /* The buttons of a dialog (a small one is 34 px high); from 768 px every
+     button has this area (below). */
+  :where(.modal .button) {
+    position: relative;
+  }
+  :where(.modal) .button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
 }
 /* A task's handle in the desktop layout on a touch screen (#1315: every
    block shows one): as far from the text as with a mouse, so the area of
@@ -567,6 +603,10 @@ label.hit-check {
   /* A row's checkbox puts its area into the row's layer as well. */
   .row-selection-controls > .hit-check {
     z-index: auto;
+  }
+  /* … and keeps 22 px to the column's end, half of the area. */
+  .row-selection-controls {
+    gap: 3px;
   }
   /* The empty part of the database's tool row lets taps through to the
      areas of the chips below it. */
@@ -796,7 +836,7 @@ label.hit-check {
   .collection-nav > .favorite-nav {
     min-height: 44px;
   }
-  /* A table's "Neue Zeile" and its calculations below the columns: only as
+  /* A table's "Neuer Eintrag" and its calculations below the columns: only as
      wide as their label (#606), but 44 px tall for a finger. */
   .data-table .new-record,
   .column-calculation {
@@ -858,6 +898,10 @@ label.hit-check {
   .subpages > .text-button {
     min-height: 44px;
     margin-top: 0;
+  }
+  /* At the left: the round outline button lies over the right end. */
+  .subpages > .text-button > svg:last-child {
+    margin-left: 0;
   }
   /* A record: icon and cover above the title, the time of a date. */
   .row-title-tools {
@@ -921,8 +965,9 @@ label.hit-check {
     width: 23px;
     font-size: var(--text-xs);
   }
-  /* A quote's handle and the one of the text in it stand side by side. */
-  .document-editor blockquote {
+  /* A quote's handle and the one of the text in it stand side by side; a
+     page one only reads has none. */
+  :where(.with-block-handles) .document-editor blockquote {
     padding-left: 42px;
   }
   /* Database: views, tools and chips. */
@@ -969,6 +1014,9 @@ label.hit-check {
   }
   .row-selection-controls {
     gap: 0;
+  }
+  .selection-cell > .row-selection-controls {
+    width: var(--selection-column);
   }
   .row-order-handle {
     width: 44px;
@@ -1196,9 +1244,6 @@ label.hit-check {
     width: 19px;
     height: 19px;
   }
-  .sidebar-scroll > .getting-started {
-    margin-top: 8px;
-  }
   /* The tab bar keeps the home indicator's room; without it (keyboard
      open, focus mode) the end of the list does. */
   .sidebar-scroll {
@@ -1243,7 +1288,7 @@ label.hit-check {
 .sidebar-more-account :is(button, a):focus-visible {
   outline-offset: -2px;
 }
-/* The account part (#197): below a line, signing out last and apart. */
+/* A part below the places (#197, #846): below a line. */
 .sidebar-more-account {
   margin-top: 10px;
   padding-top: 10px;
@@ -1258,15 +1303,6 @@ label.hit-check {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--secondary);
-}
-.sidebar-more-account .sidebar-more-sign-out {
-  margin-top: 18px;
-  justify-content: center;
-  border: 1px solid var(--border);
-  font-weight: 600;
-}
-.sidebar-more-account .sidebar-more-sign-out > svg {
-  color: inherit;
 }
 
 /* ===== Nothing widens the page sideways on phones (#98). The panes below
@@ -1362,9 +1398,6 @@ label.hit-check {
   }
   .page-menu-quick-item.favourite[data-state="checked"] svg {
     color: var(--paint-yellow-75-2);
-  }
-  .page-menu-quick-item.follow[data-state="checked"] {
-    color: var(--blue);
   }
 }
 
@@ -1569,6 +1602,64 @@ label.hit-check {
   min-height: 44px;
 }
 
+/* A chip's panel as a sheet (components/chip-popover.tsx). The search of
+   "Neue Aufgaben landen in" has its frame around the field here as well,
+   and a filter's controls are 44 px high. */
+.chip-sheet .my-tasks-target-search {
+  margin-bottom: var(--space-2);
+}
+.chip-sheet .my-tasks-target-search input {
+  flex: 1;
+  width: auto;
+  min-height: var(--control-touch);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.chip-sheet .chip-condition,
+.chip-sheet .chip-condition:has(.moving-date) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--control-touch);
+}
+/* One's own filter is removed at its chip: no column for the button here. */
+.chip-sheet .chip-condition:not(:has(> .icon-button)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.chip-sheet .chip-condition :is(.fp-select, input:not([type="checkbox"], [type="radio"]), .icon-button) {
+  min-height: var(--control-touch);
+}
+.chip-sheet .chip-condition .icon-button {
+  width: var(--control-touch);
+}
+.chip-sheet .chip-option,
+.chip-sheet .chip-panel > .checkbox-label,
+.chip-sheet .chip-property-list .checkbox-label,
+.chip-sheet .chip-panel-actions .text-button {
+  min-height: var(--control-touch);
+}
+.chip-sheet .chip-property-list {
+  max-height: none;
+}
+
+/* The options of a code block as a sheet (components/code-block-menu.tsx). */
+.code-block-sheet hr {
+  margin: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.code-block-sheet .code-option-check {
+  min-height: var(--control-touch);
+  font-size: var(--text-base);
+}
+.code-block-sheet .code-option-field {
+  margin-bottom: var(--space-3);
+}
+.code-block-sheet .code-option-field :is(input, .fp-select) {
+  min-height: var(--control-touch);
+  font-size: var(--text-lg);
+}
+
 /* ===== A page on a phone (and in a narrow column on a touch tablet): the
    same margin left and right (#645). The page's column moves in by the
    editor's gutter so its head starts where the text starts (#603,
@@ -1747,6 +1838,9 @@ label.hit-check {
   .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:has(input:placeholder-shown) {
     display: none;
   }
+  .sidebar[data-drawer-compact]:not([data-filter-open]) .tree-filter:has(input:placeholder-shown) ~ .page-selection-bar {
+    top: 0;
+  }
 }
 /* Settings and the share dialog (#1612): the switches (38 × 22 px), a
    feature card's arrow and the (i) beside a label reach 44 × 44 px,
@@ -1839,59 +1933,6 @@ label.hit-check {
 }
 
 /* ===== Editing on phones, part 2 (#1354): documents and databases ===== */
-@media (max-width: 600px) {
-  /* A table cell's date editor as a sheet along the bottom edge (components/
-     cell-popover.tsx): next to the cell it was a small box at the screen's
-     edge. Over the tab bar, like the other sheets; its own placement and
-     following are left out. */
-  .fp-select-list.cell-popover.cell-popover-sheet {
-    position: fixed;
-    inset: auto 0 0;
-    width: auto;
-    max-width: none;
-    max-height: var(--sheet-max-height);
-    overflow: auto;
-    overscroll-behavior-y: contain;
-    padding: var(--space-4) calc(var(--space-5) + var(--safe-right)) calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
-    border-width: 1px 0 0;
-    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-    font-size: var(--text-lg);
-    /* Not moved up by its height as above a cell near the bottom (.up). */
-    transform: none;
-    transform-origin: bottom center;
-    animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
-  }
-  .cell-popover-title {
-    margin-bottom: var(--space-3);
-    overflow: hidden;
-    font-size: var(--text-lg);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* With the keyboard up it ends at the keyboard's top edge, placed from the
-     top like the other sheets (#120). */
-  html.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
-    top: var(--keyboard-visible-end);
-    bottom: auto;
-    translate: 0 -100%;
-    max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
-    padding-bottom: var(--space-4);
-  }
-  /* Room at the end for "Tastatur ausblenden" (components/hide-keyboard-
-     button.tsx) like the other sheets: it sat on the last button ("+ Zeit"). */
-  html.hide-keyboard-fab-shown .fp-select-list.cell-popover.cell-popover-sheet {
-    padding-bottom: calc(76px + var(--safe-bottom));
-  }
-  html.hide-keyboard-fab-shown.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
-    padding-bottom: 76px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fp-select-list.cell-popover.cell-popover-sheet {
-    animation: fade-in 0.01s both;
-  }
-}
 @media (pointer: coarse) and (max-width: 767.98px) {
   /* The way back from a second level of the "/" menu (the callout's kinds,
      components/slash-menu.tsx): 44 px to hit, drawn as before. */

@@ -93,14 +93,29 @@ test("guests with edit links change relations and files and move calendar entrie
     const day = (d: string) =>
       guest.locator(`.public-calendar-day[data-day="${month}-${d}"]`);
     await expect(day("10")).toContainText("Review");
-    await guest.getByRole("button", { name: "Review verschieben" }).click();
+    // On phones the title has the day's whole width, the button is below it.
+    if (testInfo.project.name === "mobile") {
+      const cell = (await day("10").boundingBox())!,
+        title = (await day("10").getByRole("link", { name: "Review" }).boundingBox())!;
+      expect(title.width).toBeGreaterThan(cell.width - 8);
+    }
+    const move = guest.getByRole("button", { name: "Review verschieben" });
+    await move.click();
     const dialog = guest.getByRole("dialog", { name: "Review verschieben" });
+    await expect(dialog.getByRole("heading", { name: "Review verschieben" })).toBeInViewport();
+    // A real dialog (#2025): the date has the focus, Escape closes it.
+    await expect(dialog.getByLabel("Neuer Beginn")).toBeFocused();
+    await guest.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(move).toBeFocused();
+    await move.press("Enter");
     await dialog.getByLabel("Neuer Beginn").fill(`${month}-17`);
     await dialog.getByRole("button", { name: "Verschieben" }).click();
     // The calendar shows the move after the page's server part is loaded
     // again (router.refresh), which takes its time on the dev server.
     await expect(day("17")).toContainText("Review", { timeout: 15_000 });
     await expect(day("10")).not.toContainText("Review");
+    await expect(move).toBeFocused();
     // The record page edits the relation and attaches a file.
     await day("17").getByRole("link", { name: "Review" }).click();
     await expect(guest.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
@@ -132,6 +147,7 @@ test("guests with edit links change relations and files and move calendar entrie
     await expect(guest.getByRole("status")).toHaveText(
       "Änderungen gespeichert",
     );
+    await expect(guest.getByRole("button", { name: "Inhalt bearbeiten", exact: true })).toBeFocused();
     await expect(guest.locator(".public-relations").first()).toContainText(
       "Ada",
     );

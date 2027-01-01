@@ -116,6 +116,9 @@
   display: grid;
   gap: var(--space-2);
 }
+.dashboard-link-fields > span:first-child {
+  font-weight: 500;
+}
 .dashboard-link-fields > .text-button {
   justify-self: start;
 }

@@ -32,7 +32,11 @@ import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
 import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useAnnotatedDownload, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { PdfMoreMenu } from "./pdf-more-menu";
+import type { ContextMenuItem } from "./context-menu";
+import { useMedia } from "./use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { currentPageOf } from "@/lib/pdf-current-page";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
 import { PdfOutlineList, PdfPageLinks, scrollToPlace, usePdfOutline } from "./pdf-links";
@@ -172,8 +176,9 @@ function useClipTargetPresent() {
 }
 
 // `bar`: the place in the panel's head for the download with annotations,
-// which are known only here.
-function PdfPanelDocument({ src, title, page, request, bar }: { src: string; title: string; page?: number; request: number; bar: HTMLElement | null }) {
+// which are known only here – on phones for "…" with it and the head's own
+// rarer actions (`more`).
+function PdfPanelDocument({ src, title, page, request, bar, more }: { src: string; title: string; page?: number; request: number; bar: HTMLElement | null; more: ContextMenuItem[] | null }) {
   const t = useT();
   const remembered = places.get(src);
   const [doc, setDoc] = useState<PdfDocument | null>(null);
@@ -189,6 +194,7 @@ function PdfPanelDocument({ src, title, page, request, bar }: { src: string; tit
   const annotating = mode === "pen";
   const ann = usePdfAnnotations(src, title, annotating);
   const { editor, ink, save, notice, setNotice } = ann;
+  const annotated = useAnnotatedDownload(ann, doc, more ? 18 : 17);
   // Ink shortcuts act here only while the panel was touched last.
   const [focused, setFocused] = useState(true);
   useEffect(() => {
@@ -354,7 +360,7 @@ function PdfPanelDocument({ src, title, page, request, bar }: { src: string; tit
   );
   return (
     <div className={`pdf-panel${annotating ? " is-annotating" : ""}${mode === "clip" ? " is-clipping" : ""}`} data-pdf-panel={src}>
-      {bar && createPortal(<AnnotatedDownload ann={ann} doc={doc} size={17} />, bar)}
+      {bar && createPortal(more ? <PdfMoreMenu items={annotated ? [...more, annotated] : more} /> : <AnnotatedDownload action={annotated} />, bar)}
       {modes}
       {annotating && <AnnotateBar ann={ann} />}
       {mode === "clip" && !region && (
@@ -369,7 +375,7 @@ function PdfPanelDocument({ src, title, page, request, bar }: { src: string; tit
           <PdfOutlineList items={outline} current={current} label={t("Inhalt", "Contents")} onPick={(item) => (go(item), setContents(false))} />
         </div>
       )}
-      <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined}>
+      <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined} tabIndex={0} role="group" aria-label={t("Seiten", "Pages")}>
         {error ? (
           <p className="pdf-viewer-message" role="alert">
             {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}
@@ -415,6 +421,18 @@ export default function PdfPanel({ src, title: given, page, request, onClose }: 
   const [renamed, setRenamed] = useState<{ src: string; name: string } | null>(null);
   const title = renamed?.src === src ? renamed.name : given;
   const [bar, setBar] = useState<HTMLElement | null>(null);
+  const openViewer = () => openPdf(src, title, places.get(src)?.page);
+  const rename = renamable?.canRename ? () => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed({ src, name })) : null;
+  const versions = renamable?.canVersion ? () => openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime }) : null;
+  // Phones: only the download and closing stay beside the file's name.
+  const phone = useMedia(SHEET_MEDIA);
+  const more: ContextMenuItem[] | null = phone
+    ? [
+        { icon: <ArrowSquareOut size={18} />, label: t("Im PDF-Viewer öffnen", "Open in the PDF viewer"), run: openViewer },
+        ...(rename ? [{ icon: <PencilSimple size={18} />, label: t("Umbenennen", "Rename"), run: rename }] : []),
+        ...(versions ? [{ icon: <ClockCounterClockwise size={18} />, label: t("Versionen", "Versions"), run: versions }] : []),
+      ]
+    : null;
   return (
     <SidePanel
       kind="pdf"
@@ -424,32 +442,22 @@ export default function PdfPanel({ src, title: given, page, request, onClose }: 
       title={<span title={title}>{title}</span>}
       actions={
         <>
-          <button type="button" className="icon-button" aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} onClick={() => openPdf(src, title, places.get(src)?.page)}>
-            <ArrowSquareOut size={17} />
-          </button>
+          {!phone && (
+            <button type="button" className="icon-button" aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} onClick={openViewer}>
+              <ArrowSquareOut size={17} />
+            </button>
+          )}
           <a className="icon-button" href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={17} />
           </a>
           <span className="pdf-panel-bar" ref={setBar} />
-          {renamable?.canRename && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Umbenennen", "Rename")}
-              title={t("Umbenennen", "Rename")}
-              onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed({ src, name }))}
-            >
+          {!phone && rename && (
+            <button type="button" className="icon-button" aria-label={t("Umbenennen", "Rename")} title={t("Umbenennen", "Rename")} onClick={rename}>
               <PencilSimple size={17} />
             </button>
           )}
-          {renamable?.canVersion && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Versionen", "Versions")}
-              title={t("Versionen", "Versions")}
-              onClick={() => openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime })}
-            >
+          {!phone && versions && (
+            <button type="button" className="icon-button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} onClick={versions}>
               <ClockCounterClockwise size={17} />
             </button>
           )}
@@ -457,7 +465,7 @@ export default function PdfPanel({ src, title: given, page, request, onClose }: 
       }
       onClose={onClose}
     >
-      <PdfPanelDocument key={src} src={src} title={title} page={page} request={request} bar={bar} />
+      <PdfPanelDocument key={src} src={src} title={title} page={page} request={request} bar={bar} more={more} />
     </SidePanel>
   );
 }

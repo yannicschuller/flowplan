@@ -30,7 +30,8 @@ export function BoardSearch({
   onQuery: (query: string) => void;
   onStep: (delta: number) => void;
   onTag: (tag: string) => void;
-  onClose: () => void;
+  // By keyboard, the match shown is selected.
+  onClose: (select: boolean) => void;
 }) {
   const t = useT();
   const field = useRef<HTMLInputElement>(null);
@@ -57,7 +58,7 @@ export function BoardSearch({
               onStep(e.shiftKey ? -1 : 1);
             } else if (e.key === "Escape") {
               e.preventDefault();
-              onClose();
+              onClose(true);
             } else if ((e.metaKey || e.ctrlKey) && shortcutLetter(e) === "f") {
               e.preventDefault();
               e.currentTarget.select();
@@ -73,7 +74,7 @@ export function BoardSearch({
         <button type="button" aria-label={t("Nächster Treffer", "Next match")} disabled={!matches.length} onClick={() => onStep(1)}>
           <CaretDown size={15} />
         </button>
-        <button type="button" aria-label={t("Suche schließen", "Close search")} onClick={onClose}>
+        <button type="button" aria-label={t("Suche schließen", "Close search")} onClick={(e) => onClose(e.detail === 0)}>
           <X size={15} />
         </button>
       </div>

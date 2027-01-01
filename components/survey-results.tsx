@@ -46,7 +46,7 @@ export function SurveyResults({ survey, fields, rows }: { survey: Survey; fields
             {bars(r.bars, r.answered)}
             {r.others.length > 0 && (
               <details className="result-others">
-                <summary>{t(`Andere Antworten (${r.others.length})`, `Other answers (${r.others.length})`)}</summary>
+                <summary className="fold-summary">{t(`Andere Antworten (${r.others.length})`, `Other answers (${r.others.length})`)}</summary>
                 <ul>{r.others.map((o, i) => <li key={i}>{o}</li>)}</ul>
               </details>
             )}

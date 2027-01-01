@@ -18,9 +18,9 @@ test("a file above the upload limit: the limit, and who can raise it", () => {
   const admin = uploadTooLarge(250, { isAdmin: true });
   assert.equal(admin.status, 413);
   assert.match(admin.message, /^Die Datei ist zu groß: Du kannst Dateien bis 250 MB hochladen\. /);
-  assert.match(admin.message, /„Grenzen & Aufbewahrung“ \(Größte Datei beim Hochladen\)/);
+  assert.match(admin.message, /unter Einstellungen → Instanz → Grenzen & Aufbewahrung \(Größte Datei beim Hochladen\)/);
   assert.equal(
     englishMessage(admin.message),
-    "The file is too large: you can upload files up to 250 MB. You can raise the limit in the administration under “Limits & retention” (Largest upload).",
+    "The file is too large: you can upload files up to 250 MB. You can raise the limit under Settings → Instance → Limits & retention (Largest upload).",
   );
 });
