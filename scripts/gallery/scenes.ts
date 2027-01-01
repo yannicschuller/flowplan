@@ -3062,7 +3062,7 @@ const pages: Scene[] = [
     id: "call-reconnecting",
     group: "Pages",
     title: "Call – the server is away for a moment",
-    covers: ["components/calls/call-stage.tsx", "components/calls/call-view-controls.tsx", "components/calls/call-session.ts"],
+    covers: ["components/calls/call-stage.tsx", "components/calls/call-view-controls.tsx", "components/calls/call-extras.tsx", "components/calls/call-session.ts"],
     realTime: true,
     steps: async (page, ctx) => {
       let opened = false;

@@ -1369,11 +1369,15 @@ a.icon-button {
 }
 /* Rows outside the visible part of the sidebar are neither styled nor laid
    out: with 1,500 pages open in the tree, every page switch worked through
-   21,000 elements. The margin leaves room for the drop line and for Apple's
-   wider emoji; a row that shows a drop line paints freely in every browser. */
-.sidebar .page-nav {
-  content-visibility: auto;
-  overflow-clip-margin: 6px;
+   21,000 elements. Such a row is cut off at its edge, and the margin leaves
+   room for what reaches over it: the guide lines, the fold arrow and Apple's
+   wider emoji. Safari knows no such margin, so its rows stay as they were; a
+   row that shows a drop line paints freely everywhere. */
+@supports (overflow-clip-margin: 6px) {
+  .sidebar .page-nav {
+    content-visibility: auto;
+    overflow-clip-margin: 6px;
+  }
 }
 .sidebar .page-nav.drop-before,
 .sidebar .page-nav.drop-after {
