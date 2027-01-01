@@ -41,6 +41,7 @@ export async function transcribeRecording(
   }
   const upload = crypto.randomUUID();
   const parts = Math.ceil(file.size / CHUNK);
+  onProgress?.(0);
   for (let index = 0; index < parts; index++) {
     const params = new URLSearchParams({ upload, page: pageId, index: String(index) });
     await json(

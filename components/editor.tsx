@@ -71,8 +71,7 @@ import { AiWriter, blocksFromHtml, type AiWriterRequest } from "./ai-writer";
 import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
-import { transcriptHtml, transcriptText } from "@/lib/transcript";
-import { insertBelow } from "@/lib/insert-below";
+import { voiceTextBelow } from "@/lib/voice-text";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
 import type { Transcript } from "@/lib/transcribe";
 import { aiTargetPlugin } from "@/lib/ai/target";
@@ -2456,8 +2455,8 @@ function DocumentEditor({
   }, [editor, editable, pageId, rowId]);
   const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   // `as`: "clip" – a recorded video clip becomes a clip block (lib/clips.ts).
-  // Answers the stored file's address (undefined: not uploaded).
-  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
+  // Answers the stored file's address (undefined: not uploaded, null: cancelled).
+  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | null | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
       await ensureReadable(original);
@@ -2518,7 +2517,7 @@ function DocumentEditor({
         }
       // Photos shrink before upload; the alt text keeps the original name.
       const file = await compressImage(original);
-      if (cancelled) return;
+      if (cancelled) return null;
       let data: { url: string; placeholder?: Parameters<typeof primePlaceholder>[1] };
       if (queue) {
         const kept = await queue(pageId, file);
@@ -2547,7 +2546,7 @@ function DocumentEditor({
           onStatus: (status) => endedSession("/api/upload", status),
         });
         data = await request.done;
-        if (cancelled) return;
+        if (cancelled) return null;
       }
       primePlaceholder(data.url, data.placeholder);
       let content: JSONContent | JSONContent[];
@@ -2582,7 +2581,7 @@ function DocumentEditor({
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
       return data.url;
     } catch (e) {
-      if (isCancelled(e)) return;
+      if (isCancelled(e)) return null;
       onError((e as Error).message);
     } finally {
       arrived?.();
@@ -2595,43 +2594,25 @@ function DocumentEditor({
   // transcription, or from the app's on the device) and, when asked, the
   // AI's summary or tasks.
   const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number) => {
-    await upload(file);
-    if (!toText) return;
-    onStatus("transcribing");
+    const url = await upload(file);
+    if (url === null || !toText) return;
     try {
-      // Long recordings go up in chunks (lib/transcribe-client.ts); the
-      // app may have transcribed on the device already.
-      const data = transcript || (await transcribeRecording(file, pageId, { seconds }));
-      const speaker = (n: number) => t(`Sprecher ${n}`, `Speaker ${n}`);
-      // With segments: a toggle with timestamps (and speakers, when the
-      // service separated them) instead of plain paragraphs.
-      const block = transcriptHtml(data, { title: t("Transkript", "Transcript"), speaker });
-      if (block && editor && !editor.isDestroyed) {
-        insertBelow(editor, block);
-        const at = editor.state.selection.from;
-        if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
-        if (actions && aiWorkspace)
-          setTranscriptActions({ source: { kind: "page", pageId, text: transcriptText(data, speaker).slice(0, 120_000), date: todayLocal() } });
-        return;
-      }
-      const paragraphs = String(data.text || "")
-        .split(/\n{2,}|(?<=[.!?])\s+(?=[A-ZÄÖÜ])/)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      if (paragraphs.length) {
-        if (editor && !editor.isDestroyed) insertBelow(editor, paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })));
-        // The summary goes below the transcript, through the preview.
-        if (summarize && editor && !editor.isDestroyed) {
-          const at = editor.state.selection.from;
-          setAiRequest({ kind: "transcript", from: at, to: at, text: paragraphs.join("\n\n") });
-        }
-        if (actions && aiWorkspace)
-          setTranscriptActions({ source: { kind: "page", pageId, text: paragraphs.join("\n\n").slice(0, 120_000), date: todayLocal() } });
-      } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
+      const said = await voiceTextBelow(editor, {
+        file,
+        url,
+        t,
+        ready: transcript,
+        begin: beginWork,
+        transcribe: (options) => transcribeRecording(file, pageId, { seconds, ...options }),
+        lost: (text) => showNotice(t("Die Sprachnotiz ist jetzt Text, konnte aber nicht in die Seite eingefügt werden. Du kannst ihn hier kopieren.", "The voice note is text now, but it could not be added to the page. You can copy it here."), text),
+      });
+      if (said === "empty") return onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
+      if (!said) return;
+      // The summary goes below the transcript, through the preview.
+      if (summarize) setAiRequest({ kind: "transcript", from: said.at, to: said.at, text: said.text });
+      if (actions && aiWorkspace) setTranscriptActions({ source: { kind: "page", pageId, text: said.text.slice(0, 120_000), date: todayLocal() } });
     } catch (error) {
       onError((error as Error).message);
-    } finally {
-      onStatus("saved");
     }
   };
   // In the app the recording is native (lib/native-voice.ts).
