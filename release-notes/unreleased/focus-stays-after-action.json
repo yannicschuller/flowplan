@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Tastatur und Screenreader: Nach dem Löschen, Verschieben oder Speichern geht es an derselben Stelle weiter statt am Seitenanfang, und Ergebnisse und Fehler werden einmal angesagt.",
+  "en": "Keyboard and screen readers: after deleting, moving or saving you go on in the same place instead of at the top of the page, and results and errors are announced once.",
+  "fr": "Clavier et lecteurs d’écran : après une suppression, un déplacement ou un enregistrement, vous continuez au même endroit et non en haut de la page, et les résultats et erreurs sont annoncés une seule fois.",
+  "zh": "键盘和屏幕阅读器：删除、移动或保存后，焦点停留在原处，不再跳回页面顶部；结果和错误只播报一次。",
+  "issues": [
+    2025
+  ]
+}
