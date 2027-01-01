@@ -226,8 +226,15 @@ test("on a phone Delete of a lasso selection is in view beside the scrolling too
   await page.mouse.down();
   for (const [x, y] of [[right, top], [right, bottom], [left, bottom], [left, top + 1]]) await page.mouse.move(x, y, { steps: 5 });
   await page.mouse.up();
-  const remove = page.getByRole("toolbar", { name: "Auswahl" }).getByRole("button", { name: "Auswahl löschen" });
+  const bar = page.getByRole("toolbar", { name: "Auswahl" });
+  const remove = bar.getByRole("button", { name: "Auswahl löschen" });
   await expect(remove).toBeInViewport({ ratio: 1 });
+  // Its pickers are bottom sheets: a tap beside closes them, the selection stays.
+  await bar.getByRole("button", { name: "Farbe und Stärke" }).click();
+  const style = page.getByRole("dialog", { name: "Farbe und Stärke" });
+  await expect(style).toBeVisible();
+  await page.touchscreen.tap(195, 30);
+  await expect(style).toHaveCount(0);
   await remove.click();
   await expect(sheetText(page)).toHaveCount(0);
 });

@@ -108,9 +108,13 @@ test("writing assistant runs on the device: streamed, with the chip, nothing to 
   const writer = page.getByRole("dialog", { name: "KI-Schreibassistent" });
   await expect(writer).toBeVisible();
   await expect(writer.locator(".ai-footer.device")).toContainText("Apple Intelligence · nur auf diesem Gerät");
+  // On phones a sheet, its buttons at the foot.
+  const phone = info.project.name === "mobile";
+  await expect(writer).toHaveClass(phone ? /modal-sheet/ : /ai-writer/);
   await writer.getByRole("button", { name: /Verbessern/ }).click();
   await expect(writer.locator(".ai-device-chip")).toHaveText("Auf diesem Gerät");
   await expect(writer.locator(".ai-preview")).toContainText("Das ist der verbesserte Text vom Gerät.");
+  await expect(writer.locator(".modal-foot").getByRole("button", { name: "Verwerfen" })).toHaveCount(phone ? 1 : 0);
   if (shots) {
     await page.screenshot({ path: `${shots}/chip-${info.project.name}-light.png` });
     await page.emulateMedia({ colorScheme: "dark" });
@@ -118,6 +122,7 @@ test("writing assistant runs on the device: streamed, with the chip, nothing to 
     await page.emulateMedia({ colorScheme: "light" });
   }
   await writer.getByRole("button", { name: "Ersetzen" }).click();
+  await expect(writer).toHaveCount(0);
   await expect(editor).toContainText("Das ist der verbesserte Text vom Gerät.");
   await expect(editor).not.toContainText("verbesern");
   const calls = await deviceCalls(page);
@@ -141,6 +146,12 @@ test("stopping cancels the request on the device", async ({ page }) => {
   expect(cancel.id).toBe(stream.id);
   // Stopped is not an error.
   await expect(writer.getByRole("alert")).toHaveCount(0);
+  // Escape (back on a phone) stops as well, and keeps what came so far.
+  await writer.getByRole("button", { name: "Erneut" }).click();
+  await expect(writer.locator(".ai-preview")).toContainText("Das ist");
+  await expect(writer.getByRole("button", { name: "Stopp" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(writer.getByRole("button", { name: "Erneut" })).toBeVisible();
   expect(aiRequests).toEqual([]);
 });
 

@@ -66,10 +66,16 @@ function PropertyValues({ workspaceId, pageIds, databaseId, staysPage }: { works
     <div className="page-to-record-values" role="note">
       <p>
         <strong>
-          {t(
-            `Eigenschaften: ${values.matched.length} übernommen, ${values.unmatched.length} nicht passend.`,
-            `Properties: ${values.matched.length} coming along, ${values.unmatched.length} not fitting.`,
-          )}
+          {[
+            values.matched.length === 1
+              ? t("1 Eigenschaft wird übernommen.", "1 property value comes along.")
+              : values.matched.length > 1 && t(`${values.matched.length} Eigenschaften werden übernommen.`, `${values.matched.length} property values come along.`),
+            values.unmatched.length === 1
+              ? t("1 Eigenschaft passt nicht.", "1 property value doesn't fit.")
+              : values.unmatched.length > 1 && t(`${values.unmatched.length} Eigenschaften passen nicht.`, `${values.unmatched.length} property values don't fit.`),
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </strong>
       </p>
       <ul className="page-to-record-summary">
@@ -236,7 +242,6 @@ export function PageToRecord({
   // Dropped onto a database the person may not write to.
   const refused = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
   const fileBlocked = plan?.mode === "file" && !fileField;
-  const versions = counted(t, "versions", plan?.versions ?? 0);
   return (
     <Modal open onClose={onClose} title={t("In Datenbank verschieben", "Move into database")} sheet>
       {!plan ? (
@@ -272,16 +277,16 @@ export function PageToRecord({
               : plan.mode === "file"
                 ? plan.file?.shown
                   ? t(
-                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file.name}“ kommt in eine Dateien-Eigenschaft und bleibt oben im Dokument des Eintrags zu sehen, mit Kommentaren und ${versions}. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file.name}” goes into a Files property and still shows at the top of the record's document, with its comments and ${versions}. Links to the page then point to the record, and the database's default record template applies.`,
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file.name}“ kommt in eine Dateien-Eigenschaft und bleibt oben im Dokument des Eintrags zu sehen, mit Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file.name}” goes into a Files property and still shows at the top of the record's document, with its comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                     )
                   : t(
-                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und ${versions}. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and ${versions}. Links to the page then point to the record, and the database's default record template applies.`,
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                     )
                 : t(
-                    `„${plan.title}“ wird ein Eintrag der gewählten Datenbank – mit Inhalt, Dateien, Kommentaren und ${versions}. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                    `“${plan.title}” becomes a record of the chosen database – with its content, files, comments and ${versions}. Links to the page then point to the record, and the database's default record template applies.`,
+                    `„${plan.title}“ wird ein Eintrag der gewählten Datenbank – mit Inhalt, Dateien, Kommentaren und Versionen. Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                    `“${plan.title}” becomes a record of the chosen database – with its content, files, comments and versions. Links to the page then point to the record, and the database's default record template applies.`,
                   )}
           </p>
           {refused && (
@@ -495,8 +500,8 @@ export function PagesToRecords({
               <li>
                 {subpages === 1
                   ? t(
-                      "1 Unterseite bleibt eine Seite und wird Unterseite ihres Eintrags – bei einer Datenbank in einem anderen Bereich rücken die Unterseiten von Dokumenten und Datei-Seiten eine Ebene nach oben.",
-                      "1 sub-page stays a page and becomes a sub-page of its record – with a database in another space the sub-pages of documents and file pages move up one level.",
+                      "1 Unterseite bleibt eine Seite und wird Unterseite ihres Eintrags – bei einer Datenbank in einem anderen Bereich rückt die Unterseite eines Dokuments oder einer Datei-Seite eine Ebene nach oben.",
+                      "1 sub-page stays a page and becomes a sub-page of its record – with a database in another space the sub-page of a document or file page moves up one level.",
                     )
                   : t(
                       `${subpages} Unterseiten bleiben Seiten und werden Unterseiten der Einträge – bei einer Datenbank in einem anderen Bereich rücken die Unterseiten von Dokumenten und Datei-Seiten eine Ebene nach oben.`,

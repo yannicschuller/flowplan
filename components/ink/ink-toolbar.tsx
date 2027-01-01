@@ -39,7 +39,7 @@ const PANEL_TOOLS: InkTool[] = ["pen", "highlighter", "text", "eraser", "shape"]
 function reveal(event: React.MouseEvent<HTMLElement>) {
   const bar = event.currentTarget;
   const button = (event.target as Element).closest("button");
-  if (!button || button.closest(".ink-menu, .ink-end")) return;
+  if (!button || !bar.contains(button) || button.closest(".ink-menu, .ink-end")) return;
   const { left, right } = button.getBoundingClientRect(),
     row = bar.getBoundingClientRect();
   const end = (bar.querySelector(":scope > .ink-end")?.getBoundingClientRect().left ?? row.right) - 28,

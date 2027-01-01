@@ -177,11 +177,11 @@ export const aiScenes: Scene[] = [
       await editor(page).locator("p").first().click({ clickCount: 3 });
       await page.locator(".text-menu").getByRole("menuitem", { name: "AI", exact: true }).click();
       const writer = dialog(page, "AI writing assistant");
-      await writer.getByRole("menuitem", { name: /^Improve/ }).waitFor();
+      await writer.getByRole("button", { name: /^Improve/ }).waitFor();
       // The tones to choose from; on phones they are further down than the
       // panel is high.
       if (ctx.phone) return leaveField(page);
-      await writer.getByRole("menuitem", { name: /^Change tone/ }).click();
+      await writer.getByRole("button", { name: /^Change tone/ }).click();
       await writer.getByRole("group", { name: "Tone" }).waitFor();
     },
   },

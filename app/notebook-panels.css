@@ -374,7 +374,7 @@
   height: 28px;
   color: var(--secondary);
 }
-.ink-toolbar .color-picker-eyedropper {
+:is(.ink-toolbar, .ink-sheet) .color-picker-eyedropper {
   flex-shrink: 0;
   min-width: 36px;
   height: 36px;

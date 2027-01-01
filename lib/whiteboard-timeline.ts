@@ -7,6 +7,7 @@ import { DAY, dateDay, dayKey, rowRange } from "./database-timeline";
 import { cellText } from "./cell-text";
 import type { Field, Row } from "./types";
 import type { TimelineBar, TimelineData, TimelineLane, TimelineSource } from "./whiteboard-diagram-model";
+import { contrastRatio } from "./whiteboard-display-colors";
 
 export const TIMELINE_HEADER = 46;
 export const TIMELINE_LABELS = 130;
@@ -284,11 +285,18 @@ export function timelineBackground(box: { w: number; h: number }, layout: Timeli
     );
   return parts.join("");
 }
+// A bar's colour and its title's: white, or dark on the lighter colours –
+// whichever reads better. The dark canvas keeps both.
+export function barPaint(bar: Pick<TimelineBar, "color">) {
+  const fill = /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(bar.color || "") ? bar.color! : barColors[0];
+  const title = ["#ffffff", "#111827"].reduce((a, b) => (contrastRatio(b, fill) > contrastRatio(a, fill) ? b : a));
+  return { fill, title };
+}
 export function barSvg(bar: LaidBar) {
-  const color = /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(bar.color || "") ? bar.color! : barColors[0];
+  const { fill, title } = barPaint(bar);
   return (
-    `<rect x="${r(bar.x + 1)}" y="${r(bar.y)}" width="${r(Math.max(2, bar.w - 2))}" height="${r(bar.h)}" rx="${r(Math.min(6, bar.h / 2))}" fill="${esc(color)}"/>` +
-    `<text x="${r(bar.x + 8)}" y="${r(bar.y + bar.h / 2 + 4)}" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#ffffff">${esc(fitText(bar.title, bar.w, 12))}</text>`
+    `<rect x="${r(bar.x + 1)}" y="${r(bar.y)}" width="${r(Math.max(2, bar.w - 2))}" height="${r(bar.h)}" rx="${r(Math.min(6, bar.h / 2))}" fill="${esc(fill)}"/>` +
+    `<text x="${r(bar.x + 8)}" y="${r(bar.y + bar.h / 2 + 4)}" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="${title}">${esc(fitText(bar.title, bar.w, 12))}</text>`
   );
 }
 export function timelineSvg(box: { w: number; h: number; text?: string }, data: TimelineData, options: { today?: string; locale?: string; weekLabel?: string } = {}) {

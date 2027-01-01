@@ -96,10 +96,9 @@ import {
 } from "@phosphor-icons/react";
 import { confirmDanger } from "../confirm-dialog";
 import { useNotSaved } from "../not-saved";
-import { Modal, PageIcon, SHEET_MEDIA, api, isTransient, requireConnection, sessionEnded } from "../ui";
+import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
 import { SheetHeader } from "../ui-kit/panels";
 import { ContextMenuSheet } from "../context-menu-sheet";
-import { useMedia } from "../use-media";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
@@ -240,6 +239,7 @@ import { sharedUpdate } from "@/lib/whiteboard-private-mode";
 import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remapRack, snapDevice, RACK_HEADER, RACK_U, RACK_FOOTER, RACK_MAX_U } from "@/lib/whiteboard-rack";
 import { DeviceCard, useDeviceCard } from "./rack-card";
 import { fitBarMenu } from "./item-tools";
+import { BarMenu, BoardPanel, useBoardSheet } from "./board-sheet";
 import { TableTools } from "./table-tools";
 import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
@@ -301,6 +301,13 @@ const store = (key: string, value: boolean) => {
   try {
     localStorage.setItem(key, value ? "1" : "0");
   } catch {}
+};
+// A dialog opened from the board lies outside of it, but React hands its keys,
+// its clipboard and dropped files on to the board: they are the dialog's own.
+// Delete on a button there removed the selected element.
+const fromDialog = (e: React.SyntheticEvent) => {
+  const dialog = (e.target as Element).closest?.('[role="dialog"], [role="alertdialog"]');
+  return !!dialog && !dialog.contains(e.currentTarget) && !e.currentTarget.contains(dialog);
 };
 // Which layout fits the board element: the tool dock along the bottom on
 // phones and small boards, the menu instead of the full top bar when narrow.
@@ -608,6 +615,9 @@ export default function Whiteboard({
   // Own colours stay as chosen on the dark canvas (#455).
   const ownColors = useMemo(() => ownColorSet(allItems), [allItems]);
   const colors = useMemo(() => withOwnColors(boardPalette(shownDark), ownColors), [shownDark, ownColors]);
+  // Letters in the board's bars, which are dark in dark mode also above a
+  // canvas that is kept light.
+  const barPalette = boardPalette(darkTheme || darkCanvas);
   // Runs `copy` while the board is drawn light: re-rendered at once and
   // back afterwards, before the browser paints (nothing flickers).
   const lightCopy = <T,>(copy: () => T): T => {
@@ -709,12 +719,14 @@ export default function Whiteboard({
     actionsButton = useRef<HTMLButtonElement>(null),
     arrangeButton = useRef<HTMLButtonElement>(null),
     shapeButton = useRef<HTMLButtonElement>(null);
+  // Phones show menus, panels and cards as sheets (board-sheet.tsx).
+  const phoneSheet = useBoardSheet();
   // The arrange menu and the shapes take the arrow keys, Home and End;
   // Escape closes them and goes back to their button (#770). The shapes
   // also open by the shortcut while drawing: they take the focus only when
   // opened from their button (shapeFocus), and stay open on a press on the
   // board, as the other tool options do.
-  const arrangeMenu = useMenuKeys<HTMLSpanElement>({ open: arrangeOpen, close: () => setArrangeOpen(false), trigger: arrangeButton, orientation: "both" });
+  const arrangeMenu = useMenuKeys<HTMLSpanElement>({ open: arrangeOpen && !phoneSheet, close: () => setArrangeOpen(false), trigger: arrangeButton, orientation: "both" });
   const arrangeMenuRef = useCallback(
     (node: HTMLSpanElement | null) => {
       arrangeMenu.ref.current = node;
@@ -1511,8 +1523,7 @@ export default function Whiteboard({
   // The tool sheet, the "+" panel, the moderation menu and the actions menu
   // close on a tap elsewhere or Escape. (On phones the moderation menu is a
   // sheet above the board, which does so by itself.)
-  const moderationSheet = useMedia(SHEET_MEDIA);
-  const moderationMenu = moderationOpen && !moderationSheet;
+  const moderationMenu = moderationOpen && !phoneSheet;
   useEffect(() => {
     if (!moreOpen && !actionsOpen && !plusOpen && !moderationMenu) return;
     const close = () => {
@@ -1545,15 +1556,18 @@ export default function Whiteboard({
     setPlusOpen(false);
     setModerationOpen(false);
   });
-  // (Private mode and estimating too, components/whiteboard/facilitation.tsx.)
-  useBackLayer(!!toolPanel, () => setToolPanel(null));
+  // A tool's setup panel (private mode and estimating too, components/
+  // whiteboard/facilitation.tsx); on phones it is a sheet, which looks after
+  // Back and Escape itself.
+  const sidePanel = !!toolPanel && !phoneSheet;
+  useBackLayer(sidePanel, () => setToolPanel(null));
   // The options of the chosen tool (a sticky note's colours, the pens, the
   // stamps); the shapes' menu registers itself (useMenuKeys above).
   useBackLayer(menuFor === tool && TOOL_MENUS.has(tool) && !shapeMenuOpen, () => setMenuFor(null));
   // A tool's setup panel stays open while people work on the board (votes
   // are cast with it open); Escape in it closes it, back to "Moderation".
   useEffect(() => {
-    if (!toolPanel) return;
+    if (!sidePanel) return;
     // Bubbling, so an open choice list (components/select.tsx) closes first.
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || !(e.target as Element | null)?.closest?.(".wb-panel")) return;
@@ -1563,7 +1577,7 @@ export default function Whiteboard({
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [toolPanel]);
+  }, [sidePanel]);
   // The rail's draw button remembers the draw tool used last (P, X, K).
   useEffect(() => {
     if (tool === "pen" || tool === "eraser" || tool === "laser") setLastDraw(tool);
@@ -3172,6 +3186,7 @@ export default function Whiteboard({
 
   // ---- keyboard, clipboard, files ----
   function onKeyDown(e: React.KeyboardEvent) {
+    if (fromDialog(e)) return;
     if (
       // While the editor is still opening (the new element arrives with the
       // next frame), keys go on below and land in the element.
@@ -3493,6 +3508,7 @@ export default function Whiteboard({
     }
   }
   function onCopy(e: React.ClipboardEvent) {
+    if (fromDialog(e)) return;
     if (presenting !== null || editing || (!isUndoSink(e.target) && (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]"))) return;
     // Topics of mind maps with their branches, never their lines.
     clipboard = mind.forCopy(selected).map((i) => ({ ...i }));
@@ -3504,6 +3520,7 @@ export default function Whiteboard({
     e.clipboardData.setData(BOARD_CLIPBOARD_TYPE, clipboardCopy.token);
   }
   function onPaste(e: React.ClipboardEvent) {
+    if (fromDialog(e)) return;
     // Pasting into a field of a side panel (rack name, notes …) is the
     // field's own business – as for keys in onKeyDown (#187).
     if (!editable || editing || (!isUndoSink(e.target) && (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]"))) return;
@@ -3753,6 +3770,7 @@ export default function Whiteboard({
         items={items}
         box={{ left: rect.left + a.x, top: rect.top + a.y, right: rect.left + b.x, bottom: rect.top + b.y }}
         focusFirst={open.via === "key"}
+        hover={open.via === "hover"}
         onPointerEnter={deviceCard.keep}
         onPointerLeave={deviceCard.leave}
         onClose={(refocus) => {
@@ -3886,7 +3904,8 @@ export default function Whiteboard({
           ref={styleBarRef}
           data-moved={dockBar === null ? undefined : ""}
           style={{ left: place.left, top: dockBar ?? place.top }}
-          onPointerDown={(e) => e.stopPropagation()}
+          // Not a press beside a sheet that a button here opened: it closes that.
+          onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
         >
           {/* Phones: one row that scrolls sideways (app/globals.css); the
               menus of its buttons hang from the bar, outside the scroller. */}
@@ -4009,7 +4028,7 @@ export default function Whiteboard({
                 <button
                   key={`text-${c}`}
                   className={`wb-text-swatch${(first.textColor || "#1f2937") === c ? " active" : ""}`}
-                  style={{ color: c }}
+                  style={{ color: barPalette.text(c) }}
                   aria-label={t(`Textfarbe ${c}`, `Text colour ${c}`)}
                   onClick={() => set({ textColor: c })}
                 >
@@ -4161,7 +4180,7 @@ export default function Whiteboard({
                   <Rows size={16} /> {t("Anordnen", "Arrange")}
                 </button>
                 {arrangeOpen && (
-                  <span ref={arrangeMenuRef} className="wb-arrange-menu" role="menu" aria-label={t("Anordnen", "Arrange")} onKeyDown={arrangeMenu.onKeyDown}>
+                  <BarMenu role="menu" panel={{ ref: arrangeMenuRef, onKeyDown: arrangeMenu.onKeyDown }} label={t("Anordnen", "Arrange")} onClose={() => setArrangeOpen(false)}>
                     <small>{t("Ausrichten", "Align")}</small>
                     <span className="wb-arrange-row">
                       <button role="menuitem" title={t("Links", "Left")} aria-label={t("Links ausrichten", "Align left")} onClick={() => arrange("left")}><AlignLeft size={16} /></button>
@@ -4181,7 +4200,7 @@ export default function Whiteboard({
                     <button role="menuitem" onClick={() => arrange("votes")}>{t("Nach Stimmen sortieren", "Sort by votes")}</button>
                     <button role="menuitem" onClick={() => arrange("grid")}>{t("Als Raster anordnen", "Arrange as a grid")}</button>
                     {boardAi.arrangeItem(selected, () => setArrangeOpen(false))}
-                  </span>
+                  </BarMenu>
                 )}
               </span>
             </>
@@ -5008,7 +5027,7 @@ export default function Whiteboard({
       }}
       onKeyDown={onKeyDown}
       onKeyUp={(e) => {
-        if (e.key !== " ") return;
+        if (e.key !== " " || fromDialog(e)) return;
         setSpace(false);
         mind.onKeyUp(e);
       }}
@@ -5018,6 +5037,7 @@ export default function Whiteboard({
         editable && (e.dataTransfer.types.includes("Files") || e.dataTransfer.types.includes(LIBRARY_DRAG_TYPE) || e.dataTransfer.types.includes(RACK_DRAG_TYPE)) && e.preventDefault()
       }
       onDrop={(e) => {
+        if (fromDialog(e)) return;
         if (editable && dropLibraryShape(boardApi, e, toWorld(e.clientX, e.clientY), t)) return;
         if (editable && dropRackItem(boardApi, e, toWorld(e.clientX, e.clientY), t)) return;
         const files = [...e.dataTransfer.files];
@@ -5666,13 +5686,7 @@ export default function Whiteboard({
       </div>
       {facilitation.overlay}
       {toolPanel === "vote" && editable && (
-        <div
-          className="wb-panel"
-          role="dialog"
-          aria-label={t("Abstimmung", "Vote||noun")}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <strong>{t("Abstimmung", "Vote||noun")}</strong>
+        <BoardPanel label={t("Abstimmung", "Vote||noun")} onClose={() => setToolPanel(null)}>
           {meta.voting?.active ? (
             <>
               <p>
@@ -5702,6 +5716,8 @@ export default function Whiteboard({
                   ) || 3;
                 const hidden = (e.currentTarget.elements.namedItem("hidden") as HTMLInputElement).checked;
                 setMetaValue("voting", { active: true, max, hidden });
+                // Votes are cast on the board, which the sheet covers.
+                if (phoneSheet) setToolPanel(null);
               }}
             >
               <label>
@@ -5757,16 +5773,10 @@ export default function Whiteboard({
               </button>
             </>
           )}
-        </div>
+        </BoardPanel>
       )}
       {toolPanel === "timer" && editable && (
-        <div
-          className="wb-panel"
-          role="dialog"
-          aria-label={t("Timer einstellen", "Set timer")}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <strong>{t("Timer", "Timer")}</strong>
+        <BoardPanel label={t("Timer einstellen", "Set timer")} heading={t("Timer", "Timer")} onClose={() => setToolPanel(null)}>
           <div className="wb-timer-presets">
             {[1, 3, 5, 10, 15].map((m) => (
               <button
@@ -5812,7 +5822,7 @@ export default function Whiteboard({
             {facilitation.timerSettings}
             <button className="button primary">{t("Starten", "Start||action")}</button>
           </form>
-        </div>
+        </BoardPanel>
       )}
       {stylePanel}
       {extras.overlays}
@@ -6396,7 +6406,7 @@ export default function Whiteboard({
                   }
                 }}
               >
-                {t("Eintrag aus „", "Record from “")}{p.title || t("Ohne Titel", "Untitled")}“ …
+                {t(`Eintrag aus „${p.title || t("Ohne Titel", "Untitled")}“ …`, `Record from “${p.title || t("Ohne Titel", "Untitled")}” …`)}
                 <small>{t("Datenbankeintrag als Karte", "Database record as a card")}</small>
               </button>
             ))}
@@ -6408,7 +6418,7 @@ export default function Whiteboard({
       {deviceCardView()}
     </div>
     {/* Beside the board, whose keys (space, arrows) are not the sheet's. */}
-    {moderationOpen && moderationSheet && (
+    {moderationOpen && phoneSheet && (
       <ContextMenuSheet
         title={t("Moderation", "Facilitation")}
         items={meetingActions.map(({ icon, label, active, run }) => ({ icon, label, run, ...(active ? { checked: true, checkbox: true } : {}) }))}

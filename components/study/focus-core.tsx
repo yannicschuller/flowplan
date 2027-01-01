@@ -995,7 +995,7 @@ export function FocusSession({
                           </span>
                         </span>
                         {interval && (
-                          <span className="study-rate-interval" aria-hidden>
+                          <span className={`study-rate-interval${practice ? " in-words" : ""}`} aria-hidden>
                             {interval.short}
                           </span>
                         )}

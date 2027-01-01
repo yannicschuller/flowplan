@@ -10,6 +10,8 @@ import { useT } from "./i18n";
 import { Modal, api } from "./ui";
 import { AiProviderFooter } from "./ai-context";
 import { proposeAiActions, runAiActions, type ActionPreview, type ActionResult } from "@/lib/ai/client";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dayLabel } from "@/lib/page-verification";
 import { serverMessage } from "@/lib/server-message";
 import { pageLocationHash } from "@/lib/page-location";
 import type { DatabaseNote } from "@/lib/ai/database-note";
@@ -171,8 +173,10 @@ export function AiActionsPanel({
                       }
                     />
                     <Icon size={16} aria-hidden />
-                    <strong>{toolLabel(p.tool)}</strong>
-                    {p.view.target && <span className="muted"> · {p.view.target}</span>}
+                    <span>
+                      <strong>{toolLabel(p.tool)}</strong>
+                      {p.view.target && <span className="muted">{"\u00a0· "}{p.view.target}</span>}
+                    </span>
                   </label>
                   {p.problem && <p className="error small">{serverMessage(p.problem)}</p>}
                   {p.view.title && <p className="ai-action-title">{p.view.title}</p>}
@@ -182,7 +186,7 @@ export function AiActionsPanel({
                         <li key={i}>
                           ☐ {task.text}
                           {task.assignee && <span className="chip">@{task.assignee}</span>}
-                          {task.due && <span className="chip">{task.due}</span>}
+                          {task.due && <span className="chip">{dayLabel(task.due, LOCALE_TAG)}</span>}
                         </li>
                       ))}
                     </ul>
@@ -262,6 +266,7 @@ export function AiActionsPanel({
           )}
         </div>
       )}
+      <AiProviderFooter />
       <div className="modal-actions">
         {phase === "done" ? (
           <button type="button" className="button primary" onClick={close}>
@@ -285,7 +290,6 @@ export function AiActionsPanel({
           </>
         )}
       </div>
-      <AiProviderFooter />
     </Modal>
   );
 }

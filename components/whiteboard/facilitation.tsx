@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Point, WhiteboardItem, WhiteboardMeta } from "@/lib/whiteboard-model";
 import type { RowCard } from "./render";
+import { BoardPanel } from "./board-sheet";
 import {
   clientClocks,
   installPrivateRouting,
@@ -409,6 +410,7 @@ export function useFacilitation(o: FacilitationOptions) {
 
   // ---- what the board shows ----
   const frameItem = frameId ? o.byId.get(frameId) : undefined;
+  const frameName = frameItem?.text || t("Rahmen", "Frame");
   const z = o.zoom;
   const world = (
     <g data-ui className="wb-fac-world" pointerEvents="none" aria-hidden="true">
@@ -464,7 +466,7 @@ export function useFacilitation(o: FacilitationOptions) {
           <EyeSlash size={16} weight="bold" aria-hidden="true" />
           <span>
             <strong>{t("Privater Modus", "Private mode")}</strong>
-            {frameItem ? ` · ${t("im Rahmen", "in frame")} „${frameItem.text || t("Rahmen", "Frame")}“` : ""}
+            {frameItem ? ` · ${t(`im Rahmen „${frameName}“`, `in frame “${frameName}”`)}` : ""}
           </span>
           <span className="wb-private-count">
             {session.others > 0
@@ -503,8 +505,7 @@ export function useFacilitation(o: FacilitationOptions) {
     <>
       {spoken}
       {panel === "private" && editable && (
-        <div className="wb-panel" role="dialog" aria-label={t("Privater Modus", "Private mode")} onPointerDown={(e) => e.stopPropagation()}>
-          <strong>{t("Privater Modus", "Private mode")}</strong>
+        <BoardPanel label={t("Privater Modus", "Private mode")} onClose={() => setPanel(null)}>
           {session ? (
             <>
               <p>
@@ -541,11 +542,10 @@ export function useFacilitation(o: FacilitationOptions) {
               <button className="button primary">{t("Privaten Modus starten", "Start private mode")}</button>
             </form>
           )}
-        </div>
+        </BoardPanel>
       )}
       {panel === "estimate" && editable && (
-        <div className="wb-panel" role="dialog" aria-label={t("Schätzen", "Estimate||action")} onPointerDown={(e) => e.stopPropagation()}>
-          <strong>{t("Schätzen", "Estimate||action")}</strong>
+        <BoardPanel label={t("Schätzen", "Estimate||action")} onClose={() => setPanel(null)}>
           <p>
             {targets.length
               ? t(`${targets.length} Elemente werden nacheinander geschätzt.`, `${targets.length} elements are estimated one after another.`)
@@ -580,7 +580,7 @@ export function useFacilitation(o: FacilitationOptions) {
               {t("Schätzen starten", "Start estimating")}
             </button>
           </form>
-        </div>
+        </BoardPanel>
       )}
       {estimation && !o.pokerHidden && (
         <section className="wb-poker" aria-label={t("Schätzen", "Estimate||action")} onPointerDown={(e) => e.stopPropagation()}>

@@ -247,7 +247,7 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
             <span className="notebook-insert-hint">{t(`von ${pages}`, `of ${pages}`)}</span>
           </label>
         )}
-        <label>
+        <label className="notebook-field">
           {t("Name", "Name")}
           <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </label>

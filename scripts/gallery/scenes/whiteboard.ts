@@ -52,10 +52,13 @@ async function insertOnBoard(page: Page, ctx: SceneContext, name: string) {
   await button(page, ctx.phone ? "More tools" : "Insert and more").first().click();
   await page.locator(".wb-plus, .wb-sheet").getByRole("button", { name, exact: true }).first().click();
 }
-// A tool of "Facilitation" at the top right.
+// A tool of "Facilitation" at the top right, on phones an entry of its sheet
+// (one in use is a ticked entry).
 async function facilitate(page: Page, name: string) {
   await button(page, "Facilitation").click();
-  await dialog(page, "Facilitation").getByRole("button", { name, exact: true }).click();
+  const panel = dialog(page, "Facilitation");
+  const entry = { name, exact: true };
+  await panel.getByRole("button", entry).or(panel.getByRole("menuitem", entry)).or(panel.getByRole("menuitemcheckbox", entry)).click();
 }
 
 // The notes of a retrospective on a board, open as if AI were on. The first
@@ -327,7 +330,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "whiteboard-comment",
     group: "Whiteboard",
     title: "Comment pin with its thread",
-    covers: ["components/whiteboard/board-comment.tsx"],
+    covers: ["components/whiteboard/board-comment.tsx", "components/whiteboard/board-sheet.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string; name: string } };
@@ -394,7 +397,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "whiteboard-private-mode",
     group: "Whiteboard",
     title: "Private mode: collecting ideas hidden",
-    covers: ["components/whiteboard/facilitation.tsx"],
+    covers: ["components/whiteboard/facilitation.tsx", "components/whiteboard/board-sheet.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "whiteboard", title: "Summer party" });
@@ -451,7 +454,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "whiteboard-note-tags",
     group: "Whiteboard",
     title: "Tags on a note",
-    covers: ["components/whiteboard/item-tools.tsx"],
+    covers: ["components/whiteboard/item-tools.tsx", "components/whiteboard/board-sheet.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await openBoard(page, ctx, "Autumn retro", retroNotes(ctx, true));
@@ -542,7 +545,7 @@ export const whiteboardToolScenes: Scene[] = [
     id: "whiteboard-device-card",
     group: "Whiteboard",
     title: "Device card in a rack",
-    covers: ["components/whiteboard/rack-card.tsx", "app/whiteboard-racks.css"],
+    covers: ["components/whiteboard/rack-card.tsx", "app/whiteboard-racks.css", "components/whiteboard/board-sheet.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await openBoard(page, ctx, "Server room", OFFICE_RACK);

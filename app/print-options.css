@@ -67,7 +67,8 @@
   width: min(520px, calc(100vw - 32px));
 }
 .print-dialog-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 .print-presets {

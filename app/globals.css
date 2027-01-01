@@ -459,7 +459,8 @@ p.muted > a:not([class]),
 .property-type-note a,
 .content-report-facts a,
 .marketplace-choice a,
-.booking-text a {
+.booking-text a,
+.ai-preview a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -3673,8 +3674,9 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   align-items: center;
   margin-bottom: 20px;
 }
-.comments-panel h3 {
+.comments-panel > header > h2 {
   margin: 0;
+  font-size: var(--text-base);
 }
 .comments-panel textarea {
   width: 100%;
@@ -6427,7 +6429,9 @@ html {
    row of its form – stay at its foot while longer content scrolls below them
    (a soft edge above says that there is more), so one always sees how to go
    on. They reach into the dialog's bottom padding (a sheet's own is
-   --dialog-foot, app/mobile-ux.css); what gets the focus stops above. */
+   --dialog-foot, app/mobile-ux.css); what gets the focus stops above. Such a
+   form is a block or a column, not a grid: there the buttons' place is their
+   own row, and they would scroll away with it. */
 .modal > .modal-foot,
 .modal > .modal-actions:last-child,
 .modal > form > .modal-actions:last-child {
@@ -7343,16 +7347,6 @@ td:hover .link-cell-edit,
 .public-calendar-day.drop {
   background: var(--blue-light);
 }
-.public-calendar-dialog {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
 .public-embed-search {
   width: 100%;
   max-width: 280px;
@@ -7498,6 +7492,18 @@ td:hover .link-cell-edit,
   }
   .public-calendar-entry {
     font-size: var(--badge-text);
+    line-height: 22px;
+  }
+  /* Side by side, the button left the title one letter. */
+  .public-calendar-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-calendar-item .public-calendar-entry {
+    flex: none;
+  }
+  .public-calendar-move {
+    min-height: 24px;
   }
 }
 .public-views {
@@ -7551,6 +7557,7 @@ td:hover .link-cell-edit,
 .template-filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 8px 0 12px;
 }
@@ -7560,6 +7567,9 @@ td:hover .link-cell-edit,
 }
 .template-filters :is(select, .fp-select) {
   width: auto;
+}
+.template-filters label.button {
+  margin: 0;
 }
 .version-diff {
   display: grid;
@@ -7586,6 +7596,14 @@ td:hover .link-cell-edit,
   color: inherit;
   text-decoration: line-through;
   border-radius: 2px;
+}
+/* The old and the new word do not run into one. */
+.version-diff .diff-changed :is(del, ins) + :is(del, ins) {
+  margin-left: 3px;
+}
+/* The legend: its grey is too light on the two tints. */
+.version-diff p.muted :is(del, ins) {
+  color: var(--secondary);
 }
 /* Blocks keep the structure they came from (lib/text-diff.ts). */
 .version-diff .diff-kind-heading {
@@ -8640,8 +8658,13 @@ mark[data-color],
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 24px;
   margin: -6px 0 18px;
   font-size: var(--text-md);
+}
+/* No templates between them ("My templates"). */
+.template-categories + .template-more {
+  margin-top: var(--space-3);
 }
 .template-more svg {
   flex: none;
@@ -12515,8 +12538,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-wrap: wrap;
   gap: 6px;
 }
+.saved-template-actions .button {
+  margin-left: 0;
+}
 @media (max-width: 600px) {
-  .saved-template-actions {
+  .saved-template-row .saved-template-actions {
     width: 100%;
     padding-left: 28px;
   }
@@ -15273,7 +15299,7 @@ tr.order-drop-after > td {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-.mermaid-block[role="button"] {
+.mermaid-block:is([role="button"], [role="group"]) {
   cursor: pointer;
 }
 .mermaid-block:focus-visible {
@@ -15326,7 +15352,7 @@ tr.order-drop-after > td {
   color-scheme: light;
   overflow: auto;
 }
-.drawio-block[role="button"] {
+.drawio-block[role="group"] {
   cursor: pointer;
 }
 .drawio-block:focus-visible {
@@ -17504,6 +17530,14 @@ img.inline-comment-mark {
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+/* The headings keep their words and the names room for one; only a longer
+   name breaks, as the values do. */
+.offline-conflict thead th {
+  overflow-wrap: break-word;
+}
+.offline-conflict tbody th {
+  min-width: 7.5em;
+}
 /* Placeholders (components/skeleton.tsx; the pages' shapes in
    app/page-loading.css) */
 .sk {
@@ -18839,6 +18873,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin: 0 var(--space-1);
   align-self: center;
 }
+/* Nothing to its left to be parted from. */
+.wb-style-scroll > .wb-sep:first-child {
+  display: none;
+}
 .wb-toolbar .wb-sep {
   width: 16px;
   height: 1px;
@@ -19191,6 +19229,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-radius: 50% !important;
   border: 1px solid var(--shade-14);
 }
+/* Room between two circles (WCAG 2.5.8); the phone's row has its own. */
+.whiteboard:not(.wb-layout-dock) .wb-style-scroll > :is(.wb-swatch, .wb-own-color) {
+  margin: 2px;
+}
 .wb-swatch.none {
   background: linear-gradient(135deg, var(--white) 45%, var(--paint-red-60-2) 45% 55%, var(--white) 55%) !important;
 }
@@ -19446,20 +19488,20 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   text-decoration-color: var(--blue);
   text-decoration-thickness: 2px;
 }
-/* No second arrow where the link draws one itself (components/consent-embed.tsx). */
+/* No second arrow where the link draws one itself (components/consent-embed.tsx).
+   Inline, its width a padding: a box of its own (inline-block) could wrap to
+   the next line without the link's last word. The height counts only in a
+   card (.link-card), whose link is a flex box. */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
   a[href^="http"]:not(:where(.consent-embed-open))::after {
   content: "";
-  display: inline-block;
-  width: 0.7em;
   height: 0.7em;
-  margin-left: 2px;
-  vertical-align: 0.05em;
+  padding-left: calc(0.7em + 2px);
   background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 3h8v8M13 3 3 13' stroke='black' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+    right calc(50% - 0.05em) / 0.7em 0.7em no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 3h8v8M13 3 3 13' stroke='black' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+    right calc(50% - 0.05em) / 0.7em 0.7em no-repeat;
 }
 /* "Symbol bei externen Links" off (#217, lib/external-link-icon-pref.ts):
    no arrow; colour and underline stay. On a published page the class sits
@@ -19647,7 +19689,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   max-height: 260px;
   overflow: auto;
 }
-.wb-comment-message span {
+/* Name and time; the comment's own text is made of spans too (mentions). */
+.wb-comment-message > span {
   display: flex;
   gap: 6px;
   align-items: baseline;
@@ -19661,6 +19704,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* Own messages (#455): pencil and bin, shown on hover and focus. */
 .wb-comment-message > span > .wb-comment-message-actions {
+  display: flex;
   margin-left: auto;
   gap: 2px;
   align-self: center;
@@ -19678,12 +19722,22 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-comment-message-actions button {
   display: inline-grid;
   place-items: center;
+  min-width: 24px;
+  min-height: 24px;
   padding: 3px;
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+/* As large as a finger, without pushing the comment's text down. */
+@media (pointer: coarse) {
+  .wb-comment-message-actions button {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    margin-block: -10px;
+  }
 }
 @media (hover: hover) {
   .wb-comment-message-actions button:hover {
@@ -20227,7 +20281,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   min-height: 40px;
   white-space: nowrap;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button) {
+.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button, .wb-arrange-menu > *) {
   min-width: 40px;
   justify-content: center;
 }
@@ -25208,12 +25262,28 @@ button.task-assignee {
   font-variant-numeric: tabular-nums;
   color: var(--secondary);
 }
-.readers-menu {
-  min-width: 260px;
-  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
-  overflow: auto;
+.readers-popover.meeting-popover {
+  width: 260px;
+}
+/* The panel around it shows that it is open. */
+.readers-menu:focus {
+  outline: none;
+}
+/* In the phone's sheet the title says "Gesehen von", and the names start
+   below it. */
+.meeting-popover-sheet > .readers-menu {
+  margin: 0 -8px;
+}
+.meeting-popover-sheet > .readers-menu > .menu-label {
+  display: none;
+}
+.readers-menu > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .readers-menu .menu-label {
+  margin: 0;
   padding: 6px 8px 4px;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -25223,7 +25293,7 @@ button.task-assignee {
 }
 .readers-menu .reader {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
@@ -25242,6 +25312,9 @@ button.task-assignee {
 .readers-menu .reader span {
   display: grid;
   line-height: 1.25;
+}
+.readers-menu .reader strong {
+  overflow-wrap: anywhere;
 }
 .readers-menu .reader small {
   color: var(--muted);
@@ -25281,6 +25354,19 @@ button.task-assignee {
   border-radius: 50%;
   background: var(--blue);
   flex: none;
+}
+@media (max-width: 600px) {
+  /* "Änderungen zeigen" below the text, which gets the width. */
+  .since-visit {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .since-visit > .text-button {
+    order: 1;
+    flex-basis: calc(100% - 18px);
+    min-height: var(--control-touch);
+    margin: 0 0 -8px 18px;
+  }
 }
 @keyframes since-visit-in {
   from {
@@ -26369,7 +26455,12 @@ h3 .block-reactions {
   font-size: var(--text-md);
   color: var(--secondary);
   animation: since-visit-in 0.3s var(--ease-out);
+  /* At left: 50% it would only get half the window to lay itself out in. */
+  width: max-content;
   max-width: calc(100vw - 24px);
+}
+.focus-count {
+  white-space: nowrap;
 }
 .focus-count strong {
   color: var(--text);
@@ -26942,13 +27033,12 @@ h3 .block-reactions {
   min-width: 52px;
   font-variant-numeric: tabular-nums;
 }
-.notebook-audio-menu {
+.notebook-menu.notebook-audio-menu {
   width: min(340px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   max-height: min(420px, 70dvh);
   overflow-y: auto;
 }
 .notebook-menu .notebook-audio-record {
-  justify-content: flex-start;
   font-weight: 550;
 }
 .notebook-audio-dot {
@@ -26987,14 +27077,11 @@ h3 .block-reactions {
   display: grid;
   min-width: 0;
 }
-.notebook-audio-name strong,
-.notebook-audio-name small {
+.notebook-audio-name strong {
   overflow: hidden;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.notebook-audio-name strong {
-  font-weight: 550;
 }
 .notebook-audio-name small {
   color: var(--secondary);
@@ -27014,6 +27101,12 @@ h3 .block-reactions {
 .notebook-menu .notebook-audio-actions .icon-button.danger {
   color: var(--danger);
 }
+@media (pointer: coarse), (max-width: 600px) {
+  .notebook-menu .notebook-audio-actions .icon-button {
+    width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+}
 @media (max-width: 640px) {
   .notebook-audio-bar {
     gap: 4px;
@@ -27023,8 +27116,12 @@ h3 .block-reactions {
   .notebook-audio-time.is-total {
     display: none;
   }
+  .notebook-audio-player {
+    flex-wrap: nowrap;
+  }
   .notebook-audio-scrub {
-    min-width: 80px;
+    flex-basis: 0;
+    min-width: 60px;
   }
 }
 
@@ -27136,9 +27233,8 @@ h3 .block-reactions {
     content: " (" attr(href) ")";
     display: inline;
     position: static;
-    width: auto;
     height: auto;
-    margin: 0;
+    padding: 0;
     background: none;
     mask: none;
     -webkit-mask: none;
@@ -27436,6 +27532,7 @@ h3 .block-reactions {
   color: var(--muted);
 }
 .wb-arrange-menu > button {
+  justify-content: flex-start;
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   text-align: left;
@@ -29546,7 +29643,8 @@ h3 .block-reactions {
   margin: 0 2px;
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  /* From the text colour: black shows on the dark dialog too. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent);
 }
 /* A swatch keeps its colour under the pointer and the pen (#404: it turned
    grey, which looked like picking grey); hover is a ring instead. */
@@ -29554,7 +29652,7 @@ h3 .block-reactions {
   .annotator-tools .annotator-color:hover:not(:disabled) {
     background: var(--swatch);
     box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.15),
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent),
     0 0 0 2px var(--border);
   }
 }
@@ -30186,6 +30284,46 @@ h3 .block-reactions {
   box-shadow: 0 12px 32px var(--shade-25);
   font-size: var(--text-base);
 }
+/* On phones in a bottom sheet (components/ink/ink-sheet.tsx): the sheet has
+   the frame, its entries the look of the other menus' rows. */
+.ink-sheet > .ink-menu {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ink-sheet > .notebook-menu > button:not(.danger) {
+  color: var(--secondary);
+}
+.ink-sheet .ink-menu :is(button:not(.ink-swatch), .ink-text-size-field label, .color-picker-hex input) {
+  min-height: var(--control-touch);
+}
+.ink-sheet :is(.ink-text-size-field button, .color-picker-eyedropper) {
+  min-width: var(--control-touch);
+}
+/* 36 px to see, 44 px to hit. */
+.ink-sheet :is(.ink-selection-colors, .color-picker-recent) {
+  gap: var(--space-2);
+}
+.ink-sheet .ink-swatch {
+  position: relative;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  margin: 0;
+}
+.ink-sheet .ink-swatch::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.ink-sheet .ink-swatch.active {
+  outline-color: var(--blue);
+}
 .ink-menu label {
   display: flex;
   align-items: center;
@@ -30335,7 +30473,7 @@ h3 .block-reactions {
   max-height: 50vh;
   overflow-y: auto;
 }
-.ink-toolbar .ink-versions button {
+:is(.ink-toolbar, .ink-sheet) .ink-versions button {
   display: grid;
   justify-items: start;
   gap: 2px;
@@ -30428,9 +30566,9 @@ h3 .block-reactions {
   color: inherit;
 }
 /* The sheet of the header's "…" (components/pdf-more-menu.tsx) lies over the
-   viewer it belongs to. */
-.modal.pdf-more-sheet,
-.modal-overlay:has(+ .pdf-more-sheet) {
+   viewer it belongs to, as does the 3D viewer's "Ansicht". */
+.modal:is(.pdf-more-sheet, .ink-sheet, .viewer3d-sheet),
+.modal-overlay:has(+ :is(.pdf-more-sheet, .ink-sheet, .viewer3d-sheet)) {
   z-index: calc(var(--z-viewer) + 1);
 }
 @media (max-width: 600px) {
@@ -32653,7 +32791,8 @@ h3 .block-reactions {
 
 .diff-restore {
   float: right;
-  margin-left: 10px;
+  /* On the line of the text it floats beside. */
+  margin: -4px 0 0 10px;
   font-size: var(--text-sm);
 }
 
@@ -36156,8 +36295,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-writer-ask textarea {
   flex: 1;
   min-width: 0;
+  /* As high as its text, up to six lines. */
+  min-height: 0;
+  max-height: 124px;
+  field-sizing: content;
   resize: none;
   border: 0;
+  box-shadow: none;
   background: transparent;
   padding: 5px 0;
   font-size: var(--text-md);
@@ -36195,6 +36339,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-writer-actions button.ai-writer-action {
   display: grid;
+  /* Beside a higher one (the tones, the language) its words stay together. */
+  align-content: start;
   justify-content: start;
   justify-items: start;
   width: 100%;
@@ -36237,6 +36383,34 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex-wrap: wrap;
   gap: 4px;
   padding: 0 9px 4px;
+}
+/* Chips in what the AI offers and proposes: to press (tones, properties to
+   insert) or to read (a person, a date, a property's type). */
+:is(.ai-writer-chips, .ai-field-references, .ai-proposal, .ai-action-tasks, .ai-plan-tasks, .ai-plan-tags) .chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+/* In a line of text a date stays in one piece. */
+:is(.ai-action-tasks, .ai-plan-tasks) .chip {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: 6px;
+}
+@media (hover: hover) {
+  :is(.ai-writer-chips, .ai-field-references) .chip:hover:not(:disabled) {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  :is(.ai-writer-chips, .ai-field-references) .chip {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
 }
 /* The pages the answer links (lib/ai/links.ts), under the preview. */
 .ai-writer-linked {
@@ -36316,6 +36490,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   border-collapse: collapse;
   margin: 0.5em 0;
   font-size: var(--text-md);
+  /* No column narrower than a word ("anywhere" above breaks in it); what is
+     wider then scrolls sideways. */
+  overflow-wrap: break-word;
 }
 .ai-preview th,
 .ai-preview td {
@@ -36379,6 +36556,24 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* The same on phones, in a sheet: up to six buttons at its foot, each row
+   as wide as the sheet. */
+.ai-writer-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* The sheet scrolls, not the answer in it. */
+.ai-writer-sheet .ai-preview {
+  max-height: none;
+}
+.modal-foot > .ai-writer-buttons {
+  flex: 1;
+}
+.modal-foot > .ai-writer-buttons > .button {
+  flex: 1 1 auto;
+  min-height: var(--control-touch);
 }
 .ai-footer {
   display: flex;
@@ -36473,8 +36668,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   z-index: 30;
   left: 0;
   top: 100%;
-  display: grid;
-  gap: 10px;
   width: min(440px, 100%);
   margin-top: 4px;
   padding: 12px;
@@ -36484,8 +36677,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   box-shadow: var(--shadow);
   font-size: var(--text-base);
 }
-.ai-title-popover:focus {
+/* What the popover and the phone's sheet show. */
+.ai-title-body,
+.ai-title-body form {
+  display: grid;
+  gap: 10px;
+}
+.ai-title-body:focus {
   outline: none;
+}
+.ai-title-body > .ai-device-chip {
+  justify-self: start;
 }
 /* A record's: below its title in the dialog, the dock or as a page. */
 .record-title-suggest {
@@ -36517,15 +36719,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0;
   color: var(--text);
 }
-.ai-title-popover form {
-  display: grid;
-  gap: 10px;
-}
 .ai-title-options {
   display: grid;
   gap: 4px;
 }
 .ai-title-option {
+  justify-content: flex-start;
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -36548,11 +36747,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-title-field {
   display: grid;
   gap: 4px;
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 .ai-title-field input {
   width: 100%;
+  color: var(--text);
   min-height: 34px;
   font-size: var(--text-base);
 }
@@ -36568,7 +36769,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   }
   .ai-title-option,
   .ai-title-field input {
-    min-height: 40px;
+    min-height: var(--control-touch);
   }
 }
 /* Quick capture's text field on phones (#1119, components/quick-capture.tsx):
@@ -36686,12 +36887,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-summary-panel {
   width: 340px;
 }
-.ai-summary-panel h3 {
+.ai-summary-panel > header > h2 {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.ai-summary-panel h3 svg {
+.ai-summary-panel > header > h2 svg {
   color: var(--blue);
 }
 .ai-summary-panel .ai-preview {
@@ -37678,6 +37879,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   overflow-wrap: anywhere;
 }
 .ai-plan-tasks {
+  display: grid;
+  gap: 4px;
   padding-left: 4px;
   list-style: none;
 }
@@ -38147,26 +38350,29 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   background: var(--bg);
   min-width: 0;
 }
-.ai-action-list > li.blocked {
+/* The choice only: the reason below it is to be read. */
+.ai-action-list > li.blocked > label {
   opacity: 0.75;
 }
 .ai-action-list label {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  margin: 0;
+}
+.ai-action-list .error {
+  margin: 0;
 }
 .ai-action-title {
   margin: 0;
   font-weight: 600;
 }
 .ai-action-tasks {
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding-left: 4px;
   list-style: none;
-}
-.ai-action-tasks .chip {
-  margin-left: 6px;
 }
 .ai-action-cells {
   display: grid;
@@ -38465,9 +38671,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-}
-.ai-field-references .chip {
-  font-size: var(--text-sm);
 }
 .ai-field-run {
   margin-top: 4px;
@@ -40338,7 +40541,8 @@ tr:hover .row-open-mark,
   gap: 6px;
 }
 .page-review-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .page-review-form p.muted {
@@ -40382,7 +40586,8 @@ tr:hover .row-open-mark,
    as "Besitzer und Prüfung" – rows in a group, the summary below, Cancel
    beside Save and "Wiederholung entfernen" apart on the left. */
 .my-task-repeat-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .my-task-repeat-form .sd-row-control > .fp-select {
@@ -40410,7 +40615,8 @@ tr:hover .row-open-mark,
 /* "Zuweisen …" in My tasks (#1089, components/my-task-assign-dialog.tsx):
    the people picker, then the buttons. */
 .my-task-assign-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 /* #1131: opened from a record's people chip, at the chip (its place from
@@ -40933,6 +41139,7 @@ tr:hover .row-open-mark,
   gap: 10px;
 }
 .dashboard-ai label {
+  margin: 0;
   font-weight: 600;
 }
 .dashboard-ai textarea {
@@ -41812,7 +42019,8 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
 /* Aliases of a page (components/page-aliases.tsx) and the alias a search
    or mention hit was found by. */
 .page-aliases-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .page-aliases-form > p {
@@ -42069,6 +42277,13 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
   left: 50%;
   width: 960px;
   transform-origin: center center;
+}
+/* Upright (a phone in the hand): fewer words to a line and letters to read,
+   not the wide slide made small. */
+@media screen and (orientation: portrait) {
+  .presentation-body .presentation-slide {
+    width: 520px;
+  }
 }
 .presentation-slide.animate {
   animation: presentation-in 0.3s ease-out;
@@ -44131,6 +44346,12 @@ label.button.ws-file.disabled {
   display: grid;
   gap: 14px;
 }
+/* As a dialog's form a column: in a grid its buttons could not stay at the
+   dialog's foot, a sticky grid item never leaves its own row. */
+.modal > form.ws-form {
+  display: flex;
+  flex-direction: column;
+}
 .ws-form-inline {
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   align-items: start;
@@ -45159,6 +45380,7 @@ label.ws-search input {
 }
 .notebook-cell-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: 100%;
   height: 100%;
@@ -45461,7 +45683,11 @@ label.ws-search input {
   background: var(--blue-light);
   color: var(--text);
 }
+.notebook-peers ul:empty {
+  display: none;
+}
 .notebook-peers-empty {
+  margin: 0;
   padding: 8px;
   color: var(--secondary);
   font-size: var(--text-md);
@@ -47959,13 +48185,13 @@ svg.page-mark {
   border-radius: var(--radius-xs);
   border: 1px solid var(--shade-12);
 }
+/* As long as its notes: the dialog scrolls, not a box in it that the
+   keyboard could not reach. */
 .wb-ai-preview {
   display: grid;
   gap: 6px;
-  max-height: 220px;
   margin: 0;
   padding: 0;
-  overflow: auto;
   list-style: none;
 }
 .wb-ai-preview li {
@@ -49261,9 +49487,15 @@ svg.page-mark {
 .identity-list li span {
   overflow-wrap: anywhere;
 }
+/* Not a grid: its buttons could not stay in view there. */
 .step-up-form {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   background: transparent;
+}
+.step-up-form > .modal-actions {
+  margin-top: var(--space-1);
 }
 .step-up-form > p {
   margin: 0;
@@ -49288,6 +49520,7 @@ svg.page-mark {
 }
 .step-up-confirm .text-button {
   justify-self: start;
+  color: var(--blue);
 }
 .link-account-other {
   display: flex;
@@ -49623,6 +49856,10 @@ html.native-app body {
     border-color: var(--blue);
     background: var(--hover);
   }
+}
+/* Ink lies on paper, in the dark theme too: black ink stays visible. */
+.notebook-library-tile:has(> .notebook-library-ink) {
+  background: var(--white);
 }
 .notebook-library-tile:focus-visible {
   outline: 2px solid var(--blue);
@@ -50405,13 +50642,15 @@ html.native-app body {
 .meeting-block.meeting-expanded {
   position: fixed;
   inset: 12px;
-  z-index: 60;
+  /* Over the page, under the dialogs and sheets it opens. */
+  z-index: calc(var(--z-modal-overlay) - 1);
   margin: 0;
   overflow: auto;
   box-shadow: var(--shadow);
 }
 .meeting-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .meeting-head-row {
@@ -50763,12 +51002,20 @@ html.native-app body {
   color: var(--text);
   font-size: var(--text-md);
 }
-.meeting-tabs {
+.meeting-tabs,
+.meeting-tablist {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+}
+.meeting-tabs {
   border-bottom: 1px solid var(--border);
+}
+/* Long tab names scroll; the question beside them keeps its place. */
+.meeting-tablist {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .meeting-tabs button {
   display: inline-flex;
@@ -50780,13 +51027,21 @@ html.native-app body {
   background: none;
   color: var(--secondary);
   font: 500 var(--text-md) var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
+}
+.meeting-tablist button {
+  flex: none;
+}
+.meeting-tablist button:focus-visible {
+  outline-offset: -2px;
 }
 .meeting-tabs button.active {
   border-bottom-color: var(--blue);
   color: var(--text);
 }
 .meeting-tabs .meeting-ask-toggle {
+  flex: none;
   margin-inline-start: auto;
 }
 .meeting-ask form {
@@ -51088,6 +51343,13 @@ p[data-segment][data-edited]::before {
 .meeting-content {
   margin-top: 4px;
 }
+/* Touch: the handles of the blocks inside stand beside their text (-17 to
+   -9 px), not on the meeting's own line. */
+@media (pointer: coarse) {
+  .meeting-content {
+    padding-inline-start: 10px;
+  }
+}
 .meeting-block[data-tab="summary"] [data-meeting-part="agenda"],
 .meeting-block[data-tab="summary"] [data-meeting-part="transcript"],
 .meeting-block[data-tab="agenda"] [data-meeting-part="summary"],
@@ -51173,8 +51435,15 @@ sup.meeting-cite,
   .meeting-block {
     padding: 8px 10px 10px;
   }
+  .meeting-tabs button {
+    padding-inline: var(--space-2);
+  }
   .meeting-tabs .meeting-ask-toggle {
-    margin-inline-start: 0;
+    justify-content: center;
+    min-width: var(--control-touch);
+  }
+  .meeting-ask-toggle span {
+    display: none;
   }
   .meeting-cite-popover {
     left: 50% !important;
@@ -51517,7 +51786,8 @@ a.favorite-nav.selected {
    does not shrink, so the line being typed could stay behind the keyboard
    with no way to scroll it into view. */
 @media (pointer: coarse) {
-  .page-content:has(.ProseMirror[contenteditable="true"]) {
+  /* Not a board: it fills its page, and the field there is a comment's. */
+  .page-content:not(.whiteboard-page):has(.ProseMirror[contenteditable="true"]) {
     padding-bottom: max(70px, 45vh);
   }
 }
@@ -52196,6 +52466,9 @@ td > span > .required-missing:only-child {
 }
 .file-field-missing p {
   margin: 0 0 8px;
+}
+.file-field-missing .checkbox-label {
+  margin-bottom: 0;
 }
 .nav-section.space-file-drop {
   outline: 2px dashed var(--blue);

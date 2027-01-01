@@ -31,20 +31,24 @@ test("the readers list says how many it leaves out", async ({ page }, info) => {
     const trigger = page.locator(".readers-button");
     await expect(trigger).toHaveAttribute("aria-label", "Gesehen von 25", { timeout: 30_000 });
     await trigger.click();
-    const menu = page.locator(".readers-menu");
-    await expect(menu.locator(".reader")).toHaveCount(20);
+    // A list to read, no menu; on phones its sheet says the title once.
+    const menu = page.getByRole("dialog", { name: "Gesehen von 25", exact: true });
+    await expect(menu.getByRole("listitem")).toHaveCount(20);
+    await expect(menu.getByText("Gesehen von", { exact: true })).toBeVisible({ visible: info.project.name !== "mobile" });
     await expect(menu.getByTestId("readers-more")).toHaveText("5 weitere");
     // The newest first: the five oldest are the ones left out.
     await expect(menu).toContainText("Leserin 1");
     await expect(menu).not.toContainText("Leserin 21");
     await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
     // 20 or fewer: no such line.
     for (const uid of readers.slice(20)) db.prepare("DELETE FROM page_visits WHERE user_id=?").run(uid);
     await page.reload();
     await expect(trigger).toHaveAttribute("aria-label", "Gesehen von 20", { timeout: 30_000 });
     await trigger.click();
-    await expect(menu.locator(".reader")).toHaveCount(20);
-    await expect(menu.getByTestId("readers-more")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Gesehen von 20", exact: true }).getByRole("listitem")).toHaveCount(20);
+    await expect(page.getByTestId("readers-more")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     for (const uid of readers) {

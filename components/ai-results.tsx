@@ -484,6 +484,7 @@ export function AiResultsPanel({
           )}
         </div>
       )}
+      <AiProviderFooter />
       <div className="modal-actions">
         {phase === "done" ? (
           <button type="button" className="button primary" onClick={onClose}>
@@ -507,7 +508,6 @@ export function AiResultsPanel({
           </>
         )}
       </div>
-      <AiProviderFooter />
     </Modal>
   );
 }

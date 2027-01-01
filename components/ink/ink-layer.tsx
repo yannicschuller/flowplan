@@ -576,7 +576,8 @@ export function InkLayer({
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     notePenNear(e);
     const ed = editor;
-    if (!ed || !active || (e.target as Element).closest(".ink-ui")) return;
+    // Nor a press in a sheet or dialog of the selection's bar, or beside it.
+    if (!ed || !active || !e.currentTarget.contains(e.target as Node) || (e.target as Element).closest(".ink-ui")) return;
     // Scribble into a focused field near the pen – unless the field holds
     // this surface (a drawing block in the document being edited).
     if (!document.activeElement?.contains(root.current) && writingInField(e)) return;

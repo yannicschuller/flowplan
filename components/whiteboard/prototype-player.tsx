@@ -100,7 +100,7 @@ export function PrototypePlayer({
           className={`wb-player-stage${hint ? " hint" : ""}`}
           viewBox={`${current.x} ${current.y} ${Math.max(1, current.w)} ${Math.max(1, current.h)}`}
           preserveAspectRatio="xMidYMid meet"
-          role="img"
+          role="group"
           aria-label={title(current)}
           onPointerDown={(e) => {
             if (!(e.target as Element).closest(".wb-hotspot")) setHint(true);
@@ -144,7 +144,9 @@ export function PrototypePlayer({
         <p className="wb-player-empty">{t("Erstelle Rahmen als Bildschirme und verknüpfe Elemente mit „Bei Klick“.", "Add frames as screens and link elements with “On click”.")}</p>
       )}
       <p className="wb-player-help" aria-hidden="true">
-        {t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")}
+        {keyHints.visible
+          ? t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")
+          : t("Tippe auf verknüpfte Elemente", "Tap linked elements")}
       </p>
     </div>
   );

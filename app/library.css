@@ -907,7 +907,8 @@ span.book-nav-step {
   width: min(420px, calc(100% - 32px));
 }
 .library-create-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 .library-create-where {

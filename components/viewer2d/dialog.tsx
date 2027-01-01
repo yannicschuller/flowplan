@@ -13,10 +13,10 @@ import { useViewerDialog } from "../use-viewer-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS } from "@/lib/model-formats";
 import { formatLength, roundLength } from "@/lib/model-geometry";
-import { drawingUnit, hexColor } from "@/lib/drawing-model";
-import { INK, initialVisibility, layerCounts, setAllLayers, shownBounds, toggleLayer, type DrawingScene } from "@/lib/drawing-scene";
+import { drawingUnit, paperColor, type Paper } from "@/lib/drawing-model";
+import { initialVisibility, layerCounts, setAllLayers, shownBounds, toggleLayer, type DrawingScene } from "@/lib/drawing-scene";
 import { DrawingLoadError, loadDrawing, type DrawingProblem } from "./load";
-import { DrawingCanvas, type Measurement, type Paper } from "./canvas";
+import { DrawingCanvas, type Measurement } from "./canvas";
 import "@/app/viewer3d.css";
 import "@/app/viewer2d.css";
 
@@ -147,11 +147,11 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
           aria-expanded={layersOpen}
           aria-controls="viewer2d-layers"
           onClick={() => setLayersOpen(!layersOpen)}
-          aria-label={t("Layer", "Layers")}
+          aria-label={`${t("Layer", "Layers")}${ready ? ` ${shown}/${visible.length}` : ""}`}
           title={t("Layer ein- und ausblenden", "Show and hide layers")}
         >
           <Stack size={18} />
-          <span>{t("Layer", "Layers")}</span>
+          <span>{t("Layer", "Layers")}</span>{" "}
           {ready && <span className="viewer2d-count">{`${shown}/${visible.length}`}</span>}
         </button>
         <button type="button" className="viewer3d-tool is-labelled" disabled={!ready} aria-pressed={measuring} onClick={toggleMeasuring} aria-label={t("Messen", "Measure||3D tool")} title={t("Zwei Punkte anklicken – sie rasten an Endpunkten und Ecken ein", "Click two points – they snap to ends and corners")}>
@@ -225,7 +225,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
                   <label>
                     <input type="checkbox" checked={!!visible[i]} onChange={() => setVisible(toggleLayer(visible, i))} />
                     <svg className="viewer2d-swatch" viewBox="0 0 12 12" aria-hidden>
-                      <rect x="0.5" y="0.5" width="11" height="11" rx="2.5" fill={layer.color === INK ? (paper === "dark" ? "#e8eaee" : "#1d2330") : hexColor(layer.color)} />
+                      <rect x="0.5" y="0.5" width="11" height="11" rx="2.5" fill={paperColor(layer.color, paper)} />
                     </svg>
                     <span className="viewer2d-layer-name">{layer.name}</span>
                     <small>{counts[i] || ""}</small>

@@ -985,19 +985,19 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
 .record-dialog-phone :is(.person-cell-name, .tag) {
   text-align: start;
 }
-/* Long values (relations, files, formatted text) below their name. A room's
-   name is short: only its editor is wide. */
-.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) {
+/* Long values (relations, files, formatted text, addresses) below their name.
+   A room's name is short: only its editor is wide. */
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap:is([data-wide], .with-links)) {
   flex-wrap: wrap;
   row-gap: 0;
   padding-top: 8px;
   padding-bottom: 6px;
 }
-.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) > .row-property-name {
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap:is([data-wide], .with-links)) > .row-property-name {
   max-width: none;
   min-height: 28px;
 }
-.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) > .row-property-value {
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap:is([data-wide], .with-links)) > .row-property-value {
   flex-basis: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -1006,6 +1006,14 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
   justify-content: space-between;
   padding-left: 0;
   text-align: left;
+}
+.record-dialog-phone .record-value-wrap.with-links > :is(.cell-link, .cell-link-text) {
+  padding-left: 0;
+}
+/* In full, for those who only read the record as well. */
+.record-dialog-phone :is(.record-value-wrap.with-links, .record-value.readonly) :is(.cell-link, .cell-link-text) {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 /* Linked records open on a tap: as high as a finger needs, with the gap. */
 .record-dialog-phone .record-value-wrap.with-links > .record-value-links:has(> a.relation-chip) {

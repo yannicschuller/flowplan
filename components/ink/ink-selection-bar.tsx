@@ -150,7 +150,9 @@ export function InkSelectionBar({
       role="toolbar"
       aria-label={t("Auswahl", "Selection")}
       style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: "hidden" }}
-      onPointerDown={(e) => e.stopPropagation()}
+      // Not what comes from a sheet or dialog opened here: a press beside it
+      // reaches the document, which closes it.
+      onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
     >
       <MenuAvoid.Provider value={avoid}>
         <div className="ink-selection-row">

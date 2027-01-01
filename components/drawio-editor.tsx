@@ -83,9 +83,11 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           const svg = String(current.attrs.svg || "");
           mountDrawioPreview(dom, svg, !!current.attrs.xml);
           const editable = editor.isEditable;
-          dom.setAttribute("role", editable ? "button" : "figure");
-          dom.setAttribute("aria-label", editable ? tr("draw.io-Diagramm bearbeiten", "Edit draw.io diagram") : drawioLabel());
-          dom.tabIndex = editable ? 0 : -1;
+          // A group with its tools, "Bearbeiten" among them: screen readers
+          // reach no button inside a button.
+          dom.setAttribute("role", editable ? "group" : "figure");
+          dom.setAttribute("aria-label", drawioLabel());
+          dom.tabIndex = -1;
           const tools = document.createElement("div");
           tools.className = "diagram-tools";
           tools.setAttribute("role", "toolbar");

@@ -58,6 +58,7 @@ import {
   SuggestChanges,
 } from "@/lib/suggestions";
 import { syncedBlockNode, type PagePlace, type SyncedContext } from "./synced-block";
+import { dialogMarksPlugin } from "@/lib/dialog-marks";
 import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContext } from "./meeting-block";
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/lib/meeting-schema";
 import { VoiceRecorder } from "./voice-recorder";
@@ -1366,6 +1367,8 @@ function DocumentEditor({
         // Marks the text the writing assistant works on (lib/ai/target.ts) and
         // briefly what it inserted (lib/ai/insert.ts).
         Extension.create({ name: "aiTarget", addProseMirrorPlugins: () => [aiTargetPlugin, aiInsertedPlugin] }),
+        // An open dialog's marks on the page are no edits (lib/dialog-marks.ts).
+        Extension.create({ name: "dialogMarks", addProseMirrorPlugins: () => [dialogMarksPlugin()] }),
         // Files on their way to the server (#561).
         UploadPlaceholders,
       ],

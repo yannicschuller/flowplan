@@ -135,8 +135,32 @@
   .expand-viewer {
     padding: calc(6px + var(--safe-top, 0px)) calc(6px + var(--safe-right, 0px)) calc(6px + var(--safe-bottom, 0px)) calc(6px + var(--safe-left, 0px));
   }
+  /* The title and the close button in the first row, the tools flow below
+     them in as many rows as they need. */
+  .expand-viewer-bar {
+    gap: 0;
+    padding: 4px;
+  }
   .expand-viewer-title {
-    flex-basis: 100%;
+    flex: 1 1 calc(100% - var(--control-touch));
+    padding-inline-start: 14px;
+  }
+  .expand-viewer-group {
+    display: contents;
+  }
+  .expand-viewer-group > * {
+    order: 2;
+  }
+  .expand-viewer-group > .image-viewer-close {
+    order: 1;
+  }
+  .expand-viewer-button {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .expand-viewer-count,
+  .expand-viewer-zoom {
+    min-width: var(--control-touch);
   }
 }
 @media (prefers-reduced-motion: reduce) {

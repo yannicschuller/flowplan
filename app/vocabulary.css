@@ -245,7 +245,8 @@ a .vocabulary-mark {
 /* ---- Adding a term ---- */
 .modal.vocabulary-add { width: min(460px, calc(100% - 32px)); }
 .vocabulary-add-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 .vocabulary-add-form p { margin: 0; }

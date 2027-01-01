@@ -9702,6 +9702,7 @@ function DatabaseViewBody({
       {calculationEdit && (
         <CalculationEditor
           field={calculationEdit.field}
+          labels={labelContext}
           initial={calculationEdit.choice}
           rows={shown}
           version={calculationEdit.version}

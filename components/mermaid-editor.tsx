@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { MermaidBlock } from "@/lib/mermaid-node";
 import { onEditableChange } from "@/lib/editable-change";
+import { diagramTool } from "@/lib/diagram-tools";
 import { mountDiagram } from "@/lib/mermaid-render";
 import { MAX_DIAGRAM_LENGTH } from "@/lib/mermaid-source";
 import { Modal } from "./ui";
@@ -22,19 +23,28 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
         dom.className = "mermaid-block";
         dom.contentEditable = "false";
         let cancel = () => {};
+        const open = () => onEdit({ source: current.attrs.source, getPos });
+        // Drawn, it is a group with its tools, "Bearbeiten" the first: screen
+        // readers reach no button inside a button. Without tools (not drawn
+        // yet, or an error) the block itself is the button.
         const describe = () => {
-          dom.setAttribute("role", editor.isEditable ? "button" : "figure");
-          dom.setAttribute(
-            "aria-label",
-            editor.isEditable ? tr("Diagramm bearbeiten", "Edit diagram") : tr("Mermaid-Diagramm", "Mermaid diagram"),
-          );
-          dom.tabIndex = editor.isEditable ? 0 : -1;
+          const tools = dom.dataset.diagramState === "ready" ? dom.querySelector(".diagram-tools") : null;
+          const label = tr("Diagramm bearbeiten", "Edit diagram");
+          const button = editor.isEditable && !tools;
+          dom.setAttribute("role", button ? "button" : editor.isEditable ? "group" : "figure");
+          dom.setAttribute("aria-label", button ? label : tr("Mermaid-Diagramm", "Mermaid diagram"));
+          dom.tabIndex = button ? 0 : -1;
+          tools?.querySelector("[data-edit]")?.remove();
+          if (!tools || !editor.isEditable) return;
+          const tool = diagramTool(label, tr("Bearbeiten", "Edit"), open);
+          tool.dataset.edit = "";
+          tools.prepend(tool);
         };
         const render = () => {
           cancel();
           dom.dataset.mermaid = current.attrs.source;
+          cancel = mountDiagram(dom, current.attrs.source, describe);
           describe();
-          cancel = mountDiagram(dom, current.attrs.source);
         };
         const edit = (event: Event) => {
           if (!editor.isEditable) return;
@@ -42,7 +52,7 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
             return;
           event.preventDefault();
           event.stopPropagation();
-          onEdit({ source: current.attrs.source, getPos });
+          open();
         };
         dom.addEventListener("click", edit);
         dom.addEventListener("keydown", (event) => {

@@ -1,13 +1,23 @@
 "use client";
 // A hand-made menu (.ink-menu, role="menu") under the button before it, as in
 // the notebook's bar and the PDF's versions: placed by menu-placement.ts, its
-// keys and closing are components/menu-keys.ts. Mounted while it is open.
+// keys and closing are components/menu-keys.ts. Mounted while it is open. On
+// phones a bottom sheet (ink-sheet.tsx).
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import type { MenuOrientation } from "@/lib/menu-keys";
 import { menuItems, useMenuKeys } from "../menu-keys";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { useMedia } from "../use-media";
+import { InkSheet } from "./ink-sheet";
 import { useMenuPlacement } from "./menu-placement";
 
-export function InkMenu({ label, className = "", align, orientation, close, children }: { label: string; className?: string; align?: "start" | "end"; orientation?: MenuOrientation; close: () => void; children: ReactNode }) {
+type Props = { label: string; className?: string; align?: "start" | "end"; orientation?: MenuOrientation; close: () => void; children: ReactNode };
+
+export function InkMenu({ align, ...menu }: Props) {
+  return useMedia(SHEET_MEDIA) ? <InkSheet menu {...menu} /> : <FloatingMenu align={align} {...menu} />;
+}
+
+function FloatingMenu({ label, className = "", align, orientation, close, children }: Props) {
   const place = useMenuPlacement(align);
   const trigger = useRef<HTMLElement | null>(null);
   const keys = useMenuKeys<HTMLDivElement>({ open: true, close, trigger, orientation });

@@ -142,7 +142,7 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
   await editor.locator(".occlusion-pick").nth(count - 2).click();
   await editor.locator(".occlusion-pick").nth(count - 1).click();
   await editor.getByRole("button", { name: "Gruppieren", exact: true }).click();
-  await expect(editor).toContainText(`${count} Masken · ${count - 1} Karten`);
+  await expect(editor).toContainText(`${count} Masken · ${count === 2 ? "1 Karte" : `${count - 1} Karten`}`);
   await editor.getByLabel("Eine verdecken, Rest sichtbar").check();
   await editor.getByLabel("Alternativtext des Bildes").fill("Karte mit fünf Regionen");
   // The preview of a card: covered, then revealed.
