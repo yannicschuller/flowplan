@@ -12,14 +12,14 @@ import { useMedia } from "../use-media";
 import { InkSheet } from "./ink-sheet";
 import { useMenuPlacement } from "./menu-placement";
 
-type Props = { label: string; className?: string; align?: "start" | "end"; orientation?: MenuOrientation; opener?: RefObject<HTMLElement | null>; close: () => void; children: ReactNode };
+type Props = { label: string; className?: string; orientation?: MenuOrientation; opener?: RefObject<HTMLElement | null>; close: () => void; children: ReactNode };
 
-export function InkMenu({ align, opener, ...menu }: Props) {
-  return useMedia(SHEET_MEDIA) ? <InkSheet menu {...menu} /> : <FloatingMenu align={align} opener={opener} {...menu} />;
+export function InkMenu({ opener, ...menu }: Props) {
+  return useMedia(SHEET_MEDIA) ? <InkSheet menu {...menu} /> : <FloatingMenu opener={opener} {...menu} />;
 }
 
-function FloatingMenu({ label, className = "", align, orientation, opener, close, children }: Props) {
-  const place = useMenuPlacement(align);
+function FloatingMenu({ label, className = "", orientation, opener, close, children }: Props) {
+  const place = useMenuPlacement();
   const trigger = useRef<HTMLElement | null>(null);
   const keys = useMenuKeys<HTMLDivElement>({ open: true, close, trigger, orientation });
   const menu = keys.ref;

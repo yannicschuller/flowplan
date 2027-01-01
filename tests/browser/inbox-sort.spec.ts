@@ -105,6 +105,11 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
       expect(words.width).toBeGreaterThan(rule.width - 30);
       expect((await box(".icon-button")).width).toBeGreaterThanOrEqual(44);
     } else expect(Math.abs(words.y + words.height / 2 - (tools.y + tools.height / 2))).toBeLessThan(2);
+    // A long destination is cut short: the rules and their buttons stay in
+    // the dialog.
+    const frame = (await dialog.boundingBox())!;
+    const save = (await dialog.getByRole("region", { name: "Regeln" }).getByRole("button", { name: "Speichern" }).boundingBox())!;
+    for (const part of [rule, tools, save]) expect(part.x + part.width).toBeLessThanOrEqual(frame.x + frame.width);
     await dialog.getByRole("region", { name: "Regeln" }).getByRole("button", { name: "Abbrechen" }).click();
     await dialog.locator(".inbox-sort").focus();
     // ✓ – Enter on the computer.

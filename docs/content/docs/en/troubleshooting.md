@@ -85,7 +85,7 @@ Flowplan: ANOTHER CONTAINER IS USING THE DATA FOLDER /app/data.
 Flowplan tries every e-mail eight times with growing pauses, then gives it up. **Settings → Instance → E-mail → Given-up e-mails** lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause ([When e-mail does not go out](/configuration-integrations#when-e-mail-does-not-go-out)), then:
 
 - **Send again** puts the e-mail back into the queue with fresh attempts.
-- **Resolved** acknowledges it: it no longer counts and stays 30 days under **Resolved**, with when and by whom.
+- **Mark as resolved** acknowledges it: it no longer counts and stays 30 days under **Resolved**, with when and by whom.
 - **Discard** deletes it; it is not sent.
 
 Each works for one e-mail or, at the top, for all open ones. When a later e-mail to the same address is delivered, older failures to it are resolved by themselves. New failures count again. Every action is in the activity log.

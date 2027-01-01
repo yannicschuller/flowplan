@@ -198,12 +198,14 @@ export function DatabaseWorkflow({
                       {options.map((to) => (
                         <td key={to}>
                           {from !== to && (
-                            <input
-                              type="checkbox"
-                              aria-label={from ? t(`Von ${from} nach ${to}`, `From ${from} to ${to}`) : t(`Von leer nach ${to}`, `From empty to ${to}`)}
-                              checked={allowed(from, to)}
-                              onChange={(e) => toggle(from, to, e.target.checked)}
-                            />
+                            <label className="hit-check">
+                              <input
+                                type="checkbox"
+                                aria-label={from ? t(`Von ${from} nach ${to}`, `From ${from} to ${to}`) : t(`Von leer nach ${to}`, `From empty to ${to}`)}
+                                checked={allowed(from, to)}
+                                onChange={(e) => toggle(from, to, e.target.checked)}
+                              />
+                            </label>
                           )}
                         </td>
                       ))}

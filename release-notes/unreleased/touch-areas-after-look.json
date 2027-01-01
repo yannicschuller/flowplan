@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy lassen sich kleine Kästchen und Knöpfe leichter treffen, etwa in der Inhaltspflege, der Kartenliste und den Stapeln beim Lernen, den Ergebnissen der KI, der Kontenliste, der Dokumentliste, Ordnern, der 3D-Ansicht und der Übersicht eines Notizbuchs.",
+  "en": "On phones, small boxes and buttons are easier to hit, for example in the content upkeep, the card list and decks when studying, the AI's results, the list of accounts, the document list, folders, the 3D view and a notebook's overview.",
+  "fr": "Sur téléphone, les petites cases et les petits boutons sont plus faciles à toucher, par exemple dans l’entretien du contenu, la liste des cartes et les paquets d’étude, les résultats de l’IA, la liste des comptes, la liste des documents, les dossiers, la vue 3D et l’aperçu d’un carnet.",
+  "zh": "在手机上，小复选框和小按钮更容易点中，例如内容维护、学习中的卡片列表和卡组、AI 结果、账户列表、文档列表、文件夹、3D 视图以及笔记本概览。",
+  "issues": [
+    2060
+  ]
+}

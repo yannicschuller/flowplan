@@ -10,7 +10,7 @@ Type **/meet** in a document or a record's document. The block records a meeting
 
 - **Event ▾**: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under **Other entries of this day**. An event fills in title, date and attendees.
 - **Title** (default "New meeting"), the **date** as a date mention, **attendees** (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row **Add guest "…"** adds the person by name.
-- **Full page** enlarges the block, <kbd>Esc</kbd> makes it small again {since=0.18.0}. **Settings** (gear) opens a menu – a bottom sheet on phones:
+- **Expand to full page** enlarges the block, **Back** at the top left or <kbd>Esc</kbd> makes it small again {since=0.18.0}. **Settings** (gear) opens a menu – a bottom sheet on phones:
   - **Continue recording** (red dot), **Re-generate summary**, **Transcribe again** (while the audio is kept),
   - the meeting's **Language** (for transcription and summary; *Automatic* = the interface language), **Instructions** (presets or *Custom …* with your own text), **Consent** (confirm before recording, notice text, play the notice – applies to the whole workspace), **Upload recording …**, **One combined track** (when the meeting's sound is recorded too),
   - **Copy link to meeting**,

@@ -35,6 +35,9 @@
   overflow-y: auto;
   white-space: pre-wrap;
 }
+.external-event-text a {
+  text-decoration: underline;
+}
 .external-event-note {
   margin: var(--space-4) 0 0;
   color: var(--secondary);

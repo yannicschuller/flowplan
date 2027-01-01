@@ -411,17 +411,42 @@ test("phones: the settings menu is a bottom sheet", async ({ page }, testInfo) =
   await expect(sheet).toHaveCount(0);
 });
 
-test("a meeting as a full page: Tab stays in it, Escape and back make it small again", async ({ page }, testInfo) => {
+test("a meeting as a full page: “Zurück” at the top left, Escape and back make it small again, Tab stays in it", async ({ page }, testInfo) => {
   const { block } = await openMeeting(page);
-  const size = block.locator(".meeting-head-actions .icon-button").first();
-  await expect(size).toHaveAccessibleName("Als ganze Seite");
+  const size = block.getByRole("button", { name: "Als ganze Seite", exact: true });
+  const back = block.getByRole("button", { name: "Zurück", exact: true });
+  await expect(back).toHaveCount(0);
   await size.click();
   await expect(block).toHaveClass(/meeting-expanded/);
-  await expect(size).toHaveAccessibleName("Verkleinern");
+  // One way back, at the top left and with its name on it (#2099): the
+  // symbol at the right is gone, the focus is on the button.
+  await expect(size).toHaveCount(0);
+  await expect(back).toBeFocused();
+  await expect(back).toHaveText("Zurück");
+  const around = (await block.boundingBox())!;
+  const button = (await back.boundingBox())!;
+  expect(button.x - around.x).toBeLessThan(20);
+  expect(button.y - around.y).toBeLessThan(20);
+  expect(button.y + button.height).toBeLessThanOrEqual((await block.getByLabel("Titel der Besprechung").boundingBox())!.y);
+  // Nothing moves sideways, and the handles of the page's blocks do not look
+  // out beside it.
+  expect(await block.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator(".document-block-handle").filter({ visible: true })).toHaveCount(0);
+  // It stays there over a long meeting scrolled down.
+  await page.addStyleTag({ content: ".meeting-expanded .meeting-content { min-height: 3000px; }" });
+  expect(await block.evaluate((el) => (el.scrollTop = 900) && el.scrollTop)).toBe(900);
+  await expect.poll(async () => Math.round((await back.boundingBox())!.y)).toBe(Math.round(button.y));
+  await back.click();
+  await expect(block).not.toHaveClass(/meeting-expanded/);
+  await expect(back).toHaveCount(0);
+  await expect(size).toBeFocused();
+  await size.click();
+  await expect(back).toBeFocused();
   if (testInfo.project.name === "mobile") {
     await page.goBack();
     await expect(block).not.toHaveClass(/meeting-expanded/);
     await expect(block).toBeVisible();
+    await expect(size).toBeVisible();
     return;
   }
   const inside = () => block.evaluate((el) => el.contains(document.activeElement));

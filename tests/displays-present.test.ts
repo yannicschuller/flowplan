@@ -285,6 +285,70 @@ test("one presentation per display: somebody else is asked, and names the one th
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
 });
 
+test("one presentation per person: one that runs already is asked about, and ends at once (#2099)", async () => {
+  const cleo = await account("Cleo"),
+    dora = await account("Dora");
+  for (const who of [cleo, dora]) await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, "editor");
+  const first = await paired(),
+    second = await paired(),
+    deck = await page(cleo, "Deck", DECK);
+  const phone = await signIn(cleo);
+  // Nothing runs: no question.
+  const a = await start(cleo, first, deck, { ends: [] });
+  assert.equal(a.status, 200);
+  const remote = await listen((await own(cleo, `present/${a.body.id}/events`)).res),
+    screen = await listen((await tv(first, "events")).res);
+  // From another device, on another display: asked, and nothing has changed.
+  const asked = await start(phone, second, deck, { ends: [] });
+  assert.deepEqual([asked.status, asked.body.code, asked.body.running], [409, "own_running", { id: a.body.id, display: first.name }]);
+  assert.match(asked.body.error, new RegExp(first.name));
+  assert.equal((await present(first))!.id, a.body.id);
+  assert.equal(await present(second), null);
+  // Confirmed: the first one ends at once, its display and its remote hear of it.
+  const b = await start(phone, second, deck, { ends: [a.body.id] });
+  assert.equal(b.status, 200);
+  await screen.until("event: state");
+  assert.equal(await remote.end(), true);
+  assert.equal(await present(first), null);
+  assert.equal((await own(cleo, `present/${a.body.id}/alive`, { body: {} })).status, 410, "ended, not an error");
+  assert.equal((await present(second))!.id, b.body.id);
+  await screen.cancel();
+  // The same display from the first device again: asked as well.
+  const again = await start(cleo, second, deck, { ends: [a.body.id] });
+  assert.deepEqual([again.status, again.body.running], [409, { id: b.body.id, display: second.name }]);
+  assert.equal((await start(cleo, second, deck, { ends: [b.body.id] })).status, 200);
+  assert.equal((await all("SELECT 1 FROM display_presentations WHERE display_id=?", second.id)).length, 1);
+
+  // A client that does not ask starts as before; what it left running is
+  // asked about one after the other.
+  const c = (await start(cleo, first, deck)).body.id as string;
+  const running = (await all<{ id: string }>("SELECT id FROM display_presentations WHERE user_id=? ORDER BY started_at DESC,id", cleo.id)).map((r) => r.id);
+  assert.equal(running.length, 2);
+  assert.ok(running.includes(c));
+  const ends: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const r = await start(phone, first, deck, { ends });
+    assert.equal(r.status, 409);
+    ends.push(r.body.running.id);
+  }
+  assert.deepEqual([...ends].sort(), [...running].sort());
+  assert.equal((await start(phone, first, deck, { ends })).status, 200);
+  assert.equal((await all("SELECT 1 FROM display_presentations WHERE user_id=?", cleo.id)).length, 1);
+
+  // Somebody else's keeps its own question, and ends nothing of theirs elsewhere.
+  const theirs = await start(dora, first, deck, { ends: [] });
+  assert.deepEqual([theirs.status, theirs.body.code, theirs.body.running.by], [409, "busy", "Cleo"]);
+  const mine = (await start(dora, second, deck, { ends: [] })).body.id;
+  const other = await start(dora, first, deck, { takeover: theirs.body.running.id, ends: [] });
+  assert.deepEqual([other.body.code, other.body.running.id], ["own_running", mine]);
+  assert.equal((await start(dora, first, deck, { takeover: theirs.body.running.id, ends: [mine] })).status, 200);
+  assert.equal(await present(second), null);
+  assert.equal((await present(first))!.by, "Dora");
+  // One that was not heard of for two minutes is over: no question.
+  await run("UPDATE display_presentations SET seen_at=? WHERE user_id=?", Date.now() - 121_000, dora.id);
+  assert.equal((await start(dora, second, deck, { ends: [] })).status, 200);
+});
+
 test("it ends with the session, the page, the membership, the switch, and after two minutes of silence", async () => {
   const d = await paired();
   const run1 = async (who: Person, deck: string) => {

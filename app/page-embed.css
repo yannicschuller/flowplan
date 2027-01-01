@@ -194,6 +194,11 @@
   text-align: left;
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  .page-embed-hit {
+    min-height: 44px;
+  }
+}
 .page-embed-hit span {
   min-width: 0;
   overflow: hidden;

@@ -173,3 +173,45 @@ test("Enter in a table cell leads back to the cell, a closed search to its butto
   await page.keyboard.press("Escape");
   await expect(chip).toBeFocused();
 });
+
+test("the panel of a toolbar chip closes when Tab leaves it, not within it", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "On phones the panel is a sheet, which keeps the focus");
+  const { id } = await database(page, [TABLE], ["Alpha"], [{ id: "note", name: "Notiz", type: "text" }]);
+  await page.goto(`/#page=${id}`);
+  const chip = page.locator("button.toolbar-chip", { hasText: "Eigenschaften" });
+  await expect(chip).toBeVisible({ timeout: LOAD });
+  await chip.press("Enter");
+  const panel = page.locator(".chip-popover");
+  await expect(panel).toBeVisible();
+  const inside = () => panel.evaluate((el) => el.contains(document.activeElement));
+  const stops = await panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>("button,input,select,a[href]")].filter((x) => x.tabIndex >= 0 && !(x as HTMLButtonElement).disabled && x.checkVisibility()).length);
+  expect(stops).toBeGreaterThan(1);
+  await page.keyboard.press("Tab");
+  expect(await inside()).toBe(true);
+  for (let i = 0; i < stops && (await panel.count()); i++) await page.keyboard.press("Tab");
+  await expect(panel).toHaveCount(0);
+  // The focus is on what comes after the chip, not lost.
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  await expect(chip).toHaveAttribute("aria-expanded", "false");
+});
+
+test("leaving the calendar of a date filter with Tab closes the filter's panel too", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "On phones the panel is a sheet, which keeps the focus");
+  const view = { ...TABLE, filters: [{ field: "due", op: "after", value: "2026-03-12" }] };
+  const { id } = await database(page, [view], ["Alpha"], [{ id: "due", name: "Fällig", type: "date" }]);
+  await page.goto(`/#page=${id}`);
+  const chip = page.getByRole("button", { name: /^Filtern/ });
+  await expect(chip).toBeVisible({ timeout: LOAD });
+  await chip.press("Enter");
+  const panel = page.locator(".chip-popover"),
+    calendar = page.locator(".date-picker-popover");
+  await panel.getByRole("button", { name: /^Kalender öffnen/ }).press("Enter");
+  await expect(calendar).toBeVisible();
+  for (let i = 0; i < 20 && (await panel.count()); i++) {
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await expect(panel).toHaveCount(0);
+  await expect(calendar).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+});

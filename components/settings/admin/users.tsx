@@ -1040,7 +1040,9 @@ function UserRow({
       }}
     >
       <td className="check">
-        <input type="checkbox" aria-label={t(`${u.name} auswählen`, `Select ${u.name}`)} checked={selected} onChange={(e) => onSelect(e.target.checked)} />
+        <label className="hit-check">
+          <input type="checkbox" aria-label={t(`${u.name} auswählen`, `Select ${u.name}`)} checked={selected} onChange={(e) => onSelect(e.target.checked)} />
+        </label>
       </td>
       <td className="who">
         <div className="admin-who">

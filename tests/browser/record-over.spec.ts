@@ -119,6 +119,66 @@ test("a record from the start page shows over it, and closing or Back returns th
   expect(errors).toEqual([]);
 });
 
+test.describe("while the record still loads", () => {
+  // Requests the service worker answers bypass page.route.
+  test.use({ serviceWorkers: "block" });
+
+  test("the waiting dialog stays until the record shows, and Escape closes it for good", async ({ page }, info) => {
+    test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+    test.skip(info.project.name === "mobile", "phones open the database (test above)");
+    test.setTimeout(150_000);
+    const { command, workspaceId, database } = await setup(page);
+    const trips = await database("Trips", "Lisbon");
+    const appearance = { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" };
+    await command({ action: "home.save", workspaceId, layout: { version: 1, widgets: [{ id: "trips", kind: "database", size: "m", config: { pageId: trips, viewId: "all" } }], appearance } });
+    // The record answers at once, the code of its dialog comes late: known by
+    // a class name only components/database-view.tsx has.
+    let asked = () => {},
+      come = () => {};
+    const late = new Promise<void>((done) => (asked = done)),
+      code = new Promise<void>((done) => (come = done));
+    let seen = 0,
+      arrived = false;
+    await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const held = body.includes("occurrence-banner");
+      if (held) {
+        seen++;
+        asked();
+        await code;
+      }
+      await route.fulfill({ response, body });
+      if (held) arrived = true;
+    });
+    await page.goto("/#home");
+    const entry = page.locator('[data-widget-id="trips"]').getByRole("button", { name: /Lisbon/ }).first();
+    await expect(entry).toBeVisible({ timeout: 30_000 });
+    const home = await hash(page);
+    const dialog = page.locator(".record-dialog");
+    expect(seen, "the start page does not load it").toBe(0);
+    const answer = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${trips}`);
+    await entry.click();
+    await Promise.all([late, answer.then((r) => r.finished())]);
+    // Something to close all the time, never a moment without a dialog.
+    await page.waitForTimeout(500);
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog.getByRole("link", { name: "In Datenbank öffnen" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    come();
+    await expect.poll(() => arrived).toBe(true);
+    await page.waitForTimeout(500);
+    await expect(dialog).toHaveCount(0);
+    expect(await hash(page)).toBe(home);
+    // And it opens as usual.
+    await entry.click();
+    await expect(page.getByRole("dialog", { name: "Eintrag „Lisbon“" })).toBeVisible();
+    // Other parts may still be on their way.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+});
+
 test("a Flowlet on the start page opens a record over it", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name === "mobile", "phones open the database (test above)");

@@ -58,6 +58,13 @@ test("sizes and symbols parse to spans; older clients read them as plain text", 
   assert.ok(rich.hasRichText("[a](size:l)"));
 });
 
+test("the size a whole text has, and none when its parts differ", () => {
+  assert.equal(rich.sizeOfText("# Titel\n- Punkt"), null);
+  assert.equal(rich.sizeOfText(""), null);
+  assert.equal(rich.sizeOfText(rich.setTextSize("# Titel\n\n- Punkt", 0, 16, "xl").text), "xl");
+  assert.equal(rich.sizeOfText("Hallo [Welt](size:l)"), undefined);
+});
+
 test("a size goes on the selection, or on the caret's line, and comes off again", () => {
   assert.deepEqual(rich.setTextSize("Hallo Welt", 6, 10, "l"), { text: "Hallo [Welt](size:l)", start: 7, end: 11 });
   // An empty selection: the whole line (without its list or heading mark).

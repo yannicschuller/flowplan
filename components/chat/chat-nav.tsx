@@ -36,7 +36,7 @@ import { chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
 import { unreadFirstOrder } from "@/lib/sidebar-tabs";
 import type { ChannelSummary } from "@/lib/chat";
 import { PresenceDot, usePresence } from "./presence";
-import { ConversationIcon, rowState } from "./row-state";
+import { ConversationIcon, MutedMark, rowState } from "./row-state";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { activeCall, callKey, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
@@ -114,7 +114,7 @@ export default function ChatNav({
   );
   const row = (c: ChannelSummary) => {
     const title = conversationTitle(c, userId, words);
-    const { badge, stateText, className } = rowState(c, t);
+    const { badge, muted, stateText, className } = rowState(c, t);
     const others = (c.members ?? []).filter((m) => m.id !== userId);
     return (
       <a
@@ -138,7 +138,8 @@ export default function ChatNav({
         <ConversationIcon conversation={c} userId={userId}>
           <PresenceDot presence={others[0] && presence[others[0].id]} />
         </ConversationIcon>
-        <span className="chat-nav-title">{title}</span>
+        {/* The space keeps the title and the number two words, as in the row's name. */}
+        <span className="chat-nav-title">{title}</span>{" "}
         {c.kind === "direct" && others.length === 1 && presence[others[0].id]?.status?.emoji && (
           <span className="chat-status-emoji" aria-hidden="true">
             {presence[others[0].id].status!.emoji}
@@ -149,6 +150,8 @@ export default function ChatNav({
           <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} />
         ) : badge.dot ? (
           <span className="chat-nav-dot" aria-hidden="true" />
+        ) : muted ? (
+          <MutedMark />
         ) : null}
       </a>
     );

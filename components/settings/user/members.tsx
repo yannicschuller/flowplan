@@ -4,7 +4,7 @@
 // invitation links for several people (#320) and the invitation itself in
 // a sheet. Links and invitations may bring workspace groups (#861).
 import { clockOptions } from "@/lib/clock";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Bootstrap } from "@/lib/types";
@@ -36,6 +36,8 @@ function MemberItem({ member: m }: { member: Member }) {
   const [status, run] = useSaveState();
   // "Namen ändern …" (#975): open unless the server says why not.
   const [renaming, setRenaming] = useState(false);
+  // The buttons are called what they say, with the person's name after it.
+  const id = useId();
   const lockText = useNameLockText();
   const lock = settings?.nameRefusals?.[m.id] ?? null;
   const via = ssoVia(m.id, "");
@@ -50,7 +52,7 @@ function MemberItem({ member: m }: { member: Member }) {
       <Avatar name={m.name} userId={m.id} />
       <div className="ws-item-text">
         <strong>
-          {m.name}
+          <span id={`${id}name`}>{m.name}</span>
           {m.id === boot.user.id && <span className="ws-you">{t("du", "you")}</span>}
         </strong>
         <small className="ws-break">{m.email}</small>
@@ -110,7 +112,8 @@ function MemberItem({ member: m }: { member: Member }) {
               type="button"
               className="button"
               disabled={status.state === "saving"}
-              aria-label={m.guest ? t(`${m.name} zum Mitglied machen`, `Make ${m.name} a member`) : t(`${m.name} zum Gast machen`, `Make ${m.name} a guest`)}
+              id={`${id}guest`}
+              aria-labelledby={`${id}guest ${id}name`}
               onClick={async () => {
                 // Their open spaces change hands for good: said before.
                 if (
@@ -136,7 +139,8 @@ function MemberItem({ member: m }: { member: Member }) {
               className="button"
               aria-disabled={lock ? true : undefined}
               title={lock ? lockText(lock) : undefined}
-              aria-label={t(`Namen von ${m.name} ändern`, `Change ${m.name}'s name`)}
+              id={`${id}rename`}
+              aria-labelledby={`${id}rename ${id}name`}
               onClick={() => (lock ? showToast({ text: lockText(lock) }) : setRenaming(true))}
             >
               {t("Namen ändern", "Change name")}

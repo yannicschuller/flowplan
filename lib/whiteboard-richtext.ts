@@ -406,6 +406,16 @@ function resize(runs: Run[], from: number, to: number, size: TextSize | null) {
   };
   return { line, toRaw };
 }
+// The one size a whole text has (null: normal), or undefined when its parts
+// differ.
+export function sizeOfText(text: string): TextSize | null | undefined {
+  const sizes = new Set<TextSize | null>();
+  for (const line of text.split("\n")) {
+    const prefix = (HEADING.exec(line) || LIST_PREFIX.exec(line))?.[0].length ?? 0;
+    for (const run of sizeRuns(line.slice(prefix)).runs) if (run.text.trim()) sizes.add(run.size ?? null);
+  }
+  return sizes.size > 1 ? undefined : ([...sizes][0] ?? null);
+}
 // A size on the selected text, or on the caret's whole line; null or
 // "normal" takes the size off. Lines are sized one by one (sizes never
 // span a line break); list and heading marks stay outside.

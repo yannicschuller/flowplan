@@ -22,7 +22,8 @@ const { run, one, all, id } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, pageData } = await import("../lib/api");
 const { HttpError } = await import("../lib/auth");
-const { setMailSender, flushMailQueue } = await import("../lib/mail");
+const { setMailSender } = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const inbound = await import("../lib/inbound-mail");
 const requester = await import("../lib/requester-mail");
 const { rowActivity } = await import("../lib/row-activity");
@@ -42,7 +43,7 @@ after(() => {
 // What went out since the last call (a reply also starts sending at once).
 const flush = async () => {
   await new Promise((r) => setTimeout(r, 30));
-  await flushMailQueue(Date.now() + 1000);
+  await mailsSent();
   const out = [...sent];
   sent.length = 0;
   return out;

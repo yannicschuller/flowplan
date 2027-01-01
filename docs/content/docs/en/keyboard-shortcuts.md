@@ -14,7 +14,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | Shortcut | Effect |
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>K</kbd> | Quick search |
-| <kbd>⌘</kbd> <kbd>F</kbd> | Find on the page: marks every match, <kbd>Enter</kbd> or <kbd>⇧</kbd> <kbd>Enter</kbd> jumps to the next or previous one, <kbd>Esc</kbd> closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board, in a database it jumps into the [view's search field](/search-and-notifications#search-in-a-database). {since=0.15.0} |
+| <kbd>⌘</kbd> <kbd>F</kbd> | Find on the page: marks every match, <kbd>Enter</kbd> or <kbd>⇧</kbd> <kbd>Enter</kbd> jumps to the next or previous one, <kbd>Esc</kbd> closes. Selected text becomes the query. Also works in the apps; on a whiteboard it searches the board, in a database it jumps into the [view's search field](/search-and-notifications#search-in-a-database). {since=0.15.0} |
 | <kbd>⌘</kbd> <kbd>N</kbd> | New page |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>N</kbd> | Quick capture (record in the capture database) |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Space</kbd> / <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> | Desktop app: quick capture from any app ([Quick capture (desktop)](/desktop-capture)) |
@@ -32,7 +32,8 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Expand all sections |
 | <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing, there it moves by words) |
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
-| – | Light or dark theme (no default, your own shortcut possible) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Accept / decline an incoming [call](/calls#calls-in-the-chat), also while typing {since=0.18.0} |
+| – | Light or dark theme (own shortcut only) |
 | <kbd>Esc</kbd> | Close a dialog, menu or the search |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Take back a deletion, a move or a bulk edit while the notice with **Undo** shows (outside text fields; in the editor it undoes the last input) |
 
@@ -47,7 +48,7 @@ Tabs, colours, filters and scales are one stop each for <kbd>Tab</kbd>; inside, 
 
 ### Go to: key sequences {since=0.14.0}
 
-Two letters one after the other, first <kbd>G</kbd>, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (such as <kbd>?</kbd>), they only work outside text fields, the editor and open menus.
+Two letters one after the other, first <kbd>G</kbd>, then the second, take you to a place. A hint then shows “G …”; the second key follows within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (such as <kbd>?</kbd>), they only work outside text fields, the editor and open menus.
 
 | Shortcut | Effect |
 | --- | --- |
@@ -107,11 +108,11 @@ The overview names the keys as your device does; the API command `shortcuts.save
 | <kbd>Tab</kbd> / <kbd>⇧</kbd> <kbd>Tab</kbd> | [Indent](/blocks#indent) / outdent; right below a [toggle](/documents#toggles): move into it / back out (in its title too) |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | With a table column selected: move the column left / right |
-| <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, also selected blocks or a selected table row or column |
+| <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, selected blocks, a table row or column |
 | <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then <kbd>Tab</kbd> leaves the text {since=0.18.0} |
 | ++⌥ F10++ | Open the text menu, with table cells selected their menu {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them as blocks, also in another page {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Copy / cut the selected blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Line break within the same block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Undo / redo |
@@ -179,7 +180,7 @@ In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. Set 
 | Hold ++⌘++ (desktop app) | Show the tabs' numbers {since=0.14.0} |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> (tab focused) | Move between tabs; <kbd>Enter</kbd> opens, <kbd>Delete</kbd> closes, ++⌥ ⇧ ←++/++⌥ ⇧ →++ moves |
 
-In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on.
+In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs. The tab shortcuts only act from two tabs on.
 
 ## Split view
 
@@ -258,13 +259,13 @@ In a text property (table cell, record; see [Formatted text](/database-propertie
 | <kbd>T</kbd> | Timeline (focused): jump to today {since=0.11.0} |
 | <kbd>F</kbd> | Timeline (focused): fit everything {since=0.11.0} |
 | <kbd>+</kbd> / <kbd>−</kbd> | Timeline (focused): zoom in / out {since=0.11.0} |
-| <kbd>⌘</kbd> + mouse wheel | Timeline: zoom around the pointer (on a touch screen with two fingers) {since=0.11.0} |
+| <kbd>⌘</kbd> + mouse wheel | Timeline: zoom around the pointer (touch screen: two fingers) {since=0.11.0} |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Month view: move a whole-day entry by one week |
 | <kbd>Esc</kbd> | Cancel a drag in progress |
 
 ## Workflows
 
-All keys on a workflow's canvas are listed under [Workflows → Keyboard](/workflows#keyboard).
+All keys on a workflow's canvas: [Workflows → Keyboard](/workflows#keyboard).
 
 ## In this documentation
 

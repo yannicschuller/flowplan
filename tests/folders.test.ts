@@ -234,6 +234,35 @@ test("a copy is a file of its own, also from a document", async () => {
   assert.deepEqual(await names(owner, to), ["liste.txt"]);
 });
 
+test("a file as a record in a database (#2099): it stays in its folder, the record's readers see it, nobody else", async () => {
+  const folder = await page("Privatablage", { spaceId: privateSpace });
+  const scan = await upload(owner, folder, "Beleg Mai.txt");
+  const db = await page("Belege", { kind: "database" });
+  const toRecord = (as: Identity) => command(as, { action: "media.toRecord", fileId: scan.id, pageId: db, createFileField: true }) as Promise<{ id: string; record: { rowId: string; fileField: string } }>;
+  // Not a file the person cannot read, not into a database they may not change.
+  await assert.rejects(toRecord(editor), /nicht gefunden|Berechtigung|fehlt/);
+  const open = await page("Für alle");
+  const read = await upload(owner, open, "gelesen.txt");
+  await assert.rejects(command(viewer, { action: "media.toRecord", fileId: read.id, pageId: db, createFileField: true }), /Berechtigung/);
+  assert.equal(await readable(viewer, scan.id), false);
+
+  const made = await toRecord(owner);
+  assert.equal(made.id, scan.id);
+  const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", made.record.rowId))!.cells);
+  assert.deepEqual(cells[made.record.fileField], [`/api/files/${scan.id}`]);
+  // One file, still the folder's.
+  assert.deepEqual(await all("SELECT id,page_id,in_folder FROM files WHERE name='Beleg Mai.txt'"), [{ id: scan.id, page_id: folder, in_folder: 1 }]);
+  assert.deepEqual(await names(owner, folder), ["Beleg Mai.txt"]);
+  // Through the record the database's readers see it, the folder they don't.
+  assert.equal(await readable(viewer, scan.id), true);
+  await assert.rejects(listFolder(viewer, folder), /nicht gefunden|Berechtigung/);
+  assert.equal(await readable(stranger, scan.id), false);
+  // Taken out of the record, the file is the folder's alone again.
+  const { version } = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", made.record.rowId))!;
+  await command(owner, { action: "row.update", pageId: db, rowId: made.record.rowId, version, cells: { [made.record.fileField]: [] } });
+  assert.equal(await readable(viewer, scan.id), false);
+});
+
 test("rename: a taken name is refused, another folder's name is fine", async () => {
   const folder = await page("Namen");
   const a = await upload(owner, folder, "a.txt");

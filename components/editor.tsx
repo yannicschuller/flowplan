@@ -122,7 +122,7 @@ import {
   DiagramEditorDialog,
   type DiagramTarget,
 } from "./mermaid-editor";
-import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
+import { exampleDiagram } from "@/lib/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "./drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/lib/drawio-prefs";
 import { DocumentBlockControls } from "./document-block-controls";
@@ -2982,7 +2982,7 @@ function DocumentEditor({
       keywords: ["mermaid", "diagramm", "flowchart", "chart"],
       description: t("Abläufe, Sequenzen und Beziehungen", "Flows, sequences and relationships"),
       icon: Code,
-      run: () => setDiagram({ source: DEFAULT_DIAGRAM }),
+      run: () => setDiagram({ source: exampleDiagram() }),
     },
     {
       id: "flow",

@@ -417,6 +417,24 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .doclist-back,
+      .doclist-close,
+      .collection-chip > button,
+      .page-property-remove,
+      button.public-site-caret,
+      .content-manager-title,
+      .study-deck-name,
+      .unsent-title,
+      .sharing-row-title > a,
+      :is(a, button).folder-file-link,
+      .occlusion-pick,
+      .viewer2d-link,
+      .ai-results-all,
+      .ai-results-remember,
+      .pdf-template-check,
+      .notebook-tabs button,
+      .notebook-overview-head > .notebook-chip,
+      .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     )::after {
@@ -433,16 +451,39 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .doclist-back,
+      .doclist-close,
+      .collection-chip > button,
+      .page-property-remove,
+      button.public-site-caret,
+      .content-manager-title,
+      .study-deck-name,
+      .unsent-title,
+      .sharing-row-title > a,
+      :is(a, button).folder-file-link,
+      .occlusion-pick,
+      .viewer2d-link,
+      .ai-results-all,
+      .ai-results-remember,
+      .pdf-template-check,
+      .notebook-tabs button,
+      .notebook-overview-head > .notebook-chip,
+      .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     ) {
     position: relative;
   }
+  /* The properties of a page stand closer together than 44 px: each area ends
+     halfway to the next row's. */
+  .page-property-remove::after {
+    inset: -3px -9px;
+  }
   /* Around a checkbox, not over it: the box itself stays the target. */
-  :where(.hit-check, .document-editor ul[data-type="taskList"] > li > label) {
+  :where(.hit-check, .ai-results-all, .ai-results-remember, .pdf-template-check, .document-editor ul[data-type="taskList"] > li > label) {
     z-index: 0;
   }
-  :where(.hit-check, .document-editor ul[data-type="taskList"] > li > label)::after {
+  :where(.hit-check, .ai-results-all, .ai-results-remember, .pdf-template-check, .document-editor ul[data-type="taskList"] > li > label)::after {
     z-index: -1;
   }
   /* Block handles reach out into the margin left of the text, not over it,
@@ -1506,9 +1547,16 @@ label.hit-check {
     min-height: 40px;
   }
   .record-view-tabs .chip-remove {
+    position: relative;
     width: 40px;
     height: 40px;
     margin-left: -8px;
+  }
+  /* 44 px to hit, into the 6 px around the chip (#2099). */
+  .record-view-tabs .chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: -2px -4px -2px 0;
   }
   /* "Verschieben nach …" of a row (#864): 44 × 44 px to hit, the row as high
      as before. */
@@ -2084,7 +2132,7 @@ label.hit-check {
   .meeting-person button::after {
     content: "";
     position: absolute;
-    inset: -16px -6px -16px -26px;
+    inset: -10px 0 -10px -20px;
   }
   .meeting-date input[type="date"] {
     inset: -10px 0 auto;

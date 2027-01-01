@@ -20,7 +20,7 @@
 // one, dragging them or Alt + ← / → to reorder.
 import type { KeyLike } from "./keymap";
 import type { ChannelSummary } from "./chat";
-import { badgeOf } from "./chat-client";
+import { badgeOf, mutedNow } from "./chat-client";
 
 export const SIDEBAR_TABS = ["pages", "chat", "calendar", "mail", "tasks", "favorites"] as const;
 export type SidebarTab = (typeof SIDEBAR_TABS)[number];
@@ -148,9 +148,10 @@ export function meetingStatus(list: readonly { status: string; start: number; en
   return soon ? "soon" : null;
 }
 // The Chat tab's mention dot: unread @mentions in conversations that are
-// not muted (lib/chat-client.ts badgeOf counts them the same way).
-export function mentionTotal(list: readonly { mentions: number; notify?: string }[]) {
-  return list.reduce((sum, c) => sum + (c.notify === "muted" ? 0 : Math.max(0, c.mentions || 0)), 0);
+// not muted, for good or for a while (lib/chat-client.ts badgeOf counts
+// them the same way).
+export function mentionTotal(list: readonly { mentions: number; notify?: string; mutedUntil?: number | null }[], now = Date.now()) {
+  return list.reduce((sum, c) => sum + (mutedNow(c, now) ? 0 : Math.max(0, c.mentions || 0)), 0);
 }
 
 export const isSidebarTab = (value: unknown): value is SidebarTab => typeof value === "string" && (SIDEBAR_TABS as readonly string[]).includes(value);
@@ -231,7 +232,7 @@ export const tabBadgeText = (count: number) => (count > 99 ? "99+" : count > 0 ?
 // "Ungelesene zuerst" in the Chat tab: conversations with new messages (a
 // count or a dot, lib/chat-client.ts badgeOf) first, each part in its own
 // order.
-export function unreadFirstOrder<T extends Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived"> & { joined?: boolean }>(items: readonly T[]): T[] {
+export function unreadFirstOrder<T extends Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived"> & { joined?: boolean; mutedUntil?: number | null }>(items: readonly T[]): T[] {
   const unread = (c: T) => {
     const b = badgeOf(c);
     return b.count > 0 || b.dot;

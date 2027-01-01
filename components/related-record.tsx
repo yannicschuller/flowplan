@@ -23,7 +23,26 @@ import type { RelatedTarget } from "./use-related-record";
 import type { AiStatus } from "@/lib/ai/features";
 import type { Page, Role, User } from "@/lib/types";
 
-const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
+// The code of the record's dialog, loaded beside the record. Not with
+// dynamic(): that showed nothing between the waiting dialog and the record's,
+// and an Escape in that moment was lost – the record opened all the same.
+type View = typeof import("./database-view").default;
+let loadedView: View | null = null;
+function useDatabaseView() {
+  const [view, setView] = useState<View | null>(() => loadedView);
+  useEffect(() => {
+    if (view) return;
+    let here = true;
+    void loadView(() => import("./database-view")).then((m) => {
+      loadedView = m.default;
+      if (here) setView(() => m.default);
+    });
+    return () => {
+      here = false;
+    };
+  }, [view]);
+  return view;
+}
 const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
 const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
 
@@ -63,6 +82,7 @@ export function RelatedRecord({
 }) {
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
+  const DatabaseView = useDatabaseView();
   const [data, setData] = useState<RecordData | null>(null),
     [failed, setFailed] = useState<unknown>(null);
   const pageId = target.pageId;
@@ -107,7 +127,7 @@ export function RelatedRecord({
     [reload],
   );
   const usable = !!data?.database && !data.locked && data.rows.some((r) => r.id === target.rowId);
-  if (data && usable)
+  if (data && usable && DatabaseView)
     return (
       <DatabaseView
         key={`${data.page.id}-${target.rowId}`}
@@ -130,7 +150,7 @@ export function RelatedRecord({
   const href = pageLocationHash(target);
   return (
     <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
-      {!data ? (
+      {!data || usable ? (
         <LoadState error={failed} onRetry={load}>
           <ViewSkeleton />
         </LoadState>
@@ -146,7 +166,7 @@ export function RelatedRecord({
             : t("Dieser Eintrag lässt sich nur in seiner Datenbank öffnen.", "This record can only be opened in its database.")}
         </p>
       )}
-      {(failed !== null || (data && !data.locked)) && (
+      {(failed !== null || (data && !data.locked && !usable)) && (
         <p>
           <a
             className="button"

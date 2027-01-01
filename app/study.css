@@ -1106,7 +1106,7 @@
 .study-ai-list li:not(.picked) {
   background: var(--surface);
 }
-.study-ai-list li > input {
+.study-ai-list li > .hit-check {
   margin-top: 3px;
 }
 .study-ai-card p {
@@ -2175,6 +2175,10 @@ body:has(.modal.study-over) .modal-overlay {
 .study-list-table th {
   color: var(--muted);
   font-weight: 500;
+  white-space: nowrap;
+}
+/* The date stays in one line; the table scrolls sideways on phones. */
+.study-info-table td:first-child {
   white-space: nowrap;
 }
 .study-info-events {

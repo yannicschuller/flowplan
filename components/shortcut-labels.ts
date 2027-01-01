@@ -54,6 +54,10 @@ export function actionLabel(action: AnyShortcut, t: T): string {
       return t("Gehe zu: Startseite", "Go to: Home");
     case "goInbox":
       return t("Gehe zu: Posteingang", "Go to: Inbox");
+    case "callAccept":
+      return t("Eingehenden Anruf annehmen", "Accept an incoming call");
+    case "callDecline":
+      return t("Eingehenden Anruf ablehnen", "Decline an incoming call");
     // The digit chords (lib/workspace-shortcuts.ts): the chord changes,
     // the digits stay.
     case "workspaceDigits":

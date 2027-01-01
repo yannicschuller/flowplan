@@ -71,7 +71,7 @@ test("shapes: a box is free, a star and a polygon keep their proportions, a line
   assert.equal(inkSize([turned]).values.rotation, 45);
 
   const line = shape({ kind: "line", pts: [100, 100, 200, 100], arrow: "end" });
-  assert.deepEqual(inkSize([line]).values, { w: 100, rotation: 0 });
+  assert.deepEqual(inkSize([line]), { values: { w: 100, rotation: 0 }, keepRatio: false, min: 1, line: true });
   assert.deepEqual(sized(line, { w: 150 }).shape!.pts, [100, 100, 250, 100]);
   const steep = sized(line, { w: 200, rotation: 90 }).shape!;
   assert.deepEqual(steep.pts, [150, 0, 150, 200]);
