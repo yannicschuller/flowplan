@@ -6283,6 +6283,30 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // A board of a database with more records than one answer carries: its
+  // shape, and how many of the records have come (the second part never does).
+  {
+    id: "database-records-loading",
+    group: "Databases",
+    title: "Large database: the records are loading",
+    covers: ["components/records-loading.tsx", "components/row-window.ts", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, { type: "board" });
+      const total = 32_000;
+      await page.route((url) => url.pathname === `/api/pages/${db}`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), rows: [], rowsPaged: { total } } });
+      });
+      await page.route((url) => url.pathname === `/api/pages/${db}/rows`, async (route) => {
+        if (new URL(route.request().url()).searchParams.has("after")) return;
+        const rows = Array.from({ length: 10_000 }, (_, i) => ({ id: `row-${i}`, version: 1, position: i, cells: {} }));
+        await route.fulfill({ json: { total, offset: 0, rows, cursor: "1.gallery", next: "9999~row-9999" } });
+      });
+      await ctx.open(`#page=${db}`);
+      // The line shows after a moment.
+      await page.locator(".records-loading").filter({ hasText: /10,000|10\.000/ }).waitFor();
+    },
+  },
   // A grouped gallery (#1438): each group a header with its option's chip,
   // the count and the packed total above its cards; one group is folded.
   {

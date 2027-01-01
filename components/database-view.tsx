@@ -3123,7 +3123,8 @@ function DatabaseViewBody({
         return moves.answered(again.version, await mutateNow.current(again));
       });
     } catch (e) {
-      onError((e as Error).message);
+      // Deleted while its move waited: its place does not matter any more.
+      if (!(e instanceof ApiError && e.status === 404 && shownNow().row === undefined)) onError((e as Error).message);
       return null;
     }
   }

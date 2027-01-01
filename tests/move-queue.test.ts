@@ -142,6 +142,19 @@ test("what a record was to do after a refused move is not sent", async () => {
   await page.end();
 });
 
+test("a record deleted while its move waits is not missed with a message", async () => {
+  const page = await database("ABC", board);
+  await page.across("A");
+  await page.across("B");
+  await page.draw({ rows: page.now().rows.filter((r) => r.id !== page.id("B")) });
+  await page.take();
+  assert.equal(page.sent.length, 2);
+  await page.refuse(new ApiError("Eintrag fehlt.", 404));
+  assert.deepEqual(page.messages, []);
+  assert.deepEqual(page.columns(), ["C", "A", ""]);
+  await page.end();
+});
+
 test("a held arrow key asks for one move more, not for thirty", async () => {
   const page = await database("ABCDEF", { type: "table" });
   for (let i = 0; i < 5; i++) await page.press("A", "ArrowDown", true);
