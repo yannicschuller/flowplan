@@ -1,9 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
+import { switchOn } from "./workspace-modules";
 
 // A picture in a message keeps its room while it loads: the message below it
 // does not move when it arrives.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+// The chat is off in the demo's workspace, and off again for the next spec.
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
 
 test("a picture in a message arrives without moving what stands below it", async ({ page }, info) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -13,7 +20,7 @@ test("a picture in a message arrives without moving what stands below it", async
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["chat"] });
+  restore = await switchOn(page.request, boot.workspace.id, ["chat"]);
   const channel = (await command({ action: "chat.channel.create", spaceId: boot.spaces[0].id, name: `bilder-${info.project.name}-${Date.now()}` })) as { id?: string; channel?: { id: string } };
   const channelId = channel.channel?.id ?? channel.id!;
   const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { purpose: "chat", channelId, file: { name: "plan.png", mimeType: "image/png", buffer: diagramPng(900, 600) } } });
