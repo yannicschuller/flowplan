@@ -12,6 +12,7 @@ const g = globalThis as Record<string, unknown>;
 for (const key of ["document", "location", "localStorage", "sessionStorage", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "HTMLButtonElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "FocusEvent", "MutationObserver", "DOMParser"]) g[key] = (win as unknown as Record<string, unknown>)[key];
 Object.assign(g, {
   window: win,
+  EventTarget: win.EventTarget,
   getComputedStyle: win.getComputedStyle.bind(win),
   matchMedia: win.matchMedia.bind(win),
   requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),

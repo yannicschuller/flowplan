@@ -11,6 +11,7 @@ import { Window } from "happy-dom";
 const win = new Window({ url: "https://flowplan.test/#page=p1&row=r1" });
 Object.assign(globalThis, {
   window: win,
+  EventTarget: win.EventTarget,
   document: win.document,
   HTMLElement: win.HTMLElement,
   Element: win.Element,

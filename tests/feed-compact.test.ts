@@ -10,6 +10,7 @@ import { contentClipped, feedExcerpt } from "../lib/database-feed";
 const win = new Window({ url: "https://flowplan.test/" });
 Object.assign(globalThis, {
   window: win,
+  EventTarget: win.EventTarget,
   document: win.document,
   HTMLElement: win.HTMLElement,
   Element: win.Element,
