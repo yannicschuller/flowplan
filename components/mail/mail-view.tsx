@@ -26,6 +26,7 @@ import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "../i18n";
 import { dismissToast, showToast } from "../toast";
+import { useToolbarKeys } from "../toolbar-keys";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
@@ -378,6 +379,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement; ofChoice?: boolean } | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const chosenBar = useToolbarKeys<HTMLDivElement>();
   const accounts = snapshot.accounts;
   const unified = place.account === UNIFIED;
   const known = unified || accounts.some((a) => a.id === place.account);
@@ -1118,7 +1120,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onRowMenu={(row, at) => setRowMenu({ row, ...at, ofChoice: true })}
             />
           ) : picked.length > 0 && (
-            <div className="mail-chosen" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
+            <div ref={chosenBar} className="mail-chosen" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
               <span className="mail-chosen-count">{t(`${picked.length} ausgewählt`, `${picked.length} selected`)}</span>
               <Button size="sm" variant="ghost" onClick={dropChosen}>
                 {t("Auswahl aufheben", "Clear selection")}

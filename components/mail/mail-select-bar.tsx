@@ -11,6 +11,7 @@ import { moveChoice } from "@/lib/mail-app/selection";
 import { useT } from "../i18n";
 import { ContextMenu } from "../context-menu";
 import { showToast } from "../toast";
+import { useToolbarKeys } from "../toolbar-keys";
 import { FolderIcon, folderName } from "./folder-icon";
 import { removeText } from "./mail-menu";
 import { useMail } from "./use-mail";
@@ -35,6 +36,7 @@ export function MailSelectBar({
 }) {
   const t = useT();
   const { snapshot } = useMail();
+  const bar = useToolbarKeys<HTMLDivElement>();
   const [menu, setMenu] = useState<At | null>(null);
   // A toast that is already there measures again and moves above the bar.
   useLayoutEffect(() => void window.dispatchEvent(new Event("resize")), []);
@@ -46,7 +48,7 @@ export function MailSelectBar({
   };
   return (
     <>
-      <div className="mail-select-bar" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
+      <div ref={bar} className="mail-select-bar" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
         <div className="mail-select-head">
           <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} onClick={onClear}>
             <X size={18} />

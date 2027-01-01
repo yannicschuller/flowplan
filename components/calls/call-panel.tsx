@@ -57,6 +57,7 @@ import { PreJoinPanel } from "./pre-join";
 import { CallFeatures, CaptionSender } from "./call-features";
 import { CallTabs, useCallTab, waitingCount, type CallTab } from "./call-tabs";
 import { useMenuKeys } from "../menu-keys";
+import { useToolbarKeys } from "../toolbar-keys";
 import { useMedia } from "../use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import "@/app/calls.css";
@@ -438,12 +439,13 @@ function Controls({
   side: { badge: number; open: () => void } | null;
 }) {
   const t = useT();
+  const bar = useToolbarKeys<HTMLDivElement>();
   const video = videoAllowed(view.mode);
   const supported = mediaSupported();
   // Enough screens are shared already (by others or another device of this person).
   const screensFull = !view.screen && screensShared(view) >= CALL_MAX_SCREENS;
   return (
-    <div className="call-controls call-toolbar" role="toolbar" aria-label={t("Anruf steuern", "Call controls")}>
+    <div ref={bar} className="call-controls call-toolbar" role="toolbar" aria-label={t("Anruf steuern", "Call controls")}>
       <div className="call-toolbar-main">
         {view.speaker && supported && (
           <>

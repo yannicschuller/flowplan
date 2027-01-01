@@ -246,6 +246,16 @@ test("the settings dialog leaves the call running: shortcuts, focus, camera, han
   const mic = panel.getByRole("button", { name: /^(Mikrofon an|Stummschalten)$/, includeHidden: true });
   const dialogs = page.getByRole("dialog", { name: "Geräte und Einstellungen" });
 
+  // The bar is one Tab stop, the arrow keys move between its buttons.
+  await expect(panel.getByRole("toolbar", { name: "Anruf steuern" }).locator("button[tabindex='0']")).toHaveCount(1);
+  await mic.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("button", { name: "Audioeinstellungen" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(panel.getByRole("button", { name: "Auflegen" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(mic).toBeFocused();
+
   // Opened with the keyboard from "Mehr": the camera stays off and the preview says so.
   await panel.getByRole("button", { name: "Mehr", exact: true }).focus();
   await page.keyboard.press("Enter");

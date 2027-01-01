@@ -126,6 +126,34 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(current.getByText("12 new customers")).toBeVisible();
   await expect.poll(async () => (await display.get("state")).present.index).toBe(1);
+  if (!phone) {
+    // The arrows turn the slides, also after a click on a button of the bar.
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await page.keyboard.press("ArrowRight");
+    await expect(current.getByText("Two hires")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    // Reached with Tab the bar is one stop, and they move between its buttons.
+    await page.getByRole("button", { name: "Stop", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    await page.keyboard.press("PageDown");
+    await expect(current.getByText("Two hires")).toBeVisible();
+    await page.keyboard.press("PageUp");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    // At the last slide the focus stays: the next Enter does not zoom.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(next).toBeDisabled();
+    await page.keyboard.press("Enter");
+    await expect(next).toBeFocused();
+    await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    await page.keyboard.press("PageUp");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+  }
   // The pointer goes out as part of a slide's place, zoom with it.
   const box = (await page.locator(".present-remote-current .present-remote-area").boundingBox())!;
   const pointed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(`/api/displays/present/${shown.id}`) && !!r.postDataJSON().pointer);

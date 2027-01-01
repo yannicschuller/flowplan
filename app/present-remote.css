@@ -321,6 +321,10 @@ body:has(.call-bar) .present-bar {
   min-width: 132px;
   min-height: 48px;
 }
+.present-remote-tools button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
 .present-remote-hint {
   grid-area: hint;
   justify-content: center;
