@@ -2142,7 +2142,7 @@ const fileVersionScenes: Scene[] = [
     id: "pdf-side-panel",
     group: "Dialogs",
     title: "PDF side panel with annotations",
-    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "lib/ink/bar-rows.ts", "app/side-panel.css"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (side panel)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });

@@ -30901,6 +30901,28 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+/* All the texts it may have, unseen: the width of the widest. */
+.ink-status[data-texts] {
+  text-align: end;
+}
+.ink-status[data-texts]::after {
+  content: attr(data-texts);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+/* The annotating bar of a PDF in more than one row (lib/ink/bar-rows.ts): its
+   end closes the first row, these groups come after it. Phones have one row. */
+@media (min-width: 601px) {
+  .ink-toolbar > [data-below] {
+    order: 2;
+  }
+  .ink-toolbar > [data-below] ~ .ink-end {
+    order: 1;
+  }
+}
 .ink-toolbar .ink-done {
   display: flex;
   align-items: center;
