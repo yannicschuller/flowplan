@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Bibliothek: Was du in ein Buch oder Kapitel erfasst, wird dort eine eigene Seite, statt unsichtbar in der Beschreibung zu landen. Bei einem Buch kommt sie ins Kapitel „Eingang“.",
+  "en": "Library: what you capture into a book or chapter becomes a page of its own there instead of ending up unseen in the description. For a book it goes into the chapter “Inbox”.",
+  "fr": "Bibliothèque : ce que vous capturez dans un livre ou un chapitre y devient une page à part entière au lieu de finir, invisible, dans la description. Pour un livre, elle va dans le chapitre « Boîte de réception ».",
+  "zh": "资料库：快速记录到书或章节的内容会成为其中的独立页面，而不再不显眼地落入描述中。选择书时，页面会放入“收件箱”章节。",
+  "issues": [
+    2071
+  ]
+}

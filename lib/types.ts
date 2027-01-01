@@ -218,6 +218,9 @@ export type Field = {
   // – the conditions its picker opens with, on properties of the linked
   // database.
   pickerFilter?: import("./relation-default-filter").PickerFilter;
+  // "relation": "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts)
+  // – its records also show below the sub-pages of the record.
+  showWithSubPages?: boolean;
   relationField?: string;
   rollupField?: string;
   aggregate?: import("./rollups").RollupAggregate;
@@ -526,6 +529,8 @@ export type Bootstrap = {
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).
   discoveryFolds?: import("./discovery-folds").DiscoveryFolds;
+  // How these lists show their entries (#2011, lib/discovery-lists.ts).
+  discoveryLists?: import("./discovery-lists").DiscoveryLists;
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).

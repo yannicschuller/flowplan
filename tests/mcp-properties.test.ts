@@ -38,7 +38,7 @@ async function call(user: Identity, name: string, args: Record<string, unknown>)
   };
   return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
 }
-type FieldInfo = { id: string; name: string; type: string; options?: string[]; formula?: string; format?: string; decimals?: number; unit?: string; relationDatabaseId?: string; noTime?: boolean; multiple?: boolean; prefix?: string; aggregate?: string };
+type FieldInfo = { id: string; name: string; type: string; options?: string[]; formula?: string; format?: string; decimals?: number; unit?: string; relationDatabaseId?: string; showWithSubPages?: boolean; noTime?: boolean; multiple?: boolean; prefix?: string; aggregate?: string };
 const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false, answer.text);
@@ -197,6 +197,11 @@ test("add_property adds each common type, at a position, and a relation with a r
   assert.ok((await fields(people)).some((f) => f.name === "Projekte" && f.type === "relation" && f.relationPage === db));
   const rollup = await ok(benWrite, "add_property", { databaseId: db, name: "Durchschnittsalter", type: "rollup", relationProperty: "Mitwirkende", rollupProperty: "Alter", aggregate: "average" });
   assert.equal(rollup.property!.aggregate, "average");
+  // Its records with the sub-pages (#2013), and off again.
+  const shown = await ok(benWrite, "update_property", { databaseId: db, property: "Mitwirkende", showWithSubPages: true });
+  assert.equal(shown.property!.showWithSubPages, true);
+  assert.equal((await fields(db)).find((f) => f.name === "Mitwirkende")!.showWithSubPages, true);
+  assert.ok(!("showWithSubPages" in (await ok(benWrite, "update_property", { databaseId: db, property: "Mitwirkende", showWithSubPages: false })).property!));
   // Wrong inputs are refused with a clear message.
   const noTarget = await call(benWrite, "add_property", { databaseId: db, name: "Ohne Ziel", type: "relation" });
   assert.equal(noTarget.error, true);

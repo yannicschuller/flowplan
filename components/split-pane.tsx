@@ -394,6 +394,7 @@ export function SplitPane({
           page={data.page}
           pages={pages}
           recordParents={recordParents}
+          linkedOf={{ taxonomy, meta: data.properties, members, records: { userId, pages, ai, onChanged: reload, onError } }}
           onOpen={(id) => onOpenPage(id)}
           onAdd={editable && canCreatePages ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
         />

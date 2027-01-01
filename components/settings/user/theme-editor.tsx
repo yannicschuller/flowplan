@@ -135,6 +135,10 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
             <span>{t("Beschreibung (Englisch)", "Description (English)")}</span>
             <textarea rows={2} maxLength={300} value={theme.description?.en ?? ""} onChange={(e) => setTheme({ ...theme, description: { ...theme.description, en: e.target.value } })} />
           </label>
+          <label className="theme-editor-text">
+            <span>{t("Beschreibung (Deutsch, optional)", "Description (German, optional)")}</span>
+            <textarea rows={2} maxLength={300} value={theme.description?.de ?? ""} lang="de" onChange={(e) => setTheme({ ...theme, description: { en: theme.description?.en ?? "", de: e.target.value } })} />
+          </label>
         </fieldset>
 
         <fieldset>

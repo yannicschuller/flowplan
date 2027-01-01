@@ -24,16 +24,19 @@ import { useTitleSave, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
+import { DiscoveryGroups } from "./discovery-groups";
 import { loadView } from "./load-view";
 import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
 import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { listedSubPages } from "@/lib/linked-pages";
+import { linkedSubPageGroups } from "@/lib/linked-sub-pages";
+import { SubPageFold } from "./linked-sub-pages";
 import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
 import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { hasChosenIcon, shownPageIcon } from "@/lib/page-link-icons";
-import type { PageMeta } from "@/lib/page-properties";
+import { contextOf, type PageMeta } from "@/lib/page-properties";
 import type { AiRoute } from "@/lib/ai/device";
 import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
 import type { Page } from "@/lib/types";
@@ -44,6 +47,8 @@ type Act = (b: Record<string, unknown>) => Promise<unknown>;
 const command = (body: Record<string, unknown>) => api("/api/command", body);
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
+// The records of relations that show with the sub-pages (#2013).
+const PageLinkedSubPages = dynamic(() => loadView(() => import("./page-linked-sub-pages").then((m) => ({ default: m.PageLinkedSubPages }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];
 
 // The classes of the page's <article class="page-content …">.
@@ -346,7 +351,7 @@ export function PageMetaBar(props: {
   );
 }
 
-export type Backlink = { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string };
+export type Backlink = { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string; space?: { id: string; name: string } };
 
 // Below the page: related pages, unlinked mentions and the pages linking
 // here – each unless it is turned off (#1015).
@@ -376,14 +381,16 @@ export function PageDiscovery({
   // Each panel on its own (#1015, lib/discovery-panels.ts): turned off it
   // is neither shown nor loaded.
   const shown = useDiscoveryPanels();
+  // One the text shows as a block (#2011) is not repeated here.
+  const { lists } = useDocumentLinks(documentKey(page.id));
   if (!shown.related && !shown.backlinks && !shown.mentions) return null;
   return (
     <div className="backlinks">
       {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} pageFold />}
-      {!closed && shown.mentions && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
+      {!closed && shown.mentions && !lists.has("mentions") && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
       {/* "Auf Whiteboards" (#1072): boards with a card or pin of the page. */}
       {!closed && shown.backlinks && <OnWhiteboards key={`boards-${page.id}`} pageId={page.id} />}
-      {shown.backlinks && !!backlinks?.length && <LinkedFrom backlinks={backlinks} onOpen={onOpenBacklink} />}
+      {shown.backlinks && !lists.has("backlinks") && !!backlinks?.length && <LinkedFrom backlinks={backlinks} onOpen={onOpenBacklink} />}
     </div>
   );
 }
@@ -412,13 +419,17 @@ function LinkedFrom({ backlinks, onOpen }: { backlinks: Backlink[]; onOpen: (lin
         </button>
       </h3>
       <div id={bodyId} className="linked-from-list" hidden={collapsed}>
-        {backlinks.map((p) => (
-          <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpen(p)}>
-            <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
-            {p.title}
-            {p.pageTitle && <small className="muted">{p.pageTitle}</small>}
-          </button>
-        ))}
+        <DiscoveryGroups list="backlinks" items={backlinks}>
+          {(items, grouped) =>
+            items.map((p) => (
+              <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpen(p)}>
+                <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
+                {p.title}
+                {p.pageTitle && grouped !== "database" && <small className="muted">{p.pageTitle}</small>}
+              </button>
+            ))
+          }
+        </DiscoveryGroups>
       </div>
     </section>
   );
@@ -432,12 +443,15 @@ export function SubPages({
   page,
   pages,
   recordParents,
+  linkedOf,
   onOpen,
   onAdd,
 }: {
   page: Page;
   pages: Page[];
   recordParents: { pageId: string; rowId: string }[] | undefined;
+  // For the records of its relations that show here too (#2013).
+  linkedOf: { taxonomy: Parameters<typeof PagePropertyBar>[0]["taxonomy"]; meta: PageMeta | undefined; members: Member[]; records: NonNullable<Parameters<typeof PagePropertyBar>[0]["records"]> };
   onOpen: (id: string) => void;
   // Shown while the page is editable.
   onAdd?: () => void;
@@ -456,24 +470,34 @@ export function SubPages({
     pref,
     linked,
   );
-  if (!listed.length && !onAdd) return null;
+  const { taxonomy, meta } = linkedOf;
+  const groups = taxonomy && meta?.related ? linkedSubPageGroups(contextOf(taxonomy.properties, page.space_id), meta.values, meta.related, pref, linked) : [];
+  if (!listed.length && !groups.length && !onAdd) return null;
+  const list = listed.map((p) => (
+    <button key={p.id} onClick={() => onOpen(p.id)}>
+      <PageIcon name={shownPageIcon(p.icon, p.kind)} />
+      {p.title}
+      {p.offline && <OfflineMark state={p.offline} />}
+      <ArrowUpRight />
+    </button>
+  ));
   return (
     <div className="subpages">
-      {listed
-        .map((p) => (
-          <button key={p.id} onClick={() => onOpen(p.id)}>
-            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
-            {p.title}
-            {p.offline && <OfflineMark state={p.offline} />}
-            <ArrowUpRight />
-          </button>
-        ))}
+      {/* A heading to fold them once linked records follow (#2013). */}
+      {groups.length > 0 && listed.length > 0 ? (
+        <SubPageFold foldKey="page:" level="h2" heading={t("Unterseiten", "Sub-pages")} count={listed.length}>
+          {list}
+        </SubPageFold>
+      ) : (
+        list
+      )}
       {onAdd && (
         <button className="text-button" onClick={onAdd}>
           <Plus size={16} />
           {t("Unterseite hinzufügen", "Add sub-page")}
         </button>
       )}
+      {groups.length > 0 && <PageLinkedSubPages key={page.id} groups={groups} records={linkedOf.records} members={linkedOf.members} />}
     </div>
   );
 }

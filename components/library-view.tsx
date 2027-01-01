@@ -8,16 +8,16 @@
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
 import { formatHeaders } from "@/lib/document-format";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
-import { ArrowLeft, BookOpen, Books, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, BookOpen, Books, GearSix, Lock, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { SearchFailed } from "./load-state";
 import { PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { CoverFrame } from "./cover-frame";
-import { SpaceIcon } from "./space-appearance";
+import { SpaceIcon, SubspaceIcon } from "./space-appearance";
 import { ReadOnlyDocument } from "./read-only-document";
 import { BookCard, Contents, ContentsPage, chapterHref, pagesLabel, untitled } from "./library-parts";
 import { LibraryCreateDialog, type LibraryCreate } from "./library-create-dialog";
@@ -36,6 +36,7 @@ import {
   type LibraryBook,
   type LibraryChapter,
 } from "@/lib/library";
+import { subspaceHash } from "@/lib/subspace-tree";
 import { titleInField } from "@/lib/untitled";
 import type { Page, Space } from "@/lib/types";
 
@@ -46,6 +47,7 @@ const pageHref = (id: string) => pageLocationHash({ pageId: id });
 const editHref = (id: string) => pageLocationHash({ pageId: id, edit: true });
 export default function LibraryView({
   space,
+  subspaces = [],
   pages,
   bookId,
   chapterId = null,
@@ -62,6 +64,8 @@ export default function LibraryView({
   onRename,
 }: {
   space: Space;
+  // The sub-spaces directly in it that the person sees (#2014).
+  subspaces?: Space[];
   // The workspace's live pages the person may see (titles decrypted).
   pages: Page[];
   bookId: string | null;
@@ -146,6 +150,7 @@ export default function LibraryView({
                 {" · "}
                 {pagesLabel(t, books.reduce((n, b) => n + b.pages, 0))}
               </p>
+              {space.description && <p>{space.description}</p>}
               {manage && onManageShelf && <WhoCanSee space={space} workspaceOwner={workspaceOwner} onManage={onManageShelf} />}
             </div>
           )}
@@ -189,14 +194,19 @@ export default function LibraryView({
               hrefOf={(c) => chapterHref(space.id, book.page.id, c.page)}
               onAdd={canEdit ? (c) => setCreate(newPageIn(c as LibraryChapter<Page>)) : undefined}
             />
-          ) : books.length ? (
-            <ul className="library-books" aria-label={t("Bücher", "Books")}>
-              {books.map((b) => (
-                <li key={b.page.id}>
-                  <BookCard book={b} spaceId={space.id} clock={clock} />
-                </li>
-              ))}
-            </ul>
+          ) : books.length || subspaces.length ? (
+            <>
+              {books.length > 0 && (
+                <ul className="library-books" aria-label={t("Bücher", "Books")}>
+                  {books.map((b) => (
+                    <li key={b.page.id}>
+                      <BookCard book={b} spaceId={space.id} clock={clock} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {subspaces.length > 0 && <Subspaces subspaces={subspaces} pages={pages} />}
+            </>
           ) : (
             <EmptyState
               icon={<Books />}
@@ -211,6 +221,32 @@ export default function LibraryView({
       )}
       <LibraryCreateDialog create={create} shelf={space.name} onClose={() => setCreate(null)} onCreate={created} />
     </div>
+  );
+}
+
+// The sub-spaces of the shelf, never part of its books (#2014): each opens
+// as its own library or overview page.
+function Subspaces({ subspaces, pages }: { subspaces: Space[]; pages: Page[] }) {
+  const t = useT();
+  const id = useId();
+  return (
+    <section className="subspace-section library-subspaces" aria-labelledby={id}>
+      <h2 id={id}>{t("Unterbereiche", "Sub-spaces")}</h2>
+      <div className="subspace-children">
+        {subspaces.map((sub) => (
+          <div key={sub.id} className="subspace-card">
+            <a className="subspace-card-head" href={`#${sub.library ? libraryHash(sub.id) : subspaceHash(sub.id)}`}>
+              <SubspaceIcon space={sub} />
+              <span className="subspace-card-name">{sub.name}</span>
+              {sub.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+              <span className="subspace-card-count">
+                {pagesLabel(t, pages.filter((p) => p.space_id === sub.id).length)} <ArrowRight size={13} aria-hidden />
+              </span>
+            </a>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -590,9 +626,11 @@ export function WhoCanSee({ space, workspaceOwner, onManage }: { space: Space; w
       <Dropdown.Portal>
         <MenuContent className="dropdown library-who-menu" align="end" sideOffset={4} collisionPadding={12}>
           <p className="library-who-note">
-            {space.visibility === "team"
-              ? t("Alle Mitglieder des Arbeitsbereichs sehen dieses Regal.", "Every member of the workspace sees this shelf.")
-              : t("Nur Personen und Gruppen mit Zugriff auf den Bereich sehen dieses Regal.", "Only people and groups with access to the space see this shelf.")}{" "}
+            {space.visibility === "team" && space.parent_id
+              ? t("Alle, die den übergeordneten Bereich sehen, sehen dieses Regal.", "Everyone who sees the parent space sees this shelf.")
+              : space.visibility === "team"
+                ? t("Alle Mitglieder des Arbeitsbereichs sehen dieses Regal.", "Every member of the workspace sees this shelf.")
+                : t("Nur Personen und Gruppen mit Zugriff auf den Bereich sehen dieses Regal.", "Only people and groups with access to the space see this shelf.")}{" "}
             {t("Einzelne Bücher teilst du über „Teilen“ der Seite.", "Single books are shared with “Share” on their page.")}
           </p>
           <Dropdown.Item className="dropdown-item" onSelect={onManage}>

@@ -15,6 +15,8 @@ import { doneRule, isDone, writableDueField } from "./database-settings-schema";
 import { databaseSettings } from "./database-settings";
 import { undoRecordCompletion } from "./completion-undo";
 import { cleanHtml, escaped, htmlJson, htmlState } from "./document-server";
+import { captureParent, capturesAsPage } from "./library-capture";
+import { captureDraft } from "./task-draft-due";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { appendBlocks, appendTask as appendTaskItem, taskItemJson } from "./task-append";
 import { indexPageTasks, syncDocTasks } from "./doc-tasks";
@@ -84,8 +86,10 @@ async function dueField(user: Identity, page: Page) {
   return writableDueField(fields, await databaseSettings(page.id), writable);
 }
 
-// A sub page of a document with the given content (inside a transaction).
-export async function subPage(writer: Identity, target: Page, title: string, html: string) {
+// A sub page of a document with the given content (inside a transaction);
+// for a book of a library in its chapter for captures (#2071).
+export async function subPage(writer: Identity, into: Page, title: string, html: string) {
+  const target = await captureParent(writer, into);
   const created = (await command(
     writer,
     { action: "page.create", workspaceId: target.workspace_id, spaceId: target.space_id, parentId: target.id, title: title.slice(0, 300), kind: "document" },
@@ -111,6 +115,11 @@ async function appendTask(writer: Identity, page: Page, text: string, due?: stri
   await audit(writer.id, "task.create", page.id);
   return result.publish;
 }
+// The page a captured task is added to: the target, or for a book or chapter
+// of a library a new page named like the task (#2071).
+async function taskPage(writer: Identity, page: Page, title: string) {
+  return page.kind === "document" && (await capturesAsPage(writer, page)) ? await requirePage(writer, await subPage(writer, page, title, ""), true) : page;
+}
 // Text and media at the end of an entry's document (#1930).
 async function appendToEntry(writer: Identity, page: Page, row: Row, html: string) {
   await ensureRowDocument(row);
@@ -132,11 +141,11 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
     const afterCommit: (() => unknown)[] = [];
     const added = await transaction(
       async () =>
-        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}), ...(input.fields ? { fields: input.fields } : {}), ...(input.templateId !== undefined ? { templateId: input.templateId } : {}) }, afterCommit, row),
+        await captureWithShorthand(writer, row ? page : await taskPage(writer, page, captureDraft(input.title, { today: input.today!, locale: input.locale, zone: input.zone }).title || input.title), { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}), ...(input.fields ? { fields: input.fields } : {}), ...(input.templateId !== undefined ? { templateId: input.templateId } : {}) }, afterCommit, row),
       writer,
     );
     for (const done of afterCommit) done();
-    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}), ...(added.skipped?.length ? { skipped: added.skipped } : {}) };
+    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(added.pageId, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}), ...(added.skipped?.length ? { skipped: added.skipped } : {}) };
   }
   if (row && action === "capture.note") {
     let publish: () => void = () => {};
@@ -164,11 +173,13 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
     // More text stays with the task, below its line.
     await requirePage(writer, page.id, true);
     let publish: () => void = () => {};
+    let into = page;
     await transaction(async () => {
-      publish = await appendTask(writer, page, input.title.replace(/\s+/g, " ").slice(0, 500), input.due, input.text, row);
+      if (!row) into = await taskPage(writer, page, input.title);
+      publish = await appendTask(writer, into, input.title.replace(/\s+/g, " ").slice(0, 500), input.due, input.text, row);
     }, writer);
     publish();
-    return { pageId: page.id, ...(row ? { rowId: row.id } : {}), url: url(page.id, row?.id) };
+    return { pageId: into.id, ...(row ? { rowId: row.id } : {}), url: url(into.id, row?.id) };
   }
   const pageId = await transaction(async () => await subPage(writer, page, input.title, textHtml(input.text || "")), writer);
   return { pageId, url: url(pageId) };

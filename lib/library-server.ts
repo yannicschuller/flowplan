@@ -18,6 +18,7 @@ import { lockedPageIds } from "./journal-extras";
 import { libraryBooks, libraryIndex, libraryShelves, readingNow, type LibraryBook, type LibraryPlace } from "./library";
 import { isGuest, memberRole, pageRole, requireMember, spaceRole, workspaceRoles } from "./permissions";
 import { SPACE_ORDER } from "./space-order";
+import { inTreeOrder } from "./subspace-tree";
 import { MARK_START, searchWorkspace, type SearchResult } from "./search-index";
 import { foldText } from "./search-store";
 import type { Identity, Page, Space } from "./types";
@@ -74,16 +75,16 @@ export async function spaceLibrary(user: Identity, spaceId: string) {
 
 // The spaces shown as a library that the person sees (they may open the
 // space or a page of it is shared with them) and their readable pages: two
-// queries for all shelves, whatever their size. With the workspace as a
+// queries for all shelves, whatever their size. In the sidebar's order, a
+// sub-space (#2014) after the space it sits in; `stored` are the workspace's
+// spaces, for where a sub-space gets its access from – never for an answer. With the workspace as a
 // library (#564, lib/workspace-navigation.ts) every space is a shelf.
 export async function libraryPages(user: Identity, workspaceId: string) {
   await requireMember(user, workspaceId);
   const nav = await workspaceNavigation(workspaceId);
-  const spaces = spacesAsShown(
-    await all<Space>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL${nav.library ? "" : " AND library=1"} ORDER BY ${SPACE_ORDER}`, workspaceId),
-    nav,
-  );
-  if (!spaces.length) return { spaces, pages: [] as Page[] };
+  const stored = spacesAsShown(await all<Space>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`, workspaceId), nav);
+  const spaces = inTreeOrder(stored).filter((s) => s.library);
+  if (!spaces.length) return { spaces, pages: [] as Page[], stored };
   const pages = await readable(
     user,
     workspaceId,
@@ -95,7 +96,7 @@ export async function libraryPages(user: Identity, workspaceId: string) {
   const withPages = new Set(pages.map((p) => p.space_id));
   const shown = await filterAsync(spaces, async (s) => withPages.has(s.id) || !!(await spaceRole(user, s)));
   const ids = new Set(shown.map((s) => s.id));
-  return { spaces: shown, pages: pages.filter((p) => ids.has(p.space_id)) };
+  return { spaces: shown, pages: pages.filter((p) => ids.has(p.space_id)), stored };
 }
 
 // Who may open a shelf's sharing (the space's settings with its access per
@@ -108,8 +109,8 @@ async function canManage(user: Identity, space: Space) {
 // The library's start: the person's own shelves and the shared ones, each
 // with its books, and "Weiterlesen" – the page visited last per book.
 export async function libraryOverview(user: Identity, workspaceId: string) {
-  const { spaces, pages } = await libraryPages(user, workspaceId);
-  const { personal, shared } = libraryShelves(spaces, pages, user.id);
+  const { spaces, pages, stored } = await libraryPages(user, workspaceId);
+  const { personal, shared } = libraryShelves(spaces, pages, user.id, stored);
   const visits = spaces.length
     ? (await all<{ page_id: string; seen_at: number }>(
         `SELECT v.page_id,v.seen_at FROM page_visits v JOIN pages p ON p.id=v.page_id
