@@ -10,7 +10,8 @@ import { holdRequests } from "./held-upload";
 // answered by the test (no transcription service needed).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-type Options = { status?: Record<string, unknown>; settings?: Record<string, unknown> };
+// `record`: in the text of a database's record, which opens as a dialog.
+type Options = { status?: Record<string, unknown>; settings?: Record<string, unknown>; record?: boolean };
 async function openMeeting(page: Page, options: Options = {}) {
   const meetingId = randomUUID();
   const date = "2026-11-11";
@@ -43,16 +44,14 @@ async function openMeeting(page: Page, options: Options = {}) {
   );
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const { id } = await (
-    await page.request.post("/api/command", {
-      headers: { origin },
-      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Besprechung ${Date.now()}`, kind: "document" },
-    })
-  ).json();
-  await page.goto(`/#page=${id}`);
+  const create = async (data: Record<string, unknown>) => (await page.request.post("/api/command", { headers: { origin }, data })).json();
+  const { id } = await create({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Besprechung ${Date.now()}`, kind: options.record ? "database" : "document" });
+  const row = options.record ? `&row=${(await create({ action: "row.create", pageId: id, cells: { title: "Wochentermin" } })).id}` : "";
+  await page.goto(`/#page=${id}${row}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
   await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
-  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const text = options.record ? ".record-dialog .ProseMirror" : ".page-layout .ProseMirror";
+  const editor = options.record ? page.locator(text) : page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
   const segments = [
     ["s1", 3, "Willkommen, heute geht es um das Budget mit Herrn Mayr."],
@@ -67,10 +66,13 @@ async function openMeeting(page: Page, options: Options = {}) {
       .map(([sid, start, text, hidden]) => `<p data-segment="${sid}" data-start="${start}" data-end="${start + 8}" data-speaker="Ada" data-track="me" data-session="1"${hidden ? ' data-hallucination="1"' : ""}>${text}</p>`)
       .join("") +
     `</div></div></div><p></p>`;
-  await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } };
-    dom.editor.commands.insertContent(content);
-  }, html);
+  await page.evaluate(
+    ([content, text]) => {
+      const dom = document.querySelector(text) as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } };
+      dom.editor.commands.insertContent(content);
+    },
+    [html, text],
+  );
   const block = page.locator(".meeting-block").first();
   await expect(block.locator(".meeting-head")).toBeVisible();
   return { block, editor, boot };
@@ -481,6 +483,22 @@ test("a meeting as a full page: “Zurück” at the top left, Escape and back m
   await block.getByText("Budget umsetzen").click();
   await page.keyboard.press("Escape");
   await expect(block).not.toHaveClass(/meeting-expanded/);
+});
+
+// The record's dialog hears Escape before the meeting does (#2081).
+test("a meeting as a full page in a record: Escape makes it small again, the record stays", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "A keyboard.");
+  const { block } = await openMeeting(page, { record: true });
+  const record = page.locator(".modal.record-dialog");
+  const size = block.getByRole("button", { name: "Als ganze Seite", exact: true });
+  for (const caret of [true, false]) {
+    await size.click();
+    await expect(block).toHaveClass(/meeting-expanded/);
+    if (caret) await block.getByText("Budget umsetzen").click();
+    await page.keyboard.press("Escape");
+    await expect(block).not.toHaveClass(/meeting-expanded/);
+    await expect(record).toBeVisible();
+  }
 });
 
 test("asking the meeting shows that it reads, and never the last answer below a new question", async ({ page }) => {

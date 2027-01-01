@@ -40,8 +40,9 @@ function useViewportWidth() {
   return width;
 }
 
-// Dialogs, menus and lists that take Escape themselves.
-const OWN_ESCAPE = '[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], .dropdown';
+// Dialogs, menus and lists that take Escape themselves, and a meeting as a
+// full page.
+const OWN_ESCAPE = '[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], .dropdown, .meeting-expanded';
 const editableTarget = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest("input, textarea, select, [contenteditable=true]");
 
