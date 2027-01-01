@@ -21722,10 +21722,11 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   background: var(--paint-red-95-2);
   color: var(--danger);
 }
+/* Lines of 18 px: 6 px between them keep the links' centres 24 px apart. */
 .live-strip-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
+  gap: 6px 10px;
   margin: 2px 0 0;
   padding: 0;
   list-style: none;

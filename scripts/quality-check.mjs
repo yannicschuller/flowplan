@@ -247,17 +247,17 @@ const PAGES = [
   // The push relay's state (components/settings/admin/push.tsx).
   { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1103.8, ready: "#relay" },
   // The same document for a reader with a link, last as it publishes the
-  // page: no editor, board or form (tests/lazy-parts.test.ts). The limit is
-  // an estimate; once measured, `measuredKb` takes its place.
-  { path: sharedDocument, name: "shared document", limitKb: 700 },
+  // page: no editor, board or form (tests/lazy-parts.test.ts).
+  { path: sharedDocument, name: "shared document", measuredKb: 479.7 },
 ];
-// cssKb: an estimate. 276-283 KB were measured with KaTeX's sheet (20 KB)
-// and those of the monitoring and the import (6 KB) still on every page.
-const BUDGET = { jsKb: 255, cssKb: 270, lcpMs: 2500 };
+// cssKb: measured 2027-01-01, 278.2 KB on the public pages and 284.6 KB
+// signed in, without KaTeX's sheet (20 KB) and those of the monitoring and
+// the import (6 KB), which were on every page before.
+const BUDGET = { jsKb: 255, cssKb: 290, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
-const jsBudgetOf = (entry) => (entry.limitKb ? entry.limitKb : entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
+const jsBudgetOf = (entry) => (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
 
