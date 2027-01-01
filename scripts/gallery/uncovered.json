@@ -25,7 +25,6 @@
     "components/media-duplicates.tsx",
     "components/media-picker.tsx",
     "components/media-target-dialog.tsx",
-    "components/meeting-block.tsx",
     "components/meeting-popover.tsx",
     "components/member-rename.tsx",
     "components/meta-scope.tsx",

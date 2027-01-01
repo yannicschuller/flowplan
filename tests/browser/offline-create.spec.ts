@@ -242,7 +242,9 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   await expect
     .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as unknown[]).length, { timeout: 30_000 })
     .toBe(2);
-  expect(String((await (await page.request.get(`/api/pages/${fromTemplate}`)).json()).html)).toContain("Besprechung");
+  await expect
+    .poll(async () => String((await (await page.request.get(`/api/pages/${fromTemplate}`)).json()).html || ""), { timeout: 30_000 })
+    .toContain("Besprechung");
   // The marks are gone; nothing waits on the device.
   await openNavigation(page, info);
   await expect(page.locator(".offline-mark")).toHaveCount(0, { timeout: 15_000 });

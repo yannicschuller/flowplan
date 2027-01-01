@@ -20,10 +20,12 @@ async function pass(page: Page, ms: number, step = 1000) {
   for (let done = 0; done < ms; done += step) await page.clock.runFor(Math.min(step, ms - done));
 }
 // The clock moves on in steps until the text is there: the answers come in
-// real time, whatever the page's clock says.
+// real time, whatever the page's clock says. Large steps: every stream here
+// ends at once, and the page waits longer each time before it asks again, at
+// random up to 24 s on its clock after the fifth (#1249).
 const appears = async (page: Page, text: string) =>
   await expect
-    .poll(async () => (await page.clock.runFor(500), await page.getByText(text).first().isVisible()), { intervals: [150], message: text })
+    .poll(async () => (await page.clock.runFor(2000), await page.getByText(text).first().isVisible()), { intervals: [150], message: text })
     .toBe(true);
 
 test("pairs with a code, stays paired, and forgets everything when it is removed", async ({ page }) => {
@@ -460,10 +462,13 @@ test("a call sent to the room: it joins by itself, silent until a press here, an
   await appears(page, "Sent by Cem Yilmaz");
   server.state = state(inRoom);
   server.events.push({ event: "state" });
+  // Its scene fades out on the page's clock, once the page heard of it: the
+  // clock goes on until it is gone. (The words alone may still be the ones
+  // of the first call's end.)
+  await expect
+    .poll(async () => (await page.clock.runFor(500), await button(page, "End it here").count()), { intervals: [150] })
+    .toBe(0);
   await appears(page, "The call on this display has ended.");
-  // The call's scene fades out on the page's clock.
-  await pass(page, 1000);
-  await expect(button(page, "End it here")).toHaveCount(0);
   expect(bodies("call/leave")).toHaveLength(1);
 });
 test("a call sent to one's own display: watch and listen, no microphone; a recording asks a room first", async ({ page }) => {

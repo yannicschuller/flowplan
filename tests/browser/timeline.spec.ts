@@ -403,6 +403,38 @@ test("one-day records as bars (#823): the setting turns the diamond into a one-d
     await f.cleanup();
   }
 });
+// #1249: a change of someone else's that was shown behind the open dialog
+// already went over silently – the save carried the newest version.
+test("a period changed by someone else while its dialog is open is not overwritten unasked", async ({ page }, info) => {
+  const f = await fixture(page, `Timeline dialog ${info.project.name} ${Date.now()}`);
+  const dates = async () => {
+    const { cells } = (await f.read()).rows.find((r: any) => r.id === f.a.id);
+    return [cells.start, cells.end];
+  };
+  try {
+    await page.goto(`/#page=${f.source.id}`);
+    const timeline = page.getByRole("region", { name: "Timeline", exact: true });
+    await timeline.getByRole("button", { name: "Zeitraum für Plan bearbeiten", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Zeitraum bearbeiten", exact: true });
+    await dialog.getByLabel("Beginn", { exact: true }).fill("2026-09-27");
+    await dialog.getByLabel("Ende", { exact: true }).fill("2026-09-29");
+    const row = (await f.read()).rows.find((r: any) => r.id === f.a.id);
+    await f.command({ action: "row.update", pageId: f.source.id, rowId: f.a.id, version: row.version, cells: { start: "2026-09-24", end: "2026-09-25" } });
+    // The other change is on the screen before this one is saved.
+    await expect(page.locator(`[data-row-id="${f.a.id}"] .timeline-range-body`)).toHaveAttribute("aria-label", /2026-09-24 bis 2026-09-25/);
+    const save = dialog.getByRole("button", { name: "Zeitraum speichern", exact: true });
+    await save.click();
+    await expect(dialog.getByRole("alert")).toContainText("inzwischen geändert");
+    expect(await dates()).toEqual(["2026-09-24", "2026-09-25"]);
+    await expect(dialog.getByLabel("Beginn", { exact: true })).toHaveValue("2026-09-27");
+    // Knowing that, it goes over it.
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    expect(await dates()).toEqual(["2026-09-27", "2026-09-29"]);
+  } finally {
+    await f.cleanup();
+  }
+});
 test("timeline conflicts retain date drafts, remote changes cancel active gestures and locked views remain locally navigable", async ({
   page,
 }, info) => {

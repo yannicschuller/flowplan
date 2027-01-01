@@ -83,7 +83,10 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
     type: "table",
     columnWidths: { title: 600 },
   });
-  for (let i = 1; i <= 12; i++)
+  // Enough below the first screen for the swipe up further down: with 12 rows
+  // the page ended 56 to 102 px below, depending on when the first row was
+  // scrolled to.
+  for (let i = 1; i <= 24; i++)
     await command({
       action: "row.create",
       pageId: id,
@@ -92,7 +95,7 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
   await page.goto(`/#page=${id}`);
   const scroller = page.locator(".data-table-scroll");
   const title = page.locator('th[data-field-id="title"]');
-  await expect(page.locator("tbody tr")).toHaveCount(12);
+  await expect(page.locator("tbody tr")).toHaveCount(24);
   await page.locator("tbody tr").first().evaluate((el) => el.scrollIntoView({ block: "start" }));
   await settled(page);
   const viewport = page.viewportSize()!;
