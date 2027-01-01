@@ -636,6 +636,7 @@ test("tool panels: tap the pen again, favourites, eraser kinds and clearing the 
   // the top, where "nach vorne" is off, on the button beside; the row that
   // leaves hands it to the next one, and "Fertig" leads back to the pencil.
   await expect(list.locator(".ink-panel-favs button:focus")).toHaveCount(1);
+  if (info.project.name === "mobile") expect(await smallTargets(list)).toEqual([]);
   const rows = list.locator(".ink-panel-favs li");
   const count = await rows.count();
   const name = "Stift, Rot, 3,2 pt";
@@ -703,6 +704,14 @@ test("phones: a tool's panel is a sheet with the tool's name; a tap beside, back
   await tool("Stift").tap();
   await expectSheet(page, panel("Stift"), "Stift");
   expect(await smallTargets(panel("Stift"))).toEqual([]);
+  // The own colour opens inside the sheet, its hue is as easy to hit.
+  const own = panel("Stift").getByRole("button", { name: "Eigene Farbe …", exact: true });
+  const hue = panel("Stift").getByRole("slider", { name: "Farbton" });
+  await own.tap();
+  await expect(hue).toBeVisible();
+  expect(await smallTargets(panel("Stift"))).toEqual([]);
+  await own.tap();
+  await expect(hue).toHaveCount(0);
   await page.touchscreen.tap(width / 2, 30);
   await expect(panel("Stift")).toHaveCount(0);
 

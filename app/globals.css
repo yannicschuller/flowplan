@@ -28117,12 +28117,13 @@ h3 .block-reactions {
 }
 .wb-icon-colors {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 10px 0;
 }
 .wb-icon-colors button {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 2px solid var(--bg);
   box-shadow: 0 0 0 1px var(--border);
@@ -46698,9 +46699,28 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   .notebook-selection-actions {
     margin-left: 0;
   }
+  .notebook-search input {
+    min-height: var(--control-touch);
+  }
+  .notebook-search-count .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  /* The tools below the title: beside it, six for a finger leave it no room. */
+  .notebook-outline-entry {
+    flex-wrap: wrap;
+  }
+  .notebook-outline-open {
+    flex-basis: 100%;
+    min-height: var(--control-touch);
+  }
+  .notebook-outline-tools {
+    flex: 1;
+    justify-content: flex-end;
+  }
   .notebook-outline-tools .icon-button {
-    width: 36px;
-    height: 36px;
+    flex: 0 1 var(--control-touch);
+    height: var(--control-touch);
   }
 }
 

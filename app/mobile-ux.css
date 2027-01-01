@@ -422,6 +422,7 @@ label.hit-check {
       .language-switch,
       .legal-footer a,
       .icon-color,
+      .wb-icon-colors button,
       .survey-accents button,
       .meeting-add-person,
       .upload-placeholder-cancel,
@@ -441,7 +442,7 @@ label.hit-check {
       .ai-results-remember,
       .pdf-template-check,
       .notebook-tabs button,
-      .notebook-overview-head > .notebook-chip,
+      :is(.notebook-overview-head, .notebook-outline-head) > .notebook-chip,
       .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
@@ -457,6 +458,7 @@ label.hit-check {
       .language-switch,
       .legal-footer a,
       .icon-color,
+      .wb-icon-colors button,
       .survey-accents button,
       .meeting-add-person,
       .upload-placeholder-cancel,
@@ -476,7 +478,7 @@ label.hit-check {
       .ai-results-remember,
       .pdf-template-check,
       .notebook-tabs button,
-      .notebook-overview-head > .notebook-chip,
+      :is(.notebook-overview-head, .notebook-outline-head) > .notebook-chip,
       .notebook-overview-close,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
@@ -2112,7 +2114,11 @@ label.hit-check {
     gap: var(--space-3);
     padding-block: 6px;
   }
-  .icon-color {
+  .wb-icon-colors {
+    gap: var(--space-3);
+  }
+  .icon-color,
+  .wb-icon-colors button {
     width: 32px;
     height: 32px;
   }

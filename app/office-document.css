@@ -638,7 +638,10 @@
     bottom: 8px;
     left: 11px;
   }
-  .office-doc-foot :is(.ui-icon-button, .office-doc-zoom-value),
+  .office-doc-foot :is(.ui-icon-button, .office-doc-zoom-value) {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
   .office-doc-find :is(.ui-icon-button, .office-doc-case, .ui-button),
   :is(.office-doc-review, .office-doc-outline) :is(.ui-icon-button, .ui-button) {
     min-width: 40px;
