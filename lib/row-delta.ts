@@ -22,12 +22,12 @@
 // after the cursor (open_seq). Anything else – an unknown, foreign or too
 // old cursor, a changed print, a reset (the creator of a private record
 // changed), too many changes – gets all records again.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { demoSignInAllowed } from "./e2e-build";
 import { all, one } from "./db";
 import { pageRole } from "./permissions";
+import { signValue } from "./secret-box";
 import { canManageRow, restrictedGrants, rowGrants, visibleRows } from "./row-access";
 import { hiddenFieldsFor } from "./field-access";
 import { recordPreviews } from "./record-previews";
@@ -102,15 +102,12 @@ async function counter(pageId: string) {
   return { seq: Number(row?.seq || 0), reset: Number(row?.reset || 0) };
 }
 // What decides which records and cells this person sees here, as a short
-// hash: their role, the properties hidden from them and the grants of
+// signature (it goes to the browser, which reads nothing from it): their role, the properties hidden from them and the grants of
 // private records that match them (directly or through a group).
 async function accessPrint(user: Identity, page: Page, role: Role | null) {
   const hidden = [...(await hiddenFieldsFor(user, page, undefined, role))].sort();
   const grants = [...(await restrictedGrants(user, page.id))].map(([row, list]) => `${row}:${list.map((g) => g.role).sort().join(",")}`).sort();
-  return createHash("sha256")
-    .update(JSON.stringify([page.id, user.id, role, hidden, grants]))
-    .digest("base64url")
-    .slice(0, 16);
+  return signValue("row-cursor", JSON.stringify([page.id, user.id, role, hidden, grants])).slice(0, 16);
 }
 const encode = (c: Cursor) => `${c.seq}.${c.print}`;
 export function parseCursor(raw: string | null | undefined): Cursor | null {
