@@ -433,7 +433,7 @@ export function Select({
                 <div
                   data-index={i}
                   className={`fp-select-option${i === active ? " active" : ""}${c.disabled ? " disabled" : ""}${native.current?.selectedIndex === i ? " selected" : ""}`}
-                  onPointerEnter={() => !c.disabled && setActive(i)}
+                  onPointerEnter={(e) => e.pointerType === "mouse" && !c.disabled && setActive(i)}
                   onClick={() => choose(i)}
                 >
                   <span style={c.font ? { fontFamily: c.font } : undefined}>{c.label || " "}</span>

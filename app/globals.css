@@ -3453,10 +3453,12 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .table-add.column {
   width: 14px;
 }
-.table-add:hover {
-  background: var(--hover);
-  color: var(--text);
-  opacity: 1;
+@media (hover: hover) {
+  .table-add:hover {
+    background: var(--hover);
+    color: var(--text);
+    opacity: 1;
+  }
 }
 /* A selected row, column or block of cells: a clear accent outline. */
 .table-selection-outline {
@@ -3897,10 +3899,15 @@ html {
   text-overflow: ellipsis;
   field-sizing: content;
 }
-.compact-page-title:not([readonly]):hover,
 .compact-page-title:not([readonly]):focus {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .compact-page-title:not([readonly]):hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .font-serif .compact-page-title {
   font-family: var(--font-page-serif);
@@ -5420,8 +5427,10 @@ tr:hover .row-open,
   background: color-mix(in srgb, var(--paint-red-60-3) 16%, var(--bg));
   border-color: var(--paint-red-60-3);
 }
-.timeline-range.link-target:hover {
-  outline: 2px dashed var(--blue);
+@media (hover: hover) {
+  .timeline-range.link-target:hover {
+    outline: 2px dashed var(--blue);
+  }
 }
 .timeline-link-handle {
   position: absolute;
@@ -9303,9 +9312,15 @@ h2:has(> .row-title-editor) .row-title-icon {
   background: transparent;
   box-shadow: none;
 }
-.row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:is(:hover, :focus-within, .open) {
+.row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:is(:focus-within, .open) {
   border-color: transparent;
   background: var(--hover);
+}
+@media (hover: hover) {
+  .row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:hover {
+    border-color: transparent;
+    background: var(--hover);
+  }
 }
 .row-property:has(> .row-property-name) .reminder-choice > .fp-select {
   width: auto;
@@ -12010,11 +12025,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-shrink: 0;
   max-width: none !important;
 }
-.column-resizer:hover,
 .column-resizer:focus {
   border-color: var(--blue);
   background: var(--blue-light);
   outline: 0;
+}
+@media (hover: hover) {
+  .column-resizer:hover {
+    border-color: var(--blue);
+    background: var(--blue-light);
+    outline: 0;
+  }
 }
 .bulk-toolbar {
   display: flex;
@@ -12554,8 +12575,13 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   background: var(--bg);
   color: var(--text);
 }
-.relation-filter .toolbar-chip:is(:hover, .open) {
+.relation-filter .toolbar-chip.open {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .relation-filter .toolbar-chip:hover {
+    background: var(--hover);
+  }
 }
 /* As many controls side by side as fit: a table cell is narrow. */
 .relation-filter-panel {
@@ -12978,11 +13004,16 @@ tr.order-drop-after > td {
 .record-list:not([data-title-edge]) > .list-title-resizer {
   display: none;
 }
-.record-list:hover > .list-title-resizer,
 .list-title-resizer:focus-visible,
 .list-title-resizer.dragging {
   border-color: var(--blue);
   outline: 0;
+}
+@media (hover: hover) {
+  .record-list:hover > .list-title-resizer {
+    border-color: var(--blue);
+    outline: 0;
+  }
 }
 /* Fingers: a wider handle, always hinted at. */
 @media (hover: none), (any-pointer: coarse) {
@@ -13290,11 +13321,17 @@ tr.order-drop-after > td {
 .chart-point {
   cursor: pointer;
 }
-.chart-point:hover,
 .chart-point:focus {
   opacity: 0.8;
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+@media (hover: hover) {
+  .chart-point:hover {
+    opacity: 0.8;
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
 }
 /* A dashboard's tile has its own title and frame: the chart gets the room. */
 .database-chart.in-tile {
@@ -15415,12 +15452,18 @@ tr.order-drop-after > td {
 .document-block-handle.hovered {
   opacity: 1;
 }
-.document-block-handle:hover,
 .document-block-handle:focus-visible,
 .document-block-handle.selected {
   opacity: 1;
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .document-block-handle:hover {
+    opacity: 1;
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .document-block-handle.selected {
   color: var(--blue);
@@ -15802,10 +15845,17 @@ details[data-heading] > summary {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-.block-menu-item:not(:disabled):is(:hover, :focus-visible) {
+.block-menu-item:not(:disabled):focus-visible {
   background: var(--hover);
   color: var(--text);
   outline: none;
+}
+@media (hover: hover) {
+  .block-menu-item:not(:disabled):hover {
+    background: var(--hover);
+    color: var(--text);
+    outline: none;
+  }
 }
 .block-menu-item[aria-checked="true"] {
   color: var(--text);
@@ -19219,12 +19269,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
-:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"]:hover,
-:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  :is(.document-editor, .shared-rich-editor, .inline-comment-panel) a[href^="http"]:hover,
+  :is(.document-editor, .shared-rich-editor, .inline-comment-panel) :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
+    text-decoration-color: var(--blue);
+    text-decoration-thickness: 2px;
+  }
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
   a[href^="http"]::after {
@@ -22993,10 +23043,12 @@ th[data-field-drop] {
 .journal-calendar-grid > button.can-create {
   color: var(--muted);
 }
-.journal-calendar-grid > button.can-create:hover {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
-  color: var(--text);
+@media (hover: hover) {
+  .journal-calendar-grid > button.can-create:hover {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    color: var(--text);
+  }
 }
 .journal-day-excerpt {
   display: block;
@@ -24358,11 +24410,13 @@ button.task-assignee {
   cursor: pointer;
   border-radius: var(--radius-xs);
 }
-.my-record-db.my-task-source:hover,
-.my-task-page.my-task-source:hover {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  .my-record-db.my-task-source:hover,
+  .my-task-page.my-task-source:hover {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 .my-record-editing .my-record-title {
   display: flex;
@@ -24621,10 +24675,12 @@ button.task-assignee {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.my-task-record:hover {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  .my-task-record:hover {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 .my-tasks-group :is(label, button).task-due {
   position: relative;
@@ -25960,10 +26016,12 @@ h2:hover > .block-reactions .block-reaction-add,
 h3:hover > .block-reactions .block-reaction-add {
   opacity: 0.7;
 }
-.block-reaction-add:hover {
-  opacity: 1;
-  color: var(--blue);
-  border-color: var(--blue);
+@media (hover: hover) {
+  .block-reaction-add:hover {
+    opacity: 1;
+    color: var(--blue);
+    border-color: var(--blue);
+  }
 }
 .block-reaction-picker {
   position: absolute;
@@ -26449,10 +26507,15 @@ h3 .block-reactions {
 .graph-node:focus-visible {
   outline: none;
 }
-.graph-node:focus-visible circle,
-.graph-node:hover circle {
+.graph-node:focus-visible circle {
   stroke: var(--text);
   stroke-width: 2.5;
+}
+@media (hover: hover) {
+  .graph-node:hover circle {
+    stroke: var(--text);
+    stroke-width: 2.5;
+  }
 }
 /* Unlinked mentions below the backlinks. */
 .unlinked-mentions {
@@ -27368,8 +27431,10 @@ h3 .block-reactions {
   overflow: hidden;
   background: var(--surface);
 }
-.wb-media-grid button:hover {
-  outline: 2px solid var(--blue);
+@media (hover: hover) {
+  .wb-media-grid button:hover {
+    outline: 2px solid var(--blue);
+  }
 }
 .wb-media-grid button.busy {
   opacity: 0.5;
@@ -27938,8 +28003,13 @@ h3 .block-reactions {
   font-size: var(--text-lg);
   transition: transform var(--motion-fast) var(--ease-out);
 }
-.text-menu-reactions :is(button, [role="menuitemcheckbox"]):is(:hover, :focus-visible, [data-highlighted]) {
+.text-menu-reactions :is(button, [role="menuitemcheckbox"]):is(:focus-visible, [data-highlighted]) {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .text-menu-reactions :is(button, [role="menuitemcheckbox"]):hover {
+    background: var(--hover);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .text-menu-reactions :is(button, [role="menuitemcheckbox"]):hover {
@@ -35539,10 +35609,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.ai-model-list [role="option"]:hover,
 .ai-model-list [role="option"]:focus-visible {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .ai-model-list [role="option"]:hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .ai-model-list [role="option"][aria-selected="true"] {
   font-weight: 600;
@@ -42559,11 +42634,17 @@ html.tab-dragging * {
   background: var(--border);
   transition: background var(--motion-base) var(--ease-out);
 }
-.split-divider:hover::before,
 .split-divider:focus-visible::before {
   left: 2px;
   width: 4px;
   background: var(--blue);
+}
+@media (hover: hover) {
+  .split-divider:hover::before {
+    left: 2px;
+    width: 4px;
+    background: var(--blue);
+  }
 }
 .split-divider:focus-visible {
   outline: 2px solid var(--blue);
@@ -47758,10 +47839,12 @@ svg.page-mark {
     border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
   }
 }
-.journal-month-picker .dp-day.can-create:hover {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
-  color: var(--text);
+@media (hover: hover) {
+  .journal-month-picker .dp-day.can-create:hover {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    color: var(--text);
+  }
 }
 .journal-month-picker .dp-day[aria-disabled="true"] {
   opacity: 0.6;
@@ -49071,10 +49154,12 @@ svg.page-mark {
 .heading-fold[aria-expanded="false"] {
   opacity: 0.7;
 }
-.heading-fold:hover {
-  opacity: 1;
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .heading-fold:hover {
+    opacity: 1;
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 /* The link of a heading (#88): after its text, while the pointer is on it. */
 .heading-link {
@@ -49096,10 +49181,12 @@ svg.page-mark {
 .document-editor :is(h1, h2, h3, h4, h5, h6):hover > .heading-link {
   opacity: 0.7;
 }
-.heading-link:hover {
-  opacity: 1;
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .heading-link:hover {
+    opacity: 1;
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 /* Touch: the block menu and the outline copy the link. The editor leaves
    the symbol out there (lib/block-ids-plugin.ts, #789); this covers a
@@ -50520,10 +50607,15 @@ html.native-app body {
     font-size: var(--text-sm);
   }
 }
-.meeting-add-person:hover,
 .meeting-add-person[aria-expanded="true"] {
   border-style: solid;
   color: var(--text);
+}
+@media (hover: hover) {
+  .meeting-add-person:hover {
+    border-style: solid;
+    color: var(--text);
+  }
 }
 .meeting-panel {
   display: grid;
@@ -51021,10 +51113,15 @@ p[data-segment][data-edited]::before {
   cursor: pointer;
 }
 .meeting-option.active,
-.meeting-option:hover,
 .meeting-option:focus-visible {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .meeting-option:hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .meeting-option-text {
   display: grid;
@@ -51093,11 +51190,17 @@ p[data-segment][data-edited]::before {
   text-align: start;
   cursor: pointer;
 }
-.meeting-more:hover,
 .meeting-more:focus-visible {
   color: var(--text);
   outline: none;
   background: var(--hover);
+}
+@media (hover: hover) {
+  .meeting-more:hover {
+    color: var(--text);
+    outline: none;
+    background: var(--hover);
+  }
 }
 .meeting-popover-sheet .meeting-option {
   min-height: 46px;

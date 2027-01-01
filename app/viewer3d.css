@@ -331,10 +331,15 @@
   text-align: left;
   cursor: pointer;
 }
-.viewer3d-menu button:hover,
 .viewer3d-menu button:focus-visible {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .viewer3d-menu button:hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .viewer3d-menu button[aria-checked="true"] {
   color: var(--accent-strong);

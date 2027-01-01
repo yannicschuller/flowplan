@@ -23,7 +23,7 @@ td:first-child { border-left: 0; }
 .number:focus-visible { outline: none; }
 .number:focus-visible::after { outline: 2px solid var(--fp-accent); outline-offset: -2px; }
 .number span { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 10px; text-align: center; }
-.day:hover { background: var(--fp-hover); }
+@media (hover: hover) { .day:hover { background: var(--fp-hover); } }
 .now .number span { background: var(--fp-accent); color: var(--fp-on-accent); font-weight: 600; }
 .day.open { background: var(--fp-accent-soft); }
 .day.over { background: var(--fp-accent-soft); box-shadow: inset 0 0 0 2px var(--fp-accent); }
@@ -36,7 +36,7 @@ td:first-child { border-left: 0; }
 .chip.before.after > span { width: calc(var(--run) * (100% + 1px) - 14px); }
 .chip:has(> span) { z-index: 2; overflow: visible; }
 .chip[draggable] { cursor: grab; }
-.chip:hover { background: color-mix(in srgb, var(--c) 38%, var(--fp-bg)); }
+@media (hover: hover) { .chip:hover { background: color-mix(in srgb, var(--c) 38%, var(--fp-bg)); } }
 .chip.before { margin-left: 0; border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .chip.after { margin-right: 0; border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .chip.none { visibility: hidden; }
@@ -51,7 +51,7 @@ td:first-child { border-left: 0; }
 .event { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .event::before { content: ""; flex: none; width: 10px; height: 10px; border: 1px solid var(--c); border-radius: 3px; background: color-mix(in srgb, var(--c) 45%, var(--fp-bg)); }
 .title { min-width: 0; padding: 4px 0; border: 0; background: none; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.title:hover { text-decoration: underline; }
+@media (hover: hover) { .title:hover { text-decoration: underline; } }
 .event .fp-button { margin-left: auto; }
 .move { display: grid; gap: 10px; margin: 8px 0 4px; padding: 10px; border: 1px solid var(--fp-border); border-radius: 8px; background: var(--fp-bg); }
 .from { display: grid; gap: 4px; }
@@ -73,14 +73,14 @@ td:first-child { border-left: 0; }
 
 .year { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; list-style: none; }
 .year button { display: grid; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 10px; border: 1px solid var(--fp-border); border-radius: 10px; background: var(--fp-bg); text-align: left; cursor: pointer; }
-.year button:hover { background: var(--fp-hover); }
+@media (hover: hover) { .year button:hover { background: var(--fp-hover); } }
 .year strong { font-weight: 600; overflow-wrap: anywhere; }
 .mini { display: grid; grid-template-columns: repeat(var(--week), minmax(0, 14px)); gap: 2px; margin-top: 6px; }
 .mini span { height: 8px; border-radius: 2px; background: var(--fp-hover); }
 .mini .off { background: none; }
 .mini .has { background: var(--c); }
 .mini .now { box-shadow: 0 0 0 2px var(--fp-accent); }
-.year button:hover .mini span:not(.off, .has) { background: var(--fp-border); }
+@media (hover: hover) { .year button:hover .mini span:not(.off, .has) { background: var(--fp-border); } }
 
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; font-size: 13px; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -91,7 +91,7 @@ details > p { margin-bottom: 8px; }
 
 .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; width: 100%; }
 .preset { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--fp-border); border-radius: 8px; background: var(--fp-bg); text-align: left; cursor: pointer; }
-.preset:hover { border-color: var(--fp-accent); background: var(--fp-accent-soft); }
+@media (hover: hover) { .preset:hover { border-color: var(--fp-accent); background: var(--fp-accent-soft); } }
 .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .settings h2 { font-size: 17px; outline: none; }
 fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }

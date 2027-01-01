@@ -125,13 +125,21 @@
   color: var(--accent-strong);
   font-weight: 600;
 }
-.dp-day.selected,
-.dp-day.selected:hover:not([aria-disabled="true"]) {
+.dp-day.selected {
   background: var(--blue);
   border-color: var(--blue);
   color: var(--on-accent);
   font-weight: 600;
   opacity: 1;
+}
+@media (hover: hover) {
+  .dp-day.selected:hover:not([aria-disabled="true"]) {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: var(--on-accent);
+    font-weight: 600;
+    opacity: 1;
+  }
 }
 .dp-day[aria-disabled="true"] {
   color: var(--muted);

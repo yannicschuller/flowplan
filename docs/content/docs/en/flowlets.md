@@ -166,7 +166,7 @@ No inline scripts or styles: the policy only allows files. The stylesheet brings
 | `flowlet.ready` | Promise of the handshake: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (per data source `bound` and the mapped `properties`), `data`. |
 | `flowlet.on("data" \| "context", fn)` | Block state changed elsewhere; theme, contrast or locale changed. Returns a function to stop. |
 | `flowlet.state.get()`, `.set(data, text)`, `.patch(ops, text)` | The block's state. `ops`: `{ op: "set" \| "delete" \| "merge", path: [...], value }`. `text` goes into search. |
-| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
+| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor, colors }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. `colors` names, per select property, the colour of the values in the answer (`{ kind: { Feast: "purple" } }`), in CSS `var(--fp-color-purple)`. {since=0.18.0} |
 | `flowlet.records.subscribe(source, query, fn)` | Like `query`, then again on every change. Returns a function to stop. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | The changed or new record. |
 | `flowlet.emit(event, values)` | Reports an [event](/flowlet-development#events) to workflows. |

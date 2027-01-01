@@ -166,7 +166,7 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.ready` | Promise des Handshakes: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (je Datenquelle `bound` und die zugeordneten `properties`), `data`. |
 | `flowlet.on("data" \| "context", fn)` | Zustand des Blocks woanders geändert; Thema, Kontrast oder Sprache geändert. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.state.get()`, `.set(data, text)`, `.patch(ops, text)` | Der Zustand des Blocks. `ops`: `{ op: "set" \| "delete" \| "merge", path: [...], value }`. `text` geht in die Suche. |
-| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
+| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor, colors }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. `colors` nennt je Auswahl-Eigenschaft die Farbe der vorkommenden Werte (`{ kind: { Fest: "purple" } }`), im CSS `var(--fp-color-purple)`. {since=0.18.0} |
 | `flowlet.records.subscribe(source, query, fn)` | Wie `query`, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | Der geänderte oder neue Datensatz. |
 | `flowlet.emit(event, values)` | Meldet ein [Ereignis](/flowlet-development#ereignisse) an Workflows. |

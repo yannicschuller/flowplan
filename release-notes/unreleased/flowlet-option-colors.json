@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Flowlets „Eigener Kalender“ und „Abwesenheiten“: Einträge haben die Farbe, die ihre Auswahl in der Datenbank hat",
+  "en": "The Flowlets “Custom calendar” and “Absences”: records have the colour their select option has in the database",
+  "fr": "Les Flowlets « Calendrier personnalisé » et « Absences » : les entrées ont la couleur de leur option dans la base de données",
+  "zh": "Flowlet“自定义日历”和“缺勤”：条目显示其选项在数据库中的颜色",
+  "issues": [
+    2076
+  ]
+}
