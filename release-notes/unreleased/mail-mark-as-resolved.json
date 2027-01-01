@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Verwaltung → E-Mail: Der Knopf an einer aufgegebenen E-Mail heißt jetzt „Als erledigt markieren“ statt „Erledigt“.",
+  "en": "Administration → E-mail: the button on a given-up e-mail is now called “Mark as resolved” instead of “Resolved”.",
+  "fr": "Administration → E-mail : le bouton d’un e-mail abandonné s’appelle maintenant « Marquer comme résolu » au lieu de « Résolu ».",
+  "zh": "管理 → 电子邮件：已放弃的邮件上的按钮现在叫“标记为已解决”，不再是“已解决”。",
+  "issues": [
+    2099
+  ]
+}

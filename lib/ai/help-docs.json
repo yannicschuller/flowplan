@@ -20875,7 +20875,7 @@
    "paragraphs": [
     "Flowplan versucht jede E-Mail acht Mal mit wachsenden Pausen und gibt sie dann auf. Einstellungen → Instanz → E-Mail → Aufgegebene E-Mails listet sie mit der gekürzten Adresse (nie Betreff oder Inhalt), dem Fehler und der Zeit. Bis du handelst, zählen sie auf der E-Mail-Kachel und im Zustand als Störung. Behebe zuerst die Ursache (Wenn keine E-Mail ankommt), dann:",
     "– Erneut senden stellt die E-Mail mit frischen Versuchen wieder in die Warteschlange.",
-    "– Erledigt quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
+    "– Als erledigt markieren quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
     "– Verwerfen löscht sie; sie wird nicht gesendet.",
     "Das geht für eine E-Mail oder oben für alle offenen. Geht später eine E-Mail an dieselbe Adresse raus, sind ältere Fehler an sie von selbst erledigt. Neue Fehler zählen wieder. Jede Aktion steht im Aktivitätsprotokoll."
    ]
@@ -43924,7 +43924,7 @@
    "paragraphs": [
     "Flowplan tries every e-mail eight times with growing pauses, then gives it up. Settings → Instance → E-mail → Given-up e-mails lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause (When e-mail does not go out), then:",
     "– Send again puts the e-mail back into the queue with fresh attempts.",
-    "– Resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
+    "– Mark as resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
     "– Discard deletes it; it is not sent.",
     "Each works for one e-mail or, at the top, for all open ones. When a later e-mail to the same address is delivered, older failures to it are resolved by themselves. New failures count again. Every action is in the activity log."
    ]
