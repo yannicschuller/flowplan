@@ -123,6 +123,11 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await page.reload();
     await page.getByRole("button", { name: "An diese Ansicht senden …" }).click();
     const dialog = page.getByRole("dialog", { name: /^An diese Ansicht senden/ });
+    // A wrong passphrase: marked, described by the message, the caret back in it.
+    await dialog.getByLabel("Mail-Passphrase").fill("falsche Passphrase");
+    await dialog.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(dialog.getByLabel("Mail-Passphrase")).toHaveAccessibleDescription("Passphrase oder Schlüssel stimmt nicht.", { timeout: 20_000 });
+    await expect(dialog.getByLabel("Mail-Passphrase")).toBeFocused();
     await dialog.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await dialog.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(dialog.getByTestId("serial-mail-count")).toContainText("2 Empfänger", { timeout: 30_000 });

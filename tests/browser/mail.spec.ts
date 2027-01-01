@@ -240,6 +240,9 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await page.getByLabel("Mail-Passphrase").fill("falsche Passphrase");
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(page.getByText("Passphrase oder Schlüssel stimmt nicht.")).toBeVisible({ timeout: 20_000 });
+    // Marked, described by the message, and the caret is back in it.
+    await expect(page.getByLabel("Mail-Passphrase")).toBeFocused();
+    await expect(page.getByLabel("Mail-Passphrase")).toHaveAccessibleDescription("Passphrase oder Schlüssel stimmt nicht.");
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await page.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(list.locator(".mail-row", { hasText: "Kurze Frage" })).toBeVisible({ timeout: 30_000 });

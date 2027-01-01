@@ -6,9 +6,10 @@
 // Face ID / Touch ID / the fingerprint in the iPhone, iPad and Android app
 // (lib/app-biometric.ts) or the recovery key with a new passphrase; and the
 // reset when both are lost. Keys never leave the browser.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, ScanSmiley, Warning, EnvelopeSimple } from "@phosphor-icons/react";
-import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
+import { invalid } from "@/lib/field-error";
+import { DecryptError, MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { passphraseStrength } from "@/lib/mail-app/prefs";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
@@ -39,6 +40,14 @@ export function recoverySheet(key: string, t: T) {
       "Without the passphrase and this key you have to add your accounts again – the administrators can't open the vault either.",
     ),
   ].join("\n");
+}
+
+// What is wrong with a new passphrase, and the field it is about (`data-field`).
+export function passphraseProblem(passphrase: string, repeat: string, t: T): { field: "passphrase" | "repeat"; text: string } | null {
+  if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN)
+    return { field: "passphrase", text: t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`) };
+  if (passphrase !== repeat) return { field: "repeat", text: t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match.") };
+  return null;
 }
 
 export function StrengthMeter({ passphrase }: { passphrase: string }) {
@@ -88,6 +97,7 @@ export function MailSetup() {
     [repeat, setRepeat] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [wrong, setWrong] = useState<"passphrase" | "repeat" | null>(null),
     [prepared, setPrepared] = useState<Awaited<ReturnType<typeof runtime.prepareVault>> | null>(null),
     [kept, setKept] = useState(false);
   return (
@@ -102,11 +112,11 @@ export function MailSetup() {
             className="mail-form"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN)
-                return setError(t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`));
-              if (passphrase !== repeat) return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              const problem = passphraseProblem(passphrase, repeat, t);
+              setError(problem?.text ?? "");
+              setWrong(problem?.field ?? null);
+              if (problem) return e.currentTarget.querySelector<HTMLInputElement>(`[data-field="${problem.field}"]`)?.focus();
               setBusy(true);
-              setError("");
               try {
                 setPrepared(await runtime.prepareVault(passphrase));
               } catch (err) {
@@ -130,15 +140,15 @@ export function MailSetup() {
             </p>
             <label>
               {t("Mail-Passphrase", "Mail passphrase")}
-              <PasswordInput autoComplete="new-password" autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} minLength={MAIL_PASSPHRASE_MIN} required />
+              <PasswordInput data-field="passphrase" {...invalid("mail-setup-error", wrong === "passphrase")} autoComplete="new-password" autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} minLength={MAIL_PASSPHRASE_MIN} required />
             </label>
             <StrengthMeter passphrase={passphrase} />
             <label>
               {t("Passphrase wiederholen", "Repeat passphrase")}
-              <PasswordInput autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+              <PasswordInput data-field="repeat" {...invalid("mail-setup-error", wrong === "repeat")} autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
             </label>
             {error && (
-              <p className="form-error" role="alert">
+              <p id="mail-setup-error" className="form-error" role="alert">
                 {error}
               </p>
             )}
@@ -199,6 +209,7 @@ export function MailUnlock() {
     [recovery, setRecovery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [wrong, setWrong] = useState(false),
     [resetOpen, setResetOpen] = useState(false),
     [offer, setOffer] = useState(false);
   // In the app: Face ID where this app's entry is in the vault, else the
@@ -215,13 +226,21 @@ export function MailUnlock() {
           if (!(err instanceof Error && err.message === "cancelled")) showToast({ tone: "error", text: mailErrorText(err, t) });
         });
   };
-  const run = async (work: () => Promise<void>) => {
+  // What Mail is opened with: the passphrase, or the recovery key.
+  const typed = useRef<HTMLInputElement>(null);
+  const run = async (work: () => Promise<void>, byField = false) => {
     setBusy(true);
     setError("");
+    setWrong(false);
     try {
       await work();
     } catch (err) {
       setError(mailErrorText(err, t));
+      // Only this error is about what was typed: the connection may fail as well.
+      if (byField && err instanceof DecryptError) {
+        setWrong(true);
+        typed.current?.focus();
+      }
     } finally {
       setBusy(false);
     }
@@ -237,18 +256,20 @@ export function MailUnlock() {
           className="mail-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => (mode === "passphrase" ? unlockWithPassphrase() : runtime.recover(recovery, passphrase)));
+            void run(() => (mode === "passphrase" ? unlockWithPassphrase() : runtime.recover(recovery, passphrase)), true);
           }}
         >
           {mode === "recovery" && (
             <label>
               {t("Wiederherstellungsschlüssel", "Recovery key")}
-              <input autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" spellCheck={false} required />
+              <input ref={typed} {...invalid("mail-unlock-error", wrong)} autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" spellCheck={false} required />
             </label>
           )}
           <label>
             {mode === "passphrase" ? t("Mail-Passphrase", "Mail passphrase") : t("Neue Mail-Passphrase", "New mail passphrase")}
             <PasswordInput
+              ref={mode === "passphrase" ? typed : undefined}
+              {...invalid("mail-unlock-error", wrong && mode === "passphrase")}
               autoFocus={mode === "passphrase"}
               autoComplete={mode === "passphrase" ? "current-password" : "new-password"}
               value={passphrase}
@@ -265,7 +286,7 @@ export function MailUnlock() {
             </label>
           )}
           {error && (
-            <p className="form-error" role="alert">
+            <p id="mail-unlock-error" className="form-error" role="alert">
               {error}
             </p>
           )}
@@ -285,7 +306,7 @@ export function MailUnlock() {
           {mode === "passphrase" && <PasskeyHint />}
         </form>
         <div className="mail-gate-links">
-          <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>
+          <button type="button" className="text-button" onClick={() => (setMode(mode === "passphrase" ? "recovery" : "passphrase"), setWrong(false))}>
             <Key size={14} aria-hidden="true" />{" "}
             {mode === "passphrase" ? t("Passphrase vergessen? Mit Wiederherstellungsschlüssel öffnen", "Forgot the passphrase? Open with the recovery key") : t("Mit Passphrase entsperren", "Unlock with passphrase")}
           </button>
