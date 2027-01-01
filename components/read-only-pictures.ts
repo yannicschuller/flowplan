@@ -20,11 +20,18 @@ export function holdPictures(root: HTMLElement): () => void {
     if (img.complete && img.naturalWidth) return () => {};
     const behind = (url: string) => Object.assign(img.style, { backgroundImage: `url("${url}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" });
     let unsubscribe = () => {};
-    const end = () => {
+    // The room itself stays: the document may be set up again before the
+    // picture is there (its pages or the language changed).
+    const stop = () => {
       unsubscribe();
-      for (const name of ["width", "aspect-ratio", "background-image", "background-size", "background-repeat"]) img.style.removeProperty(name);
       img.removeEventListener("load", end);
       img.removeEventListener("error", end);
+    };
+    const end = () => {
+      stop();
+      // A width in per cent is the document's own, not the room's.
+      if (!img.style.width.endsWith("%")) img.style.removeProperty("width");
+      for (const name of ["aspect-ratio", "background-image", "background-size", "background-repeat"]) img.style.removeProperty(name);
     };
     img.addEventListener("load", end);
     img.addEventListener("error", end);
@@ -38,7 +45,7 @@ export function holdPictures(root: HTMLElement): () => void {
         img.style.aspectRatio = `auto ${entry.w} / ${entry.h}`;
         if (entry.url) behind(entry.url);
       });
-    return end;
+    return stop;
   });
   return () => stops.forEach((stop) => stop());
 }

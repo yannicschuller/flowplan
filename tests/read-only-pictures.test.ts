@@ -39,6 +39,22 @@ test("a published picture shows its blurred one until it is there, without askin
   await end();
 });
 
+test("the room stays when the document is set up again, and a width of its own stays for good", async () => {
+  const { host, draw, end } = mount();
+  const src = `/api/share/t/files/${one}`;
+  const html = `<img data-thumb="${hash}" style="width:800px;aspect-ratio:auto 800 / 600" src="${src}"><img style="width:800px;aspect-ratio:auto 800 / 600;width:50%" src="${src}">`;
+  await draw(h(ReadOnlyDocument, { html, shareToken: "t", linkPages: [] }));
+  await draw(h(ReadOnlyDocument, { html, shareToken: "t", linkPages: [] }));
+  const [free, half] = host.querySelectorAll<HTMLImageElement>("img");
+  assert.equal(free.style.width, "800px");
+  assert.match(free.style.aspectRatio, /800 \/ 600/);
+  for (const img of [free, half]) await act(async () => void img.dispatchEvent(new win.Event("load") as unknown as Event));
+  assert.equal(free.getAttribute("style") || "", "");
+  assert.equal(half.style.width, "50%");
+  assert.equal(half.style.aspectRatio, "");
+  await end();
+});
+
 test("in the app the room is asked for, but not for a cropped picture or a width somebody set", async () => {
   const { host, draw, end } = mount();
   await draw(h(ReadOnlyDocument, { html: `<img src="/api/files/${one}"><img src="/api/files/${one}" width="200"><img src="/api/files/${cropped}" data-rotate="90">`, pageId: one }));
