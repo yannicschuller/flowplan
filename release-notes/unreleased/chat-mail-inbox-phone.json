@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Chat: Eine Nachricht, die beim Öffnen einer Unterhaltung eintrifft, ist sofort zu sehen. Auf dem Handy triffst du Reaktionen und das × eines Anhangs leichter. Der Ordnername in der Mail, die Dringlichkeit im Posteingang und lange Namen in der Chatliste sind nicht mehr abgeschnitten.",
+  "en": "Chat: a message that arrives while a conversation opens shows at once. On phones, reactions and the × of an attachment are easier to hit. The folder's name in the mail, the severity in the inbox and long names in the chat list are no longer cut off.",
+  "fr": "Chat : un message qui arrive pendant l’ouverture d’une conversation s’affiche aussitôt. Sur téléphone, les réactions et le × d’une pièce jointe sont plus faciles à toucher. Le nom du dossier dans les mails, la gravité dans la boîte de réception et les noms longs des chats ne sont plus coupés.",
+  "zh": "聊天：打开会话时到达的消息会立即显示。在手机上，更容易点中表情回应和附件的 ×。邮件中的文件夹名称、收件箱中的严重程度以及聊天列表中的长名称不再被截断。",
+  "issues": [
+    2081
+  ]
+}

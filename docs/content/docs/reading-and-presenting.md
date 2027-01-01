@@ -82,7 +82,7 @@ Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fer
 
 Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:
 
-- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.
+- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers. {since=0.18.0} Nach <kbd>Tab</kbd> in die Leiste der Fernbedienung gehen <kbd>←</kbd> und <kbd>→</kbd> zwischen ihren Knöpfen hin und her; <kbd>↑</kbd> und <kbd>↓</kbd> blättern weiterhin.
 - **Zeiger:** Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.
 - **Vergrößern** zoomt an die Stelle, auf die du zeigst.
 - **Mit dem Handy steuern** zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.
@@ -90,7 +90,7 @@ Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der n
 
 Der Bildschirm zeigt die Seite mit deinen Leserechten, **Sprechernotizen nie**. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.
 
-Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist.
+Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist. {since=0.18.0} Eine Fernbedienung, die woanders offen ist, sagt dann, was geschehen ist: Du hast sie auf einem anderen Gerät oder in einem anderen Fenster beendet, du hast eine neue Präsentation gestartet, oder jemand anderes präsentiert dort jetzt.
 
 ### Folien als PDF
 

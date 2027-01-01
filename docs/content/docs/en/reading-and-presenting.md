@@ -82,7 +82,7 @@ You can show documents and whiteboards on a TV instead of in your own full scree
 
 On your device the **remote** opens, with the current and the next slide, the speaker notes and the time:
 
-- **Next** and **Back**, also with the arrow keys or the TV's own remote control.
+- **Next** and **Back**, also with the arrow keys or the TV's own remote control. {since=0.18.0} After <kbd>Tab</kbd> into the remote's bar, <kbd>←</kbd> and <kbd>→</kbd> move between its buttons; <kbd>↑</kbd> and <kbd>↓</kbd> still turn the slides.
 - **Pointer:** move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.
 - **Zoom in** enlarges the place you point at.
 - **Control with a phone** shows a QR code that opens the same remote on your phone. It obeys only you.
@@ -90,7 +90,7 @@ On your device the **remote** opens, with the current and the next slide, the sp
 
 The display shows the page with your read rights, and **never the speaker notes**. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.
 
-The presentation ends with **Stop**, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes.
+The presentation ends with **Stop**, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes. {since=0.18.0} A remote that is open elsewhere then says what happened: you ended it on another device or in another window, you started a new presentation, or somebody else is presenting there now.
 
 ### Slides as PDF
 

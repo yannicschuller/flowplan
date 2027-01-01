@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Auf Bildschirm zeigen: Lässt sich die Liste der Displays nicht laden, bleibt der Dialog offen und bietet „Erneut versuchen“, ebenso Widgets der Startseite. Endet deine Präsentation, sagt die Fernbedienung, warum. Die Liste der Sicherungen zeigt eine neue auch, wenn die Sicherung schon lief.",
+  "en": "Show on a display: if the list of displays cannot be loaded, the dialog stays and offers “Try again”, and so do widgets on the home page. When your presentation ends, the remote says why. The list of backups also shows a new one by itself if the backup was already running.",
+  "fr": "Afficher sur un écran : si la liste des écrans ne se charge pas, la fenêtre reste ouverte et propose « Réessayer », comme les widgets de la page d’accueil. Quand votre présentation se termine, la télécommande dit pourquoi. La liste des sauvegardes suit aussi une sauvegarde déjà en cours.",
+  "zh": "在显示屏上显示：无法加载显示屏列表时，对话框会保持打开并提供“再试一次”，起始页的小组件也是如此。演示结束时，遥控器会说明原因。备份已在运行时，完成后备份列表也会自动更新。",
+  "issues": [
+    2081
+  ]
+}
