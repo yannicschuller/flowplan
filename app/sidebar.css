@@ -275,6 +275,11 @@
   .sidebar .ui-section-header-label {
     position: relative;
   }
+  /* The favourites' title has no tools beside it: the whole row folds the
+     section, so there is no dead room above the first favourite. */
+  .sidebar .favorites-section button.ui-section-header-label {
+    flex: 1;
+  }
   .sidebar button.ui-section-header-label::after {
     content: "";
     position: absolute;
