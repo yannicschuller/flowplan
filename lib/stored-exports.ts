@@ -2,9 +2,11 @@
 // workspace's archive takes longer than a reverse proxy waits for an answer.
 // The web app starts them with `?background=1` and follows the job (GET
 // /api/import/source/job); the finished file waits here until it is fetched
-// once (GET /api/export/file?id=…), then it is removed – after an hour at
-// the latest. Without `background` the answer is the file itself, as scripts
-// with a token expect it.
+// (GET /api/export/file?id=…). It is removed ten minutes after all of it was
+// sent – the Android app, Firefox on the iPhone and download managers ask for
+// a file twice –, or after an hour when nobody fetches it. Without
+// `background` the answer is the file itself, as scripts with a token expect
+// it.
 //
 // The file lies in pieces in lib/staging.ts (the data folder, in cluster
 // mode the bucket, so that any instance can hand it out), sealed like the
@@ -20,6 +22,8 @@ import { ABORTED_MESSAGE, type PoolJobOptions } from "./worker-pool";
 
 const PIECE_BYTES = 16 * 1024 * 1024;
 export const KEEP_MS = 3_600_000;
+// After it was sent.
+export const AGAIN_MS = 10 * 60_000;
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const area = () => staging("exports");
 const folderOf = (userId: string, file: string) => `${createHash("sha256").update(userId).digest("hex").slice(0, 16)}-${file}`;
@@ -84,19 +88,23 @@ async function keep(userId: string, made: Response, signal: AbortSignal) {
   return { file, size: meta.size };
 }
 
-// The file for the person who exported it. Removed once all of it was sent;
-// a download that broke off can be fetched again.
+// The file for the person who exported it, also a second time (see above).
+// Every piece sent leaves its time in the folder, so a download that takes
+// longer than the file is kept is not cut off.
 export async function storedExport(userId: string, file: string | null) {
   const folder = file && FILE_ID.test(file) ? folderOf(userId, file) : null;
   const stored = folder && (await get(`${folder}/meta.json`));
   if (!folder || !stored) throw new HttpError(410, "Diese Datei ist nicht mehr da. Bitte starte den Export erneut.");
   const meta = JSON.parse(stored.toString("utf8")) as Meta;
+  const mark = (name: string) => put(`${folder}/${name}`, Buffer.from("1")).catch(() => {});
   let next = 0;
   const body = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
+        await mark("read");
         if (next >= meta.pieces) {
-          await area().remove(folder);
+          await mark("sent");
+          setTimeout(() => void sweepStoredExports().catch(() => {}), AGAIN_MS + 1000).unref();
           controller.close();
           return;
         }
@@ -112,5 +120,8 @@ export async function storedExport(userId: string, file: string | null) {
 }
 
 export async function sweepStoredExports(now = Date.now()) {
-  for (const folder of await area().folders("").catch(() => [])) if (now - folder.at > KEEP_MS) await area().remove(folder.name);
+  for (const folder of await area().folders("").catch(() => [])) {
+    const age = now - folder.at;
+    if (age > KEEP_MS || (age > AGAIN_MS && (await area().list(folder.name).catch(() => [])).some((object) => object.name === "sent"))) await area().remove(folder.name);
+  }
 }

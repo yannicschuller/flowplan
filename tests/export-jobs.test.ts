@@ -1,7 +1,7 @@
 // Large exports in the background (lib/stored-exports.ts): a space as
 // Markdown, e-book, PDF or print view and the workspace's archive answer at
-// once with a job, whose file is fetched once by whoever exported it and
-// then gone. Without background=1 – scripts with a token – the answer is the
+// once with a job, whose file is fetched by whoever exported it and gone
+// soon after. Without background=1 – scripts with a token – the answer is the
 // file itself. Cancelled, the thread ends and nothing stays.
 import { after as afterAll, test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ const { one, run, id } = await import("../lib/db");
 const { createSession, cookieName } = await import("../lib/auth");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const { cancelJob, jobOutcome } = await import("../lib/background-jobs");
-const { launchExport, storedExport, sweepStoredExports, KEEP_MS } = await import("../lib/stored-exports");
+const { launchExport, storedExport, sweepStoredExports, AGAIN_MS, KEEP_MS } = await import("../lib/stored-exports");
 const { offThread, resetWorkerPool, stopWorkers } = await import("../lib/worker-pool");
 const markdown = await import("../app/api/markdown-export/handler");
 const epub = await import("../app/api/export/epub/handler");
@@ -47,6 +47,17 @@ for (let n = 1; n <= 12; n++) {
   await run("UPDATE documents SET html=? WHERE page_id=?", `<p>Inhalt ${n}</p>`, page);
 }
 const kept = () => (existsSync(join(dir, "tmp", "exports")) ? readdirSync(join(dir, "tmp", "exports")) : []);
+// What is still there some minutes later.
+const keptAfter = async (ms: number) => {
+  await sweepStoredExports(Date.now() + ms);
+  return kept();
+};
+// As if nothing had happened to the file for so long.
+const age = (folder: string, ms: number) => {
+  const at = new Date(Date.now() - ms);
+  for (const name of readdirSync(folder)) utimesSync(join(folder, name), at, at);
+  utimesSync(folder, at, at);
+};
 
 async function ask(who: { cookie: string }, url: string, handler: (req: Request) => Promise<Response>, body?: unknown) {
   const req = new Request(`${APP}${url}`, { headers: { origin: APP, cookie: who.cookie, "content-type": "application/json" }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
@@ -62,7 +73,7 @@ async function ended(who: { user: Identity }, job: string, seen: string[] = []) 
   }
 }
 
-test("a space as Markdown: a job, its file fetched once by whoever exported it", async () => {
+test("a space as Markdown: a job, its file fetched by whoever exported it", async () => {
   const body = { spaceId: space, format: "zip" };
   const { res, settled } = await ask(me, "/api/markdown-export?background=1", markdown.POST, body);
   assert.equal(res.status, 202, await res.clone().text());
@@ -87,9 +98,13 @@ test("a space as Markdown: a job, its file fetched once by whoever exported it",
   const bytes = Buffer.from(await got.arrayBuffer());
   assert.equal(bytes.length, done.value.size);
   assert.equal(bytes.subarray(0, 2).toString(), "PK");
+  // Android's download manager and others ask twice: still there, and gone
+  // some minutes later.
+  assert.equal((await keptAfter(AGAIN_MS / 2)).length, 1);
   const again = (await ask(me, url, file.GET)).res;
-  assert.equal(again.status, 410);
-  assert.deepEqual(kept(), []);
+  assert.ok(Buffer.from(await again.arrayBuffer()).equals(bytes));
+  assert.deepEqual(await keptAfter(AGAIN_MS + 60_000), []);
+  assert.equal((await ask(me, url, file.GET)).res.status, 410);
 
   // Scripts get the file itself, no job.
   const direct = (await ask(me, "/api/markdown-export", markdown.POST, body)).res;
@@ -116,7 +131,7 @@ test("e-book, print view and the workspace's archive the same way, in the reader
     assert.equal(text.subarray(0, 2).toString(), first);
     if (first === "<!") assert.match(text.toString(), /<h2>Contents<\/h2>/);
   }
-  assert.deepEqual(kept(), []);
+  assert.deepEqual(await keptAfter(AGAIN_MS + 60_000), []);
   assert.equal((await ask(other, `/api/backup?workspace=${wid}&background=1`, archive.GET)).res.status, 403);
 });
 
@@ -167,13 +182,26 @@ test("a large file is kept in pieces; cancelled while it is being kept it goes, 
       }),
     );
   };
+  // A download over a slow line, longer than the file is kept: each piece
+  // sent keeps the rest.
+  const large = await ended(me, await launchExport(me.user, "Flowplan", made(700_001)));
+  const slow = (await storedExport(me.user.id, large.value.file)).body!.getReader();
+  let got = 0;
+  for (let part = await slow.read(); !part.done; part = await slow.read()) {
+    got += part.value.byteLength;
+    assert.equal((await keptAfter(120_000)).length, 1);
+    age(join(dir, "tmp", "exports", kept()[0]), KEEP_MS - 60_000);
+  }
+  assert.equal(got, size);
+  assert.deepEqual(await keptAfter(AGAIN_MS + 60_000), []);
+
   const first = await ended(me, await launchExport(me.user, "Flowplan", made(700_001)));
   assert.equal(first.value.size, size);
   assert.deepEqual(readdirSync(join(dir, "tmp", "exports", kept()[0])).sort(), ["000000", "000001", "000002", "meta.json"]);
   const whole = Buffer.from(await (await storedExport(me.user.id, first.value.file)).arrayBuffer());
   const expected = Buffer.from(await (await made(700_001)()).arrayBuffer());
   assert.ok(whole.equals(expected));
-  assert.deepEqual(kept(), []);
+  assert.deepEqual(await keptAfter(AGAIN_MS + 60_000), []);
 
   const job = await launchExport(me.user, "Flowplan", made(1000, () => new Promise((r) => setTimeout(r, 20))));
   await new Promise((r) => setTimeout(r, 50));
@@ -185,9 +213,7 @@ test("a large file is kept in pieces; cancelled while it is being kept it goes, 
   await sweepStoredExports();
   assert.equal(kept().length, 1);
   const folder = join(dir, "tmp", "exports", kept()[0]);
-  const long = new Date(Date.now() - KEEP_MS - 60_000);
-  for (const name of readdirSync(folder)) utimesSync(join(folder, name), long, long);
-  utimesSync(folder, long, long);
+  age(folder, KEEP_MS + 60_000);
   await sweepStoredExports();
   await assert.rejects(storedExport(me.user.id, left.value.file), { status: 410 });
 });
