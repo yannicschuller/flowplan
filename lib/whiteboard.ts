@@ -15,6 +15,7 @@ import type { Identity, Page } from "./types";
 import { assertNoPrivateGap, withoutPrivateChanges } from "./whiteboard-private-guard";
 import { afterTransaction } from "./db-driver/context";
 import { signalBoard } from "./whiteboard-presence";
+import { giveDecoded, missingFor, missingFrom, takeDecoded } from "./decoded-boards";
 
 // Whiteboards: the board is a Yjs document (see whiteboard-model.ts) that
 // clients exchange like documents. The texts on the board are kept as a
@@ -26,17 +27,6 @@ type Stored = { state: Uint8Array; generation: string };
 // names the browser that wrote, which needs no signal.
 export function boardChanged(pageId: string, from?: string) {
   afterTransaction(() => signalBoard(pageId, { type: "changed", ...(from ? { from } : {}) }));
-}
-// What a client is missing: with its state vector only the difference
-// (and the delete set), without one – older clients – the whole state.
-export function missingFor(doc: Y.Doc, vector?: string) {
-  if (vector)
-    try {
-      return Y.encodeStateAsUpdate(doc, Buffer.from(vector, "base64"));
-    } catch {
-      // Not a state vector: the whole state.
-    }
-  return Y.encodeStateAsUpdate(doc);
 }
 export function whiteboardItems(doc: Y.Doc): WhiteboardItem[] {
   const items: WhiteboardItem[] = [];
@@ -198,12 +188,14 @@ export async function syncWhiteboard(user: Identity, raw: unknown, onChange?: ()
       409,
       "Eine neue Version des Whiteboards ist verfügbar. Es wird neu geladen.",
     );
-  const doc = new Y.Doc();
-  try {
-    Y.applyUpdate(doc, s.state);
-    if (b.update) {
-      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
-      const update = await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64"));
+  // The answer to someone who only asks, from the decoded board in memory.
+  let missing = b.update ? null : missingFrom(page.id, s.state, b.vector);
+  if (b.update) {
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
+    const update = await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64"));
+    const doc = takeDecoded(page.id, s.state);
+    let written: Uint8Array | null = null;
+    try {
       // Yjs reports an update only when something in it is new.
       let changed = false;
       const note = () => (changed = true);
@@ -231,9 +223,10 @@ export async function syncWhiteboard(user: Identity, raw: unknown, onChange?: ()
             page.title,
             user.id,
           );
+        const state = Y.encodeStateAsUpdate(doc);
         await run(
           "UPDATE whiteboards SET state=?,updated_at=? WHERE page_id=?",
-          Y.encodeStateAsUpdate(doc), nowText(),
+          state, nowText(),
           page.id,
         );
         const summary = whiteboardSummary(items);
@@ -249,38 +242,43 @@ export async function syncWhiteboard(user: Identity, raw: unknown, onChange?: ()
           page.id,
         );
         boardChanged(page.id, b.client);
+        written = state;
       }
+      missing = missingFor(doc, b.vector);
+    } finally {
+      // Kept for those who now ask for the change. Not after an update that
+      // changed nothing: it may have left something waiting in the document.
+      if (written) giveDecoded(page.id, written, doc);
+      else doc.destroy();
     }
-    if (b.cursor !== undefined)
-      if (b.cursor)
-        await run(
-          `INSERT INTO whiteboard_presence(page_id,user_id,name,x,y,seen) VALUES(?,?,?,?,?,?)
-           ON CONFLICT(page_id,user_id) DO UPDATE SET name=excluded.name,x=excluded.x,y=excluded.y,seen=excluded.seen`,
-          page.id,
-          user.id,
-          user.name,
-          b.cursor.x,
-          b.cursor.y,
-          Date.now(),
-        );
-      else
-        await run(
-          "DELETE FROM whiteboard_presence WHERE page_id=? AND user_id=?",
-          page.id,
-          user.id,
-        );
-    return {
-      state: Buffer.from(missingFor(doc, b.vector)).toString("base64"),
-      presence: await all<{ user_id: string; name: string; x: number; y: number }>(
-        "SELECT user_id,name,x,y FROM whiteboard_presence WHERE page_id=? AND user_id!=? AND seen>?",
+  }
+  if (b.cursor !== undefined)
+    if (b.cursor)
+      await run(
+        `INSERT INTO whiteboard_presence(page_id,user_id,name,x,y,seen) VALUES(?,?,?,?,?,?)
+         ON CONFLICT(page_id,user_id) DO UPDATE SET name=excluded.name,x=excluded.x,y=excluded.y,seen=excluded.seen`,
         page.id,
         user.id,
-        Date.now() - 8000,
-      ),
-    };
-  } finally {
-    doc.destroy();
-  }
+        user.name,
+        b.cursor.x,
+        b.cursor.y,
+        Date.now(),
+      );
+    else
+      await run(
+        "DELETE FROM whiteboard_presence WHERE page_id=? AND user_id=?",
+        page.id,
+        user.id,
+      );
+  return {
+    state: Buffer.from(missing!).toString("base64"),
+    presence: await all<{ user_id: string; name: string; x: number; y: number }>(
+      "SELECT user_id,name,x,y FROM whiteboard_presence WHERE page_id=? AND user_id!=? AND seen>?",
+      page.id,
+      user.id,
+      Date.now() - 8000,
+    ),
+  };
 }
 // Copies (page duplicates, templates, archives) get the same board with a
 // new identity; ids of pages on cards are mapped when copied along.

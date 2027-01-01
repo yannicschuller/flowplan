@@ -54,9 +54,10 @@
 // channel (lib/workspace-live.ts "chat"), only to people who may read it;
 // the tab then asks for the new messages.
 import { z } from "zod";
-import { all, audit, id, one, run, sql } from "./db";
+import { all, audit, id, one, run, sql, writeGeneration } from "./db";
 import { HttpError } from "./auth";
-import { isGuest, memberRole, pageRole, spaceRole } from "./permissions";
+import { isGuest, memberRole, pageRole, primePeople, spaceRole } from "./permissions";
+import { memoized, primeMemo, withReadMemo } from "./read-memo";
 import { canManageSpace } from "./workspace-lifecycle";
 import { encryptedSpace } from "./e2ee-server";
 import { lockedPageIds, pageShielded } from "./journal-extras";
@@ -254,21 +255,31 @@ export type ChatAccess = {
   encrypted: boolean;
 };
 const NONE: ChatAccess = { read: false, post: false, top: false, reply: false, also: false, channelMention: false, call: false, manage: false, channelAdmin: false, admin: false, editor: false, encrypted: false };
-const isMember = async (channelId: string, userId: string) => !!(await one("SELECT 1 FROM chat_members WHERE channel_id=? AND user_id=?", channelId, userId));
+const memberKey = (channelId: string, userId: string) => `chat-member:${channelId}:${userId}`;
+const isMember = async (channelId: string, userId: string) =>
+  await memoized(memberKey(channelId, userId), async () => !!(await one("SELECT 1 FROM chat_members WHERE channel_id=? AND user_id=?", channelId, userId)));
 
+// What reading a conversation takes – a member of a direct conversation; a
+// role in the channel's space, and membership when it is private –, with
+// the space and that role. null: the person does not read it.
+async function reading(user: Identity, channel: ChatChannel): Promise<{ space: Space; role: Role } | "direct" | null> {
+  if (!(await chatRole(user, channel.workspace_id))) return null;
+  if (channel.kind === "direct") return (await isMember(channel.id, user.id)) ? "direct" : null;
+  const space = channel.space_id ? await memoized(`space:${channel.space_id}`, async () => await spaceRow(channel.space_id!)) : undefined;
+  if (!space || space.deleted_at || space.workspace_id !== channel.workspace_id) return null;
+  const role = await spaceRole(user, space);
+  if (!role || (channel.private && !(await isMember(channel.id, user.id)))) return null;
+  return { space, role };
+}
 export async function chatAccess(user: Identity, channel: ChatChannel): Promise<ChatAccess> {
-  if (!(await chatRole(user, channel.workspace_id))) return NONE;
+  const found = await reading(user, channel);
+  if (!found) return NONE;
   const writes = user.apiScope !== "read";
-  if (channel.kind === "direct") {
-    if (!(await isMember(channel.id, user.id))) return NONE;
+  if (found === "direct") {
     const post = writes && !channel.archived_at;
     return { ...NONE, read: true, post, top: post, reply: post, also: post, channelMention: post, call: post };
   }
-  const space = channel.space_id ? await spaceRow(channel.space_id) : undefined;
-  if (!space || space.deleted_at || space.workspace_id !== channel.workspace_id) return NONE;
-  const role = await spaceRole(user, space);
-  if (!role) return NONE;
-  if (channel.private && !(await isMember(channel.id, user.id))) return NONE;
+  const { space, role } = found;
   const encrypted = !!(await encryptedSpace(space.id));
   const admin = writes && (await canManageSpace(user, space));
   const editor = writes && rank[role] >= rank[MANAGE_MIN];
@@ -292,7 +303,31 @@ export async function chatAccess(user: Identity, channel: ChatChannel): Promise<
 }
 const isPromoted = async (channelId: string, userId: string) => !!(await one("SELECT 1 FROM chat_admins WHERE channel_id=? AND user_id=?", channelId, userId));
 export async function mayReadChannel(user: Identity, channel: ChatChannel) {
-  return (await chatAccess(user, channel)).read;
+  return !!(await reading(user, channel));
+}
+// Which of these people may read the conversation, in their order: the same
+// question for each, what it looks up read at once.
+async function whoMayRead(channel: ChatChannel, people: string[], limit = Infinity): Promise<string[]> {
+  return await withReadMemo(async () => {
+    await primePeople(channel.workspace_id, people, [channel.space_id]);
+    await primeMembers([channel], people);
+    const out: string[] = [];
+    for (const person of people) {
+      if (out.length >= limit) break;
+      if (await mayReadChannel(asUser(person), channel)) out.push(person);
+    }
+    return out;
+  });
+}
+// isMember() of these people in the conversations where it counts.
+async function primeMembers(channels: ChatChannel[], people: string[]) {
+  const closed = channels.filter((c) => c.kind === "direct" || c.private).map((c) => c.id);
+  if (!closed.length || people.length < 8) return;
+  const before = writeGeneration();
+  const rows = await all<{ channel_id: string; user_id: string }>(`SELECT channel_id,user_id FROM chat_members WHERE channel_id IN ${sql.jsonValues()}`, JSON.stringify(closed));
+  if (writeGeneration() !== before) return;
+  const members = new Set(rows.map((r) => memberKey(r.channel_id, r.user_id)));
+  primeMemo(closed.flatMap((channelId) => people.map((person): [string, unknown] => [memberKey(channelId, person), members.has(memberKey(channelId, person))])));
 }
 // A conversation the person may read (404 otherwise: nobody learns that a
 // private channel exists).
@@ -318,11 +353,28 @@ async function requirePost(user: Identity, channel: ChatChannel, access: ChatAcc
 // The ids of `channelIds` in `workspaceId` the person may read (the live
 // signal, lib/workspace-live.ts).
 export async function readableChats(user: Identity, workspaceId: string, channelIds: string[]): Promise<string[]> {
-  if (!channelIds.length || !(await chatRole(user, workspaceId))) return [];
-  const rows = await all<ChatChannel>(`SELECT * FROM chat_channels WHERE workspace_id=? AND id IN ${sql.jsonValues()}`, workspaceId, JSON.stringify(channelIds));
+  if (!channelIds.length) return [];
   const out: string[] = [];
-  for (const channel of rows) if (await mayReadChannel(user, channel)) out.push(channel.id);
+  for (const channel of await channelsOf(workspaceId, channelIds)) if (await mayReadChannel(user, channel)) out.push(channel.id);
   return out;
+}
+// Remembered for a round of the live signal, which asks for everyone
+// connected: shared rows, never changed.
+const channelsOf = async (workspaceId: string, channelIds: string[]) => {
+  const ids = JSON.stringify(channelIds);
+  const rows = await memoized(`chat-channels:${ids}`, async () => await all<ChatChannel>(`SELECT * FROM chat_channels WHERE id IN ${sql.jsonValues()}`, ids));
+  return rows.filter((c) => c.workspace_id === workspaceId);
+};
+// Before readableChats() is asked for each of these people (withReadMemo).
+export async function primeReadableChats(workspaceId: string, people: string[], channelIds: string[]) {
+  const channels = await channelsOf(workspaceId, channelIds);
+  if (!channels.length) return;
+  await primePeople(
+    workspaceId,
+    people,
+    channels.map((c) => c.space_id),
+  );
+  await primeMembers(channels, people);
 }
 
 // Everyone who may read a conversation (notifications of @channel and of
@@ -336,12 +388,11 @@ export async function readers(channel: ChatChannel, limit: number = CHAT_LIMITS.
           "SELECT m.user_id FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND u.disabled=0 ORDER BY u.created_at,m.user_id",
           channel.workspace_id,
         );
-  const out: string[] = [];
-  for (const { user_id } of candidates) {
-    if (out.length >= limit) break;
-    if (await mayReadChannel(asUser(user_id), channel)) out.push(user_id);
-  }
-  return out;
+  return await whoMayRead(
+    channel,
+    candidates.map((c) => c.user_id),
+    limit,
+  );
 }
 
 // ---- Channels ----
@@ -945,12 +996,19 @@ export async function setNotifyLevel(user: Identity, input: unknown, now = Date.
   const until = row.muted_until != null && Number(row.muted_until) > now ? Number(row.muted_until) : null;
   return { notify: row.notify ?? defaultLevel(channel), own: row.notify !== null, mutedUntil: until };
 }
-// The level that holds now (a snooze mutes), and whether the person left
-// the public channel.
-async function levelOf(userId: string, channel: ChatChannel, now = Date.now()): Promise<{ level: NotifyLevel; left: boolean }> {
-  const row = await one<{ notify: NotifyLevel | null; muted_until: number | null; left_at: number | null }>("SELECT notify,muted_until,left_at FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, userId);
-  const snoozed = row?.muted_until != null && Number(row.muted_until) > now;
-  return { level: snoozed ? "muted" : (row?.notify ?? defaultLevel(channel)), left: row?.left_at != null && channel.kind === "channel" && !channel.private };
+// The level that holds now for each of these people (a snooze mutes), and
+// whether they left the public channel.
+async function levelsOf(people: string[], channel: ChatChannel, now = Date.now()): Promise<(userId: string) => { level: NotifyLevel; left: boolean }> {
+  type Row = { user_id: string; notify: NotifyLevel | null; muted_until: number | null; left_at: number | null };
+  const rows = people.length
+    ? await all<Row>(`SELECT user_id,notify,muted_until,left_at FROM chat_reads WHERE channel_id=? AND user_id IN ${sql.jsonValues()}`, channel.id, JSON.stringify(people))
+    : [];
+  const byPerson = new Map(rows.map((r) => [r.user_id, r]));
+  return (userId) => {
+    const row = byPerson.get(userId);
+    const snoozed = row?.muted_until != null && Number(row.muted_until) > now;
+    return { level: snoozed ? "muted" : (row?.notify ?? defaultLevel(channel)), left: row?.left_at != null && channel.kind === "channel" && !channel.private };
+  };
 }
 // Messages one did not write after what one read: in the channel itself
 // (replies only when also sent to the channel), not deleted.
@@ -993,27 +1051,30 @@ async function channelLabel(channel: ChatChannel) {
   if (channel.kind === "direct" || channel.name_cipher) return null;
   return channel.general ? "Allgemein" : channel.name;
 }
-async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
+// Where a chat message reaches these people: the inbox, push.
+async function reachOf(people: string[]) {
+  const rows = people.length
+    ? await all<{ id: string; inbox: number | string; push: number | string }>(
+        `SELECT u.id,CASE WHEN ${notificationOn("inbox", "u.id", "'chat'")} THEN 1 ELSE 0 END inbox,CASE WHEN ${notificationOn("push", "u.id", "'chat'")} THEN 1 ELSE 0 END push FROM users u WHERE u.id IN ${sql.jsonValues()}`,
+        JSON.stringify(people),
+      )
+    : [];
+  return new Map(rows.map((r) => [r.id, { inbox: !!Number(r.inbox), push: !!Number(r.push) }]));
+}
+async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null, reach?: { inbox: boolean; push: boolean }) {
   const label = await channelLabel(channel);
   const fields = notificationFields({ actorId: actor.id, subtype, params: { actor: actor.name, ...(label ? { channel: `#${label}` } : {}) }, excerpt });
   if (kind === "chat") {
     // Push only unless the person wants these in the inbox too (the study
     // reminder's way, lib/study-reminders.ts).
-    const reach = await one<{ inbox: number | string; push: number | string }>(
-      `SELECT CASE WHEN ${notificationOn("inbox", "?", "'chat'")} THEN 1 ELSE 0 END inbox,CASE WHEN ${notificationOn("push", "?", "'chat'")} THEN 1 ELSE 0 END push`,
-      recipient,
-      recipient,
-    );
-    const inbox = !!Number(reach?.inbox),
-      push = !!Number(reach?.push);
-    if (!inbox && !push) return;
+    if (!reach?.inbox && !reach?.push) return;
     await run(
       `INSERT INTO notifications(id,user_id,body,page_id,kind,link,push_only,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'chat',?,?,${NOTIFICATION_FIELD_VALUES})`,
       id(),
       recipient,
       body,
       messageLink(channel.id, message.id),
-      inbox ? null : 1,
+      reach.inbox ? null : 1,
       ...fields,
     );
     return;
@@ -1045,16 +1106,19 @@ async function notifyMessage(
   // a new message (no channel, no thread, no text).
   const secret = !!message.cipher;
   const told = new Set<string>([user.id]);
-  const may = async (person: string) => !told.has(person) && (await mayReadChannel(asUser(person), channel));
+  // Rights, levels and channels are read for all of them before the first
+  // notification is written: afterwards nothing read before would count
+  // (lib/read-memo.ts), and each person would be looked up on their own.
+  const untold = (people: string[]) => [...new Set(people)].filter((person) => !told.has(person));
   // Mentions.
   // Personal mentions reach also who left a public channel; @channel not.
-  const mentioned = [...mentions.people];
-  const personal = new Set(mentioned);
-  if (mentions.channel && channel.kind === "channel") mentioned.push(...(await readers(channel)));
+  const personal = new Set(mentions.people);
+  const channelReaders = mentions.channel && channel.kind === "channel" ? untold(await readers(channel)) : [];
+  const mentioned = new Set([...(await whoMayRead(channel, untold(mentions.people))), ...channelReaders]);
+  const levelNow = await levelsOf([...mentioned], channel);
   for (const person of mentioned) {
-    if (!(await may(person))) continue;
     told.add(person);
-    const { level, left } = await levelOf(person, channel);
+    const { level, left } = levelNow(person);
     if (level === "muted" || (left && !personal.has(person))) continue;
     await notify(person, "mention", secret ? "Neue Nachricht" : label ? `${user.name} hat dich in „#${label}“ erwähnt` : `${user.name} hat dich im Chat erwähnt`, user, "chat_mention", channel, message, excerpt);
   }
@@ -1073,11 +1137,14 @@ async function notifyMessage(
         )
       ).map((r) => r.author_id)
     : [];
-  for (const person of [...everyMessage, ...parentWriters]) {
-    if (!(await may(person))) continue;
+  const always = new Set(everyMessage);
+  const rest = await whoMayRead(channel, untold([...everyMessage, ...parentWriters]));
+  const levels = await levelsOf(rest, channel),
+    reach = await reachOf(rest);
+  for (const person of rest) {
     told.add(person);
-    const { level, left } = await levelOf(person, channel);
-    const thread = parentWriters.includes(person) && !everyMessage.includes(person);
+    const { level, left } = levels(person);
+    const thread = !always.has(person);
     if (level === "muted" || left || (level === "mentions" && !thread)) continue;
     const body = options.call
       ? `${user.name} hat einen Anruf gestartet`
@@ -1088,7 +1155,7 @@ async function notifyMessage(
       : channel.kind === "direct"
         ? `${user.name} hat dir eine Nachricht geschrieben`
         : `${user.name} hat in „#${label}“ geschrieben`;
-    await notify(person, "chat", body, user, "chat_message", channel, message, excerpt);
+    await notify(person, "chat", body, user, "chat_message", channel, message, excerpt, reach.get(person));
   }
 }
 

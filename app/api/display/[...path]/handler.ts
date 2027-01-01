@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { HttpError, checkOrigin, refuseWhileReadOnly } from "@/lib/auth";
 import { allow } from "@/lib/action-limits";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { ct, localeOfRequest, withContentLocale } from "@/lib/content-locale";
 import { run } from "@/lib/db";
 import { ensureCatalog } from "@/lib/i18n-catalogs-server";
@@ -92,70 +92,54 @@ const seenOf = async (display: DisplayRow): Promise<Seen> => {
   return { etag, revs: new Map(state.playlist.items.map((i) => [i.id, i.rev])) };
 };
 async function events(req: Request, display: DisplayRow, tokenHash: string) {
-  const encoder = new TextEncoder();
   let seen = await seenOf(display);
-  let stop = () => {};
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-      let round = 0;
-      let busy = false;
-      const ping = setInterval(async () => {
-        if (busy) return;
-        busy = true;
-        try {
-          // The token and the instance's switch, on every ping: a removed
-          // display's stream ends, its reconnect gets the 401.
-          const current = await displayAlive(display.id, tokenHash);
-          if (!current) return stop();
-          send(": ping\n\n");
-          if (++round % LOOK_EVERY) return;
-          follow();
-          const next = await seenOf(current);
-          if (next.etag !== seen.etag) {
-            for (const [id, rev] of next.revs) if (seen.revs.has(id) && seen.revs.get(id) !== rev) send(eventText("content", { id, rev }));
-            send(eventText("state"));
-          }
-          seen = next;
-        } catch {
-          stop();
-        } finally {
-          busy = false;
+  return eventStream(req, ({ send, stop }) => {
+    let round = 0;
+    let busy = false;
+    const ping = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        // The token and the instance's switch, on every ping: a removed
+        // display's stream ends, its reconnect gets the 401.
+        const current = await displayAlive(display.id, tokenHash);
+        if (!current) return stop();
+        send(": ping\n\n");
+        if (++round % LOOK_EVERY) return;
+        follow();
+        const next = await seenOf(current);
+        if (next.etag !== seen.etag) {
+          for (const [id, rev] of next.revs) if (seen.revs.has(id) && seen.revs.get(id) !== rev) send(eventText("content", { id, rev }));
+          send(eventText("state"));
         }
-      }, PING_MS);
-      // Captions, recordings and the end of the call its room is in (§8).
-      const calls = callFollower(display.id, (data) => {
-        try {
-          send(eventText("call", data));
-        } catch {
-          stop();
-        }
-      });
-      const follow = () => void calls.follow().catch((error) => console.error("A display does not follow its call", error));
-      // Presentations and live notes show at once what changed.
-      const unwatch = watchDisplay(display.id, send);
-      const close = openDisplayStream(display.id, { send, stop: () => stop(), onState: follow });
-      follow();
-      // The instance stops: the display reconnects to another one.
-      const forget = onShutdown(() => stop());
-      stop = () => {
-        clearInterval(ping);
-        calls.close();
-        unwatch();
-        close();
-        forget();
-        try {
-          controller.close();
-        } catch {}
-      };
-      req.signal.addEventListener("abort", () => stop());
-      send(": connected\n\n");
-    },
-    cancel() {
-      stop();
-    },
+        seen = next;
+      } catch {
+        stop();
+      } finally {
+        busy = false;
+      }
+    }, PING_MS);
+    // Captions, recordings and the end of the call its room is in (§8).
+    const calls = callFollower(display.id, (data) => {
+      try {
+        send(eventText("call", data));
+      } catch {
+        stop();
+      }
+    });
+    const follow = () => void calls.follow().catch((error) => console.error("A display does not follow its call", error));
+    // Presentations and live notes show at once what changed.
+    const unwatch = watchDisplay(display.id, send);
+    const close = openDisplayStream(display.id, { send, stop, onState: follow });
+    follow();
+    send(": connected\n\n");
+    return () => {
+      clearInterval(ping);
+      calls.close();
+      unwatch();
+      close();
+    };
   });
-  return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
 }
 
 /* ---------- Methods ---------- */

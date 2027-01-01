@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { CUSTOM_HOST_HEADER } from "./custom-domain-routing";
 import { customHostFor, publicationHost, renderedTheme } from "./custom-domains";
 import { one } from "./db";
+import { withReadMemo } from "./read-memo";
 import { excerpt } from "./excerpt";
 import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
@@ -62,7 +63,8 @@ async function drawnImage(token: string, context: Awaited<ReturnType<typeof publ
     host: given.host,
   });
 }
-export async function drawnPublicationImage(token: string, pageId: string) {
+export const drawnPublicationImage = async (token: string, pageId: string) => await withReadMemo(() => drawnImageOf(token, pageId));
+async function drawnImageOf(token: string, pageId: string) {
   const context = await publicPage(token, pageId);
   // Only a publication, never a private share link or a shared record.
   if (context.root.public_token !== token) return null;
@@ -70,7 +72,8 @@ export async function drawnPublicationImage(token: string, pageId: string) {
   return await drawnImage(token, context, { preview, branding, host: customHost ?? new URL(publicBase()).host });
 }
 
-export async function publicationMetadata(token: string, pageId?: string): Promise<Metadata> {
+export const publicationMetadata = async (token: string, pageId?: string): Promise<Metadata> => await withReadMemo(() => metadataOf(token, pageId));
+async function metadataOf(token: string, pageId?: string): Promise<Metadata> {
   const base: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
   // A shared record (lib/record-share.ts): its title, never indexed – the
   // app's /share addresses stay out of search engines.

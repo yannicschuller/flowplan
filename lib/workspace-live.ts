@@ -372,7 +372,7 @@ async function deliver(changes: Changes) {
     ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify([...changes.pages]))
     : [];
   // Loaded when needed: lib/chat.ts signals through this module.
-  const readableChats = changes.chats.size || changes.typing.length ? (await import("./chat")).readableChats : null;
+  const chat = changes.chats.size || changes.typing.length ? await import("./chat") : null;
   // Typing (#951): the last word per person and place wins.
   const typing = [...new Map(changes.typing.map((t) => [`${t.chat}|${t.thread ?? ""}|${t.user}`, t])).values()];
   const asked = [...new Set([...changes.chats, ...typing.map((t) => t.chat)])];
@@ -380,7 +380,7 @@ async function deliver(changes: Changes) {
   const callKeys = [...changes.calls];
   const callPageIds = callKeys.filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
   const callPages = callPageIds.length ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(callPageIds)) : [];
-  for (const listener of [...state.listeners]) {
+  const tell = async (listener: Listener) => {
     for (const ring of changes.rings)
       if (ring.to === listener.user.id)
         try {
@@ -397,7 +397,7 @@ async function deliver(changes: Changes) {
     const mine = pages.filter((p) => p.workspace_id === listener.workspaceId);
     const readable = mine.length ? await readablePages(listener.user, mine) : [];
     if (readable.length) parts.push("pages");
-    const readableHere = readableChats ? await withReadMemo(async () => await readableChats(listener.user, listener.workspaceId, asked)) : [];
+    const readableHere = chat ? await chat.readableChats(listener.user, listener.workspaceId, asked) : [];
     const chats = readableHere.filter((c) => changes.chats.has(c));
     if (chats.length) parts.push("chat");
     for (const t of typing)
@@ -410,14 +410,30 @@ async function deliver(changes: Changes) {
     if (changes.notices) parts.push("maintenance");
     const calls = callKeys.length ? await readableCalls(listener, callKeys, callPages) : [];
     if (calls.length) parts.push("calls");
-    if (!parts.length) continue;
+    if (!parts.length) return;
     const signal: LiveSignal = { type: "changed", parts, ...(readable.length ? { pages: readable } : {}), ...(chats.length ? { chats } : {}), ...(calls.length ? { calls } : {}) };
     try {
       listener.send(`data: ${JSON.stringify(signal)}\n\n`);
     } catch {
       state.listeners.delete(listener);
     }
-  }
+  };
+  // Everyone connected is asked the same: spaces, channels and a person's
+  // rights are read once for the round (until something is written,
+  // lib/read-memo.ts), those of many people together.
+  const listeners = [...state.listeners].filter((l) => !l.user.apiScope);
+  await withReadMemo(async () => {
+    if (chat)
+      for (const [workspaceId, people] of Map.groupBy(listeners, (l) => l.workspaceId))
+        await chat.primeReadableChats(
+          workspaceId,
+          people.map((l) => l.user.id),
+          asked,
+        );
+    for (const listener of listeners) await tell(listener);
+  });
+  // An API token has rights of its own: never the answers for its person.
+  for (const listener of [...state.listeners]) if (listener.user.apiScope) await withReadMemo(() => tell(listener));
 }
 // The ids of `pages` the person may read: from the roles kept for the
 // workspace when they are current (lib/permissions.ts), else page by page –
