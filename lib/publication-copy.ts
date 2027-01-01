@@ -31,6 +31,7 @@ import { exportedFiles } from "./folder-export";
 import * as Y from "yjs";
 import { publicLabels, withLinkLabels } from "./link-labels-server";
 import { trashPageTree } from "./page-trash";
+import { forgetIdempotencyKey } from "./idempotency";
 import { purgeTrashedPage } from "./trash";
 
 // What a copy of a publication can hold (#1414): documents and databases,
@@ -413,7 +414,7 @@ export async function copyPublication(user: Identity, input: unknown) {
 
 // "Cancel" ends the request (components/publication-copy.tsx), but a copy is
 // made in one go and hears of it only afterwards: then it goes again, for
-// good.
+// good, and its Idempotency-Key with it: sent once more, the request copies.
 export async function undoneIfLeft(user: Identity, result: unknown, signal: AbortSignal) {
   // The end of a connection is heard in a turn of the event loop.
   await new Promise((done) => setTimeout(done, 5));
@@ -424,6 +425,7 @@ export async function undoneIfLeft(user: Identity, result: unknown, signal: Abor
       await trashPageTree(user, pageId);
       await purgeTrashedPage(user, { pageId });
     }
+    await forgetIdempotencyKey();
   }, user);
   throw new HttpError(499, "Abgebrochen.");
 }

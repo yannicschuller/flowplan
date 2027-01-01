@@ -27,14 +27,14 @@ Content comes in as Markdown, CSV or an archive and goes out again as Markdown, 
   - **Reading values:** empty number cells stay empty (not 0). Numbers may use a decimal comma and thousands separators ("1,5", "1.234,56"), checkboxes may read Yes/No, x or ✓, dates `05.11.2026`. {since=0.17.1} Flowplan reads "1,234" and "03/04/2026" by the whole column; an unclear date stays text. Single-column files, short rows and trailing commas work; only a broken quote makes a file unreadable.
   - **If a value does not fit** a number, date or checkbox property (such as "2026-02-30"), Flowplan names its row (the header is 1), property and value before importing: **Import without these values** leaves them out, **Cancel** changes nothing. {since=0.17.1}
   - **New options:** values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import. A notice names them.
-- {since=0.14.1} **Large files**: CSV, Excel and Numbers files with up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and **Cancel**. If a step fails, the notice names what came in and which rows failed. No **Undo**: the state before is in the [version history](#version-history).
-- **Markdown with frontmatter into a database** (such as notes from Obsidian): in the database, choose **Import → CSV, Excel, Numbers or Markdown** and pick one or more `.md` files or a ZIP – see below.
-- {since=0.13.3} **Files as records**: in a database, **Import → Files (one record each)** turns each picked file (PDF, picture …) into a record – see [Drop files onto a database](/databases#drop-files-onto-a-database).
+- {since=0.14.1} **Large files**: CSV, Excel and Numbers files up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and **Cancel**. If a step fails, the notice names the missing rows. No **Undo**: the state before is in the [version history](#version-history). {since=0.18.0} If an import stopped, importing the file again in the same tab with the same matching adds only the rest.
+- **Markdown with frontmatter into a database** (like Obsidian notes): in the database, **Import → CSV, Excel, Numbers or Markdown** with `.md` files or a ZIP – see below.
+- {since=0.13.3} **Files as records**: in a database, **Import → Files (one record each)** – see [Drop files onto a database](/databases#drop-files-onto-a-database).
 - **Content archive** (see below).
 
 {since=0.17.1} Photos and videos lose their location, as when [uploading](/media-and-files#images-files-and-embeds).
 
-Each account runs or queues at most two exports and imports at a time (API tokens too); another one is refused with HTTP 429. {since=0.11.5}
+Each account runs or queues at most two exports and imports at a time (API tokens too); others get HTTP 429. {since=0.11.5}
 
 ### Frontmatter: records as Markdown files
 

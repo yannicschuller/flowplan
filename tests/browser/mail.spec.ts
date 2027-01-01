@@ -91,7 +91,13 @@ async function setUpMail(page: Page, host: string, caPem: string) {
     await expect(page.getByRole("heading", { name: "Mail einrichten" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 40_000 });
   await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
-  await page.getByLabel("Passphrase wiederholen").fill(PASSPHRASE);
+  // A different one: the field is marked and has the focus (#2081).
+  const repeat = page.getByLabel("Passphrase wiederholen");
+  await repeat.fill(`${PASSPHRASE}?`);
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveAccessibleDescription("Die Passphrasen stimmen nicht überein.");
+  await repeat.fill(PASSPHRASE);
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByTestId("mail-recovery-key")).toHaveText(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/, { timeout: 20_000 });
   const finish = page.getByRole("button", { name: "Einrichtung abschließen" });

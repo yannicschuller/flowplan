@@ -1,9 +1,9 @@
 {
   "section": "fixes",
-  "de": "Reißt beim Importieren die Verbindung ab, kommen dieselben Einträge nicht mehr doppelt an. „Abbrechen“ beendet das Kopieren einer veröffentlichten Seite jetzt wirklich: Von der Kopie bleibt nichts zurück.",
-  "en": "If the connection drops during an import, the same records no longer arrive twice. “Cancel” now really ends the copying of a published page: nothing of the copy is left behind.",
-  "fr": "Si la connexion est coupée pendant un import, les mêmes entrées n’arrivent plus en double. « Annuler » met maintenant vraiment fin à la copie d’une page publiée : il ne reste rien de la copie.",
-  "zh": "导入过程中连接中断时，相同的条目不再重复出现。复制已发布的页面时，“取消”现在会真正结束复制，不会留下任何副本内容。",
+  "de": "Reißt beim Importieren die Verbindung ab, versucht Flowplan es weiter. Importierst du dieselbe Datei danach noch einmal, kommt nur der Rest dazu, nichts doppelt. „Abbrechen“ beendet das Kopieren einer veröffentlichten Seite jetzt wirklich: Von der Kopie bleibt nichts zurück.",
+  "en": "If the connection drops during an import, Flowplan keeps trying. Import the same file again afterwards and only the rest is added, nothing twice. “Cancel” now really ends the copying of a published page: nothing of the copy is left behind.",
+  "fr": "Si la connexion est coupée pendant un import, Flowplan réessaie. En important ensuite le même fichier, seul le reste est ajouté, rien en double. « Annuler » met maintenant vraiment fin à la copie d’une page publiée : il n’en reste rien.",
+  "zh": "导入过程中连接中断时，Flowplan 会继续尝试。之后再次导入同一文件，只会添加剩余部分，不会重复。复制已发布的页面时，“取消”现在会真正结束复制，不会留下任何副本内容。",
   "issues": [
     2081
   ]

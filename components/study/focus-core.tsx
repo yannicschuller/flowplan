@@ -75,6 +75,7 @@ import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useDialogFocus } from "../dialog-focus";
+import { forCard, PRESSABLE } from "../layer-host";
 import { useRatingQueue } from "./rating-queue";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
@@ -732,7 +733,7 @@ export function FocusSession({
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       // Dialogs and menus above the session and form fields keep their keys.
-      if (dialog || menuOpen) return;
+      if (dialog || menuOpen || forCard(root.current, e)) return;
       if (target?.closest?.("input, textarea, select, [contenteditable='true'], .find-bar")) return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -751,7 +752,7 @@ export function FocusSession({
         setScratch((open) => !open);
         return;
       }
-      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.("button, a")) {
+      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.(PRESSABLE)) {
         e.preventDefault();
         void load(true).catch((error) => setError((error as Error).message));
         return;
@@ -784,7 +785,7 @@ export function FocusSession({
       if (phase !== "card" || !shown) return;
       if (e.key === " " || e.key === "Enter") {
         // Buttons keep Enter and Space.
-        if (target?.closest?.("button, a")) return;
+        if (target?.closest?.(PRESSABLE)) return;
         e.preventDefault();
         e.stopPropagation();
         // A key held down is no answer to the cards after it.
@@ -857,7 +858,7 @@ export function FocusSession({
       drag.current = null;
       return;
     }
-    if (e.button !== 0 || (e.target as HTMLElement).closest("a, button, input, video, audio, .study-choices")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest(`${PRESSABLE}, input, video, audio, .study-choices`)) return;
     // The edges belong to the system and the app (back, sidebar).
     if (e.clientX < EDGE || e.clientX > innerWidth - EDGE || e.clientY < EDGE || e.clientY > innerHeight - EDGE) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };

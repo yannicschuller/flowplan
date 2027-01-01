@@ -1,19 +1,24 @@
-// An import whose answer got lost (#2081): sent again by itself, or by the
-// person in the same tab, it is one import for the server (sendOnce,
-// postOnce in lib/upload-retry.ts with the keys of lib/idempotency.ts).
+// An import that breaks off (#2081): what is sent again, by itself or by the
+// person in the same tab, is one import for the server, and what was answered
+// is not sent again (importRun, sendOnce, postOnce in lib/upload-retry.ts with
+// the keys of lib/idempotency.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importInBatches } from "../lib/import-batches";
+import { chooseTarget, importIdentity, proposeMapping } from "../lib/import-mapping";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from "../lib/idempotency-key";
-import { RETRIES, postOnce, sendOnce } from "../lib/upload-retry";
+import { forgetImportsInto, rowsImport } from "../lib/unfinished-imports";
+import { RETRIES, importRun, postOnce, sendOnce } from "../lib/upload-retry";
 
 const lost = () => new TypeError("Failed to fetch");
 const wait = async () => {};
+// What the app throws while the device is offline (components/ui.tsx).
+const offline = () => Object.assign(new Error("Offline"), { name: "OfflineNotice" });
 type Batch = { rows: Record<string, unknown>[] };
 
 // A server that applies each key once; `problems` per request: the request
 // never arrives, its answer is lost, or a gateway answers in between.
-function server(problems: ("request" | "answer" | "gateway" | null)[] = []) {
+function server(problems: ("request" | "answer" | "gateway" | "offline" | "refused" | null)[] = []) {
   const stored = new Map<string, { imported: number }>();
   const rows: unknown[] = [];
   return {
@@ -22,6 +27,8 @@ function server(problems: ("request" | "answer" | "gateway" | null)[] = []) {
     receive: async (body: Batch) => {
       const problem = problems.shift();
       if (problem === "request") throw lost();
+      if (problem === "offline") throw offline();
+      if (problem === "refused") throw Object.assign(new Error("Nein."), { status: 400, transient: false });
       const key = idempotencyKeyOf(body)!;
       assert.match(key, /^[\w-]{8,}$/);
       if (!stored.has(key)) {
@@ -35,8 +42,13 @@ function server(problems: ("request" | "answer" | "gateway" | null)[] = []) {
   };
 }
 const records = Array.from({ length: 5 }, (_, i) => ({ title: `Zeile ${i + 1}` }));
-const importInto = (to: ReturnType<typeof server>, scope: string, signal?: AbortSignal, pause: (ms: number) => Promise<void> = wait) =>
-  importInBatches({ records, rows: 2, signal, send: (batch) => sendOnce(scope, { action: "rows.import", ...batch }, to.receive, { signal, wait: pause }) });
+async function importInto(to: ReturnType<typeof server>, scope: string, signal?: AbortSignal, pause: (ms: number) => Promise<void> = wait) {
+  const run = importRun(scope);
+  const outcome = await importInBatches({ records, rows: 2, signal, send: (batch, onWait) => run.send({ action: "rows.import", ...batch }, to.receive, { signal, wait: pause, onWait }) });
+  run.end(!outcome.failed && !outcome.cancelled);
+  return outcome;
+}
+const gone = (problem: "request" | "answer" | "offline") => Array.from({ length: RETRIES + 1 }, () => problem);
 
 test("a batch whose answer got lost is sent again and added once", async () => {
   const to = server([null, "answer", "gateway", null, "request", null]);
@@ -47,7 +59,7 @@ test("a batch whose answer got lost is sent again and added once", async () => {
 });
 
 test("the same import started again after its answer stayed away is no second one; a later one is", async () => {
-  const to = server(Array.from({ length: RETRIES + 1 }, () => "answer" as const));
+  const to = server(gone("answer"));
   const first = await importInto(to, "b");
   assert.equal(first.imported, 0);
   assert.deepEqual(first.failed, { from: 1, to: 2, message: "Failed to fetch" });
@@ -57,6 +69,90 @@ test("the same import started again after its answer stayed away is no second on
   // Answered: the same file once more is meant.
   await importInto(to, "b");
   assert.equal(to.rows.length, 10);
+});
+
+test("an import that breaks off after some batches goes on with the rest, and a complete one starts anew", async () => {
+  for (const problem of ["request", "answer", "refused"] as const) {
+    const scope = `broken ${problem}`;
+    const to = server([null, null, ...(problem === "refused" ? [problem] : gone(problem))]);
+    const first = await importInto(to, scope);
+    assert.equal(first.imported, 4);
+    assert.deepEqual(first.failed && [first.failed.from, first.failed.to], [5, 5]);
+    // All of them count as imported, the last one alone was missing.
+    assert.equal((await importInto(to, scope)).imported, 5);
+    assert.deepEqual(to.rows, records, problem);
+    await importInto(to, scope);
+    assert.equal(to.rows.length, 10);
+  }
+});
+
+test("offline as a batch starts: with a way to cancel it waits, without one it fails at once", async () => {
+  const to = server([null, "offline", "offline", null, null]);
+  const outcome = await importInto(to, "offline", new AbortController().signal);
+  assert.equal(outcome.imported, 5);
+  assert.deepEqual(to.rows, records);
+  const other = server([null, "offline"]);
+  assert.equal((await importInto(other, "offline, no cancel")).failed?.from, 3);
+  assert.equal(other.problems.length, 0);
+  await importInto(other, "offline, no cancel");
+  assert.deepEqual(other.rows, records);
+});
+
+test("cancelled, an import goes on with the rest as well, and does not wait for an answer that never comes", async (t) => {
+  const stop = new AbortController();
+  const to = server();
+  const first = await importInto({ ...to, receive: async (body) => (to.rows.length ? (stop.abort(), lostAfter(to, body)) : to.receive(body)) }, "cancelled", stop.signal);
+  assert.equal(first.cancelled, true);
+  assert.equal(first.imported, 2);
+  await importInto(to, "cancelled");
+  assert.deepEqual(to.rows, records);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = new AbortController();
+  const run = importRun("never").send({ action: "x" }, () => new Promise<void>(() => {}), { signal: never.signal });
+  never.abort();
+  t.mock.timers.tick(5000);
+  await assert.rejects(run, { name: "AbortError" });
+});
+// It is in, and its answer is lost.
+const lostAfter = async (to: ReturnType<typeof server>, body: Batch) => {
+  await to.receive(body);
+  throw lost();
+};
+
+test("records taken away again, or a page that is gone: their import is not skipped", async () => {
+  const scope = rowsImport("page-1", "file");
+  const to = server([null, null, ...gone("request")]);
+  await importInto(to, scope);
+  forgetImportsInto("page-1");
+  await importInto(to, scope);
+  assert.equal(to.rows.length, 4 + 5);
+
+  let made = 0;
+  const send = async () => ({ id: ++made });
+  const answers = [];
+  for (const still of [() => true, () => true, () => false]) answers.push((await importRun("page").send({ action: "page.import" }, send, { still })).id);
+  assert.deepEqual(answers, [1, 1, 2]);
+});
+
+test("the same content twice in one import is meant twice", async () => {
+  const to = server();
+  const run = importRun("twice");
+  for (let i = 0; i < 2; i++) await run.send({ rows: [{ title: "a" }] }, to.receive, { wait });
+  assert.equal(to.rows.length, 2);
+});
+
+test("the same file is the same import, also once its first try made the new properties", async () => {
+  const title = { id: "title", name: "Name", type: "text" as const };
+  const data = { columns: ["Name", "Menge", "Farbe"], rows: [{ Name: "Reis", Menge: "2", Farbe: "weiß" }] };
+  const identity = (given: typeof data, fields: Parameters<typeof proposeMapping>[1], choice: unknown = null) => importIdentity(proposeMapping(given, fields, true), given, fields, choice);
+  const first = await identity(data, [title]);
+  const made = [title, { id: "a", name: "Menge", type: "number" as const }, { id: "b", name: "Farbe", type: "text" as const }];
+  assert.equal(await identity(data, made), first);
+  // Another file, a column somewhere else, another choice: another import.
+  assert.notEqual(await identity({ ...data, rows: [...data.rows, ...data.rows] }, made), first);
+  assert.notEqual(await identity(data, made, [{ fieldId: "a" }]), first);
+  assert.notEqual(await importIdentity(chooseTarget(proposeMapping(data, made, true), 2, { kind: "skip" }), data, made, null), first);
 });
 
 test("a refused batch is not sent again", async () => {

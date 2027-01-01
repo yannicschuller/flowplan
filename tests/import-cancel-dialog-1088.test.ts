@@ -214,3 +214,41 @@ test("no confirm question names both its buttons alike", () => {
 test.after(async () => {
   await act(async () => root.unmount());
 });
+
+test("a small import that waits for the server says so and can be cancelled; closing the columns ends it too (#2081)", async () => {
+  for (const waiting of [true, false]) {
+    const mappingHost = document.createElement("div");
+    document.body.append(mappingHost);
+    const mappingRoot = createRoot(mappingHost);
+    const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === text);
+    let signal: AbortSignal | undefined;
+    let report = (_: { done: number; total: number; waiting?: boolean }) => {};
+    let closed = 0;
+    await act(async () =>
+      mappingRoot.render(
+        React.createElement(ImportMapping, {
+          pageId: "p",
+          data: { columns: ["Name", "Farbe"], rows: [{ Name: "Zeile", Farbe: "Rot" }] },
+          fields: [{ id: "title", name: "Name", type: "text" }],
+          canCreate: true,
+          onImport: (_mapped, progress, given) => {
+            [report, signal] = [progress, given];
+            return new Promise<void>(() => {});
+          },
+          onClose: () => void closed++,
+          onError: (message: string) => assert.fail(message),
+        }),
+      ),
+    );
+    await act(async () => document.querySelector<HTMLFormElement>("[role=dialog] form")!.requestSubmit());
+    await settle();
+    await act(async () => report({ done: 0, total: 1, waiting }));
+    assert.equal(!!document.querySelector(".import-progress"), waiting);
+    if (waiting) assert.match(document.querySelector(".import-progress [role=status]")!.textContent!, /Keine Verbindung zum Server|No connection to the server/);
+    await act(async () => button("Abbrechen")!.click());
+    assert.equal(signal?.aborted, true);
+    assert.equal(closed, waiting ? 0 : 1);
+    await act(async () => mappingRoot.unmount());
+  }
+});

@@ -44,7 +44,8 @@ export type NewOptions = { id: string; name: string; options: string[] }[];
 // With `match` (#1175, lib/import-keys.ts) a batch also answers what it
 // updated and skipped.
 export type BatchAnswer = ({ imported?: number; newOptions?: NewOptions } & Partial<Pick<ImportSummary, "updated" | "unchanged" | "skipped">>) | null | undefined;
-export type ImportProgress = { done: number; total: number };
+// `waiting`: a batch got no answer and is sent again in a moment.
+export type ImportProgress = { done: number; total: number; waiting?: boolean };
 export type BatchOutcome = {
   imported: number;
   total: number;
@@ -137,7 +138,8 @@ export async function importInBatches({
   records: readonly Cells[];
   contents?: readonly (string | null)[];
   newFields?: readonly Field[];
-  send: (batch: { rows: Cells[]; contents?: (string | null)[]; newFields?: Field[] }) => Promise<BatchAnswer>;
+  // `onWait`: no answer yet, the batch goes again.
+  send: (batch: { rows: Cells[]; contents?: (string | null)[]; newFields?: Field[] }, onWait: () => void) => Promise<BatchAnswer>;
   onProgress?: (progress: ImportProgress) => void;
   signal?: AbortSignal;
   rows?: number;
@@ -152,11 +154,14 @@ export async function importInBatches({
     let answer: BatchAnswer;
     try {
       const content = contents?.slice(from, to);
-      answer = await send({
-        rows: records.slice(from, to) as Cells[],
-        ...(content?.some((c) => c !== null) ? { contents: content.map((c) => c ?? null) } : {}),
-        ...(first && newFields?.length ? { newFields: [...newFields] } : {}),
-      });
+      answer = await send(
+        {
+          rows: records.slice(from, to) as Cells[],
+          ...(content?.some((c) => c !== null) ? { contents: content.map((c) => c ?? null) } : {}),
+          ...(first && newFields?.length ? { newFields: [...newFields] } : {}),
+        },
+        () => onProgress?.({ done: from, total, waiting: true }),
+      );
     } catch (e) {
       // Cancelled while a batch without an answer waited for its next try.
       if (signal?.aborted) return { ...outcome, cancelled: true };

@@ -18,6 +18,7 @@ import dynamic from "next/dynamic";
 import { settingsHash } from "@/lib/settings-sections";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
+import { sendOnce } from "@/lib/upload-retry";
 import { importLimitLine, importLimitOf } from "../../import-client";
 import { RestoreProgress, useRestore } from "../../restore-progress";
 import { SettingGroup, SettingRow } from "../../settings-ui";
@@ -266,7 +267,8 @@ export default function DataSection() {
                 onFiles={async ([file]) => {
                   report("restore", null);
                   try {
-                    const imported = (await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
+                    const command = { action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) };
+                    const imported = (await sendOnce("workspace.import", command, mutate)) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
                     report("restore", { tone: "ok", text: t("Sicherung importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
                   } catch (e) {
                     fail("restore")(e);

@@ -33,6 +33,8 @@ import { exportName } from "@/lib/export-name";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { qrModules, qrPath } from "@/lib/qr";
 import { nativeApp } from "@/lib/native-app";
+import { rowsImport } from "@/lib/unfinished-imports";
+import { sendOnce } from "@/lib/upload-retry";
 import type { Field, Row } from "@/lib/types";
 import { useT } from "./i18n";
 import { api, downloadBlob, Modal } from "./ui";
@@ -275,11 +277,9 @@ function useContactsMenu({
     setBusy(true);
     try {
       if (chosen.size > 5 * 1024 * 1024) throw new Error(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
-      const r = await api<{ created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number }>("/api/contacts", {
-        action: "vcard.import",
-        pageId,
-        text: await chosen.text(),
-      });
+      const r = await sendOnce(rowsImport(pageId, "vcard"), { action: "vcard.import", pageId, text: await chosen.text() }, (body) =>
+        api<{ created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number }>("/api/contacts", body),
+      );
       const details = [
         r.updated || r.skipped ? t(`${r.updated} aktualisiert, ${r.skipped} übersprungen (aus LDAP)`, `${r.updated} updated, ${r.skipped} skipped (from LDAP)`) : "",
         // The company as a link (#1444): new company records, or names left unlinked.

@@ -10,7 +10,10 @@ import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-contacts-"));
 process.env.APP_URL = "https://flowplan.test";
+const { inRequestScope } = await import("./helpers/next-request");
 const { id, run, one } = await import("../lib/db");
+const { createSession, cookieName } = await import("../lib/auth");
+const contactsRoute = await import("../app/api/contacts/handler");
 const { command, database, bootstrap, pageData } = await import("../lib/api");
 const { createWorkspace, databaseSetup } = await import("../lib/seed");
 const { aiMayRead, setAiBlock } = await import("../lib/ai/access");
@@ -120,6 +123,33 @@ test("vCard import creates contacts with notes, tags and photos; export brings t
   assert.deepEqual(again, { created: 0, updated: 1, skipped: 0 });
   assert.equal((await cells(soren.id)).position, "CEO");
   await assert.rejects(async () => await importVCards(owner, pageId, "nothing here"), /keine Kontakte/);
+});
+
+test("a vCard import sent again because its answer got lost is one import (#2081)", async () => {
+  const { token } = await createSession(owner.id, [], undefined, {}, new Headers());
+  const count = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=? AND cells LIKE '%Novak%'", pageId))!.n);
+  const text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Petra Novak\r\nUID:phone-1\r\nEND:VCARD\r\n";
+  const send = async (key: string, body: Record<string, unknown> = { action: "vcard.import", pageId, text }) => {
+    const headers = { cookie: `${cookieName}=${token}`, origin: "https://flowplan.test", "content-type": "application/json", "Idempotency-Key": key };
+    const req = new Request("https://flowplan.test/api/contacts", { method: "POST", headers, body: JSON.stringify(body) });
+    return (await inRequestScope(req, () => contactsRoute.POST(req))).value as Response;
+  };
+  const key = id();
+  const first = await send(key);
+  assert.equal(first.status, 200);
+  const again = await send(key);
+  assert.equal(again.headers.get("idempotent-replayed"), "true");
+  assert.deepEqual(await again.json(), await first.json());
+  assert.equal(await count(), 1);
+  // The same file on purpose once more; a refused one keeps no key.
+  assert.equal((await send(id())).status, 200);
+  assert.equal(await count(), 2);
+  const refused = id();
+  assert.equal((await send(refused, { action: "vcard.import", pageId, text: "nothing" })).status, 400);
+  assert.equal((await send(refused)).status, 200);
+  assert.equal(await count(), 3);
+  // Answers with an address or a password are not kept.
+  assert.equal((await send(key, { action: "carddav.profile", pageId })).headers.get("idempotent-replayed"), null);
 });
 
 test("the page data and the mention card describe contacts; other databases have no card", async () => {

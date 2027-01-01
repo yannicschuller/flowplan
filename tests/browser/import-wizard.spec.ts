@@ -274,3 +274,31 @@ test("closing the window lets the import go on, and a message says how it ended"
   expect((await pagesWith(page, tag)).length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("files as pages while the server is away: Cancel ends the import, the next one brings only the rest", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  const tag = `${info.project.name}${Date.now()}`;
+  const files = ["Eins", "Zwei"].map((name) => ({ name: `${name} ${tag}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# ${name} ${tag}\n\nText\n`) }));
+  let away = true;
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (away && body.includes('"page.import"') && body.includes(`Zwei ${tag}`)) return route.abort("connectionreset");
+    return route.fallback();
+  });
+  const dialog = await openWizard(page);
+  const importBoth = async () => {
+    await dialog.getByLabel("Datei für den Import").setInputFiles(files);
+    await expect(currentStep(dialog)).toContainText("Was & wohin");
+    await dialog.getByRole("button", { name: "Jetzt importieren" }).click();
+  };
+  await importBoth();
+  await expect(dialog.getByText("Keine Verbindung zum Server. Der Import versucht es weiter.").first()).toBeVisible({ timeout: 20_000 });
+  await dialog.locator(".import-wizard-running").getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(dialog.getByText("Abgebrochen: 1 von 2 Dateien sind importiert, die übrigen nicht.")).toBeVisible({ timeout: 10_000 });
+  away = false;
+  await dialog.getByRole("button", { name: "Weiteren Import" }).click();
+  await importBoth();
+  await expect(dialog.getByText("Import abgeschlossen")).toBeVisible({ timeout: 30_000 });
+  expect((await pagesWith(page, tag)).map((p) => p.title).sort()).toEqual([`Eins ${tag}`, `Zwei ${tag}`]);
+});
