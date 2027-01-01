@@ -28,6 +28,9 @@ async function json(response: Response) {
 // page only asks again later, for up to half an hour.
 const PATIENCE_MS = 30 * 60_000;
 const askAgain = (status: number) => status >= 500 || status === 408 || status === 429;
+// The server stops as well; nobody asks for these words any more.
+const giveUp = (what: { id: string } | { upload: string }) =>
+  void fetch("/api/transcribe/job", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...what, action: "cancel" }), keepalive: true }).catch(() => {});
 async function wordsOf(job: string, signal?: AbortSignal): Promise<Partial<Transcript>> {
   let failures = 0;
   const began = Date.now();
@@ -36,12 +39,11 @@ async function wordsOf(job: string, signal?: AbortSignal): Promise<Partial<Trans
     const wait = failures ? Math.min(10_000, 1000 * 2 ** failures) : Date.now() - began < 20_000 ? 700 : 3000;
     await new Promise<void>((resolve) => {
       const done = () => (clearTimeout(timer), signal?.removeEventListener("abort", done), resolve());
-      const timer = setTimeout(done, wait);
+      const timer = setTimeout(done, signal?.aborted ? 0 : wait);
       signal?.addEventListener("abort", done);
     });
     if (signal?.aborted) {
-      // The server stops as well; nobody asks for these words any more.
-      void fetch("/api/transcribe/job", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: job, action: "cancel" }), keepalive: true }).catch(() => {});
+      giveUp({ id: job });
       throw signal.reason;
     }
     const response = await fetch(`/api/transcribe/job?id=${encodeURIComponent(job)}`, { cache: "no-store" }).catch(() => null);
@@ -98,24 +100,31 @@ async function transcribeOnce(file: File, pageId: string, { onProgress, signal, 
   const upload = crypto.randomUUID();
   const parts = Math.ceil(file.size / CHUNK);
   onProgress?.(0);
-  for (let index = 0; index < parts; index++) {
-    const params = new URLSearchParams({ upload, page: pageId, index: String(index) });
-    await json(
-      await fetch(`/api/transcribe/chunk?${params}`, {
+  try {
+    for (let index = 0; index < parts; index++) {
+      const params = new URLSearchParams({ upload, page: pageId, index: String(index) });
+      await json(
+        await fetch(`/api/transcribe/chunk?${params}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file.slice(index * CHUNK, (index + 1) * CHUNK),
+          signal,
+        }),
+      );
+      onProgress?.((index + 1) / parts);
+    }
+    return await words(
+      await fetch("/api/transcribe/finish", {
         method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: file.slice(index * CHUNK, (index + 1) * CHUNK),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ upload, pageId, parts, name: file.name.slice(0, 200) || "aufnahme.webm", type: (file.type || "audio/webm").split(";")[0], job: true, ...(seconds ? { seconds: Math.round(seconds) } : {}) }),
         signal,
       }),
     );
-    onProgress?.((index + 1) / parts);
+  } catch (error) {
+    // Its parts would lie on the server for hours, and a few of them keep the
+    // person from sending another long recording.
+    giveUp({ upload });
+    throw error;
   }
-  return await words(
-    await fetch("/api/transcribe/finish", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ upload, pageId, parts, name: file.name.slice(0, 200) || "aufnahme.webm", type: (file.type || "audio/webm").split(";")[0], job: true, ...(seconds ? { seconds: Math.round(seconds) } : {}) }),
-      signal,
-    }),
-  );
 }

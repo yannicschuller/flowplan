@@ -625,6 +625,15 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
   return { ok: true, received: have.size, bytes: total };
 }
 
+// Given up before its words came: the chunks go now, and no longer count as
+// one of the person's open uploads.
+export async function discardTranscribeUpload(user: Identity, uploadId: string) {
+  if ((await readUploadMeta(uploadId))?.userId !== user.id) return false;
+  await parts().remove(uploadId);
+  await releaseStaged("transcribe", uploadId);
+  return true;
+}
+
 // Puts the chunks together and transcribes the whole recording; the chunks
 // are removed in any case.
 export async function finishTranscribeUpload(user: Identity, input: { uploadId: string; pageId: string; parts: number; name: string; type: string; seconds?: number }, signal?: AbortSignal) {

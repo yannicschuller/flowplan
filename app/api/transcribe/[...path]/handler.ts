@@ -4,7 +4,8 @@
 // sends the whole recording to the transcription service (lib/transcribe.ts).
 // Short recordings still go in one request to POST /api/transcribe.
 // Either with `job` answers at once with the id of a job (lib/transcribe-job.ts):
-// GET /api/transcribe/job?id=… has the words, POST cancels it.
+// GET /api/transcribe/job?id=… has the words, POST cancels it, or an upload
+// that does not go on.
 // GET /api/transcribe/quota: the person's transcription minutes this month
 // (#817, lib/transcription-quota.ts).
 import { readBodyLimited } from "@/lib/request-body";
@@ -19,7 +20,7 @@ import { requirePlaintext } from "@/lib/e2ee-server";
 import { transcriptionQuota } from "@/lib/transcription-quota";
 import { cancelJob } from "@/lib/background-jobs";
 import { launchTranscription, transcriptionOutcome } from "@/lib/transcribe-job";
-import { finishTranscribeUpload, storeTranscribeChunk, TRANSCRIBE_CHUNK_BYTES, transcriptionEnabled } from "@/lib/transcribe";
+import { discardTranscribeUpload, finishTranscribeUpload, storeTranscribeChunk, TRANSCRIBE_CHUNK_BYTES, transcriptionEnabled } from "@/lib/transcribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,8 +67,9 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
     await requireTokenAi(user);
     if (path.length === 1 && path[0] === "job") {
-      const b = z.object({ id: uuid, action: z.literal("cancel") }).parse(await req.json());
-      return NextResponse.json({ cancelled: await cancelJob(user, b.id) });
+      const action = z.literal("cancel");
+      const b = z.union([z.object({ id: uuid, action }), z.object({ upload: uuid, action })]).parse(await req.json());
+      return NextResponse.json({ cancelled: "upload" in b ? await discardTranscribeUpload(user, b.upload) : await cancelJob(user, b.id) });
     }
     if (!transcriptionEnabled()) throw new HttpError(501, "Transkription ist auf diesem Server nicht eingerichtet.");
     if (path.length === 1 && path[0] === "chunk") {

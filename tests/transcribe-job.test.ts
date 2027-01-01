@@ -19,6 +19,8 @@ const { run, one, all, id } = await import("../lib/db");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const { personJobs } = await import("../lib/background-jobs");
 const { transcribeRecording } = await import("../lib/transcribe-client");
+const { staging } = await import("../lib/staging");
+const { discardTranscribeUpload, storeTranscribeChunk } = await import("../lib/transcribe");
 const main = await import("../app/api/[...path]/handler");
 const long = await import("../app/api/transcribe/[...path]/handler");
 
@@ -55,6 +57,7 @@ const asked: string[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string, init: RequestInit = {}) => {
   if (!String(input).startsWith("/api/")) return realFetch(input, init);
+  init.signal?.throwIfAborted();
   const url = new URL(input, process.env.APP_URL);
   asked.push(`${init.method ?? "GET"} ${url.pathname}`);
   const instead = await before(url.pathname, init);
@@ -136,6 +139,25 @@ test("cancelling ends the work on the server: the service and its place in the q
   assert.equal((await next).text, "The next one.");
   const rows = await all<{ status: string }>("SELECT status FROM background_jobs WHERE user_id=? AND status='running'", user);
   assert.deepEqual(rows, []);
+});
+
+test("cancelled while a long recording goes up: none of it stays on the server", async () => {
+  const staged = async () => (await all("SELECT part FROM staged_uploads WHERE user_id=? AND kind='transcribe'", user)).length;
+  for (let i = 0; i < 4; i++) {
+    const stop = new AbortController();
+    const words = transcribeRecording(note(9 * 1024 * 1024), pageId, { signal: stop.signal, onProgress: (share) => share > 0 && stop.abort() });
+    await assert.rejects(words, { name: "AbortError" });
+    await until(async () => (await staged()) === 0);
+  }
+  assert.deepEqual(await staging("transcribe").folders(""), []);
+  assert.equal(waiting.length, 0);
+  // Of somebody else: neither stopped nor read.
+  const theirs = id(),
+    ada = { id: id() } as never;
+  await storeTranscribeChunk({ id: user } as never, { uploadId: theirs, pageId, index: 0 }, new Uint8Array(10));
+  assert.equal(await discardTranscribeUpload(ada, theirs), false);
+  assert.equal(await staged(), 1);
+  assert.equal(await discardTranscribeUpload({ id: user } as never, theirs), true);
 });
 
 test("lost with a restart: the recording goes up once more", async () => {
