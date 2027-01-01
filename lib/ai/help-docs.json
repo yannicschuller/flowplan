@@ -10248,7 +10248,7 @@
     "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
     "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥ – auch deine eigenen –, wenn du ⌘ hältst.",
-    "Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Über die API speichert der Befehl shortcuts.save dieselben Einstellungen (siehe API und Webhooks)."
+    "Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen. Über die API speichert der Befehl shortcuts.save dieselben Einstellungen (siehe API und Webhooks)."
    ]
   },
   {
@@ -25181,7 +25181,7 @@
     "– Work beside it: the call docks to the right of the page, and the page stays fully usable. On whiteboards the facilitation tools work as always – Follow me, voting, the timer and private mode (Working together on whiteboards).",
     "– As a small bar: × or Esc turn the call into a small bar at the bottom right; the call goes on, also while you open other pages or the column is needed for a record or a PDF. Open brings it back, To the page goes to the call's page.",
     "– Check first, then join: before you join, the column shows a short device check (below). Join right away skips it. {since=0.14.0}",
-    "– Muted at first: unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission the first time.",
+    "– Muted at first: unless you choose otherwise, you join with microphone and camera off and switch them on when you want to speak. The browser asks for permission once.",
     "– One place per person: join in a second tab and the first one leaves the call.",
     "– In the chat: channels and direct messages have their own call (below)."
    ]
@@ -25225,7 +25225,7 @@
     "Button What it does",
     "Unmute / Mute Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens Devices and settings at Audio. {since=0.17.0}",
     "Camera on / Camera off Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens Video and background. {since=0.17.0}",
-    "Share screen Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once (Sharing a screen with sound).",
+    "Share screen Shares a screen, a window or a tab – with its sound where the browser can, up to three at once (Sharing a screen with sound).",
     "React (smiley) A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and Raise hand / Lower hand: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones React and More open from the bottom. {since=0.18.0}",
     "More (⋯) Blur background (or Virtual background) on and off (Blurring the background), Audio only, Devices and settings and Tools. {since=0.14.1}",
     "Leave (red, on the right) Leaves the call. When the last person leaves, the call is over.",
@@ -25487,11 +25487,11 @@
     "The field understands Markdown like the editor: bold, _italic_, ` code `, lists, quotes, code blocks and links. Enter sends, Shift+Enter starts a new line, ⌘/Ctrl+B and ⌘/Ctrl+I format the selection.",
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
-    "– The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.",
+    "– The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.",
     "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
-    "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
+    "– The clock next to Send sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
     "Unsent text (no attachments) stays on the device for 30 days, or until you sign out – never in encrypted spaces. {since=0.17.1}"
    ]
   },
@@ -33140,7 +33140,7 @@
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
     "When changing a shortcut, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts on its own. {since=0.14.0}",
     "In the iPad app with a hardware keyboard, holding ⌘ lists the shortcuts with ⌘, ⌃ or ⌥, your own included.",
-    "The overview names the keys as your device does (⌘ ⌥ on a Mac, Ctrl Alt elsewhere); the API command shortcuts.save stores the same settings (API and webhooks)."
+    "The overview names the keys as your device does; the API command shortcuts.save stores the same settings (API and webhooks)."
    ]
   },
   {

@@ -76,7 +76,7 @@ When changing a shortcut, a letter or digit becomes a [key sequence](#go-to-key-
 
 In the [iPad app](/mobile-capture#ipad-windows-keyboard-and-handoff) with a hardware keyboard, holding <kbd>⌘</kbd> lists the shortcuts with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, your own included.
 
-The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> on a Mac, <kbd>Ctrl</kbd> <kbd>Alt</kbd> elsewhere); the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
+The overview names the keys as your device does; the API command `shortcuts.save` stores the same settings ([API and webhooks](/api-and-webhooks)).
 
 ## In a document
 

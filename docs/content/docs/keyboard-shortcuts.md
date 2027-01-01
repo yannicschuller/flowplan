@@ -76,7 +76,7 @@ Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tast
 
 In der [iPad-App](/mobile-capture#ipad-fenster-tastatur-und-handoff) mit Hardware-Tastatur listet das iPad die Kürzel mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> – auch deine eigenen –, wenn du <kbd>⌘</kbd> hältst.
 
-Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem Mac <kbd>⌘</kbd> und <kbd>⌥</kbd>, sonst <kbd>Ctrl</kbd> und <kbd>Alt</kbd>. Über die API speichert der Befehl `shortcuts.save` dieselben Einstellungen (siehe [API und Webhooks](/api-and-webhooks)).
+Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen. Über die API speichert der Befehl `shortcuts.save` dieselben Einstellungen (siehe [API und Webhooks](/api-and-webhooks)).
 
 ## Im Dokument
 
