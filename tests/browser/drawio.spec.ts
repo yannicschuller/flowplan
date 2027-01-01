@@ -120,8 +120,7 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   await page.getByTitle("Wiederholen", { exact: true }).click();
   await expect.poll(source).toContain("Zweite Fassung");
   // Leaving draw.io without saving changes nothing.
-  await block.focus();
-  await block.press("Enter");
+  await block.getByRole("button", { name: "In draw.io bearbeiten" }).press("Enter");
   await frame.getByRole("button", { name: "Beenden", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(source).toContain("Zweite Fassung");

@@ -66,7 +66,8 @@ test("a database's PDF template: edit with preview and errors, then download a P
   const question = page.getByRole("alertdialog", { name: /^Verwerfen\?/ });
   const list = editor.locator(".pdf-template-list");
   await list.getByRole("button", { name: "Neue Vorlage" }).click();
-  await expect(editor.getByLabel("Name")).toHaveValue("Neue Vorlage");
+  await expect(editor.getByLabel("Name")).toHaveValue("");
+  await expect(editor.getByLabel("Name")).toHaveAttribute("placeholder", "Neue Vorlage");
   await list.getByRole("button", { name: "Servicebericht" }).click();
   await expect(editor.getByLabel("Name")).toHaveValue("Servicebericht");
   await editor.getByLabel("Name").fill("Entwurf");
