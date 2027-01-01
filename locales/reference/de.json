@@ -7269,6 +7269,7 @@
   "duplicated it": "hat ihn dupliziert",
   "duplicated it from “{0}”": "hat ihn aus „{0}“ dupliziert",
   "Duplicates ({0})": "Duplikate ({0})",
+  "Duplicating …": "Wird dupliziert …",
   "Duplicating needs access to the space's content.": "Zum Duplizieren ist Zugriff auf den Bereichsinhalt erforderlich.",
   "Duration": "Dauer",
   "Duration (minutes, h:mm or 1.5h)": "Dauer (Minuten, h:mm oder 1,5h)",

@@ -7269,6 +7269,7 @@
   "duplicated it": "создал(а) копию",
   "duplicated it from “{0}”": "скопировал(а) из «{0}»",
   "Duplicates ({0})": "Дубликаты ({0})",
+  "Duplicating …": "Дублирование…",
   "Duplicating needs access to the space's content.": "Для дублирования нужен доступ к содержимому раздела.",
   "Duration": "Продолжительность",
   "Duration (minutes, h:mm or 1.5h)": "Продолжительность (минуты, ч:мм или 1.5h)",

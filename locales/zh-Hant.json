@@ -7269,6 +7269,7 @@
   "duplicated it": "複製了記錄",
   "duplicated it from “{0}”": "從「{0}」複製了記錄",
   "Duplicates ({0})": "重複項（{0}）",
+  "Duplicating …": "正在建立副本…",
   "Duplicating needs access to the space's content.": "建立副本需要存取該空間的內容。",
   "Duration": "持續時間",
   "Duration (minutes, h:mm or 1.5h)": "時長（分鐘，h:mm 或 1.5h）",

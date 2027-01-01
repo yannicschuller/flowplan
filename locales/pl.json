@@ -7269,6 +7269,7 @@
   "duplicated it": "zduplikował(a) rekord",
   "duplicated it from “{0}”": "zduplikował(a) rekord z „{0}”",
   "Duplicates ({0})": "Duplikaty ({0})",
+  "Duplicating …": "Duplikowanie…",
   "Duplicating needs access to the space's content.": "Powielanie wymaga dostępu do zawartości przestrzeni.",
   "Duration": "Czas trwania",
   "Duration (minutes, h:mm or 1.5h)": "Czas trwania (minuty, godz.:mm lub 1,5 godz.)",

@@ -10459,6 +10459,25 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
     },
   },
+  // While a page is copied: the message with a spinner. The command is held
+  // here, no copy is made.
+  {
+    id: "duplicate-busy-toast",
+    group: "Dialogs",
+    title: "Toast: a page is being duplicated",
+    covers: ["components/toast.tsx", "components/busy-toast.ts", "components/duplicate-page.ts"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
+        },
+      );
+      await editorWith(page, ctx, RICH_HTML, "Team handbook");
+      await pageAction(page, "Duplicate");
+      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+    },
+  },
   {
     id: "home-add-widget",
     group: "Dialogs",

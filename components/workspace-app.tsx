@@ -199,6 +199,7 @@ import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
 import { pageOpening } from "./page-opening";
+import { duplicatePage } from "./duplicate-page";
 import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
@@ -8837,13 +8838,7 @@ export default function WorkspaceApp({
                       {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          onSelect={async () => {
-                            const r = await act({
-                              action: "page.duplicate",
-                              pageId,
-                            });
-                            if (r?.id) void openPage(String(r.id));
-                          }}
+                          onSelect={() => void duplicatePage(data.page.id, act, openPage)}
                         >
                           <Copy />
                           {t("Duplizieren", "Duplicate")}
@@ -11525,10 +11520,7 @@ export default function WorkspaceApp({
                           {!sheetMenus && orderItems}
                           <Dropdown.Item
                             className="dropdown-item"
-                            onSelect={async () => {
-                              const r = await act({ action: "page.duplicate", pageId: target.id });
-                              if (r?.id) void openPage(String(r.id));
-                            }}
+                            onSelect={() => void duplicatePage(target.id, act, openPage)}
                           >
                             <Copy />
                             {t("Duplizieren", "Duplicate")}

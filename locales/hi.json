@@ -7269,6 +7269,7 @@
   "duplicated it": "ने इसे डुप्लिकेट किया",
   "duplicated it from “{0}”": "ने इसे “{0}” से डुप्लिकेट किया",
   "Duplicates ({0})": "डुप्लिकेट ({0})",
+  "Duplicating …": "डुप्लिकेट हो रहा है …",
   "Duplicating needs access to the space's content.": "डुप्लिकेट करने के लिए स्पेस की सामग्री तक पहुँच चाहिए।",
   "Duration": "अवधि",
   "Duration (minutes, h:mm or 1.5h)": "अवधि (मिनट, h:mm या 1.5h)",

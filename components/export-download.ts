@@ -5,6 +5,7 @@ import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { tr } from "@/lib/locale-tag";
 import { downloadBlob } from "./ui";
+import { withBusyToast } from "./busy-toast";
 import { printDocument } from "./print-page";
 import { printOptionsQuery, type PrintOptions } from "@/lib/print-options";
 
@@ -47,11 +48,15 @@ export async function downloadPdf(target: PdfTarget, options: PrintOptions, fall
   await saveAnswer(response, fallbackName);
 }
 // The combined print view: fetched with the session, then printed – with
-// the print options (#215) in the query.
+// the print options (#215) in the query. The dialog has closed by then, and
+// the server needs a while for a large tree or space.
 export async function printExport(url: string, options?: PrintOptions) {
   const query = options ? printOptionsQuery(options) : "";
-  const response = await fetchExport(query ? `${url}&print=${encodeURIComponent(query)}` : url);
-  printDocument(await response.text());
+  const html = await withBusyToast(
+    tr("Druckansicht wird vorbereitet …", "Preparing the print view …"),
+    fetchExport(query ? `${url}&print=${encodeURIComponent(query)}` : url).then((response) => response.text()),
+  );
+  printDocument(html);
 }
 export const docxUrl = (pageId: string, rowId?: string) => `/api/export/docx?page=${pageId}${rowId ? `&row=${rowId}` : ""}`;
 export const pdfUrl = (target: { pageId: string; children: boolean } | { spaceId: string }) =>
