@@ -311,8 +311,8 @@ export function Select({
   };
   const keyDown = (e: KeyboardEvent<HTMLSelectElement>) => {
     onKeyDown?.(e);
-    // Inside a panel in a dialog, Escape comes marked for the innermost
-    // layer: the open list.
+    // Inside a dialog, Escape comes marked for the innermost layer: the
+    // open list.
     const forList = open && e.key === "Escape" && escapeForLayer(e.nativeEvent);
     if (e.defaultPrevented && !forList) return;
     if (!open) {
@@ -363,6 +363,9 @@ export function Select({
       className={`fp-select${props.disabled ? " disabled" : ""}${open ? " open" : ""} ${className}`}
       style={style}
       aria-disabled={props.disabled || undefined}
+      // Escape closes the open list, not the dialog around it
+      // (components/layer-host.ts).
+      data-layer={open ? "" : undefined}
       onPointerDown={(e) => {
         // Events from the list arrive here through the portal.
         if (e.button !== 0 || list.current?.contains(e.target as Node)) return;
