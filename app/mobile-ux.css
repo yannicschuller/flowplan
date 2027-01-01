@@ -426,7 +426,7 @@ label.hit-check {
       .study-deck-name,
       .unsent-title,
       .sharing-row-title > a,
-      .folder-file-link,
+      :is(a, button).folder-file-link,
       .occlusion-pick,
       .viewer2d-link,
       .ai-results-all,
@@ -460,7 +460,7 @@ label.hit-check {
       .study-deck-name,
       .unsent-title,
       .sharing-row-title > a,
-      .folder-file-link,
+      :is(a, button).folder-file-link,
       .occlusion-pick,
       .viewer2d-link,
       .ai-results-all,
@@ -473,6 +473,11 @@ label.hit-check {
       .document-editor ul[data-type="taskList"] > li > label
     ) {
     position: relative;
+  }
+  /* The properties of a page stand closer together than 44 px: each area ends
+     halfway to the next row's. */
+  .page-property-remove::after {
+    inset: -3px -9px;
   }
   /* Around a checkbox, not over it: the box itself stays the target. */
   :where(.hit-check, .ai-results-all, .ai-results-remember, .pdf-template-check, .document-editor ul[data-type="taskList"] > li > label) {
@@ -2120,7 +2125,7 @@ label.hit-check {
   .meeting-person button::after {
     content: "";
     position: absolute;
-    inset: -16px -6px -16px -26px;
+    inset: -10px 0 -10px -20px;
   }
   .meeting-date input[type="date"] {
     inset: -10px 0 auto;

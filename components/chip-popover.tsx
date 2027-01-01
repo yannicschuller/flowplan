@@ -209,16 +209,17 @@ export function ChipPopover({
           tabIndex={-1}
           className={`chip-popover${spot ? " chip-popover-layer" : ""} ${panelClassName}`}
           style={spot ?? (shift ? { left: shift } : undefined)}
+          // Left with Tab, it closes like after a click elsewhere: what has the
+          // focus now would lie under it. While capturing, as the calendar of a
+          // date field keeps its keys to itself.
+          onKeyDownCapture={(e) => {
+            if (e.key !== "Tab") return;
+            requestAnimationFrame(() => {
+              const now = document.activeElement;
+              if (wrap.current && now && now !== document.body && !wrap.current.contains(now)) setOpen(false);
+            });
+          }}
           onKeyDown={(e) => {
-            // Left with Tab, it closes like after a click elsewhere: what has
-            // the focus now would lie under it.
-            if (e.key === "Tab") {
-              requestAnimationFrame(() => {
-                const now = document.activeElement;
-                if (wrap.current && now && now !== document.body && !wrap.current.contains(now)) setOpen(false);
-              });
-              return;
-            }
             // A select that only closed its own list keeps the panel open.
             if (e.key !== "Escape" || e.defaultPrevented) return;
             e.preventDefault();

@@ -268,7 +268,7 @@ p {
   bottom: calc(var(--space-3) - var(--space-1));
 }
 .with-banner > .offer {
-  bottom: calc(var(--u) * 4.5 + var(--space-3) - var(--space-1));
+  bottom: calc(var(--u) * 6 + var(--space-3) - var(--space-1));
 }
 .toast {
   top: var(--space-4);

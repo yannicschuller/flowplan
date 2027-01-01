@@ -2,10 +2,10 @@
 import { renderFootnotes } from "./footnotes";
 import { applyTextDirections } from "./text-direction";
 import { captionLabel, type CaptionKind } from "./block-captions";
-import { tr } from "./locale-tag";
+import { LOCALE_TAG, tr } from "./locale-tag";
 import { labelMeetingCites } from "./meeting-core";
 import { showImageViews } from "./image-view-dom";
-import { shownStatusOf, statusName, taskSymbolOf } from "./task-status";
+import { describeTask } from "./task-status";
 
 type FinishOptions = { links?: boolean; captionNumbers?: boolean };
 // Stored document HTML as people read it outside the editor: the direction
@@ -36,18 +36,18 @@ export function wrapTables(root: HTMLElement) {
     wrapper.append(table);
   }
 }
-// The box of a task is named like in the editor (FlowTaskItem in
-// lib/document-schema.ts), its state and its text: the stored <label>
-// around it is empty.
+// The box of a task says what it says in the editor (describeTask()): the
+// stored <label> around it is empty. A continued journal task is stored as
+// closed and shows the state it kept. As an attribute, for the exports.
 export function labelTasks(root: HTMLElement) {
   for (const item of root.querySelectorAll<HTMLElement>('li[data-type="taskItem"]')) {
     const box = item.querySelector<HTMLInputElement>(':scope > label > input[type="checkbox"]');
     if (!box) continue;
-    const { checked, status, symbol: mark, journalContinued, journalWas } = item.dataset;
-    const attrs = { checked: checked === "true", status, symbol: mark, journalContinued, journalWas };
-    const symbol = taskSymbolOf(attrs);
-    const text = item.querySelector(":scope > div")?.firstElementChild?.textContent?.trim() || tr("Leere Aufgabe", "Empty task");
-    box.setAttribute("aria-label", `${statusName(tr, shownStatusOf(attrs))}${symbol ? ` [${symbol}]` : ""}: ${text}`);
+    const { checked, status, symbol, journalContinued, journalWas } = item.dataset;
+    const attrs = { checked: checked === "true", status, symbol, journalContinued, journalWas };
+    const told = describeTask(tr, attrs, item.querySelector(":scope > div")?.firstElementChild?.textContent, LOCALE_TAG);
+    box.setAttribute("aria-label", told.name);
+    if (told.continued) box.toggleAttribute("checked", told.ticked);
   }
 }
 // "Abbildung 1:" in front of the captions of images, tables and code

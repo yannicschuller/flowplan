@@ -125,8 +125,12 @@ export function PersonalFilterBar({
               open={openIndex === index}
               onOpenChange={(open) => {
                 setOpenIndex(open ? index : null);
-                // Closed without a value: no filter, so no badge either.
-                if (!open && !conditionReady(condition)) onChange?.(replacePersonalRule(personal!, index, null));
+                // Closed without a value: no filter, so no badge either. The focus
+                // goes on to "Filter hinzufügen" when it was in the badge (Tab
+                // leads from the panel to its remove button).
+                if (open || conditionReady(condition)) return;
+                if (document.activeElement?.closest(".personal-filter-badge")) removed.current = true;
+                onChange?.(replacePersonalRule(personal!, index, null));
               }}
             >
               <div className="chip-panel">

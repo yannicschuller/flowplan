@@ -194,3 +194,24 @@ test("the panel of a toolbar chip closes when Tab leaves it, not within it", asy
   expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   await expect(chip).toHaveAttribute("aria-expanded", "false");
 });
+
+test("leaving the calendar of a date filter with Tab closes the filter's panel too", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "On phones the panel is a sheet, which keeps the focus");
+  const view = { ...TABLE, filters: [{ field: "due", op: "after", value: "2026-03-12" }] };
+  const { id } = await database(page, [view], ["Alpha"], [{ id: "due", name: "Fällig", type: "date" }]);
+  await page.goto(`/#page=${id}`);
+  const chip = page.locator("button.toolbar-chip", { hasText: "Fällig" });
+  await expect(chip).toBeVisible({ timeout: LOAD });
+  await chip.press("Enter");
+  const panel = page.locator(".chip-popover"),
+    calendar = page.locator(".date-picker-popover");
+  await panel.getByRole("button", { name: /^Kalender öffnen/ }).press("Enter");
+  await expect(calendar).toBeVisible();
+  for (let i = 0; i < 20 && (await panel.count()); i++) {
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await expect(panel).toHaveCount(0);
+  await expect(calendar).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+});

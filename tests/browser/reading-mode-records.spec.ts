@@ -228,6 +228,21 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
   await expect(block.locator("tbody tr")).toHaveCount(2);
   await expect(filter).not.toHaveClass(/active/);
   await expect.poll(async () => JSON.stringify((await f.linked()).personalFilters), { timeout: 15_000 }).toBe("{}");
+  // Left with Tab before a value was given: no filter, and the focus is not
+  // lost with the badge (on phones the panel is a sheet, which keeps it).
+  if (info.project.name !== "mobile") {
+    await bar.getByRole("button", { name: "Filter hinzufügen", exact: true }).click();
+    await menu.getByRole("menuitem", { name: "Notiz", exact: true }).click();
+    const panel = page.locator(".chip-popover");
+    await expect(panel).toBeVisible();
+    for (let i = 0; i < 8 && (await panel.count()); i++) {
+      await page.keyboard.press("Tab");
+      // The panel looks a frame later where the focus is.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+    await expect(bar.locator(".personal-filter-badge")).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Filter hinzufügen" })).toBeFocused();
+  }
   // The sort icon shows the view's order to look at.
   await tools.getByRole("button", { name: "Sortierung", exact: true }).click();
   await expect(block.locator(".view-sort-line")).toContainText("Noch keine Sortierung");

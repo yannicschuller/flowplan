@@ -32,7 +32,7 @@
   margin: 0;
   font-weight: 400;
 }
-.ai-results-card label :is(input, select, .fp-select) {
+.ai-results-card label :is(input:not([type="checkbox"]), select, .fp-select) {
   width: auto;
 }
 

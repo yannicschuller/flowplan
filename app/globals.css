@@ -14737,7 +14737,8 @@ tr.order-drop-after > td {
   .cover-actions > .cover-remove {
     flex-basis: 100%;
   }
-  .modal:has(.cover-actions) {
+  /* More specific than the footer's own rule in settings-dialog.css. */
+  .modal:has(.sd-dialog-footer > .cover-actions) {
     scroll-padding-bottom: 128px;
   }
 }
@@ -45416,6 +45417,11 @@ label.ws-search input {
   inset: 0;
   border-radius: var(--radius-md);
 }
+/* Pressed, it does not give like other buttons: a scaled button would hold
+   its own ::after, and a click on the picture would miss it. */
+:is(.notebook-thumb-open, .notebook-cell-open):is(:active, [data-pressing]):not(:disabled) {
+  scale: none;
+}
 .notebook-thumb-open:focus-visible {
   outline: none;
 }
@@ -45908,6 +45914,9 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 @media (hover: hover) {
   .notebook-cell:not(.is-selected):has(.notebook-cell-open:hover) {
     background: var(--hover);
+  }
+  .notebook-cell-open:hover {
+    background: none;
   }
 }
 .notebook-cell-open:focus-visible {

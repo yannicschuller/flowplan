@@ -1327,6 +1327,8 @@ p.wb-frame-notes {
   --text: #ecebf1;
   --muted: #9995a3;
   --secondary: #b3afbd;
+  --warn: #e8a35a;
+  --warn-text: #f2c27a;
   color: var(--text);
   color-scheme: dark;
 }

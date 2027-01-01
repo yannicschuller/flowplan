@@ -142,6 +142,29 @@ export function shownStatusOf(attrs: ContinuedAttrs): TaskStatus {
 }
 // Continued before #536: its first state is not known.
 export const isLegacyContinued = (attrs: ContinuedAttrs) => isContinuedTask(attrs) && !isContinuedShown(attrs?.journalWas);
+// What the box of a task says and shows, in the editor (FlowTaskItem) and
+// where a stored document is read (lib/document-html.ts): its state and its
+// text, "Weitergeführt am 26. November 2026" for a continued one. One
+// continued before #536 was carried over, not cancelled.
+export function describeTask(t: T, attrs: ContinuedAttrs, taskText: string | null | undefined, localeTag: string) {
+  const status = shownStatusOf(attrs);
+  const symbol = taskSymbolOf(attrs);
+  const on = continuedOn(attrs);
+  const legacy = isLegacyContinued(attrs);
+  const date = on
+    ? new Date(`${on}T00:00:00Z`).toLocaleDateString(localeTag, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    : "";
+  const continued = on ? t(`Weitergeführt am ${date}`, `Continued on ${date}`) : "";
+  const state = legacy ? t("Übernommen in einen späteren Tag", "Carried over to a later day") : statusName(t, status);
+  const text = taskText?.trim() || t("Leere Aufgabe", "Empty task");
+  return {
+    name: `${state}${symbol ? ` [${symbol}]` : ""}${continued && !legacy ? `, ${continued}` : ""}: ${text}`,
+    continued,
+    status,
+    // Stored as cancelled, ticked as the state it shows.
+    ticked: status === "done" || status === "cancelled",
+  };
+}
 // The attributes that give a task this state – a continued one stays closed
 // (cancelled, showing the state) unless it is done, and keeps its marker.
 export function taskStatusAttrs(attrs: ContinuedAttrs, status: TaskStatus) {
