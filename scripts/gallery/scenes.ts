@@ -6057,6 +6057,8 @@ const editorScenes: Scene[] = [
     title: "Results from a transcript",
     covers: ["components/ai-results.tsx", "app/ai-results.css"],
     steps: async (page, ctx) => {
+      // A window as high as the dialog, down to the follow-up and the page.
+      await page.setViewportSize(ctx.phone ? { width: 390, height: 3000 } : { width: 1440, height: 1500 });
       const id = await ctx.fixture({ title: "Weekly sync", html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>" });
       const db = "00000000-0000-4000-8000-0000000000d1";
       const members = [

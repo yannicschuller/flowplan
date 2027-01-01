@@ -51322,10 +51322,11 @@ html.native-app body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* As high as the chip, over its edge: the cross itself stays small. */
+  /* As high as the chip, over its edge: the cross itself stays small, and
+     takes no more room in the line. */
   width: 24px;
   height: 24px;
-  margin: 0 -6px 0 -5px;
+  margin: 0 -6px;
   padding: 0;
   border: 0;
   background: none;
