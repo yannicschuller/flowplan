@@ -150,7 +150,7 @@ async function hold(start: number) {
   n++;
   await mails();
   await withContentLocale("en", async () => await book.requestBooking({ page: "anna", type: "visit", start, name: `Guest ${n}`, email: `guest${n}@example.org`, timeZone: "Europe/Berlin", proof: { challenge, nonce: solveChallenge(challenge, difficulty) } }, ""));
-  return decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec((await mails())[0].text)![1]);
+  return decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec((await mails()).find((m) => m.text.includes("/book/m/"))!.text)![1]);
 }
 const slots = async (day: number) => (await book.bookingSlots({ page: "anna", type: "visit" }, { from: at(day, 0), to: at(day, 24) }, "")).starts;
 const live = () => requests.filter((r) => r.url.endsWith("/freeBusy") && Date.parse(JSON.parse(r.body!).timeMax) - Date.parse(JSON.parse(r.body!).timeMin) < 24 * HOUR);
