@@ -7230,9 +7230,6 @@ kbd.shortcut-badge {
 [data-theme="dark"] .calendar-option {
   --opt-fg: #f4f4f6;
 }
-.calendar-overview .calendar-chip.timed.calendar-option {
-  border-left-color: color-mix(in srgb, var(--opt-fg) 45%, var(--opt-bg));
-}
 .calendar-option :is(.calendar-event, .calendar-agenda-event, .calendar-time-body),
 .calendar-option :is(.calendar-event-time, .calendar-time-body span, .calendar-drag, .calendar-edit),
 .calendar-overview .calendar-chip.calendar-option :is(.calendar-event, .calendar-event-time) {

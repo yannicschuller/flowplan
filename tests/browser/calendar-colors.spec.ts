@@ -59,6 +59,12 @@ test("calendar entries take the colour of their option", async ({ page, browser 
   await page.getByLabel("Kalender: Ansicht", { exact: true }).selectOption("week");
   await expect(page.locator(".calendar-time-event", { hasText: "Zahnarzt" }).first()).toHaveClass(/calendar-option opt-pink/);
   expect((await read()).database.views[0].calendar).toMatchObject({ mode: "week", colorField: "who" });
+  // The week overview fills a timed entry too: on phones it has no other sign of its colour.
+  if (!(await page.getByLabel("Kalender: Ansicht", { exact: true }).isVisible())) await toggle.click();
+  await page.getByLabel("Kalender: Ansicht", { exact: true }).selectOption("overview");
+  const timed = page.locator(".calendar-overview .calendar-chip.timed", { hasText: "Zahnarzt" }).first();
+  await expect(timed).toHaveClass(/calendar-option opt-pink/);
+  expect(await timed.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("gradient");
 
   // Shared: the same colours.
   const link = await command({ action: "share.create", pageId: p.id, role: "viewer", includeChildren: false, name: "Familie" });
