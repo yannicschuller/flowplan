@@ -51,10 +51,10 @@ const SMALL_FILE = 100_000;
 
 type Sharp = NonNullable<Awaited<ReturnType<typeof sharpModule>>>;
 type Job = { wanted: number; done: Promise<Buffer | null> };
-type State = { running: number; waiting: (() => void)[]; jobs: Map<string, Job>; added: number; tidied: boolean; timer?: ReturnType<typeof setTimeout>; busy?: Promise<unknown> };
+type State = { running: number; waiting: (() => void)[]; jobs: Map<string, Job>; slow: Set<string>; added: number; tidied: boolean; timer?: ReturnType<typeof setTimeout>; busy?: Promise<unknown> };
 // One per process (route bundles share it).
 const holder = globalThis as unknown as { flowplanSmallPictures?: State };
-const state = (): State => (holder.flowplanSmallPictures ??= { running: 0, waiting: [], jobs: new Map(), added: 0, tidied: false });
+const state = (): State => (holder.flowplanSmallPictures ??= { running: 0, waiting: [], jobs: new Map(), slow: new Set(), added: 0, tidied: false });
 
 // Bytes of the small version, or null for the original. `signal`: the
 // request's – a picture nobody waits for any more is not drawn.
@@ -141,12 +141,23 @@ async function draw(file: StoredContent, path: string, edge: SmallEdge): Promise
   try {
     bytes = await shrink(sharp, source, edge);
   } catch (error) {
-    // Out of reach just now or a busy machine: tried again next time.
-    // Anything else is the picture.
-    if (/time.?out/i.test((error as Error).message) || !(await stat(source).catch(() => null))) return null;
+    if (!(await stat(source).catch(() => null)) || !staysSo(error as NodeJS.ErrnoException, path)) return null;
   }
   await keep(path, bytes ?? Buffer.alloc(0));
   return bytes;
+}
+
+// Whether a picture that could not be drawn is remembered as one without a
+// small version. Not for what the machine lacked just now (files, memory):
+// tried again next time. Too slow may be a busy machine as well, but only
+// once: each attempt takes its turn for DRAW_SECONDS.
+export function staysSo(error: NodeJS.ErrnoException, path: string): boolean {
+  if (error.code || /memory|(unix|system) error/i.test(error.message)) return false;
+  if (!/time.?out/i.test(error.message)) return true;
+  const { slow } = state();
+  if (slow.delete(path)) return true;
+  slow.add(path);
+  return false;
 }
 
 // The picture upright (EXIF), filling a square of `edge`, as WebP (keeps

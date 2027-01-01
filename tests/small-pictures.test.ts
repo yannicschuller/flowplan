@@ -21,7 +21,7 @@ const { inRequestScope } = await import("./helpers/next-request");
 const { fileResponse } = await import("../lib/file-response");
 const { smallPictureUrl, wholePictureUrl } = await import("../lib/small-picture-address");
 const { smallPicturePath, smallPicturesDir } = await import("../lib/small-picture-files");
-const { smallPicture, tidySmallPictures } = await import("../lib/small-pictures");
+const { smallPicture, staysSo, tidySmallPictures } = await import("../lib/small-pictures");
 const { replaceFileContent } = await import("../lib/file-versions");
 const { instanceBackupStream } = await import("../lib/instance-backup");
 const { readExportZip } = await import("./helpers/read-export-zip");
@@ -184,6 +184,16 @@ test("what cannot be made smaller is found out once", async () => {
   const away = { id: id(), name: "weg.jpg", mime: "image/jpeg" };
   await assert.rejects(ask(away, "?small=480"), /Datei fehlt/);
   assert.ok(!existsSync(smallPicturePath(away.id, 480)));
+  // Nor is one the system does not let through just now.
+  const stuck = id();
+  mkdirSync(join(uploads, stuck));
+  assert.equal(await smallPicture({ id: stuck, content_key: null }, 480), null);
+  assert.ok(!existsSync(smallPicturePath(stuck, 480)));
+  // Too slow: once it may be the machine, the second time it is the picture.
+  const slow = new Error("timeout: 42% complete");
+  assert.deepEqual([staysSo(slow, "a"), staysSo(slow, "b"), staysSo(slow, "a")], [false, false, true]);
+  assert.equal(staysSo(new Error("VipsJpeg: out of memory"), "c"), false);
+  assert.equal(staysSo(new Error("VipsJpeg: premature end of JPEG image"), "c"), true);
 });
 
 test("a grid asks for many at once: each is drawn once, none is refused, none is drawn for nobody", async () => {
