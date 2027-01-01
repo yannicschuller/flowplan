@@ -4,7 +4,8 @@
 // themselves, without drawing anything again – the block around them has the
 // transcript, the menus and the notes.
 import { useEffect, useRef, useState } from "react";
-import { normalizeLevels, type Levels, type MeetingTrack } from "@/lib/meeting-ui";
+import type { MeetingTrack } from "@/lib/meeting-core";
+import { normalizeLevels, type Levels } from "@/lib/meeting-ui";
 import type { MeetingRecorder } from "@/lib/meeting-recorder";
 import { useT } from "./i18n";
 
