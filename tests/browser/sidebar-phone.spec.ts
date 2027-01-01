@@ -253,7 +253,17 @@ test("a tap on the arrow or the icon of a page folds it, on the title it opens (
   await expect(child).toHaveCount(0);
   // A page without sub-pages opens from its icon as before.
   await tap();
-  const leaf = (await child.locator(".page-nav-title > :first-child").boundingBox())!;
+  // Unfolded: until then the sidebar's next button lies over the sub-page.
+  const leafIcon = child.locator(".page-nav-title > :first-child");
+  await expect
+    .poll(() =>
+      leafIcon.evaluate((el) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return !!document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".page-nav-title")?.contains(el);
+      }),
+    )
+    .toBe(true);
+  const leaf = (await leafIcon.boundingBox())!;
   await page.touchscreen.tap(leaf.x + leaf.width / 2, leaf.y + leaf.height / 2);
   await expect(page).not.toHaveURL(/#home/);
 });
