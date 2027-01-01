@@ -4296,6 +4296,51 @@ const schemas: Record<string, Json> = {
     required: ["service", "status"],
     additionalProperties: true,
   },
+  ServerErrors: {
+    type: "object",
+    properties: {
+      version: { type: ["string", "null"], description: "Flowplan's version, null when not known" },
+      hours: { type: "integer" },
+      errors: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The same for the same kind of error; can change with a new build" },
+            kind: { type: "string", enum: ["request", "worker", "job"] },
+            route: { type: "string", description: "The route's pattern, or `worker …` / `job …`" },
+            command: { type: ["string", "null"], description: "The action of `/api/command` or the MCP tool" },
+            name: { type: "string" },
+            message: { type: "string" },
+            status: { type: "integer" },
+            count: { type: "integer" },
+            first: { type: "string", format: "date-time" },
+            last: { type: "string", format: "date-time" },
+            frames: { type: "array", items: { type: "object", properties: { file: { type: "string" }, function: { type: "string" }, line: { type: "integer" } }, required: ["file", "function", "line"] } },
+          },
+          required: ["id", "kind", "route", "command", "name", "message", "status", "count", "first", "last", "frames"],
+        },
+      },
+      upstream: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            place: { type: "string", description: "Route and command, or the worker or job" },
+            service: { type: "string", description: "`ai`, `calendar`, `smtp` …" },
+            host: { type: ["string", "null"], description: "Only the fixed address of a public service; null for every other host, which may be somebody's own server" },
+            status: { type: "integer" },
+            message: { type: "string" },
+            count: { type: "integer" },
+            first: { type: "string", format: "date-time" },
+            last: { type: "string", format: "date-time" },
+          },
+          required: ["place", "service", "host", "status", "message", "count", "first", "last"],
+        },
+      },
+    },
+    required: ["version", "hours", "errors", "upstream"],
+  },
   Diagnostics: {
     type: "object",
     description: "The backend part of the installation details for bug reports. Everyone signed in gets version, channel, build and build date; administrators (a browser session of the admin group – API tokens never carry admin rights) also Node.js, the install method, the database, the storage and the mode. Never host names, addresses or secrets.",
@@ -4472,6 +4517,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/site-info", method: "get", op: { id: "siteInfo", tag: "Instance", summary: "Whether sign-up, the demo and SSO are open", security: "none", ok: { schema: ref("SiteInfo"), description: "Public facts" }, errors: [] } },
   { path: "/api/openapi.json", method: "get", op: { id: "openapi", tag: "Instance", summary: "This document", description: "Signed-in people and API tokens; public (`info.version` with the major version only for visitors) when the instance sets `FLOWPLAN_PUBLIC_API_DOCS=true`.", ok: { schema: { type: "object", additionalProperties: true }, description: "The OpenAPI document" }, errors: [401] } },
   { path: "/api/metrics", method: "get", op: { id: "metrics", tag: "Instance", summary: "Prometheus metrics", description: "Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off.", security: "metrics", ok: { content: "text/plain", description: "Prometheus text format" }, errors: [401, 404] } },
+  { path: "/api/server-errors", method: "get", op: { id: "serverErrors", tag: "Instance", summary: "Collected server errors", description: `Since 0.18.0. For an outside monitoring tool, only with \`FLOWPLAN_METRICS_TOKEN\` set, sent as bearer token; 404 when it is unset. The server errors (\`errors\`) and the failures of third-party services (\`upstream\`) seen in the last \`hours\`, newest first, at most 100 of each; \`count\` within these hours, \`first\` and \`last\` overall (at most 14 days are kept). Messages come as templates: quoted values, names of files and servers, paths and numbers are replaced. Nothing about people or workspaces. ${noStore}`, security: "metrics", params: [q("hours", "How far back, in whole hours", { type: "integer", minimum: 1, maximum: 336, default: 24 })], ok: { schema: ref("ServerErrors"), description: "Errors and failures" }, errors: [400, 401, 404] } },
   // Workspace
   { path: "/api/bootstrap", method: "get", op: { id: "bootstrap", tag: "Workspace", summary: "Workspaces, spaces, pages and members", description: "`workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs.", params: [q("workspace", "Workspace ID (default: the first)", { type: "string", format: "uuid" })], ok: { schema: ref("Bootstrap"), description: "The workspace" }, errors: [401, 404] } },
   // Chat (#951, lib/chat.ts): reading; writing is chat.* through /api/command.

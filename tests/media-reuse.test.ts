@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
@@ -305,6 +305,26 @@ test("an upload equal to a readable file of the workspace reuses it; otherwise a
   const copy = await upload(editor, editorPage, "geheim.txt", "secret report");
   assert.notEqual(copy.id, hidden.id);
   assert.equal(copy.reused, undefined);
+});
+
+test("a picture uploaded again answers with its size and blurred picture too", async () => {
+  const landscape = readFileSync(join(process.cwd(), "tests/fixtures/images/landscape.jpg"));
+  const send = async (pageId: string) => {
+    const path = join(uploads, `incoming-${randomUUID()}`);
+    writeFileSync(path, landscape);
+    return (await acceptUpload(owner, fields({ pageId }), { name: "Landschaft.jpg", type: "image/jpeg", path, size: landscape.length, head: landscape.subarray(0, 64) })) as {
+      id: string;
+      reused?: boolean;
+      placeholder?: { w: number; h: number; hash?: string };
+    };
+  };
+  const first = await send(await page("Bild eins"));
+  const again = await send(await page("Bild zwei"));
+  assert.equal(again.id, first.id);
+  assert.equal(again.reused, true);
+  assert.equal(first.placeholder?.w, 900);
+  assert.ok(first.placeholder?.hash);
+  assert.deepEqual(again.placeholder, first.placeholder);
 });
 
 test("media.toRecord and media.toPage use the existing file", async () => {

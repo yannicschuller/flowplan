@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Mit dem Metrik-Token liest ein eigenes Überwachungswerkzeug die gesammelten Serverfehler über /api/server-errors, ohne Angaben zu Personen oder Arbeitsbereichen.",
+  "en": "With the metrics token, your own monitoring tool can read the collected server errors at /api/server-errors, without anything about people or workspaces."
+}

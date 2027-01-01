@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Ein Bild, das du ein zweites Mal hochlädst, hält beim Laden sofort seinen Platz, statt den Text darunter zu verschieben.",
+  "en": "A picture you upload a second time holds its place while it loads, instead of moving the text below it."
+}
