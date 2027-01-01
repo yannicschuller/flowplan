@@ -100,7 +100,7 @@ import { AnchoredPopover } from "./meeting-popover";
 import { escapeForLayer, layerHost } from "./layer-host";
 import { openLayerCount } from "@/lib/back-layers";
 import { LoadState } from "./load-state";
-import { Avatar, Modal } from "./ui";
+import { Avatar, endedSession, Modal } from "./ui";
 import { useAnnounced } from "./focus-after";
 import { useKeepFocus } from "./dialog-focus";
 import { useBackLayer } from "./use-back-layer";
@@ -557,13 +557,15 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     uploading.current = control;
     setUpload(0);
     try {
-      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, { signal: control.signal, onProgress: setUpload });
+      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, { signal: control.signal, onProgress: setUpload, onStatus: (status) => endedSession("/api/meetings", status) });
     } catch (error) {
+      // The block is as it was before, also without a connection.
+      setUpload(null);
       if (!isCancelled(error)) handle(error);
     }
-    // Also after a cancel: the block is as it was before.
     await load();
-    setUpload(null);
+    // Not that of another file chosen meanwhile.
+    if (uploading.current === control) setUpload(null);
   };
   const playConsent = () => {
     if (typeof speechSynthesis === "undefined") return;

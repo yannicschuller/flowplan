@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { uploadMeetingFiles } from "../lib/meeting-recorder";
 import { isCancelled, UploadCancelled, type progressFetch } from "../lib/progress-fetch";
+import { UnreadableFile } from "../lib/unreadable-file";
 
 const MB = 1024 * 1024;
 const input = (size = 9 * MB) => ({ meetingId: "m", pageId: "p", consent: true, language: "de", files: { mixed: new File([new Uint8Array(size)], "a.mp3", { type: "audio/mpeg" }) } });
@@ -74,4 +75,49 @@ test("cancel ends the request under way and the recording on the server", async 
   });
   await assert.rejects(uploadMeetingFiles(input(), { send: gone.send, duration, signal: second.signal }), isCancelled);
   assert.deepEqual(gone.calls, ["start", "chunk0", "cancel"]);
+});
+
+test("cancelled while it starts, or without an answer to the cancel: nobody waits, nothing stays open", async () => {
+  // The start still tells which recording to give up.
+  const control = new AbortController();
+  const starting = server((action, _n, signal) => {
+    if (action !== "start") return;
+    setTimeout(() => control.abort(), 1);
+    return new Promise((done, lost) => {
+      signal!.addEventListener("abort", () => lost(new UploadCancelled()), { once: true });
+      setTimeout(() => done(json({ session: 3 })), 20);
+    });
+  });
+  await assert.rejects(uploadMeetingFiles(input(), { send: starting.send, duration, wait, signal: control.signal }), isCancelled);
+  assert.deepEqual(starting.calls, ["start", "cancel"]);
+  // While the length is read, which can take seconds.
+  const second = new AbortController();
+  const reading = server(() => undefined);
+  const endless = () => (setTimeout(() => second.abort(), 1), new Promise<number>(() => {}));
+  await assert.rejects(uploadMeetingFiles(input(), { send: reading.send, duration: endless, wait, signal: second.signal }), isCancelled);
+  assert.deepEqual(reading.calls, ["start", "cancel"]);
+  // A dead connection: the cancel is not waited for forever.
+  const dead = server((action, _n, signal) => {
+    if (action === "chunk0") return json({ error: "Nein." }, 403);
+    if (action === "cancel") return new Promise((_, lost) => signal!.addEventListener("abort", () => lost(new UploadCancelled()), { once: true }));
+  });
+  await assert.rejects(uploadMeetingFiles(input(), { send: dead.send, duration, wait }), /Nein/);
+  assert.deepEqual(dead.calls, ["start", "chunk0", "cancel"]);
+});
+
+test("an ended session is noticed, a file that is gone is named, an empty one has no share", async () => {
+  const seen: number[] = [];
+  const out = server((action) => (action === "chunk0" ? json({ error: "Bitte melde dich an." }, 401) : undefined));
+  await assert.rejects(uploadMeetingFiles(input(), { send: out.send, duration, wait, onStatus: (status) => seen.push(status) }), /./);
+  assert.deepEqual(seen, [200, 401]);
+  const gone = server((action) => {
+    if (action === "chunk0") throw new TypeError("Failed to fetch");
+  });
+  const moved = input();
+  moved.files.mixed.slice = () => ({ arrayBuffer: () => Promise.reject(new DOMException("gone", "NotReadableError")) }) as unknown as Blob;
+  await assert.rejects(uploadMeetingFiles(moved, { send: gone.send, duration, wait }), (error: Error) => error instanceof UnreadableFile && error.message.includes("a.mp3"));
+  assert.deepEqual(gone.calls, ["start", "chunk0", "cancel"]);
+  const shares: number[] = [];
+  await uploadMeetingFiles(input(0), { send: server(() => undefined).send, duration, wait, onProgress: (share) => shares.push(share) });
+  assert.deepEqual(shares, [0]);
 });

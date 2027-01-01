@@ -33,6 +33,7 @@ import { serverMessage } from "./server-message";
 import { speechTranscript, type SpeechTranscript } from "./native-speech";
 import type { TranscriptSegment } from "./transcribe";
 import { progressFetch, UploadCancelled, wholePercents } from "./progress-fetch";
+import { explainFailure } from "./unreadable-file";
 import { online, pause, sendAgain } from "./upload-retry";
 import { MEETING_CHUNK_SECONDS, SilenceWatch, browserCaptureSupport, rmsLevel, type BrowserCapture, type MeetingTrack } from "./meeting-core";
 
@@ -459,6 +460,8 @@ async function fileDuration(file: File) {
 }
 // A server that is restarting, or a proxy that lost it.
 const AGAIN = new Set([408, 500, 502, 503, 504]);
+// How long someone who cancels waits for the server at most.
+const CANCEL_MS = 5_000;
 // Each request goes out again after a lost connection: the server takes a
 // piece twice, starts a session anew and finishes one only once. Cancelled or
 // failed for good, the session is given up – the block would say "Recording
@@ -468,6 +471,7 @@ export async function uploadMeetingFiles(
   {
     signal,
     onProgress,
+    onStatus,
     send = progressFetch,
     duration = fileDuration,
     wait = pause,
@@ -475,6 +479,8 @@ export async function uploadMeetingFiles(
     signal?: AbortSignal;
     // 0 to 1, per whole percent.
     onProgress?: (share: number) => void;
+    // Every answer's status (a 401 ends the session).
+    onStatus?: (status: number) => void;
     // For the tests.
     send?: typeof progressFetch;
     duration?: (file: File) => Promise<number>;
@@ -484,8 +490,16 @@ export async function uploadMeetingFiles(
   const tracks = (Object.keys(input.files) as MeetingTrack[]).filter((t) => input.files[t]);
   const mime = input.files[tracks[0]]!.type || "audio/mpeg";
   const url = (action: string) => `/api/meetings/${input.meetingId}/${action}`;
-  const ask = async <T>(to: string, init: Omit<Parameters<typeof progressFetch>[1], "signal">, progress: Parameters<typeof progressFetch>[2] = () => {}) => {
-    const response = await sendAgain(() => send(to, { ...init, signal }, progress), {
+  const ask = async <T>(to: string, init: Omit<Parameters<typeof progressFetch>[1], "signal">, progress: Parameters<typeof progressFetch>[2] = () => {}, ends = signal) => {
+    const attempt = async () => {
+      try {
+        return await send(to, { ...init, signal: ends }, progress);
+      } catch (error) {
+        // A file that was moved or deleted meanwhile fails like a lost connection.
+        throw ends?.aborted ? error : await explainFailure(error, reading);
+      }
+    };
+    const response = await sendAgain(attempt, {
       again: (status) => AGAIN.has(status),
       stopped: () => !!signal?.aborted,
       wait: async (ms) => {
@@ -493,21 +507,38 @@ export async function uploadMeetingFiles(
         await online(signal);
       },
     });
+    onStatus?.(response.status);
     return await answerOf<T>(response);
   };
+  const stopIfCancelled = () => {
+    if (signal?.aborted) throw new UploadCancelled();
+  };
   const total = tracks.reduce((sum, t) => sum + input.files[t]!.size, 0);
-  const report = wholePercents(({ loaded }) => onProgress?.(loaded / total));
+  const report = wholePercents(({ loaded }) => onProgress?.(total ? loaded / total : 0));
   let furthest = 0;
   const shown = (bytes: number) => report({ loaded: (furthest = Math.max(furthest, Math.min(total, bytes))), total });
+  const cancelled = new Promise<number>((done) => signal?.addEventListener("abort", () => done(0), { once: true }));
   const parts: Partial<Record<MeetingTrack, number>> = {};
+  let reading: File | undefined;
   let session = 0;
   let sent = 0;
   let durationMs = 0;
   try {
-    ({ session } = await ask<{ session: number }>(url("start"), jsonPost({ pageId: input.pageId, rowId: input.rowId || null, tracks, mime: mime.split(";")[0], consent: input.consent })));
+    // Cancelled at once: only its answer says what to give up.
+    const late = new AbortController();
+    signal?.addEventListener("abort", () => void pause(CANCEL_MS, late.signal).then(() => late.abort()), { once: true });
+    ({ session } = await ask<{ session: number }>(
+      url("start"),
+      jsonPost({ pageId: input.pageId, rowId: input.rowId || null, tracks, mime: mime.split(";")[0], consent: input.consent }),
+      undefined,
+      late.signal,
+    ));
+    late.abort();
+    stopIfCancelled();
     for (const track of tracks) {
-      const file = input.files[track]!;
-      durationMs = Math.max(durationMs, await duration(file));
+      const file = (reading = input.files[track]!);
+      durationMs = Math.max(durationMs, await Promise.race([duration(file), cancelled]));
+      stopIfCancelled();
       const count = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK));
       for (let index = 0; index < count; index++) {
         const params = new URLSearchParams({ session: String(session), track, index: String(index) });
@@ -520,8 +551,15 @@ export async function uploadMeetingFiles(
     }
     return await ask(url("finish"), jsonPost({ session, parts, durationMs, language: input.language }));
   } catch (error) {
-    // One that did arrive in full stays (lib/meetings.ts).
-    if (session) await send(url("cancel"), jsonPost({ session }), () => {}).catch(() => {});
+    // One that did arrive in full stays (lib/meetings.ts). A dead connection
+    // does not hold anyone up.
+    if (session) {
+      const enough = new AbortController();
+      const gone = send(url("cancel"), { ...jsonPost({ session }), signal: enough.signal }, () => {}).catch(() => {});
+      void wait(CANCEL_MS, enough.signal).then(() => enough.abort());
+      await gone;
+      enough.abort();
+    }
     if (signal?.aborted) throw new UploadCancelled();
     throw error;
   }
