@@ -77,6 +77,9 @@ export type SceneContext = {
   // A page of its own signed in as a session of the seed, or signed out –
   // the second person of a way.
   person: (session?: string) => Promise<Page>;
+  // Puts back what the scene changed for all scenes, once its picture is
+  // taken: an open page follows such a change at once.
+  later: (work: () => Promise<unknown>) => void;
 };
 
 export type Scene = {

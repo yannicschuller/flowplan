@@ -2648,24 +2648,21 @@ async function openMeetings(page: Page, ctx: SceneContext) {
 
 // Scenes that replace the start page's layout for a moment take turns:
 // variants run in parallel, and one's reset must not land before another's
-// screenshot.
+// screenshot, nor before its own.
 let homeLayoutTurn: Promise<unknown> = Promise.resolve();
 async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => Promise<void>) {
-  const turn = homeLayoutTurn.then(async () => {
-    await ctx.command({
-      action: "home.save",
-      workspaceId: ctx.ids.workspaceId,
-      layout: { version: 1, widgets, appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" } },
-    });
-    try {
-      await show();
-    } finally {
-      // The seeded start page again for the scenes after this one.
-      await ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId });
-    }
+  const before = homeLayoutTurn;
+  let done = () => {};
+  homeLayoutTurn = new Promise<void>((resolve) => (done = resolve));
+  // The seeded start page again for the scenes after this one.
+  ctx.later(() => before.then(() => ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId })).finally(done));
+  await before;
+  await ctx.command({
+    action: "home.save",
+    workspaceId: ctx.ids.workspaceId,
+    layout: { version: 1, widgets, appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" } },
   });
-  homeLayoutTurn = turn.catch(() => {});
-  await turn;
+  await show();
 }
 
 // Überwachung's overview as on a busy instance: the server's own answer

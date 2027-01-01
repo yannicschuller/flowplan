@@ -370,7 +370,7 @@ async function main() {
     // SCENE_TIMEOUT), the screenshot of whatever is on screen then.
     // `result` is filled as it goes, so a job cut off by JOB_TIMEOUT still
     // reports what it got to.
-    type Result = { error?: string; pageErrors: string[]; path: string; context?: BrowserContext; people: BrowserContext[]; givenUp?: boolean };
+    type Result = { error?: string; pageErrors: string[]; path: string; context?: BrowserContext; people: BrowserContext[]; later: (() => Promise<unknown>)[]; givenUp?: boolean };
     const shoot = async ({ scene, variant }: (typeof jobs)[number], file: string, result: Result) => {
       const phone = variant.device === "phone";
       const contextOptions = {
@@ -435,6 +435,7 @@ async function main() {
           other.setDefaultTimeout(10_000);
           return await other.newPage();
         },
+        later: (work) => void result.later.push(work),
       };
       if (typeof scene.path === "function") result.path = scene.path(ctx);
       const timeout = scene.timeout ?? SCENE_TIMEOUT;
@@ -474,7 +475,7 @@ async function main() {
       const { scene, variant } = job;
       const t0 = Date.now();
       const file = `${scene.id}--${variant.id}.png`;
-      const result: Result = { pageErrors: [], people: [], path: typeof scene.path === "string" ? scene.path : "" };
+      const result: Result = { pageErrors: [], people: [], later: [], path: typeof scene.path === "string" ? scene.path : "" };
       // Every step of a job is bounded – starting the context, the steps, the
       // screenshot, closing – so one that never returns (a stuck browser, a
       // request without an answer) shows as a red card and the run goes on
@@ -486,6 +487,7 @@ async function main() {
         result.givenUp = true;
         result.error ??= shortError(e);
       }
+      for (const work of result.later) await withDeadline(work(), 30_000, "later").catch((e) => void (result.error ??= `Putting back failed: ${shortError(e)}`));
       // Closing also stops what a timed-out scene still had running. Route
       // handlers still waiting on route.fetch() would otherwise throw
       // "Request context disposed" outside any await and end the whole run

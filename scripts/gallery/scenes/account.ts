@@ -124,7 +124,7 @@ async function openGroups(page: Page, ctx: SceneContext) {
 // page of the seed, as the start page lists what other scenes just made.
 async function phoneBrowser(page: Page, userAgent: string) {
   patient(page);
-  await page.addInitScript(`Object.defineProperty(navigator, "userAgent", { get: () => ${JSON.stringify(userAgent)} })`);
+  await page.addInitScript((agent) => Object.defineProperty(navigator, "userAgent", { get: () => agent }), userAgent);
 }
 
 // A database of its own with a calendar of October 2026 (the gallery's day is
