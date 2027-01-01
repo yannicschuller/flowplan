@@ -452,6 +452,7 @@ import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoic
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
 import { primeDiscoveryLists, setDiscoveryListsFromServer } from "@/lib/discovery-lists-client";
 import { afterOwnSaves } from "@/lib/own-setting-saves";
+import { keepEqualLists } from "@/lib/keep-equal";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { newOfficeFile, setOfficeOffer } from "@/lib/office-client";
@@ -1940,7 +1941,8 @@ export default function WorkspaceApp({
     const overtaken = count < bootShown.current;
     if (!overtaken) {
       bootShown.current = count;
-      setBoot(result);
+      // What did not change keeps its objects (the tree's rows are memoized).
+      setBoot((before) => keepEqualLists(before, result));
     }
     // A page link that led nowhere (404/403) keeps its empty state
     // (PageMissing): the refresh does not trade it for the start page – also
