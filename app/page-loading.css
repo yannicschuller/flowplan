@@ -14,17 +14,20 @@
 /* A placeholder takes its room at once, its bars fade in only after a
    moment: a quick answer shows none. One that follows another
    (data-follows, lib/placeholder-chain.ts) is there at once, as is the one
-   in the server's HTML (.route-skeleton). */
+   in the server's HTML (.route-skeleton). The moment stays with less motion
+   too, whose rule sets every delay to 0 (app/globals.css): !important. */
 .skeleton:not([data-follows]),
 .page-skeleton:not([data-follows]) > :not(.sk, .sk-head, .sk-board-canvas, .sk-board-card),
 .page-skeleton:not([data-follows]) > .sk-board-canvas > .sk-board-rail {
   animation: fade-in var(--motion-slow) ease 150ms backwards;
+  animation-delay: 150ms !important;
 }
 .page-skeleton:not([data-follows]) > .sk,
 .page-skeleton:not([data-follows]) > :is(.sk-head, .sk-board-card) .sk {
   animation:
     fade-in var(--motion-slow) ease 150ms backwards,
     skeleton-pulse 1.6s ease-in-out 350ms infinite;
+  animation-delay: 150ms, 350ms !important;
 }
 
 /* ---- the bars ---- */

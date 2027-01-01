@@ -62,6 +62,8 @@ test("a quick answer shows no bars, and a placeholder that follows another does 
   // Room at once, bars after a moment, except in the server's HTML and after another placeholder.
   assert.match(css, /\.skeleton:not\(\[data-follows\]\),[^{]*\{\s*animation: fade-in var\(--motion-slow\) ease 150ms backwards;/);
   assert.doesNotMatch(css, /\.route-skeleton[^{]*\{[^}]*animation/);
+  // With less motion too, where a rule for everything takes the delays away.
+  assert.equal(css.match(/animation-delay: 150ms(?:, 350ms)? !important;/g)?.length, css.match(/fade-in [^;,]*150ms backwards/g)?.length);
   // Opacity only: nothing is drawn again for each frame.
   const globals = readFileSync("app/globals.css", "utf8");
   assert.match(globals, /@keyframes skeleton-pulse \{\s*50% \{\s*opacity: 0\.5;\s*\}\s*\}/);
