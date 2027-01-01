@@ -8,7 +8,8 @@ import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import FormQuestions from "./form-questions";
-import { focusOn, useFocusOnChange } from "./focus-after";
+import { focusOn, focusSoon, useFocusOnChange } from "./focus-after";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
 import type { SuggestSource } from "./form-suggest-input";
 import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, withRequiredProperties, type FormConfig, type FormItem } from "@/lib/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/lib/form-logic";
@@ -221,14 +222,17 @@ export function FormFlow({
   initial = null,
   draft,
   suggest,
+  sending,
 }: {
   suggest?: SuggestSource;
+  // Above the buttons: files on their way (components/upload-lines.tsx).
+  sending?: React.ReactNode;
   fields: Field[];
   config: FormConfig;
   internal?: boolean;
   members?: { id: string; name: string }[];
   related?: Record<string, { id: string; cells: { title: string } }[]>;
-  upload?: (file: File) => Promise<string>;
+  upload?: (file: File, watch?: Watch) => Promise<string>;
   disabled?: boolean;
   submitLabel: string;
   // Gets the answers of shown questions; throws with a message on failure.
@@ -323,7 +327,9 @@ export function FormFlow({
           // Answers of questions hidden by conditions are not sent.
           await onSubmit(Object.fromEntries(Object.entries(values).filter(([key]) => !logic.hiddenFields.has(key))));
         } catch (err) {
-          setError((err as Error).message);
+          // Stopped by the person: the answers stand here as they were.
+          if (!isCancelled(err)) setError((err as Error).message);
+          else focusSoon(() => invalid.root.current?.querySelector(".survey-nav .primary"), document.body);
         } finally {
           setBusy(false);
         }
@@ -341,6 +347,7 @@ export function FormFlow({
           {error}
         </p>
       )}
+      {sending}
       <div className="survey-nav">
         {at > 0 && (
           <button type="button" className="button" disabled={busy} onClick={() => go(at - 1)}>

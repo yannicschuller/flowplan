@@ -5,7 +5,8 @@ import { useWorkspaceChanges } from "./use-workspace-changes";
 import { CopyButton } from "./confirm-button";
 import { isSlaState, SlaChip, slaWords } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
-import { postUpload } from "@/lib/upload-progress";
+import { uploadFile as sendFile } from "./upload-file";
+import type { Watch } from "@/lib/progress-fetch";
 import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
@@ -415,7 +416,7 @@ import type {
   Comment,
 } from "@/lib/types";
 import type { RelationPair } from "@/lib/relation-sync";
-import { draftKey, draftSent, idempotencyHeaders, idempotencyKeyOf, keyed } from "@/lib/idempotency-key";
+import { draftKey, draftSent, idempotencyKeyOf, keyed } from "@/lib/idempotency-key";
 import {
   ARM_GRACE_MS,
   reminderLabel,
@@ -3849,18 +3850,16 @@ function DatabaseViewBody({
     setDocumentRevision((n) => n + 1);
     return true;
   }
-  async function uploadFile(file: File) {
+  async function uploadFile(file: File, watch?: Watch) {
     if (file.size > 10 * 1024 * 1024)
       throw new Error(t(`${file.name}: maximal 10 MB pro Datei.`, `${file.name}: at most 10 MB per file.`));
     requireConnection();
     const body = new FormData();
     body.set("pageId", page.id);
     body.set("file", file);
-    const response = await postUpload(body, { headers: idempotencyHeaders() });
-    const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
+    const result = await sendFile<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>(body, watch);
     primePlaceholder(result.url, result.placeholder);
-    return result.url as string;
+    return result.url;
   }
   // Chips of options; the workspace's tags with their colours (#79).
   // Own options with their colours (#242), others as before.

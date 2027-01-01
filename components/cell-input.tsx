@@ -47,11 +47,14 @@ import { onFileRenamed } from "./file-rename";
 import { openFileVersions } from "./file-versions";
 import { OfficeEditLink } from "./office-edit-link";
 import { sameCell } from "@/lib/row-patch";
+import { isCancelled, type Watch } from "@/lib/progress-fetch";
+import { UploadLines, useUploadLines } from "./upload-lines";
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
 // id is the picker's, so trying the same title again never makes a second one.
 export type RelationCreate = { database: string; create: (id: string, title: string) => Promise<boolean> };
 export type CellFile = { url: string; name: string; mime: string };
+type UploadCell = (file: File, watch?: Watch) => Promise<string>;
 // The editor of formatted text (#126) loads with the first text cell that
 // is edited (TipTap is shared with the comment composer's chunk). Without a
 // connection it may not load (no offline copy on this device): the cell then
@@ -207,7 +210,7 @@ function CellInputBody({
   // With links: the edit ended without a change (Escape and the like).
   onCancel?: () => void;
   // Uploads a file to the database page and returns its URL.
-  upload?: (file: File) => Promise<string>;
+  upload?: UploadCell;
   files?: CellFile[];
   // Text fields: what an empty field says (default "Empty", as in a table).
   placeholder?: string;
@@ -904,7 +907,7 @@ function FilesInput({
   name: string;
   value: unknown;
   disabled?: boolean;
-  upload?: (file: File) => Promise<string>;
+  upload?: UploadCell;
   files: CellFile[];
   onChange: (v: unknown) => void | Promise<unknown>;
 }) {
@@ -923,6 +926,7 @@ function FilesInput({
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||
     (!fileIdOf(url) && /\.(png|jpe?g|gif|webp|avif)$/i.test(url));
   const full = urls.length >= MAX_CELL_FILES;
+  const uploads = useUploadLines();
   const fileInput = useRef<HTMLInputElement>(null);
   async function add() {
     const parsed = fileRefSchema.safeParse(link.trim());
@@ -1031,6 +1035,7 @@ function FilesInput({
           ))}
         </ul>
       )}
+      <UploadLines of={uploads} />
       {!disabled && !full && (
         <div className="files-actions">
           {upload && (
@@ -1063,13 +1068,18 @@ function FilesInput({
                   setBusy(true);
                   setError("");
                   const added: string[] = [];
-                  try {
-                    for (const file of chosen) added.push(await upload(file));
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
+                  const refused: string[] = [];
+                  // One that fails or is cancelled does not hold up the others.
+                  for (const file of chosen)
+                    try {
+                      added.push(await uploads.run(file.name, file.size, (watch) => upload(file, watch)));
+                    } catch (e) {
+                      if (isCancelled(e)) continue;
+                      const reason = (e as Error).message;
+                      refused.push(chosen.length > 1 && !reason.includes(file.name) ? `${file.name}: ${reason}` : reason);
+                    }
+                  setError(refused.join(" "));
+                  setBusy(false);
                   if (added.length) await onChange([...urls, ...added]);
                 }}
               />

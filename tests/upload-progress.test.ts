@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isCancelled, sendWithProgress, UploadCancelled } from "../lib/upload-progress";
+import { readServerJson, serverUpload, unreachableText } from "../lib/server-fetch";
 
 // The upload with progress (#561, lib/upload-progress.ts) against a fake
 // XMLHttpRequest: the request as fetch() sent it (POST, the form, the
@@ -141,4 +142,36 @@ test("with a key it is sent again after a lost connection, with the same key; ne
   cancelled.cancel();
   await assert.rejects(cancelled.done, isCancelled);
   assert.equal(made.length, 12);
+});
+
+test("a form outside the app: its progress, the server's answer, a readable lost connection, a cancel", async (t) => {
+  const { Request, made } = fakeRequest();
+  const before = globalThis.XMLHttpRequest;
+  globalThis.XMLHttpRequest = Request;
+  t.after(() => (globalThis.XMLHttpRequest = before));
+  const say = (de: string) => de;
+  const last = () => made.at(-1) as unknown as { sent: Sent; upload: { onprogress: (e: object) => void }; answer: (s: number, t: string) => void; onerror: () => void };
+  const body = new FormData();
+  const control = new AbortController();
+  const seen: number[] = [];
+  const watch = { signal: control.signal, onProgress: ({ loaded }: { loaded: number }) => void seen.push(loaded) };
+
+  const stored = serverUpload(say, "/api/forms/token", body, watch);
+  last().upload.onprogress({ loaded: 300, total: 900, lengthComputable: true });
+  last().answer(200, JSON.stringify({ ok: true }));
+  assert.deepEqual(await readServerJson(say, await stored), { ok: true });
+  assert.deepEqual(seen, [300]);
+  assert.equal(last().sent.body, body);
+
+  const refused = serverUpload(say, "/api/forms/token", body, watch);
+  last().answer(413, JSON.stringify({ error: "Zu viele Dateien." }));
+  assert.equal((await refused).status, 413);
+
+  const lost = serverUpload(say, "/api/forms/token", body, watch);
+  last().onerror();
+  await assert.rejects(lost, (error: Error) => error instanceof TypeError && error.message === unreachableText(say));
+
+  const stopped = serverUpload(say, "/api/forms/token", body, watch);
+  control.abort();
+  await assert.rejects(stopped, (error) => isCancelled(error));
 });
