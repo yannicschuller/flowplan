@@ -62,8 +62,9 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
   await mention.uncheck();
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).notificationPrefs.mention.email).toBe(false);
   await mention.check();
-  await page.unroute("**/api/bootstrap*");
-  await page.unroute("**/api/live?*");
+  // An answer on its way is waited for: unroute() lets its request go on, and
+  // the handler above then fails with "Route is already handled".
+  await page.unrouteAll({ behavior: "wait" });
 
   // Calendar subscription of a calendar view.
   const created = await page.request.post("/api/command", {

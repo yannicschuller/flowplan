@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Im Dialog „Vorlage speichern“ und in anderen Dialogen, die man aus einem Menü öffnet, kann man sofort schreiben. Bisher blieb der Fokus manchmal auf dem Knopf hinter dem Dialog, und was man tippte, ging verloren.",
+  "en": "In the “Save template” dialog and in other dialogs opened from a menu you can write at once. Until now the focus sometimes stayed on the button behind the dialog, and what you typed was lost.",
+  "fr": "Dans la fenêtre « Enregistrer comme modèle » et dans d’autres fenêtres ouvertes depuis un menu, vous pouvez écrire tout de suite. Jusqu’ici, le focus restait parfois sur le bouton derrière la fenêtre et le texte saisi était perdu.",
+  "zh": "在“保存模板”以及其他从菜单打开的对话框中，现在可以立即输入。此前焦点有时停留在对话框后面的按钮上，输入的内容会丢失。",
+  "issues": [
+    2025
+  ]
+}

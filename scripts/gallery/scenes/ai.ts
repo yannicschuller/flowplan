@@ -546,7 +546,7 @@ export const aiScenes: Scene[] = [
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("Focus mode");
       await dialog(page, "Quick search").getByRole("option", { name: /^Focus mode/ }).first().click();
-      const bar = page.getByRole("status", { name: "Focus mode" });
+      const bar = page.getByRole("region", { name: "Focus mode" });
       await bar.getByLabel("Word goal").fill("150");
       // The last sentence is written in focus mode: "+7 in this session".
       await editor(page).locator("p").last().click();

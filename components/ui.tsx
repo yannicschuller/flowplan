@@ -274,6 +274,14 @@ export function Modal({
     if (!dirty || (await confirmDiscard(discardText))) onClose();
   };
   useSheetDrag(element, sheet && open, { onDismiss: () => void requestClose(), media: SHEET_MEDIA, backdrop: () => overlay.current });
+  // A field with autoFocus has the focus before the dialog's focus trap
+  // listens, so the trap knows no place to give it back to. A menu that
+  // closes late then took it to its button behind the dialog ("Als Vorlage
+  // speichern …"), and what was typed went nowhere. The trap is told once.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (element && field !== element && element.contains(field)) field!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  }, [element]);
   useEffect(() => {
     if (!open) return;
     const sink: DialogSink = {

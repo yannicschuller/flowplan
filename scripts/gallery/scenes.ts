@@ -11032,7 +11032,7 @@ const dialogScenes: Scene[] = [
     covers: ["components/workflow/canvas.tsx", "components/workflow/node-card.tsx", "app/workflow.css"],
     path: (c) => `#page=${c.ids.workflowId}`,
     steps: async (page) => {
-      await button(page, "Insert a node in between").first().click();
+      await page.getByRole("button", { name: /^Insert a node between “/ }).first().click();
       await waitDialog(page, "Insert a node in between");
     },
   },
