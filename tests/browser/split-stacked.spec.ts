@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -112,6 +113,7 @@ test("split view stacked: bottom edge, tab menu, divider keys, reload", async ({
 
   // The tab menu: side by side, the share kept.
   await tabsOf(page, 1).nth(0).click({ button: "right" });
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Nebeneinander anzeigen" }).click();
   await expect(divider).toHaveAttribute("aria-orientation", "vertical");
   await expect(divider).toHaveAttribute("aria-valuenow", "60");
@@ -127,6 +129,7 @@ test("split view stacked: bottom edge, tab menu, divider keys, reload", async ({
   // From the keyboard: the tab's menu (Shift+F10) stacks them again.
   await tabsOf(page, 1).nth(0).focus();
   await page.keyboard.press("Shift+F10");
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Untereinander anzeigen" }).focus();
   await page.keyboard.press("Enter");
   await expect(divider).toHaveAttribute("aria-orientation", "horizontal");

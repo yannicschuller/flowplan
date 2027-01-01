@@ -344,6 +344,9 @@ test("writes per connection are limited per minute", async () => {
   } finally {
     setGitBackLinkLimit(undefined);
   }
+  // The one that waited follows now, and not during the next test.
+  await gitBackLinksSettled();
+  assert.equal(stub.requests.length, 3);
 });
 
 test("nothing is posted for a database in an encrypted space", async () => {

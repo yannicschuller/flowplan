@@ -7,7 +7,7 @@ new: wann-ist-ein-eintrag-faellig 2026-11-13
 
 Werkzeuge für Teams, die mit Tickets arbeiten – alle optional: Eine Datenbank verhält sich wie bisher, bis du eines davon einrichtest.
 
-Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Datensatzvorlagen, **Automationen**, **Statusregeln und Erledigt**, **Zeiten auswerten** und **Git-Anbindung**.
+Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Datensatzvorlagen, **Zeiten auswerten**, unter **Regeln** **Automationen**, **Statusregeln und Erledigt** und **SLA (Fristen)**, unter **Verbindungen** **Git-Anbindung**. {since=0.18.0}
 
 **Mehr zum Thema:** [Git und Issues](/git-and-issues)
 
@@ -39,11 +39,11 @@ Sprints, Fortschritt, überfällige Einträge und „Meine Aufgaben“ müssen w
 - an einer Status-Auswahl mit einer Option wie „Erledigt“, „Done“, „Terminé“, „Fermé“, „Completato“, „Hecho“ oder „已完成“,
 - sonst an einer Checkbox „Erledigt“ (oder „Done“, „Terminé“ …).
 
-Unter **… → Statusregeln und Erledigt** legst du es fest, wenn es anders sein soll. Status wie „Abgelaufen“, „Expiré“ oder „Utilisé“ zählen nicht von selbst als erledigt – sollen sie das, hakst du sie dort an.
+Unter **Regeln → Statusregeln und Erledigt** legst du es fest, wenn es anders sein soll. Status wie „Abgelaufen“, „Expiré“ oder „Utilisé“ zählen nicht von selbst als erledigt – sollen sie das, hakst du sie dort an.
 
 ## Wann ist ein Eintrag fällig?
 
-„Meine Aufgaben“, die Erinnerungen an fällige Einträge (auch die tägliche Übersicht für Chat-Apps und Webhooks), die Widgets der App und die Schnellerfassung nehmen das Fälligkeitsdatum einer Datenbank. Unter **… → Statusregeln und Erledigt → Fälligkeitsdatum** wählst du:
+„Meine Aufgaben“, die Erinnerungen an fällige Einträge (auch die tägliche Übersicht für Chat-Apps und Webhooks), die Widgets der App und die Schnellerfassung nehmen das Fälligkeitsdatum einer Datenbank. Unter **Regeln → Statusregeln und Erledigt → Fälligkeitsdatum** wählst du:
 - **Automatisch** (Standard): eine Datums-Eigenschaft, die wie ein Fälligkeitsdatum heißt – etwa „Fällig“, „Deadline“, „Échéance“ oder „截止日期“, danach Namen wie „Termin“ oder „Gültig bis“ –, sonst die erste Datums-Eigenschaft. Beginnt dort ein Zeitraum (Kalender- oder Zeitleisten-Ansicht), zählt sein Ende, falls gesetzt. {since=0.16.0} Die Auswahl zeigt, welche das gerade ist.
 - **Eine bestimmte Datums-Eigenschaft**, z. B. „Fin de validité“ statt „Date d'achat“.
 - **Kein Fälligkeitsdatum**: Einträge erscheinen überall ohne Datum und lösen keine Erinnerungen aus.
@@ -62,7 +62,7 @@ Die Regeln gelten überall: in Tabelle und Board, bei Sammeländerungen, für G�
 
 ## Automationen
 
-**… → Automationen** erledigt wiederkehrende Handgriffe nach dem Muster *Wenn … nur wenn … dann …*:
+**Regeln → Automationen** erledigt wiederkehrende Handgriffe nach dem Muster *Wenn … nur wenn … dann …*:
 
 - **Wenn**: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine [SLA](#sla)-Frist gefährdet oder verpasst ist oder es [nach Zeitplan](#geplante-automationen) so weit ist.
 - **Nur wenn** (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor [Heute](/databases#filtern-sortieren-gruppieren)“. {since=0.17.1}
@@ -106,7 +106,7 @@ Reicht eine Regel nicht mehr – mehrere Schritte, Warten, Freigaben, KI, E-Mail
 Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als die Person, die ihn aktiviert – der Aktivieren-Dialog sagt das.
 
 > [!NOTE]
-> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren Regeln aus – so entstehen keine Schleifen. Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen erscheinen als „Automationen in Datenbanken“ und lassen sich in den Einstellungen abstellen.
+> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren aus (keine Schleifen). Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen stellst du in den Einstellungen unter „Automationen in Datenbanken“ ab.
 
 ### Geplante Automationen
 
@@ -118,7 +118,7 @@ Mit dem Auslöser **es so weit ist (Zeitplan)** legt eine Regel regelmäßig ein
 Der Vorschlag „Jeden Montag 09:00 einen Datensatz anlegen“ richtet das mit der Standardvorlage ein.
 
 > [!NOTE]
-> Eine geplante Regel läuft einmal je Termin – auch nach einem Neustart – und erst, seit sie gespeichert ist. Von Terminen, an denen der Server nicht lief, läuft nur der letzte, einmal. Die Einträge legt die Regel im Namen der Person an, die sie zuletzt geändert hat; hat diese kein Bearbeitungsrecht mehr oder ist die Datenbank gesperrt, ruht die Regel. Ein- und Ausschalten ändert die Person nicht.
+> Eine geplante Regel läuft einmal je Termin, auch nach einem Neustart. Von Terminen, an denen der Server nicht lief, holt sie nur den letzten nach; Termine vor dem Speichern zählen nicht. Sie handelt im Namen der Person, die sie zuletzt geändert hat (Ein- und Ausschalten zählt nicht), und ruht, wenn diese kein Bearbeitungsrecht mehr hat oder die Datenbank gesperrt ist.
 
 Wiederkehrende Aufgaben, deren nächster Eintrag erst entsteht, wenn der vorige erledigt ist, stellst du im Eintrag ein, siehe [Wiederkehrende Aufgaben](/databases#wiederkehrende-aufgaben).
 
@@ -132,7 +132,7 @@ In einem Board legst du unter **Ansicht → WIP-Limits** eine Höchstzahl je Spa
 
 ## SLA {since=0.16.0}
 
-**… → SLA (Fristen)** gibt neuen Einträgen Fristen für die **erste Antwort** und die **Lösung**, in **Arbeitszeit** (Arbeitstage, Uhrzeiten, Zeitzone, Feiertage).
+**Regeln → SLA (Fristen)** gibt neuen Einträgen Fristen für die **erste Antwort** und die **Lösung**, in **Arbeitszeit** (Arbeitstage, Uhrzeiten, Zeitzone, Feiertage).
 
 - **Fristen**: für alle gleich oder je Wert einer Auswahl wie der Priorität.
 - **Erste Antwort**: der erste Statuswechsel oder ein Kommentar eines Mitglieds, das den Eintrag nicht angelegt hat. **Lösung**: der Eintrag ist [erledigt](#wann-ist-ein-eintrag-erledigt).

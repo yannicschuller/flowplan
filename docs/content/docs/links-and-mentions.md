@@ -96,7 +96,7 @@ Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt z
 
 ## Seiten einbetten {since=0.13.0}
 
-**Seite einbetten** zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie `![[Notiz]]` in Obsidian. Tippe `/einbetten` (oder wähle im Blockmenü **Block darunter einfügen** und dann **Seite einbetten**), suche die Seite und wähle unter **Abschnitt** **Ganze Seite** oder eine Überschrift; **Einbetten** fügt den Block ein. Schneller geht es mit `![[Titel]]` oder `![[Titel#Überschrift]]` allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.
+**Seite einbetten** zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie `![[Notiz]]` in Obsidian. Tippe `/einbetten` (oder im Blockmenü **Mehr → Block darunter einfügen → Seite einbetten**), suche die Seite und wähle unter **Abschnitt** **Ganze Seite** oder eine Überschrift; **Einbetten** fügt den Block ein. Schneller geht es mit `![[Titel]]` oder `![[Titel#Überschrift]]` allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.
 
 - **Immer aktuell:** Der Block zeigt den Inhalt, wie er gerade ist. Ändert jemand die Quelle, folgt die Einbettung nach wenigen Sekunden, ohne Neuladen.
 - **Ein Abschnitt** reicht von seiner Überschrift bis zur nächsten Überschrift derselben oder einer höheren Ebene. Benennst du die Überschrift um, bleibt der Abschnitt eingebettet.

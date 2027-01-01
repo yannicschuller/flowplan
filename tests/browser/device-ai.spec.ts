@@ -108,7 +108,7 @@ test("writing assistant runs on the device: streamed, with the chip, nothing to 
   const writer = page.getByRole("dialog", { name: "KI-Schreibassistent" });
   await expect(writer).toBeVisible();
   await expect(writer.locator(".ai-footer.device")).toContainText("Apple Intelligence · nur auf diesem Gerät");
-  await writer.getByRole("menuitem", { name: /Verbessern/ }).click();
+  await writer.getByRole("button", { name: /Verbessern/ }).click();
   await expect(writer.locator(".ai-device-chip")).toHaveText("Auf diesem Gerät");
   await expect(writer.locator(".ai-preview")).toContainText("Das ist der verbesserte Text vom Gerät.");
   if (shots) {
@@ -131,7 +131,7 @@ test("stopping cancels the request on the device", async ({ page }) => {
   await selectParagraph(page);
   await page.keyboard.press("Control+j");
   const writer = page.getByRole("dialog", { name: "KI-Schreibassistent" });
-  await writer.getByRole("menuitem", { name: /Kürzen/ }).click();
+  await writer.getByRole("button", { name: /Kürzen/ }).click();
   await expect(writer.locator(".ai-preview")).toContainText("Das ist");
   await writer.getByRole("button", { name: "Stopp" }).click();
   await expect(writer.getByRole("button", { name: "Stopp" })).toHaveCount(0);

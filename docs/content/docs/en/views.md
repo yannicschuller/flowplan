@@ -81,7 +81,7 @@ In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderb
 - **Credentials**: you get a server, a username and a password that is shown only once.
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → On iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
 - **Thunderbird and DAVx⁵**: they take the calendar address directly.
-- **Several devices**: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
+- **Several devices**: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
 - **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
 
 Google Calendar has no CalDAV; use the calendar sync below.
@@ -97,8 +97,8 @@ Contacts databases can be subscribed to as a read-only address book in the same 
 ::: steps
 
 1. **Settings → Calendars & issues → Connect calendar** goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in.
-   With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan looks up your calendars, offers only those it may write to and stores the password encrypted. Series arrive as single records, one per occurrence in the period; changing or deleting one affects only that occurrence, and the rule itself is changed in the calendar. Reminders, attendees and location stay.
-2. In the database, open **Calendar sync** in the **…** menu {since=0.12.1}, pick the view, the account and the calendar, and **Connect**.
+   With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.
+2. In the database, open **… → Connections → Calendar sync** {since=0.18.0}, pick the view, the account and the calendar, and **Connect**.
 
 :::
 
@@ -144,17 +144,19 @@ Cards with a preview image and all ticked, filled-in properties. The image comes
 
 ## List
 
-Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
+Compact rows: the title and as many filled-in properties as fit (phones: three). {since=0.17.0} Properties ordered before the title stay there. {since=0.18.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
-Records with their document below each other, like a blog. Title, **Open record** or comments open the record; 20 load at a time.
+Records with their document below each other, like a blog. Title, **Open record** or comments open it; 20 load at a time.
 
-{since=0.13.4} **Compact** shows documents formatted but cut to a fixed height; **Show full content** expands them.
+{since=0.13.4} **Compact** cuts documents to a fixed height; **Show full content** expands them.
 
-{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view across devices.
+{since=0.14.0} A record's arrow folds it to title and properties, **Collapse all** folds all – kept per view.
+
+{since=0.18.0} **Columns** (view settings) shows two records side by side.
 
 ## Checklist {since=0.14.2}
 

@@ -13,7 +13,7 @@ import {
   chatBadgeTotal,
   chatHash,
   conversationTitle,
-  firstUnread,
+  countSince,
   matchPeople,
   mentionsOf,
   mergeMessages,
@@ -32,6 +32,8 @@ import {
   withWritten,
   wrapSelection,
   type ChatMessage,
+  unreadLine,
+  unreadLineOlder,
 } from "../lib/chat-client";
 
 const A = "11111111-1111-4111-8111-111111111111",
@@ -126,10 +128,26 @@ test("a message written from further back stands at the end, and never hides tho
 
 test("the Neu line goes above the oldest of the unread messages that count", () => {
   const list = [msg(1), msg(2, { author: { id: B, name: "Ben" } }), msg(3), msg(4, { deleted: true }), msg(5), msg(6, { threadId: "x" })];
-  assert.equal(firstUnread(list, 2, B), "m3");
-  assert.equal(firstUnread(list, 0, B), null);
-  // More unread than loaded: the oldest that counts.
-  assert.equal(firstUnread(list, 10, B), "m1");
+  assert.deepEqual(unreadLine(list, 2, B), { at: "m3", left: 0 });
+  assert.deepEqual(unreadLine(list, 0, B), { at: null, left: 0 });
+  // More unread than loaded: the oldest that counts, the rest still to come.
+  assert.deepEqual(unreadLine(list, 10, B), { at: "m1", left: 7 });
+});
+
+test("with more unread than loaded the Neu line moves up as older messages come", () => {
+  const all = Array.from({ length: 60 }, (_, i) => msg(i + 1));
+  const opened = unreadLine(all.slice(10), 58, B);
+  assert.deepEqual(opened, { at: "m11", left: 8 });
+  assert.deepEqual(unreadLineOlder(opened, all, B), { at: "m3", left: 0 });
+  // In steps too, and not moved by newer messages or one deleted below it.
+  const step = unreadLineOlder(opened, all.slice(6), B);
+  assert.deepEqual(step, { at: "m7", left: 4 });
+  const there = unreadLineOlder(step, all, B);
+  assert.equal(there.at, "m3");
+  assert.equal(unreadLineOlder(there, [...all.map((m) => (m.id === "m40" ? { ...m, deleted: true } : m)), msg(61)], B), there);
+  // Nothing older yet, or another part of the conversation loaded.
+  assert.equal(unreadLineOlder(opened, all.slice(10), B), opened);
+  assert.equal(unreadLineOlder(opened, all.slice(40), B), opened);
 });
 
 test("one person's messages run on within five minutes, not across days or threads", () => {
@@ -227,4 +245,11 @@ test("opening with unread messages: the \"Neu\" line is in the picture, and only
   assert.equal(scrollToMessage(box, { top: 1100, height: 900 }, null, true), 1000);
   // scrollIntoView() also moves the frames around the list.
   assert.doesNotMatch(readFileSync(join(import.meta.dirname, "../components/chat/chat-conversation.tsx"), "utf8"), /scrollIntoView\(/);
+});
+
+test("while reading further up, the messages of others below are counted", () => {
+  const message = (seq: number, author: string, more: Partial<ChatMessage> = {}) => ({ id: String(seq), seq, author: { id: author, name: author }, deleted: false, threadId: null, alsoChannel: false, ...more }) as ChatMessage;
+  const list = [message(1, "du"), message(2, "du"), message(3, "ich"), message(4, "du", { deleted: true }), message(5, "du", { threadId: "1" }), message(6, "du", { threadId: "1", alsoChannel: true }), message(PENDING_SEQ + 1, "ich", { pending: true })];
+  assert.equal(countSince(list, 1, "ich"), 2);
+  assert.equal(countSince(list, 6, "ich"), 0);
 });

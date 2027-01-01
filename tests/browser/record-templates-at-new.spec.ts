@@ -65,7 +65,9 @@ test("a view's default template, set in the list at New", async ({ page }, info)
   }
   await expect.poll(kinds).toEqual(["Idee"]);
 
-  // Another one, chosen for once.
+  // Another one, chosen for once. (Stored before the phone's sheet is gone:
+  // still closing, it would be taken for an open one.)
+  await expect(sheet).toHaveCount(0);
   await page.goto("/#");
   await page.goto(`/#page=${db}`);
   await openList();
@@ -76,4 +78,36 @@ test("a view's default template, set in the list at New", async ({ page }, info)
   }
   await expect.poll(kinds).toEqual(["Idee", "Ausfall"]);
   expect((await read()).database.views[0].template).toBe(templates.Idee);
+});
+
+test("a tap on the template row opens the list and chooses nothing", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The list rises under the finger on phones only.");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Antippen ${Date.now()}`, kind: "database" })).id as string;
+  for (const name of ["Fehler", "Idee", "Frage", "Ausfall", "Zugang", "Start", "Rückgabe", "Umzug"]) {
+    const row = (await command({ action: "row.create", pageId: db, cells: { title: name } })).id;
+    await command({ action: "row.template.save", pageId: db, rowId: row, name });
+  }
+  await page.goto(`/#page=${db}`);
+  await expect(page.locator("main").getByText("Umzug").first()).toBeVisible({ timeout: 30_000 });
+  await phoneNewRecord(page).tap();
+  const sheet = page.getByRole("dialog", { name: "Neuer Eintrag", exact: true });
+  const row = sheet.getByRole("button", { name: /^Vorlage/ });
+  const at = (await row.boundingBox())!;
+  await row.tap();
+  const list = page.locator(".menu-sheet");
+  await expect(list.getByRole("menuitem", { name: "Umzug", exact: true })).toBeVisible();
+  // The list lies where the finger was, and is still there.
+  await expect.poll(async () => (await list.boundingBox())!.y).toBeLessThan(at.y);
+  await page.waitForTimeout(300);
+  await expect(list).toBeVisible();
+  await list.getByRole("button", { name: "Schließen", exact: true }).tap();
+  await expect(row).toContainText("Leerer Eintrag");
 });

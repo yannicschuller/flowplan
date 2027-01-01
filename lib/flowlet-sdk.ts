@@ -49,16 +49,37 @@ export const FLOWLET_SDK_CSS = `/* Flowplan Flowlet SDK 1 – base styles on the
   --fp-warn: #bf6a17;
   --fp-radius: 6px;
   --fp-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The colours of a select's options (the answer's "colors"). */
+  --fp-color-gray: #7c8291;
+  --fp-color-blue: #3f78d6;
+  --fp-color-green: #37935f;
+  --fp-color-red: #d4484a;
+  --fp-color-yellow: #c79a14;
+  --fp-color-orange: #dc7422;
+  --fp-color-purple: #8558d6;
+  --fp-color-pink: #cf4f8c;
+  --fp-color-teal: #22968a;
 }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fp-color-gray: #aaafbe;
+  --fp-color-blue: #7aabff;
+  --fp-color-green: #6fd09a;
+  --fp-color-red: #f5837d;
+  --fp-color-yellow: #e5bd4a;
+  --fp-color-orange: #f5a066;
+  --fp-color-purple: #bd98fb;
+  --fp-color-pink: #f08fbe;
+  --fp-color-teal: #5ccabd;
+}
 html, body { margin: 0; padding: 0; background: transparent; color: var(--fp-text); font: 14px/1.5 var(--fp-font); }
 body { padding: 2px; }
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .fp-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-surface); cursor: pointer; }
-.fp-button:hover { background: var(--fp-hover); }
+@media (hover: hover) { .fp-button:hover { background: var(--fp-hover); } }
 .fp-button.primary { background: var(--fp-accent); border-color: var(--fp-accent); color: var(--fp-on-accent); }
-.fp-button.primary:hover { background: var(--fp-accent-strong); }
+@media (hover: hover) { .fp-button.primary:hover { background: var(--fp-accent-strong); } }
 .fp-button:disabled { opacity: .5; cursor: default; }
 .fp-input { min-height: 32px; padding: 4px 8px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-bg); }
 .fp-input:focus, .fp-button:focus-visible { outline: 2px solid var(--fp-accent); outline-offset: 1px; }

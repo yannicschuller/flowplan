@@ -12,7 +12,9 @@ import { exactEmoji, rankEmojis, readEmojiRecents, readEmojiTone, rememberEmoji 
 import type { EmojiTrigger } from "@/lib/emoji-trigger";
 import { placeAtCaret } from "@/lib/caret-popover";
 import { followScroll, stopFollowing } from "@/lib/scroll-follow";
+import { takeTextEscape } from "./layer-host";
 import { popoverArea } from "./slash-menu";
+import { useSuggestAria } from "./suggest-aria";
 import type { EmojiSuggestController } from "./emoji-suggest";
 
 export default function EmojiSuggestMenu({
@@ -63,6 +65,9 @@ export default function EmojiSuggestMenu({
     },
     [controller],
   );
+  // Ahead of the dialog of a record, which would close.
+  useEffect(() => takeTextEscape(() => controller.view, () => !!controller.row?.count), [controller]);
+  useSuggestAria(controller.view?.dom, items.length ? `${id}-list` : undefined, `${id}-${chosen}`);
   // The closing colon (":smile:") and the recently used emojis need the
   // data: kept on the controller once it is loaded, also after the row closes.
   useEffect(() => {
@@ -127,11 +132,11 @@ export default function EmojiSuggestMenu({
       onMouseDown={(event) => event.preventDefault()}
     >
       <div
+        id={`${id}-list`}
         className="emoji-suggest-list"
         role="listbox"
         aria-orientation="horizontal"
         aria-label={t("Emoji-Vorschläge", "Emoji suggestions")}
-        aria-activedescendant={`${id}-${chosen}`}
       >
         {items.map((entry, index) => (
           <button
@@ -150,7 +155,8 @@ export default function EmojiSuggestMenu({
           </button>
         ))}
       </div>
-      <p className="emoji-suggest-name" aria-live="polite">
+      {/* No live line: the chosen entry is announced with its name. */}
+      <p className="emoji-suggest-name">
         <span>{nameOf(selected)}</span>
         {selected.shortcodes[0] && <code>:{selected.shortcodes[0]}:</code>}
       </p>

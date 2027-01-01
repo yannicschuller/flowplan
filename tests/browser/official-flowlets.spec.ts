@@ -183,7 +183,7 @@ test("Decision matrix: a winner once every option is rated", async ({ page }) =>
   await expect(app).toContainText("Option A gewinnt mit 60 Prozentpunkten Vorsprung vor Option B.");
 });
 
-test("Custom calendar: an event of the database, a new one by clicking a day, both moved without a mouse", async ({ page }) => {
+test("Custom calendar: an event of the database, a new one by clicking a day, both moved without a mouse", async ({ page }, info) => {
   const { database, open } = await setup(page);
   const events = await database(
     "Ereignisse",
@@ -239,7 +239,12 @@ test("Custom calendar: an event of the database, a new one by clicking a day, bo
   await app.locator('[data-focus="day-5"]').click();
   await app.getByRole("textbox", { name: "Neues Ereignis" }).fill("Vorgeschichte");
   await app.getByRole("button", { name: "Hinzufügen und öffnen" }).click();
-  await expect(page).toHaveURL(new RegExp(`page=${events}&row=`), SLOW);
+  // Over the page the calendar is on, on a phone in its database (#2075).
+  if (info.project.name === "mobile") await expect(page).toHaveURL(new RegExp(`page=${events}&row=`), SLOW);
+  else {
+    await expect(page.locator(".record-dialog")).toBeVisible(SLOW);
+    expect(page.url()).not.toContain("row=");
+  }
   await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Vorgeschichte", day: 5 }));
 });
 

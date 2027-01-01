@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Texte: Ein Rechtsklick direkt nach dem Doppelklick auf ein Wort behält die Markierung, auch wenn die Seite gerade beschäftigt ist. „Kopieren“ ist dann nicht mehr ausgegraut.",
+  "en": "Texts: a right click right after double-clicking a word keeps the word selected, even while the page is busy. “Copy” is no longer greyed out then.",
+  "fr": "Textes : un clic droit juste après un double-clic sur un mot conserve la sélection, même lorsque la page est occupée. « Copier » n’est alors plus grisé.",
+  "zh": "文本：双击某个词后立即右键点击，即使页面正忙，也会保留所选内容，“复制”不再显示为灰色。",
+  "issues": []
+}

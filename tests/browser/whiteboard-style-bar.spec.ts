@@ -282,3 +282,25 @@ test("the style bar leaves elements near the board's edges free in small windows
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: board.id });
 });
+
+// The dock's bar scrolls sideways: Delete lay beyond its end.
+test("on a phone Delete of a note's bar is in view without swiping", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { board, doc, command } = await setup(page);
+  // The note at the lower left of the board.
+  const wb = await openAt(page, board.id, `/#page=${board.id}`, { x: -60, y: -60, zoom: 0.6 });
+  const note = wb.locator(".wb-sticky", { hasText: "Weiter unten" });
+  await note.tap();
+  const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  const remove = bar.getByRole("button", { name: "Löschen", exact: true });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  // The bar grows to its size as it appears: measured once it has.
+  await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const box = (await remove.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await remove.tap();
+  await expect(note).toHaveCount(0);
+  await command({ action: "page.delete", pageId: doc.id });
+  await command({ action: "page.delete", pageId: board.id });
+});

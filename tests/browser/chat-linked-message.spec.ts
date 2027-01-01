@@ -81,6 +81,14 @@ test("from a linked message far back one gets to the newest, and a message writt
     await page.goto(`${origin}/#chat/${channel}`);
     await expect(message(160)).toBeInViewport({ timeout: 20_000 });
 
+    // The button back leads there at once; what was not loaded yet is not new.
+    await open();
+    const back = page.locator(".chat-latest-button");
+    await expect(back).toHaveText("Zur neuesten Nachricht");
+    await back.click();
+    await expect(message(160)).toBeInViewport({ timeout: 20_000 });
+    await expect(back).toHaveCount(0);
+
     // Written from the linked message: on to the newest ones, below them.
     await open();
     const field = page.getByRole("textbox", { name: "Nachricht an #Allgemein" });
@@ -93,6 +101,21 @@ test("from a linked message far back one gets to the newest, and a message writt
     const jumped = await shown();
     const own = await mine.getAttribute("data-chat-message");
     expect(jumped).toEqual([...ids.slice(ids.indexOf(jumped[0]!)), own]);
+
+    // More unread than one page holds: the "Neu" line stands above the first
+    // unread message all the same, and the conversation opens there.
+    await expect.poll(() => read.at(-1), { timeout: 15_000 }).toBe(161);
+    await page.goto("about:blank");
+    db.prepare("UPDATE chat_reads SET read_seq=100 WHERE channel_id=? AND user_id=?").run(channel, lena);
+    await page.goto(`${origin}/#chat/${channel}`);
+    const line = list.locator(".chat-new-line");
+    await expect(line).toBeInViewport({ timeout: 60_000 });
+    await expect(message(101)).toBeInViewport();
+    const below = await line.evaluate((el) => {
+      const next = el.nextElementSibling!;
+      return (next.matches("[data-chat-message]") ? next : next.querySelector("[data-chat-message]"))?.getAttribute("data-chat-message");
+    });
+    expect(below).toBe(ids[100]);
     expect(errors).toEqual([]);
   } finally {
     await context.close();

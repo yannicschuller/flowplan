@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel, closeBlockMenu } from "./block-menu";
 
 // "Erledigte löschen" / "Delete checked items" (#1052): next to the bulk
 // actions of #309 in the block handle menu and the right-click menu. Only
@@ -94,6 +95,7 @@ test("the handle menu deletes the checked items of one checklist after a questio
 
   // Cancelling the question changes nothing.
   await openHandleMenu(page, "Brot", mobile);
+  await blockMenuLevel(page);
   await press(page.getByRole("menuitem", { name: "Erledigte löschen", exact: true }));
   const question = page.getByRole("alertdialog");
   // Milch, Koffer, Socken and Eier; Hemden is open and stays.
@@ -101,9 +103,11 @@ test("the handle menu deletes the checked items of one checklist after a questio
   await expect(question).toContainText("Offene Unteraufgaben bleiben");
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
+  await closeBlockMenu(page);
   expect(await outline(page)).toEqual(BEFORE);
 
   await openHandleMenu(page, "Brot", mobile);
+  await blockMenuLevel(page);
   await press(page.getByRole("menuitem", { name: "Erledigte löschen", exact: true }));
   await press(page.getByRole("alertdialog").getByRole("button", { name: "Löschen" }));
   // The other checklist keeps its checked task; Hemden moved up.
@@ -111,8 +115,9 @@ test("the handle menu deletes the checked items of one checklist after a questio
 
   // Nothing checked left in it: greyed out.
   await openHandleMenu(page, "Brot", mobile);
+  await blockMenuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Erledigte löschen", exact: true })).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await closeBlockMenu(page);
 
   await undo(page, mobile);
   await expect.poll(() => outline(page)).toEqual(BEFORE);
@@ -120,8 +125,10 @@ test("the handle menu deletes the checked items of one checklist after a questio
   // Not offered for a block without tasks.
   await openHandleMenu(page, "Einkauf", mobile);
   await expect(page.getByRole("menuitem", { name: "Umwandeln in …" })).toBeVisible();
+  await blockMenuLevel(page);
+  await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Erledigte löschen", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await closeBlockMenu(page);
   expect(errors).toEqual([]);
 });
 

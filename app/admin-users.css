@@ -266,9 +266,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ux-name:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  .ux-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 .ux-name:focus-visible {
   border-radius: var(--radius-xs);

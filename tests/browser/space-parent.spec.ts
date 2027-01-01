@@ -46,8 +46,8 @@ test("a space goes into another one, back with undo, and to the top level again"
   const intoParent = async () => {
     await openNavigation(page, mobile);
     await own.getByRole("button", { name: `Bereich ${f.shelf} verwalten`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Bereich bearbeiten …" }).click();
-    const settings = page.getByRole("dialog", { name: "Bereich verwalten" });
+    await page.getByRole("menuitem", { name: "Bereichseinstellungen …" }).click();
+    const settings = page.getByRole("dialog", { name: "Bereichseinstellungen" });
     const choice = settings.getByRole("combobox", { name: "Übergeordneter Bereich" });
     await expect(choice).toBeEnabled({ timeout: 30_000 });
     // Not into itself.
@@ -85,8 +85,8 @@ test("a space goes into another one, back with undo, and to the top level again"
 
   // From the sub-space's own settings back to the top level.
   await page.goto(`/#space/${f.shelfId}`);
-  await page.getByRole("button", { name: "Unterbereich bearbeiten …" }).click();
-  const sub = page.getByRole("dialog", { name: `Unterbereich „${f.shelf}“` });
+  await page.getByRole("button", { name: "Bereichseinstellungen …" }).click();
+  const sub = page.getByRole("dialog", { name: "Bereichseinstellungen" });
   const choice = sub.getByRole("combobox", { name: "Übergeordneter Bereich" });
   await expect(choice).toBeEnabled({ timeout: 30_000 });
   await expect(choice).toHaveValue(f.parentId);

@@ -31,8 +31,10 @@ export function openTagMention(id: unknown) {
 
 export function tagMentionView(initial: PMNode): NodeView {
   let node = initial;
-  const dom = document.createElement("span");
+  // A link while the tag is known; stored it stays a span (lib/tag-mention.ts).
+  const dom = document.createElement("a");
   dom.contentEditable = "false";
+  dom.draggable = false;
   const name = document.createElement("span");
   name.className = "page-tag-name";
   const icon = document.createElement("span");
@@ -47,6 +49,8 @@ export function tagMentionView(initial: PMNode): NodeView {
     const tag = tagOfMention(mentionTags(), id);
     const label = tag?.name || String(node.attrs.name || "");
     dom.dataset.tag = id;
+    if (tag) dom.setAttribute("href", `#tags/${tag.id}`);
+    else dom.removeAttribute("href");
     dom.className = `tag-mention page-tag page-tag-${tag?.color || "gray"}${tag ? " linked" : ""}`;
     // A deep path shortened ("#…/Skin/Eczema", #1045), whole in the title.
     const shown = "#" + tagLabel(label);
@@ -70,9 +74,13 @@ export function tagMentionView(initial: PMNode): NodeView {
   if (androidKeyboard()) addImeGuards(dom);
   const unsubscribe = subscribeMentionTags(draw);
   // A plain click (also in an editable text) opens the tag's pages;
-  // modifier clicks select the chip like any other.
+  // modifier clicks select the chip like any other, and are the browser's
+  // (a new tab) where the text is only read.
   const click = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      if (dom.closest('.ProseMirror[contenteditable="true"]')) event.preventDefault();
+      return;
+    }
     if (openTagMention(node.attrs.id)) {
       event.preventDefault();
       event.stopPropagation();
@@ -88,7 +96,8 @@ export function tagMentionView(initial: PMNode): NodeView {
       return true;
     },
     ignoreMutation: (mutation) => mutation.type !== "selection",
-    stopEvent: (event) => event.type === "click",
+    // Also the keys while the link itself has the focus.
+    stopEvent: (event) => event.type === "click" || (event.type.startsWith("key") && event.target === dom),
     destroy() {
       unsubscribe();
       dom.removeEventListener("click", click);

@@ -275,6 +275,32 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 html[data-modality="pointer"] :is(button, a, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="button"]):focus-visible {
   outline: none !important;
 }
+/* The entry of a menu or list the arrow keys are on: the ring of the
+   buttons, inside its edge – the hover grey alone is hardly to be seen
+   (1.2:1). One rule for all of them; menus of real buttons without a style
+   of their own have the ring already. */
+html[data-modality="keyboard"] :is(
+    .dropdown-item[data-highlighted],
+    .fp-select-option.active,
+    .people-picker-option.active,
+    .move-target-option.active,
+    .code-language-option.active,
+    .palette-option.active,
+    .slash-menu-list > button[data-active="true"],
+    .reference-list button[data-active="true"],
+    .block-menu-item:focus-visible,
+    .ai-model-list [role="option"]:focus-visible,
+    .meeting-option:is(.active, :focus-visible),
+    .chat-suggest li.active,
+    .tag-picker-list li.active,
+    .viewer3d-menu button:focus-visible,
+    .wb-rack-table tbody tr:focus-visible,
+    .sheet-border[data-highlighted],
+    .os-shape[data-highlighted]
+  ) {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 
 /* ---------- Text selection ----------
    Only meaningful text can be selected and copied: a long press on the tab
@@ -1385,7 +1411,8 @@ a.icon-button {
 }
 /* A long press opens the page menu instead of the system callout. */
 .page-nav,
-.favorite-nav {
+.favorite-nav,
+.space-toggle {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -3473,10 +3500,12 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .table-add.column {
   width: 14px;
 }
-.table-add:hover {
-  background: var(--hover);
-  color: var(--text);
-  opacity: 1;
+@media (hover: hover) {
+  .table-add:hover {
+    background: var(--hover);
+    color: var(--text);
+    opacity: 1;
+  }
 }
 /* A selected row, column or block of cells: a clear accent outline. */
 .table-selection-outline {
@@ -3526,6 +3555,27 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   }
   .table-add.column {
     width: 20px;
+  }
+  /* Their areas reach away from the table, not over the text of its cells.
+     The "+" bars have none: below is the next block's text (#52), at the
+     right the page's edge. */
+  .table-handle::after,
+  .table-cells-button::after {
+    content: "";
+    position: absolute;
+  }
+  .table-handle.row::after {
+    inset: -7px 7px -7px -23px;
+  }
+  /* The first row lies beside the handle of the whole table. */
+  .table-handle.row.first::after {
+    left: 0;
+  }
+  .table-handle.column::after {
+    inset: -23px -7px 7px;
+  }
+  .table-cells-button::after {
+    inset: -23px -11px 0;
   }
 }
 .dropdown .dropdown-item.danger {
@@ -3917,10 +3967,15 @@ html {
   text-overflow: ellipsis;
   field-sizing: content;
 }
-.compact-page-title:not([readonly]):hover,
 .compact-page-title:not([readonly]):focus {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .compact-page-title:not([readonly]):hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .font-serif .compact-page-title {
   font-family: var(--font-page-serif);
@@ -5440,8 +5495,10 @@ tr:hover .row-open,
   background: color-mix(in srgb, var(--paint-red-60-3) 16%, var(--bg));
   border-color: var(--paint-red-60-3);
 }
-.timeline-range.link-target:hover {
-  outline: 2px dashed var(--blue);
+@media (hover: hover) {
+  .timeline-range.link-target:hover {
+    outline: 2px dashed var(--blue);
+  }
 }
 .timeline-link-handle {
   position: absolute;
@@ -5468,6 +5525,14 @@ tr:hover .row-open,
 @media (hover: none), (any-pointer: coarse) {
   .timeline-link-handle {
     opacity: 1;
+  }
+}
+/* Its area reaches away from the bar, whose end resizes it. */
+@media (pointer: coarse) {
+  .timeline-link-handle::after {
+    content: "";
+    position: absolute;
+    inset: -18px -34px -18px -2px;
   }
 }
 .timeline-drag-warning {
@@ -6335,9 +6400,11 @@ tr:hover .row-open,
   margin: 0;
   font-weight: 600;
 }
-/* A subtitle may be a file's long name without a space: it wraps in the room
-   the buttons leave, instead of pushing them under the close button. */
-.modal-heading h2:has(> .modal-subtitle) {
+/* A subtitle may be a file's long name without a space, a title beside text
+   buttons a folder's ("„…“ hochladen"): it wraps in the room the buttons
+   leave, instead of pushing them under the close button. */
+.modal-heading h2:has(> .modal-subtitle),
+.modal-heading:has(> .modal-heading-actions > :is(.button, .ui-button)) > h2 {
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -8038,9 +8105,16 @@ td:hover .link-cell-edit,
   cursor: pointer;
   outline: none;
 }
+.color-swatch[aria-checked="true"] {
+  border-color: currentcolor;
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
 .color-swatch[data-highlighted] {
   border-color: var(--blue);
   box-shadow: 0 0 0 1px var(--blue);
+}
+.color-swatch[aria-checked="true"][data-highlighted] {
+  box-shadow: inset 0 0 0 1px currentcolor, 0 0 0 1px var(--blue);
 }
 .color-swatches .color-swatch {
   font-size: var(--text-base);
@@ -9323,9 +9397,15 @@ h2:has(> .row-title-editor) .row-title-icon {
   background: transparent;
   box-shadow: none;
 }
-.row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:is(:hover, :focus-within, .open) {
+.row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:is(:focus-within, .open) {
   border-color: transparent;
   background: var(--hover);
+}
+@media (hover: hover) {
+  .row-property:has(> .row-property-name) :is(.reminder-choice, .recurrence-choice, .record-repeat-choice) > .fp-select:hover {
+    border-color: transparent;
+    background: var(--hover);
+  }
 }
 .row-property:has(> .row-property-name) .reminder-choice > .fp-select {
   width: auto;
@@ -9709,6 +9789,89 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 }
 .cell-checklist > input {
   margin-top: 5px;
+}
+.cell-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.cell-check-tick {
+  flex: none;
+  min-height: 30px;
+  margin: 0;
+}
+.cell-check-tick > input {
+  width: 16px;
+  height: 16px;
+}
+/* The text's copy in ::after gives the field its height, so a long item is
+   there in full. */
+.cell-check-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cell-check-text::after {
+  content: attr(data-text) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.cell-check-text::after,
+.cell-check-text > textarea {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 20px;
+  /* Not a field's own: both break their lines at the same place. */
+  letter-spacing: inherit;
+  text-rendering: inherit;
+  overflow-wrap: anywhere;
+}
+.cell-check-text > textarea {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: inherit;
+  resize: none;
+  overflow: hidden;
+}
+@media (hover: hover) {
+  .cell-check-text > textarea:hover {
+    border-color: var(--border);
+  }
+}
+.cell-check-text > textarea:focus {
+  border-color: var(--blue);
+}
+/* 44 px to hit; 16 px letters, so iOS does not zoom into the field. */
+@media (pointer: coarse) {
+  .cell-check-item {
+    align-items: center;
+    gap: 0;
+  }
+  .cell-check-tick {
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .cell-check-text::after,
+  .cell-check-text > textarea {
+    min-height: var(--control-touch);
+    padding-block: 11px;
+    font-size: var(--text-lg);
+  }
+  .cell-check-item .cell-check-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
 }
 .loading-content {
   padding: 50px;
@@ -12030,11 +12193,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-shrink: 0;
   max-width: none !important;
 }
-.column-resizer:hover,
 .column-resizer:focus {
   border-color: var(--blue);
   background: var(--blue-light);
   outline: 0;
+}
+@media (hover: hover) {
+  .column-resizer:hover {
+    border-color: var(--blue);
+    background: var(--blue-light);
+    outline: 0;
+  }
 }
 .bulk-toolbar {
   display: flex;
@@ -12574,8 +12743,13 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   background: var(--bg);
   color: var(--text);
 }
-.relation-filter .toolbar-chip:is(:hover, .open) {
+.relation-filter .toolbar-chip.open {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .relation-filter .toolbar-chip:hover {
+    background: var(--hover);
+  }
 }
 /* As many controls side by side as fit: a table cell is narrow. */
 .relation-filter-panel {
@@ -12907,6 +13081,19 @@ tr.order-drop-after > td {
 .record-list-item .record-list-properties:empty {
   display: none;
 }
+/* Properties placed before the title (#2074). */
+.record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+  grid-template-columns: fit-content(35%) fit-content(45%) minmax(0, 1fr);
+}
+@media (min-width: 601px) {
+  .record-list-item > button:has(> .record-list-before):has(> .record-list-properties:empty) {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  }
+}
+.record-list-item .record-list-before {
+  justify-content: flex-start;
+  justify-self: start;
+}
 /* A long text is shortened: at its full length it took the whole line, and
    the properties after it, a date for example, did not show (#1822). */
 .record-list-properties > span {
@@ -12957,6 +13144,9 @@ tr.order-drop-after > td {
 .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+  grid-template-columns: fit-content(35%) minmax(0, var(--list-title-width)) minmax(0, 1fr);
+}
 .record-list-sized .record-list-item .record-list-properties {
   justify-content: flex-start;
   justify-self: start;
@@ -12982,11 +13172,16 @@ tr.order-drop-after > td {
 .record-list:not([data-title-edge]) > .list-title-resizer {
   display: none;
 }
-.record-list:hover > .list-title-resizer,
 .list-title-resizer:focus-visible,
 .list-title-resizer.dragging {
   border-color: var(--blue);
   outline: 0;
+}
+@media (hover: hover) {
+  .record-list:hover > .list-title-resizer {
+    border-color: var(--blue);
+    outline: 0;
+  }
 }
 /* Fingers: a wider handle, always hinted at. */
 @media (hover: none), (any-pointer: coarse) {
@@ -13294,11 +13489,17 @@ tr.order-drop-after > td {
 .chart-point {
   cursor: pointer;
 }
-.chart-point:hover,
 .chart-point:focus {
   opacity: 0.8;
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+@media (hover: hover) {
+  .chart-point:hover {
+    opacity: 0.8;
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
 }
 /* A dashboard's tile has its own title and frame: the chart gets the room. */
 .database-chart.in-tile {
@@ -13466,6 +13667,23 @@ tr.order-drop-after > td {
   max-width: 800px;
   margin: 0 auto;
   padding: 20px 28px 40px;
+}
+/* Two columns (#2073), one where the view is narrow (its own width: a split
+   view, a sidebar). components/use-masonry.ts fills them without gaps. */
+.database-feed.two-columns {
+  max-width: 1240px;
+  container-type: inline-size;
+}
+@container (min-width: 760px) {
+  .two-columns > .feed-entries {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    align-items: start;
+  }
+  .two-columns > .feed-entries > .feed-entry:nth-child(2) {
+    padding-top: 8px;
+  }
 }
 /* The count and "Alle einklappen / ausklappen" (#981). */
 .feed-toolbar {
@@ -15402,12 +15620,18 @@ tr.order-drop-after > td {
 .document-block-handle.hovered {
   opacity: 1;
 }
-.document-block-handle:hover,
 .document-block-handle:focus-visible,
 .document-block-handle.selected {
   opacity: 1;
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .document-block-handle:hover {
+    opacity: 1;
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .document-block-handle.selected {
   color: var(--blue);
@@ -15789,10 +16013,17 @@ details[data-heading] > summary {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-.block-menu-item:not(:disabled):is(:hover, :focus-visible) {
+.block-menu-item:not(:disabled):focus-visible {
   background: var(--hover);
   color: var(--text);
   outline: none;
+}
+@media (hover: hover) {
+  .block-menu-item:not(:disabled):hover {
+    background: var(--hover);
+    color: var(--text);
+    outline: none;
+  }
 }
 .block-menu-item[aria-checked="true"] {
   color: var(--text);
@@ -18153,6 +18384,12 @@ textarea {
 ::view-transition {
   pointer-events: none;
 }
+/* Only the main pane is a picture meanwhile. With the root captured as well,
+   the picture lay over the sidebar and the top bar: a press there reached
+   <html> instead of the button, and the click was lost (#1249). */
+html[data-view-transition="page"] {
+  view-transition-name: none;
+}
 html[data-view-transition="page"] .split-primary > .main-scroll {
   view-transition-name: fp-main;
 }
@@ -19206,12 +19443,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
-:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"]:hover,
-:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  :is(.document-editor, .shared-rich-editor, .inline-comment-panel) a[href^="http"]:hover,
+  :is(.document-editor, .shared-rich-editor, .inline-comment-panel) :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
+    text-decoration-color: var(--blue);
+    text-decoration-thickness: 2px;
+  }
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
   a[href^="http"]::after {
@@ -19947,14 +20184,25 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* The selection's tools in one row that scrolls sideways (an arrow has
    colours, width, path, ends, dashes, link, copy, layers, lock, delete –
-   wrapped, that was four rows over the board). Targets stay 40 px; the
-   menus of its buttons (arrange, link, tags) hang from the bar itself, so
-   the scroller does not cut them off. */
+   wrapped, that was four rows over the board). Targets stay 40 px (44 px
+   by touch); the menus of its buttons (arrange, link, tags) hang from the
+   bar itself, so the scroller does not cut them off. */
 .wb-style-scroll {
   display: contents;
 }
 .whiteboard.wb-layout-dock .wb-style-bar {
+  flex-wrap: nowrap;
   padding: 2px;
+}
+/* Beside the scroller, always in view. */
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-delete {
+    flex: none;
+    justify-content: center;
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    color: var(--danger);
+  }
 }
 /* Moved: it would cover the selection up there (placeDockBar). */
 .whiteboard.wb-layout-dock .wb-style-bar:not([data-moved]) {
@@ -19978,24 +20226,36 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange > button {
   flex: none;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch), .fp-select) {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
   min-height: 40px;
   white-space: nowrap;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch) {
+.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button) {
   min-width: 40px;
   justify-content: center;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
   position: relative;
   width: 28px;
   height: 28px;
   margin: 6px;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch::after {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
   content: "";
   position: absolute;
   inset: -7px;
+}
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
+    margin: 8px;
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
 }
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange {
   position: static;
@@ -22980,10 +23240,12 @@ th[data-field-drop] {
 .journal-calendar-grid > button.can-create {
   color: var(--muted);
 }
-.journal-calendar-grid > button.can-create:hover {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
-  color: var(--text);
+@media (hover: hover) {
+  .journal-calendar-grid > button.can-create:hover {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    color: var(--text);
+  }
 }
 .journal-day-excerpt {
   display: block;
@@ -24345,11 +24607,13 @@ button.task-assignee {
   cursor: pointer;
   border-radius: var(--radius-xs);
 }
-.my-record-db.my-task-source:hover,
-.my-task-page.my-task-source:hover {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  .my-record-db.my-task-source:hover,
+  .my-task-page.my-task-source:hover {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 .my-record-editing .my-record-title {
   display: flex;
@@ -24608,10 +24872,12 @@ button.task-assignee {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.my-task-record:hover {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  .my-task-record:hover {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 .my-tasks-group :is(label, button).task-due {
   position: relative;
@@ -25145,7 +25411,7 @@ button.task-assignee {
 }
 .slash-menu-empty {
   margin: 0;
-  padding: 10px;
+  padding: 4px 16px 16px;
   font-size: var(--text-md);
   color: var(--muted);
 }
@@ -25817,6 +26083,14 @@ button.task-assignee {
   display: grid;
   gap: 28px;
 }
+/* Two columns (#2073), as in the app. */
+@media (min-width: 900px) {
+  .public-feed.two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    align-items: start;
+  }
+}
 .public-feed-entry {
   border-bottom: 1px solid var(--border);
   padding-bottom: 24px;
@@ -25939,10 +26213,12 @@ h2:hover > .block-reactions .block-reaction-add,
 h3:hover > .block-reactions .block-reaction-add {
   opacity: 0.7;
 }
-.block-reaction-add:hover {
-  opacity: 1;
-  color: var(--blue);
-  border-color: var(--blue);
+@media (hover: hover) {
+  .block-reaction-add:hover {
+    opacity: 1;
+    color: var(--blue);
+    border-color: var(--blue);
+  }
 }
 .block-reaction-picker {
   position: absolute;
@@ -26437,10 +26713,15 @@ h3 .block-reactions {
 .graph-node:focus-visible {
   outline: none;
 }
-.graph-node:focus-visible circle,
-.graph-node:hover circle {
+.graph-node:focus-visible circle {
   stroke: var(--text);
   stroke-width: 2.5;
+}
+@media (hover: hover) {
+  .graph-node:hover circle {
+    stroke: var(--text);
+    stroke-width: 2.5;
+  }
 }
 /* Unlinked mentions below the backlinks. */
 .unlinked-mentions {
@@ -27356,8 +27637,10 @@ h3 .block-reactions {
   overflow: hidden;
   background: var(--surface);
 }
-.wb-media-grid button:hover {
-  outline: 2px solid var(--blue);
+@media (hover: hover) {
+  .wb-media-grid button:hover {
+    outline: 2px solid var(--blue);
+  }
 }
 .wb-media-grid button.busy {
   opacity: 0.5;
@@ -27926,8 +28209,13 @@ h3 .block-reactions {
   font-size: var(--text-lg);
   transition: transform var(--motion-fast) var(--ease-out);
 }
-.text-menu-reactions :is(button, [role="menuitemcheckbox"]):is(:hover, :focus-visible, [data-highlighted]) {
+.text-menu-reactions :is(button, [role="menuitemcheckbox"]):is(:focus-visible, [data-highlighted]) {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .text-menu-reactions :is(button, [role="menuitemcheckbox"]):hover {
+    background: var(--hover);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .text-menu-reactions :is(button, [role="menuitemcheckbox"]):hover {
@@ -28015,7 +28303,7 @@ h3 .block-reactions {
   align-items: center;
   gap: 9px;
 }
-.text-menu-sub .text-menu-sub-item > span {
+.text-menu-sub .text-menu-sub-item > span:not(.text-menu-sub-check) {
   flex: 1;
 }
 .text-menu-sub .text-menu-sub-item.active {
@@ -29716,11 +30004,50 @@ h3 .block-reactions {
   scrollbar-width: none;
   z-index: 2;
 }
+/* The bar's tools scroll sideways, Delete beside them stays in view. Up to
+   the bar's edges, so a focus ring is not cut off. */
+.ink-bar-scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: -4px 0 -4px -4px;
+  padding: 4px 0 4px 4px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ink-bar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ink-bar-scroll > * {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-bar-delete {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+    color: var(--paint-red-75);
+  }
+}
 .ink-selection-bar button:disabled {
   opacity: var(--disabled-opacity);
 }
 .ink-selection-bar .ink-selection-style {
   width: 36px;
+}
+/* Made for the pen and the finger; the bar scrolls sideways. Not the
+   buttons in its menus (.ink-menu), which have sizes of their own. */
+@media (pointer: coarse) {
+  .ink-selection-bar button:not(:where(.ink-menu *)) {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .ink-selection-bar .ink-selection-style {
+    width: var(--control-touch);
+  }
 }
 .ink-selection-dot {
   display: block;
@@ -32658,7 +32985,14 @@ h3 .block-reactions {
 }
 .survey-scale {
   display: grid;
+  grid-template-columns: repeat(var(--scale-count), minmax(0, 1fr));
   gap: 4px;
+}
+/* A phone is too narrow for 0 to 10 side by side: two rows. */
+@media (pointer: coarse) and (max-width: 600px) {
+  .survey-scale {
+    grid-template-columns: repeat(var(--scale-half), minmax(0, 1fr));
+  }
 }
 .survey-scale button {
   min-width: 0;
@@ -35527,10 +35861,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.ai-model-list [role="option"]:hover,
 .ai-model-list [role="option"]:focus-visible {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .ai-model-list [role="option"]:hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .ai-model-list [role="option"][aria-selected="true"] {
   font-weight: 600;
@@ -35751,6 +36090,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   content: none;
 }
 .document-editor sup.footnote-ref.ProseMirror-selectednode,
+.document-editor sup.meeting-cite.ProseMirror-selectednode,
+.document-editor sup.meeting-cite:focus-visible,
 .document-editor sup.footnote-ref:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
@@ -35992,6 +36333,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     0 18px 40px -12px var(--shade-25);
   animation: ai-panel-in var(--motion-fast) var(--ease-standard) both;
 }
+/* The panel itself has the focus while the answer is written. */
+.ai-writer:focus-visible {
+  outline: none;
+}
 @keyframes ai-panel-in {
   from {
     opacity: 0;
@@ -36058,7 +36403,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
 }
-.ai-writer-actions button[role="menuitem"] {
+.ai-writer-actions button.ai-writer-action {
   display: grid;
   justify-content: start;
   justify-items: start;
@@ -36068,11 +36413,11 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   text-align: left;
   transition: background-color var(--motion-base) var(--ease-out, ease);
 }
-.ai-writer-actions button[role="menuitem"]:focus-visible {
+.ai-writer-actions button.ai-writer-action:focus-visible {
   background: var(--hover);
 }
 @media (hover: hover) {
-  .ai-writer-actions button[role="menuitem"]:hover {
+  .ai-writer-actions button.ai-writer-action:hover {
     background: var(--hover);
   }
 }
@@ -36600,7 +36945,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .ProseMirror .ai-inserted {
     background: none;
   }
-  .ai-writer-actions button[role="menuitem"] {
+  .ai-writer-actions button.ai-writer-action {
     transition: none;
   }
 }
@@ -42547,11 +42892,17 @@ html.tab-dragging * {
   background: var(--border);
   transition: background var(--motion-base) var(--ease-out);
 }
-.split-divider:hover::before,
 .split-divider:focus-visible::before {
   left: 2px;
   width: 4px;
   background: var(--blue);
+}
+@media (hover: hover) {
+  .split-divider:hover::before {
+    left: 2px;
+    width: 4px;
+    background: var(--blue);
+  }
 }
 .split-divider:focus-visible {
   outline: 2px solid var(--blue);
@@ -44577,6 +44928,7 @@ label.ws-search input {
 .notebook-menu button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;
@@ -45080,6 +45432,11 @@ label.ws-search input {
 @media (hover: hover) {
   .notebook-selection-actions button:hover:not(:disabled) {
     background: var(--bg);
+  }
+}
+@media (pointer: coarse) {
+  .notebook-selection-actions button {
+    min-height: var(--control-touch);
   }
 }
 .notebook-selection-actions button:disabled {
@@ -47746,10 +48103,12 @@ svg.page-mark {
     border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
   }
 }
-.journal-month-picker .dp-day.can-create:hover {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
-  color: var(--text);
+@media (hover: hover) {
+  .journal-month-picker .dp-day.can-create:hover {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    color: var(--text);
+  }
 }
 .journal-month-picker .dp-day[aria-disabled="true"] {
   opacity: 0.6;
@@ -49059,10 +49418,12 @@ svg.page-mark {
 .heading-fold[aria-expanded="false"] {
   opacity: 0.7;
 }
-.heading-fold:hover {
-  opacity: 1;
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .heading-fold:hover {
+    opacity: 1;
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 /* The link of a heading (#88): after its text, while the pointer is on it. */
 .heading-link {
@@ -49084,10 +49445,12 @@ svg.page-mark {
 .document-editor :is(h1, h2, h3, h4, h5, h6):hover > .heading-link {
   opacity: 0.7;
 }
-.heading-link:hover {
-  opacity: 1;
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .heading-link:hover {
+    opacity: 1;
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 /* Touch: the block menu and the outline copy the link. The editor leaves
    the symbol out there (lib/block-ids-plugin.ts, #789); this covers a
@@ -50508,10 +50871,15 @@ html.native-app body {
     font-size: var(--text-sm);
   }
 }
-.meeting-add-person:hover,
 .meeting-add-person[aria-expanded="true"] {
   border-style: solid;
   color: var(--text);
+}
+@media (hover: hover) {
+  .meeting-add-person:hover {
+    border-style: solid;
+    color: var(--text);
+  }
 }
 .meeting-panel {
   display: grid;
@@ -51009,10 +51377,15 @@ p[data-segment][data-edited]::before {
   cursor: pointer;
 }
 .meeting-option.active,
-.meeting-option:hover,
 .meeting-option:focus-visible {
   background: var(--hover);
   outline: none;
+}
+@media (hover: hover) {
+  .meeting-option:hover {
+    background: var(--hover);
+    outline: none;
+  }
 }
 .meeting-option-text {
   display: grid;
@@ -51081,11 +51454,17 @@ p[data-segment][data-edited]::before {
   text-align: start;
   cursor: pointer;
 }
-.meeting-more:hover,
 .meeting-more:focus-visible {
   color: var(--text);
   outline: none;
   background: var(--hover);
+}
+@media (hover: hover) {
+  .meeting-more:hover {
+    color: var(--text);
+    outline: none;
+    background: var(--hover);
+  }
 }
 .meeting-popover-sheet .meeting-option {
   min-height: 46px;

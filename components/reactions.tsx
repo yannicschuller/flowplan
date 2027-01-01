@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { Smiley } from "@phosphor-icons/react";
 import type { Reaction } from "@/lib/types";
 import { useBackLayer } from "./use-back-layer";
+import { usingKeyboard } from "./input-modality";
 
-export const quickReactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
+const quickReactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 
 export function Reactions({
   reactions,
@@ -19,6 +20,47 @@ export function Reactions({
   disabled?: boolean;
   onToggle: (emoji: string, active: boolean) => void | Promise<unknown>;
   label?: string;
+}) {
+  const t = useT();
+  return (
+    <div className="reactions">
+      {reactions.map((r) => (
+        <button
+          type="button"
+          key={r.emoji}
+          className="reaction-button"
+          aria-pressed={r.mine}
+          title={r.names.join(", ")}
+          aria-label={`${r.emoji} ${r.count} ${r.count === 1 ? t("Reaktion", "reaction") : t("Reaktionen", "reactions")}`}
+          disabled={disabled}
+          onClick={() => void onToggle(r.emoji, !r.mine)}
+        >
+          {r.emoji} {r.count}
+        </button>
+      ))}
+      <ReactionPicker reactions={reactions} disabled={disabled} onToggle={onToggle} label={label ?? t("Reaktion hinzufügen", "Add reaction")} />
+    </div>
+  );
+}
+
+// The smiley and its emojis; also in the tools of a chat message
+// (components/chat/chat-message.tsx).
+export function ReactionPicker({
+  reactions,
+  disabled,
+  onToggle,
+  label,
+  title,
+  className = "reaction-add",
+  pickerClassName = "",
+}: {
+  reactions: readonly Pick<Reaction, "emoji" | "mine">[];
+  disabled?: boolean;
+  onToggle: (emoji: string, active: boolean) => void | Promise<unknown>;
+  label: string;
+  title?: string;
+  className?: string;
+  pickerClassName?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -36,67 +78,56 @@ export function Reactions({
   }, [open]);
   useBackLayer(open, () => setOpen(false));
   return (
-    <div className="reactions">
-      {reactions.map((r) => (
-        <button
-          type="button"
-          key={r.emoji}
-          className="reaction-button"
-          aria-pressed={r.mine}
-          title={r.names.join(", ")}
-          aria-label={`${r.emoji} ${r.count} ${r.count === 1 ? t("Reaktion", "reaction") : t("Reaktionen", "reactions")}`}
-          disabled={disabled}
-          onClick={() => void onToggle(r.emoji, !r.mine)}
-        >
-          {r.emoji} {r.count}
-        </button>
-      ))}
-      <span
-        ref={wrap}
-        className="reaction-add"
-        // data-layer: inside a record's dialog, Escape closes the picker
-        // first, not the dialog (components/layer-host.ts).
-        data-layer={open ? "" : undefined}
-        onKeyDown={(e) => {
-          // Escape closes the picker and returns to the smiley, without
-          // closing the comment panel or dialog around it.
-          if (e.key !== "Escape" || !open) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen(false);
-          button.current?.focus();
-        }}
+    <span
+      ref={wrap}
+      className={className}
+      // Left by keyboard: closed as well.
+      onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      // data-layer: inside a record's dialog, Escape closes the picker
+      // first, not the dialog (components/layer-host.ts).
+      data-layer={open ? "" : undefined}
+      onKeyDown={(e) => {
+        // Escape closes the picker and returns to the smiley, without
+        // closing the comment panel or dialog around it.
+        if (e.key !== "Escape" || !open) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        className="icon-button"
+        aria-label={label}
+        title={title}
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
       >
-        <button
-          ref={button}
-          type="button"
-          className="icon-button"
-          aria-label={label ?? t("Reaktion hinzufügen", "Add reaction")}
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={() => setOpen(!open)}
-        >
-          <Smiley size={16} />
-        </button>
-        {open && (
-          <span className="reaction-picker" role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
-            {quickReactions.map((emoji) => (
-              <button
-                type="button"
-                key={emoji}
-                aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
-                onClick={() => {
-                  setOpen(false);
-                  const existing = reactions.find((r) => r.emoji === emoji);
-                  void onToggle(emoji, !existing?.mine);
-                }}
-              >
-                {emoji}
-              </button>
-            ))}
-          </span>
-        )}
-      </span>
-    </div>
+        <Smiley size={16} />
+      </button>
+      {open && (
+        <span className={`reaction-picker ${pickerClassName}`.trim()} role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
+          {quickReactions.map((emoji) => (
+            <button
+              type="button"
+              key={emoji}
+              aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
+              onClick={() => {
+                setOpen(false);
+                // The emoji goes away with the focus on it.
+                if (usingKeyboard()) button.current?.focus();
+                const existing = reactions.find((r) => r.emoji === emoji);
+                void onToggle(emoji, !existing?.mine);
+              }}
+            >
+              {emoji}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }

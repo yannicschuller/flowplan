@@ -75,8 +75,8 @@ test("create a sub-space, its overview, own access and the settings", async ({ p
   if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-list.png` });
 
   // Own access in the settings: the lock in the sidebar.
-  await page.getByRole("button", { name: "Unterbereich bearbeiten …" }).click();
-  const settings = page.getByRole("dialog", { name: "Unterbereich „Handbuch“" });
+  await page.getByRole("button", { name: "Bereichseinstellungen …" }).click();
+  const settings = page.getByRole("dialog", { name: "Bereichseinstellungen" });
   await expect(settings.getByRole("button", { name: "Wiki-Startseite" })).toBeVisible({ timeout: 30_000 });
   await settings.getByRole("tab", { name: "Zugriff" }).click();
   await expect(settings.getByText("Wer hat Zugriff?")).toBeVisible();

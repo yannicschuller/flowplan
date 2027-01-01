@@ -170,11 +170,38 @@ test("a book's own text shows above its contents; links to the book land on the 
   await page.keyboard.type(" Neu ergänzt.");
   await expect(editor).toContainText("Neu ergänzt.");
   // The way back to the overview, which shows the new text.
-  await page.waitForTimeout(1500);
   await page.getByRole("navigation", { name: "Im Buch" }).getByRole("link", { name: "Handbuch", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#library/${f.spaceId}/${f.book}$`));
   await expect(page.getByRole("region", { name: "Über dieses Buch" })).toContainText("Neu ergänzt.");
   expect(errors).toEqual([]);
+});
+
+test("a book's text written right before going back shows on its overview, also when the save arrives last", async ({ page }, info) => {
+  const f = await setup(page, `${info.project.name}${Date.now()}s`);
+  await page.goto(`/#library/${f.spaceId}/${f.book}`);
+  const intro = page.getByRole("region", { name: "Über dieses Buch" });
+  await expect(intro).toContainText("zuerst lesen.");
+  await page.getByRole("link", { name: "Beschreibung bearbeiten" }).click();
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor).toContainText("zuerst lesen.");
+  // The saves wait until the overview has read the old text.
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/command", async (route) => {
+    if ((route.request().postData() || "").includes('"document.sync"')) await held;
+    await route.continue();
+  });
+  await editor.getByText("zuerst lesen.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Gerade noch.");
+  await expect(editor).toContainText("Gerade noch.");
+  const read = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${f.book}` && r.request().method() === "GET");
+  await page.getByRole("navigation", { name: "Im Buch" }).getByRole("link", { name: "Handbuch", exact: true }).click();
+  await expect(intro).toContainText("zuerst lesen.");
+  await (await read).finished();
+  await expect(intro).not.toContainText("Gerade noch.");
+  release();
+  await expect(intro).toContainText("Gerade noch.");
 });
 
 test("a book's and a chapter's title are renamed in place on their overviews (#421)", async ({ page }, info) => {

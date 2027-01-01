@@ -16,7 +16,7 @@
 .cell { grid-row: 1 / -1; }
 .cell.now { box-shadow: inset 1px 0 var(--fp-accent), inset -1px 0 var(--fp-accent); }
 .bar { z-index: 1; min-width: 0; margin: 3px 1px; padding: 0 5px; border: 1px solid var(--c); border-radius: 6px; background: color-mix(in srgb, var(--c) 26%, var(--fp-bg)); font-size: 12px; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.bar:hover { background: color-mix(in srgb, var(--c) 40%, var(--fp-bg)); }
+@media (hover: hover) { .bar:hover { background: color-mix(in srgb, var(--c) 40%, var(--fp-bg)); } }
 .bar.before { margin-left: 0; border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar.after { margin-right: 0; border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .counts { color: var(--fp-muted); font-size: 12.5px; }

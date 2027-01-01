@@ -52,7 +52,7 @@ The controls sit in one row at the bottom of the call; point at a button to see 
 | **Unmute** / **Mute** | Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens **Devices and settings** at **Audio**. {since=0.17.0} |
 | **Camera on** / **Camera off** | Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens **Video and background**. {since=0.17.0} |
 | **Share screen** | Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once ([Sharing a screen with sound](/call-effects-and-privacy#sharing-a-screen-with-sound)). |
-| **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} |
+| **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones **React** and **More** open from the bottom. {since=0.18.0} |
 | **More** (⋯) | **Blur background** (or **Virtual background**) on and off ([Blurring the background](/call-effects-and-privacy#blurring-the-background)), **Audio only**, **Devices and settings** and **Tools**. {since=0.14.1} |
 | **Leave** (red, on the right) | Leaves the call. When the last person leaves, the call is over. |
 

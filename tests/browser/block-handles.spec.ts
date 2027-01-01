@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 import { pageErrors } from "./engines";
 
 // Fewer block handles (#138): with a mouse the ⠿ handle shows at the block
@@ -6,7 +7,7 @@ import { pageErrors } from "./engines";
 // the caret, #255); on touch screens a faint one at every block (#1315), large
 // enough to tap. Empty paragraphs have none unless they have the caret. "Always show
 // block handles" (Settings › Appearance › Editor) brings back every handle.
-async function fixture(page: Page, title: string) {
+async function fixture(page: Page, title: string, html = "<p>Alpha</p><p>Bravo</p><p></p><p>Charlie</p>") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
@@ -23,7 +24,7 @@ async function fixture(page: Page, title: string) {
     action: "document.sync",
     pageId: host.id,
     generation: (await read()).generation,
-    update: Buffer.from(htmlState("<p>Alpha</p><p>Bravo</p><p></p><p>Charlie</p>")).toString("base64"),
+    update: Buffer.from(htmlState(html)).toString("base64"),
   });
   return { host, command };
 }
@@ -121,11 +122,41 @@ test("on touch screens every block has a faint handle, at least 44 px to tap, wi
   // no focus (no keyboard).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).tap();
-  await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  await blockMenuLevel(page, "Verschieben");
   await expect(editor).not.toBeFocused();
   await page.getByRole("menuitem", { name: "Nach unten", exact: true }).tap();
   await expect(editor.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["Bravo", "Alpha", "Charlie"]);
   await page.screenshot({ path: "test-results/block-handles-mobile.png" });
+  await page.goto("/#home");
+  await f.command({ action: "page.delete", pageId: f.host.id });
+});
+
+// #2038: the handle of columns lay under the one of the first block in them,
+// all but 8 px of it, so a finger hardly got hold of the columns.
+test("on touch screens columns have a handle of their own, not under their first block's", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Touch only.");
+  const columns = (...parts: string[]) => `<div data-columns="true">${parts.map((html) => `<div data-column="true">${html}</div>`).join("")}</div>`;
+  const inner = columns("<p>Innen</p>", "<p>Daneben</p>");
+  const f = await fixture(page, `Handles columns ${Date.now()}`, `<p>Davor</p>${columns(`<p>Links</p>${inner}`, "<h2>Rechts</h2>")}<p>Danach</p>`);
+  await page.goto(`/#page=${f.host.id}`);
+  const handles = page.locator(".document-block-handle");
+  await expect(page.getByRole("button", { name: /^Blockaktionen: Spalten/ })).toHaveCount(2, { timeout: 20_000 });
+  // How much of each handle takes a tap, from top to bottom through its middle.
+  const free = () =>
+    handles.evaluateAll((all) =>
+      all.map((handle) => {
+        const box = handle.getBoundingClientRect();
+        let px = 0;
+        for (let y = Math.ceil(box.top); y < box.bottom; y++) if (handle.contains(document.elementFromPoint(box.left + box.width / 2, y))) px++;
+        return { name: handle.getAttribute("aria-label"), enough: px >= 24 };
+      }),
+    );
+  await expect.poll(async () => (await free()).filter((handle) => !handle.enough)).toEqual([]);
+  // A tap on it chooses the columns, not the block in them.
+  await page.getByRole("button", { name: /^Blockaktionen: Spalten/ }).first().tap();
+  await blockMenuLevel(page, "Verschieben");
+  await page.getByRole("menuitem", { name: "Nach unten", exact: true }).tap();
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator(":scope > :nth-child(2)")).toHaveText("Danach");
   await page.goto("/#home");
   await f.command({ action: "page.delete", pageId: f.host.id });
 });

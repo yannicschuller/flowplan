@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 
@@ -159,5 +159,27 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
   await page.keyboard.press("Escape");
   await expect(layoutMenu).toHaveCount(0);
   await expect(layout).toBeFocused();
+
+  // The popovers: focus in, Escape closes them and goes back to the button.
+  const back = async (button: Locator, name: string) => {
+    await button.click();
+    const popover = wb.getByRole("dialog", { name, exact: true });
+    await expect(popover.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(button).toBeFocused();
+  };
+  await back(wb.getByRole("button", { name: "Ansicht und Aktionen", exact: true }), "Ansicht und Aktionen");
+  // One note alone: both are still chosen.
+  const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  await wb.focus();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await wb.locator(".wb-sticky", { hasText: "Eins" }).click();
+  await back(bar.getByRole("button", { name: "Link", exact: true }), "Link");
+  await back(bar.getByRole("button", { name: "Tags", exact: true }), "Tags");
+  await back(bar.getByRole("button", { name: "Mehr", exact: true }), "Mehr Textformate");
+  // The note is still chosen: Escape was the popover's.
+  await expect(bar).toBeVisible();
   expect(errors).toEqual([]);
 });

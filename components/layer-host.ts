@@ -1,3 +1,4 @@
+import type { EditorView } from "@tiptap/pm/view";
 import { isFollowing } from "@/lib/scroll-follow";
 
 // Where a menu or popover that floats above the content is rendered: inside
@@ -18,6 +19,12 @@ export function layerHost(from: Element | null | undefined): HTMLElement {
   return dialog ?? document.body;
 }
 
+// The dialog that lies on top, for what is opened by an event of the window
+// and does not know where from (components/viewer-layer.tsx).
+export function openModal(): HTMLElement | null {
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"][data-state="open"]')].at(-1) ?? null;
+}
+
 // Escape while the focus is in such a menu or popover (marked data-layer)
 // inside a dialog: the menu closes, not the dialog (components/ui.tsx,
 // Modal). Radix sees Escape on the document before the menu does; the
@@ -33,4 +40,30 @@ export function keepDialogForLayer(dialog: Element | null, event: KeyboardEvent)
 // Whether Escape was left to the menu (it is defaultPrevented all the same).
 export function escapeForLayer(event: Event) {
   return layerEscapes.has(event);
+}
+
+// Escape for what floats beside the text while the focus stays there (the
+// menu over a selection, a link's card): `close` gets it before any dialog
+// and nothing else does, unless it returns false. Taken on the window: Radix
+// hears it on the document, and an Escape its dialog keeps from closing
+// (preventDefault) no longer reaches the editor's own keys.
+export function takeEscape(close: (event: KeyboardEvent) => boolean | void) {
+  const key = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || close(event) === false) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener("keydown", key, true);
+  return () => window.removeEventListener("keydown", key, true);
+}
+// The same for what the editor's own keys close (the "/" menu, the lists
+// after "#" and ":", a calculation hint): while `open`, they get it first.
+export function takeTextEscape(view: () => EditorView | null | undefined, open: () => boolean) {
+  return takeEscape((event) => {
+    const text = view();
+    if (!text || text.isDestroyed || text.composing || !text.dom.contains(event.target as Node) || !open()) return false;
+    // As ProseMirror does it: the listeners (lib/block-escape.ts), then the keys.
+    text.someProp("handleDOMEvents", (on) => void on.keydown?.call(null as never, text, event));
+    return !!text.someProp("handleKeyDown", (handle) => handle.call(null as never, text, event) || undefined);
+  });
 }

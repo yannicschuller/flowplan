@@ -1,10 +1,10 @@
 // The live channels' answer (lib/event-stream.ts), written to a connection
 // the way Next.js does it: a browser that left before the stream started, a
 // device that no longer reads, and one that reads slowly but does.
-import { test, mock } from "node:test";
+import { after, test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { createServer, request, type IncomingMessage } from "node:http";
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,9 +39,14 @@ const until = async (what: () => boolean, message: string) => {
   }
   assert.fail(message);
 };
+// Also those of a test that failed half-way: an open one keeps the process.
+const servers: Server[] = [];
+after(() => servers.forEach((server) => (server.closeAllConnections(), server.close())));
 async function serve(answer: (req: Request) => Response, checked: () => Promise<void> = async () => {}) {
   const piped: Promise<unknown>[] = [];
+  const answers: ServerResponse[] = [];
   const server = createServer((_, res) => {
+    answers.push(res);
     const signal = signalFromNodeResponse(res);
     void checked().then(() => {
       const response = answer(new Request("http://localhost/live", { signal }));
@@ -49,6 +54,7 @@ async function serve(answer: (req: Request) => Response, checked: () => Promise<
       piped.push(pipeToNodeResponse(response.body!, res).catch((e) => e));
     });
   });
+  servers.push(server);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const port = (server.address() as AddressInfo).port;
   const open = () => {
@@ -58,7 +64,7 @@ async function serve(answer: (req: Request) => Response, checked: () => Promise<
     req.end();
     return { req, response };
   };
-  return { open, piped, close: () => new Promise((r) => (server.closeAllConnections(), server.close(r))) };
+  return { open, piped, answers, close: () => new Promise((r) => (server.closeAllConnections(), server.close(r))) };
 }
 
 test("events arrive as they are sent; the browser closing ends it once", async () => {
@@ -136,11 +142,22 @@ test("a device that no longer reads is cut, its queue dropped – and hears of i
   const chunk = `data: ${"x".repeat(200_000)}\n\n`;
   t.after(() => mock.timers.reset());
   mock.timers.enable({ apis: ["Date"], now: Date.now() });
-  // What the connection itself takes (its buffers), then what waits here.
-  for (let i = 0; i < 100; i++) {
+  let sent = 0;
+  const send = async () => {
     seen.stream!.send(chunk);
+    sent += chunk.length;
     await new Promise((r) => setImmediate(r));
+  };
+  // What the connection itself takes (its buffers, as large as the machine
+  // makes them), then what waits here: more than MAX_WAITING, less than
+  // MOST_WAITING.
+  for (let full = 0; full < 20; ) {
+    if (server.answers[0].writableNeedDrain) full++;
+    else full = 0;
+    if (full) await new Promise((r) => setTimeout(r, 5));
+    else await send();
   }
+  for (let i = 0; i < 30; i++) await send();
   assert.equal(seen.closed, 0, "not for a moment's silence");
   mock.timers.tick(UNREAD_MS + 1);
   seen.stream!.send(": ping\n\n");
@@ -153,7 +170,7 @@ test("a device that no longer reads is cut, its queue dropped – and hears of i
   res.on("data", (d: Buffer) => (got += d.length));
   res.resume();
   await ended;
-  assert.ok(got < 100 * chunk.length - MAX_WAITING, "what waited is gone");
+  assert.ok(got < sent - MAX_WAITING, "what waited is gone");
   assert.deepEqual(await Promise.all(server.piped), [undefined], "no error in the server's log");
   await server.close();
 });

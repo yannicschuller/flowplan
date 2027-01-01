@@ -774,6 +774,7 @@ export type View = {
     showAuthor: boolean;
     showDate: boolean;
     showComments: boolean;
+    columns?: 1 | 2;
   };
   gallery?: {
     cover: "none" | "document" | "field" | "record" | "auto";
@@ -5414,6 +5415,7 @@ export type CommandDatabaseUpdate = {
       showAuthor: boolean;
       showDate: boolean;
       showComments: boolean;
+      columns?: 1 | 2;
     };
     gallery?: {
       cover: "none" | "document" | "field" | "record" | "auto";

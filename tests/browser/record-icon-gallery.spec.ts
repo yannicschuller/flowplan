@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { onPhone, recordAction, recordSheet } from "./phone-record";
+import { onPhone, recordAction, recordSheet, recordMore } from "./phone-record";
+import { press } from "./phone-bar";
 
 // The icon of a record opened from a gallery card (#1838), and what reading
 // mode takes away there: icon, cover (#1836) and the trash (#1837).
@@ -31,15 +32,15 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   await expect(entry).toBeVisible();
   const picker = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
   await recordAction(page, entry, "Symbol hinzufügen");
-  await picker.getByRole("tab", { name: "Symbole", exact: true }).click();
+  await press(picker.getByRole("tab", { name: "Symbole", exact: true }));
   await picker.getByLabel("Symbole durchsuchen").fill("ziel");
-  await picker.getByRole("option", { name: "Symbol Target" }).click();
+  await press(picker.getByRole("option", { name: "Symbol Target" }));
   await expect(picker).toHaveCount(0);
   await expect.poll(icon).toContain("icon:Target");
   await recordAction(page, entry, "Symbol ändern");
-  await picker.getByRole("tab", { name: "Emoji", exact: true }).click();
+  await press(picker.getByRole("tab", { name: "Emoji", exact: true }));
   await picker.getByRole("searchbox", { name: "Emoji suchen", exact: true }).fill("Rakete");
-  await picker.getByRole("button", { name: "Rakete 🚀", exact: true }).click();
+  await press(picker.getByRole("button", { name: "Rakete 🚀", exact: true }));
   await expect(picker).toHaveCount(0);
   await expect.poll(icon).toBe("🚀");
 
@@ -48,7 +49,10 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   if (onPhone(page)) {
     const sheet = await recordSheet(page, entry);
     await expect(sheet.getByRole("button", { name: "Lesemodus", exact: true })).toBeVisible();
-    for (const name of ["Symbol ändern", "Cover hinzufügen", "In den Papierkorb"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "In den Papierkorb", exact: true })).toHaveCount(0);
+    await recordMore(page);
+    await expect(sheet.getByRole("button", { name: "QR-Code", exact: true })).toBeVisible();
+    for (const name of ["Symbol ändern", "Cover hinzufügen"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
     return;
   }
   await expect(entry.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();

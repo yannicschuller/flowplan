@@ -387,6 +387,22 @@
     opacity: 1;
   }
 }
+/* Removes the selected connection: below its "+", since the nodes lie close
+   at both sides (and above the connections). */
+.wf-canvas .wf-edge-remove {
+  margin-top: 28px;
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .wf-edge-add::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+  .wf-canvas .wf-edge-remove {
+    margin-top: var(--control-touch);
+  }
+}
 
 /* A node card. */
 .wf-card {
@@ -573,6 +589,16 @@
   display: flex;
   align-items: center;
   transform: translateY(-50%);
+}
+.many-ports .wf-port {
+  top: calc((var(--wf-port) + 1) / (var(--wf-ports) + 1) * 100%);
+}
+/* Outputs to tap (touch): each a finger's height apart. */
+.many-ports:has(.wf-port-tap) {
+  min-height: calc(var(--wf-ports) * var(--control-touch));
+}
+.many-ports .wf-port:has(.wf-port-tap) {
+  top: calc(50% + (var(--wf-port) - (var(--wf-ports) - 1) / 2) * var(--control-touch));
 }
 .wf-port .react-flow__handle {
   position: relative;
@@ -877,6 +903,12 @@
   height: 22px;
   padding: 3px;
 }
+@media (pointer: coarse) {
+  .wf-chips .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
 .wf-fixed {
   margin: 0;
   font-size: var(--text-md);
@@ -1063,6 +1095,11 @@
   flex-direction: column;
   gap: 4px;
   font-size: var(--text-md);
+}
+@media (pointer: coarse) {
+  .wf-summary li {
+    min-height: var(--control-touch);
+  }
 }
 .wf-summary .wf-inline-badge {
   margin-inline-start: 6px;
@@ -1541,12 +1578,18 @@ p.wf-warning.small {
 }
 .wf-port-tap {
   pointer-events: auto;
+  min-width: var(--control-touch);
   min-height: 28px;
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--bg);
   cursor: pointer;
+}
+.wf-port-tap::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
 }
 .wf-port-tap.pending {
   border-color: var(--blue);

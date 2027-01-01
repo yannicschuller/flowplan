@@ -53,13 +53,14 @@ async function hoverAndResize(page: Page, editor: Locator, label: string) {
   expect(line.width, label).toBeGreaterThanOrEqual(3);
   expect(Math.abs(line.x + line.width / 2 - (box.x + box.width)), label).toBeLessThanOrEqual(2);
   expect(line.height, label).toBeGreaterThanOrEqual(box.height - 1);
-  const style = await handles.first().evaluate((h) => {
-    const s = getComputedStyle(h);
-    return { position: s.position, background: s.backgroundColor, pointer: s.pointerEvents };
-  });
-  expect(style.position).toBe("absolute");
-  expect(style.pointer).toBe("none");
-  expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+  // Read again when the editor draws the line anew in between: an element
+  // that is gone has no style (#1249).
+  const style = () =>
+    handles.first().evaluate((h) => {
+      const s = getComputedStyle(h);
+      return { position: s.position, pointer: s.pointerEvents, coloured: !!s.backgroundColor && s.backgroundColor !== "rgba(0, 0, 0, 0)" };
+    });
+  await expect.poll(style, label).toEqual({ position: "absolute", pointer: "none", coloured: true });
   expect(await editor.evaluate((e) => getComputedStyle(e).cursor), label).toBe("col-resize");
   // The page around does not move either (the text below the table).
   await page.screenshot({ path: `test-results/table-column-resize-${label}.png` });

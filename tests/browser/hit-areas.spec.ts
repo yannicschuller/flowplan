@@ -1,5 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { openShare } from "./page-top-bar";
+import { press } from "./phone-bar";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -384,7 +386,11 @@ const reachOf = (el: Element) => {
   const reach = (dx: number, dy: number) => {
     let n = 0;
     const hits = (by: number) => {
-      const at = document.elementFromPoint(x + dx * by, y + dy * by);
+      const px = x + dx * by,
+        py = y + dy * by;
+      // The screen's edge ends no target, as in smallTargets.
+      if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return true;
+      const at = document.elementFromPoint(px, py);
       return !!at && (at === el || el.contains(at));
     };
     while (n < 60 && hits(n + 1)) n++;
@@ -423,6 +429,102 @@ test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ 
   // The sheet has slid in.
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   for (const hint of await hints.all()) await check(hint, "info button", "22×22");
+});
+
+// #2029: the small controls of dialogs, tables, meetings, surveys and the chat.
+async function command(page: Page, data: Record<string, unknown>) {
+  const response = await page.request.post("/api/command", { headers: { origin }, data });
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+}
+test("icons, colours, table handles and a meeting's people reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(150_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const { id } = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Finger ${Date.now()}` });
+  const meeting = randomUUID();
+  await page.route(`**/api/meetings/${meeting}`, (r) =>
+    r.fulfill({ json: { id: meeting, status: "done", error: null, durationMs: 60_000, sessions: [], audio: [], audioUntil: null, summarizedAt: null, consentRequired: false, transcription: true } }),
+  );
+  await page.route("**/api/meetings/settings?*", (r) => r.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
+  await page.goto(`/#page=${id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor).toBeVisible({ timeout: 30_000 });
+  await editor.evaluate(
+    (el, html) => (el as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } }).editor.commands.insertContent(html),
+    "<table><tbody><tr><th><p>Aufgabe</p></th><th><p>Wer</p></th></tr><tr><td><p>Planen</p></td><td><p>Anna</p></td></tr><tr><td><p>Bauen</p></td><td><p>Ben</p></td></tr></tbody></table>" +
+      `<div data-meeting="${meeting}" data-meeting-title="Runde" data-meeting-date="2026-11-11" data-meeting-attendees='[{"name":"Gast Grace"},{"name":"Gast Gustav"}]' class="meeting-block"><p class="meeting-title">Runde</p><div class="meeting-parts"><div data-meeting-part="agenda"><p>Budget</p></div></div></div><p></p>`,
+  );
+  const found: string[] = [];
+  await expect(page.locator(".meeting-person button")).toHaveCount(2);
+  found.push(...report("meeting", await smallTargets(page, ".meeting-meta")), ...report("meeting", await smallTargets(page, ".meeting-tabs")));
+
+  await editor.locator("td", { hasText: "Ben" }).tap();
+  const handles = page.locator(".table-handle");
+  await expect(handles).toHaveCount(2);
+  for (const handle of await handles.all()) {
+    const { width, height } = await handle.evaluate(reachOf);
+    expect(Math.min(width, height), `${await handle.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
+
+  await page.getByTitle("Seitensymbol ändern").click();
+  const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
+  await press(dialog.getByRole("tab", { name: "Symbole" }));
+  await expect(dialog.locator(".icon-color").first()).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  found.push(...report("icons", await smallTargets(page, ".icon-tabs")), ...report("icons", await smallTargets(page, ".icon-colors")));
+  expect(found, found.join("\n")).toEqual([]);
+});
+
+test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(180_000);
+  await setup(page);
+  const found: string[] = [];
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const survey = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", starterTemplate: "survey", title: `Umfrage ${Date.now()}` });
+  await page.goto(`/#page=${survey.id}`);
+  await page.getByRole("button", { name: "Umfrage bearbeiten" }).click();
+  const builder = page.getByRole("dialog");
+  await expect(builder.locator(".survey-outline li").first()).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  found.push(...report("survey builder", await smallTargets(page, ".survey-outline ol")));
+  await builder.getByRole("tab", { name: "Einstellungen" }).click();
+  await expect(builder.locator(".survey-accents")).toBeVisible();
+  found.push(...report("survey settings", await smallTargets(page, ".survey-accents")));
+  await builder.getByRole("tab", { name: "Teilen" }).click();
+  // Open to someone without an account, and saved before they come.
+  for (const name of ["Umfrage ist geöffnet", "Öffentlich", "Anonym"]) {
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes("form.update"));
+    await builder.getByLabel(name).check();
+    expect((await saved).ok(), name).toBe(true);
+  }
+  const link = builder.getByLabel("Link zur Umfrage");
+  await expect(link).toHaveValue(/\/forms\//);
+  const url = await link.inputValue();
+
+  // Without an account: 0 to 10 in two rows, and the footer under "Anmelden".
+  const visitor = await touchContext(browser, 390, 844);
+  const guest = await visitor.newPage();
+  await guest.goto(url);
+  await guest.getByRole("button", { name: /Los geht/ }).click();
+  await expect(guest.locator(".survey-scale.nps button")).toHaveCount(11);
+  found.push(...report("public survey", await smallTargets(guest, ".survey-scale.nps")));
+  await guest.goto(`${origin}/login`);
+  await expect(guest.locator(".login-footer")).toBeVisible();
+  found.push(...report("sign-in", await smallTargets(guest, ".login-footer")));
+  await visitor.close();
+
+  const { id: workspaceId } = await command(page, { action: "workspace.create", name: "Chat für Finger" });
+  await command(page, { action: "workspace.modules", workspaceId, turnOn: ["chat"] });
+  const { channels } = await (await page.request.get(`/api/chat/channels?workspace=${workspaceId}`)).json();
+  await page.goto(`/#chat/${channels.find((c: { general: boolean }) => c.general).id}`);
+  await expect(page.locator(".chat-composer textarea").first()).toBeEnabled({ timeout: 60_000 });
+  found.push(...report("chat", await smallTargets(page, ".chat-header")), ...report("chat", await smallTargets(page, ".chat-composer-bar")));
+  // Still one row: the tools that do not fit scroll sideways.
+  expect((await page.locator(".chat-composer-bar").boundingBox())!.height).toBeLessThan(60);
+  expect(found, found.join("\n")).toEqual([]);
 });
 
 test("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {

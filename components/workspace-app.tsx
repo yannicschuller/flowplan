@@ -114,6 +114,7 @@ import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
+import { ContextMenu } from "./context-menu";
 import {
   currentSidebarTab,
   sidebarTabShortcut,
@@ -183,7 +184,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
 import { e2eBuild } from "@/lib/e2e-build";
 import { PageBreadcrumb } from "./page-breadcrumb";
-import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/lib/sidebar-folds";
+import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges, subspaceFoldChanges } from "@/lib/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
 import { appCache, bootKey, clearAppCache, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey } from "@/lib/swr-cache";
@@ -213,6 +214,7 @@ import { PageCommentField } from "./page-comment-field";
 import { loadView } from "@/components/load-view";
 import { ViewBoundary } from "@/components/view-fallback";
 import { FlowletEditorHost } from "@/components/flowlet-editor-host";
+import { RecordOverHost } from "@/components/record-over-host";
 import { showOnDisplay } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -596,7 +598,7 @@ const SplitDivider = dynamic(() => loadView(() => import("./split-pane").then((m
 const SplitUnsupported = dynamic(() => loadView(() => import("./split-pane").then((m) => m.SplitUnsupported)), { ssr: false });
 const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
-const SubspaceMenu = dynamic(() => loadView(() => import("./subspace-menu")), { ssr: false });
+const SpaceMenu = dynamic(() => loadView(() => import("./space-menu")), { ssr: false });
 // "Im Web veröffentlichen …" of a space (lib/space-publication.ts).
 const SpacePublishDialog = dynamic(() => loadView(() => import("./space-publish-dialog")), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
@@ -1008,7 +1010,7 @@ export default function WorkspaceApp({
     [spaceManager, setSpaceManager] = useState<{
       space: Space;
       purge?: boolean;
-      // Straight to deleting (a sub-space's "Löschen", #909).
+      // Straight to deleting (its menu's "In den Papierkorb …", #909).
       remove?: boolean;
       // Straight to the protection password.
       protection?: boolean;
@@ -1050,9 +1052,9 @@ export default function WorkspaceApp({
     [move, setMove] = useState(false),
     // Right click on a page in the sidebar: its actions at the pointer.
     // `today`: the menu of a journal's "Heute" favourite (#537).
-    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean } | null>(null),
-    // The same for a sub-space's row (#909, components/subspace-menu.tsx).
-    [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
+    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; favorite?: boolean; today?: boolean } | null>(null),
+    // The same for a space's heading and a sub-space's row (#909, components/space-menu.tsx).
+    [spaceMenu, setSpaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [templateName, setTemplateName] = useState(false),
     [templateTitle, setTemplateTitle] = useState("");
   // The navigation drawer moves with the tap (#1314, lib/nav-drawer.ts):
@@ -4123,6 +4125,10 @@ export default function WorkspaceApp({
       ),
     canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest,
     writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId)),
+    // Whether the person may change the open page at all, read-only (locked)
+    // or open for reading aside; another page as its space says.
+    mayWrite = !!data && ["editor", "owner"].includes(data.role),
+    writesPage = (p: Page) => (data?.page.id === p.id ? mayWrite : writesIn(p.space_id)),
     favorites = activePages.filter((p) => boot.favorites.includes(p.id)),
     // Journals whose "Heute" link is a favourite (#537), at the journal's
     // place among the favourites.
@@ -4386,6 +4392,8 @@ export default function WorkspaceApp({
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  // The menu of a favourite record.
+  const [favoriteRowMenu, setFavoriteRowMenu] = useState<{ row: NonNullable<Bootstrap["favoriteRows"]>[number]; x: number; y: number } | null>(null);
   // A filter field opened by its button (folded again when left empty): the
   // pages' beside the sidebar's search field (#1374), on the phone's compact
   // drawer a tab's by the magnifier beside the tabs.
@@ -5603,7 +5611,7 @@ export default function WorkspaceApp({
   // Touch: holding a page for half a second opens its menu (phones have no
   // right click); moving the finger scrolls instead.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; opened: boolean } | null>(null);
-  const pressMenu = (p: Page, today?: boolean) => pressOpen((x, y) => setPageMenu({ page: p, x, y, today }));
+  const pressMenu = (p: Page, today?: boolean) => pressOpen((x, y) => setPageMenu({ page: p, x, y, favorite: true, today }));
   // The same long press for any row: `open` shows its menu at the finger.
   const pressOpen = (open: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -5612,7 +5620,7 @@ export default function WorkspaceApp({
       // showed it did nothing, #1082).
       clearTimeout(press.current?.timer);
       press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle")) return;
+      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle, .nav-section-tools")) return;
       const { clientX: x, clientY: y } = e;
       press.current = {
         x,
@@ -5789,7 +5797,7 @@ export default function WorkspaceApp({
     dragOver: (e, p) => {
       // Files from the computer (#569): pages below this one.
       if (carriesFiles(e.dataTransfer.types)) {
-        if (!canCreate) return;
+        if (!writesIn(p.space_id)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = "copy";
@@ -5805,7 +5813,7 @@ export default function WorkspaceApp({
         if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
         return;
       }
-      if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+      if (!writesPage(p) || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
       // Over its own row a page has nowhere to go.
       if (treeDragSource.current === p.id) {
         setTreeDrop(null);
@@ -6081,7 +6089,7 @@ export default function WorkspaceApp({
             const count = activePages.filter((p) => p.space_id === sub.id).length;
             const order = shown.map((s) => s.id),
               reorderable = writesIn(parentId) && !filterMatches && order.length > 1;
-            const menuAt = (x: number, y: number) => setSubspaceMenu({ id: sub.id, x, y });
+            const menuAt = (x: number, y: number) => setSpaceMenu({ id: sub.id, x, y });
             return (
               <JournalTreeItem
                 key={sub.id}
@@ -6167,11 +6175,7 @@ export default function WorkspaceApp({
                     className="nav-add subspace-more"
                     tabIndex={-1}
                     aria-label={t(`Aktionen für ${sub.name}`, `Actions for ${sub.name}`)}
-                    aria-haspopup="menu"
-                    onClick={(e) => {
-                      const r = e.currentTarget.getBoundingClientRect();
-                      menuAt(r.left, r.bottom);
-                    }}
+                    {...spaceMenuButton(sub.id)}
                   >
                     <DotsThree size={14} />
                   </button>
@@ -6185,48 +6189,119 @@ export default function WorkspaceApp({
       </>
     );
   }
-  // The menu of a sub-space's row (#909): what the person may do with it.
-  function subspaceMenuView(menu: { id: string; x: number; y: number }): React.ReactNode {
-    const sub = boot.spaces.find((sp) => sp.id === menu.id && !sp.deleted_at);
-    if (!sub?.parent_id) return null;
-    const parentId = sub.parent_id;
-    const close = () => setSubspaceMenu(null);
-    const order = childSpaces(boot.spaces, parentId).map((s) => s.id);
-    const chain = [sub, ...spaceAncestors(boot.spaces, sub)];
-    const encrypted = chain.some((s) => (s as { encrypted?: number }).encrypted);
-    const manage = manageableSpaces.has(sub.id);
-    const item = { kind: "space" as const, id: sub.id };
+  // The menu of a favourite record: the entries of a page's menu that apply
+  // to a record from here, in their order.
+  function favoriteRowMenuView({ row, x, y }: NonNullable<typeof favoriteRowMenu>): React.ReactNode {
+    const hash = pageLocationHash({ pageId: row.pageId, rowId: row.rowId, full: true });
+    const address = `${location.origin}${location.pathname}`;
+    const inWindow = openInWindow();
     return (
-      <SubspaceMenu
+      <ContextMenu
+        x={x}
+        y={y}
+        label={t(`Aktionen für ${row.title}`, `Actions for ${row.title}`)}
+        onClose={() => setFavoriteRowMenu(null)}
+        items={[
+          {
+            icon: <FileText />,
+            label: t("Öffnen", "Open"),
+            run: () => {
+              closeNav();
+              location.hash = hash;
+            },
+          },
+          { icon: <Star />, label: t("Aus Favoriten entfernen", "Remove from favourites"), run: () => void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false }) },
+          {
+            icon: <LinkIcon />,
+            label: t("Link kopieren", "Copy link"),
+            run: async () => {
+              if (await copyOrShow(`${address}${pageLocationHash({ pageId: row.pageId, rowId: row.rowId })}`)) notify(t("Link kopiert", "Link copied"));
+            },
+          },
+          "separator",
+          inWindow
+            ? { icon: <ArrowSquareOut />, label: t("In neuem Fenster öffnen", "Open in new window"), run: () => inWindow(`${address}${hash}`) }
+            : {
+                icon: <ArrowSquareOut />,
+                label: tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab"),
+                run: () => void window.open(`${address}${hash}`, "_blank", "noopener"),
+              },
+          ...(tabs.on ? [{ icon: <Browsers />, label: t("In neuem Tab öffnen", "Open in new tab"), run: () => void tabs.openPlace(hash.slice(1), "tab") }] : []),
+        ]}
+      />
+    );
+  }
+  // The "…" of a space or sub-space: opens its menu below the button, and
+  // closes it again.
+  const spaceMenuButton = (id: string) => ({
+    "data-space-menu": id,
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": spaceMenu?.id === id,
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      setSpaceMenu(spaceMenu?.id === id ? null : { id, x: r.left, y: r.bottom });
+    },
+  });
+  // The menu of a space's heading or a sub-space's row (#909): what the
+  // person may do with it, the same entries for both.
+  function spaceMenuView(menu: { id: string; x: number; y: number }): React.ReactNode {
+    const space = boot.spaces.find((sp) => sp.id === menu.id && !sp.deleted_at);
+    if (!space) return null;
+    const { id, name, parent_id: parentId } = space;
+    const order = parentId ? childSpaces(boot.spaces, parentId).map((s) => s.id) : rootSpaces(boot.spaces).map((s) => s.id);
+    const chain = [space, ...spaceAncestors(boot.spaces, space)];
+    const encrypted = chain.some((s) => (s as { encrypted?: number }).encrypted);
+    const manage = manageableSpaces.has(id) || (!parentId && (boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)));
+    const writes = writesIn(id);
+    const reorderable = !filterMatches && order.length > 1 && (parentId ? writesIn(parentId) : canReorderSpaces);
+    const item = { kind: "space" as const, id };
+    // A library opens as one (#329), any other space with its overview.
+    const place = space.library && !parentId ? libraryHash(id) : subspaceHash(id);
+    return (
+      <SpaceMenu
         key={`${menu.id}:${menu.x}:${menu.y}`}
-        id={sub.id}
-        name={sub.name}
+        id={id}
+        name={name}
         x={menu.x}
         y={menu.y}
-        place={writesIn(parentId) && !filterMatches && order.length > 1 ? { at: order.indexOf(sub.id), of: order.length } : null}
+        sheet={sheetMenus}
+        place={reorderable ? { at: order.indexOf(id), of: order.length } : null}
         offline={offlineKeep.enabled ? { kept: offlineKeep.kept(item), encrypted } : undefined}
         onOpen={() => {
           closeNav();
-          openSubspace(sub.id);
+          if (parentId) openSubspace(id);
+          else location.hash = place;
         }}
-        onSettings={manage || writesIn(sub.id) ? () => setSpaceManager({ space: sub }) : undefined}
-        onNewPage={writesIn(sub.id) ? () => void addPage("document", null, sub.id) : undefined}
-        onNewSubspace={writesIn(sub.id) && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id: sub.id, name: sub.name }) : undefined}
-        onMove={(delta) => void reorderSubspaces(parentId, moveSpaceBy(order, sub.id, delta), sub.id)}
-        tree={{ pages: boot.pages, spaces: boot.spaces }}
-        onFold={(changes) => folds.change(changes)}
+        onSettings={manage || (parentId && writes) ? () => setSpaceManager({ space }) : undefined}
+        onNewPage={writes ? () => void addPage("document", null, id) : undefined}
+        onNewSubspace={writes && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id, name }) : undefined}
+        onMove={(delta) => void (parentId ? reorderSubspaces(parentId, moveSpaceBy(order, id, delta), id) : reorderSpaces(moveSpaceBy(order, id, delta), id))}
         onCopyLink={async () => {
-          if (await copyOrShow(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`)) notify(t("Link kopiert", "Link copied"));
+          if (await copyOrShow(`${location.origin}${location.pathname}#${place}`)) notify(t("Link kopiert", "Link copied"));
         }}
+        onFold={(open) => {
+          if (parentId) folds.change(subspaceFoldChanges(boot.pages, boot.spaces, id, open));
+          else foldAll(id, open);
+        }}
+        // Its pages in the document list (#1010), only on request (#1374).
+        onShowAll={parentId ? undefined : () => showDocList({ kind: "space", id })}
+        // The space's archive for everyone, its upkeep for who manages it (#806).
+        onArchive={parentId ? undefined : () => setContentManager({ spaceId: id, filter: "archived", archiveOnly: true })}
+        onUpkeep={!parentId && manage ? () => setContentManager({ spaceId: id }) : undefined}
+        // Each file a page of its own (#569), folders with their subfolders (#1660).
+        onUploadFile={!parentId && writes ? () => pickFilePages(id, null) : undefined}
+        onUploadFolder={!parentId && writes && canPickFolders() && featureShown("folders") ? () => pickFolderTree(id) : undefined}
+        // Its record contents and files on this device too (#417).
         onOffline={(keep) => void offlineKeep.toggle(item, keep)}
-        onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
-        onPublish={!encrypted && writesIn(sub.id) && featureShown("publishing") ? () => setSpacePublish(sub.id) : undefined}
-        onDelete={manage ? () => setSpaceManager({ space: sub, remove: true }) : undefined}
-        onClose={close}
+        // Encrypted spaces cannot be exported (docs/e2ee-design.md).
+        onExport={encrypted ? undefined : () => setSpaceExport(id)}
+        onPublish={!encrypted && writes && featureShown("publishing") ? () => setSpacePublish(id) : undefined}
+        onDelete={manage ? () => setSpaceManager({ space, remove: true }) : undefined}
+        onClose={() => setSpaceMenu(null)}
         onRestoreFocus={() =>
           requestAnimationFrame(() => {
             if (document.activeElement && document.activeElement !== document.body) return;
-            document.querySelector<HTMLElement>(`[data-tree-id="space:${sub.id}"]`)?.focus();
+            document.querySelector<HTMLElement>(parentId ? `[data-tree-id="space:${id}"]` : `.nav-section[data-space-id="${id}"] .space-toggle`)?.focus();
           })
         }
       />
@@ -6387,7 +6462,7 @@ export default function WorkspaceApp({
         onFocus={setTreeFocus}
         onKey={treeNavKey}
         onDragOver={(e) => {
-          if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+          if (!writesPage(database) || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
           e.preventDefault();
           setRecordDrop(key);
         }}
@@ -6402,7 +6477,7 @@ export default function WorkspaceApp({
           const source = e.dataTransfer.getData("application/x-flowplan-page");
           if (source && source !== database.id) moveHere(source);
         }}
-        onAdd={canCreate ? () => addPage("document", database.id, database.space_id, r.rowId) : undefined}
+        onAdd={writesIn(database.space_id) ? () => addPage("document", database.id, database.space_id, r.rowId) : undefined}
       >
         {treeLevel(`row:${database.id}:${r.rowId}`, sid).map((x) => treeRow(x, sid, level + 1, stop, { parentTree: `record:${key}` }))}
       </RecordTreeItem>
@@ -6444,9 +6519,9 @@ export default function WorkspaceApp({
               today={!!place.today}
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
-              canCreate={canCreate}
+              canCreate={writesIn(p.space_id) && writesPage(p)}
               handles={touchHandles === p.id}
-              draggable={canCreate && !coarsePointer}
+              draggable={writesPage(p) && !coarsePointer}
               drops={treeDrops}
               actions={treeRowActions}
             />
@@ -7137,7 +7212,7 @@ export default function WorkspaceApp({
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY, favorite: true, today: true });
             }}
             {...pressMenu(p, true)}
           >
@@ -7162,7 +7237,7 @@ export default function WorkspaceApp({
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              setPageMenu({ page: p, x: e.clientX, y: e.clientY });
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY, favorite: true });
             }}
             {...pressMenu(p)}
           >
@@ -7185,6 +7260,11 @@ export default function WorkspaceApp({
               aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
               // The address opens it (the hash route); the drawer closes.
               onClick={() => closeNav()}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setFavoriteRowMenu({ row: f, x: e.clientX, y: e.clientY });
+              }}
+              {...pressOpen((x, y) => setFavoriteRowMenu({ row: f, x, y }))}
             >
               <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
               <span>{f.title}</span>
@@ -7953,7 +8033,7 @@ export default function WorkspaceApp({
               onDragOver={(e) => {
                 // Files from the computer (#569): pages at the top level.
                 if (carriesFiles(e.dataTransfer.types)) {
-                  if (!canCreate) return;
+                  if (!writesIn(space.id)) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "copy";
                   if (fileDrop !== `s:${space.id}`) setFileDrop(`s:${space.id}`);
@@ -7992,7 +8072,16 @@ export default function WorkspaceApp({
               <div
                 className="nav-section-title"
                 data-drop-space={space.id}
-                draggable={reorderable}
+                onContextMenu={(e) => {
+                  if ((e.target as HTMLElement).closest(".nav-section-tools")) return;
+                  e.preventDefault();
+                  // From the keyboard (menu key, Shift+F10) at the heading.
+                  const r = e.currentTarget.getBoundingClientRect();
+                  if (!e.clientX && !e.clientY) setSpaceMenu({ id: space.id, x: r.left + 24, y: r.bottom });
+                  else setSpaceMenu({ id: space.id, x: e.clientX, y: e.clientY });
+                }}
+                {...pressOpen((x, y) => setSpaceMenu({ id: space.id, x, y }))}
+                draggable={reorderable && !coarsePointer}
                 onDragStart={(e) => {
                   if (!reorderable || (e.target as HTMLElement).closest(".nav-section-tools")) {
                     e.preventDefault();
@@ -8030,143 +8119,14 @@ export default function WorkspaceApp({
                 {/* The tools wrap under a long name instead of squeezing it; Export
                     is in the … menu (#674), one icon fewer to wrap. */}
                 <span className="nav-section-tools">
-                    <Dropdown.Root>
-                      <Dropdown.Trigger
-                        className="icon-button"
-                        aria-label={t(`Bereich ${space.name} verwalten`, `Manage space ${space.name}`)}
-                      >
-                        <DotsThree size={16} />
-                      </Dropdown.Trigger>
-                      <Dropdown.Portal>
-                        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
-                          {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
-                            <>
-                              <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
-                                <GearSix />
-                                {t("Bereich bearbeiten …", "Edit space …")}
-                              </Dropdown.Item>
-                              <Dropdown.Separator className="dropdown-separator" />
-                            </>
-                          )}
-                          {/* As in a sub-space's menu (#909); encrypted spaces have none. */}
-                          {writesIn(space.id) && !(space as { encrypted?: number }).encrypted && (
-                            <>
-                              <Dropdown.Item className="dropdown-item" onSelect={() => setNewSubspace({ id: space.id, name: space.name })}>
-                                <FolderSimplePlus />
-                                {t("Unterbereich hinzufügen", "Add sub-space")}
-                              </Dropdown.Item>
-                              <Dropdown.Separator className="dropdown-separator" />
-                            </>
-                          )}
-                          {/* The space's archive for everyone, its upkeep for who manages it (#806). */}
-                          <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id, filter: "archived", archiveOnly: true })}>
-                            <Archive />
-                            {t("Archiv", "Archive||pages")}
-                          </Dropdown.Item>
-                          {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
-                            <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id })}>
-                              <Broom />
-                              {t("Inhaltspflege …", "Content upkeep …")}
-                            </Dropdown.Item>
-                          )}
-                          {/* The space's pages in the document list (#1010), only on request (#1374). */}
-                          <Dropdown.Item className="dropdown-item" onSelect={() => showDocList({ kind: "space", id: space.id })}>
-                            <ListDashes />
-                            {t("Alle Seiten anzeigen", "Show all pages")}
-                          </Dropdown.Item>
-                          <Dropdown.Separator className="dropdown-separator" />
-                          {/* Folding every page of the space (#97). */}
-                          <Dropdown.Item className="dropdown-item" onSelect={() => foldAll(space.id, true)}>
-                            <ArrowsOutSimple />
-                            {t("Alle aufklappen", "Expand all")}
-                          </Dropdown.Item>
-                          <Dropdown.Item className="dropdown-item" onSelect={() => foldAll(space.id, false)}>
-                            <ArrowsInSimple />
-                            {t("Alle zuklappen", "Collapse all")}
-                          </Dropdown.Item>
-                          {/* The space export lives here, not as a fourth icon in the
-                              header, so the tools fit next to the name (#674).
-                              Encrypted spaces cannot be exported (docs/e2ee-design.md). */}
-                          {!(space as { encrypted?: number }).encrypted && (
-                            <>
-                              <Dropdown.Separator className="dropdown-separator" />
-                              <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceExport(space.id)}>
-                                <DownloadSimple />
-                                {t("Als Markdown exportieren …", "Export as Markdown …")}
-                              </Dropdown.Item>
-                              {/* The whole space as a website; who may write in it. */}
-                              {writesIn(space.id) && featureShown("publishing") && (
-                                <Dropdown.Item className="dropdown-item" onSelect={() => setSpacePublish(space.id)}>
-                                  <Globe />
-                                  {t("Im Web veröffentlichen …", "Publish on the web …")}
-                                </Dropdown.Item>
-                              )}
-                            </>
-                          )}
-                          {/* Each file a page of its own (#569). */}
-                          {canCreate && (
-                            <>
-                              <Dropdown.Separator className="dropdown-separator" />
-                              <Dropdown.Item className="dropdown-item" onSelect={() => pickFilePages(space.id, null)}>
-                                <UploadSimple />
-                                {t("Datei hochladen …", "Upload file …")}
-                              </Dropdown.Item>
-                              {/* With its subfolders, as folders (#1660). */}
-                              {canPickFolders() && featureShown("folders") && (
-                                <Dropdown.Item className="dropdown-item" onSelect={() => pickFolderTree(space.id)}>
-                                  <FolderSimplePlus />
-                                  {t("Ordner hochladen …", "Upload folder …")}
-                                </Dropdown.Item>
-                              )}
-                            </>
-                          )}
-                          {/* Its record contents and files on this device too (#417). */}
-                          {offlineKeep.enabled && (
-                            <>
-                              <Dropdown.Separator className="dropdown-separator" />
-                              {(space as { encrypted?: number }).encrypted ? (
-                                <Dropdown.Item className="dropdown-item" disabled>
-                                  <CloudCheck />
-                                  {t("Offline behalten", "Keep offline")}
-                                  <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
-                                </Dropdown.Item>
-                              ) : (
-                                <Dropdown.CheckboxItem
-                                  className="dropdown-item"
-                                  checked={offlineKeep.kept({ kind: "space", id: space.id })}
-                                  onSelect={() => void offlineKeep.toggle({ kind: "space", id: space.id }, !offlineKeep.kept({ kind: "space", id: space.id }))}
-                                >
-                                  <CloudCheck />
-                                  {t("Offline behalten", "Keep offline")}
-                                  <MenuSwitch on={offlineKeep.kept({ kind: "space", id: space.id })} />
-                                </Dropdown.CheckboxItem>
-                              )}
-                            </>
-                          )}
-                          {reorderable && (
-                            <>
-                              <Dropdown.Separator className="dropdown-separator" />
-                              <Dropdown.Item
-                                className="dropdown-item"
-                                disabled={spaceIndex === 0}
-                                onSelect={() => void reorderSpaces(moveSpaceBy(spaceOrder, space.id, -1), space.id)}
-                              >
-                                <ArrowUp />
-                                {t("Nach oben", "Move up")}
-                              </Dropdown.Item>
-                              <Dropdown.Item
-                                className="dropdown-item"
-                                disabled={spaceIndex === shownSpaces.length - 1}
-                                onSelect={() => void reorderSpaces(moveSpaceBy(spaceOrder, space.id, 1), space.id)}
-                              >
-                                <ArrowDown />
-                                {t("Nach unten", "Move down")}
-                              </Dropdown.Item>
-                            </>
-                          )}
-                        </MenuContent>
-                      </Dropdown.Portal>
-                    </Dropdown.Root>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={t(`Bereich ${space.name} verwalten`, `Manage space ${space.name}`)}
+                      {...spaceMenuButton(space.id)}
+                    >
+                      <DotsThree size={16} />
+                    </button>
                   {(space as { encrypted?: number }).encrypted ? (
                     <button
                       className="icon-button"
@@ -8690,9 +8650,8 @@ export default function WorkspaceApp({
               )}
               <PageMenu.Root label={t("Seitenaktionen", "Page actions")} sheet={sheetMenus} icon={<DotsThree size={24} />}>
                     {/* The page tree's menu (below) has the same first entries
-                        in the same order; what is rarer follows, grouped with
-                        labels (design review). On phones the first level ends
-                        there: the rest is behind "Darstellung …" and "Mehr …". */}
+                        in the same order; what is rarer is behind "Darstellung"
+                        and "Mehr" (design review), so the trash stays in sight. */}
                     <PageMenu.First>
                       {phone ? (
                         // What the top bar leaves out. Menu items (a menu takes
@@ -8756,16 +8715,19 @@ export default function WorkspaceApp({
                           {t("Umbenennen …", "Rename …")}
                         </PageMenu.Item>
                       )}
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        disabled={!!data.page.locked}
-                        onSelect={() => setMove(true)}
-                      >
-                        <ArrowRight />
-                        {t("Verschieben", "Move")}
-                        {readOnlyHint(data.page)}
-                      </PageMenu.Item>
-                      {!data.encrypted && (
+                      {/* What changes the page: not for its readers. */}
+                      {mayWrite && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          disabled={!!data.page.locked}
+                          onSelect={() => setMove(true)}
+                        >
+                          <ArrowRight />
+                          {t("Verschieben", "Move")}
+                          {readOnlyHint(data.page)}
+                        </PageMenu.Item>
+                      )}
+                      {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           onSelect={async () => {
@@ -8796,6 +8758,7 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                       )}
                     </PageMenu.First>
+                    {mayWrite && (
                     <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(data.page)}>
                       {/* Icon and cover not while reading (#1836). */}
                       {!reading && (
@@ -8894,6 +8857,7 @@ export default function WorkspaceApp({
                         {t("Schrift wechseln", "Change font")}
                       </PageMenu.Item>
                     </PageMenu.Sub>
+                    )}
                     <PageMenu.More>
                       {phone && (
                         <>
@@ -8973,7 +8937,7 @@ export default function WorkspaceApp({
                           {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
                         </PageMenu.Item>
                       )}
-                      {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
+                      {mayWrite && data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           disabled={!!data.page.locked}
@@ -8987,7 +8951,7 @@ export default function WorkspaceApp({
                       {data.page.kind === "document" && editable && !data.locked && !data.encrypted && !data.draft && !data.offlineNew && (
                         <TasksMenuItem readHtml={readHtml} onSelect={() => setTasksToDatabase(true)} />
                       )}
-                      {!data.encrypted && (
+                      {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           disabled={!!data.page.locked}
@@ -9017,21 +8981,23 @@ export default function WorkspaceApp({
                           {t("Aliasse …", "Aliases …")}
                         </PageMenu.Item>
                       )}
-                      <PageMenu.CheckboxItem
-                        className="dropdown-item"
-                        checked={!!data.page.locked}
-                        onSelect={() =>
-                          act({
-                            action: "page.update",
-                            pageId,
-                            patch: { locked: !data.page.locked },
-                          })
-                        }
-                      >
-                        <Lock />
-                        {t("Schreibgeschützt", "Read-only")}
-                        <MenuSwitch on={!!data.page.locked} />
-                      </PageMenu.CheckboxItem>
+                      {mayWrite && (
+                        <PageMenu.CheckboxItem
+                          className="dropdown-item"
+                          checked={!!data.page.locked}
+                          onSelect={() =>
+                            act({
+                              action: "page.update",
+                              pageId,
+                              patch: { locked: !data.page.locked },
+                            })
+                          }
+                        >
+                          <Lock />
+                          {t("Schreibgeschützt", "Read-only")}
+                          <MenuSwitch on={!!data.page.locked} />
+                        </PageMenu.CheckboxItem>
+                      )}
                       {/* Protected pages (#950): marked by who may edit;
                           unmarking needs the space unlocked. */}
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
@@ -9241,6 +9207,7 @@ export default function WorkspaceApp({
                           </PageMenu.CheckboxItem>
                         ))}
                     </PageMenu.Section>
+                    {mayWrite && (<>
                     <PageMenu.Separator className="dropdown-separator" />
                     {/* Archive (#806): out of the tree and the search, the
                         page stays open with its banner. */}
@@ -9253,11 +9220,12 @@ export default function WorkspaceApp({
                       {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
                       {!data.page.archived_at && readOnlyHint(data.page)}
                     </PageMenu.Item>
+                    </>)}
                     </PageMenu.More>
                     <PageMenu.First>
                       {/* Not while reading (#1837): back to editing first. */}
-                      {!reading && (<>
-                      {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
+                      {mayWrite && !reading && (<>
+                      <PageMenu.Separator className="dropdown-separator" />
                     <PageMenu.Item
                       className="dropdown-item danger"
                       disabled={!!data.page.locked}
@@ -11280,7 +11248,8 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      {subspaceMenu && subspaceMenuView(subspaceMenu)}
+      {spaceMenu && spaceMenuView(spaceMenu)}
+      {favoriteRowMenu && favoriteRowMenuView(favoriteRowMenu)}
       {pageMenu && (
         <Dropdown.Root
           open
@@ -11308,6 +11277,18 @@ export default function WorkspaceApp({
                   ? t(`Aktionen für ${pagesLabel(selectedPages.length)}`, `Actions for ${pagesLabel(selectedPages.length)}`)
                   : t(`Aktionen für ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`, `Actions for ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`)
               }
+              onCloseAutoFocus={(e) => {
+                // Its trigger is a point on the screen: back to the row,
+                // unless the entry chosen took the focus along.
+                e.preventDefault();
+                const { page, favorite, today } = pageMenu;
+                const id = CSS.escape(page.id);
+                const row = today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`;
+                requestAnimationFrame(() => {
+                  if (document.activeElement && document.activeElement !== document.body) return;
+                  document.querySelector<HTMLElement>(row)?.focus({ preventScroll: true });
+                });
+              }}
             >
               {(() => {
                 const target = pageMenu.page;
@@ -11372,7 +11353,7 @@ export default function WorkspaceApp({
                 return (
                   <>
                     {/* The same first entries in the same order as the page's
-                        own ⋯ menu; then opening it elsewhere and the rest. */}
+                        own ⋯ menu; opening it elsewhere and the rest behind "Mehr". */}
                     <PageMenu.First>
                       <Dropdown.Item
                         className="dropdown-item"
@@ -11396,7 +11377,7 @@ export default function WorkspaceApp({
                           {t("Link kopieren", "Copy link")}
                         </PageMenu.Item>
                       )}
-                      {canCreate && (
+                      {writesPage(target) && (
                         <>
                           {!target.locked && !target.journal_date && (
                             <PageMenu.Item className="dropdown-item" onSelect={() => void renamePage(target)}>
@@ -11440,9 +11421,8 @@ export default function WorkspaceApp({
                           {t("Exportieren", "Export")}
                         </Dropdown.Item>
                       )}
-                      {!sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                     </PageMenu.First>
-                    {canCreate && sheetMenus && (
+                    {writesPage(target) && (
                       <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(target)}>
                         <Dropdown.Item
                           className="dropdown-item"
@@ -11531,7 +11511,7 @@ export default function WorkspaceApp({
                             : t("Heute zu Favoriten", "Add today to favourites")}
                         </Dropdown.Item>
                       )}
-                      {writesIn(target.space_id) && (
+                      {writesIn(target.space_id) && writesPage(target) && (
                         <>
                           <Dropdown.Separator className="dropdown-separator" />
                           <Dropdown.Item
@@ -11574,17 +11554,6 @@ export default function WorkspaceApp({
                               <MenuSwitch on={!!target.protected_at} />
                             </Dropdown.CheckboxItem>
                           )}
-                          {!sheetMenus && (
-                            <Dropdown.Item
-                              className="dropdown-item"
-                              disabled={!!target.locked}
-                              onSelect={() => openThen(() => setIconPicker(true))}
-                            >
-                              <Flag />
-                              {t("Icon ändern", "Change icon")}
-                              {readOnlyHint(target)}
-                            </Dropdown.Item>
-                          )}
                           <Dropdown.Separator className="dropdown-separator" />
                           <Dropdown.Item className="dropdown-item" disabled={!!target.locked} onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
                             <Archive />
@@ -11594,9 +11563,9 @@ export default function WorkspaceApp({
                         </>
                       )}
                     </PageMenu.More>
-                    {canCreate && (
+                    {writesPage(target) && (
                       <PageMenu.First>
-                        {sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
+                        <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item
                           className="dropdown-item danger"
                           disabled={!!target.locked}
@@ -11832,6 +11801,7 @@ export default function WorkspaceApp({
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
     <FlowletEditorHost />
+    <RecordOverHost onChanged={refresh} onError={notifyError} userId={boot.user.id} members={boot.members} pages={activePages} ai={uiAi} favoriteRows={boot.favoriteRows} />
     </AiProvider>
   );
 }

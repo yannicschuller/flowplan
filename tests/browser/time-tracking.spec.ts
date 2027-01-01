@@ -32,6 +32,8 @@ test("time tracking in the record and the report", async ({ page }, info) => {
   await time.getByRole("button", { name: "Start" }).click();
   await expect(time.getByRole("button", { name: /Stopp/ })).toBeVisible();
   await time.getByRole("button", { name: /Stopp/ }).click();
+  // "1:30" and "1,5h" need more than a keypad of digits (#2029).
+  await expect(time.getByLabel(/Dauer/)).toHaveAttribute("inputmode", "text");
   await time.getByLabel(/Dauer/).fill("1:30");
   await time.getByRole("button", { name: "Nachtragen" }).click();
   await expect(time.locator(".record-time-head strong")).toHaveText(/1h 30m/);

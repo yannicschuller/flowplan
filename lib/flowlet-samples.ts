@@ -3,6 +3,7 @@
 // alone, kept in the browser, never anything real. They answer the queries
 // a Flowlet may send (lib/flowlet-manifest.ts recordQuerySchema) well enough
 // to try it out; the server stays the reference. No server imports.
+import { AUTO_COLORS } from "./option-colors";
 import { DEFAULT_PAGE_ROWS, type DataSource, type PropertyType, type RecordQuery } from "./flowlet-manifest";
 
 export type SampleRecord = { id: string; values: Record<string, unknown> };
@@ -77,6 +78,17 @@ function matches(value: unknown, rule: Rule): boolean {
 }
 
 // `word`: "Beispiel"/"Example", for the options of a selection.
+// As the server answers (#2076): the colours of the values `shown` names.
+export function sampleColors(properties: Record<string, { type: string }>, rows: { values: Record<string, unknown> }[], shown: { values: Record<string, unknown> }[]) {
+  const named = (list: typeof rows, p: string) => new Set(list.flatMap((r) => r.values[p] ?? []) as string[]);
+  const colors: Record<string, Record<string, string>> = {};
+  for (const [p, spec] of Object.entries(properties)) {
+    if (spec.type !== "select" && spec.type !== "multiSelect") continue;
+    const visible = named(shown, p);
+    colors[p] = Object.fromEntries([...named(rows, p)].sort().flatMap((name, i) => (visible.has(name) ? [[name, AUTO_COLORS[i % AUTO_COLORS.length]]] : [])));
+  }
+  return colors;
+}
 export function sampleRecords(sources: Record<string, DataSource>, word: string) {
   const tables = new Map<string, SampleRecord[]>(
     Object.entries(sources).map(([key, source], s) => [
@@ -102,7 +114,9 @@ export function sampleRecords(sources: Record<string, DataSource>, word: string)
       for (const sort of [...(query.sort ?? [])].reverse()) rows.sort((a, b) => (sort.direction === "desc" ? -1 : 1) * compare(a.values[sort.property], b.values[sort.property]));
       const offset = Number(query.cursor || 0),
         next = offset + (query.limit ?? DEFAULT_PAGE_ROWS);
-      return { records: structuredClone(rows.slice(offset, next)), total: rows.length, cursor: next < rows.length ? String(next) : null };
+      const records = structuredClone(rows.slice(offset, next));
+      const colors = sampleColors(sources[source].properties, rows, records);
+      return { records, total: rows.length, cursor: next < rows.length ? String(next) : null, colors };
     },
     create(source: string, values: Record<string, unknown>) {
       const table = tableOf(source);

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // The due date of a database is set next to the done rule (#248): automatic
 // (by name), a chosen date property or none.
@@ -36,6 +37,7 @@ test("due date setting under status rules and done", async ({ page }, info) => {
   if (await skip.waitFor({ timeout: 8000 }).then(() => true, () => false)) await skip.click();
   const open = async () => {
     await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    await menuLevel(page, "Regeln");
     await page.getByRole("menuitem", { name: /Statusregeln und Erledigt/ }).click();
     return page.getByRole("dialog");
   };

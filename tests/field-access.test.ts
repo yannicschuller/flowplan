@@ -71,11 +71,13 @@ const schema = async (who: Identity, next: Field[]) =>
     views: (await database(pid)).views,
   });
 await schema(ana, fields);
+// 14 digits: a shorter number also turns up in a time of day (ms since 1970
+// has 13) or in an id, and the test then takes that for the secret (#1249).
 const rowId = (
   (await command(ana, {
     action: "row.create",
     pageId: pid,
-    cells: { title: "Erika", salary: 987654, note: "vertraulich-xyz", role: "Entwicklerin" },
+    cells: { title: "Erika", salary: 98765432101234, note: "vertraulich-xyz", role: "Entwicklerin" },
   })) as { id: string }
 ).id;
 const version = async () => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version);
@@ -97,7 +99,7 @@ const view = async (who: Identity) => {
 test("pageData leaves out hidden properties and their cells", async () => {
   const owner = await view(ana);
   assert.deepEqual(owner.fields, ["title", "salary", "note", "role", "double", "length"]);
-  assert.equal(owner.cells.salary, 987654);
+  assert.equal(owner.cells.salary, 98765432101234);
   assert.deepEqual(owner.readOnly, []);
 
   const editor = await view(ben);
@@ -110,14 +112,14 @@ test("pageData leaves out hidden properties and their cells", async () => {
   const reader = await view(cara);
   assert.deepEqual(reader.fields, ["title", "role", "length"]);
   assert.equal(reader.cells.note, undefined);
-  assert.equal(JSON.stringify(await pageData(cara, pid)).includes("987654"), false);
+  assert.equal(JSON.stringify(await pageData(cara, pid)).includes("98765432101234"), false);
   assert.equal(JSON.stringify(await pageData(cara, pid)).includes("vertraulich-xyz"), false);
 });
 
 test("group rules: members of the group read and write", async () => {
   const hrView = await view(dora);
   assert.deepEqual(hrView.fields, ["title", "salary", "note", "role", "double", "length"]);
-  assert.equal(hrView.cells.salary, 987654);
+  assert.equal(hrView.cells.salary, 98765432101234);
   await update(dora, { salary: 1000 });
   assert.equal((await view(ana)).cells.salary, 1000);
   // Removed from the group, Dora loses both.
@@ -126,7 +128,7 @@ test("group rules: members of the group read and write", async () => {
   // Hidden from her: the refusal does not say its name either.
   await fails(async () => await update(dora, { salary: 2000 }), 403, /^(?!.*Gehalt).*kann nicht bearbeitet werden/);
   await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", hr, dora.id);
-  await update(ana, { salary: 987654 });
+  await update(ana, { salary: 98765432101234 });
 });
 
 test("write paths refuse properties the person may not change", async () => {
@@ -150,7 +152,7 @@ test("write paths refuse properties the person may not change", async () => {
   const before = Number((await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", pid))!.n);
   await command(ben, { action: "rows.import", pageId: pid, rows: [{ title: "Import", role: "Gast" }] });
   assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", pid))!.n), before + 1);
-  assert.equal((await view(ana)).cells.salary, 987654);
+  assert.equal((await view(ana)).cells.salary, 98765432101234);
 });
 
 test("schema changes keep hidden properties; only owners set rules", async () => {
@@ -215,7 +217,7 @@ test("rollups over a hidden property in another database are hidden", async () =
 });
 
 test("search indexes no restricted property", async () => {
-  assert.equal((await searchWorkspace(ana, wid, "987654")).length, 0);
+  assert.equal((await searchWorkspace(ana, wid, "98765432101234")).length, 0);
   assert.equal((await searchWorkspace(ana, wid, "vertraulich-xyz")).length, 0);
   assert.ok((await searchWorkspace(ben, wid, "Erika")).some((r) => r.rowId === rowId));
   assert.ok((await searchWorkspace(ben, wid, "Entwicklerin")).some((r) => r.rowId === rowId) || (await searchWorkspace(ben, wid, "Leitung")).some((r) => r.rowId === rowId));
@@ -225,20 +227,20 @@ test("exports leave hidden properties out", async () => {
   const text = (exported: { bytes: Uint8Array | Buffer }) => Buffer.from(exported.bytes).toString("utf8");
   const forBen = text(await exportMarkdown(ben, { pageId: pid, format: "markdown", includeSubpages: false }));
   assert.ok(forBen.includes("Erika"));
-  assert.ok(!forBen.includes("987654"));
+  assert.ok(!forBen.includes("98765432101234"));
   assert.ok(!forBen.includes("Gehalt"));
   assert.ok(forBen.includes("vertraulich-xyz"));
   const forCara = text(await exportMarkdown(cara, { pageId: pid, format: "markdown", includeSubpages: false }));
   assert.ok(!forCara.includes("vertraulich-xyz"));
   const forAna = text(await exportMarkdown(ana, { pageId: pid, format: "markdown", includeSubpages: false }));
-  assert.ok(forAna.includes("987654"));
+  assert.ok(forAna.includes("98765432101234"));
 });
 
 test("share links and publications never show restricted properties", async () => {
   const token = ((await command(ana, { action: "share.create", pageId: pid, role: "editor", includeChildren: false, name: "Gäste" })) as { token: string }).token;
   const shared = await sharedContent(token, pid, rowId);
   assert.ok(!shared.fields.some((f) => ["salary", "note", "double"].includes(f.id)));
-  assert.equal(JSON.stringify(shared).includes("987654"), false);
+  assert.equal(JSON.stringify(shared).includes("98765432101234"), false);
   assert.ok((await publicRows(pid)).every((r) => r.cells.salary === undefined && r.cells.note === undefined));
   await fails(
     async () => await mutateSharedContent(token, { action: "cells", pageId: pid, rowId, version: shared.version, cells: { salary: 1 } }),
@@ -273,22 +275,22 @@ test("MCP tools read and write only what the person may", async () => {
   const query = await call(benToken, "query_database", { databaseId: pid });
   assert.equal(query.error, false);
   assert.ok(query.text.includes("Erika"));
-  assert.ok(!query.text.includes("987654"));
+  assert.ok(!query.text.includes("98765432101234"));
   assert.ok(!query.text.includes("Gehalt"));
   const record = await call(benToken, "get_record", { databaseId: pid, recordId: rowId });
-  assert.ok(!record.text.includes("987654"));
-  assert.ok((await call(anaToken, "get_record", { databaseId: pid, recordId: rowId })).text.includes("987654"));
+  assert.ok(!record.text.includes("98765432101234"));
+  assert.ok((await call(anaToken, "get_record", { databaseId: pid, recordId: rowId })).text.includes("98765432101234"));
   const write = await call(benToken, "update_record", { databaseId: pid, recordId: rowId, properties: { Gehalt: 1 } });
   assert.equal(write.error, true);
   const note = await call(benToken, "update_record", { databaseId: pid, recordId: rowId, properties: { "Interne Notiz": "x" } });
   assert.equal(note.error, true);
-  assert.equal((await view(ana)).cells.salary, 987654);
+  assert.equal((await view(ana)).cells.salary, 98765432101234);
 });
 
 test("AI sources leave restricted properties out", async () => {
   const text = JSON.stringify(await sourceText(pid, rowId));
   assert.ok(text.includes("Erika"));
-  assert.ok(!text.includes("987654"));
+  assert.ok(!text.includes("98765432101234"));
   assert.ok(!text.includes("vertraulich-xyz"));
   assert.ok(!JSON.stringify(await sourceText(pid)).includes("Gehalt"));
 });

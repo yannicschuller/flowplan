@@ -127,6 +127,14 @@ test("right click on a read-only page: copy, but no cut or paste", async ({ page
   await expect(editor).toHaveText("Nur zum Lesen");
   const at = await wordAt(page, "Lesen");
   await page.mouse.dblclick(at.x, at.y);
+  // The browser reports the word to the page a moment later: a right click
+  // within that moment, as no hand does it, would put the caret there.
+  const chosen = () =>
+    editor.evaluate((el) => {
+      const { from, to } = (el as unknown as { editor: { state: { selection: { from: number; to: number } } } }).editor.state.selection;
+      return to - from;
+    });
+  await expect.poll(chosen).toBe("Lesen".length);
   await page.mouse.click(at.x, at.y, { button: "right" });
   const row = page.locator(".text-menu.context").getByRole("group", { name: "Zwischenablage" });
   await expect(row).toBeVisible();
@@ -139,6 +147,38 @@ test("right click on a read-only page: copy, but no cut or paste", async ({ page
 });
 
 // The browser's spelling suggestions are only in its own menu (#1689).
+test("a right click right after a double click on a busy page keeps the word selected", async ({ page, context, baseURL }, info) => {
+  test.skip(info.project.name !== "desktop", "A right click with the mouse.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
+  const editor = await documentWith(page, "<p>Nur zum Lesen</p>", true);
+  await expect(editor).toHaveText("Nur zum Lesen");
+  const { x, y } = await wordAt(page, "Lesen");
+  await page.mouse.move(x, y);
+  // The page is busy from the first press on, and all the clicks wait: they
+  // are worked off in one go, before the browser reports the new selection.
+  await page.evaluate(() =>
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        const until = performance.now() + 500;
+        while (performance.now() < until);
+      },
+      { capture: true, once: true },
+    ),
+  );
+  const mouse = await context.newCDPSession(page);
+  const press = (button: "left" | "right", clickCount: number) =>
+    (["mousePressed", "mouseReleased"] as const).map((type) => mouse.send("Input.dispatchMouseEvent", { type, x, y, button, clickCount }));
+  await Promise.all([...press("left", 1), ...press("left", 2), ...press("right", 1)]);
+  const copy = page.locator(".text-menu.context").getByRole("menuitem", { name: "Kopieren", exact: true });
+  await expect(copy).toBeVisible();
+  // The menu for the selection does not take its place either (40 ms later).
+  await page.waitForTimeout(200);
+  await expect(copy).not.toHaveAttribute("aria-disabled", "true");
+  await copy.click();
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).trim())).toBe("Lesen");
+});
+
 test("right click twice on the same spot: the browser's menu", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "A right click with the mouse.");
   await documentWith(page, "<p>Ein Wrot mit Fehler</p>");
