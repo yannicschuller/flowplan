@@ -104,6 +104,7 @@ test("the settings menu opens anchored below the gear and closes with Escape, no
   // A second level, then back with Escape, then closed.
   await menu.getByRole("menuitem", { name: /^Anweisungen/ }).click();
   await expect(page.getByRole("menuitemradio", { name: "Automatisch" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: "Automatisch" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu.getByRole("menuitem", { name: /^Anweisungen/ })).toBeVisible();
   await page.keyboard.press("Escape");
