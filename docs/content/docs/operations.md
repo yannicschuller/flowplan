@@ -36,6 +36,20 @@ Persönliche API-Tokens schalten die Details nicht frei.
 
 Für Kubernetes und Load Balancer gibt es zusätzlich `/api/health/live` (der Prozess antwortet) und `/api/health/ready` (Datenbank und im Cluster Redis und Bucket erreichbar; `503` beim Herunterfahren), siehe [Cluster-Modus](/cluster#gesundheit-bereitschaft-und-herunterfahren).
 
+### Serverfehler abfragen {since=0.18.0}
+
+Mit `FLOWPLAN_METRICS_TOKEN` liefert `/api/server-errors` die gesammelten Serverfehler und die Fehler bei Fremddiensten als JSON, für ein Überwachungswerkzeug außerhalb von Flowplan. Nur lesend:
+
+```bash
+curl -H "Authorization: Bearer $FLOWPLAN_METRICS_TOKEN" "https://flowplan.example.com/api/server-errors?hours=24"
+```
+
+- `hours`: ganze Stunden von 1 bis 336 (14 Tage), ohne Angabe 24.
+- `errors`: je Art eines Fehlers Route, Befehl, Fehlername, Meldung, Status, Anzahl, zuerst, zuletzt und die obersten Stellen im Code.
+- `upstream`: je Fremddienst Stelle, Dienst, Status, Meldung, Anzahl, zuerst und zuletzt. `host` steht nur bei bekannten öffentlichen Diensten, sonst `null`: Es könnte ein eigener Server sein.
+
+Jede Liste hat höchstens 100 Einträge, die neuesten zuerst. `count` zählt den gewählten Zeitraum, `first` und `last` gelten insgesamt. Personen, Arbeitsbereiche und Anfrage-IDs stehen nicht darin; in den Meldungen ersetzt Flowplan zitierte Texte, Dateinamen, Adressen und Zahlen durch Platzhalter.
+
 ## Warnungen zum Server {since=0.16.1}
 
 Flowplan meldet sich bei allen Administratoren, bevor der Server in Schwierigkeiten gerät. Es prüft jede Minute; die Warnungen sind nach dem Update an. Die Schwellen sind die Standardwerte:

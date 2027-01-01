@@ -132,6 +132,7 @@ import * as report from "../report/handler";
 import * as roomsPath from "../rooms/[[...path]]/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
+import * as serverErrors from "../server-errors/handler";
 import * as setupRestore from "../setup/restore/handler";
 import * as shareScreenAction from "../share-screen/[action]/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
@@ -274,6 +275,7 @@ const routes = apiRoutes([
   ["rooms/[[...path]]", roomsPath],
   ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
+  ["server-errors", serverErrors],
   ["setup/restore", setupRestore],
   ["share-screen/[action]", shareScreenAction],
   ["share/[token]/board", shareTokenBoard],
