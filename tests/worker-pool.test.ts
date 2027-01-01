@@ -25,6 +25,7 @@ const { nativePdfSource } = await import("../lib/export-native-pdf");
 const { exportJira } = await import("../lib/export-jira");
 const { exportConfluence } = await import("../lib/export-confluence");
 const { exportMarkdown } = await import("../lib/markdown-export");
+const { exportArchive } = await import("../lib/archive");
 const { parseImportOffThread } = await import("../lib/importers/parse-transfer");
 const { importFileData } = await import("../lib/importers/types");
 const { HttpError } = await import("../lib/auth");
@@ -122,6 +123,7 @@ test("every moved export gives in the worker what it gives on the request thread
     ["print", () => exportPrintHtml(owner, { pageId: root, children: true }), async (r) => ({ ...(r as object), html: stamp((r as { html: string }).html) })],
     ["jira", () => exportJira(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
     ["confluence", () => exportConfluence(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
+    ["workspace archive", async () => ({ bytes: await exportArchive(owner, wid) }), async (r) => await zipText((r as { bytes: Buffer }).bytes)],
     // The PDF file's Typst document and pictures (#1205); the compiler runs elsewhere.
     ["pdf file", () => nativePdfSource(owner, { pageId: root, children: true }), async (r) => {
       const source = r as { main: string; files: [string, Uint8Array][] };
@@ -422,8 +424,8 @@ test("MCP query_database gives in a worker thread what it gives on the request t
 
 // #504: one account cannot fill the queue for everyone. Its jobs (running
 // or waiting) are capped at MAX_PER_OWNER with 429; others still get in,
-// work of the instance (no owner) is not counted, and a waiting job whose
-// request was aborted leaves the queue.
+// work of the instance (no owner) is not counted, and a job whose request
+// was aborted leaves the queue, a running export its thread.
 test("one account's jobs are capped; others, the instance and aborted requests", async (t) => {
   await pool.resetWorkerPool(fake);
   process.env.FLOWPLAN_WORKERS = "1";
@@ -454,6 +456,22 @@ test("one account's jobs are capped; others, the instance and aborted requests",
   await assert.rejects(mine({ echo: "x" }, { signal: controller.signal }), (e: unknown) => e instanceof HttpError && e.status === 499);
   assert.equal(((await running) as { echo: string }).echo, "läuft");
   assert.equal(pool.workerPoolState().completed, completed + 1);
+
+  // Aborted while it runs: an export ends at once, its thread goes to the
+  // next job and its place is free for the person's next try.
+  const closed = new AbortController();
+  const threads = pool.workerPoolState().started;
+  const left = mine({ hang: true }, { owner: stranger.id, signal: closed.signal });
+  const next = mine({ echo: "der nächste" }, { owner: stranger.id });
+  closed.abort();
+  await assert.rejects(left, (e: unknown) => e instanceof HttpError && e.status === 499);
+  assert.equal(((await next) as { echo: string }).echo, "der nächste");
+  assert.equal(pool.workerPoolState().started, threads + 1);
+  // Other work is never cut: it finishes, only nobody waits for it.
+  const kept = new AbortController();
+  const reading = pool.offThread<unknown>("import.parse", [{ sleep: 50, echo: "gelesen" }], async () => "here", { owner: stranger.id, signal: kept.signal });
+  kept.abort();
+  assert.equal(((await reading) as { echo: string }).echo, "gelesen");
 
   // The real exports and imports pass their owner: a flood of one person's
   // Word exports gets 429 while another person's export and the queue stay usable.

@@ -18,7 +18,8 @@ const backup = await import("../lib/sftp-backup");
 const { runScheduledBackup, scheduledBackupStatus } = await import("../lib/scheduled-backup");
 const { remoteDirectory, sftpSpace } = await import("../lib/sftp");
 
-const server = await startSftpServer(remote, { user: "backup", password: "richtig-geheim" });
+let opened: ((path: string) => void) | null = null;
+const server = await startSftpServer(remote, { user: "backup", password: "richtig-geheim", onOpen: (path) => opened?.(path) });
 after(() => server.close());
 const admin = id();
 const settings = (extra: Record<string, unknown> = {}) => ({
@@ -83,6 +84,7 @@ test("backups go to the SFTP server, with the files, keeping the newest N", asyn
   // The scheduled backup sends the same copy to SFTP as well.
   const local = await runScheduledBackup(start);
   assert.equal(local.error, null);
+  assert.equal(local.sftp?.error, null);
   assert.equal((await scheduledBackupStatus()).sftp.last?.error, null);
   assert.deepEqual(remoteFiles(), ["flowplan-2026-11-06-03-00.sqlite"]);
   assert.equal(readFileSync(join(remote, "sicherungen/flowplan/uploads", kept), "utf8"), "Anhang");
@@ -175,12 +177,49 @@ test("files the database still lists stay on the server when they are missing he
   await run("DELETE FROM files WHERE id=?", listed);
 });
 
+test("a file deleted for good while the files are mirrored is left out; one that is only missing stops the run", async () => {
+  const start = Date.UTC(2026, 10, 7, 3, 0);
+  const pair = [id(), id()];
+  const upload = () => pair.forEach((name) => writeFileSync(join(dir, "uploads", name), "Anhang"));
+  const there = () => readdirSync(join(remote, "sicherungen/flowplan/uploads")).filter((n) => pair.some((name) => n.startsWith(name)));
+  // As soon as one of the two is on its way, the other one is gone.
+  const deleteOther = () => {
+    opened = (path) => {
+      const at = pair.findIndex((name) => path.includes(name));
+      if (at < 0) return;
+      opened = null;
+      rmSync(join(dir, "uploads", pair[1 - at]));
+    };
+  };
+  upload();
+  deleteOther();
+  const result = await backup.runSftpBackup(start);
+  assert.deepEqual([result.error, result.files], [null, 1]);
+  assert.equal(there().length, 1);
+  assert.ok(!there()[0].endsWith(".part"));
+  // Still a file of the database: its place is empty, not its content gone.
+  const page = (await one<{ id: string }>("SELECT id FROM pages LIMIT 1"))!.id;
+  for (const name of there()) rmSync(join(remote, "sicherungen/flowplan/uploads", name));
+  for (const name of pair) await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", name, page, "a.txt", "text/plain", 6, admin);
+  upload();
+  deleteOther();
+  assert.match((await backup.runSftpBackup(start + HOUR)).error!, /Ordner uploads fehlt/);
+  for (const name of pair) {
+    await run("DELETE FROM files WHERE id=?", name);
+    rmSync(join(dir, "uploads", name), { force: true });
+  }
+});
+
 test("a changed host key stops the backups until it is confirmed again", async () => {
   const stored = JSON.parse((await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='sftpBackup'"))!.value);
   await run("UPDATE instance_settings SET value=? WHERE key='sftpBackup'", JSON.stringify({ ...stored, hostKey: "SHA256:frueher" }));
   const before = server.logins;
   const result = await backup.runSftpBackup(Date.UTC(2026, 10, 7, 3, 0));
   assert.match(result.error!, /Hostschlüssel.*geändert/);
+  // The scheduled run says so too: its own copy is made, the SFTP one is not.
+  const scheduled = await runScheduledBackup(Date.UTC(2026, 10, 7, 3, 30));
+  assert.equal(scheduled.error, null);
+  assert.match(scheduled.sftp!.error!, /Hostschlüssel.*geändert/);
   assert.equal(server.logins, before, "nothing was sent to the changed server");
   assert.equal(remoteFiles().length, 2);
   const seen = await backup.testSftpBackup();

@@ -16,7 +16,7 @@ import { pageInkDocs, writeSurface, inkBlockIds } from "./page-ink-store";
 import { emptyInk, hasInk, parseInk, serializeInk } from "./ink/model";
 import { aliasList, pageAliases, storedAliases } from "./aliases";
 import { MAX_TILES, parseTiles } from "./dashboard-schema";
-import { whiteboardData, writeWhiteboard } from "./whiteboard";
+import { whiteboardArchive, writeWhiteboard } from "./whiteboard";
 import { parseRecordLayout, recordLayoutSchema } from "./record-layout";
 import { hiddenRowIds, visibleRows } from "./row-access";
 import { visibleFields } from "./field-access";
@@ -80,16 +80,13 @@ import {
 } from "./archive-extras";
 import { fromBuffer, open as openZip, type Entry } from "yauzl";
 import { zipEntryName } from "./zip-names";
-import { ZipFile } from "yazl";
-import { Readable } from "node:stream";
+import { openForZip, zipOf } from "./zip-parts";
 import { lazyZipEntry, readZipEntrySync, type ZipData, type ZipEntryRef } from "./zip-file";
 import { zipEntryMethod, zipEntryMismatch, zipError } from "./zip-errors";
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 import {
   closeSync,
-  constants as fsConstants,
-  copyFileSync,
   createWriteStream,
   mkdirSync,
   openSync,
@@ -98,9 +95,9 @@ import {
   statSync,
   unlinkSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
-import { resolve } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { z } from "zod";
 import { all, one, run, id, nowText, transaction, audit, sql } from "./db";
 import { SPACE_ORDER } from "./space-order";
@@ -110,12 +107,16 @@ import { applyPortableMeta, canManageTaxonomy, importTaxonomy, movedLinks, porta
 import { isLinkProperty, PAGE_PROPERTY_TYPES } from "./page-properties";
 import { HttpError } from "./auth";
 import { field, view } from "./database-schema";
-import { cleanHtml, htmlState, storedDocument } from "./document-server";
+import { cleanHtml, htmlState, storedDocument, type StoredHtml } from "./document-server";
 import { packVersion, versionHtml } from "./version-payload";
 import type { Identity, Page, Field, Space } from "./types";
 import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
-import { publishUpload, uploadSource } from "./storage";
+import { openUpload, publishUpload, uploadSource, withUploadFile } from "./storage";
+import { sha256File } from "./file-hashes";
+import { storeFile } from "./move-file";
+import { offThread, type PoolJobOptions } from "./worker-pool";
+import { preparedDocument } from "./document-import";
 import { stripLocation, stripLocationFile } from "./upload-safety";
 import { withOptionColors } from "./option-colors";
 import { FORMER_NAMES_MAX, formerNames } from "./file-live-names";
@@ -137,18 +138,6 @@ const MAX_ARCHIVE_PAGES = 50_000;
 export type Spooled = { path: string; size: number; sha256: string };
 export type ArchiveEntry = Buffer | Spooled;
 const entrySize = (e: ArchiveEntry) => (Buffer.isBuffer(e) ? e.length : e.size);
-function fileDigest(path: string) {
-  const hash = createHash("sha256"),
-    fd = openSync(path, "r"),
-    chunk = Buffer.alloc(1024 * 1024);
-  try {
-    for (let n; (n = readSync(fd, chunk, 0, chunk.length, null)) > 0;)
-      hash.update(chunk.subarray(0, n));
-  } finally {
-    closeSync(fd);
-  }
-  return hash.digest("hex");
-}
 const entryHash = (e: ArchiveEntry) =>
   Buffer.isBuffer(e) ? createHash("sha256").update(e).digest("hex") : e.sha256;
 const entryBytes = (e: ArchiveEntry) =>
@@ -633,7 +622,8 @@ async function snapshotFor(user: Identity, wid: string) {
             }
             bytes += size;
             if (bytes > EXPANDED_LIMIT) throw new HttpError(413, "Dateien überschreiten 4 GB pro Inhaltsarchiv.");
-            binaries.set(`chat-files/${f.id}`, { path, size, sha256: fileDigest(path) } satisfies Spooled);
+            // flowplan.json names no checksum of these.
+            binaries.set(`chat-files/${f.id}`, { path, size, sha256: "" } satisfies Spooled);
           }
       return { chat };
     })()),
@@ -812,7 +802,7 @@ async function snapshotFor(user: Identity, wid: string) {
           : {
               html: await labelsFor(user, String((await one("SELECT html FROM documents WHERE page_id=?", p.id))?.html || "")),
               ...(p.kind === "whiteboard"
-                ? { whiteboard: (await whiteboardData(p)).state }
+                ? { whiteboard: await whiteboardArchive(p) }
                 : {}),
               ...(p.kind === "dashboard" ? { dashboard: (await shownTiles(user, await dashboardTiles(p.id))).tiles } : {}),
               ...(p.kind === "notebook" ? { notebook: await notebookArchive(p.id) } : {}),
@@ -868,21 +858,34 @@ async function snapshotFor(user: Identity, wid: string) {
             413,
             "Dateien überschreiten 4 GB pro Inhaltsarchiv.",
           );
-        // Files are streamed into the ZIP; only their checksum is computed here.
-        const data: Spooled = { path, size, sha256: fileDigest(path) };
-        binaries.set(`files/${f.id}`, data);
+        // Files are streamed into the ZIP; their checksum follows after the
+        // transaction (archiveHere).
+        binaries.set(`files/${f.id}`, { path, size, sha256: "" } satisfies Spooled);
         const { former_names, in_folder, created_at, ...file } = f;
         const former = formerNames(former_names);
         // Only for those who see it in the folder too.
         const sender = await one<{ visit: string; name: string; email: string; file: string; at: number }>("SELECT v.id visit,v.name,v.email,c.name file,c.at FROM collect_files c JOIN collect_visits v ON v.id=c.visit_id WHERE c.file_id=?", f.id);
         const collected = sender && ["editor", "owner"].includes((await pageRole(user, p)) ?? "") ? sender : null;
-        return { ...file, size: data.size, sha256: data.sha256, ...(in_folder ? { in_folder: 1 as const, created_at: created_at.slice(0, 19) } : {}), ...(former.length ? { former_names: former } : {}), ...(collected ? { collected: { ...collected, at: Number(collected.at) } } : {}), ...(await exportFileInk(f.id)) };
+        return { ...file, size, sha256: NO_CHECKSUM, ...(in_folder ? { in_folder: 1 as const, created_at: created_at.slice(0, 19) } : {}), ...(former.length ? { former_names: former } : {}), ...(collected ? { collected: { ...collected, at: Number(collected.at) } } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
   if (binaries.size > MAX_ARCHIVE_FILES)
     throw new HttpError(413, "Höchstens 20.000 Dateien pro Inhaltsarchiv.");
   await addDatabaseVersions(user, manifest, databaseVersions);
+  return { manifest, binaries, bytes };
+}
+// As long as a checksum, for the size flowplan.json will have.
+const NO_CHECKSUM = "0".repeat(64);
+// The archive's entries: read in one transaction, then the files' checksums.
+export async function archiveHere(user: Identity, wid: string) {
+  const { manifest, binaries, bytes } = await transaction(async () => await snapshotFor(user, wid));
+  for (const file of manifest.files) {
+    const entry = binaries.get(`files/${file.id}`) as Spooled;
+    const sha256 = await withUploadFile(basename(entry.path), sha256File).catch(() => null);
+    if (!sha256) throw new HttpError(409, `Datei „${file.name}“ fehlt auf dem Server. Sicherung abgebrochen.`);
+    entry.sha256 = file.sha256 = sha256;
+  }
   const validated = archiveSchema.parse(manifest);
   const encoded = Buffer.from(JSON.stringify(validated));
   if (encoded.length > MANIFEST_LIMIT) throw new HttpError(413, MANIFEST_TOO_LARGE);
@@ -891,32 +894,29 @@ async function snapshotFor(user: Identity, wid: string) {
   binaries.set("flowplan.json", encoded);
   return binaries;
 }
-function zipFile(entries: Map<string, ArchiveEntry>) {
-  const zip = new ZipFile();
-  for (const [name, entry] of entries)
-    if (Buffer.isBuffer(entry)) zip.addBuffer(entry, name);
-    else zip.addFile(entry.path, name);
-  zip.end();
-  return zip;
-}
+// In a worker thread like the other exports: a large workspace takes one
+// query per page and record, and every file is read for its checksum. The
+// limit only ends work that hangs.
+const archiveEntries = async (user: Identity, wid: string, job: PoolJobOptions) =>
+  await offThread("export.archive", [user, wid], () => archiveHere(user, wid), { ...job, timeoutMs: 60 * 60_000 });
+// A file that left the local cache meanwhile (S3_LOCAL_CACHE) comes from the
+// bucket. One deleted since the export began ends it with an error: the
+// import wants every file flowplan.json names.
+const openEntry = async (path: string) => (await openUpload(basename(path)))?.fd ?? openForZip(path);
+const zipFile = (entries: Map<string, ArchiveEntry>) =>
+  zipOf([...entries].map(([name, entry]) => (Buffer.isBuffer(entry) ? { name, bytes: entry } : { name, open: () => openEntry(entry.path) })));
 export async function writeZip(entries: Map<string, ArchiveEntry>) {
   const zip = zipFile(entries);
   return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
-    zip.outputStream.on("data", (chunk: Buffer) => {
+    zip.on("data", (chunk: Buffer) => {
       total += chunk.length;
-      if (total > ARCHIVE_LIMIT) {
-        (zip.outputStream as Readable).destroy(
-          new HttpError(413, "ZIP überschreitet 100 MB."),
-        );
-        return;
-      }
+      if (total > ARCHIVE_LIMIT) return void zip.destroy(new HttpError(413, "ZIP überschreitet 100 MB."));
       chunks.push(chunk);
     });
-    zip.outputStream.once("error", reject);
     zip.once("error", reject);
-    zip.outputStream.once("end", () => resolve(Buffer.concat(chunks)));
+    zip.once("end", () => resolve(Buffer.concat(chunks)));
   });
 }
 // The workspace part of the JSON export (GET /api/export, "flowplan-1"):
@@ -933,13 +933,13 @@ export async function jsonExportWorkspace(wid: string) {
   };
 }
 // Streams a workspace archive without holding its files in memory.
-export async function exportArchiveStream(user: Identity, wid: string) {
-  const entries = await transaction(async () => await snapshotFor(user, wid));
+export async function exportArchiveStream(user: Identity, wid: string, job: PoolJobOptions = {}) {
+  const entries = await archiveEntries(user, wid, job);
   await audit(user.id, "workspace.archive.export", wid);
-  return zipFile(entries).outputStream as Readable;
+  return zipFile(entries);
 }
 export async function exportArchive(user: Identity, wid: string) {
-  const entries = await transaction(async () => await snapshotFor(user, wid));
+  const entries = await archiveEntries(user, wid, {});
   const bytes = await writeZip(entries);
   await audit(user.id, "workspace.archive.export", wid);
   return bytes;
@@ -1440,6 +1440,25 @@ export async function importArchive(
     rmSync(spool, { recursive: true, force: true });
   }
 }
+// The stored form of the archive's documents and their versions, by the page
+// or version it belongs to: milliseconds each, which add up to minutes for a
+// large archive. Other requests get their turn after each one. Kept in
+// memory until the transaction: about as much again as flowplan.json
+// (MANIFEST_LIMIT).
+async function preparedDocuments(pages: z.infer<typeof archiveSchema>["pages"], rewriteHtml: (html: string) => string) {
+  const prepared = new Map<object, StoredHtml>();
+  for (const p of pages) {
+    if (p.kind === "database" || p.kind === "whiteboard") continue;
+    for (const source of [p, ...(p.kind === "document" || p.kind === "journal" ? p.snapshots : [])]) {
+      const html = rewriteHtml(source.html!);
+      const stored = await preparedDocument(cleanHtml(html));
+      // A version keeps the text it came with.
+      prepared.set(source, source === p ? stored : { html, state: stored.state });
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+  return prepared;
+}
 async function importEntries(
   user: Identity,
   wid: string,
@@ -1479,149 +1498,154 @@ async function importEntries(
   for (const f of data.files) await strip(`files/${f.id}`, f);
   for (const f of data.templates.flatMap((template) => template.files)) await strip(`template-files/${f.id}`, f);
   try {
+    const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
+      rowMap = new Map(
+        data.pages.flatMap(
+          // Views name record templates too (#2004).
+          (p) => [...(p.database?.rows || []), ...(p.database?.templates || [])].flatMap((r) => (r.id ? [[r.id, id()] as const] : [])),
+        ),
+      ),
+      fileMap = new Map(data.files.map((f) => [f.id, id()])),
+      spaceMap = new Map(data.spaces.map((s) => [s.id, id()]));
+    const pairIds = new Map<string, string>();
+    const remapPairs = (input: unknown) =>
+      z
+        .array(relationPairSchema)
+        .max(20000)
+        .parse(input)
+        .filter((p) => pageMap.has(p.left_page) && pageMap.has(p.right_page))
+        .map((p) => {
+          if (!pairIds.has(p.id)) pairIds.set(p.id, id());
+          return {
+            ...p,
+            id: pairIds.get(p.id)!,
+            left_page: pageMap.get(p.left_page)!,
+            right_page: pageMap.get(p.right_page)!,
+          };
+        });
+    for (const p of data.pages)
+      if (p.kind === "database")
+        for (const snapshot of p.snapshots) {
+          let payload;
+          try {
+            payload = z
+              .object({
+                database: z.object({
+                  fields: z.array(field),
+                  views: z.array(view),
+                }),
+                rows: z
+                  .array(
+                    z.object({
+                      id: uid,
+                      cells,
+                      position: z.number().finite().default(0),
+                      content: html.optional(),
+                    }),
+                  )
+                  .max(MAX_ARCHIVE_ROWS),
+              })
+              .parse(JSON.parse(snapshot.html));
+          } catch {
+            throw new HttpError(400, "Ungültige Datenbankversion im Archiv.");
+          }
+          for (const row of payload.rows)
+            if (!rowMap.has(row.id)) rowMap.set(row.id, id());
+        }
+    const members = new Set(
+      (await all<{ user_id: string }>(
+        "SELECT user_id FROM members WHERE workspace_id=?",
+        wid,
+      )).map((m) => m.user_id),
+    );
+    // An archive from elsewhere: the exporter's own references (their
+    // assignments, mentions) become the importer's. Within the same
+    // workspace they stay with the exporter.
+    const foreign = data.exportedBy && !members.has(data.exportedBy) ? data.exportedBy : null;
+    if (foreign) members.add(foreign);
+    const person = (value: string) => (value === foreign ? user.id : value);
+    let omittedRelations = 0;
+    const rewriteUrl = (value: string) =>
+      value
+        .replace(/(\/api\/files\/)([\w-]+)/g, (match, prefix, fid) =>
+          fileMap.has(fid) ? prefix + fileMap.get(fid) : match,
+        )
+        .replace(/(\/?#page=)([\w-]+)/g, (match, prefix, pid) =>
+          pageMap.has(pid) ? prefix + pageMap.get(pid) : match,
+        )
+        // Links to a record: "#page=…&row=…".
+        .replace(/(#page=[\w-]+&(?:amp;)?row=)([\w-]+)/g, (match, prefix, rid) =>
+          rowMap.has(rid) ? prefix + rowMap.get(rid) : match,
+        );
+    const rewriteHtml = (value: string) =>
+      cleanHtml(value, (tagName, attribs) => {
+        const attrs = remapLinkedAttributes(
+          { ...attribs },
+          pageMap,
+          rowMap,
+          (source) => data.pages.find((p) => p.id === source)?.database,
+        );
+        for (const key of ["href", "src", "data-pdf", "data-model"])
+          if (attrs[key]) attrs[key] = rewriteUrl(attrs[key]);
+        remapBlockAttributes(attrs, pageMap, spaceMap);
+        remapRecordValue(attrs, pageMap, rowMap);
+        if (attrs["data-mention"] && !members.has(attrs["data-mention"]))
+          delete attrs["data-mention"];
+        else if (attrs["data-mention"]) attrs["data-mention"] = person(attrs["data-mention"]);
+        return { tagName, attribs: attrs };
+      });
+    const rewriteFields = (fields: Field[]) =>
+      copiedRequiredRules(fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f)), rowMap);
+    const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
+      Object.fromEntries(
+        Object.entries(values).map(([key, value]) => {
+          const f = fields.find((f) => f.id === key);
+          if (f?.type === "relation") {
+            const ids = Array.isArray(value)
+              ? value
+              : typeof value === "string"
+                ? [value]
+                : [];
+            const mapped = ids
+              .map((v) => rowMap.get(String(v)))
+              .filter(Boolean);
+            omittedRelations += ids.length - mapped.length;
+            return [key, mapped];
+          }
+          // Several people (#535): each one that is a member.
+          if (f?.type === "person" && Array.isArray(value))
+            return [key, value.filter((v): v is string => typeof v === "string" && members.has(v)).map((v) => person(v))];
+          if (f?.type === "person")
+            return [
+              key,
+              typeof value === "string" && members.has(value) ? person(value) : "",
+            ];
+          if (f?.type === "files")
+            return [key, mapFileCell(value, rewriteUrl)];
+          if (!data.formattedText && typeof value === "string" && isFormattedText(f, fields))
+            return [key, escapeInline(value)];
+          return [key, value];
+        }),
+      );
+    // What takes long goes before the transaction, which holds up everybody's
+    // requests on SQLite: the documents get their editor state and, right
+    // before it, the files their place (moved from the unpacked archive).
+    await transaction(async () => await enforceUserStorage(user, importedBytes));
+    const prepared = await preparedDocuments(data.pages, rewriteHtml);
+    const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
+    mkdirSync(dir, { recursive: true });
+    for (const f of data.files) {
+      const path = resolve(dir, fileMap.get(f.id)!);
+      const entry = entries.get(`files/${f.id}`)!;
+      written.push(path);
+      if (Buffer.isBuffer(entry)) await writeFile(path, entry, { flag: "wx" });
+      else await storeFile(entry.path, path);
+    }
     return await transaction(async () => {
       await requireMember(user, wid, "editor");
       const quota = await quotaCheckpoint(wid);
       await enforceUserStorage(user, importedBytes);
-      const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
-        rowMap = new Map(
-          data.pages.flatMap(
-            // Views name record templates too (#2004).
-            (p) => [...(p.database?.rows || []), ...(p.database?.templates || [])].flatMap((r) => (r.id ? [[r.id, id()] as const] : [])),
-          ),
-        ),
-        fileMap = new Map(data.files.map((f) => [f.id, id()])),
-        spaceMap = new Map(data.spaces.map((s) => [s.id, id()]));
-      const pairIds = new Map<string, string>();
-      const remapPairs = (input: unknown) =>
-        z
-          .array(relationPairSchema)
-          .max(20000)
-          .parse(input)
-          .filter((p) => pageMap.has(p.left_page) && pageMap.has(p.right_page))
-          .map((p) => {
-            if (!pairIds.has(p.id)) pairIds.set(p.id, id());
-            return {
-              ...p,
-              id: pairIds.get(p.id)!,
-              left_page: pageMap.get(p.left_page)!,
-              right_page: pageMap.get(p.right_page)!,
-            };
-          });
-      for (const p of data.pages)
-        if (p.kind === "database")
-          for (const snapshot of p.snapshots) {
-            let payload;
-            try {
-              payload = z
-                .object({
-                  database: z.object({
-                    fields: z.array(field),
-                    views: z.array(view),
-                  }),
-                  rows: z
-                    .array(
-                      z.object({
-                        id: uid,
-                        cells,
-                        position: z.number().finite().default(0),
-                        content: html.optional(),
-                      }),
-                    )
-                    .max(MAX_ARCHIVE_ROWS),
-                })
-                .parse(JSON.parse(snapshot.html));
-            } catch {
-              throw new HttpError(400, "Ungültige Datenbankversion im Archiv.");
-            }
-            for (const row of payload.rows)
-              if (!rowMap.has(row.id)) rowMap.set(row.id, id());
-          }
-      const members = new Set(
-        (await all<{ user_id: string }>(
-          "SELECT user_id FROM members WHERE workspace_id=?",
-          wid,
-        )).map((m) => m.user_id),
-      );
-      // An archive from elsewhere: the exporter's own references (their
-      // assignments, mentions) become the importer's. Within the same
-      // workspace they stay with the exporter.
-      const foreign = data.exportedBy && !members.has(data.exportedBy) ? data.exportedBy : null;
-      if (foreign) members.add(foreign);
-      const person = (value: string) => (value === foreign ? user.id : value);
-      let omittedRelations = 0;
-      const rewriteUrl = (value: string) =>
-        value
-          .replace(/(\/api\/files\/)([\w-]+)/g, (match, prefix, fid) =>
-            fileMap.has(fid) ? prefix + fileMap.get(fid) : match,
-          )
-          .replace(/(\/?#page=)([\w-]+)/g, (match, prefix, pid) =>
-            pageMap.has(pid) ? prefix + pageMap.get(pid) : match,
-          )
-          // Links to a record: "#page=…&row=…".
-          .replace(/(#page=[\w-]+&(?:amp;)?row=)([\w-]+)/g, (match, prefix, rid) =>
-            rowMap.has(rid) ? prefix + rowMap.get(rid) : match,
-          );
-      const rewriteHtml = (value: string) =>
-        cleanHtml(value, (tagName, attribs) => {
-          const attrs = remapLinkedAttributes(
-            { ...attribs },
-            pageMap,
-            rowMap,
-            (source) => data.pages.find((p) => p.id === source)?.database,
-          );
-          for (const key of ["href", "src", "data-pdf", "data-model"])
-            if (attrs[key]) attrs[key] = rewriteUrl(attrs[key]);
-          remapBlockAttributes(attrs, pageMap, spaceMap);
-          remapRecordValue(attrs, pageMap, rowMap);
-          if (attrs["data-mention"] && !members.has(attrs["data-mention"]))
-            delete attrs["data-mention"];
-          else if (attrs["data-mention"]) attrs["data-mention"] = person(attrs["data-mention"]);
-          return { tagName, attribs: attrs };
-        });
-      const rewriteFields = (fields: Field[]) =>
-        copiedRequiredRules(fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f)), rowMap);
-      const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
-        Object.fromEntries(
-          Object.entries(values).map(([key, value]) => {
-            const f = fields.find((f) => f.id === key);
-            if (f?.type === "relation") {
-              const ids = Array.isArray(value)
-                ? value
-                : typeof value === "string"
-                  ? [value]
-                  : [];
-              const mapped = ids
-                .map((v) => rowMap.get(String(v)))
-                .filter(Boolean);
-              omittedRelations += ids.length - mapped.length;
-              return [key, mapped];
-            }
-            // Several people (#535): each one that is a member.
-            if (f?.type === "person" && Array.isArray(value))
-              return [key, value.filter((v): v is string => typeof v === "string" && members.has(v)).map((v) => person(v))];
-            if (f?.type === "person")
-              return [
-                key,
-                typeof value === "string" && members.has(value) ? person(value) : "",
-              ];
-            if (f?.type === "files")
-              return [key, mapFileCell(value, rewriteUrl)];
-            if (!data.formattedText && typeof value === "string" && isFormattedText(f, fields))
-              return [key, escapeInline(value)];
-            return [key, value];
-          }),
-        );
-      const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
-      mkdirSync(dir, { recursive: true });
-      for (const f of data.files) {
-        const path = resolve(dir, fileMap.get(f.id)!);
-        const entry = entries.get(`files/${f.id}`)!;
-        if (Buffer.isBuffer(entry)) writeFileSync(path, entry, { flag: "wx" });
-        else copyFileSync(entry.path, path, fsConstants.COPYFILE_EXCL);
-        written.push(path);
-        await publishUpload(fileMap.get(f.id)!);
-      }
+      for (const f of data.files) await publishUpload(fileMap.get(f.id)!);
       // Imported spaces go to the end of the workspace in the archive's
       // order (lib/space-order.ts; the insert trigger places each last).
       const spacesInOrder = data.spaces.every((s) => s.position !== undefined)
@@ -1806,7 +1830,7 @@ async function importEntries(
             rowMap,
           );
         } else {
-          const stored = storedDocument(rewriteHtml(p.html!));
+          const stored = prepared.get(p)!;
           await run(
             "INSERT INTO documents(page_id,state,html,generation) VALUES(?,?,?,?)",
             pid,
@@ -1861,8 +1885,7 @@ async function importEntries(
           let html = snap.html,
             state: Uint8Array | null = null;
           if (p.kind === "document" || p.kind === "journal") {
-            html = rewriteHtml(html);
-            state = htmlState(html);
+            ({ html, state } = prepared.get(snap)!);
           } else {
             try {
               const payload = JSON.parse(html);

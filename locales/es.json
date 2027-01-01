@@ -22690,6 +22690,7 @@
   "upload woff2 ttf otf": "subir woff2 ttf otf",
   "Upload ZIP": "Subir ZIP",
   "upload zip versions custom blocks": "upload zip versions custom blocks subir versiones bloques propios",
+  "Upload: {0}": "Subida: {0}",
   "Upload: HTTP {0}": "Subida: HTTP {0}",
   "uploaded": "subida",
   "Uploaded": "Subido",

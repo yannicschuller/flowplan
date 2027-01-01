@@ -15,7 +15,8 @@
 // One account may have at most MAX_PER_OWNER jobs running or waiting
 // (#504, `owner`): beyond it 429, so that nobody fills the queue for the
 // whole instance. A waiting job whose request was aborted (`signal`)
-// leaves the queue.
+// leaves the queue; an export that runs already ends with its thread, so
+// that a closed tab does not hold a thread and one of the person's places.
 //
 // A worker thread reads the database on a connection of its own
 // (lib/db-driver/context.ts readerThread: SQLite read-only as a WAL reader,
@@ -261,12 +262,7 @@ function start(p: Pool, slot: Slot, job: Job) {
   // A running job keeps the process alive (scripts, tests); an idle thread does not.
   slot.worker.ref();
   slot.timer = setTimeout(() => {
-    if (slot.job !== job) return;
-    slot.job = null;
-    p.slots.delete(slot);
-    job.reject(new Error(TIMEOUT_MESSAGE));
-    void slot.worker.terminate().catch(() => {});
-    pump(p);
+    if (slot.job === job) cut(p, slot, new Error(TIMEOUT_MESSAGE));
   }, job.timeoutMs);
   slot.timer.unref?.();
   const message: JobMessage = { id: job.id, name: job.name, args: job.args, locale: job.locale };
@@ -280,6 +276,20 @@ function start(p: Pool, slot: Slot, job: Job) {
     finish(p, slot);
   }
 }
+
+// Ends a running job together with its thread; the next one gets a new one.
+function cut(p: Pool, slot: Slot, error: Error) {
+  const job = slot.job;
+  slot.job = null;
+  p.slots.delete(slot);
+  if (slot.timer) clearTimeout(slot.timer);
+  job?.reject(error);
+  void slot.worker.terminate().catch(() => {});
+  pump(p);
+}
+// Work that only reads and leaves nothing behind: ended with its thread
+// when the request is gone. Everything else finishes.
+const CUT_WHEN_ABORTED = /^export\./;
 
 // Gives waiting jobs to free threads, starting threads up to the limit.
 function pump(p: Pool) {
@@ -316,7 +326,8 @@ function pump(p: Pool) {
 // most MAX_PER_OWNER jobs running or waiting, beyond that 429. Work of the
 // instance itself (scheduled exports) has none and is not counted.
 // `signal`: the request's abort signal – a waiting job whose request was
-// aborted leaves the queue (a running one finishes).
+// aborted leaves the queue, a running export is ended (CUT_WHEN_ABORTED;
+// other jobs finish).
 export type PoolJobOptions = { owner?: string; signal?: AbortSignal };
 export function offThread<T>(
   name: WorkerJobName,
@@ -376,9 +387,12 @@ function poolJob<T>(
     const queued = job(settled(resolve), settled(reject));
     function abort() {
       const at = p.queue.indexOf(queued);
-      if (at < 0) return;
-      p.queue.splice(at, 1);
-      queued.reject(new HttpError(499, ABORTED_MESSAGE));
+      if (at >= 0) {
+        p.queue.splice(at, 1);
+        return queued.reject(new HttpError(499, ABORTED_MESSAGE));
+      }
+      const slot = [...p.slots].find((one) => one.job === queued);
+      if (slot && CUT_WHEN_ABORTED.test(name)) cut(p, slot, new HttpError(499, ABORTED_MESSAGE));
     }
     signal?.addEventListener("abort", abort, { once: true });
     p.queue.push(queued);

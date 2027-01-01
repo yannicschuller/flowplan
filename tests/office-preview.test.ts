@@ -9,7 +9,7 @@
 // (tests/helpers/office-fixtures.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
@@ -315,6 +315,49 @@ test("the routes: the download's permissions, old formats refused, the size limi
     if (previous === undefined) delete process.env.FLOWPLAN_OFFICE_PREVIEW_MB;
     else process.env.FLOWPLAN_OFFICE_PREVIEW_MB = previous;
   }
+});
+
+test("the pictures of a preview do not read the document again: known by their tag, kept by its version", async (t) => {
+  const pres = await file("vortrag.pptx", await deck());
+  const path = join(uploads, pres);
+  const image = async (name: string, tag?: string) =>
+    await officeImageResponse(new Request(`http://localhost/api/files/x/office/image?name=${encodeURIComponent(name)}`, { headers: tag ? { "if-none-match": tag } : {} }), await readableFile(viewer, pres));
+  // Changed on the disk under the same version: whoever reads it notices.
+  const change = (edit: (bytes: Buffer) => void) => {
+    const bytes = Buffer.from(original);
+    edit(bytes);
+    writeFileSync(path, bytes);
+    utimesSync(path, 1_700_000_000, 1_700_000_000);
+  };
+  const original = readFileSync(path);
+  // A failed read is not kept.
+  change((bytes) => void bytes.fill(0));
+  await refused(image("ppt/media/chart.png"), 422);
+  change(() => {});
+  // Asked for at once, without the preview before.
+  const [chart, logo] = await Promise.all([image("ppt/media/chart.png"), image("ppt/media/logo.jpeg")]);
+  assert.deepEqual([chart.status, logo.status], [200, 200]);
+  const tag = chart.headers.get("etag")!;
+  assert.notEqual(tag, logo.headers.get("etag"));
+  // The slides can no longer be read, the pictures can: hours later too.
+  change((bytes) => {
+    let at = 0;
+    while ((at = bytes.indexOf("ppt/slides/", at + 1)) >= 0) if (bytes.readUInt32LE(at - 30) === 0x04034b50) bytes.fill(0xff, at + bytes.readUInt16LE(at - 4) + bytes.readUInt16LE(at - 2), at + bytes.readUInt16LE(at - 4) + 20);
+  });
+  await assert.rejects(readOffice(readFileSync(path), "vortrag.pptx"));
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 3 * 3600_000 });
+  assert.deepEqual(Buffer.from(await (await image("ppt/media/chart.png")).arrayBuffer()), PNG);
+  await refused(image("ppt/media/unused.png"), 404);
+  t.mock.timers.reset();
+  // The same tag needs no look into the file.
+  change((bytes) => void bytes.fill(0));
+  const same = await image("ppt/media/chart.png", tag);
+  assert.deepEqual([same.status, same.headers.get("etag"), same.headers.get("cache-control")], [304, tag, "private, no-cache"]);
+  // A new version has other tags, and its own pictures.
+  writeFileSync(path, original);
+  const renewed = await image("ppt/media/chart.png", tag);
+  assert.equal(renewed.status, 200);
+  assert.notEqual(renewed.headers.get("etag"), tag);
 });
 
 test("published pages: the preview and its pictures have the checks of the published file", async () => {
