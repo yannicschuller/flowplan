@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Kalenderwochen in den kleinen Kalendern: Ein Schalter in „Darstellung & Sprache“ zeigt die Wochennummern in der Seitenleiste, im Monat der Startseite und in jeder Datumsauswahl.",
+  "en": "Week numbers in the small calendars: a switch in “Appearance & language” shows them in the sidebar, the start page's month and every date picker.",
+  "fr": "Numéros de semaine dans les petits calendriers : une option dans « Apparence et langue » les affiche dans la barre latérale, dans le mois de la page d’accueil et dans chaque sélecteur de date.",
+  "zh": "小日历显示周数：在“外观与语言”中打开开关后，侧边栏、起始页的月历和每个日期选择器都会显示周数。",
+  "issues": [
+    1904
+  ]
+}

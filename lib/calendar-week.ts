@@ -8,7 +8,7 @@
 // Except by ISO, the last days of December can therefore already be in
 // week 1. Pure (tests/calendar-week.test.ts).
 import { addDays, weekdayOf } from "./date-grid";
-import { DAY, isoWeek } from "./timeline-scale";
+import { DAY, isoWeek } from "./iso-week";
 
 const FIRST = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 } as const;
 export type WeekFirstDay = keyof typeof FIRST;

@@ -585,6 +585,8 @@ export type Bootstrap = {
   taskDoneSound?: boolean;
   // "Uhrzeit" (#986, lib/clock-pref.ts).
   clock?: import("./clock-pref").ClockPref;
+  // "Kalenderwochen" in the small calendars (#1904, lib/week-numbers-pref.ts).
+  weekNumbers?: boolean;
   // The clock the person's devices last reported (#1276, lib/user-clock.ts).
   deviceHours24?: boolean | null;
   // … and their time zone (#1994).
