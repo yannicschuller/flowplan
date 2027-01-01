@@ -184,8 +184,13 @@ export function useRowWindow({
     asked.current = "";
     setBusy(false);
     revived.current = true;
-    onRowsRef.current?.(() => ({ rows: kept.rows, info: kept.info }));
-  }, [active, all, current, cursor]);
+    onRowsRef.current?.((rows) => {
+      // A record changed in the window since is newer there.
+      const versions = new Map(kept.rows.map((r) => [r.id, r.version]));
+      const changed = rows.filter((r) => r.version >= (versions.get(r.id) ?? 0));
+      return { rows: mergeDelta(kept.rows, { changed, removed: [] }, pageId, role), info: kept.info };
+    });
+  }, [active, all, current, cursor, pageId, role]);
   useEffect(() => {
     // (The effect of the drawing before they were there.)
     const back = revived.current;

@@ -211,3 +211,23 @@ test("back on the table before every record has come: it stays, and they are giv
   assert.equal((await next(every)).url.searchParams.get("after"), null);
   await page.end();
 });
+
+test("back on the board, a record changed in the table is there as it was changed", async () => {
+  const page = await large(board, [table, board]);
+  await page.tab("Board");
+  await (await next(every)).answer({ total, offset: 0, rows: range(0, total), cursor: `1.${PRINT}` });
+  await until(() => assert.equal(page.now().rows.length, total));
+  await page.tab("Tabelle");
+  await (await next(window)).answer({ total, offset: 0, rows: range(0, 200), cursor: `1.${PRINT}` });
+  await pass(60);
+  await page.draw({
+    data: { ...page.now().data, rowsCursor: `2.${PRINT}` },
+    rows: page.now().rows.map((r) => (r.id === id(2) ? { ...r, version: 2, cells: { ...r.cells, title: "Neu benannt" } } : r)),
+  });
+  await page.tab("Board");
+  const rows = page.now().rows;
+  assert.equal(rows.length, total);
+  assert.equal(rows[2].cells.title, "Neu benannt");
+  assert.match(text(page.host.querySelector(".board")!), /Neu benannt/);
+  await page.end();
+});
