@@ -23,6 +23,7 @@ import { onFileContent, useFileContent } from "./file-content";
 import { useViewerEntry } from "./use-viewer-entry";
 import { sharedDocuments } from "@/lib/shared-documents";
 import { turns } from "@/lib/turns";
+import { preparePrint } from "./print-ready";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -171,7 +172,9 @@ export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.c
 // hundred PDFs loads those near the screen, three at a time, and lets go of
 // each once its page is drawn.
 const thumbnailTurn = turns(3);
-const THUMBNAIL_MARGIN = "300px 0px";
+// From the edge of the screen, or of what scrolls in it (browsers that do not
+// know `scrollMargin` load one as soon as it shows).
+const THUMBNAIL_NEAR = { rootMargin: "300px 0px", scrollMargin: "300px 0px" };
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
@@ -188,17 +191,15 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
     const el = canvas.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") return setNear(true);
-    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { rootMargin: THUMBNAIL_MARGIN });
+    const observer = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), THUMBNAIL_NEAR);
     observer.observe(el);
     return () => observer.disconnect();
   }, [failed]);
-  useEffect(() => {
-    if (!near || drawn.current === wanted) return;
-    let waiting = true;
-    void (async () => {
+  // `waiting`: still wanted when its turn comes, not scrolled past or gone.
+  const draw = useCallback(
+    async (waiting: () => boolean) => {
       const done = await thumbnailTurn();
-      // Scrolled past, or gone, before its turn came.
-      if (!waiting || drawn.current === wanted) return done();
+      if (!waiting() || drawn.current === wanted) return done();
       const held = borrowPdf(src);
       try {
         const doc = await held.doc;
@@ -211,11 +212,21 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
         held.release();
         done();
       }
-    })();
+    },
+    [src, width, wanted],
+  );
+  useEffect(() => {
+    // `failed`: another file takes the place of one that did not load only
+    // once its canvas is there.
+    if (!near || failed || drawn.current === wanted) return;
+    let waiting = true;
+    void draw(() => waiting);
     return () => {
       waiting = false;
     };
-  }, [near, src, width, wanted]);
+  }, [near, failed, wanted, draw]);
+  // A page is printed with the previews nobody has scrolled to as well.
+  useEffect(() => preparePrint({ element: () => canvas.current, draw, done: () => drawn.current === wanted }), [draw, wanted]);
   // An upright A4 page until it is drawn: most are, and nothing moves then.
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} width={width} height={Math.round(width * Math.SQRT2)} className="pdf-thumb" />;
 }
@@ -367,17 +378,17 @@ export const fileLink = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY
 // The inline viewers of static PDF blocks at full width, by their element;
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();
+// The previews not drawn yet, and how to stop waiting for them.
+const undrawn = new Map<HTMLElement, () => void>();
 function onceNear(el: Element, then: () => void) {
-  if (typeof IntersectionObserver === "undefined") return then();
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      then();
-    },
-    { rootMargin: THUMBNAIL_MARGIN },
-  );
+  if (typeof IntersectionObserver === "undefined") return void then();
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    then();
+  }, THUMBNAIL_NEAR);
   observer.observe(el);
+  return observer;
 }
 // Static PDF blocks (read-only pages, published pages) get their preview:
 // the first page, or at full width (#1000) and with all pages (#2001) the
@@ -388,6 +399,7 @@ function decorate(root: ParentNode, locale: Locale) {
       inlineRoots.delete(host);
       inline.unmount();
     }
+  for (const [canvas, stop] of undrawn) if (!canvas.isConnected) stop();
   for (const block of root.querySelectorAll<HTMLElement>(".pdf-block[data-pdf]:not([data-ready])")) {
     if (block.closest(".ProseMirror")) continue;
     block.dataset.ready = "true";
@@ -412,13 +424,25 @@ function decorate(root: ParentNode, locale: Locale) {
     canvas.width = 260;
     canvas.height = Math.round(260 * Math.SQRT2);
     block.prepend(canvas);
-    onceNear(canvas, async () => {
-      const done = await thumbnailTurn();
-      const held = borrowPdf(src);
-      await held.doc.then((doc) => renderPage(doc, 1, canvas, 260)).catch(() => canvas.remove());
-      held.release();
-      done();
-    });
+    let drawing: Promise<void> | undefined;
+    const draw = () =>
+      (drawing ??= (async () => {
+        const done = await thumbnailTurn();
+        const held = borrowPdf(src);
+        await held.doc.then((doc) => renderPage(doc, 1, canvas, 260)).catch(() => canvas.remove());
+        held.release();
+        done();
+        stop();
+      })());
+    const observer = onceNear(canvas, draw);
+    // Printed without having been seen, too.
+    const printed = preparePrint({ element: () => canvas, draw });
+    const stop = () => {
+      observer?.disconnect();
+      printed();
+      undrawn.delete(canvas);
+    };
+    undrawn.set(canvas, stop);
   }
 }
 

@@ -68,22 +68,6 @@ test("documents: a new version is read again; who shows the old one has it until
   assert.deepEqual(closed, ["a 1"]);
 });
 
-test("closing one PDF leaves the connection to the worker for the others", async () => {
-  const lib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const { samplePdf } = await import("./helpers/pdf");
-  const worker = new lib.PDFWorker({});
-  const open = (title: string) => lib.getDocument({ data: new Uint8Array(samplePdf([title])), worker, verbosity: 0 }).promise;
-  const first = await open("One");
-  const closing = first.loadingTask.destroy();
-  // One that loads meanwhile, and one after.
-  const second = await open("Two");
-  await closing;
-  assert.equal(worker.destroyed, false);
-  assert.equal(second.numPages, 1);
-  assert.equal((await open("Three")).numPages, 1);
-  worker.destroy();
-});
-
 test("thumbnails: only near the screen, three at a time", async () => {
   const win = new Window({ url: "https://flowplan.test/" });
   const asked: { url: string; answer: (status: number) => void }[] = [];
@@ -114,7 +98,8 @@ test("thumbnails: only near the screen, three at a time", async () => {
   const React = await import("react");
   const { act } = React;
   const { createRoot } = await import("react-dom/client");
-  const { PdfThumbnail } = await import("../components/pdf-viewer");
+  const { PdfThumbnail, PdfViewerHost } = await import("../components/pdf-viewer");
+  const { printNeedsTime, printReady } = await import("../components/print-ready");
   const file = (n: number) => `/api/files/00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const root = createRoot(win.document.body.appendChild(win.document.createElement("div")) as unknown as HTMLElement);
   const settle = () => act(async () => void (await tick()));
@@ -138,5 +123,68 @@ test("thumbnails: only near the screen, three at a time", async () => {
   await settle();
   await settle();
   assert.deepEqual(asked.map((a) => a.url), [0, 1, 2, 4, 5, 3].map(file));
+
+  // Printed, the page has the previews nobody scrolled to as well: in the
+  // editor and in a read-only page.
+  const body = win.document.body as unknown as HTMLElement;
+  const answer = async () => {
+    await settle();
+    await act(async () => asked.forEach((a) => a.answer(404)));
+    await settle();
+  };
+  await answer();
+  const readOnly = win.document.createElement("div");
+  readOnly.innerHTML = [20, 21].map((n) => `<div class="pdf-block" data-pdf="${file(n)}" data-display="compact"></div>`).join("");
+  win.document.body.append(readOnly);
+  const host = createRoot(win.document.body.appendChild(win.document.createElement("div")) as unknown as HTMLElement);
+  await act(async () => host.render(React.createElement(PdfViewerHost)));
+  await settle();
+  assert.equal(readOnly.querySelectorAll("canvas").length, 2);
+  assert.equal(asked.length, 6, "not before");
+  assert.equal(printNeedsTime(body), true);
+  const ready = printReady(body, 5_000);
+  for (let i = 0; i < 3; i++) await answer();
+  await act(async () => await ready);
+  assert.deepEqual(asked.slice(6).map((a) => a.url), [6, 7, 8, 9, 20, 21].map(file));
+  assert.equal(printNeedsTime(body), false, "nothing is missing any more");
+  await act(async () => host.unmount());
   await act(async () => root.unmount());
+});
+
+// With the page's own loading code (the globals of the test above), and
+// pdf.js's worker behind a channel in place of a browser's worker.
+test("closing PDFs leaves the connection to the worker for the others", async (t) => {
+  const { samplePdf } = await import("./helpers/pdf");
+  // @ts-expect-error the worker's file has no types
+  const { WorkerMessageHandler } = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  let workers = 0;
+  class ChannelWorker {
+    private channel = new MessageChannel();
+    constructor() {
+      workers++;
+      t.after(() => this.channel.port1.close());
+      WorkerMessageHandler.initializeFromPort(this.channel.port2);
+    }
+    postMessage = (data: unknown, transfer: Transferable[] = []) => this.channel.port1.postMessage(data, transfer);
+    addEventListener(type: string, listener: EventListener, options?: AddEventListenerOptions) {
+      this.channel.port1.addEventListener(type, listener, options);
+      this.channel.port1.start();
+    }
+    terminate() {}
+  }
+  Object.assign(globalThis, { Worker: ChannelWorker, fetch: async (url: string) => new Response(new Uint8Array(samplePdf([url]))) });
+  const { borrowPdf } = await import("../components/pdf-viewer");
+  const open = async (n: number) => {
+    const held = borrowPdf(`/api/files/10000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    return { held, doc: await held.doc };
+  };
+  const shown = await open(0);
+  const first = await open(1);
+  first.held.release();
+  // More than stay: the first ones are closed while others load.
+  for (let n = 2; n < 8; n++) (await open(n)).held.release();
+  const late = await open(8);
+  assert.equal(first.doc.loadingTask.destroyed, true);
+  for (const { doc } of [shown, late]) assert.equal((await doc.getPage(1)).pageNumber, 1);
+  assert.equal(workers, 1);
 });
