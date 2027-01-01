@@ -46,6 +46,7 @@ export class ImapError extends Error {
 
 /** A piece of a command: plain text (already safe) or a literal. */
 type Piece = string | { literal: Uint8Array };
+const LITERAL_PIECE = 256 * 1024;
 
 export interface Mailbox {
   /** The name as the server spells it (modified UTF-7), for commands. */
@@ -356,13 +357,20 @@ export class ImapClient {
     result.catch(() => undefined);
     const timeoutMs = this.options.commandTimeoutMs ?? 120_000;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let expire = () => {};
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
+      expire = () => {
         const error = new ImapError("TIMEOUT", `${name} timed out`, null, name);
         this.fail(error);
         reject(error);
-      }, timeoutMs);
+      };
     });
+    timeout.catch(() => undefined);
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(expire, timeoutMs);
+    };
+    wait();
     try {
       const literalPlus = this.has("LITERAL+");
       const literalMinus = this.has("LITERAL-");
@@ -375,15 +383,15 @@ export class ImapClient {
         const length = piece.literal.length;
         const nonSync = literalPlus || (literalMinus && length <= 4096);
         text += `{${length}${nonSync ? "+" : ""}}\r\n`;
-        if (!nonSync) {
-          const ready = new Promise<string>((resolve) => (this.continuation = resolve));
-          await this.stream.write(utf8(text));
-          text = "";
-          await Promise.race([ready, result, timeout]);
-          await this.stream.write(piece.literal);
-        } else {
-          await this.stream.write(concatBytes([utf8(text), piece.literal]));
-          text = "";
+        const ready = nonSync ? null : new Promise<string>((resolve) => (this.continuation = resolve));
+        await this.stream.write(utf8(text));
+        text = "";
+        if (ready) await Promise.race([ready, result, timeout]);
+        // The time is for getting on, not for all of a large mail on a slow line.
+        for (let at = 0; at < length; at += LITERAL_PIECE) {
+          if (this.closedWith) throw this.closedWith;
+          await this.stream.write(piece.literal.subarray(at, at + LITERAL_PIECE));
+          wait();
         }
       }
       if (respond) {

@@ -475,3 +475,30 @@ test("the newest messages by position: counted once an IDLE has ended, which may
   assert.match(server.log.at(-1)!, / FETCH 6:\* \(UID FLAGS\)$/);
   imap.close();
 });
+
+test("a large message on a slow line: the time allowed is for getting on, not for all of it", async () => {
+  const { client, appended, done } = session();
+  // Every write takes 30 ms, and from `stuck` on for ever.
+  let stuck = Infinity;
+  let writes = 0;
+  const closed = Promise.withResolvers<void>();
+  const slow = {
+    read: () => client.read(),
+    close: () => (client.close(), closed.resolve()),
+    write: async (bytes: Uint8Array) => {
+      if (++writes > stuck) return closed.promise;
+      await new Promise((r) => setTimeout(r, 30));
+      await client.write(bytes);
+    },
+  };
+  const imap = await ImapClient.connect(slow, { commandTimeoutMs: 150 });
+  await imap.login("me@example.com", "x");
+  const message = new Uint8Array(3 << 20).map((_, i) => i % 251);
+  const started = Date.now();
+  assert.ok(await imap.append("INBOX", message));
+  assert.ok(Date.now() - started > 300);
+  assert.ok(Buffer.from(appended[0]).equals(message));
+  stuck = writes + 4;
+  await assert.rejects(imap.append("INBOX", message), { status: "TIMEOUT" });
+  await done.catch(() => undefined); // the server was still reading
+});
