@@ -560,7 +560,8 @@ test("a request lapses after two minutes; the last one left completes it", async
   await store.joinCall(ben, ctx, bc);
   const t0 = Date.now();
   const r = await recording.requestRecording(mara, call.id, mc, { kind: "audio" }, t0);
-  // (Ben's tab stays alive meanwhile.)
+  // (Their tabs are there, and Ben's stays alive meanwhile.)
+  await store.keepalive(mara, call.id, mc, t0);
   await store.keepalive(ben, call.id, bc, t0 + 60_000);
   await store.keepalive(mara, call.id, mc, t0 + rules.CONSENT_MS + 1);
   assert.equal((await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", r.id))!.status, "expired");
@@ -649,6 +650,8 @@ test("breakout rooms: split, keep the relay inside each room, timer brings every
   await store.joinCall(ida, ctx, ic);
   await fails(() => media.openBreakouts(vera, call.id, vc, { rooms: 2 }), 403);
   const t0 = Date.now();
+  // Their tabs are there: a place nobody came to ends before the minute is over.
+  for (const [p, c] of [[mara, mc], [vera, vc], [ida, ic]] as const) await store.keepalive(p, call.id, c, t0);
   const veraTab = tab(call.id, vera, vc);
   await media.openBreakouts(mara, call.id, mc, { rooms: 2, mode: "manual", assign: { [vera.id]: 1, [ida.id]: 2 }, minutes: 1, message: "Eine Minute" }, t0);
   assert.equal(veraTab.of("broadcast").length, 1);
