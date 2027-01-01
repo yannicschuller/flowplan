@@ -606,7 +606,7 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
     // The links to the tags' pages: large enough for the shortest name too,
     // and hit from one end to where the ✕ begins (its round edge lies over
     // the last two pixels).
-    const small = await bar.locator("button.page-tag-name").evaluateAll((names) => names.map((name) => name.getBoundingClientRect()).filter((r) => r.width < 24 || r.height < 24).length);
+    const small = await bar.locator("button.page-tag-name").evaluateAll((names) => names.map((name) => name.getBoundingClientRect()).filter((r) => r.width < 25 || r.height < 24).length);
     expect(small).toBe(0);
     const covered = await bar.locator("button.page-tag-name").evaluateAll((names) =>
       names
@@ -652,7 +652,8 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
   await page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("button", { name: /^Labels: .*, ändern$/ }).click();
   const chosen = page.getByRole("group", { name: "Gewählt: Labels" });
   await expect(chosen).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  // A tap that only tries waits until the sheet has come up and stands still.
+  await chosen.locator(".page-tag-remove").first().tap({ trial: true });
   await check(chosen.locator(".page-tag-remove"), options.length, "24×24");
 
   // The saved views of "Meine Aufgaben".

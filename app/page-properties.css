@@ -89,11 +89,20 @@ button.page-tag {
 /* The link to the tag's pages reaches from the chip's edge to the ✕: a tag
    of one or two letters is large enough to hit as well (WCAG 2.5.8). */
 button.page-tag-name {
-  min-width: 24px;
+  /* One of them lies under the ✕. */
+  min-width: 25px;
   min-height: 24px;
   margin-inline-start: -9px;
   padding-inline-start: 9px;
   text-align: start;
+}
+/* On touch screens the ✕ of the chip before reaches 5 px into this one
+   (below): the link starts after that. */
+@media (pointer: coarse) {
+  button.page-tag-name {
+    margin-inline-start: -4px;
+    padding-inline-start: 4px;
+  }
 }
 button.page-tag {
   padding: 0 9px;

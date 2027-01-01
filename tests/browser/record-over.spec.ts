@@ -139,7 +139,7 @@ test.describe("while the record still loads", () => {
       code = new Promise<void>((done) => (come = done));
     let seen = 0,
       arrived = false;
-    await page.route("**/_next/static/chunks/**", async (route) => {
+    await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
       const response = await route.fetch();
       const body = await response.text();
       const held = body.includes("occurrence-banner");
@@ -151,7 +151,7 @@ test.describe("while the record still loads", () => {
       await route.fulfill({ response, body });
       if (held) arrived = true;
     });
-    await page.goto("/#home", { waitUntil: "domcontentloaded" });
+    await page.goto("/#home");
     const entry = page.locator('[data-widget-id="trips"]').getByRole("button", { name: /Lisbon/ }).first();
     await expect(entry).toBeVisible({ timeout: 30_000 });
     const home = await hash(page);
@@ -174,6 +174,8 @@ test.describe("while the record still loads", () => {
     // And it opens as usual.
     await entry.click();
     await expect(page.getByRole("dialog", { name: "Eintrag „Lisbon“" })).toBeVisible();
+    // Other parts may still be on their way.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
 

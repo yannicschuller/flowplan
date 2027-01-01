@@ -149,6 +149,8 @@ test("an incoming call is accepted and declined with keys, also while writing", 
     await page.keyboard.press("Control+Alt+Shift+J");
     await expect(card).toHaveCount(0);
     await expect.poll(() => place(page)).toContain(meeting);
+    // The overview stays open over the call until it is closed.
+    await dialog.getByRole("button", { name: "Schließen" }).click();
     await hangUp(page);
 
     // The ring may also start while a new combination is being recorded: the
