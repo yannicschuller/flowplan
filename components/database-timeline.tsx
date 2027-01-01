@@ -1,5 +1,5 @@
 "use client";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dateFormatter, LOCALE_TAG } from "@/lib/locale-tag";
 import { fieldWritable, recordWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useT } from "./i18n";
 import { Select } from "./select";
@@ -457,10 +457,10 @@ export default function DatabaseTimeline({
     day: number,
     options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
   ) =>
-    new Date(day * DAY).toLocaleDateString(LOCALE_TAG, {
+    dateFormatter(LOCALE_TAG, {
       ...options,
       timeZone: "UTC",
-    });
+    }).format(day * DAY);
   useEffect(() => {
     const current = dragging.current;
     if (

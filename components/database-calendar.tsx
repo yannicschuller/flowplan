@@ -1,5 +1,5 @@
 "use client";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dayText, LOCALE_TAG } from "@/lib/locale-tag";
 import { fieldWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
@@ -717,7 +717,7 @@ export default function DatabaseCalendar({
       days[days.length - 1]
     : undefined;
   const dayLabel = (date: string) =>
-    Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, {
+    dayText(date, LOCALE_TAG, {
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -759,7 +759,7 @@ export default function DatabaseCalendar({
   // grid changes (within a month not even its heading).
   function show(date: string) {
     setAnchor(date);
-    const month = Temporal.PlainDate.from(date).toLocaleString(LOCALE_TAG, { month: "long", year: "numeric" });
+    const month = dayText(date, LOCALE_TAG, { month: "long", year: "numeric" });
     announce(config.mode === "month" ? month : config.mode === "week" ? `${t("Kalenderwoche", "Calendar week")} ${weekOf(date)}, ${month}` : dayLabel(date));
   }
   const undated = rows.filter((r) => !ranges.get(r.id));
@@ -796,7 +796,7 @@ export default function DatabaseCalendar({
             <CaretRight />
           </button>
           <h2>
-            {Temporal.PlainDate.from(anchor).toLocaleString(LOCALE_TAG, {
+            {dayText(anchor, LOCALE_TAG, {
               month: "long",
               year: "numeric",
             })}
@@ -1140,7 +1140,8 @@ export default function DatabaseCalendar({
                         aria-current={day.date === today ? "date" : undefined}
                       >
                         <strong>
-                          {Temporal.PlainDate.from(day.date).toLocaleString(
+                          {dayText(
+                            day.date,
                             LOCALE_TAG,
                             {
                               weekday: "short",
