@@ -13977,6 +13977,38 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* On a phone a table's heading shows a total whole or not at all: what does
+   not fit wraps below the one visible line. */
+@media (max-width: 600px) {
+  .data-table .group-summary {
+    align-content: flex-start;
+    height: 1lh;
+    overflow: hidden;
+  }
+  .data-table .group-summary::before {
+    content: "";
+    width: 1px;
+    height: 1lh;
+  }
+  .data-table .group-summary > span {
+    flex: none;
+  }
+}
+@container main (max-width: 600px) {
+  .data-table .group-summary {
+    align-content: flex-start;
+    height: 1lh;
+    overflow: hidden;
+  }
+  .data-table .group-summary::before {
+    content: "";
+    width: 1px;
+    height: 1lh;
+  }
+  .data-table .group-summary > span {
+    flex: none;
+  }
+}
 .database-list-group {
   border-bottom: 1px solid var(--border);
 }
@@ -21997,6 +22029,13 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .mon-table .responsive-table :is(th, td):last-child {
   padding-right: var(--card-inset);
 }
+/* Inside a padded body the table is already at the card's text. */
+.mon-card-body .mon-table .responsive-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.mon-card-body .mon-table .responsive-table :is(th, td):last-child {
+  padding-right: 0;
+}
 .mon-error {
   color: var(--danger);
   overflow-wrap: anywhere;
@@ -22131,6 +22170,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   }
   .mon-table .responsive-table {
     padding: 0 var(--card-inset);
+  }
+  .mon-card-body .mon-table .responsive-table {
+    padding: 0;
   }
   .mon-table .responsive-table :is(th, td):is(:first-child, :last-child) {
     padding-left: 0;

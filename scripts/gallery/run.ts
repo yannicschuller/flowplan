@@ -387,6 +387,9 @@ async function main() {
       // Started only after the job was given up: nobody closes it otherwise.
       if (result.givenUp) return void (await context.close().catch(() => {}));
       context.setDefaultTimeout(10_000);
+      // Another scene's call, still going on, would put its bar ("You are in
+      // a call on another device") over this one.
+      await context.route("**/api/calls/mine*", (route) => route.fulfill({ json: { calls: [] } }));
       const page = await context.newPage();
       page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
       // What an error boundary caught is only in the console.

@@ -1621,6 +1621,7 @@ const officeScenes: Scene[] = [
     group: "Pages",
     // Saving waits for the clock to go on.
     realTime: true,
+    timeout: 90_000,
     title: "Flowplan's own spreadsheet editor: functions",
     covers: ownSheet,
     steps: async (page, ctx) => {
