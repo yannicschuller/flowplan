@@ -1,4 +1,4 @@
-// The arithmetic of a table that draws only the rows near the visible part
+// The arithmetic of a table or timeline that draws only the rows near the visible part
 // (#1417, components/virtual-rows.tsx): where each row starts, which rows
 // lie in a stretch of the list, and the runs of rows to draw (the window
 // plus rows kept for another reason: focused, edited, open).
@@ -61,4 +61,16 @@ export function rowRuns(start: number, end: number, kept: number[], count: numbe
     else merged.push([run[0], run[1]]);
   }
   return merged;
+}
+
+/**
+ * A timeline's links that have an end among the lines [start, end) or pass
+ * them by on their way between two others.
+ */
+export function linksPassing<L extends { from: string; to: string }>(links: L[], index: ReadonlyMap<string, number>, start: number, end: number): L[] {
+  return links.filter((link) => {
+    const a = index.get(link.from),
+      b = index.get(link.to);
+    return a !== undefined && b !== undefined && Math.min(a, b) < end && Math.max(a, b) >= start;
+  });
 }
