@@ -61,7 +61,7 @@ async function session(t: TestContext, load: (n: number) => Ready | Promise<Read
   t.after(end);
   await draw(h(FocusSession, { pageId: "p", title: "Stapel", onClose: () => void closed++, backend }));
   await pass();
-  const press = (key: string) => act(async () => void document.body.dispatchEvent(new win.KeyboardEvent("keydown", { key, bubbles: true }) as unknown as Event));
+  const press = (key: string, repeat = false) => act(async () => void document.body.dispatchEvent(new win.KeyboardEvent("keydown", { key, repeat, bubbles: true }) as unknown as Event));
   return {
     host,
     sent,
@@ -114,6 +114,17 @@ test("two presses in the same moment are one rating", async (t) => {
   assert.equal(view.question(), "Frage 2");
   await view.sent[0].answer();
   assert.equal(view.sent.length, 1);
+});
+
+test("a key held down answers one card, not the ones after it", async (t) => {
+  const view = await session(t, () => deck([card(1), card(2), card(3), card(4)], 4));
+  await view.press(" ");
+  for (let i = 0; i < 6; i++) await view.press(" ", true);
+  assert.equal(view.question(), "Frage 1");
+  await view.press("3");
+  for (let i = 0; i < 6; i++) await view.press(i % 2 ? "3" : " ", true);
+  assert.equal(view.question(), "Frage 2");
+  assert.ok(!view.host.querySelector(".study-card.revealed"));
 });
 
 test("undo waits for the rating on its way, also for where it went", async (t) => {

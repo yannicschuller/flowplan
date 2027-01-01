@@ -730,6 +730,8 @@ export function FocusSession({
         if (target?.closest?.("button, a")) return;
         e.preventDefault();
         e.stopPropagation();
+        // A key held down is no answer to the cards after it.
+        if (e.repeat) return;
         if (!shown.revealed) reveal();
         else void rate(shown.suggested ?? 3);
         return;
@@ -739,7 +741,7 @@ export function FocusSession({
       const choice = shown.card.choice;
       if (choice && !shown.revealed && (letter >= 0 || /^[1-5]$/.test(e.key))) {
         const position = letter >= 0 ? letter : Number(e.key) - 1;
-        if (position < order.length) {
+        if (position < order.length && !e.repeat) {
           e.preventDefault();
           e.stopPropagation();
           pick(order[position]);
@@ -749,7 +751,7 @@ export function FocusSession({
       if (["1", "2", "3", "4"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        void rate(Number(e.key) as StudyRating);
+        if (!e.repeat) void rate(Number(e.key) as StudyRating);
         return;
       }
       if ((e.key === "h" || e.key === "H") && shown.card.hint) {
