@@ -1295,13 +1295,14 @@ export class MailRuntime {
     this.setList(UNIFIED, { loading: false, error: errors.length === this.snapshot.accounts.length && errors.length ? errors[0] : null });
   }
 
-  private limit(key: string) {
-    return this.limits.get(key) ?? PAGE;
+  // "All inboxes" shows the newest of every inbox: as many of each.
+  private limit(key: string, folder?: string): number {
+    return Math.max(this.limits.get(key) ?? PAGE, folder === INBOX && key !== UNIFIED ? this.limit(UNIFIED) : 0);
   }
 
   async loadMore(account: string, folder: string) {
     const key = listKey(account, folder);
-    this.limits.set(key, this.limit(key) + PAGE);
+    this.limits.set(key, this.limit(key, folder) + PAGE);
     if (account === UNIFIED) return this.openUnified();
     this.setList(key, { loading: true });
     try {
@@ -1356,7 +1357,7 @@ export class MailRuntime {
     const generation = this.generation;
     const result = await this.exclusive(account, async (client) => {
       begun();
-      const limit = this.limit(key);
+      const limit = this.limit(key, folder);
       const since = this.flagEdits.mark();
       const status = await this.ensureSelected(client, account, folder);
       // What is reported from here on may be missing in the answers below.

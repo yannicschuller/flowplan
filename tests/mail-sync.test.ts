@@ -215,3 +215,16 @@ test("a mail without text has no preview and is not asked again; one that never 
   assert.equal(list().envelopes.find((e) => e.uid === 2)!.snippet, "Text 1");
   assert.deepEqual(asked().filter((c) => /BODY/.test(c)), ["UID FETCH 2 (UID BODYSTRUCTURE)", "UID FETCH 2 (UID BODY.PEEK[1]<0.600>)"]);
 });
+
+test("older mails in the list of all inboxes", { skip }, async () => {
+  fill("INBOX", 170);
+  const { runtime, list } = await start();
+  const all = () => runtime.getSnapshot().lists.all;
+  await runtime.openList("all", "INBOX");
+  assert.deepEqual([all().envelopes.length, all().more], [50, true]);
+  await runtime.loadMore("all", "INBOX");
+  assert.deepEqual([all().envelopes.length, all().more], [100, true]);
+  // And in the inbox itself from there on.
+  await runtime.loadMore("one", "INBOX");
+  assert.deepEqual([list().envelopes.length, list().more], [150, true]);
+});
