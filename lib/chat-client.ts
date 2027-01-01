@@ -103,20 +103,27 @@ export function withWritten(s: Loaded, messages: readonly ChatMessage[]): Loaded
 // only when also sent there), not deleted, not one's own.
 const countsAsUnread = (m: Pick<ChatMessageView, "deleted" | "author" | "threadId" | "alsoChannel">, me: string) =>
   !m.deleted && m.author?.id !== me && (!m.threadId || m.alsoChannel);
-// The message the "Neu" line goes above: of the loaded messages, the
-// `unread` newest that count (null: nothing unread). More unread than
-// loaded: the oldest loaded one that counts.
-export function firstUnread(messages: readonly ChatMessage[], unread: number, me: string): string | null {
-  if (unread <= 0) return null;
-  let left = unread,
-    at: string | null = null;
-  for (let i = messages.length - 1; i >= 0 && left > 0; i--) {
+// Where the "Neu" line goes: above the message `at`, the oldest of the
+// `unread` newest that count (null: nothing unread). `left`: how many more
+// are unread further back than what is loaded.
+export type UnreadLine = { at: string | null; left: number };
+export function unreadLine(messages: readonly ChatMessage[], unread: number, me: string): UnreadLine {
+  const line: UnreadLine = { at: null, left: Math.max(0, unread) };
+  for (let i = messages.length - 1; i >= 0 && line.left > 0; i--) {
     const m = messages[i];
     if (m.pending || !countsAsUnread(m, me)) continue;
-    at = m.id;
-    left--;
+    line.at = m.id;
+    line.left--;
   }
-  return at;
+  return line;
+}
+// The line once older messages have come: on above those still unread (the
+// same object when it stays).
+export function unreadLineOlder(line: UnreadLine, messages: readonly ChatMessage[], me: string): UnreadLine {
+  if (!line.left || !line.at) return line;
+  const from = messages.findIndex((m) => m.id === line.at);
+  const older = unreadLine(messages.slice(0, Math.max(0, from)), line.left, me);
+  return older.at ? older : line;
 }
 
 // A day as the list's separators name it (local time).
