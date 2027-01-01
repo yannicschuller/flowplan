@@ -682,6 +682,19 @@ export const notebookScenes: Scene[] = [
       await page.getByRole("menuitem", { name: /^Re-generate summary/ }).waitFor();
     },
   },
+  // … and filling the window, with the way back at the top left (#2099).
+  {
+    id: "meeting-block-expanded",
+    group: "Documents & editor",
+    title: "A meeting as a full page",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      const block = await meetingPage(page, ctx, true);
+      await block.getByText(/^32:14 recorded · transcribed · summari[sz]ed$/).waitFor();
+      await button(block, "Expand to full page").click();
+      await button(block, "Back").waitFor();
+    },
+  },
   {
     id: "meeting-block-event",
     group: "Documents & editor",
