@@ -210,3 +210,24 @@ test("Tab stays in a study session, and its button has the focus again afterward
   await expect(session).toHaveCount(0);
   await expect(button).toBeFocused();
 });
+
+test("a menu opened in the navigation while it still slides in stays open", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "the navigation as a drawer");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { create } = await signedIn(page);
+  await page.goto(`/#page=${await create("document", `Dialogtest ${Date.now()}`)}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // A slow device: the app learns that the drawer is open only after the menu.
+  await page.addStyleTag({ content: ".app-shell > .sidebar { transition: transform 2.5s linear !important; }" });
+  await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  const button = page.locator(".sidebar [data-space-menu]").first();
+  await button.evaluate((el: HTMLElement) => el.click());
+  const menu = page.getByRole("menu", { name: /^Aktionen für / });
+  await expect(menu).toBeVisible();
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  // The drawer takes the focus in the frame after that, if nothing has it.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(menu).toBeVisible();
+  await expect(page.locator(".menu-sheet")).toBeFocused();
+});

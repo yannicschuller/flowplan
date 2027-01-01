@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Handy: Ein Menü in der Navigation schließt sich nicht mehr von selbst, wenn man es sofort nach dem Öffnen der Navigation antippt.",
+  "en": "Phone: a menu in the navigation no longer closes by itself when you tap it right after opening the navigation.",
+  "fr": "Téléphone : un menu de la navigation ne se referme plus tout seul si on le touche juste après avoir ouvert la navigation.",
+  "zh": "手机：打开导航后立即点开其中的菜单，菜单不再自动关闭。",
+  "issues": [
+    2081
+  ]
+}

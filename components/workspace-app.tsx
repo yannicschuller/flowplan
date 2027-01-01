@@ -20,6 +20,7 @@ import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
+import { topLayer } from "@/lib/back-layers";
 import { installPhoneBack } from "@/lib/phone-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
@@ -2247,7 +2248,9 @@ export default function WorkspaceApp({
     if (!mobile) return;
     const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
     const frame = requestAnimationFrame(() => {
-      if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
+      // A menu opened in it while it still slid keeps the focus: losing it
+      // would close the menu.
+      if (sidebar && !topLayer() && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
