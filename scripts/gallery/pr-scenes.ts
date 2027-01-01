@@ -1,7 +1,8 @@
 // Which UI gallery scenes a pull request touches – for its screenshots
 // (.github/workflows/browser.yml, job "screenshots"; pr-screenshots.yml
 // posts them). Reads the changed files, one per line, on stdin and prints
-// JSON: { scenes: [ids], files: { file: [ids] }, dropped: [ids] }.
+// JSON: { scenes: [ids], files: { file: [ids] }, dropped: [ids], without:
+// { id: [variants the scene does not have] } }.
 //
 //   git diff --name-only origin/main... | node --import tsx scripts/gallery/pr-scenes.ts \
 //     [--scenes-before <the scene files of the merge base, one after the other> --scenes-after <… of the head>]
@@ -20,6 +21,7 @@
 // phone, light and dark; the rest are listed as "dropped".
 import { readFileSync } from "node:fs";
 import { SCENES } from "./scenes";
+import type { Device, Theme } from "./types";
 
 export const MAX = 16;
 const PER_FILE = 3;
@@ -137,6 +139,16 @@ export function changedScenes(before: string, after: string, known: Iterable<str
   return { direct, viaHelpers };
 }
 
+// The pictures a scene does not have on purpose (`devices`, `themes`), so
+// that the comment does not call them failed.
+export function withoutPicture(id: string, scenes: { id: string; devices?: Device[]; themes?: Theme[] }[] = SCENES) {
+  const mine = scenes.filter((s) => s.id === id);
+  return (["desktop", "phone"] as const)
+    .flatMap((device) => (["light", "dark"] as const).map((theme) => ({ device, theme })))
+    .filter(({ device, theme }) => !mine.some((s) => (!s.devices || s.devices.includes(device)) && (!s.themes || s.themes.includes(theme))))
+    .map(({ device, theme }) => `${device}-${theme}`);
+}
+
 export function scenesFor(changed: string[], sources: { before?: string; after?: string } = {}) {
   const files: Record<string, string[]> = {};
   const list = changed.map((f) => f.trim());
@@ -158,7 +170,9 @@ export function scenesFor(changed: string[], sources: { before?: string; after?:
   const all: string[] = [...new Set(first)];
   const lists = Object.values(files);
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const list of lists) if (list[i] && !all.includes(list[i])) all.push(list[i]);
-  return { scenes: all.slice(0, MAX), files, dropped: all.slice(MAX) };
+  const scenes = all.slice(0, MAX);
+  const without = Object.fromEntries(scenes.map((id) => [id, withoutPicture(id)] as const).filter(([, variants]) => variants.length));
+  return { scenes, files, dropped: all.slice(MAX), without };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

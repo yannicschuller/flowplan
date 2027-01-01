@@ -160,10 +160,17 @@ jobs:
           const scenes = [...new Set([...files].map((f) => f.split("--")[0]))].filter((s) => /^[a-z0-9-]+$/.test(s));
           const raw = (f) => `https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/pr-screenshots/${PR}/${SHA}/${f}`;
           const variants = ["desktop-light", "desktop-dark", "phone-light", "phone-dark"];
+          // A scene only for the desktop has no phone pictures: nothing failed there.
+          const missing = (scene, v) => {
+            const without = Object.hasOwn(meta.without || {}, scene) ? meta.without[scene] : [];
+            if (!Array.isArray(without) || !without.includes(v)) return "failed";
+            const [device, theme] = v.split("-");
+            return without.includes(`${device}-light`) && without.includes(`${device}-dark`) ? `no ${device} picture of this scene` : `no ${theme} picture of this scene`;
+          };
           const lines = ["<!-- flowplan-pr-screenshots -->", `### Screenshots of the changed interface`, "", `Commit ${SHA.slice(0, 7)}, rendered by the UI gallery from the browser specs' build ([run](${RUN_URL})). Desktop and phone, light and dark.`, ""];
           for (const scene of scenes) {
             lines.push(`<details open><summary><code>${scene}</code></summary>`, "", "| Desktop light | Desktop dark | Phone light | Phone dark |", "| --- | --- | --- | --- |");
-            lines.push(`| ${variants.map((v) => (files.has(`${scene}--${v}.png`) ? `<a href="${raw(`${scene}--${v}.png`)}"><img src="${raw(`${scene}--${v}.png`)}" width="${v.startsWith("phone") ? 120 : 240}"></a>` : "failed")).join(" | ")} |`, "", "</details>", "");
+            lines.push(`| ${variants.map((v) => (files.has(`${scene}--${v}.png`) ? `<a href="${raw(`${scene}--${v}.png`)}"><img src="${raw(`${scene}--${v}.png`)}" width="${v.startsWith("phone") ? 120 : 240}"></a>` : missing(scene, v))).join(" | ")} |`, "", "</details>", "");
           }
           const byFile = Object.entries(meta.files || {}).filter(([f]) => /^[\w./()[\]@-]+$/.test(f));
           if (byFile.length) lines.push("<details><summary>Changed files and their scenes</summary>", "", ...byFile.map(([f, ids]) => `- \`${f}\`: ${ids.filter((id) => /^[a-z0-9-]+$/.test(id)).join(", ")}`), "", "</details>", "");
