@@ -3,7 +3,6 @@
     "fontSize": 1
   },
   "app/globals.css": {
-    "radius": 1,
     "fontSize": 39,
     "hex": 20
   },

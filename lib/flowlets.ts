@@ -558,7 +558,7 @@ export type RecordsOptions = { hash?: string; dry?: boolean; command?: (body: Re
 // One request of a frame (components/flowlet-block.ts) or an action
 // (lib/flowlet-actions.ts): "query", "update" or "create" – never anything else.
 export async function flowletRecords(user: Identity, input: RecordsInput, options: RecordsOptions = {}) {
-  if (!["query", "update", "create"].includes(String(input?.op))) throw new HttpError(400, "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.");
+  if (!["query", "update", "create"].includes(String(input?.op))) throw new HttpError(400, "Flowlets lesen, ändern und erstellen Einträge – löschen können sie nicht.");
   const b = z
     .object({
       pluginId: uuid,
@@ -602,12 +602,12 @@ export async function flowletRecords(user: Identity, input: RecordsInput, option
   const write = options.command ?? (async (body: Record<string, unknown>) => await (await import("./api")).command(user, body));
   let recordId: string;
   if (b.op === "update") {
-    if (!b.recordId) throw new HttpError(400, "Datensatz fehlt.");
+    if (!b.recordId) throw new HttpError(400, "Eintrag fehlt.");
     const current = await one<{ version: number; cells: string }>("SELECT version,cells FROM rows WHERE id=? AND page_id=?", b.recordId, bound.database.id);
-    if (!current) throw new HttpError(404, "Datensatz fehlt.");
+    if (!current) throw new HttpError(404, "Eintrag fehlt.");
     // Not a record the reader cannot see (its existence included).
     if (!(await visibleRows(user, bound.database, [{ id: b.recordId, ...(await one<{ access: string; created_by: string | null }>("SELECT access,created_by FROM rows WHERE id=?", b.recordId))! }])).length)
-      throw new HttpError(404, "Datensatz fehlt.");
+      throw new HttpError(404, "Eintrag fehlt.");
     if (options.dry) return { record: null, recordId: b.recordId, cells };
     await write({ action: "row.update", pageId: bound.database.id, rowId: b.recordId, version: current.version, base: patchBase(JSON.parse(current.cells), cells), cells });
     recordId = b.recordId;

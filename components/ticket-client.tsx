@@ -4,6 +4,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useRef, useState } from "react";
 import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "./i18n";
+import { PublicBrand, type BrandHead } from "./public-brand";
 import { NoScriptNote } from "./no-script-note";
 import type { customerTicket } from "@/lib/service-desk";
 
@@ -11,7 +12,7 @@ type Ticket = Awaited<ReturnType<typeof customerTicket>>;
 
 // The customer's view of their request: status, their answers and the
 // conversation with the team, with a reply box.
-export default function TicketClient({ token, initial }: { token: string; initial: Ticket }) {
+export default function TicketClient({ token, initial, brand }: { token: string; initial: Ticket; brand: BrandHead }) {
   const t = useT();
   const [ticket, setTicket] = useState(initial),
     [body, setBody] = useState(""),
@@ -23,9 +24,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
     new Date(at).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <main className="public-page ticket-page">
-      <a href="/" className="public-brand">
-        flowplan
-      </a>
+      <PublicBrand brand={brand} />
       <p className="ticket-kicker">{ticket.title}</p>
       <h1>{ticket.subject || t("Deine Anfrage", "Your request")}</h1>
       <p className="muted">

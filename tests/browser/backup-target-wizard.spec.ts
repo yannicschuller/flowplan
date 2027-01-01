@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { adminContext, devices, origin, shot, shots } from "./setup-wizards";
 
-// "Backup-Ziel einrichten" (components/backup-target-wizard.tsx) against an
+// "Sicherungsziel einrichten" (components/backup-target-wizard.tsx) against an
 // SFTP server in this process (tests/helpers/sftp-server.ts, no network):
 //   - the Storage Box preset derives host and port 23 from the login and
 //     names what a sub-account needs;
@@ -27,10 +27,10 @@ async function sftpServer(remote: string) {
 async function walk(page: Page, server: Server, keys: { private: string }, remote: string, prefix: string) {
   await page.goto("/#settings/instance/storage");
   const card = page.getByRole("region", { name: "SFTP-Ziel" });
-  await expect(card.getByRole("button", { name: "Backup-Ziel einrichten …" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Sicherungsziel einrichten …" })).toBeVisible();
   await shot(page, `before-backup-${prefix}`);
-  await card.getByRole("button", { name: "Backup-Ziel einrichten …" }).click();
-  const dialog = page.getByRole("dialog", { name: "Backup-Ziel einrichten" });
+  await card.getByRole("button", { name: "Sicherungsziel einrichten …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sicherungsziel einrichten" });
   await expect(dialog).toBeVisible();
   const next = () => dialog.getByRole("button", { name: "Weiter", exact: true }).click();
   // 1 Ziel: the Storage Box first.
@@ -89,7 +89,7 @@ async function walk(page: Page, server: Server, keys: { private: string }, remot
   await expect(summary).toContainText("5 Sicherungen");
   await shot(page, `after-backup-8-summary-${prefix}`);
   await dialog.getByRole("button", { name: "Einrichten und sichern" }).click();
-  await expect(dialog.getByText("Das Backup-Ziel ist eingerichtet.")).toBeVisible();
+  await expect(dialog.getByText("Das Sicherungsziel ist eingerichtet.")).toBeVisible();
   await expect(dialog.getByText("Die erste Sicherung ist fertig")).toBeVisible({ timeout: 45_000 });
   await shot(page, `after-backup-9-done-${prefix}`);
   expect(readdirSync(join(remote, "sicherungen/wizard")).some((n) => n.startsWith("flowplan-"))).toBe(true);
@@ -99,7 +99,7 @@ async function walk(page: Page, server: Server, keys: { private: string }, remot
   await dialog.getByRole("button", { name: "Fertig" }).click();
   await expect(dialog).toBeHidden();
   // The card shows the target; the button to set one up is gone.
-  await expect(card.getByRole("button", { name: "Backup-Ziel einrichten …" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Sicherungsziel einrichten …" })).toHaveCount(0);
   await expect(card.getByText("Letzte SFTP-Sicherung")).toBeVisible();
   // Leave nothing for the next specs.
   await page.request.post("/api/admin/sftp-backup", { headers: { origin }, data: { action: "remove" } });
@@ -125,8 +125,8 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
   const { context, page } = await adminContext(browser, "backup-wizard-phone", devices[1]);
   try {
     await page.goto("/#settings/instance/storage");
-    await page.getByRole("button", { name: "Backup-Ziel einrichten …" }).click();
-    const dialog = page.getByRole("dialog", { name: "Backup-Ziel einrichten" });
+    await page.getByRole("button", { name: "Sicherungsziel einrichten …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Sicherungsziel einrichten" });
     await expect.poll(async () => Math.round((await dialog.boundingBox())!.width)).toBe(390);
     // Step 1, then step 2 (whose "Weiter" waits for the login).
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

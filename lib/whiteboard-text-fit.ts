@@ -46,7 +46,6 @@ export function shownFontSize(item: Pick<WhiteboardItem, "fontSize" | "textFit" 
   if (!hasTextFit(item) || textFitOf(item) !== "shrink" || typeof fit !== "number" || !Number.isFinite(fit)) return base;
   return Math.max(MIN_FONT_SIZE, Math.min(base, fit));
 }
-export const clampFontSize = (size: number) => Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
 
 // The height (CSS pixels) the text takes at a font size in a box of the
 // given content width – measured by the board (text-fit-measure.ts), a

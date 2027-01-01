@@ -165,7 +165,7 @@ export default function WorkspaceLookSection() {
         >
           <SettingRow
             label={t("Erscheinungsbild veröffentlichen", "Publish the appearance")}
-            description={!look.theme ? t("Zuerst ein eigenes Erscheinungsbild speichern.", "Save an own appearance first.") : dirty ? t("Zuerst die Änderungen speichern.", "Save the changes first.") : undefined}
+            description={!look.theme ? t("Zuerst ein eigenes Erscheinungsbild speichern.", "Save an appearance of your own first.") : dirty ? t("Zuerst die Änderungen speichern.", "Save the changes first.") : undefined}
           >
             {look.theme && !dirty ? (
               <PublishButton config={boot.instance.marketplace} source={{ kind: "appearance", workspaceId, title: t("Erscheinungsbild", "Appearance") }} />
@@ -289,7 +289,7 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
             onClick={() => setPickerOpen((v) => !v)}
           >
             <Palette aria-hidden />
-            {own && !SWATCHES.includes(own) ? <code>{own}</code> : t("Eigene Farbe", "Own colour")}
+            {own && !SWATCHES.includes(own) ? <code>{own}</code> : t("Eigene Farbe", "Custom colour")}
           </button>
         </div>
         {pickerOpen && owner && (
@@ -335,7 +335,7 @@ function FontSelect({ slot, value, fonts, disabled, onChange }: { slot: FontSlot
         </optgroup>
       ))}
       {fonts.length > 0 && (
-        <optgroup label={t("Eigene Schriften", "Own fonts")}>
+        <optgroup label={t("Eigene Schriften", "Custom fonts")}>
           {fonts.map((f) => (
             <option key={f.id} value={`${CUSTOM_PREFIX}${f.id}`} data-font={fontStack(slot, `${CUSTOM_PREFIX}${f.id}`) ?? undefined}>
               {f.name}
@@ -424,7 +424,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
   return (
     <SettingGroup
       id="look-uploads"
-      title={t("Eigene Schriften", "Own fonts")}
+      title={t("Eigene Schriften", "Custom fonts")}
       description={t(
         "Eine Hausschrift als WOFF2, WOFF, TTF oder OTF (bis 5 MB). Sie zählt zum Speicher des Arbeitsbereichs. Bitte nur Schriften hochladen, deren Lizenz die Nutzung im Web erlaubt.",
         "A house font as WOFF2, WOFF, TTF or OTF (up to 5 MB). It counts towards the workspace's storage. Please only upload fonts whose licence allows use on the web.",
@@ -434,7 +434,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
           <>
             <input ref={input} type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             <button type="button" className="button compact" disabled={busy} onClick={() => input.current?.click()}>
-              <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Schrift hochladen", "Upload font")}
+              <UploadSimple aria-hidden /> {busy ? t("Wird hochgeladen …", "Uploading …") : t("Schrift hochladen", "Upload font")}
             </button>
           </>
         )
@@ -442,7 +442,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
     >
       {fonts.length === 0 ? (
         <div className="look-uploads-empty">
-          <EmptyState icon={<TextAa size={20} />} title={t("Noch keine eigenen Schriften", "No own fonts yet")}>
+          <EmptyState icon={<TextAa size={20} />} title={t("Noch keine eigenen Schriften", "No custom fonts yet")}>
             {t("Hochgeladene Schriften lassen sich oben für jeden Bereich der Oberfläche wählen.", "Uploaded fonts can be chosen above for any part of the interface.")}
           </EmptyState>
         </div>

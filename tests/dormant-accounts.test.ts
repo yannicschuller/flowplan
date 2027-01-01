@@ -191,10 +191,10 @@ test("an account locked by an administrator never reactivates", async () => {
     // The sign-in stops with the usual message, no link, no request.
     const before = (await mails()).length;
     const locked = await refusal(() => local.passwordLogin({ email: lea.email, password: PASSWORD }, "203.0.113.8", "de"));
-    assert.deepEqual(locked, { status: 403, message: "Dieses Konto ist deaktiviert." });
+    assert.deepEqual(locked, { status: 403, message: "Dieses Konto ist gesperrt." });
     assert.equal((await mails()).length, before);
     // And not through the second factor's last step either.
-    await assert.rejects(completeSignIn(await pendingToken(lea.uid, false), { code: "123456" }, "203.0.113.8", "de"), /deaktiviert/);
+    await assert.rejects(completeSignIn(await pendingToken(lea.uid, false), { code: "123456" }, "203.0.113.8", "de"), /gesperrt/);
     // Nor by the identity provider.
     assert.equal(await dormant.wakeByProvider(lea.uid, "sso"), false);
     assert.equal((await state(lea.uid)).disabled, 1);
@@ -218,7 +218,7 @@ test("SSO wakes a dormant account up at once; a locked one stays refused", async
   assert.equal(await knownAccount(profile("sso-sam"), "de"), sam);
   assert.deepEqual(await state(sam), { disabled: 0, disabled_reason: null });
   assert.ok(await one("SELECT 1 FROM audit WHERE action='user.reactivated' AND resource_id=? AND detail='sso'", sam));
-  await assert.rejects(knownAccount(profile("sso-tom"), "de"), /deaktiviert/);
+  await assert.rejects(knownAccount(profile("sso-tom"), "de"), /gesperrt/);
   assert.equal((await state(tom)).disabled, 1);
 });
 

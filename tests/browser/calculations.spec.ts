@@ -75,7 +75,7 @@ async function fixture(page: Page, kind: string) {
     fields: [
       { id: "title", name: "Name", type: "text" },
       { id: "n", name: "Aufwand", type: "number" },
-      { id: "constructor", name: "Importierte Zahl", type: "number" },
+      { id: "constructor", name: "Importierte Zahl", type: "number", format: "eur" },
       { id: "__proto__", name: "Importierte leere Spalte", type: "number" },
       {
         id: "status",
@@ -253,7 +253,9 @@ test("column counts, percentages, dates and formula failures show accurate previ
 }) => {
   const f = await fixture(page, "types");
   await f.configure("Name", "count", "Einträge zählen 4");
-  await f.configure("Importierte Zahl", "sum", "Σ 5");
+  // The preview writes the number as the footer does: in the column's format.
+  await f.configure("Importierte Zahl", "sum", /^Σ 5,00\s€$/);
+  await expect(f.footer).toContainText(/Importierte Zahl: Σ 5,00\s€/);
   await f.configure(
     "Importierte leere Spalte",
     "count_empty",

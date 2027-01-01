@@ -87,6 +87,8 @@ test("a published deck: browse, practise in the browser only, delete the progres
   await expect(focus.locator(".public-study-note")).toContainText("Dein Fortschritt bleibt nur in diesem Browser. Flowplan speichert nichts davon.");
   // Deleting the progress is not beside "Verstanden", only on the page.
   await expect(focus.locator(".public-study-note").getByRole("button")).toHaveText(["Verstanden"]);
+  // With the note above it, the card gives way, not the buttons below (#2060).
+  await expect(focus.getByRole("button", { name: /^(Antwort zeigen|Prüfen)/ })).toBeInViewport({ ratio: 1 });
   if (shots) await visitor.screenshot({ path: `${shots}/fc7-practice-${info.project.name}-light.png` });
   await focus.getByRole("button", { name: "Verstanden" }).click();
   await expect(focus.locator(".public-study-note")).toHaveCount(0);

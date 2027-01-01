@@ -109,10 +109,16 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       if (b.operation === "archive") {
         const archived = new Set(pages.filter((p) => p.archived_at).map((p) => p.id));
         const roots = topmost(pages, ids).filter((id) => !archived.has(id));
-        if (!roots.length) return null;
+        // Pages the person may not change were skipped (the answer counts
+        // them): the others come back all the same.
+        const { count = roots.length, skipped = 0 } = (result ?? {}) as { count?: number; skipped?: number };
+        if (!roots.length || !count) return null;
+        const done = tr(`${pagesLabel(count)} archiviert`, `${pagesLabel(count)} archived`);
         return {
-          message: tr(`${pagesLabel(roots.length)} archiviert`, `${pagesLabel(roots.length)} archived`),
-          commands: () => roots.map((id) => ({ action: "page.unarchive", pageId: id })),
+          message: skipped
+            ? `${done}. ${tr(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}`
+            : done,
+          commands: () => [{ action: "pages.bulk", workspaceId: b.workspaceId, operation: "unarchive", pageIds: roots }],
         };
       }
       if (b.operation === "move") {

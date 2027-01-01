@@ -23,12 +23,12 @@ import { defaultFeed, feedExcerpt } from "@/lib/database-feed";
 import { isFeedRowFolded, withFeedAllFolded, withFeedRowFolded, type FeedViewFolds } from "@/lib/feed-folds";
 import { useFeedFolds } from "./feed-folds";
 import { useMasonry } from "./use-masonry";
-import { cellText } from "@/lib/cell-text";
 import type { Comment, Field, Row, User, View } from "@/lib/types";
 import { Avatar } from "./ui";
 function FeedEntry({
   databaseId,
   row,
+  title,
   titleField,
   properties,
   view,
@@ -56,6 +56,7 @@ function FeedEntry({
   editor?: { property: (field: Field) => ReactNode; document: ReactNode };
   onComment?: (body: string) => Promise<unknown>;
   row: Row;
+  title: string;
   titleField: Field;
   properties: Field[];
   view: View;
@@ -72,7 +73,6 @@ function FeedEntry({
     [sending, setSending] = useState(false);
   const name =
     members.find((m) => m.id === row.created_by)?.name || t("Unbekannte Person", "Unknown person");
-  const title = cellText(row.cells[titleField.id]) || t("Ohne Titel", "Untitled");
   const date = new Date(
     row.created_at.includes("T")
       ? row.created_at
@@ -219,6 +219,7 @@ function FeedEntry({
   );
 }
 export default function DatabaseFeed({
+  titleText,
   rows,
   fields,
   visibleFields,
@@ -237,6 +238,7 @@ export default function DatabaseFeed({
   folds: storedFolds,
 }: {
   databaseId: string;
+  titleText: (row: Row) => string;
   // This person's folded records in this view (#981; none: all open).
   folds?: FeedViewFolds;
   // Comments hidden (#794): no count and no comment field.
@@ -306,6 +308,7 @@ export default function DatabaseFeed({
           databaseId={databaseId}
           row={row}
           rowEvents={rowEvents(row)}
+          title={titleText(row) || t("Ohne Titel", "Untitled")}
           titleField={fields[0]}
           properties={properties}
           view={commentsShown ? view : { ...view, feed: { ...(view.feed || defaultFeed), showComments: false } }}

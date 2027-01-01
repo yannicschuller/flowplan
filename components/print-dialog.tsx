@@ -105,7 +105,7 @@ export function PrintOptionsForm({ options, onChange, kind, file }: { options: P
     <div className="print-options-form">
       <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
         <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
-        {page && !file && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
+        {page && !file && <Check label={t("Symbol", "Icon")} checked={options.icon} onChange={set("icon")} />}
         {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
         {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
         {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}
@@ -172,7 +172,6 @@ export function PrintOptionsForm({ options, onChange, kind, file }: { options: P
 // ---- Presets ----
 
 type Scope = "user" | "workspace";
-export type PresetLists = { user: PrintPreset[]; workspace: WorkspacePrintPresets };
 
 // Saves a whole list: the person's own or the workspace's.
 export async function savePresets(command: Command, workspaceId: string, scope: Scope, presets: PrintPreset[], defaultId?: string | null) {
@@ -632,7 +631,7 @@ function summary(options: PrintOptions, t: Say) {
   if (!options.toc) parts.push(t("ohne Inhaltsverzeichnis", "no table of contents"));
   if (options.paper !== "auto") parts.push(options.paper === "a4" ? "A4" : t("US Letter", "US Letter"));
   if (options.titleSize !== "normal") parts.push(options.titleSize === "small" ? t("kleine Titel", "small titles") : t("große Titel", "large titles"));
-  if (options.bodyFont !== "default" || options.headingFont !== "default") parts.push(t("eigene Schriften", "own fonts"));
-  if (options.links !== "auto") parts.push(t("eigene Linkdarstellung", "own link style"));
+  if (options.bodyFont !== "default" || options.headingFont !== "default") parts.push(t("eigene Schriften", "custom fonts"));
+  if (options.links !== "auto") parts.push(t("eigene Linkdarstellung", "custom link style"));
   return parts.length ? parts.join(", ") : t("wie Standard", "as the default");
 }

@@ -196,7 +196,7 @@ function SettingsScreen(props: UserSettingsProps) {
     if (!route.anchor) root.current?.scrollIntoView({ block: "start" });
   }, [route.area, route.section, route.anchor]);
   const group = found ? groups.find((g) => g.id === found.group && g.area === found.area) : undefined;
-  const crumb = group ? (found?.area === "admin" ? t(`Instanz › ${tx(group.title)}`, `Instance › ${tx(group.title)}`) : groupName(group)) : "";
+  const crumb = group ? groupName(group) : "";
   return (
     <div
       ref={root}

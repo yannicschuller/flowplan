@@ -327,7 +327,6 @@ async function request(client: Client, method: string, path: string, body?: unkn
 // One authenticated call to a provider's API outside of the issue sync
 // (the back-link comments of the Git connection, lib/git-backlinks.ts):
 // the same transport, address checks and error handling.
-export type ProviderEndpoint = Endpoint;
 export async function providerCall(provider: IssueProvider, endpoint: Endpoint, token: string, method: string, path: string, body?: unknown): Promise<any> {
   return await call({ provider, endpoint, token, repo: "" }, method, path, body);
 }

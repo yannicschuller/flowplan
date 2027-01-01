@@ -67,7 +67,6 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
         })
         .catch((e) => {
           setFailed(e);
-          if (started.current) setMessage((e as Error).message);
           return null;
         }),
     [pageId, fields, views],
@@ -142,7 +141,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
         }}
         size="sm"
       >
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       </LoadState>
     );
   const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });

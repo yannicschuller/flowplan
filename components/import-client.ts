@@ -15,7 +15,7 @@ import { explainFailure } from "@/lib/unreadable-file";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { sendAgain } from "@/lib/upload-retry";
 
-export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/lib/import-limit";
+export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, type ImportLimit } from "@/lib/import-limit";
 // Refused because another import of the person still runs (#1819): the
 // assistant shows that one (components/import-running.tsx).
 export type RunningJob = { job: string; label: string };

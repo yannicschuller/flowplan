@@ -28,10 +28,6 @@ export function verificationOf(page: VerificationPage, today: string): Verificat
   return { state: "verified", until: page.review_at, at };
 }
 
-// Whether a page's review is overdue (the content manager's
-// "Überfällige Prüfungen", the hint on the page).
-export const reviewOverdue = (page: { review_at?: string | null }, today: string) => !!page.review_at && page.review_at <= today;
-
 // A day (YYYY-MM-DD, or a stored time) in the reader's language.
 export function dayLabel(day: string, tag: string) {
   const [y, m, d] = day.slice(0, 10).split("-").map(Number);

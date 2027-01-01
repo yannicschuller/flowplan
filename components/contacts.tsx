@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/clock";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CopyButton } from "./confirm-button";
 import { MenuContent } from "./menu-sheet";
+import * as Menu from "./page-menu";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
 import {
@@ -26,7 +27,7 @@ import {
   TreeStructure,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { exportName } from "@/lib/export-name";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -226,8 +227,9 @@ const syncSummary = (r: SyncResult, t: Awaited<ReturnType<typeof useT>>) =>
       )
     : t(`${formatDateTime(new Date(r.at), LOCALE_TAG)} · Fehler: ${r.error || ""}`, `${formatDateTime(new Date(r.at), LOCALE_TAG)} · Error: ${r.error || ""}`);
 
-// The "Kontakte" menu of the database toolbar.
-export function ContactsMenu({
+// The entries of the "Kontakte" menu; `layers`: its file field and dialogs,
+// which stay when the menu closes.
+function useContactsMenu({
   pageId,
   title,
   editable,
@@ -281,7 +283,7 @@ export function ContactsMenu({
       const details = [
         r.updated || r.skipped ? t(`${r.updated} aktualisiert, ${r.skipped} übersprungen (aus LDAP)`, `${r.updated} updated, ${r.skipped} skipped (from LDAP)`) : "",
         // The company as a link (#1444): new company records, or names left unlinked.
-        r.companiesCreated ? r.companiesCreated === 1 ? t("1 Firma neu angelegt", "1 company added") : t(`${r.companiesCreated} Firmen neu angelegt`, `${r.companiesCreated} companies added`) : "",
+        r.companiesCreated ? r.companiesCreated === 1 ? t("1 Firma neu erstellt", "1 company added") : t(`${r.companiesCreated} Firmen neu erstellt`, `${r.companiesCreated} companies added`) : "",
         r.companiesMissing ? r.companiesMissing === 1 ? t("1 Firma nicht verknüpft", "1 company not linked") : t(`${r.companiesMissing} Firmen nicht verknüpft`, `${r.companiesMissing} companies not linked`) : "",
       ].filter(Boolean);
       showToast({
@@ -310,63 +312,56 @@ export function ContactsMenu({
       .catch((e) => onError((e as Error).message))
       .finally(() => setBusy(false));
   };
-  return (
+  const items = (
     <>
-      <Dropdown.Root onOpenChange={(open) => open && void load()}>
-        <Dropdown.Trigger asChild>
-          <button title={t("Kontakte: Import, Export, Abgleich", "Contacts: import, export, sync")} aria-label={t("Kontakte", "Contacts")} aria-busy={busy || undefined}>
-            <AddressBook size={17} />
-          </button>
-        </Dropdown.Trigger>
-        <Dropdown.Portal>
-          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
-            {editable && status?.available && (
-              <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
-                <TreeStructure />
-                <span>
-                  {t("Aus LDAP importieren …", "Import from LDAP …")}
-                  {!directory && <small className="dropdown-hint">{directoryHint}</small>}
-                </span>
-              </Dropdown.Item>
-            )}
-            {editable && status?.connected && (
-              <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => void sync()}>
-                <ArrowsClockwise />
-                <span>
-                  {t("Jetzt abgleichen", "Sync now")}
-                  {status.lastSync && <small className="dropdown-hint">{syncSummary(status.lastSync, t)}</small>}
-                </span>
-              </Dropdown.Item>
-            )}
-            {editable && (status?.available || status?.connected) && <Dropdown.Separator className="dropdown-separator" />}
-            {editable && (
-              <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => file.current?.click()}>
-                <UploadSimple />
-                {t("vCard importieren (.vcf) …", "Import vCard (.vcf) …")}
-              </Dropdown.Item>
-            )}
-            <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll()}>
-              <DownloadSimple />
-              {t("Alle als vCard exportieren", "Export all as vCard")}
-            </Dropdown.Item>
-            {selected.length > 0 && (
-              <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll(selected)}>
-                <DownloadSimple />
-                {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
-              </Dropdown.Item>
-            )}
-            <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("duplicates")}>
-              <ArrowsMerge />
-              {t("Dubletten finden …", "Find duplicates …")}
-            </Dropdown.Item>
-            <Dropdown.Separator className="dropdown-separator" />
-            <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("carddav")}>
-              <AddressBook />
-              {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
-            </Dropdown.Item>
-          </MenuContent>
-        </Dropdown.Portal>
-      </Dropdown.Root>
+      {editable && status?.available && (
+        <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
+          <TreeStructure />
+          <span>
+            {t("Aus LDAP importieren …", "Import from LDAP …")}
+            {!directory && <small className="dropdown-hint">{directoryHint}</small>}
+          </span>
+        </Dropdown.Item>
+      )}
+      {editable && status?.connected && (
+        <Dropdown.Item className="dropdown-item" disabled={busy || !status.available || !directory} onSelect={() => void sync()}>
+          <ArrowsClockwise />
+          <span>
+            {t("Jetzt abgleichen", "Sync now")}
+            {status.lastSync && <small className="dropdown-hint">{syncSummary(status.lastSync, t)}</small>}
+          </span>
+        </Dropdown.Item>
+      )}
+      {editable && (status?.available || status?.connected) && <Dropdown.Separator className="dropdown-separator" />}
+      {editable && (
+        <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => file.current?.click()}>
+          <UploadSimple />
+          {t("vCard importieren (.vcf) …", "Import vCard (.vcf) …")}
+        </Dropdown.Item>
+      )}
+      <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll()}>
+        <DownloadSimple />
+        {t("Alle als vCard exportieren", "Export all as vCard")}
+      </Dropdown.Item>
+      {selected.length > 0 && (
+        <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={() => exportAll(selected)}>
+          <DownloadSimple />
+          {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
+        </Dropdown.Item>
+      )}
+      <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("duplicates")}>
+        <ArrowsMerge />
+        {t("Dubletten finden …", "Find duplicates …")}
+      </Dropdown.Item>
+      <Dropdown.Separator className="dropdown-separator" />
+      <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("carddav")}>
+        <AddressBook />
+        {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
+      </Dropdown.Item>
+    </>
+  );
+  const layers = (
+    <>
       <input
         ref={file}
         type="file"
@@ -399,6 +394,50 @@ export function ContactsMenu({
           onChange={(on, properties) => setStatus((s) => (s ? { ...s, carddav: on, ...(properties ? { carddavProperties: properties } : {}) } : s))}
         />
       )}
+    </>
+  );
+  return { items, layers, busy, load };
+}
+
+type ContactsMenuProps = Parameters<typeof useContactsMenu>[0];
+
+// The "Kontakte" menu of the database toolbar.
+export function ContactsMenu(props: ContactsMenuProps) {
+  const t = useT();
+  const { items, layers, busy, load } = useContactsMenu(props);
+  return (
+    <>
+      <Dropdown.Root onOpenChange={(open) => open && void load()}>
+        <Dropdown.Trigger asChild>
+          <button title={t("Kontakte: Import, Export, Abgleich", "Contacts: import, export, sync")} aria-label={t("Kontakte", "Contacts")} aria-busy={busy || undefined}>
+            <AddressBook size={17} />
+          </button>
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
+            {items}
+          </MenuContent>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+      {layers}
+    </>
+  );
+}
+
+// The same as a level of another menu (components/database-phone-embed.tsx).
+export function ContactsLevel({ children, ...props }: ContactsMenuProps & { children: (level: ReactNode) => ReactNode }) {
+  const t = useT();
+  const { items, layers } = useContactsMenu(props);
+  return (
+    <>
+      {children(
+        <Menu.Sub label={t("Kontakte", "Contacts")} icon={<AddressBook />}>
+          <div role="none" className="contacts-menu">
+            {items}
+          </div>
+        </Menu.Sub>,
+      )}
+      {layers}
     </>
   );
 }
@@ -450,7 +489,7 @@ function UnitNode({
       {open && (
         <ul>
           {error && <li className="error small">{error}</li>}
-          {!children && !error && <li className="muted small">{t("Lädt …", "Loading …")}</li>}
+          {!children && !error && <li className="muted small">{t("Wird geladen …", "Loading …")}</li>}
           {children?.map((child) => (
             <UnitNode key={child.dn} unit={child} pageId={pageId} depth={depth + 1} chosen={chosen} subscribed={subscribed} onChoose={onChoose} />
           ))}
@@ -642,7 +681,7 @@ function LdapImportDialog({
               {t("Alle auswählen", "Select all")}
             </label>
           )}
-          {!people && !error && <p className="muted small">{t("Lädt …", "Loading …")}</p>}
+          {!people && !error && <p className="muted small">{t("Wird geladen …", "Loading …")}</p>}
           {people && !people.length && <p className="muted small">{t("Keine Personen in dieser OU.", "No people in this OU.")}</p>}
           <ul className="ldap-person-list">
             {people?.map((p) => (
@@ -672,7 +711,7 @@ function LdapImportDialog({
         </section>
       </div>
       <details className="ldap-mapping">
-        <summary>{t("Zuordnung der Attribute", "Attribute mapping")}</summary>
+        <summary className="fold-summary">{t("Zuordnung der Attribute", "Attribute mapping")}</summary>
         <p className="muted small">{t("Je Eigenschaft die LDAP-Attribute, das erste mit Wert gilt.", "Per property the LDAP attributes; the first one with a value wins.")}</p>
         <p className="muted small ldap-allowed">
           {t("Freigegebene Attribute (weitere geben Administratoren frei):", "Allowed attributes (administrators can allow more):")} <code>{status.allowedAttributes.join(", ")}</code>

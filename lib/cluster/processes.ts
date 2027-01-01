@@ -74,13 +74,10 @@ type State = {
   calls: Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>;
   answers: Map<string, (payload: unknown) => unknown>;
   sequence: number;
-  sent: number;
-  received: number;
-  failed: number;
 };
 const holder = globalThis as unknown as { flowplanProcesses?: State };
 const state = (): State =>
-  (holder.flowplanProcesses ??= { listening: false, handlers: new Map(), calls: new Map(), answers: new Map(), sequence: 0, sent: 0, received: 0, failed: 0 });
+  (holder.flowplanProcesses ??= { listening: false, handlers: new Map(), calls: new Map(), answers: new Map(), sequence: 0 });
 
 function listen() {
   const s = state();
@@ -89,7 +86,6 @@ function listen() {
   process.on("message", (raw: unknown) => {
     const message = raw as Message;
     if (!message || typeof message !== "object" || typeof message.fp !== "string") return;
-    s.received++;
     if (message.fp === "reply") {
       const call = s.calls.get(Number(message.id));
       if (!call) return;
@@ -115,16 +111,12 @@ function listen() {
 // Sends to the supervisor (fire and forget). False when there is no channel.
 export function sendIpc(message: Message): boolean {
   if (typeof process.send !== "function" || !process.connected) return false;
-  const s = state();
   listen();
   try {
-    process.send(message, undefined, {}, (error) => {
-      if (error) s.failed++;
-    });
-    s.sent++;
+    // With a callback, a failed send does not raise "error" on the process.
+    process.send(message, undefined, {}, () => {});
     return true;
   } catch {
-    s.failed++;
     return false;
   }
 }
@@ -211,9 +203,4 @@ export async function processTable(): Promise<ProcessRow[] | null> {
   } catch {
     return null;
   }
-}
-
-export function ipcStats() {
-  const s = state();
-  return { sent: s.sent, received: s.received, failed: s.failed, pending: s.calls.size };
 }

@@ -120,7 +120,7 @@ function Breakdown({
         .filter((p) => p.tables?.length)
         .map((p) => (
           <details key={`${p.key}-tables`} className="storage-tables">
-            <summary>{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
+            <summary className="fold-summary">{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
             <ul>
               {p.tables!.map((row) => (
                 <li key={row.table}>
@@ -233,7 +233,7 @@ export function StorageCounts({ data }: { data: StorageOverview }) {
     [t("Bereiche", "Spaces"), c.spaces],
     [t("Dokumente", "Documents"), c.documents],
     [t("Datenbanken", "Databases"), c.databases],
-    [t("Datensätze", "Records"), c.rows],
+    [t("Einträge", "Records"), c.rows],
     [t("Whiteboards", "Whiteboards"), c.whiteboards],
     [t("Journale", "Journals"), `${number(c.journals)} · ${counted(t, "days", c.journalDays)}`],
     [t("Dateien", "Files"), c.files],

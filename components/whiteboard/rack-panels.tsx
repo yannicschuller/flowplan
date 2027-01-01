@@ -19,6 +19,7 @@ import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/lib/whiteboard-model";
 import { colorName } from "@/lib/color-names";
 import { serverMessage } from "@/lib/server-message";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { nextMenuIndex } from "@/lib/menu-keys";
 import {
   RACK_HEADER,
@@ -507,8 +508,8 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
           </section>
         ))}
         {!!ownFound.length && (
-          <section aria-label={t("Eigene Geräte", "Own devices")}>
-            <h2>{t("Eigene Geräte", "Own devices")}</h2>
+          <section aria-label={t("Eigene Geräte", "Custom devices")}>
+            <h2>{t("Eigene Geräte", "Custom devices")}</h2>
             <div className="wb-rack-lib-list">
               {ownFound.map((o) =>
                 deviceButton(
@@ -521,9 +522,9 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
                       type="button"
                       className="wb-rack-lib-delete"
                       aria-label={t(`„${o.name}“ löschen`, `Delete “${o.name}”`)}
-                      title={t("Eigenes Gerät löschen", "Delete own device")}
+                      title={t("Eigenes Gerät löschen", "Delete custom device")}
                       onClick={async () => {
-                        if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the own device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
+                        if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the custom device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
                         try {
                           await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "delete", templateId: o.id });
                           setOwn((list) => list.filter((x) => x.id !== o.id));
@@ -891,7 +892,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       <PortList board={board} item={item} device={device} setDevice={setDevice} focus={focus?.device === item.id ? focus.port : null} t={t} />
       {board.editable && (
         <details className="wb-rack-add-ports">
-          <summary>{t("Ports hinzufügen", "Add ports")}</summary>
+          <summary className="fold-summary">{t("Ports hinzufügen", "Add ports")}</summary>
           <div className="wb-rack-row">
             <NumberField label={t("Anzahl", "Count")} min={1} max={96} value={adding.count} onChange={(count) => count && setAdding({ ...adding, count: Math.round(count) })} />
             <label className="wb-rack-field">
@@ -933,7 +934,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           className="button"
           disabled={saving}
           onClick={async () => {
-            const name = await promptText(t("Name des eigenen Geräts in der Bibliothek:", "Name of the own device in the library:"), { value: item.text || kindName(device.kind, t), confirm: t("Speichern", "Save") });
+            const name = await promptText(t("Name des eigenen Geräts in der Bibliothek:", "Name of the custom device in the library:"), { value: item.text || kindName(device.kind, t), confirm: t("Speichern", "Save") });
             if (!name) return;
             setSaving(true);
             try {
@@ -947,7 +948,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             }
           }}
         >
-          <FloppyDisk size={14} aria-hidden="true" /> {t("Als eigenes Gerät speichern", "Save as own device")}
+          <FloppyDisk size={14} aria-hidden="true" /> {t("Als eigenes Gerät speichern", "Save as custom device")}
         </button>
       )}
     </fieldset>
@@ -1253,6 +1254,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
 type SortKey = keyof Pick<PortRow, "rack" | "device" | "port" | "type" | "connectedTo" | "cable" | "vlan">;
 export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }: { board: BoardApi; onClose: () => void; title: string; tab?: "ports" | "cables" }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [tab, setTab] = useState<"ports" | "cables">(initial);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<PortCategory | "">("");
@@ -1409,7 +1411,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
             </tbody>
           </table>
         ) : (
-          <p className="muted">{cables.length ? t("Keine passenden Kabel.", "No matching cables.") : t("Noch keine Kabel. Mit dem Verbindungswerkzeug (L) von Port zu Port ziehen.", "No cables yet. Draw them with the connector tool (L) from port to port.")}</p>
+          <p className="muted">{cables.length ? t("Keine passenden Kabel.", "No matching cables.") : t(`Noch keine Kabel. Mit dem Verbindungswerkzeug${keyHints.suffix("L")} von Port zu Port ziehen.`, `No cables yet. Draw them with the connector tool${keyHints.suffix("L")} from port to port.`)}</p>
         )}
       </div>
       <div className="wb-rack-table-actions">

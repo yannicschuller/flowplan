@@ -2,18 +2,17 @@
 // The days of a journal as squares, one column per week (Monday on top): on
 // the journal's own page and, folded, above each day (#2015). It starts at
 // the first entry and grows to a year; older years are a step away. One Tab
-// stop, arrow keys move between the days. The range is worked out in
-// lib/journal-overview.ts. Under a finger the squares are too small to hit
-// one day: on the journal's page a tap anywhere shows the month as the
-// calendar below, whose days are large enough (#2026).
+// stop, arrow keys, Home and End move between the days. The range is worked
+// out in lib/journal-overview.ts. Under a finger the squares are too small to
+// hit one day: where there is a calendar, a tap shows the month there (#2026).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { LOCALE_TAG } from "@/lib/locale-tag";
-import { nextEntryDay } from "@/lib/date-grid";
-import { heatmapCells, heatmapPeriods, periodOf } from "@/lib/journal-overview";
-import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
 import { useMedia } from "./use-media";
+import { nextEntryDay } from "@/lib/date-grid";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { heatmapCells, heatmapPeriods, periodOf } from "@/lib/journal-overview";
 
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const nameOf = (day: string) => longDate.format(new Date(`${day}T00:00:00Z`));
@@ -40,11 +39,12 @@ export function JournalHeatmap({
   onOpen: (id: string) => void;
   // A past day without an entry, as in the calendar (#743).
   onCreate?: (date: string) => void;
-  // Phones: the month of the tapped day.
+  // On phones, instead of opening: the month of the day in the calendar.
   onMonth?: (date: string) => void;
 }) {
   const t = useT();
-  const phone = useMedia(TOUCH_PHONE_MEDIA) && !!onMonth;
+  const phone = useMedia(TOUCH_PHONE_MEDIA);
+  const month = phone ? onMonth : undefined;
   const byDate = useMemo(() => new Map(days.flatMap((d) => (d.journal_date ? [[d.journal_date, d] as const] : []))), [days]);
   const periods = useMemo(() => heatmapPeriods([...byDate.keys()], today), [byDate, today]);
   const [index, setIndex] = useState(() => periodOf(periods, current));
@@ -98,7 +98,7 @@ export function JournalHeatmap({
         {cells.map(({ date, state }) => {
           const day = state === "in" ? byDate.get(date) : undefined;
           const name = nameOf(date);
-          if (!active(date, state)) return <span key={date} className={state === "in" ? undefined : state} title={state === "in" ? name : undefined} onClick={phone && state === "in" ? () => onMonth!(date) : undefined} />;
+          if (!active(date, state)) return <span key={date} className={state === "in" ? undefined : state} title={state === "in" ? name : undefined} onClick={month && state === "in" ? () => month(date) : undefined} />;
           const words = day?.words;
           const count = (words ?? 0).toLocaleString(LOCALE_TAG);
           return (
@@ -110,9 +110,9 @@ export function JournalHeatmap({
               className={day ? `level-${words === undefined ? 3 : level(words)}` : "can-create"}
               aria-current={date === current ? "date" : undefined}
               title={!day ? t(`${name} · Eintrag erstellen`, `${name} · Create entry`) : words === undefined ? name : t(`${name} · ${count} Wörter`, `${name} · ${count} words`)}
-              aria-label={phone || day ? `${phone ? t(`${name} im Kalender zeigen`, `Show ${name} in the calendar`) : t(`${name} öffnen`, `Open ${name}`)}${words === undefined ? "" : `, ${words === 1 ? t("1 Wort", "1 word") : t(`${count} Wörter`, `${count} words`)}`}` : t(`Eintrag für ${name} erstellen`, `Create an entry for ${name}`)}
+              aria-label={`${month ? t(`${name} im Kalender zeigen`, `Show ${name} in the calendar`) : day ? t(`${name} öffnen`, `Open ${name}`) : t(`Eintrag für ${name} erstellen`, `Create an entry for ${name}`)}${words === undefined ? "" : `, ${words === 1 ? t("1 Wort", "1 word") : t(`${count} Wörter`, `${count} words`)}`}`}
               onFocus={() => setFocus(date)}
-              onClick={() => (phone ? onMonth!(date) : day ? onOpen(day.id) : onCreate!(date))}
+              onClick={() => (month ? month(date) : day ? onOpen(day.id) : onCreate!(date))}
             />
           );
         })}

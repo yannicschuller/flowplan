@@ -97,7 +97,7 @@ export function ImportRunning({ running, onEnded }: { running: RunningJob; onEnd
           {end === "done"
             ? t(`Der andere Import („${running.label}“) ist fertig. Du kannst jetzt weitermachen.`, `The other import (“${running.label}”) has finished. You can go on now.`)
             : end === "cancelled"
-              ? t(`Der andere Import („${running.label}“) wurde abgebrochen, es wurde nichts angelegt. Du kannst jetzt weitermachen.`, `The other import (“${running.label}”) was cancelled, nothing was created. You can go on now.`)
+              ? t(`Der andere Import („${running.label}“) wurde abgebrochen, es wurde nichts erstellt. Du kannst jetzt weitermachen.`, `The other import (“${running.label}”) was cancelled, nothing was created. You can go on now.`)
               : t(`Der andere Import („${running.label}“) ist fehlgeschlagen. Du kannst jetzt weitermachen.`, `The other import (“${running.label}”) failed. You can go on now.`)}
         </p>
         {problem && <p className="muted">{problem}</p>}

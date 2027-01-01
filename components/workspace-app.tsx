@@ -10,9 +10,11 @@ import { setPageModeOverride } from "@/lib/read-mode";
 import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/lib/page-mode-client";
 import { foldAllSections } from "@/lib/heading-folds";
 import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
+import { trashQuestion } from "@/lib/trash-question";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { isSettingsOverview } from "@/lib/settings-back";
 import { useSettingsBack } from "./settings-back";
+import { useListBack } from "./list-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
@@ -1689,6 +1691,8 @@ export default function WorkspaceApp({
     // A move into another space that brings tags or properties of the
     // source space: the step that resolves them (#136).
     [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
+  // With `selecting` (the mode with checkboxes) or a selection begun by a click.
+  const selectMode = selecting || selectedPages.length > 0;
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -1856,7 +1860,7 @@ export default function WorkspaceApp({
           offline: view.kind === "offline",
           // Errors stay a little longer; one with a retry until it is used.
           duration: retry ? 12000 : 8000,
-          ...(retry ? { action: { label: tr("Erneut versuchen", "Retry"), run: retry } } : {}),
+          ...(retry ? { action: { label: tr("Erneut versuchen", "Try again"), run: retry } } : {}),
         });
       }),
     [],
@@ -4001,6 +4005,7 @@ export default function WorkspaceApp({
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   const settingsBack = useSettingsBack(describeStep);
+  const listBack = useListBack();
   // The settings' callbacks, stable: the settings are memoised and render
   // again only when their data changes, not with every render of the app.
   const settingsLatest = useRef({ switchWorkspace, chooseTheme });
@@ -5195,6 +5200,36 @@ export default function WorkspaceApp({
     setPageId(null);
     go("home");
   }
+  // Before pages go to the trash (page menu, page tree, selection): the
+  // question when public links or forms end with them, asked once for all of them. A
+  // page made offline has none, and offline the command itself says so.
+  // A second click while the server is asked does nothing.
+  const askingTrash = useRef(false);
+  async function mayTrash(pageIds: string[]) {
+    if (askingTrash.current) return false;
+    const ids = pageIds.filter((id) => !localWaiting(id));
+    if (!ids.length || deviceOffline()) return true;
+    askingTrash.current = true;
+    try {
+      const { linked, forms } = await api<{ linked: string[]; forms: string[] }>("/api/command", { action: "page.trashCheck", pageIds: ids });
+      const pages = bootRef.current.pages;
+      const question = trashQuestion(pageIds.map((id) => pages.find((p) => p.id === id) ?? { id }), linked, forms);
+      return !question || (await confirmDanger(question, t("In den Papierkorb", "Move to trash")));
+    } catch (e) {
+      notifyError(e);
+      return false;
+    } finally {
+      askingTrash.current = false;
+    }
+  }
+  // One page: gone at once; a refusal opens it again.
+  async function trashPage(id: string) {
+    if (!(await mayTrash([id]))) return;
+    const open = screenRef.current === "page" && currentId.current === id;
+    const pending = act({ action: "page.delete", pageId: id });
+    if (open) leaveDeleted(id);
+    if (!(await pending) && open) void openPage(id);
+  }
   function goStart(b: Bootstrap, keepNav: boolean) {
     const place = tabsRef.current.switchTo(b.workspace.id, validPlaceIn(b.pages, !!b.user.isAdmin));
     if (!place || place === "home") return go("home", keepNav);
@@ -5469,6 +5504,7 @@ export default function WorkspaceApp({
         (plan) => bulkPages("move", destination, plan ?? ({} as MetaPlan)),
       );
     }
+    if (operation === "delete" && !(await mayTrash(selectedPages))) return;
     setBulkBusy(true);
     const since = toastSerial();
     try {
@@ -5493,8 +5529,8 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        // "Rückgängig" stays offered (lib/undo.ts), unless pages were skipped.
-        if (skipped || !undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
+        // "Rückgängig" stays offered and names skipped pages itself (lib/undo.ts).
+        if (!undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
@@ -6139,7 +6175,8 @@ export default function WorkspaceApp({
     return root ?? treeLevel(null, sid)[0]?.id ?? null;
   }
   // Arrow keys in the tree (WAI-ARIA tree pattern): up and down move, right
-  // unfolds or enters, left folds or goes to the parent, Enter opens.
+  // unfolds or enters, left folds or goes to the parent, Enter opens – or,
+  // while pages are being selected, selects like a click.
   function treeKey(e: React.KeyboardEvent<HTMLDivElement>, p: Page, children: boolean, closed: boolean, parentTree = p.parent_id, root = false) {
     treeNavKey(e, {
       children,
@@ -6147,13 +6184,14 @@ export default function WorkspaceApp({
       parentTree,
       // The root of a focused branch stays unfolded.
       fold: (fold) => !root && foldPage(p.id, fold),
-      activate: () => void openPage(p.id),
+      activate: () => (selecting ? toggleSelected(p.id, e.shiftKey) : void openPage(p.id)),
+      space: selecting,
       step: (delta) => stepPage(p, delta),
     });
   }
   function treeNavKey(
     e: React.KeyboardEvent<HTMLDivElement>,
-    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void; step?: (delta: -1 | 1) => void },
+    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void; space?: boolean; step?: (delta: -1 | 1) => void },
   ) {
     const row = e.currentTarget,
       items = [...(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') || [])],
@@ -6188,9 +6226,10 @@ export default function WorkspaceApp({
         if (item.children && !item.closed) item.fold(true);
         else focusItem(items.find((el) => el.dataset.treeId === item.parentTree));
         break;
+      case " ":
       case "Enter":
         // A button inside the row (title, chevron, +) handles its own Enter.
-        if (e.target !== row) return;
+        if (e.target !== row || (e.key === " " && !item.space)) return;
         item.activate();
         break;
       default:
@@ -6238,10 +6277,10 @@ export default function WorkspaceApp({
                 onOpen={() => openSubspace(sub.id)}
                 selected={(screen === "subspace" && subspaceId === sub.id) || (screen === "library" && libraryPlace?.spaceId === sub.id)}
                 className="subspace-row"
-                badgeName={[count > 0 && pagesLabel(count), sub.visibility === "private" && t("Eigene Rechte", "Own access")].filter(Boolean).join(", ")}
+                badgeName={[count > 0 && pagesLabel(count), sub.visibility === "private" && t("Eigene Rechte", "Separate access")].filter(Boolean).join(", ")}
                 badge={
                   <>
-                    {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
+                    {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Separate access")} />}
                     {count > 0 && (
                       <span className="tree-count" aria-hidden="true">
                         <CountBadge count={count} max={Infinity} />
@@ -6447,6 +6486,13 @@ export default function WorkspaceApp({
     const ids = new Set([id, ...spaceDescendants(boot.spaces, id).map((sp) => sp.id)]);
     return activePages.some((p) => ids.has(p.space_id) && filterMatches.has(p.id));
   }
+  // The path of an open office file: the page it lies on, which is a link
+  // like those above it (none is the open page).
+  function officePath(page: { id: string; title: string }) {
+    const known = titledPages.find((p) => p.id === page.id);
+    const path = structuralPath(titledPages, known ?? { ...page, parent_id: null, icon: "", kind: "document" }, null, boot.recordParents);
+    return [...(known ? spaceCrumbs(known.space_id) : []), ...path.map((segment) => ({ ...segment, current: false }))];
+  }
   // The spaces above a page or sub-space in the breadcrumb (#818): only for
   // sub-spaces, each opening its overview; `current` marks the last.
   function spaceCrumbs(id: string, current = false) {
@@ -6643,7 +6689,7 @@ export default function WorkspaceApp({
               level={level}
               active={active}
               multiSelected={selectedPages.includes(p.id)}
-              selectMode={selecting || selectedPages.length > 0}
+              selectMode={selectMode}
               selecting={selecting}
               fileDrop={fileDrop === `p:${p.id}`}
               tabStop={stop === p.id}
@@ -6729,6 +6775,7 @@ export default function WorkspaceApp({
         </div>
         <div
           role="tree"
+          aria-multiselectable={selectMode || undefined}
           aria-label={t(`Seiten unter ${root.title || untitled}`, `Pages under ${root.title || untitled}`)}
           onKeyDown={(e) => {
             // Rows handle arrows and Enter; an Esc no row, menu or field
@@ -7062,7 +7109,7 @@ export default function WorkspaceApp({
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
               : []),
             ...(presentDisplays && ["document", "whiteboard"].includes(openPageData.page.kind) && !openPageData.locked && !openPageData.encrypted
-              ? [{ label: t("Auf Bildschirm zeigen", "Show on a display"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
+              ? [{ label: t("Auf Bildschirm zeigen …", "Show on a display …"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
               : []),
             // Folding headings (lib/heading-folds.ts): the page's text, or an open record's.
             ...(["document", "journal", "database"].includes(openPageData.page.kind)
@@ -7092,7 +7139,7 @@ export default function WorkspaceApp({
                 ]
               : []),
             { label: t("Versionsverlauf", "Version history"), keywords: "history versionen wiederherstellen", icon: ClockCounterClockwise, run: () => setHistory(true) },
-            { label: t("Teilen", "Share"), keywords: "share link freigeben", icon: ShareNetwork, run: () => setShare(true) },
+            { label: t("Teilen …", "Share …"), keywords: "share link freigeben", icon: ShareNetwork, run: () => setShare(true) },
           ]
         : []),
     ];
@@ -8062,7 +8109,7 @@ export default function WorkspaceApp({
               onFold={(fold) => foldGroup("collections", fold)}
             />
           )}
-          {(selecting || selectedPages.length > 0) && (
+          {selectMode && (
             <div
               className="page-selection-bar"
               role="toolbar"
@@ -8092,7 +8139,7 @@ export default function WorkspaceApp({
                     setBulkDialog("move");
                   }}
                 >
-                  {t("Verschieben", "Move")}
+                  {t("Verschieben …", "Move …")}
                 </button>
                 <button
                   className="text-button"
@@ -8106,7 +8153,7 @@ export default function WorkspaceApp({
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
                   onClick={() => void bulkPages("delete")}
                 >
-                  {t("Papierkorb", "Trash")}
+                  {t("In den Papierkorb", "Move to trash")}
                 </button>
                 <Dropdown.Root modal={false}>
                   <Dropdown.Trigger asChild>
@@ -8305,7 +8352,7 @@ export default function WorkspaceApp({
               <Collapse open={!spaceClosed} className="space-tree">
                 {!spaceClosed ? (
                   <div id={`space-tree-${space.id}`}>
-                    <div role="tree" aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
+                    <div role="tree" aria-multiselectable={selectMode || undefined} aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
                       {tree(null, space.id, 0, treeStop(space.id))}
                       {subspaceRows(space.id, 0, treeStop(space.id))}
                     </div>
@@ -8589,13 +8636,14 @@ export default function WorkspaceApp({
               <ListDashes size={20} />
             </button>}
             {/* Phones: none on the main tabs (the bar below leads there);
-                in the settings the one arrow says where it leads. */}
+                in the settings the one arrow says where it leads, from an
+                open mail or meeting it leads to the list. */}
             {!(phone && (screen === "home" || screen === "inbox")) && (
               <HistoryButtons
                 backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
                 forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
                 describe={describeStep}
-                named={phone && screen === "settings" ? settingsBack : undefined}
+                named={!phone ? undefined : screen === "settings" ? settingsBack : listBack}
               />
             )}
             <a className="breadcrumb-workspace" href="#home" title={boot.workspace.name}>{boot.workspace.name}</a>
@@ -8640,7 +8688,8 @@ export default function WorkspaceApp({
                 )}
               </span>
             ) : screen === "office" && officeShown ? (
-              <a href={pageLocationHash({ pageId: officeShown.page.id })}>{officeShown.page.title || t("Ohne Titel", "Untitled")}</a>
+              // The page the file lies on, with what is above it.
+              <PageBreadcrumb hideDefaultIcon={!ui.defaultPageIcon} segments={officePath(officeShown.page)} room={phone ? 2 : 4} />
             ) : (
               <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
                 {
@@ -8849,7 +8898,7 @@ export default function WorkspaceApp({
                           {!data.encrypted && (
                             <PageMenu.Item className="dropdown-item" onSelect={() => setShare(true)}>
                               <ShareNetwork />
-                              {t("Teilen", "Share")}
+                              {t("Teilen …", "Share …")}
                             </PageMenu.Item>
                           )}
                           <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
@@ -8879,7 +8928,7 @@ export default function WorkspaceApp({
                           onSelect={() => setMove(true)}
                         >
                           <ArrowRight />
-                          {t("Verschieben", "Move")}
+                          {t("Verschieben …", "Move …")}
                           {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
@@ -8904,7 +8953,7 @@ export default function WorkspaceApp({
                           onSelect={() => setPageExport(true)}
                         >
                           <DownloadSimple />
-                          {t("Exportieren", "Export")}
+                          {t("Exportieren …", "Export …")}
                         </PageMenu.Item>
                       )}
                     </PageMenu.First>
@@ -8919,7 +8968,7 @@ export default function WorkspaceApp({
                         }}
                       >
                         <Flag />
-                        {t("Icon ändern", "Change icon")}
+                        {t("Seitensymbol ändern …", "Change page icon …")}
                       </PageMenu.Item>
                       )}
                       {!data.encrypted && !reading && (
@@ -8928,7 +8977,7 @@ export default function WorkspaceApp({
                           onSelect={() => setCoverPicker(true)}
                         >
                           <ImageIcon />
-                          {t("Cover ändern", "Change cover")}
+                          {t("Cover ändern …", "Change cover …")}
                         </PageMenu.Item>
                       )}
                       {/* With "Seiten in voller Breite anzeigen" on (#257) every
@@ -9108,7 +9157,7 @@ export default function WorkspaceApp({
                           onSelect={() => setTemplateName(true)}
                         >
                           <SquaresFour />
-                          {t("Als Vorlage speichern", "Save as template")}
+                          {t("Als Vorlage speichern …", "Save as template …")}
                           {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
@@ -9379,13 +9428,7 @@ export default function WorkspaceApp({
                     <PageMenu.Item
                       className="dropdown-item danger"
                       disabled={!!data.page.locked}
-                      onSelect={async () => {
-                        // Gone at once; a refusal opens the page again.
-                        const deleted = pageId;
-                        const pending = act({ action: "page.delete", pageId: deleted });
-                        leaveDeleted(deleted);
-                        if (!(await pending) && deleted) void openPage(deleted);
-                      }}
+                      onSelect={() => void trashPage(data.page.id)}
                     >
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
@@ -9427,7 +9470,7 @@ export default function WorkspaceApp({
           role={tabBars ? "tabpanel" : undefined}
           aria-labelledby={tabBars && tabs.layout ? `tab-${tabs.layout.frames[0].active}` : undefined}
         >
-          {screen === "home" && !routeSettled && <RoutePendingPlaceholder />}
+          {screen === "home" && !routeSettled && <RoutePendingPlaceholder toolbar={boot.formattingToolbar !== "hide"} />}
           {screen === "home" && (
             <HomeScreen
               boot={boot}
@@ -9907,7 +9950,7 @@ export default function WorkspaceApp({
                 {comments && commentsShown && !recordFull && !commentsAbove && (
                   <aside className="comments-panel">
                     <header>
-                      <h3>{t("Kommentare", "Comments")}</h3>
+                      <h2>{t("Kommentare", "Comments")}</h2>
                       <button
                         className="icon-button"
                         aria-label={t("Kommentare schließen", "Close comments")}
@@ -11473,7 +11516,7 @@ export default function WorkspaceApp({
                         }}
                       >
                         <ArrowRight />
-                        {t("Verschieben", "Move")}
+                        {t("Verschieben …", "Move …")}
                       </Dropdown.Item>
                       <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("duplicate")}>
                         <Copy />
@@ -11497,8 +11540,7 @@ export default function WorkspaceApp({
                 const url = () =>
                   `${location.origin}${location.pathname}${pageLocationHash({ pageId: target.id })}`;
                 const starred = boot.favorites.includes(target.id);
-                // Beside "Verschieben"; on phones, where that is on the first
-                // level, under "Mehr …".
+                // First under "Mehr": the first level stays short.
                 const place = pageMenu.tree ? pagePlace(target) : null;
                 const orderItems = place && (
                   <>
@@ -11533,7 +11575,7 @@ export default function WorkspaceApp({
                         onSelect={() => openThen(() => setShare(true))}
                       >
                         <ShareNetwork />
-                        {t("Teilen", "Share")}
+                        {t("Teilen …", "Share …")}
                       </Dropdown.Item>
                       {!sheetMenus && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
@@ -11555,10 +11597,9 @@ export default function WorkspaceApp({
                             onSelect={() => openThen(() => setMove(true))}
                           >
                             <ArrowRight />
-                            {t("Verschieben", "Move")}
+                            {t("Verschieben …", "Move …")}
                             {readOnlyHint(target)}
                           </Dropdown.Item>
-                          {!sheetMenus && orderItems}
                           <Dropdown.Item
                             className="dropdown-item"
                             onSelect={() => void duplicatePage(target.id, act, openPage)}
@@ -11580,7 +11621,7 @@ export default function WorkspaceApp({
                           onSelect={() => openThen(() => setPageExport(true))}
                         >
                           <DownloadSimple />
-                          {t("Exportieren", "Export")}
+                          {t("Exportieren …", "Export …")}
                         </Dropdown.Item>
                       )}
                     </PageMenu.First>
@@ -11591,11 +11632,11 @@ export default function WorkspaceApp({
                           onSelect={() => openThen(() => setIconPicker(true))}
                         >
                           <Flag />
-                          {t("Icon ändern", "Change icon")}
+                          {t("Seitensymbol ändern …", "Change page icon …")}
                         </Dropdown.Item>
                         <PageMenu.Item className="dropdown-item" onSelect={() => openThen(() => setCoverPicker(true))}>
                           <ImageIcon />
-                          {t("Cover ändern", "Change cover")}
+                          {t("Cover ändern …", "Change cover …")}
                         </PageMenu.Item>
                         <PageMenu.CheckboxItem
                           className="dropdown-item"
@@ -11612,7 +11653,7 @@ export default function WorkspaceApp({
                       </PageMenu.Sub>
                     )}
                     <PageMenu.More>
-                      {sheetMenus && orderItems}
+                      {orderItems}
                       {sheetMenus && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
                           <LinkIcon />
@@ -11682,7 +11723,7 @@ export default function WorkspaceApp({
                             onSelect={() => addPage("document", target.id, target.space_id)}
                           >
                             <Plus />
-                            {t("Unterseite hinzufügen", "Add sub-page")}
+                            {t("Unterseite hinzufügen …", "Add sub-page …")}
                           </Dropdown.Item>
                           {target.kind === "folder" && (
                             <Dropdown.Item className="dropdown-item" onSelect={() => void downloadFolder(target.id)}>
@@ -11732,12 +11773,7 @@ export default function WorkspaceApp({
                         <Dropdown.Item
                           className="dropdown-item danger"
                           disabled={!!target.locked}
-                          onSelect={async () => {
-                            const open = screen === "page" && pageId === target.id;
-                            const pending = act({ action: "page.delete", pageId: target.id });
-                            if (open) leaveDeleted(target.id);
-                            if (!(await pending) && open) void openPage(target.id);
-                          }}
+                          onSelect={() => void trashPage(target.id)}
                         >
                           <Trash />
                           {t("In den Papierkorb", "Move to trash")}
@@ -11820,7 +11856,7 @@ export default function WorkspaceApp({
               const body = exportDocumentHtml(withShownRecordValues(html.current), { captionNumbers: !!data.page.caption_numbers });
               return {
                 name: `${data.page.title}.html`,
-                text: `<!doctype html><html lang="de"><meta charset="utf-8"><title>${data.page.title.replace(/[<>&]/g, "")}</title><body>${body}</body></html>`,
+                text: `<!doctype html><html><meta charset="utf-8"><title>${data.page.title.replace(/[<>&]/g, "")}</title><body>${body}</body></html>`,
                 mime: "text/html",
                 html: body,
               };

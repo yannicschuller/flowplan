@@ -2,6 +2,7 @@
 // Writing without distraction: sidebar and page chrome fade away, a small
 // bar counts words towards an optional goal (kept per page on this device).
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
@@ -88,17 +89,7 @@ export function FocusBar({
       </span>
       <label className="focus-goal">
         {t("Ziel", "Goal")}
-        <input
-          type="number"
-          min={0}
-          max={100000}
-          step={50}
-          inputMode="numeric"
-          aria-label={t("Wortziel", "Word goal")}
-          value={goal || ""}
-          placeholder="—"
-          onChange={(e) => saveGoal(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))}
-        />
+        <NumberInput min={0} max={100000} step={50} aria-label={t("Wortziel", "Word goal")} value={goal || null} placeholder="—" empty onValue={(n) => saveGoal(n ?? 0)} />
       </label>
       {goal > 0 && (
         <span

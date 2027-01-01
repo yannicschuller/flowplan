@@ -22,7 +22,6 @@ export const PURPOSES = ["team", "project", "knowledge", "personal", "empty"] as
 export type Purpose = (typeof PURPOSES)[number];
 // The tile chosen when the configurator opens: today's default.
 export const DEFAULT_PURPOSE: Purpose = "empty";
-export const isPurpose = (value: unknown): value is Purpose => typeof value === "string" && (PURPOSES as readonly string[]).includes(value);
 
 export type WorkspacePreset = {
   id: Purpose;

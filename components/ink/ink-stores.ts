@@ -61,7 +61,6 @@ const rulerPrefs = (): RulerPrefs => {
   };
 };
 export const useRuler = () => useSyncExternalStore(ruler.subscribe, ruler.get, () => null);
-export const getRuler = ruler.get;
 export function setRuler(next: RulerState | null) {
   ruler.set(next);
   if (next) write(RULER_KEY, { mode: next.mode, unit: next.unit, radius: next.radius });

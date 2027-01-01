@@ -121,7 +121,6 @@ export function useMarketplaceConnection(origin: string, personId: string | null
   }
   return { grant, state, offered, connect, disconnect, drop };
 }
-export type MarketplaceConnection = ReturnType<typeof useMarketplaceConnection>;
 
 export function ConnectionNote({ state }: { state: ConnectState }) {
   const t = useT();

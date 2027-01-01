@@ -40,6 +40,19 @@ test("a page to the trash comes back with page.restore and reopens", () => {
   ]);
 });
 
+test("several archived pages come back together, also when some were skipped", () => {
+  const archive = { action: "pages.bulk", workspaceId: "w", operation: "archive", pageIds: ["a", "a1", "c"] };
+  const back = [{ action: "pages.bulk", workspaceId: "w", operation: "unarchive", pageIds: ["a", "c"] }];
+  const plan = undoFor(archive, state(), null, { count: 2, skipped: 0 })!;
+  assert.equal(plan.message, "2 Seiten archiviert");
+  assert.deepEqual(plan.commands(state()), back);
+  const some = undoFor(archive, state(), null, { count: 1, skipped: 1 })!;
+  assert.equal(some.message, "1 Seite archiviert. 1 Seite übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).");
+  assert.deepEqual(some.commands(state()), back);
+  // Nothing was archived: the page says why instead of offering undo.
+  assert.equal(undoFor(archive, state(), null, { count: 0, skipped: 2 }), null);
+});
+
 test("a moved page goes back next to its old neighbour", () => {
   assert.deepEqual(placeOf(pages, "b"), { action: "page.move", pageId: "b", targetId: "a", placement: "after", meta: "auto" });
   assert.deepEqual(placeOf(pages, "a"), { action: "page.move", pageId: "a", targetId: "b", placement: "before", meta: "auto" });

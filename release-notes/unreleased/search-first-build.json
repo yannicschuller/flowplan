@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Suche mit PostgreSQL: Die ersten Suchen nach der Einrichtung oder einer Wiederherstellung finden alles, auch wenn mehrere gleichzeitig suchen",
+  "en": "Search on PostgreSQL: the first searches after setup or a restore find everything, even when several people search at once",
+  "fr": "Recherche avec PostgreSQL : les premières recherches après l’installation ou une restauration trouvent tout, même à plusieurs en même temps",
+  "zh": "使用 PostgreSQL 时的搜索：安装或恢复后的首次搜索能找到全部内容，即使多人同时搜索"
+}

@@ -33,7 +33,7 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 
 - Edit cells directly; open records as a page via their title.
 - Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for [its menu](/properties-and-formulas#column-header-menu).
-- **Footer** {since=0.15.0}: **New row**, below it a slim line with the count and each column's calculation.
+- **Footer** {since=0.15.0}: **New record**, below it one slim line with the count and each column's calculation under it.
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place when scrolling sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
@@ -72,7 +72,7 @@ Month, week and day by a date field.
 
 ### Subscribe to a calendar
 
-**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing.
+**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows this view's records with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. Without access to the database it returns nothing.
 
 ### Sync both ways (CalDAV)
 
@@ -80,9 +80,9 @@ In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderb
 
 - **Credentials**: a server, a username and a password shown only once.
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → On iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
-- **Thunderbird and DAVx⁵** take the calendar address directly.
+- **Thunderbird and DAVx⁵**: they take the calendar address directly.
 - **Several devices**: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
-- **Permissions**: your rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
+- **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
 
 Google Calendar has no CalDAV; use the calendar sync below.
 
@@ -97,7 +97,7 @@ Contacts databases can be subscribed to as a read-only address book in the same 
 ::: steps
 
 1. **Settings → Calendars & issues → Connect calendar** goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in.
-   With CalDAV {since=0.11.5}: server address (usually just the server, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.
+   With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.
 2. In the database, open **… → Connections → Calendar sync** {since=0.18.0}, pick the view, the account and the calendar, and **Connect**.
 
 :::
@@ -160,7 +160,7 @@ Records with their document below each other, like a blog. Title, **Open record*
 
 ## Checklist {since=0.14.2}
 
-Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#checklist).
+Grouped tasks with large boxes: [Checklist](/databases-on-phones#checklist).
 
 ## Chart
 
@@ -169,7 +169,7 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}
 
 - **Series** split every group by another property, side by side or stacked.
-- **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes its own series with a legend; series and more values cannot be combined.
+- **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series with a legend; the two cannot be combined.
 
 **Sankey diagram (flows)** lets every record flow from the value of its **source** to that of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in table and CSV. In documents: [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
 
@@ -179,7 +179,7 @@ Collects records, also from people without an account. See [Forms](/forms).
 
 ## Linked databases
 
-In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records and their changes belong to the source. The source name in the header opens the full database.
+In a document, `/db` shows a view of an existing database with views, filters and sorting of its own; records belong to the source. The source name in the header opens the full database.
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 

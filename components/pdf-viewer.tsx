@@ -11,7 +11,6 @@ import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { ViewerLayer } from "./viewer-layer";
 import { ArrowsOut, CaretLeft, CaretRight, FilePdf, SidebarSimple } from "@phosphor-icons/react";
-import { ContextMenu } from "./context-menu";
 import { LocaleProvider, useLocale, useT } from "./i18n";
 import type { Locale } from "@/lib/i18n";
 import { sizeText } from "@/lib/size-text";
@@ -32,6 +31,9 @@ export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // the side panel (pdf-panel.tsx, #392).
 const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog"), { viewer: true }));
 const PdfPanel = lazy(() => loadView(() => import("./pdf-panel"), { viewer: true }));
+// The menu of a PDF's link, so that no page carries the menus for it: this
+// host is in the root layout, also on the sign-in page.
+const ContextMenu = lazy(() => loadView(() => import("./context-menu").then((m) => ({ default: m.ContextMenu }))));
 // A block with all its pages (#2001).
 const PdfPages = lazy(() => loadView(() => import("./pdf-pages")));
 const EVENT = "flowplan:pdf";
@@ -256,7 +258,8 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
 // the block comes near the screen, and only the page shown is drawn, at
 // the block's width (again when that changes). With `pages` ("Alle Seiten",
 // #2001) its pages stand one below the other instead (pdf-pages.tsx).
-export function PdfInline({ src, title, pages = false }: { src: string; title: string; pages?: boolean }) {
+// `named={false}`: its name and size stand above it already (a Nextcloud embed).
+export function PdfInline({ src, title, pages = false, named = true }: { src: string; title: string; pages?: boolean; named?: boolean }) {
   const t = useT();
   const name = title || "PDF";
   const box = useRef<HTMLDivElement>(null);
@@ -343,9 +346,13 @@ export function PdfInline({ src, title, pages = false }: { src: string; title: s
   return (
     <div className="pdf-inline" ref={box} onKeyDown={keys} data-state={failed ? "failed" : drawn ? "ready" : "loading"}>
       <div className="pdf-inline-head">
-        <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
-        <span className="pdf-inline-name">{name}</span>
-        {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
+        {named && (
+          <>
+            <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
+            <span className="pdf-inline-name">{name}</span>
+            {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
+          </>
+        )}
         <button type="button" className="pdf-inline-open" onClick={open} aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")}>
           <ArrowsOut size={16} />
         </button>
@@ -624,16 +631,18 @@ export function PdfViewerHost() {
     <>
       {menu && (
         <ViewerLayer>
-          <ContextMenu
-            x={menu.x}
-            y={menu.y}
-            label={menu.title}
-            onClose={() => setMenu(null)}
-            items={[
-              { icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(menu.src, menu.title) },
-              { icon: <ArrowsOut />, label: t("Im PDF-Viewer öffnen", "Open in the PDF viewer"), run: () => openPdf(menu.src, menu.title) },
-            ]}
-          />
+          <Suspense fallback={null}>
+            <ContextMenu
+              x={menu.x}
+              y={menu.y}
+              label={menu.title}
+              onClose={() => setMenu(null)}
+              items={[
+                { icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(menu.src, menu.title) },
+                { icon: <ArrowsOut />, label: t("Im PDF-Viewer öffnen", "Open in the PDF viewer"), run: () => openPdf(menu.src, menu.title) },
+              ]}
+            />
+          </Suspense>
         </ViewerLayer>
       )}
       {panel && (

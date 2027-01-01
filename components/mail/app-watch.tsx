@@ -106,7 +106,7 @@ export function AppWatchSettings() {
   };
   const accounts = snapshot.accounts;
   return (
-    <div data-testid="mail-app-watch">
+    <div className="mail-switch-group" data-testid="mail-app-watch">
       {accounts.length === 1 ? (
         row(accounts[0], label)
       ) : (
@@ -116,7 +116,7 @@ export function AppWatchSettings() {
         </>
       )}
       {status.accounts.length > 0 && status.permission === "denied" && (
-        <p className="muted">{t("Mitteilungen für Flowplan sind in den Systemeinstellungen aus: Die App prüft, zeigt aber nichts an.", "Notifications for Flowplan are off in the system settings: the app checks but shows nothing.")}</p>
+        <p className="muted">{t("Benachrichtigungen für Flowplan sind in den Systemeinstellungen aus: Die App prüft, zeigt aber nichts an.", "Notifications for Flowplan are off in the system settings: the app checks but shows nothing.")}</p>
       )}
       <p className="muted">
         {t(

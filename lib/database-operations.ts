@@ -519,7 +519,7 @@ export async function bulkRows(
     if (operation === "update") {
       const cells = { ...JSON.parse(row.cells), ...patch };
       if (JSON.stringify(cells).length > 200000)
-        throw new HttpError(413, "Datensatz zu groß.");
+        throw new HttpError(413, "Eintrag zu groß.");
       await run(
         "UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?",
         JSON.stringify(cells), nowText(),

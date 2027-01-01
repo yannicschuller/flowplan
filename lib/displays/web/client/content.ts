@@ -162,7 +162,7 @@ function tile(t: Tile): HTMLElement | null {
   const data = t as any;
   switch (t.type) {
     case "number":
-      return h("div", "number", h("div", "value", t.text), typeof t.progress === "number" && progress(t.progress), t.caption && h("div", "caption", t.caption));
+      return h("div", "number", h("div", "value", t.text), h("div", "under", typeof t.progress === "number" && progress(t.progress), t.caption && h("div", "caption", t.caption)));
     case "chart":
       return chart(data);
     case "table":

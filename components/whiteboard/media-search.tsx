@@ -9,7 +9,8 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 import { Modal, api } from "../ui";
 import { LibraryIcon } from "../library-icons";
 import { colorName } from "@/lib/color-names";
-import { iconColors, iconLibrary, libraryIconValue } from "@/lib/icon-library";
+import { iconColors, libraryIconValue } from "@/lib/icon-library";
+import { libraryIconNames } from "../icon-names";
 
 type Result = { id: string; title: string; thumbnail: string; url: string; width: number; height: number; credit: string; gif?: boolean };
 // Whether the server offers GIFs (asked once per page load).
@@ -68,6 +69,7 @@ export function MediaSearch({
       setBusy("");
     }
   };
+  const icons = libraryIconNames(t, iconQuery);
   const found = results?.length ?? 0;
   const status =
     busy === "search"
@@ -79,15 +81,11 @@ export function MediaSearch({
           : found === 1
             ? t("1 Treffer", "1 match")
             : t(`${found} Treffer`, `${found} matches`);
-  const needle = iconQuery.trim().toLocaleLowerCase("de");
-  const icons = Object.entries(iconLibrary).filter(
-    ([name, words]) => !needle || name.toLowerCase().includes(needle) || words.includes(needle),
-  );
   return (
     <Modal open={open} onClose={onClose} title={title || t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
-      <div className="journal-layout" role="tablist" aria-label={t("Art", "Kind")} onKeyDown={focusKeys}>
+      <div className="segmented" role="tablist" aria-label={t("Art", "Kind")} onKeyDown={focusKeys}>
         {canSearchImages && (
-          <button type="button" role="tab" aria-selected={tab === "images"} tabIndex={tab === "images" ? 0 : -1} className={tab === "images" ? "active" : ""} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "images"} tabIndex={tab === "images" ? 0 : -1} onClick={() => {
             setTab("images");
             setResults(null);
           }}>
@@ -95,7 +93,7 @@ export function MediaSearch({
           </button>
         )}
         {canSearchImages && gifs && (
-          <button type="button" role="tab" aria-selected={tab === "gifs"} tabIndex={tab === "gifs" ? 0 : -1} className={tab === "gifs" ? "active" : ""} onClick={() => {
+          <button type="button" role="tab" aria-selected={tab === "gifs"} tabIndex={tab === "gifs" ? 0 : -1} onClick={() => {
             setTab("gifs");
             setResults(null);
           }}>
@@ -103,7 +101,7 @@ export function MediaSearch({
           </button>
         )}
         {onIcon && (
-          <button type="button" role="tab" aria-selected={tab === "icons"} tabIndex={tab === "icons" ? 0 : -1} className={tab === "icons" ? "active" : ""} onClick={() => setTab("icons")}>
+          <button type="button" role="tab" aria-selected={tab === "icons"} tabIndex={tab === "icons" ? 0 : -1} onClick={() => setTab("icons")}>
             {t("Symbole", "Icons")}
           </button>
         )}
@@ -188,8 +186,8 @@ export function MediaSearch({
             ))}
           </div>
           <div className="wb-icon-grid">
-            {icons.map(([name]) => (
-              <button key={name} type="button" aria-label={t(`Symbol ${name}`, `Icon ${name}`)} title={name} onClick={() => onIcon?.(libraryIconValue(name, color))}>
+            {icons.map(({ name, label, words }) => (
+              <button key={name} type="button" aria-label={t(`Symbol ${label}`, `Icon ${label}`)} title={words} onClick={() => onIcon?.(libraryIconValue(name, color))}>
                 <LibraryIcon value={libraryIconValue(name, color)} size={26} />
               </button>
             ))}

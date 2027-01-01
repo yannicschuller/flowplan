@@ -24,6 +24,7 @@ import { WhiteboardDefs, WhiteboardShape, type PageRef, type RowCard } from "./r
 import { useBoardColors } from "./board-colors";
 import { connectorPoint, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { frameMembers } from "@/lib/whiteboard-frames";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { FrameFolding } from "./frame-collapse";
 import { pastThreshold, TOUCH_SLOP, towards } from "@/lib/pointer-drag";
 
@@ -102,6 +103,7 @@ export function FramesPanel({
   onClose: () => void;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [notesOpen, setNotesOpen] = useState<string | null>(null);
   // `y`: where the grip was pressed; `roamed`: the pointer has left it since.
   const [drag, setDragState] = useState<GripDrag | null>(null);
@@ -175,7 +177,7 @@ export function FramesPanel({
       </header>
       {!frames.length ? (
         <p className="muted wb-side-empty">
-          {t("Noch keine Rahmen. Mit dem Rahmen-Werkzeug (F) Bereiche erstellen – sie werden zu Folien.", "No frames yet. Create areas with the frame tool (F) – they become slides.")}
+          {t(`Noch keine Rahmen. Mit dem Rahmen-Werkzeug${keyHints.suffix("F")} Bereiche erstellen – sie werden zu Folien.`, `No frames yet. Create areas with the frame tool${keyHints.suffix("F")} – they become slides.`)}
         </p>
       ) : (
         <ol ref={list} className="wb-frame-list" onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={() => setDrag(null)}>

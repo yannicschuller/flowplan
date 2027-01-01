@@ -174,7 +174,7 @@ export default function DataSection() {
         <SettingRow
           label={t("Arbeitsbereich als ZIP", "Workspace as ZIP")}
           description={t(
-            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Datensatzvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
+            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Eintragsvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
             "The ZIP content archive contains accessible pages including the trash, databases, internal links, page and record templates, comments, versions, favourites and uploaded files.",
           )}
         >
@@ -267,14 +267,14 @@ export default function DataSection() {
                   report("restore", null);
                   try {
                     const imported = (await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
-                    report("restore", { tone: "ok", text: t("Backup importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
+                    report("restore", { tone: "ok", text: t("Sicherung importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
                   } catch (e) {
                     fail("restore")(e);
                   }
                 }}
               >
                 <UploadSimple aria-hidden />
-                {t("JSON-Backup auswählen", "Choose JSON backup")}
+                {t("JSON-Sicherung auswählen", "Choose JSON backup")}
               </FileButton>
             </span>
             {restore.stage && <RestoreProgress stage={restore.stage} checking={t("Archiv wird verarbeitet …", "Processing archive …")} onCancel={restore.cancel} />}

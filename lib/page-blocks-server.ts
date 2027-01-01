@@ -17,7 +17,6 @@ import { libraryNavConfig, recentConfig, subPagesConfig, tocLevel, type Discover
 import { textBacklinks } from "./text-backlinks";
 import { recordBacklinks } from "./relation-backlinks";
 import { unlinkedMentions } from "./page-graph";
-import { offThread } from "./worker-pool";
 import { discoveryFilter, userDiscoveryLists } from "./discovery-lists-server";
 import { groupDiscovery } from "./discovery-lists";
 import { requireRow } from "./row-documents";
@@ -220,7 +219,7 @@ export async function libraryNav(user: Identity, host: Page, config: LibraryNavC
 export async function discoveryEntries(user: Identity, host: Page, rowId: string | undefined, list: DiscoveryBlock): Promise<DiscoveryBlockEntry[]> {
   await requireUnlocked(user, host);
   if (rowId) await requireRow(user, host.id, rowId);
-  if (list === "mentions") return (await offThread("page.mentions", [user, host, rowId], () => unlinkedMentions(user, host, rowId), { ifFree: true })).map((m) => ({ ...m, kind: m.rowId ? "record" : "document" }));
+  if (list === "mentions") return (await unlinkedMentions(user, host, rowId)).map((m) => ({ ...m, kind: m.rowId ? "record" : "document" }));
   if (!rowId) return await textBacklinks(user, host, undefined, undefined, { filter: await discoveryFilter(user, host) });
   return (await recordBacklinks(user, host.id, rowId)).map(({ pageId, ...link }) => ({ ...link, id: pageId, icon: link.icon ?? "", kind: link.kind ?? "record", ...(link.rowId ? {} : { pageTitle: undefined }) }));
 }

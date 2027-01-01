@@ -335,7 +335,7 @@ test("atomic time commands enforce rights, locks, range consistency and optimist
     move = { operation: "move-time", at: "2026-03-29T07:00Z" };
   for (const actor of [viewer, outsider])
     await assert.rejects(async () => await f.schedule(move, {}, actor), /Berechtigung/);
-  await assert.rejects(async () => await f.schedule(move, { rowVersion: 0 }), /Datensatz/);
+  await assert.rejects(async () => await f.schedule(move, { rowVersion: 0 }), /Eintrag/);
   await assert.rejects(async () => await f.schedule(move, { version: 0 }), /Ansicht/);
   await assert.rejects(
     async () => await f.schedule({ ...move, timeZone: "Mars/Olympus" }),

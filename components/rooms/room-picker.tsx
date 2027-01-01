@@ -71,7 +71,7 @@ export function RoomPicker({
   const blocks = chosen?.conflicts.map((c) => formatWhen(c.start, Math.round((c.end - c.start) / 60_000), zone, LOCALE_TAG)).join("; ");
   // What of the event shows in the room: the organizer's choice, off at first.
   const shown = ({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) => (
-    <label className="room-show">
+    <label className="checkbox-label room-show">
       <input type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
@@ -91,7 +91,7 @@ export function RoomPicker({
           onChange(room ? { id: room.id, name: room.name, show: value?.show ?? false, notes: value?.notes ?? false, partly: room.taken > 0 && !full(room) } : null);
         }}
       >
-        <option value="">{rooms || failed ? t("Kein Raum", "No room") : t("Lädt …", "Loading …")}</option>
+        <option value="">{rooms || failed ? t("Kein Raum", "No room") : t("Wird geladen …", "Loading …")}</option>
         {value && (rooms || !!failed) && !chosen && <option value={value.id}>{value.name}</option>}
         {rooms?.map((r) => (
           <option key={r.id} value={r.id} disabled={full(r) && r.id !== value?.id}>

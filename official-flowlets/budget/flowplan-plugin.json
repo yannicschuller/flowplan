@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Budget overview",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Plan und Ist je Kategorie, Summen und Überschreitungen aus einer Datenbank. / Planned and actual per category, totals and overruns from a database.",
   "entry": "index.html",
   "blocks": [

@@ -60,8 +60,8 @@ for (const way of ["browser", "app"] as const)
     await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
     const box = (await cell.boundingBox())!;
     await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
-    const sheet = page.getByRole("dialog", { name: "Fällig", exact: true });
-    await expect(sheet).toHaveClass(/cell-popover-sheet/);
+    const sheet = page.getByRole("dialog", { name: "Fällig ändern", exact: true });
+    await expect(sheet).toBeVisible();
     await back();
     await expect(sheet).toHaveCount(0);
     await expect(row).toBeVisible();
@@ -84,6 +84,72 @@ test("back closes the menu of a tabs block, the page stays", async ({ page }) =>
   await expect(menu).toHaveCount(0);
   await expect(title(page)).toHaveValue("Ebenen Tabs");
   await expect(page.getByText("Inhalt eins", { exact: true })).toBeVisible();
+});
+
+test("a chip's panel, a code block's options and the notebook's insert menu are sheets with a title and ✕", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  test.setTimeout(120_000);
+  const { create, write } = await setup(page);
+  // Along the bottom edge, the title in sight; ✕ and back close it and the page stays.
+  const isSheet = async (name: string, open: () => Promise<void>) => {
+    const sheet = page.getByRole("dialog", { name, exact: true });
+    const close = sheet.getByRole("button", { name: "Schließen", exact: true });
+    await open();
+    await expect(sheet.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return box && [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)];
+      })
+      .toEqual([0, 390, page.viewportSize()!.height]);
+    const box = (await close.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await close.tap();
+    await expect(sheet).toHaveCount(0);
+    await open();
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    return sheet;
+  };
+
+  await page.goto("/#tasks");
+  const target = page.getByRole("button", { name: /^Ziel: / }).first();
+  await expect(target).toBeVisible({ timeout: LOAD });
+  const choices = await isSheet("Neue Aufgaben landen in", () => target.tap());
+  await expect(page.getByRole("combobox", { name: "Aufgabe hinzufügen" })).toBeVisible();
+  // Tapped open, no keyboard comes up over the choices.
+  await target.tap();
+  await expect(choices.getByRole("combobox", { name: "Ziel suchen" })).toBeVisible();
+  await expect(choices.getByRole("combobox", { name: "Ziel suchen" })).not.toBeFocused();
+  await page.keyboard.press("Escape");
+
+  const code = await create("Ebenen Code", "document");
+  await write(code, '<pre><code class="language-ts">const eins = 1;\nconst zwei = 2;</code></pre><p>Ende</p>');
+  await page.goto(`/#page=${code}`);
+  const block = page.locator(".code-block-view");
+  await expect(block).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  const more = block.getByRole("button", { name: "Codeblock-Optionen", exact: true });
+  const options = await isSheet("Codeblock-Optionen", () => more.tap());
+  // What was typed counts when the sheet is closed right after it.
+  await more.tap();
+  await options.getByLabel("Zeilen hervorheben").fill("2");
+  await options.getByRole("button", { name: "Schließen", exact: true }).tap();
+  await expect(options).toHaveCount(0);
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${code}`)).json()).html, { timeout: 15_000 }).toMatch(/highlight-lines="2"/);
+
+  const notebook = await create("Ebenen Heft", "notebook");
+  await page.goto(`/#page=${notebook}`);
+  const insert = page.getByRole("button", { name: "Bild oder Sticker einfügen", exact: true });
+  await expect(insert).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  const pictures = await isSheet("Einfügen", () => insert.tap());
+  await insert.tap();
+  await expect(pictures.getByRole("menuitem")).toHaveText(["Bild aus Datei …", "Foto aufnehmen …", "Bild dieser Seite …", "Sticker …"]);
+  await pictures.getByRole("menuitem", { name: "Sticker …" }).tap();
+  await expect(pictures).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Sticker", exact: true })).toBeVisible();
 });
 
 test("the keyboard's resize leaves a block's menu open, a turned tablet closes it", async ({ page }) => {

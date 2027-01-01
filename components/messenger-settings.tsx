@@ -305,7 +305,7 @@ function ConnectForm({
           <label>
             {t("API-Adresse (optional)", "API address (optional)")}
             <input type="url" placeholder={TELEGRAM_API} value={fields.apiUrl || ""} onChange={set("apiUrl")} />
-            <small>{t("Für einen eigenen Bot-API-Server oder ein Relay.", "For an own Bot API server or a relay.")}</small>
+            <small>{t("Für einen eigenen Bot-API-Server oder ein Relay.", "For your own Bot API server or a relay.")}</small>
           </label>
         </>
       )}
@@ -412,7 +412,7 @@ function TelegramModes({ mode, bot, onMode }: { mode: "bot" | "own"; bot: string
         {bot ? t(`Bot der Instanz (@${bot})`, `The instance's bot (@${bot})`) : t("Bot der Instanz", "The instance's bot")}
       </button>
       <button type="button" role="radio" aria-checked={mode === "own"} tabIndex={mode === "own" ? 0 : -1} className={`button compact${mode === "own" ? " primary" : ""}`} onClick={() => onMode("own")}>
-        {t("Eigener Bot", "Own bot")}
+        {t("Eigener Bot", "Your own bot")}
       </button>
     </div>
   );

@@ -8,9 +8,10 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, CircleNotch, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CircleNotch, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { loadView } from "../load-view";
 import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
@@ -153,7 +154,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   };
   const subtitle =
     items === null
-      ? t("Lädt …", "Loading …")
+      ? t("Wird geladen …", "Loading …")
       : upcoming.length
         ? upcoming.length === 1
           ? t(`1 Termin in den nächsten ${WEEKS} Wochen`, `1 meeting in the next ${WEEKS} weeks`)
@@ -235,17 +236,8 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             </nav>
           )}
           {selected && (
+            // On phones the top bar's arrow leads back to the list (components/list-back.ts).
             <div className="meeting-detail">
-              <a
-                className="button compact meetings-back"
-                href={meetingHash()}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(meetingHash());
-                }}
-              >
-                <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
-              </a>
               <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
             </div>
           )}
@@ -415,8 +407,10 @@ function MeetingDetailView({
             {m.status !== "poll" && (
               <p className="mv-when">
                 <CalendarBlank size={16} aria-hidden />
-                <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
-                <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                <span className="mv-when-text">
+                  <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+                  <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
+                </span>
               </p>
             )}
             {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={load} />}
@@ -505,14 +499,14 @@ function MeetingDetailView({
             {m.poll.map((s) => (
               <SettingsRow key={s.id} label={slotTime(s.startsAt)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
                 {m.me.attendee && (
-                  <select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
+                  <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
                     <option value="" disabled>
                       –
                     </option>
                     <option value="yes">{t("Ja", "Yes")}</option>
                     <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                     <option value="no">{t("Nein", "No")}</option>
-                  </select>
+                  </Select>
                 )}
                 {m.me.moderator && (
                   <button type="button" className="button compact" aria-label={t(`Diese Zeit nehmen: ${slotTime(s.startsAt)}`, `Take this time: ${slotTime(s.startsAt)}`)} {...working(s.id)} onClick={() => press(s.id, () => command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way.")))}>
@@ -675,13 +669,13 @@ function MeetingDetailView({
           <SettingsGroup title={t("Aufgaben übernehmen", "Take over action items")}>
             <SettingsRow label={t("In die Datenbank", "Into the database")} hint={t("Offene Aufgaben der Protokollseite werden Einträge der gewählten Datenbank – jede einmal.", "Open tasks of the minutes page become records of the chosen database – each once.")} wide>
               <div className="mv-actions-row">
-                <select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
+                <Select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
                   {databases.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.title}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className="button compact"
@@ -744,7 +738,7 @@ function MeetingDetailView({
                 });
               }}
             >
-              {turning("cancel")} {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
+              {turning("cancel")} {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Meeting absagen", "Cancel meeting")}
             </button>
           </footer>
         )}

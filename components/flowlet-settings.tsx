@@ -6,11 +6,12 @@
 // where a block is inserted (components/flowlet-block.ts).
 import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, DownloadSimple, PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
-import { useLocale, useT } from "./i18n";
+import { useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger, promptText } from "./confirm-dialog";
 import { FLOWLETS_CHANGED, flowletsChanged, openFlowletEditor } from "./flowlet-editor-open";
 import { showToast } from "./toast";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverJson } from "@/lib/server-fetch";
 import { EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveState } from "./settings-ui";
 import { useLoad } from "./use-load";
@@ -51,7 +52,6 @@ const isUpdate = (v: Version, info?: { active: string | null; versions: Version[
 
 export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { workspaceId: string; owner: boolean; marketplace?: MarketplaceClientConfig | null; onError: (message: string) => void }) {
   const t = useT();
-  const locale = useLocale();
   const { data, error, reload: load, set } = useLoad(
     async () => {
       const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean; drafts: Draft[] } }>(`/api/plugins?workspace=${workspaceId}`);
@@ -59,13 +59,19 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       const versions: Record<string, { active: string | null; canManage: boolean; versions: Version[] }> = {};
       for (const f of flowlets) versions[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`);
       // Newer versions in the Marketplace, as last asked (lib/flowlet-updates.ts).
-      const updates = flowlets.some((f) => f.marketplace) ? await api<FlowletUpdates | null>(`/api/flowlets/updates?workspace=${workspaceId}`) : null;
+      // The list shows without them when only this fails.
+      const updates = flowlets.some((f) => f.marketplace)
+        ? await api<FlowletUpdates | null>(`/api/flowlets/updates?workspace=${workspaceId}`).catch((e: Error) => {
+            onError(e.message);
+            return null;
+          })
+        : null;
       return { flowlets, versions, state: r.flowlets, updates };
     },
     { key: workspaceId, onError },
   );
   const { flowlets = [], versions = {}, state = { on: true, canCreate: false, drafts: [] as Draft[] }, updates = null } = data ?? {};
-  const setUpdates = (updates: FlowletUpdates) => set((now) => ({ ...now, updates }));
+  const setUpdates = (next: FlowletUpdates) => set((now) => ({ ...now, updates: next }));
   const [busy, setBusy] = useState("");
   // The Flowlet whose change saves right now, or did last.
   const [status, run] = useSaveState();
@@ -145,7 +151,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
     }
   };
   const sources: Record<string, string> = { ai: t("mit KI", "with AI") };
-  const day = (at: number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
+  const day = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { dateStyle: "medium" });
   const upload = async (picked: File, flowletId: string) => {
     setBusy(flowletId || "new");
     try {
@@ -191,7 +197,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
         title="Flowlets"
         description={t(
           "Eigene Blöcke, deren Code Flowplan selbst ausliefert: abgeschottet in einem Rahmen, mit Datenbanken verknüpfbar und immer nur mit den Rechten der lesenden Person. Wer einen Block einfügt, gibt seine Berechtigungen frei.",
-          "Own blocks whose code Flowplan serves itself: isolated in a frame, bindable to databases and always only with the rights of the person reading. Whoever inserts a block approves its permissions.",
+          "Custom blocks whose code Flowplan serves itself: isolated in a frame, bindable to databases and always only with the rights of the person reading. Whoever inserts a block approves its permissions.",
         )}
       >
         {!state.on && (

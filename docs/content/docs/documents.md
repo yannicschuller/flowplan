@@ -99,7 +99,7 @@ Ein synchronisierter Block (`/sync` → **Synchronisierter Block**) ist Inhalt, 
 
 Mit `/spalten` stellst du **2, 3 oder 4 Spalten** nebeneinander – etwa zwei PDFs oder ein Bild neben seinem Text. In eine Spalte passt jeder Block, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}
 
-- **Anlegen:** `/spalten` → **2 Spalten**, **3 Spalten** oder **4 Spalten** {since=0.18.0}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü **Nebeneinander**.
+- **Erstellen:** `/spalten` → **2 Spalten**, **3 Spalten** oder **4 Spalten** {since=0.18.0}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü **Nebeneinander**.
 - {since=0.18.0} **Spalten in Spalten:** `/spalten` in einer Spalte legt noch einmal Spalten an, eine Ebene tief.
 - {since=0.18.0} **Trennlinie:** erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.
 - **Breite:** Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten gelten für alle.

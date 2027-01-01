@@ -85,9 +85,6 @@ const ACCESS = `(s.owner_id=? OR EXISTS(SELECT 1 FROM mail_share_people p WHERE 
 async function shareWithAccess(userId: string, shareId: string): Promise<ShareRow | null> {
   return (await one<ShareRow>(`SELECT s.* FROM mail_shares s WHERE s.id=? AND ${ACCESS}`, shareId, userId, userId, userId)) ?? null;
 }
-export async function hasMailShareAccess(userId: string, shareId: string) {
-  return !!(await shareWithAccess(userId, shareId));
-}
 // 404 for anyone without access (nothing tells that it exists).
 async function requireAccess(user: Pick<Identity, "id">, shareId: string) {
   const share = await shareWithAccess(user.id, shareId);

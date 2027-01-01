@@ -501,7 +501,7 @@ export function ShareDialog({
                 <p className="sh-note sh-web-note">
                   {count === 1 ? t("1 Seite veröffentlicht.", "1 page published.") : t(`${count} Seiten veröffentlicht.`, `${count} pages published.`)}{" "}
                   {t("Kommentare und Mitgliederangaben bleiben privat.", "Comments and member details stay private.")}
-                  <Hint text={t("Dokumente, Datensatzinhalte und darin verlinkte Uploads sind öffentlich.", "Documents, record contents and uploads linked in them are public.")} />
+                  <Hint text={t("Dokumente, Eintragsinhalte und darin verlinkte Uploads sind öffentlich.", "Documents, record contents and uploads linked in them are public.")} />
                 </p>
               </>
             )}

@@ -23,7 +23,7 @@ export const SEARCH_WORDS: Record<string, Text | undefined> = {
   "settings/appearance/Themes": { de: "farbe farbschema hintergrundfarbe", en: "colour scheme color scheme background colour" },
   "settings/appearance/When opening on a phone": { de: "startseite ändern homepage hauptseite", en: "start page home page main page" },
   "settings/appearance/Text size": { de: "schrift größer schrift vergrößern text größer kleine schrift", en: "bigger text larger text bigger font small text" },
-  "settings/appearance/Symbols at the bottom of the sidebar": { de: "seitenleiste anpassen navigation menü", en: "customise sidebar customize sidebar navigation menu" },
+  "settings/appearance/Icons at the bottom of the sidebar": { de: "seitenleiste anpassen navigation menü", en: "customise sidebar customize sidebar navigation menu" },
   "settings/appearance/Keyboard shortcuts": { de: "shortcuts hotkeys tastenkombination tastaturkürzel tasten belegen kürzel aus einer taste einzelne buchstaben ausschalten", en: "shortcuts hotkeys key combination key bindings keys single-key shortcuts turn off letters" },
   "settings/appearance/Show introduction": { de: "anleitung hilfe tutorial erste schritte tour", en: "guide help tutorial getting started tour" },
   "settings/notifications": { de: "mitteilungen meldungen erinnerungen", en: "alerts messages reminders" },

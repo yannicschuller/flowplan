@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import type { Node } from "@tiptap/pm/model";
 import { documentSchema } from "../lib/document-schema";
-import { applyLinkEdit, linkTarget, removeLink, targetFits } from "../lib/link-edit";
+import { applyLinkEdit, linkTarget, removeLink, targetFits, typedAddress } from "../lib/link-edit";
 
 const s = documentSchema();
 const link = (href: string) => s.marks.link.create({ href });
@@ -103,4 +103,13 @@ test("remove takes the whole link; a stale target is noticed", () => {
   const edited = state.apply(state.tr.insertText("Hi ", 1));
   assert.equal(targetFits(state, target), true);
   assert.equal(targetFits(edited, target), false);
+});
+
+test("an address as people type it gets its https:// or mailto:", () => {
+  for (const same of ["https://example.com", "http://intranet/wiki", "mailto:hallo@example.com", "/#page=1"]) assert.equal(typedAddress(` ${same} `), same);
+  assert.equal(typedAddress("example.com"), "https://example.com");
+  assert.equal(typedAddress("www.müller-söhne.de/preise?a=1#b"), "https://www.müller-söhne.de/preise?a=1#b");
+  assert.equal(typedAddress("example.com:8080/x"), "https://example.com:8080/x");
+  assert.equal(typedAddress("hallo@example.com"), "mailto:hallo@example.com");
+  for (const none of ["", "kein Link", "Preise", "javascript:alert(1)", "javascript:alert.com", "data:text/html,x.de", "Ende. Neu", "3.14"]) assert.equal(typedAddress(none), null, none);
 });

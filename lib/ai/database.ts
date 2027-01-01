@@ -102,7 +102,7 @@ async function checkCell(user: Identity, pageId: string, fieldId: string, rowId:
     rowId,
     pageId,
   );
-  if (!row) throw new AiCellError(404, "Datensatz fehlt.", "row");
+  if (!row) throw new AiCellError(404, "Eintrag fehlt.", "row");
   try {
     await assertRowAccess(user, page, row, true);
   } catch (e) {
@@ -195,7 +195,7 @@ export async function runAiCell(user: Identity, pageId: string, fieldId: string,
   }
   // The record as it is now (the answer may have taken a while).
   const fresh = await one<{ cells: string; version: number }>("SELECT cells,version FROM rows WHERE id=? AND page_id=?", rowId, pageId);
-  if (!fresh) throw new AiCellError(404, "Datensatz fehlt.", "row");
+  if (!fresh) throw new AiCellError(404, "Eintrag fehlt.", "row");
   const current = (JSON.parse(fresh.cells) as Record<string, unknown>)[field.id];
   if (mode === "fill" && !isEmptyCell(current)) return { status: "skipped" };
   const next = value === null ? emptyAiCell(field) : value;
@@ -306,7 +306,7 @@ export async function processAutoDirty(debounceMs = 8000, now = Date.now()) {
     for (const field of fields.filter((f) => f.ai?.auto && f.ai.autoBy)) {
       const user = await activeUser(field.ai!.autoBy!);
       if (!user) {
-        await disableAutoAi(pageId, field.id, "Konto deaktiviert oder gelöscht");
+        await disableAutoAi(pageId, field.id, "Konto gesperrt oder gelöscht");
         continue;
       }
       const context: PromptContext = { names: nameLookup(), relationTitles: fillRelationTitlesFor(user, dbPage!), content: () => "" };
@@ -412,7 +412,7 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
     const user = await activeUser(job.user_id);
     if (!user) {
       await remove();
-      if (job.mode === "auto") await disableAutoAi(job.page_id, job.field_id, "Konto deaktiviert oder gelöscht");
+      if (job.mode === "auto") await disableAutoAi(job.page_id, job.field_id, "Konto gesperrt oder gelöscht");
       return;
     }
     try {

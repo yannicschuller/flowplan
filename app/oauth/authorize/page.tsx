@@ -6,13 +6,14 @@ import { appUrl, sessionIdentityFromRequest } from "@/lib/auth";
 import { authFrame } from "@/lib/auth-frame";
 import { clientAddress } from "@/lib/client-address";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { readOnlyState } from "@/lib/instance-read-only";
 import { loginOptions } from "@/lib/local-auth";
 import { checkRequest, connectedAppsOn, requestFields } from "@/lib/oauth";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("App verbinden · Flowplan", "Connect an app · Flowplan"),
+    title: await brandedTitle((await serverT())("App verbinden", "Connect an app")),
     referrer: "no-referrer",
     robots: { index: false, follow: false },
   };

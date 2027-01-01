@@ -44,7 +44,7 @@ function NewPagesSpace() {
         anchor="default-space"
         label={t("Bereich für neue Seiten", "Space for new pages")}
         description={t(
-          "Vorausgewählt, wenn du eine Seite, Datenbank oder Datei anlegst. „Automatisch“ nimmt den Bereich der offenen Seite, sonst einen des Teams. Mit dem + eines Bereichs und bei Unterseiten bleibt es bei deren Ort. Gilt nur für dich, in diesem Arbeitsbereich und auf allen Geräten.",
+          "Vorausgewählt, wenn du eine Seite, Datenbank oder Datei erstellst. „Automatisch“ nimmt den Bereich der offenen Seite, sonst einen des Teams. Mit dem + eines Bereichs und bei Unterseiten bleibt es bei deren Ort. Gilt nur für dich, in diesem Arbeitsbereich und auf allen Geräten.",
           "Preselected when you create a page, database or file. “Automatic” takes the space of the open page, else one of the team’s. The + of a space and sub-pages keep their own place. Applies only to you, in this workspace and on all devices.",
         )}
       >

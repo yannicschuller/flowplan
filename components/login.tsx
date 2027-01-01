@@ -26,7 +26,7 @@ import { startAppSignIn } from "@/lib/app-sign-in";
 import { appDeviceKey, desktopOnMac, desktopPasskeySignIn, markSignedIn } from "@/lib/native-app";
 import { AuthLayout } from "./auth-layout";
 import { AuthFooter } from "./auth-screen";
-import { useFocusOnChange } from "./focus-after";
+import { useFocusOnChange } from "./keep-focus";
 import {
   availableSignInWays,
   chooseSignInWays,

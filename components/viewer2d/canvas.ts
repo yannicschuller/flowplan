@@ -6,13 +6,11 @@
 // keys pan. The measuring tool snaps to the nearest end or vertex. Drawn
 // only when something changes.
 import { SnapIndex, fitView, measure, panBy, toScreen, toWorld, zoomAt, type Pt, type View } from "@/lib/drawing-geometry";
-import { INK, shownBounds, type Batch, type DrawingScene } from "@/lib/drawing-scene";
-import { hexColor } from "@/lib/drawing-model";
+import { shownBounds, type Batch, type DrawingScene } from "@/lib/drawing-scene";
+import { PAPER, paperColor, type Paper } from "@/lib/drawing-model";
 
-export type Paper = "light" | "dark";
 export type Measurement = { id: number; a: Pt; b: Pt; distance: number; dx: number; dy: number };
 
-const PAPER = { light: { bg: "#ffffff", ink: "#1d2330" }, dark: { bg: "#15181e", ink: "#e8eaee" } };
 const ACCENT = "#f2620f";
 const SNAP_PX = 14;
 const ZOOM_STEP = 1.4;
@@ -180,7 +178,7 @@ export class DrawingCanvas {
   draw() {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
-    const { bg, ink } = PAPER[this.paper];
+    const { bg } = PAPER[this.paper];
     const { scale, x, y } = this.view;
     const dpr = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -195,7 +193,7 @@ export class DrawingCanvas {
     ctx.lineWidth = 1 / scale;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    const colorOf = (color: number) => (color === INK ? ink : this.readable(color, ink));
+    const colorOf = (color: number) => paperColor(color, this.paper);
     // Fills under lines.
     for (const pass of ["tint", "fill", "stroke"] as const)
       for (const item of this.prepared) {
@@ -299,17 +297,6 @@ export class DrawingCanvas {
       }
     }
     if (this.measuring && this.hover) marker(this.hover, false);
-  }
-
-  // A colour that stands out from the paper: very light colours on white
-  // paper and very dark ones on dark paper are drawn in ink instead.
-  private readable(rgb: number, ink: string) {
-    const r = (rgb >> 16) & 255,
-      g = (rgb >> 8) & 255,
-      b = rgb & 255;
-    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    if (this.paper === "light" ? luminance > 0.9 : luminance < 0.1) return ink;
-    return hexColor(rgb);
   }
 
   private paths(item: Prepared) {

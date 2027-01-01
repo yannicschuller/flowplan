@@ -14,6 +14,8 @@ import { mediaNoticeText } from "@/lib/calls/media-errors";
 import { announce } from "@/lib/announce";
 import { useAnnounced } from "../focus-after";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
+import { Select } from "../select";
 import type { CallSession, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
@@ -191,14 +193,14 @@ export function RoomOf({ view, session, userId }: { view: SessionView; session: 
   const person = view.call?.people.find((p) => p.id === userId);
   if (!b || !person) return null;
   return (
-    <select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
+    <Select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
       <option value={0}>{t("Hauptraum", "Main room")}</option>
       {Array.from({ length: b.rooms }, (_, i) => (
         <option key={i + 1} value={i + 1}>
           {t(`Raum ${i + 1}`, `Room ${i + 1}`)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -244,10 +246,10 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <>
             <label className="call-device">
               <span>{t("Was", "What")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
                 <option value="av">{t("Bild und Ton (MP4)", "Video and audio (MP4)")}</option>
                 <option value="audio">{t("Nur Ton", "Audio only")}</option>
-              </select>
+              </Select>
             </label>
             <label className="call-check">
               <input type="checkbox" checked={transcript} onChange={(e) => setTranscript(e.target.checked)} /> {t("Mit Transkript und Zusammenfassung", "With transcript and summary")}
@@ -288,11 +290,11 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                 <div className="call-tool-row">
                   <label className="call-device">
                     <span>{t("Räume", "Rooms")}</span>
-                    <input type="number" min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onChange={(e) => setRooms(Math.max(1, Math.min(BREAKOUT_MAX_ROOMS, Number(e.target.value) || 1)))} />
+                    <NumberInput min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onValue={setRooms} />
                   </label>
                   <label className="call-device">
                     <span>{t("Minuten (0: ohne Uhr)", "Minutes (0: no timer)")}</span>
-                    <input type="number" min={0} max={240} value={minutes} onChange={(e) => setMinutes(Math.max(0, Math.min(240, Number(e.target.value) || 0)))} />
+                    <NumberInput min={0} max={240} fallback={0} value={minutes} onValue={setMinutes} />
                   </label>
                 </div>
                 <input type="text" value={message} maxLength={500} placeholder={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} aria-label={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} onChange={(e) => setMessage(e.target.value)} />

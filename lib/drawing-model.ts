@@ -102,6 +102,19 @@ export function resolveColor(color: ColorRef, layerColor: ColorRef, blockColor: 
 }
 export const hexColor = (rgb: number) => `#${(rgb & 0xffffff).toString(16).padStart(6, "0")}`;
 
+// The paper a drawing is shown on, and a colour as it is drawn there: very
+// light ones on white paper and very dark ones on dark paper would not be
+// seen and are ink instead.
+export type Paper = "light" | "dark";
+export const PAPER = { light: { bg: "#ffffff", ink: "#1d2330" }, dark: { bg: "#15181e", ink: "#e8eaee" } };
+export function paperColor(color: number, paper: Paper) {
+  const r = (color >> 16) & 255,
+    g = (color >> 8) & 255,
+    b = color & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return color === INK || (paper === "light" ? luminance > 0.9 : luminance < 0.1) ? PAPER[paper].ink : hexColor(color);
+}
+
 // ---- Units ----
 
 // $INSUNITS: the unit's symbol and its length in millimetres.

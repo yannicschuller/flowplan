@@ -53,6 +53,7 @@ import { useT } from "../../i18n";
 import { colorName } from "@/lib/color-names";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { fadeAtEnd } from "../../scroll-fade";
 import { ToolbarDropdown } from "../../format-menus";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
@@ -114,7 +115,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
   const own = useRef<HTMLInputElement>(null);
   const names = [t("Hintergrund", "Background"), t("Text", "Text"), t("Hintergrund 2", "Background 2"), t("Text 2", "Text 2"), ...[1, 2, 3, 4, 5, 6].map((n) => t(`Akzent ${n}`, `Accent ${n}`))];
   const swatch = (colour: string, name: string) => (
-    <Dropdown.Item key={name + colour} role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} className="os-swatch" aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
+    <Dropdown.Item key={name + colour} className="os-swatch" role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
   );
   const tints = [0, 0.75, 0.5, -0.25];
   return (
@@ -196,7 +197,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
   return (
     <div className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
       {!readOnly && (
-        <div className="os-bar-scroll">
+        <div className="os-bar-scroll" ref={fadeAtEnd}>
           <IconButton label={t("Rückgängig", "Undo")} icon={<ArrowArcLeft />} disabled={!undo} onClick={() => undo?.()} {...keep} />
           <IconButton label={t("Wiederholen", "Redo")} icon={<ArrowArcRight />} disabled={!redo} onClick={() => redo?.()} {...keep} />
           <span className="os-gap" />
@@ -305,7 +306,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
   if (!format)
     return (
       <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Folie", "Slide")}>
-        <div className="os-bar-scroll">
+        <div className="os-bar-scroll" ref={fadeAtEnd}>
           <ColourMenu label={t("Hintergrund der Folie", "Slide background")} icon={<PaintRoller aria-hidden />} value={slide.background} theme={theme} none={t("Vom Layout", "From the layout")} onPick={slide.setBackground} />
           <Menu label={t("Übergang zu dieser Folie", "Transition to this slide")} text={t("Übergang", "Transition")} icon={<Slideshow aria-hidden />}>
             {slide.transition?.k === "other" && (
@@ -341,7 +342,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
   const size = run.s && Math.round(run.s * 10) / 10;
   return (
     <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-      <div className="os-bar-scroll">
+      <div className="os-bar-scroll" ref={fadeAtEnd}>
         {text && (
           <>
             <Select className="os-font" aria-label={t("Schriftart", "Font")} value={run.f ?? ""} onChange={(event) => { format.style({ f: event.target.value }); back(); }}>

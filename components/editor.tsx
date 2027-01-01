@@ -58,6 +58,7 @@ import {
   SuggestChanges,
 } from "@/lib/suggestions";
 import { syncedBlockNode, type PagePlace, type SyncedContext } from "./synced-block";
+import { dialogMarksPlugin } from "@/lib/dialog-marks";
 import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContext } from "./meeting-block";
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/lib/meeting-schema";
 import { VoiceRecorder } from "./voice-recorder";
@@ -349,7 +350,7 @@ import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/f
 import { heldNode, heldRange, holdNode, holdRange, type HeldNode, type HeldRange } from "@/lib/held-position";
 import { followSlash } from "@/lib/slash-follow";
 import { beginUndoStep } from "@/lib/node-target";
-import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
+import { applyLinkEdit, linkTarget, removeLink, targetFits, typedAddress, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
 import { HeadingLevels } from "@/lib/heading-levels";
 import { BlockColorAttribute } from "@/lib/block-colors";
@@ -655,6 +656,7 @@ function DocumentEditor({
     [slashActive, setSlashActive] = useState(0),
     [link, setLink] = useState(false),
     [linkUrl, setLinkUrl] = useState(""),
+    [linkError, setLinkError] = useState(false),
     // The link's text, edited together with its address (#530).
     [linkText, setLinkText] = useState(""),
     [linkEdit, setLinkEdit] = useState<(LinkTarget & { held: HeldRange }) | null>(null),
@@ -851,7 +853,7 @@ function DocumentEditor({
       title = String(first.attrs.title || "").trim();
       content = first.content.content as PMNode[];
     } else title = first.textContent.replace(/\s+/g, " ").trim();
-    title = title.slice(0, 200) || t("Unbenannt", "Untitled");
+    title = title.slice(0, 200) || t("Ohne Titel", "Untitled");
     // A record just made has to be on the server before a page goes below it.
     if (rowId && !(await ensureCreated())) return;
     const created = await api<{ id: string }>("/api/command", {
@@ -1398,6 +1400,8 @@ function DocumentEditor({
         // Marks the text the writing assistant works on (lib/ai/target.ts) and
         // briefly what it inserted (lib/ai/insert.ts).
         Extension.create({ name: "aiTarget", addProseMirrorPlugins: () => [aiTargetPlugin, aiInsertedPlugin] }),
+        // An open dialog's marks on the page are no edits (lib/dialog-marks.ts).
+        Extension.create({ name: "dialogMarks", addProseMirrorPlugins: () => [dialogMarksPlugin()] }),
         // Files on their way to the server (#561).
         UploadPlaceholders,
       ],
@@ -1709,10 +1713,10 @@ function DocumentEditor({
       if (editor.isDestroyed) return;
       const writing = editor.view.dom.closest(".document-writing-surface"),
         surface = editor.view.dom.closest(".block-editor-surface");
-      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+      if (writing && surface) rememberTextOffset(editable, toolbarShown, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
     });
     return () => cancelAnimationFrame(frame);
-  }, [editor, embedded, rowId, editable]);
+  }, [editor, embedded, rowId, editable, toolbarShown]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document
@@ -2616,9 +2620,13 @@ function DocumentEditor({
   // A voice note: the audio, below it the spoken words (from the server's
   // transcription, or from the app's on the device) and, when asked, the
   // AI's summary or tasks.
-  const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number) => {
+  // `uploaded`: the audio is on the page (not called when that failed: its
+  // dialog stays open with the recording, nothing is made into text yet).
+  const insertVoice = async (file: File, toText: boolean, summarize: boolean, actions: boolean, transcript: Transcript | null = null, seconds?: number, uploaded?: () => void) => {
     const url = await upload(file);
-    if (url === null || !toText) return;
+    if (url) uploaded?.();
+    else if (url === null || uploaded) return;
+    if (!toText) return;
     try {
       const said = await voiceTextBelow(editor, {
         file,
@@ -3809,12 +3817,15 @@ function DocumentEditor({
   }
   // The link dialog works on the selection grown to the whole link it
   // touches: text and address prefilled (#530).
+  const linkField = useRef<HTMLInputElement>(null);
+  const linkErrorId = useId();
   const openLinkDialog = () => {
     if (!editor || editor.isDestroyed) return;
     const target = linkTarget(editor.state);
     setLinkEdit({ ...target, held: holdRange(editor.state, target) });
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
+    setLinkError(false);
     setLink(true);
   };
   // What the dialog was opened for, where it is now; null when its text
@@ -4988,10 +4999,11 @@ function DocumentEditor({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
-          setVoice(false);
-          void insertVoice(file, toText, summarize, actions, transcript, seconds);
-        }}
+        onInsert={(file, toText, summarize, actions, seconds, transcript) =>
+          new Promise<void>((done) => {
+            void insertVoice(file, toText, summarize, actions, transcript, seconds, () => (setVoice(false), done())).finally(done);
+          })
+        }
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
       <Modal sheet
@@ -5008,12 +5020,12 @@ function DocumentEditor({
             syncedPicker.map((block) => (
               <button key={block.id} className="synced-choice" onClick={() => insertSynced(block.id)}>
                 <strong>{block.preview}</strong>
-                {block.origin && <small>{t("aus „", "from “")}{block.origin}“</small>}
+                {block.origin && <small>{t(`aus „${block.origin}“`, `from “${block.origin}”`)}</small>}
               </button>
             ))
           ) : (
             <p className="muted">
-              {t("Noch keine synchronisierten Blöcke. Lege mit /sync einen an.", "No synced blocks yet. Create one with /sync.")}
+              {t("Noch keine synchronisierten Blöcke. Erstelle einen mit /sync.", "No synced blocks yet. Create one with /sync.")}
             </p>
           )}
         </div>
@@ -5183,7 +5195,7 @@ function DocumentEditor({
                     if (!view) {
                       setLinkedProblem(
                         t(
-                          `„${source.label}“ hat keine Relation zu dieser Datenbank. Lege dort zuerst eine Relation an.`,
+                          `„${source.label}“ hat keine Relation zu dieser Datenbank. Erstelle dort zuerst eine Relation.`,
                           `“${source.label}” has no relation to this database. Add a relation there first.`,
                         ),
                       );
@@ -5236,8 +5248,8 @@ function DocumentEditor({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const href = linkUrl.trim();
-            if (/^https?:\/\//.test(href) || /^mailto:/.test(href) || href.startsWith("/")) {
+            const href = typedAddress(linkUrl);
+            if (href) {
               if (editor && !editor.isDestroyed) {
                 // Someone may have edited the text meanwhile: then the
                 // selection decides again.
@@ -5252,7 +5264,10 @@ function DocumentEditor({
                 editor.commands.focus();
               }
               setLink(false);
-            } else onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+            } else {
+              setLinkError(true);
+              linkField.current?.focus();
+            }
           }}
         >
           {linkEdit?.textEditable && (
@@ -5268,12 +5283,24 @@ function DocumentEditor({
           <label>
             {t("Adresse", "Address")}
             <input
+              ref={linkField}
               autoFocus
+              inputMode="url"
               value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
+              aria-invalid={linkError || undefined}
+              aria-describedby={linkError ? linkErrorId : undefined}
+              onChange={(e) => {
+                setLinkUrl(e.target.value);
+                setLinkError(false);
+              }}
               placeholder="https://…"
             />
           </label>
+          {linkError && (
+            <p className="error" role="alert" id={linkErrorId}>
+              {t("Bitte eine gültige URL eingeben.", "Please enter a valid URL.")}
+            </p>
+          )}
           <div className="modal-actions">
             {linkEdit?.href && (
               <button
@@ -5473,9 +5500,14 @@ function DocumentEditor({
               onChange={(e) => setEmbedUrl(e.target.value)}
             />
           </label>
-          <button className="button primary" disabled={embedBusy}>
-            {embedBusy ? t("Wird geladen …", "Loading …") : t("Einbetten", "Embed")}
-          </button>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={closeEmbed}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+            <button className="button primary" disabled={embedBusy}>
+              {embedBusy ? t("Wird geladen …", "Loading …") : t("Einbetten", "Embed")}
+            </button>
+          </div>
         </form>
       </Modal>
       <Modal sheet

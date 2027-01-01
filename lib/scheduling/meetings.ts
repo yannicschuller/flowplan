@@ -45,7 +45,6 @@ import { MAX_DURATION_MIN, isOccurrence, localToMs, msToLocal, nextOccurrence, o
 import { signToken } from "./tokens";
 
 export type Response = "needs" | "accepted" | "declined" | "tentative";
-export const RESPONSES: readonly Response[] = ["needs", "accepted", "declined", "tentative"];
 export type MeetingRow = {
   id: string;
   workspace_id: string;

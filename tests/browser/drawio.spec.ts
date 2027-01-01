@@ -92,11 +92,17 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   await expect(dialog).toBeVisible();
   if (f.drawio.external) await expect(dialog.locator(".drawio-privacy")).toContainText("diagrams.net");
   const frame = dialog.frameLocator("iframe");
+  // With draw.io on another site, a click right after opening can land on the
+  // frame itself instead of its button: then once more.
+  const leave = (name: string) =>
+    expect(async () => {
+      if (await dialog.count()) await frame.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+      await expect(dialog).toHaveCount(0, { timeout: 1500 });
+    }).toPass({ timeout: 20_000 });
   await expect(frame.locator("#loaded")).toHaveText("neu");
   const address = new URL(opened[0]);
   for (const [key, value] of Object.entries({ embed: "1", proto: "json", ui: "kennedy", lang: "de" })) expect(address.searchParams.get(key)).toBe(value);
-  await frame.getByRole("button", { name: "Speichern und beenden" }).click();
-  await expect(dialog).toHaveCount(0);
+  await leave("Speichern und beenden");
 
   const block = page.getByLabel("Dokumentinhalt", { exact: true }).locator(".drawio-block");
   await expect(block).toHaveAttribute("data-drawio-state", "ready");
@@ -111,8 +117,7 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   // Edit again (double-click): draw.io gets the stored diagram.
   await block.dblclick();
   await expect(frame.locator("#loaded")).toHaveText(`geladen: ${FIRST}`);
-  await frame.getByRole("button", { name: "Speichern und beenden" }).click();
-  await expect(dialog).toHaveCount(0);
+  await leave("Speichern und beenden");
   await expect.poll(source).toContain("Zweite Fassung");
   // One step back, then forward.
   await page.getByTitle("Rückgängig", { exact: true }).click();
@@ -120,10 +125,9 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   await page.getByTitle("Wiederholen", { exact: true }).click();
   await expect.poll(source).toContain("Zweite Fassung");
   // Leaving draw.io without saving changes nothing.
-  await block.focus();
-  await block.press("Enter");
-  await frame.getByRole("button", { name: "Beenden", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await block.getByRole("button", { name: "In draw.io bearbeiten" }).press("Enter");
+  await expect(frame.locator("#loaded")).toHaveText(/^geladen: /);
+  await leave("Beenden");
   await expect.poll(source).toContain("Zweite Fassung");
 
   // After a reload the picture comes from the page, without draw.io.

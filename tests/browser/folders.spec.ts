@@ -104,6 +104,23 @@ test("files are renamed, selected with the keyboard and moved; their address sta
   await page.keyboard.press("Shift+Space");
   const bar = page.getByRole("toolbar", { name: "Dateiauswahl" });
   await expect(bar).toContainText("3 ausgewählt");
+  // The bar and the menu of a selected file name the actions alike, and at
+  // the window's lower edge the menu stands above its button.
+  const more = page.getByRole("button", { name: "Aktionen für c.txt" });
+  const size = page.viewportSize()!;
+  const at = (await more.boundingBox())!;
+  await page.setViewportSize({ width: size.width, height: Math.ceil(at.y + at.height) + 24 });
+  await more.click();
+  const menu = page.getByRole("menu", { name: "3 Dateien" });
+  for (const name of ["Als ZIP herunterladen", "In Ordner kopieren …"]) {
+    await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name, exact: true })).toBeAttached();
+  }
+  const box = (await menu.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await more.boundingBox())!.y + 1);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.setViewportSize(size);
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
 
@@ -111,6 +128,9 @@ test("files are renamed, selected with the keyboard and moved; their address sta
   await page.getByRole("button", { name: "Aktionen für Anfang.txt" }).click();
   await page.getByRole("menuitem", { name: "Verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "In einen Ordner verschieben" });
+  // A long list scrolls; its rows keep the height of their two lines.
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+  expect(await dialog.getByRole("option").evaluateAll((rows) => rows.filter((row) => row.scrollHeight > row.clientHeight + 1).length)).toBe(0);
   await dialog.getByLabel("Ordner suchen").fill(`Ziel ${tag}`);
   await dialog.getByRole("option", { name: new RegExp(`Ziel ${tag}`) }).first().click();
   await expect(dialog).toContainText("Links zu den Dateien bleiben gleich.");
@@ -133,6 +153,26 @@ test("files are renamed, selected with the keyboard and moved; their address sta
   await expect(list(page).getByRole("link", { name: "neu.txt" })).toBeVisible({ timeout: 20_000 });
   expect(errors).toEqual([]);
   for (const id of [root, other]) await command({ action: "page.delete", pageId: id });
+});
+
+test("on a phone the folder's tools are of one height, and a dialog's title cuts the file name alone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { command, folder, upload } = await setup(page);
+  const root = await folder(`Langer Name ${Date.now()}`);
+  const name = "Patientenverfuegung-und-Vorsorgevollmacht-2031.txt";
+  await upload(root, name);
+  await page.goto(`/#page=${root}`);
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  const height = async (selector: string) => (await page.locator(selector).first().boundingBox())!.height;
+  expect(Math.abs((await height(".folder-look")) - (await height(".folder-filters .fp-select")))).toBeLessThanOrEqual(2);
+  await page.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Verschieben …" }).click();
+  const heading = page.getByRole("dialog", { name: "In einen Ordner verschieben" }).locator(".modal-heading");
+  const cut = (selector: string) => heading.locator(selector).evaluate((el) => el.scrollWidth > el.clientWidth);
+  await expect(heading.locator(".modal-subtitle")).toHaveText(name);
+  expect(await cut(".modal-title")).toBe(false);
+  expect(await cut(".modal-subtitle")).toBe(true);
+  await command({ action: "page.delete", pageId: root });
 });
 
 test("a published folder shows its files read-only", async ({ page, browser }, testInfo) => {

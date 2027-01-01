@@ -27,7 +27,7 @@ import type { Memory } from "@/lib/fsrs";
 import { FocusSession, studyZoneNow, type FocusBackend, type FocusReview, type Ready, type StudyCard, type StudyOverview } from "./focus-core";
 
 export { studyZoneNow } from "./focus-core";
-export type { StudyCard, StudyModel, StudyFit, StudyOverview, StudySide } from "./focus-core";
+export type { StudyCard, StudyModel, StudyFit, StudyOverview } from "./focus-core";
 
 // The most the server gives at once (lib/study.ts MAX_BATCH).
 const BATCH = 50;

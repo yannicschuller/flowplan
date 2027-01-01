@@ -4,7 +4,14 @@ import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
+import { RECORD, boardItems, button, chatChannel, dialog, documentReady, editor, loaded, menu, secondLevel, waitDialog } from "./helpers";
 import type { Device, Scene, SceneContext } from "./types";
+import { whiteboardToolScenes } from "./scenes/whiteboard";
+import { notebookScenes } from "./scenes/notebook";
+import { aiScenes } from "./scenes/ai";
+import { recordScenes } from "./scenes/records";
+import { fileScenes } from "./scenes/files";
+import { accountScenes } from "./scenes/account";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
@@ -26,6 +33,9 @@ const adminData = (url: URL) => url.pathname === "/api/admin";
 //
 // The gallery is recorded in English (#438): the locators use the English
 // half of the t("Deutsch", "English") pairs, the example content is English.
+//
+// New scenes go into the file of their area in scenes/, what several files
+// need into helpers.ts.
 //
 // `covers` names the component files whose dialog, menu or popover the
 // scene shows; tests/gallery-coverage.test.ts checks that every such file
@@ -132,49 +142,6 @@ async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { 
   await ctx.open(`#page=${journal}`);
 }
 
-// ------------------------------------------------------------------ helpers
-
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
-const waitDialog = (page: Page, name: string | RegExp) => dialog(page, name).first().waitFor();
-// An open record; the dialog carries the record's title.
-const RECORD = /^Record “/;
-const menu = (page: Page) => page.getByRole("menu").last();
-// An entry of a context menu with a second level (beside it, a level of the sheet on phones).
-const secondLevel = (page: Page, name = "More") => page.getByRole("menuitem", { name: new RegExp(`^${name}( …)?$`) }).click();
-const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
-const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
-// Until no part of the page is still loading – no "Opening document …" or
-// "Opening whiteboard …" (the skeleton) left on screen.
-async function loaded(page: Page) {
-  await page.waitForFunction(() => !document.querySelector(".page-skeleton"), undefined, { timeout: 20_000 });
-}
-// A document's editor, ready.
-async function documentReady(page: Page) {
-  await editor(page).waitFor({ timeout: 20_000 });
-  await loaded(page);
-}
-
-// A chat channel by its name, with what belongs in it: the first scene or
-// variant that asks makes it, the others wait for that one instead of
-// making it a second time.
-const channelsMade = new Map<string, Promise<{ id: string }>>();
-async function chatChannel(ctx: SceneContext, name: string, topic?: string, fill?: (id: string) => Promise<unknown>) {
-  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-  const known = channelsMade.get(name);
-  if (known) return known;
-  const make = async () => {
-    const { channels } = (await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json()) as { channels: { id: string; name: string | null }[] };
-    const there = channels.find((c) => c.name === name);
-    if (there) return { id: there.id };
-    const { id } = (await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name, topic })) as { id: string };
-    await fill?.(id);
-    return { id };
-  };
-  const made = make();
-  channelsMade.set(name, made);
-  return made;
-}
-
 // A small glossary (#1799), a vocabulary with three terms: made once, every
 // variant and scene of a run uses it.
 let glossaryMade: Promise<string> | null = null;
@@ -203,17 +170,6 @@ async function makeGlossary(ctx: SceneContext) {
   await ctx.command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted", colorField: "area" } } });
   return db;
 }
-// Elements put on a whiteboard.
-async function boardItems(ctx: SceneContext, id: string, items: Record<string, Record<string, unknown>>) {
-  const Y = await import("yjs");
-  const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
-  const before = Y.encodeStateVector(doc);
-  for (const [key, props] of Object.entries(items)) doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
-  await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
-}
-
 // The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
 async function sharingExample(ctx: SceneContext) {
   const title = "Partner handbook";
@@ -387,7 +343,7 @@ async function aiPicture(page: Page, ctx: SceneContext) {
   await page.getByRole("menuitem", { name: "Use AI on this …" }).click();
   const asked = dialog(page, "Use AI on this picture");
   await asked.getByRole("img", { name: "Sketch" }).waitFor();
-  await asked.getByText("Own instruction", { exact: true }).click();
+  await asked.getByText("Custom instruction", { exact: true }).click();
   await asked.getByLabel("What should the AI do with the picture?").fill("Recreate this sketch as a diagram");
   return asked;
 }
@@ -978,6 +934,12 @@ async function openSpaceMenu(page: Page, name: string) {
   await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await manage.click();
 }
+// Quick capture with a database chosen: on its own it shows the first one by
+// name, which may be another scene's.
+async function captureInto(page: Page, ctx: SceneContext) {
+  await waitDialog(page, "Capture");
+  await dialog(page, "Capture").locator("label", { hasText: "Database" }).locator("select").selectOption(ctx.ids.databaseId);
+}
 // What is rarer in the menu of a page, a space or a tab: a level of the
 // sheet on phones, a submenu (opened with the keys) elsewhere.
 async function openMore(page: Page, name = "More") {
@@ -985,6 +947,9 @@ async function openMore(page: Page, name = "More") {
   const sub = menu(page).getByRole("menuitem", { name, exact: true });
   await level.or(sub).first().waitFor();
   if (await level.count()) return level.click();
+  // The menu may have opened under the pointer, whose entry would take the
+  // focus back.
+  await page.mouse.move(0, 0);
   await sub.focus();
   await page.keyboard.press("ArrowRight");
 }
@@ -1101,12 +1066,27 @@ const folderScenes: Scene[] = [
     },
   },
   {
+    id: "folder-more",
+    group: "Pages",
+    title: "Folder: the rarer actions",
+    covers: [...folderCovers, "components/context-menu.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (more)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Download folder as ZIP" }).waitFor();
+    },
+  },
+  {
     // The target is published and a document shows one of the files: what
     // the move changes is said before it.
     id: "folder-move",
     group: "Dialogs",
     title: "Move files to another folder",
-    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css"],
+    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css", "app/move-target-picker.css"],
     steps: async (page, ctx) => {
       const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
       await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
@@ -1236,7 +1216,7 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
 // visitor's page on a real link with the sending made up, so nothing depends
 // on the spam check's seconds.
 const collectOwnerCovers = ["components/collect-dialog.tsx", "app/collect.css"];
-const collectPageCovers = ["components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
+const collectPageCovers = ["app/collect/[token]/page.tsx", "components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
 const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
 async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
   const pageId = await ctx.fixture({ kind: "folder", title });
@@ -1293,7 +1273,8 @@ const collectScenes: Scene[] = [
       const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
       await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
       await ctx.open(`#page=${pageId}`);
-      await button(page, "Collect files …").first().click();
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Collect files …" }).click();
       await waitDialog(page, "Collect files");
       await dialog(page, "Collect files").getByText("paused").waitFor();
       // The addresses are new with every run.
@@ -1308,7 +1289,8 @@ const collectScenes: Scene[] = [
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Party (new)" });
       await ctx.open(`#page=${id}`);
-      await button(page, "Collect files …").first().click();
+      await button(page, "More actions").click();
+      await page.getByRole("menuitem", { name: "Collect files …" }).click();
       await waitDialog(page, "Collect files");
       await button(dialog(page, "Collect files"), "New link to collect files").click();
       await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
@@ -1763,6 +1745,7 @@ const officeScenes: Scene[] = [
     group: "Pages",
     // Saving waits for the clock to go on.
     realTime: true,
+    timeout: 90_000,
     title: "Flowplan's own spreadsheet editor: functions",
     covers: ownSheet,
     steps: async (page, ctx) => {
@@ -2330,8 +2313,25 @@ const fileVersionScenes: Scene[] = [
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Versions", exact: true }).waitFor();
-      await page.getByRole("dialog").locator("canvas").first().waitFor();
+      const viewer = page.getByRole("dialog");
+      await button(viewer, ctx.phone ? "More actions" : "Versions").waitFor();
+      await viewer.locator("canvas").first().waitFor();
+    },
+  },
+  // On phones the header keeps annotating, the download and closing.
+  {
+    id: "file-version-viewer-more",
+    group: "Dialogs",
+    title: "PDF viewer: the rarer actions on phones",
+    devices: ["phone"],
+    covers: ["components/pdf-more-menu.tsx", "components/pdf-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (viewer, more)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
+      const viewer = page.getByRole("dialog");
+      await viewer.locator("canvas").first().waitFor();
+      await button(viewer, "More actions").click();
+      await page.getByRole("menuitem", { name: "Download with annotations" }).waitFor();
     },
   },
   {
@@ -2344,7 +2344,7 @@ const fileVersionScenes: Scene[] = [
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Open in side panel" }).click();
       const panel = page.locator(".side-panel-pdf");
-      await panel.getByRole("button", { name: "Download with annotations" }).waitFor();
+      await button(panel, ctx.phone ? "More actions" : "Download with annotations").waitFor();
       await panel.locator("canvas").first().waitFor();
     },
   },
@@ -2407,7 +2407,7 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
 // An entry of the page's ⋯ menu.
 // The appearance entries sit in a submenu of the dropdown; the phone sheet
 // keeps them behind "Appearance …"; what is rarer is behind "More".
-const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
+const APPEARANCE = ["Change page icon …", "Change cover …", "Full width", "Number captions", "Change font"];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
   const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
@@ -3010,6 +3010,10 @@ const loadingScenes: Scene[] = [
     covers: ["components/document-preview.tsx", "app/page-loading.css", "components/document-block-controls.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#home");
+      // Held before the app has hydrated, its own code never comes and the
+      // start page stays (React puts its props on what it has taken over).
+      await page.waitForFunction(() => Object.keys(document.querySelector(".sidebar") ?? {}).some((key) => key.startsWith("__reactProps$")));
+      await ctx.settle();
       await page.route("**/_next/static/chunks/**", () => {});
       await page.evaluate((target) => (location.hash = target), `page=${ctx.ids.documentId}`);
       await page.locator("[data-document-preview]").first().waitFor({ timeout: 20_000 });
@@ -3071,10 +3075,29 @@ const pages: Scene[] = [
     id: "chat-overview",
     group: "Pages",
     title: "Chat – all conversations",
-    covers: ["components/chat/chat-view.tsx"],
+    covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
+    },
+  },
+  // A muted conversation is as grey here as in the sidebar. Only the
+  // answer says so: the seeded channel stays as it is.
+  {
+    id: "chat-overview-muted",
+    group: "Pages",
+    title: "Chat – all conversations, one muted",
+    covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx", "app/chat.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await page.route("**/api/chat/channels?*", async (route) => {
+        const response = await route.fetch();
+        const data = (await response.json()) as { channels: { spaceId: string | null; notify: string }[] };
+        for (const channel of data.channels) if (channel.spaceId === ctx.ids.spaceId) channel.notify = "muted";
+        await route.fulfill({ response, json: data });
+      });
+      await ctx.open("#chat");
+      await page.locator(".chat-overview-row.muted").first().waitFor();
     },
   },
   {
@@ -3180,7 +3203,7 @@ const pages: Scene[] = [
     id: "chat-new-direct",
     group: "Dialogs",
     title: "Chat – new direct message",
-    covers: ["components/chat/chat-dialogs.tsx"],
+    covers: ["components/chat/chat-dialogs.tsx", "app/people-picker.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
@@ -3372,6 +3395,7 @@ const pages: Scene[] = [
     id: "meetings-detail",
     group: "Pages",
     title: "Meetings – one opened",
+    covers: ["components/scheduling/meeting-view.tsx", "components/list-back.ts"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -3437,6 +3461,7 @@ const pages: Scene[] = [
       "components/calls/call-session.ts",
       "app/call-features.css",
       "lib/native-speech.ts",
+      "components/calls/call-extras.tsx",
     ],
     realTime: true,
     steps: async (page, ctx) => {
@@ -3515,25 +3540,6 @@ const pages: Scene[] = [
       await dialog.locator(".call-settings-preview").waitFor();
     },
   },
-  // "React" above the bar, on phones a sheet from the bottom.
-  {
-    id: "call-react",
-    group: "Dialogs",
-    title: "Call – react or raise your hand",
-    covers: ["components/calls/call-panel.tsx", "app/calls.css"],
-    realTime: true,
-    steps: async (page, ctx) => {
-      const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${pageId}`);
-      // Phones do not show the button (they join from a meeting or a chat).
-      await page.locator(".call-start").first().dispatchEvent("click");
-      const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
-      await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
-      await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
-    },
-  },
   // One's own shared screen, enlarged with the buttons of its tile (#2033);
   // a drawn picture stands in for the screen.
   {
@@ -3567,6 +3573,25 @@ const pages: Scene[] = [
       await panel.locator(".call-view-stage .call-screen").waitFor();
       await panel.getByRole("button", { name: /^(Zoom in|Vergrößern)$/ }).click();
       await panel.locator(".call-screen.zoomed").waitFor();
+    },
+  },
+  // "React" above the bar, on phones a sheet from the bottom.
+  {
+    id: "call-react",
+    group: "Dialogs",
+    title: "Call – react or raise your hand",
+    covers: ["components/calls/call-panel.tsx", "app/calls.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Weekly meeting" });
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open(`#page=${pageId}`);
+      // Phones do not show the button (they join from a meeting or a chat).
+      await page.locator(".call-start").first().dispatchEvent("click");
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
     },
   },
   // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
@@ -3640,7 +3665,7 @@ const pages: Scene[] = [
     id: "meetings-plan-when",
     group: "Dialogs",
     title: "Meetings – plan a meeting: when",
-    covers: ["components/scheduling/meeting-wizard.tsx"],
+    covers: ["components/scheduling/meeting-wizard.tsx", "app/step-dialog.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
@@ -3834,7 +3859,7 @@ const pages: Scene[] = [
     id: "admin-room-edit",
     group: "Admin",
     title: "Rooms – edit a room",
-    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "app/rooms.css"],
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "components/number-field.tsx", "app/rooms.css"],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -4005,7 +4030,7 @@ const pages: Scene[] = [
     id: "sidebar-tab-tasks-target",
     group: "Pages",
     title: "Sidebar – Tasks tab with the destination menu open",
-    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx"],
+    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx", "app/home-tasks-widget.css"],
     steps: async (page, ctx) => {
       // Into this browser's bootstrap only, as in "sidebar-tabs-all".
       const id = await ctx.fixture({ title: "Tasks tab" });
@@ -4013,7 +4038,7 @@ const pages: Scene[] = [
       if (ctx.phone) await openDrawer(page);
       await page.locator("aside.sidebar").getByRole("tab", { name: "Tasks" }).click();
       await page.locator("aside.sidebar .my-tasks-target button").first().click();
-      await page.locator(".my-tasks-target-panel .my-tasks-targets label").first().waitFor();
+      await page.getByRole("dialog", { name: "New tasks go to" }).locator(".my-tasks-targets label").first().waitFor();
     },
   },
   // "All calendars" (components/all-calendars.tsx, #1738), opened from the
@@ -4140,7 +4165,7 @@ const pages: Scene[] = [
       await dialog.getByLabel("Title", { exact: true }).fill("Team day");
       await dialog.getByRole("button", { name: "Continue setting up" }).click();
       for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "Next", exact: true }).click();
-      await dialog.getByLabel("Reminder", { exact: true }).selectOption("360");
+      await dialog.locator("label", { hasText: "Reminder" }).locator("select").selectOption("360");
     },
   },
   // A tab while its data still loads: placeholder rows in the list's shape
@@ -4715,7 +4740,7 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/monitoring/errors");
       const group = page.locator("#errors .mon-errgroup").filter({ hasText: "GalleryExampleError" }).first();
       await group.locator("summary").click();
-      await button(group, "Open GitHub issue").click();
+      await button(group, "Open GitHub issue …").click();
       await waitDialog(page, "GitHub issue: preview");
     },
   },
@@ -4727,6 +4752,7 @@ const pages: Scene[] = [
     group: "Admin",
     title: "Monitoring: chat & calls",
     realTime: true,
+    covers: ["components/settings/admin/monitoring-comms.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/monitoring/chat-calls");
       await page.locator("#chat-calls .mon-comms-charts").waitFor();
@@ -4749,6 +4775,7 @@ const pages: Scene[] = [
       realTime: true,
       fullPage: true,
       path: `#settings/instance/monitoring/${tab}`,
+      ...(tab === "operations" ? { covers: ["components/admin-operations.tsx"] } : {}),
       steps: async (page) => {
         await page.locator(card).waitFor();
         await page.locator(".live-badge.live").first().waitFor();
@@ -4761,6 +4788,7 @@ const pages: Scene[] = [
     id: "admin-report",
     group: "Admin",
     title: "Reports: one report with the decision",
+    covers: ["components/settings/admin/reports.tsx"],
     steps: async (page, ctx) => {
       const sent = await ctx.api.post("/api/report", {
         headers: { origin: ctx.origin },
@@ -4799,6 +4827,21 @@ const pages: Scene[] = [
       const list = page.locator(".related-pages");
       // Earlier variants left pages of the same names: any of them will do.
       await list.getByText(/Lisbon/).first().waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
+  {
+    id: "unlinked-mentions",
+    group: "Pages",
+    title: "Unlinked mentions of a page",
+    covers: ["components/unlinked-mentions.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.fixture({ title: "Autumn dates", html: "<p>First comes the garden party for the neighbours, then the harvest.</p>" });
+      const party = await ctx.fixture({ title: "Garden party for the neighbours", html: "<p>Everybody brings a salad.</p>" });
+      await ctx.open(`#page=${party}`);
+      const list = page.locator(".unlinked-mentions");
+      await button(list, /^Unlinked mentions/).click();
+      await list.locator("li").first().waitFor();
       await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
@@ -4863,7 +4906,13 @@ const pages: Scene[] = [
       await button(page, "Back up now").click();
       const verify = page.getByRole("button", { name: /^Verify flowplan-/ }).first();
       await verify.waitFor({ timeout: 30_000 });
-      await verify.click();
+      // The instance checks one backup at a time. Loaded anew, the page knows
+      // the check of the scene's other size, and the button waits for its end.
+      for (let tries = 0; tries < 5; tries++) {
+        await page.reload();
+        const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/admin/backups") && r.request().method() === "POST"), verify.click()]);
+        if (answer.ok()) break;
+      }
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
     },
   },
@@ -4927,7 +4976,7 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
-    covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
+    covers: ["components/charts.tsx", "components/settings/admin/tiles.ts", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
     steps: async (page) => {
       await page.locator(".sv-start-instance .sv-start-tile").first().waitFor();
     },
@@ -4972,7 +5021,7 @@ const pages: Scene[] = [
     id: "admin-monitoring-system",
     group: "Admin",
     title: "Monitoring: the System card with object storage and queues",
-    covers: ["components/settings/admin/monitoring-operations.tsx"],
+    covers: ["components/settings/admin/monitoring-operations.tsx", "components/settings/admin/monitoring-server.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
         const response = await route.fetch();
@@ -5056,8 +5105,10 @@ const pages: Scene[] = [
         async () => {
           await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => ({
             favorites: [locked, secret, both],
-            pages: (boot.pages as { id: string }[]).map((p) => ({
+            pages: (boot.pages as { id: string; updated_at: string }[]).map((p) => ({
               ...p,
+              // The newest ones, whatever other scenes write meanwhile.
+              ...([locked, secret, both].includes(p.id) ? { updated_at: "2026-10-15 09:00:00" } : p.updated_at > "2026-10-14" ? { updated_at: "2026-10-14 09:00:00" } : {}),
               ...(p.id === locked || p.id === both ? { locked: 1 } : {}),
               ...(p.id === secret || p.id === both ? { protected_at: "2026-10-01 09:00:00" } : {}),
             })),
@@ -5131,7 +5182,7 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
+  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], realTime: true, steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx", "components/workflow/workflow-view.tsx"], steps: loaded },
@@ -5585,11 +5636,12 @@ const editorScenes: Scene[] = [
     id: "date-chip-dialog",
     group: "Documents & editor",
     title: "Date chip: change the date",
-    covers: ["components/date-chip-dialog.tsx"],
+    covers: ["components/date-chip-dialog.tsx", "components/database-phone-date.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, '<p>Review on <time data-date-chip datetime="2026-12-08T14:00+01:00" data-zone="Europe/Berlin">2026-12-08T14:00+01:00</time> with the team.</p>');
       await editor(page).locator("time.date-chip").click();
       await waitDialog(page, "Change date");
+      if (ctx.phone) await page.locator(".phone-date").waitFor();
     },
   },
   {
@@ -5656,8 +5708,23 @@ const editorScenes: Scene[] = [
     covers: ["components/page-icon-picker.tsx", "components/icon-choice.tsx", "components/emoji-picker.tsx", "components/choice-keys.ts"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change icon");
+      await pageAction(page, "Change page icon …");
       await waitDialog(page, "Page icon");
+    },
+  },
+  // The icon library, searched by what an icon stands for.
+  {
+    id: "page-icon-library",
+    group: "Documents & editor",
+    title: "Page icon picker (icons, searched)",
+    covers: ["components/icon-library-picker.tsx", "components/icon-names.ts", "components/icon-choice.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await pageAction(page, "Change page icon …");
+      const picker = dialog(page, "Page icon").first();
+      await picker.getByRole("tab", { name: "Icons", exact: true }).click();
+      await picker.getByRole("searchbox", { name: "Search icons" }).fill("goal");
+      await picker.getByRole("option", { name: "Icon Target", exact: true }).waitFor();
     },
   },
   {
@@ -5714,7 +5781,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.locator(".cover-image-unused").first().waitFor();
     },
   },
@@ -5748,7 +5815,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.getByRole("tab", { name: "Image library", exact: true }).click();
       await page.locator(".cover-library-missing").nth(1).waitFor();
     },
@@ -5773,7 +5840,7 @@ const editorScenes: Scene[] = [
     id: "google-embed-card",
     group: "Documents & editor",
     title: "Google embed before loading",
-    covers: ["components/consent-embed.tsx", "components/embed-nodes.tsx"],
+    covers: ["components/consent-embed.tsx", "components/embed-nodes.tsx", "app/consent-embed.css"],
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
@@ -5943,7 +6010,7 @@ const editorScenes: Scene[] = [
     covers: ["components/cover-draw.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await waitDialog(page, "Choose cover");
       await button(page, "Draw").click();
       await waitDialog(page, "Draw a cover");
@@ -6012,7 +6079,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-above",
     group: "Documents & editor",
     title: "Page comments above the text, a text comment in the margin",
-    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts", "components/inline-comment-thread.tsx", "components/comment-margin.tsx"],
+    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts", "components/inline-comment-thread.tsx", "components/comment-margin.tsx", "app/comment-margin.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>" });
       await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
@@ -6141,6 +6208,7 @@ const editorScenes: Scene[] = [
     id: "subpage-list-unlinked",
     group: "Documents & editor",
     title: "Sub-page list: only sub-pages not linked in the text",
+    covers: ["app/page-blocks.css"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Handbook" });
       const child = async (title: string) =>
@@ -6211,7 +6279,8 @@ const editorScenes: Scene[] = [
       await withBootstrap(page, ctx, id, { commentMargin: false });
       await editor(page).locator("p").first().waitFor();
       await selectText(page, "We ship the new version in the autumn.");
-      await page.keyboard.press("ControlOrMeta+Alt+m");
+      // Not by its keys: they would say that the phone has a keyboard.
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
       await page.getByLabel("Comment on the passage", { exact: true }).fill("Does the date still work?");
       await button(page, "Send comment").click();
       await page.locator(".inline-comment-message").waitFor();
@@ -6422,7 +6491,7 @@ const editorScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Page actions").click();
       await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Change icon", exact: true }).waitFor();
+      await menu(page).getByRole("menuitem", { name: "Change page icon …", exact: true }).waitFor();
     },
   },
   {
@@ -6598,8 +6667,11 @@ const databaseScenes: Scene[] = [
         await button(page, "Edit").first().waitFor();
       }
       await page.locator(".linked-database[data-reading]").waitFor();
-      await page.locator(".linked-database .quiet-tool.active").click();
-      await page.locator(".linked-database .personal-filter-bar").waitFor();
+      if (ctx.phone) {
+        await page.locator(".phone-embed-tools .phone-tool.active").click();
+        await page.getByRole("menuitem", { name: /^Filter/ }).click();
+      } else await page.locator(".linked-database .quiet-tool.active").click();
+      await page.locator(".personal-filter-bar").waitFor();
       await ctx.settle();
     },
   },
@@ -6669,10 +6741,41 @@ const databaseScenes: Scene[] = [
     id: "linked-database-borderless",
     group: "Databases",
     title: "Linked database without a border",
+    covers: ["components/database-phone-embed.tsx", "app/database-phone.css"],
     steps: async (page, ctx) => {
       await ctx.open(`#page=${await packingDocument(ctx, ' data-linked-border="none"')}`);
       await linkedReady(page);
       await page.locator(".linked-database.borderless").waitFor();
+    },
+  },
+  // On phones its tools are one row beside the tabs (#2063): sort, filter,
+  // group and properties are behind "View", import and export in the "…".
+  {
+    id: "phone-linked-database-view",
+    group: "Mobile-only",
+    title: "Linked database: the View menu",
+    devices: ["phone"],
+    covers: ["components/database-phone-embed.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      await page.locator(".phone-embed-tools").getByRole("button", { name: /^View/ }).click();
+      await page.getByRole("menuitem", { name: "View and properties", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "phone-linked-database-properties",
+    group: "Mobile-only",
+    title: "Linked database: visible properties",
+    devices: ["phone"],
+    covers: ["components/database-phone.tsx", "components/database-toolbar.tsx", "app/database-phone.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await packingDocument(ctx)}`);
+      await linkedReady(page);
+      await page.locator(".phone-embed-tools").getByRole("button", { name: /^View/ }).click();
+      await page.getByRole("menuitem", { name: /^Properties/ }).click();
+      await waitDialog(page, "Visible properties");
     },
   },
   // A grouped table with one group selected: the group's checkbox in the
@@ -6822,6 +6925,7 @@ const databaseScenes: Scene[] = [
       title: `View: ${name}`,
       // What cards and list lines show (#1823, #1825).
       ...(id === "list" || id === "gallery" ? { covers: ["lib/card-fields.ts"] } : {}),
+      ...(id === "feed" || id === "checklist" ? { covers: [`components/database-${id}.tsx`] } : {}),
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);
@@ -6899,23 +7003,6 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Build survey").locator(".survey-to-form").scrollIntoViewIfNeeded();
     },
   },
-  // A survey as people see it: 0 to 10 in one row, on phones in two (#2029).
-  {
-    id: "survey-preview",
-    group: "Databases",
-    title: "Survey builder – preview",
-    covers: ["components/survey-runner.tsx"],
-    steps: async (page, ctx) => {
-      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
-      await ctx.open(`#page=${id}`);
-      await button(page, "Edit survey").click();
-      await waitDialog(page, "Build survey");
-      const builder = dialog(page, "Build survey");
-      await builder.getByRole("tab", { name: "Preview" }).click();
-      await builder.getByRole("button", { name: "Start", exact: true }).click();
-      await builder.locator(".survey-scale").first().waitFor();
-    },
-  },
   // A public survey: a required slider without an answer looks unanswered (#2025).
   {
     id: "public-survey",
@@ -6946,30 +7033,40 @@ const databaseScenes: Scene[] = [
       await page.getByRole("slider").waitFor();
     },
   },
-  // Moving an entry of a shared calendar through an edit link: an ordinary dialog (#2025).
+  // A survey as people see it: 0 to 10 in one row, on phones in two (#2029).
   {
-    id: "public-calendar-move",
-    group: "Public",
-    title: "Shared calendar – move an entry",
-    covers: ["components/public-calendar-grid.tsx"],
+    id: "survey-preview",
+    group: "Databases",
+    title: "Survey builder – preview",
+    covers: ["components/survey-runner.tsx"],
     steps: async (page, ctx) => {
-      const db = await ctx.fixture({ kind: "database", title: "Studio bookings" });
-      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-      await ctx.command({
-        action: "database.update",
-        pageId: db,
-        version: database.version,
-        fields: [
-          { id: "title", name: "Name", type: "text" },
-          { id: "start", name: "Start", type: "date" },
-        ],
-        views: [{ id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "start" }],
-      });
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Review", start: "2026-10-14" } });
-      const { token } = (await ctx.command({ action: "share.create", pageId: db, role: "editor", name: "Team" })) as { token: string };
-      await ctx.open(`/share/${token}/${db}?view=calendar&month=2026-10`);
-      await button(page, "Move Review").click();
-      await waitDialog(page, "Move Review");
+      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit survey").click();
+      await waitDialog(page, "Build survey");
+      const builder = dialog(page, "Build survey");
+      await builder.getByRole("tab", { name: "Preview" }).click();
+      await builder.getByRole("button", { name: "Start", exact: true }).click();
+      await builder.locator(".survey-scale").first().waitFor();
+    },
+  },
+  {
+    id: "survey-results",
+    group: "Databases",
+    title: "Survey builder – results",
+    covers: ["components/survey-results.tsx"],
+    steps: async (page, ctx) => {
+      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      const { database } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const field = (type: string) => (database.fields as { id: string; type: string }[]).findLast((f) => f.type === type)!.id;
+      for (const [score, use, why] of [[10, ["Documents", "Databases"], ""], [8, ["Databases"], ""], [5, ["Journal"], "More templates"]] as const)
+        await ctx.command({ action: "row.create", pageId: id, cells: { [field("number")]: score, [field("multiselect")]: use, [field("text")]: why } });
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit survey").click();
+      await waitDialog(page, "Build survey");
+      const builder = dialog(page, "Build survey");
+      await builder.getByRole("tab", { name: "Results" }).click();
+      await builder.locator(".result-hero").first().waitFor();
     },
   },
   // The form designer: "Formatting and pictures" of a long text question
@@ -7169,7 +7266,7 @@ const databaseScenes: Scene[] = [
     id: "contacts-duplicates",
     group: "Databases",
     title: "Contacts: find and merge duplicates",
-    covers: ["components/contact-duplicates.tsx", "components/contacts.tsx"],
+    covers: ["components/contact-duplicates.tsx", "components/contacts.tsx", "app/contacts.css"],
     steps: async (page, ctx) => {
       const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Customers" });
       for (const cells of [
@@ -7381,6 +7478,7 @@ const databaseScenes: Scene[] = [
     title: "Property settings (select)",
     path: dbPath,
     devices: ["desktop"],
+    covers: ["app/option-colors.css"],
     steps: async (page) => {
       await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
       await waitDialog(page, "Edit property");
@@ -7406,7 +7504,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Property settings (formula with the Date format)",
     devices: ["desktop"],
-    covers: ["components/database-view.tsx", "lib/field-format.ts"],
+    covers: ["components/database-view.tsx", "lib/field-format.ts", "components/formula-editor.tsx"],
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}`);
@@ -7699,7 +7797,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}&view=calendar`);
-      await page.getByText("entries can't be moved here", { exact: false }).first().waitFor();
+      await page.getByText("records can't be moved here", { exact: false }).first().waitFor();
     },
   },
   {
@@ -7735,6 +7833,41 @@ const databaseScenes: Scene[] = [
       await button(page, "More tools").first().click();
       await openMore(page, "Rules");
       await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).waitFor();
+    },
+  },
+  // A status opened below the table of allowed changes, the others folded.
+  {
+    id: "database-status-rules",
+    group: "Databases",
+    title: "Status rules and done",
+    path: dbPath,
+    covers: ["components/database-workflow.tsx"],
+    steps: async (page) => {
+      await button(page, "More tools").first().click();
+      await openMore(page, "Rules");
+      await menu(page).getByRole("menuitem", { name: /^Status rules and done/ }).click();
+      await waitDialog(page, "Status rules and done");
+      const rules = dialog(page, "Status rules and done");
+      await rules.getByLabel("Set allowed changes and required properties", { exact: true }).check();
+      await rules.locator(".workflow-statuses summary").first().click();
+      await rules.locator(".workflow-statuses").scrollIntoViewIfNeeded();
+    },
+  },
+  // The steps for each Git service folded below address and secret, which
+  // are set here: a real secret is in no picture.
+  {
+    id: "database-git-connection",
+    group: "Databases",
+    title: "Git connection",
+    path: dbPath,
+    covers: ["components/git-settings.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/git-config?*", (route) => route.fulfill({ json: { token: "only-an-example-7f3k9q2m", secret: "only-an-example-4821" } }));
+      await button(page, "More tools").first().click();
+      await openMore(page, "Connections");
+      await menu(page).getByRole("menuitem", { name: /^Git connection/ }).click();
+      await waitDialog(page, "Git connection");
+      await dialog(page, "Git connection").locator("summary").first().click();
     },
   },
   {
@@ -7833,6 +7966,24 @@ const databaseScenes: Scene[] = [
       await button(rules, "Custom rule").click();
       await rules.getByLabel("Action", { exact: true }).selectOption("task");
       await rules.getByLabel("Task: text", { exact: true }).waitFor();
+    },
+  },
+  {
+    id: "database-automation-schedule",
+    group: "Databases",
+    title: "An automation rule on a schedule",
+    path: dbPath,
+    covers: ["components/database-automations.tsx", "components/automation-schedule.tsx"],
+    steps: async (page) => {
+      await button(page, "More tools").first().click();
+      await openMore(page, "Rules");
+      await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
+      await waitDialog(page, /^Automations ·/);
+      const rules = dialog(page, /^Automations ·/).first();
+      await button(rules, "Custom rule").click();
+      await rules.getByLabel("Trigger", { exact: true }).selectOption("schedule");
+      await rules.getByLabel("Frequency", { exact: true }).selectOption("weekly");
+      await rules.getByLabel("Weekday", { exact: true }).waitFor();
     },
   },
   {
@@ -8309,7 +8460,7 @@ const databaseScenes: Scene[] = [
   },
   // The sprints of a database with two closed ones: velocity in numbers (#2025).
   {
-    id: "database-sprints",
+    id: "database-sprint-velocity",
     group: "Databases",
     title: "Sprints – planning and velocity",
     covers: ["components/database-sprints.tsx"],
@@ -8351,6 +8502,19 @@ const databaseScenes: Scene[] = [
       await page.getByRole("region", { name: "Velocity" }).scrollIntoViewIfNeeded();
     },
   },
+  // A date's panel: what it can add below the date, the reminder among it (#2080).
+  {
+    id: "record-date-panel",
+    group: "Databases",
+    title: "Date panel of a record (add a reminder)",
+    path: recordPath,
+    covers: ["components/database-view.tsx", "components/select.tsx"],
+    steps: async (page) => {
+      await waitDialog(page, RECORD);
+      await button(page, /^Due: .*, change$/).click();
+      await page.locator(".record-date-more, .phone-date").first().waitFor();
+    },
+  },
   // Previous / next record at the top of an open record (#1200), opened
   // from a page: "Back to …" above its title.
   {
@@ -8379,6 +8543,7 @@ const databaseScenes: Scene[] = [
     id: "record-activity",
     group: "Databases",
     title: "Record – comments and activity",
+    covers: ["components/record-activity.tsx", "app/record-activity.css"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
       const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -8490,7 +8655,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "SLA – traffic light in a table",
     realTime: true,
-    covers: ["components/sla-chip.tsx"],
+    covers: ["components/sla-chip.tsx", "app/sla.css"],
     steps: async (page, ctx) => {
       const { db } = await slaExample(ctx);
       await ctx.open(`#page=${db}`);
@@ -9232,7 +9397,7 @@ const databaseScenes: Scene[] = [
     id: "study-focus",
     group: "Databases",
     title: "Flashcards: focus mode",
-    covers: ["components/study/focus.tsx", "components/study/focus-core.tsx"],
+    covers: ["components/study/focus.tsx", "components/study/focus-core.tsx", "app/study.css"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Spanish A1" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -9280,7 +9445,7 @@ const databaseScenes: Scene[] = [
     id: "study-card-list",
     group: "Databases",
     title: "Flashcards: card list",
-    covers: ["components/study/card-list.tsx"],
+    covers: ["components/study/card-list.tsx", "components/study/search-help.tsx"],
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1", { leechThreshold: 4 });
       const rows: string[] = [];
@@ -9481,7 +9646,7 @@ const databaseScenes: Scene[] = [
   {
     id: "home-study-widget",
     group: "Pages",
-    title: "Start page: due cards",
+    title: "Start page: cards for today",
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1");
       for (const [title, back] of [["hola", "hello"], ["perro", "dog"], ["gato", "cat"]]) await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
@@ -9497,7 +9662,7 @@ const databaseScenes: Scene[] = [
     id: "record-date-time-repeat",
     group: "Databases",
     title: "Record with a time and a repeating task",
-    covers: ["components/record-repeat.tsx"],
+    covers: ["components/record-repeat.tsx", "components/skip-occurrence.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Appointments" });
       const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -9568,15 +9733,16 @@ const databaseScenes: Scene[] = [
     },
   },
   // A table's date opens its editor in a popover beside the cell (#607),
-  // also with "+ Time" (date, time, buttons and time zone).
+  // also with "+ Time" (date, time, buttons and time zone). Phones open the
+  // date sheet ("phone-database-table-date").
   {
     id: "record-date-cell",
     group: "Databases",
     title: "Date cell editor",
     path: dbPath,
+    devices: ["desktop"],
     covers: ["components/cell-popover.tsx"],
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover input[type=date]").waitFor();
     },
@@ -9586,8 +9752,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with a time",
     path: dbPath,
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    devices: ["desktop"],
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
       await page.locator(".cell-popover input[type=time]").waitFor();
@@ -9600,8 +9766,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with the calendar",
     path: dbPath,
-    steps: async (page, ctx) => {
-      if (ctx.phone) await button(page, "Show as a table").click();
+    devices: ["desktop"],
+    steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover .date-calendar-toggle").click();
       await page.locator(".cell-popover .dp-day.selected").waitFor();
@@ -9751,6 +9917,7 @@ const databaseScenes: Scene[] = [
     title: "Form (public)",
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
+    covers: ["app/forms/[token]/page.tsx", "components/form-client.tsx", "components/public-brand.tsx"],
   },
   // Sent without any answer (#1564): the form asks for at least one.
   {
@@ -9779,6 +9946,7 @@ const databaseScenes: Scene[] = [
       "components/form-rich-answer.tsx",
       "components/form-questions.tsx",
       "components/form-client.tsx",
+      "components/public-brand.tsx",
       "app/form-rich-text.css",
     ],
     steps: async (page, ctx) => {
@@ -9813,6 +9981,7 @@ const whiteboardScenes: Scene[] = [
     id: "whiteboard-insert",
     group: "Whiteboard",
     title: "Insert and more",
+    covers: ["components/whiteboard/whiteboard.tsx"],
     steps: async (page, ctx) => {
       // "Flowlet" is offered where one is installed (as in "Add a view").
       await exampleFlowlet(ctx);
@@ -9851,7 +10020,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Title card (toggled)",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/title-card.tsx"],
+    covers: ["components/whiteboard/title-card.tsx", "app/whiteboard-title-card.css"],
     steps: async (page) => {
       await page.locator(".wb-canvas").first().waitFor({ timeout: 20_000 });
       await page.locator(".wb-title-card-toggle").click();
@@ -9887,7 +10056,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Shape library",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/shape-library.tsx"],
+    covers: ["components/whiteboard/shape-library.tsx", "app/whiteboard-diagrams.css"],
     steps: async (page) => {
       await boardInsert(page, "Shape library");
       await waitDialog(page, "Shape library");
@@ -10004,6 +10173,8 @@ const whiteboardScenes: Scene[] = [
   },
 ];
 
+// On the real day: opening a journal creates today's page, and the server
+// takes no day but its own.
 const journalScenes: Scene[] = [
   {
     // #2015: the heatmap with earlier years, the list by month and year with
@@ -10083,6 +10254,7 @@ const journalScenes: Scene[] = [
     title: "Journal settings",
     path: (c) => `#page=${c.ids.journalId}`,
     covers: ["components/journal-parts.tsx"],
+    realTime: true,
     steps: async (page) => {
       await button(page, "Set up journal").click();
       await waitDialog(page, "Set up journal");
@@ -10190,6 +10362,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Journal settings: days",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await button(page, "Set up journal").click();
       await waitDialog(page, "Set up journal");
@@ -10203,6 +10376,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Review",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await button(page, "Review").click();
       await waitDialog(page, "Review");
@@ -10213,6 +10387,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Journal as a calendar",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await page.getByRole("group", { name: "Display" }).getByRole("button", { name: "Calendar" }).click();
     },
@@ -10509,7 +10684,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace: spaces & members",
     path: "#home",
-    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx", "app/workspace-wizard.css"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
@@ -10711,7 +10886,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/move-page-dialog.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Move");
+      await pageAction(page, "Move …");
       await waitDialog(page, "Move page");
     },
   },
@@ -10733,7 +10908,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/page-export.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Export");
+      await pageAction(page, "Export …");
       await waitDialog(page, "Export page");
     },
   },
@@ -10742,7 +10917,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Print / PDF",
     path: docPath,
-    covers: ["components/print-dialog.tsx"],
+    covers: ["components/print-dialog.tsx", "app/print-options.css"],
     steps: async (page) => {
       await pageAction(page, "Print / PDF");
       await waitDialog(page, "Print / PDF");
@@ -10754,7 +10929,7 @@ const dialogScenes: Scene[] = [
     title: "Save as template",
     path: docPath,
     steps: async (page) => {
-      await pageAction(page, "Save as template");
+      await pageAction(page, "Save as template …");
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -10976,7 +11151,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Content upkeep",
     path: "#home",
-    covers: ["components/content-manager.tsx"],
+    covers: ["components/content-manager.tsx", "app/content-manager.css"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
       await button(page, "Manage space Teamspace").click();
@@ -11003,9 +11178,7 @@ const dialogScenes: Scene[] = [
     title: "Quick capture",
     path: "#capture",
     covers: ["components/quick-capture.tsx"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
-    },
+    steps: captureInto,
   },
   {
     id: "capture-properties",
@@ -11013,8 +11186,8 @@ const dialogScenes: Scene[] = [
     title: "Quick capture: properties of the new record",
     path: "#capture",
     covers: ["components/capture-properties.tsx", "app/capture-properties.css"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
+    steps: async (page, ctx) => {
+      await captureInto(page, ctx);
       const sheet = dialog(page, "Capture");
       const add = sheet.getByRole("button", { name: "Property", exact: true });
       for (let i = 0; i < 3; i++) {
@@ -11030,8 +11203,8 @@ const dialogScenes: Scene[] = [
     title: "Quick capture into an existing record",
     path: "#capture",
     covers: ["components/capture-entry.tsx", "app/capture-entry.css"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
+    steps: async (page, ctx) => {
+      await captureInto(page, ctx);
       const sheet = dialog(page, "Capture");
       await sheet.getByRole("button", { name: "Into an existing record …" }).click();
       await sheet.getByRole("combobox", { name: "Search record …" }).fill("re");
@@ -11087,6 +11260,19 @@ const dialogScenes: Scene[] = [
       await ctx.command({ action: "row.trash.restore", trashId: rows[0].id });
       await undo.click();
       await page.getByText("1 could not be undone", { exact: false }).first().waitFor();
+    },
+  },
+  {
+    id: "trash-public-link",
+    group: "Dialogs",
+    title: "Confirm: a page with a public link goes to the trash",
+    covers: ["lib/trash-question.ts"],
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Notice board" });
+      await ctx.command({ action: "share.create", pageId, name: "Visitors", role: "viewer" });
+      await ctx.open(`#page=${pageId}`);
+      await pageAction(page, "Move to trash");
+      await page.getByRole("alertdialog").waitFor();
     },
   },
   {
@@ -11151,7 +11337,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New collection",
     path: "#home",
-    covers: ["components/collection-editor.tsx"],
+    covers: ["components/collection-editor.tsx", "app/collections.css"],
     // The quick conditions: a name, a "Type is Document" chip, the picker
     // of "Last changed" open below the chips; "Advanced" folded.
     steps: async (page) => {
@@ -11179,7 +11365,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant for the instance",
     path: "#settings/instance/general/features",
     steps: async (page) => {
-      await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
+      await page.locator("#modules-off").getByRole("button", { name: "Open assistant …" }).click();
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
@@ -11199,7 +11385,7 @@ const dialogScenes: Scene[] = [
     title: "Switch off a building block",
     path: "#settings/features",
     // The cards themselves, with the mail client's block "Email".
-    covers: ["components/feature-cards.tsx"],
+    covers: ["components/feature-cards.tsx", "app/feature-cards.css"],
     steps: async (page) => {
       await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
       await page.getByRole("alertdialog").last().waitFor();
@@ -11212,9 +11398,9 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Feature assistant: a question",
     path: "#settings/features",
-    covers: ["components/feature-assistant.tsx"],
+    covers: ["components/feature-assistant.tsx", "app/feature-assistant.css"],
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       await assistant.getByText("Work & projects", { exact: true }).click();
@@ -11228,7 +11414,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant: the proposal",
     path: "#settings/features",
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
@@ -11412,6 +11598,19 @@ const dialogScenes: Scene[] = [
       await more.scrollIntoViewIfNeeded();
     },
   },
+  {
+    id: "subspace-overview",
+    group: "Pages",
+    title: "Overview of a sub-space with separate access",
+    covers: ["components/subspace-overview.tsx"],
+    steps: async (page, ctx) => {
+      const { workspaceId, spaceId } = ctx.ids;
+      const id = (await ctx.command({ action: "space.create", workspaceId, name: `Purchasing ${ctx.variant.id}`, parentId: spaceId, private: true })).id as string;
+      for (const title of ["Suppliers", "Orders", "Budget"]) await ctx.command({ action: "page.create", workspaceId, spaceId: id, kind: "document", title });
+      await ctx.open(`#space/${id}`);
+      await page.locator("h1 .subspace-lock").waitFor();
+    },
+  },
   // A sub-space's menu in the sidebar (#909): right click on its row.
   {
     id: "subspace-menu",
@@ -11495,11 +11694,28 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Workflow: add a node",
     devices: ["desktop"],
-    covers: ["components/workflow/canvas.tsx", "components/workflow/node-card.tsx"],
+    covers: ["components/workflow/canvas.tsx", "components/workflow/node-card.tsx", "app/workflow.css"],
     path: (c) => `#page=${c.ids.workflowId}`,
     steps: async (page) => {
-      await button(page, "Insert a node in between").first().click();
+      await page.getByRole("button", { name: /^Insert a node between “/ }).first().click();
       await waitDialog(page, "Insert a node in between");
+    },
+  },
+  // What a dry run did, step by step, one of them opened.
+  {
+    id: "workflow-run",
+    group: "Dialogs",
+    title: "Workflow: a run with its steps",
+    devices: ["desktop"],
+    covers: ["components/workflow/runs.tsx"],
+    path: (c) => `#page=${c.ids.workflowId}`,
+    steps: async (page) => {
+      await button(page, "Dry run").click();
+      await button(dialog(page, "Dry run"), "Start the dry run").click();
+      await button(page, "View the run").click({ timeout: 20_000 });
+      const step = page.locator(".wf-timeline summary").first();
+      await step.waitFor();
+      await step.click();
     },
   },
   {
@@ -11551,7 +11767,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
     devices: ["desktop"],
-    covers: ["components/workflow/flowlet-config.tsx"],
+    covers: ["components/workflow/flowlet-config.tsx", "components/workflow/canvas.tsx", "components/workflow/model.ts"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
       await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
@@ -11727,7 +11943,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "components/ink/ink-layer.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx", "components/ink/ink-layer.tsx", "app/notebook-panels.css"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();
@@ -12045,33 +12261,41 @@ const pickTags = async (page: Page) => {
 // The files whose look a section page shows, where the file's name does
 // not lead to the section's scene (scripts/gallery/pr-scenes.ts).
 const SECTION_COVERS: Record<string, string[]> = {
-  "admin-threats": ["components/settings/admin/security-center.tsx"],
+  "admin-threats": ["components/settings/admin/security-center.tsx", "components/settings/settings-tabs.tsx"],
   "admin-mail": ["components/settings/admin/mail.tsx"],
   "admin-push": ["components/settings/admin/push.tsx"],
   "admin-messengers": ["components/settings/admin/messengers.tsx"],
   "admin-maintenance": ["components/settings/admin/maintenance.tsx", "components/settings/admin/banners.tsx"],
-  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "app/admin-monitoring.css"],
-  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx"],
+  "admin-monitoring": ["components/settings/admin/monitoring.tsx", "components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "components/settings/admin/live.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx", "app/branding.css", "components/settings/admin/settings-file.tsx", "components/settings/admin/modules-default.tsx"],
+  "admin-limits": ["components/settings/admin/limits-file.tsx"],
+  "admin-reports": ["components/settings/admin/reports.tsx"],
+  "admin-workspaces": ["components/settings/admin/workspaces.tsx"],
   "admin-extensions": ["components/settings/admin/flowlets.tsx", "components/settings/admin/image-library.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
   "admin-signin": ["components/settings/admin/signin.tsx", "components/admin-directory.tsx"],
   "admin-storage": ["components/admin-storage.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/sftp-backup.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
-  "admin-ai": ["components/ai-settings.tsx"],
+  "admin-ai": ["components/ai-settings.tsx", "components/settings/admin/ai-quotas.tsx", "components/settings/admin/ai-rule.tsx", "components/settings/admin/ai-statistics.tsx", "app/ai-quota.css"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
   "settings-ai": ["components/ai-settings.tsx", "components/ai-provider-fields.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
-  "settings-appearance": ["components/settings/user/appearance.tsx"],
-  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
+  "settings-appearance": ["components/settings/user/appearance.tsx", "components/settings/user/look-pickers.tsx", "components/select.tsx", "components/settings/user/sidebar-tools-settings.tsx"],
+  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx", "app/settings-usage.css"],
   "settings-api": ["components/integration-settings.tsx", "components/connected-apps.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx", "components/issue-sync-settings.tsx"],
   "settings-workspace": ["components/settings/user/workspace.tsx", "components/inbound-mail-settings.tsx"],
-  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx"],
+  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx", "components/push-settings.tsx", "components/notification-settings.tsx"],
+  "settings-clipper": ["components/clipper-settings.tsx"],
+  "settings-autolinks": ["app/link-rules.css"],
+  "settings-data": ["components/settings/user/slack-import.tsx", "components/settings/user/data.tsx"],
+  "settings-meetings": ["components/settings/user/meetings.tsx"],
+  "settings-time": ["components/time-report.tsx"],
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
@@ -12856,8 +13080,8 @@ const authScenes: Scene[] = [
   ),
   { id: "connect-app-problem", group: "Auth", title: "Connect an app – unknown app", path: "/oauth/authorize?client_id=app_unknown", covers: ["components/connect-app.tsx"] },
   { id: "connect-app-sign-in", group: "Auth", title: "Connect an app – sign in first", path: "/oauth/authorize?client_id=app_unknown", signedOut: true, covers: ["components/login.tsx"] },
-  { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
-  { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
+  { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true, covers: ["app/register/page.tsx"] },
+  { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true, covers: ["app/reset/page.tsx"] },
   {
     id: "reset-password",
     group: "Auth",
@@ -12867,10 +13091,10 @@ const authScenes: Scene[] = [
     covers: ["components/reset-password.tsx", "components/password-input.tsx"],
   },
   // The links of a change of the e-mail address (#405): nothing happens before the button.
-  { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
+  { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true, covers: ["app/email-change/page.tsx"] },
   { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
   // The links about a dormant account (lib/dormant-accounts.ts): nothing happens before the button.
-  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true },
+  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true, covers: ["app/reactivate/page.tsx"] },
   { id: "keep-account", group: "Auth", title: "Keep the account before its deletion", path: "/reactivate?token=gallery-example&keep=1", signedOut: true },
 ];
 
@@ -12990,10 +13214,24 @@ const publicScenes: Scene[] = [
     id: "meet-guest-start",
     group: "Public",
     title: "Meeting guest link: start page",
-    covers: ["components/scheduling/guest-meeting.tsx"],
     signedOut: true,
+    covers: ["components/scheduling/guest-meeting.tsx", "app/meet/[token]/page.tsx", "app/scheduling.css"],
     realTime: true,
     steps: openGuestPage,
+  },
+  // The answer link of an invitation by e-mail, with a made-up invitation.
+  {
+    id: "meet-invitation",
+    group: "Public",
+    title: "Meeting invitation: accept or decline",
+    signedOut: true,
+    covers: ["components/scheduling/invitation-answer.tsx", "app/meet/r/[token]/page.tsx", "app/scheduling.css"],
+    steps: async (page, ctx) => {
+      const invitation = { title: "Quarterly review", organizer: "Mara Plan", agenda: "Numbers, plans, questions", status: "scheduled", allDay: false, startsAt: Date.UTC(2026, 9, 20, 8), duration: 45, timeZone: "Europe/Berlin", response: "accepted", poll: null, join: null };
+      await page.route("**/api/meet/invite?*", (route) => route.fulfill({ json: invitation }));
+      await ctx.open("/meet/r/gallery");
+      await page.getByRole("group", { name: "Your answer" }).waitFor();
+    },
   },
   {
     id: "meet-guest-waiting",
@@ -13013,11 +13251,32 @@ const publicScenes: Scene[] = [
   },
   { id: "public-document", group: "Public", title: "Published document", path: (c) => `/share/${c.ids.publicDocToken}`, signedOut: true },
   { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
+  // More views than a phone is wide: one row that scrolls to the shown one,
+  // a checklist with its completed records folded (#2060).
+  {
+    id: "public-database-views",
+    group: "Public",
+    title: "Published database with many views, a checklist shown",
+    signedOut: true,
+    covers: ["components/public-view-tabs.tsx", "components/public-views.tsx", "components/scroll-fade.tsx", "components/public-page.tsx", "app/checklist-view.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Office move" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const views = [["Everything", "table"], ["This week", "list"], ["By person", "table"], ["Pictures", "gallery"], ["Packing list", "checklist"], ["Archive", "list"]].map(([name, type], i) => ({ id: `v${i}`, name, type, filters: [], sorts: [] }));
+      await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "done", name: "Done", type: "checkbox" }], views });
+      for (const [title, done] of [["Screens", false], ["Whiteboard pens", false], ["Coffee machine", true], ["Plants", true]] as const) await ctx.command({ action: "row.create", pageId: db, cells: { title, done } });
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}?view=v4`);
+      await page.locator(".checklist-done summary").waitFor();
+    },
+  },
   { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
-  { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
+  { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true, covers: ["app/templates/page.tsx", "components/public-brand.tsx"] },
+  { id: "public-template", group: "Public", title: "A template of the gallery", path: "/templates/meeting", signedOut: true, covers: ["app/templates/[id]/page.tsx", "components/public-brand.tsx"] },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
-  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true, covers: ["components/report-form.tsx", "app/content-reports.css", "app/report/page.tsx", "components/public-brand.tsx"] },
   // The pictures of a published page on their way: each has its room and its
   // blurred picture, the text stands where it stays.
   {
@@ -13116,7 +13375,7 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Published pages with side bar",
     signedOut: true,
-    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/local-day.tsx", "components/document-outline.tsx"],
+    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/local-day.tsx", "components/document-outline.tsx", "app/public-site.css"],
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
@@ -13218,6 +13477,18 @@ const errorScenes: Scene[] = [
       await page.getByTestId("offline-missed").waitFor({ timeout: 30_000 });
     },
     covers: ["components/offline-settings.tsx"],
+  },
+  // Offline use offered on a device that was not asked yet: on a phone a
+  // card of one sentence (#2060).
+  {
+    id: "offline-offer",
+    group: "Pages",
+    title: "Offline use offered on this device",
+    covers: ["components/offline-offer.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist("page"));
+      await page.locator(".offline-offer").waitFor();
+    },
   },
   {
     id: "offline-banner",
@@ -13416,14 +13687,14 @@ const mobileScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
-  // A table cell's date on a phone (#1354): a sheet along the bottom edge,
-  // not a small box beside the cell; the table ends above the round "+".
+  // A table cell's date on a phone (#2063): the date sheet of a record, not a
+  // small box beside the cell; the table ends above the round "+".
   {
     id: "phone-database-table-date",
     group: "Mobile-only",
     title: "Date cell editor as a sheet",
     devices: ["phone"],
-    covers: ["components/cell-popover.tsx", "app/database-phone.css"],
+    covers: ["components/database-phone-date.tsx", "app/database-phone.css"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.getByRole("button", { name: "Show as a table", exact: true }).click();
@@ -13431,7 +13702,7 @@ const mobileScenes: Scene[] = [
       await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
       const box = (await cell.boundingBox())!;
       await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
-      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
+      await page.locator(".phone-date").waitFor();
     },
   },
   {
@@ -13795,8 +14066,9 @@ const designSystemScenes: Scene[] = [
 // account and settings dialogs need the e2e build's fake mail server
 // (scripts/gallery/mail-seed.ts) and the real clock (its certificate is
 // made at run time).
-// The mail client (off by default) only for these scenes.
-const MAIL_ON = { mailClient: true, mailClientAi: true };
+// The mail client (off by default) only for these scenes, which run side by
+// side on one account: with the usual 4 connections some got "Too many".
+const MAIL_ON = { mailClient: true, mailClientAi: true, mailRelayConnections: 50 };
 const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
 // A contact for the CRM scenes (#1439, #1440): a record with an e-mail
 // property and a mail attached on purpose (its card, lib/mail-card.ts).
@@ -14082,7 +14354,7 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/omitted-row.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-reader.tsx", "components/mail/omitted-row.tsx", "components/mail/mail-actions.tsx", "components/list-back.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
@@ -14240,7 +14512,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click({ button: "right" });
-      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash (#)" }).waitFor();
+      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash" }).waitFor();
       await secondLevel(page);
       await page.getByRole("menuitem", { name: "Download as .eml" }).waitFor();
     },
@@ -15059,7 +15331,7 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Workspace appearance: hidden by the person's own theme",
     path: "#settings/look",
-    covers: ["components/settings/user/workspace-look.tsx", "components/settings/user/look-pickers.tsx"],
+    covers: ["components/settings/user/workspace-look.tsx", "components/settings/user/look-pickers.tsx", "app/workspace-look.css"],
     steps: async (page, ctx) => {
       await withTheme(page, ctx, "atelier", ATELIER_THEME, "settings/look");
       await page.getByRole("button", { name: "Show it for me" }).waitFor();
@@ -15357,4 +15629,10 @@ export const SCENES: Scene[] = [
   ...presentScenes,
   ...themeScenes,
   ...secretScenes,
+  ...whiteboardToolScenes,
+  ...notebookScenes,
+  ...aiScenes,
+  ...recordScenes,
+  ...fileScenes,
+  ...accountScenes,
 ];

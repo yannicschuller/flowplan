@@ -33,7 +33,7 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 
 - Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.
 - Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Rechtsklick öffnet [ihr Menü](/properties-and-formulas#menue-der-spaltenueberschrift).
-- **Fußzeile** {since=0.15.0}: **Neue Zeile**, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.
+- **Fußzeile** {since=0.15.0}: **Neuer Eintrag**, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.
 - **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
@@ -50,7 +50,7 @@ Die Kanban-Ansicht gruppiert Karten in Spalten, etwa nach Status, Auswahl, Perso
 - Spalten umsortieren, ausblenden oder einklappen; „Ohne Gruppe“ sammelt Einträge ohne Wert und erscheint nur, wenn es solche gibt – oder während du eine Karte ziehst, um dort ihre Gruppe zu entfernen. {since=0.11.6}
 - **Gruppe hinzufügen** rechts neben den Spalten legt einen eigenen Status an, etwa „Warten auf Kunde“, als neue Option der gruppierenden Auswahl-Eigenschaft und eigene Spalte.
 - Ohne Auswahl-Eigenschaft legt **Gruppe hinzufügen** eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. Ein Hinweis über dem Board öffnet **Gruppieren nach**. {since=0.13.3}
-- **Spalten und Swimlanes:** Der Chip **Gruppieren** in der Werkzeugleiste öffnet **Gruppieren nach**: **Automatisch** (voreingestellt) nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige; erst dann teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden** und **Gruppen sortieren**.
+- **Spalten und Swimlanes:** Der Chip **Gruppieren** in der Werkzeugleiste öffnet **Gruppieren nach**: **Automatisch** (voreingestellt) nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden** und **Gruppen sortieren**.
 - {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen, Personen, Datum, Rest. {since=0.17.0} Kästchen auch leer. **Spalten einfärben** unter **Ansicht konfigurieren** (voreingestellt an) tönt die Spalten.
 - Bei Mehrfachauswahl und Relationen kann eine Karte in mehreren Spalten erscheinen; Verschieben ersetzt nur die jeweilige Zuordnung.
 - Griff und Öffnen-Symbol erscheinen mit der Maus beim Darüberfahren oder Fokus. Auf Touchgeräten bleiben sie stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift, mit der Maus an der Überschrift. <kbd>Esc</kbd> bricht ab. {since=0.14.1}
@@ -72,15 +72,15 @@ Monat, Woche und Tag nach einem Datumsfeld.
 
 ### Kalender abonnieren
 
-**Abonnieren** in der Kalenderansicht erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern – nur, was du sehen darfst – und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Verlierst du den Zugriff auf die Datenbank, liefert der Link nichts mehr.
+**Abonnieren** in der Kalenderansicht erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern (nur, was du sehen darfst) und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Ohne Zugriff auf die Datenbank liefert er nichts.
 
 ### In beide Richtungen synchronisieren (CalDAV)
 
-Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple Kalender, Thunderbird oder DAVx⁵ (Android) ein. Dort angelegte, verschobene, umbenannte oder gelöschte Termine landen in der Datenbank. Ein neuer Termin (auch beim Kalender-Sync) bekommt die Werte, die die Filter der Ansicht verlangen (etwa „Zuständig ist Anna“), damit er im Kalender bleibt; Titel und Datum kommen aus dem Termin. {since=0.13.0}
+Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple Kalender, Thunderbird oder DAVx⁵ (Android) ein. Dort angelegte, verschobene, umbenannte oder gelöschte Termine landen in der Datenbank. Ein neuer Termin (auch beim Kalender-Sync unten) bekommt die Werte, die die Filter der Ansicht verlangen (etwa „Zuständig ist Anna“), damit er im Kalender bleibt; Titel und Datum kommen aus dem Termin. {since=0.13.0}
 
 - **Zugangsdaten**: Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.
 - **Apple**: **In Apple Kalender einrichten** (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → **Profil geladen**. Mehrere Kalender auf einmal: **Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.
-- **Thunderbird und DAVx⁵** nehmen die Kalender-Adresse direkt.
+- **Thunderbird und DAVx⁵**: Sie nehmen die Kalender-Adresse direkt.
 - **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
 - **Rechte**: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.
 
@@ -102,7 +102,7 @@ Der **Kalender-Sync** hält eine Ansicht mit Datum und einen Kalender in Google 
 
 :::
 
-Noch keine Datenbank? Wähle in **Kalender verbinden** unter **Wo** „Neue Datenbank anlegen“. {since=0.17.0}
+Noch keine Datenbank? Wähle in **Kalender verbinden** unter **Wo** „Neue Datenbank erstellen“. {since=0.17.0}
 
 Was synchronisiert wird:
 
@@ -169,9 +169,9 @@ Aufgaben groß abhaken, gruppiert: [Checkliste](/databases-on-phones#checkliste)
 Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigenschaft. {since=0.17.0}
 
 - **Datenreihen** teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.
-- **Weitere Werte** stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; Datenreihen und weitere Werte zusammen gehen nicht.
+- **Weitere Werte** stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen (Datenreihen und weitere Werte) geht nicht.
 
-**Sankey-Diagramm (Flüsse)** lässt jeden Eintrag vom Wert seiner **Quelle** zum Wert seines **Ziels** fließen – etwa *Von* und *Nach* – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: [Flussdiagramme](/math-and-code#formeln-diagramme-und-code).
+**Sankey-Diagramm (Flüsse)** lässt jeden Eintrag vom Wert seiner **Quelle** zum Wert seines **Ziels** fließen (etwa *Von* und *Nach*), mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: [Flussdiagramme](/math-and-code#formeln-diagramme-und-code).
 
 ## Formular
 
@@ -189,7 +189,7 @@ Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt ke
 
 Steht die verknüpfte Datenbank im Inhalt eines Eintrags, kann ihr Filter auf den Eintrag selbst zeigen: Wähle bei einer Relation zur Datenbank des Eintrags den Wert **Dieser Eintrag**. Im Inhalt eines Projekts zeigt eine Ansicht der Aufgaben mit *Projekt ist Dieser Eintrag* dann nur dessen Aufgaben. Alle Aufgaben bleiben in einer gemeinsamen Datenbank.
 
-- **Neu** in dieser Ansicht verknüpft die neue Aufgabe gleich mit dem Projekt, auch wenn die Relation dort ausgeblendet ist.
-- In einer **Datensatzvorlage** bleibt *Dieser Eintrag* ein Verweis auf den jeweiligen Eintrag: Jedes Projekt aus der Vorlage zeigt seine eigenen Aufgaben.
+- **Neu** in dieser Ansicht verknüpft die neue Aufgabe gleich mit dem Projekt, auch wenn die Relation in der Ansicht ausgeblendet ist.
+- In einer **Eintragsvorlage** bleibt *Dieser Eintrag* ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.
 - Beim Einfügen mit `/db` legt **Nur Einträge zeigen, die mit diesem Eintrag verknüpft sind** den Filter in einem Schritt an, mit der ersten Relation der gewählten Datenbank zu diesem Eintrag.
 - Du siehst nur Einträge, die du auch in der Quelle sehen darfst. Auf einer normalen Seite steht *Dieser Eintrag* für keinen Eintrag; ein Hinweis in der Einbettung sagt das.

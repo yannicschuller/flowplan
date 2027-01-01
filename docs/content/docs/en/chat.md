@@ -52,12 +52,12 @@ The composer tells you when you may not write new posts or slow mode applies. Th
 The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code` ``, lists, quotes, code blocks and links. **Enter** sends, **Shift+Enter** starts a new line, ⌘/Ctrl+B and ⌘/Ctrl+I format the selection.
 
 - **@** opens the list of the conversation's people; **@channel** reaches everyone who reads the channel.
-- **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title.
-- The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.
+- **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title – a link never gives away the title of a page someone can't open.
+- The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.
 - **Upload** there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
 - Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}
 - The camera **Record a clip** records a short video and attaches it, see [Video clips](#video-clips). {since=0.14.0}
-- The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.
+- The clock next to **Send** sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.
 
 Unsent text (no attachments) stays on the device for 30 days, or until you sign out – never in encrypted spaces. {since=0.17.1}
 
@@ -182,9 +182,9 @@ Owners bring in a Slack workspace under **Settings → Workspace → Import & ex
 
 What it becomes:
 
-- Public channels become channels in the target space, private channels private channels with their matched members. A name taken there becomes "Name (Slack)".
-- Direct and group messages (only in an export of all conversations) become direct messages when everyone in them is matched, otherwise they are skipped.
-- Messages keep their time, order, threads, formatting, mentions, links and emoji, and the reactions of matched people.
+- Public channels become channels in the target space, private channels stay private, with their matched members. If the name is taken there, the channel is called "Name (Slack)".
+- Direct and group messages (only in an export of all conversations) become direct messages when everyone in them is matched – otherwise they are skipped.
+- Messages keep their time and order, threads stay threads, reactions of matched people stay reactions. Formatting, mentions, links and emoji are carried over.
 - Whoever has no account shows as "Name (Slack)" – Flowplan creates no accounts.
 - Files sit behind a sign-in at Slack and come as links; files in the ZIP become files of the conversation.
 - Nobody is notified, the imported history counts as read. What the [retention](#retention) would delete at once is not imported.

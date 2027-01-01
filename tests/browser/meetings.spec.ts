@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -158,7 +158,7 @@ test("the meeting view fits the screen on desktop and phone", async ({ page, bro
     await expect(org.locator(".mv-top h1")).toBeVisible({ timeout: 30_000 });
     await expect(org.locator(".mv-link-field")).toHaveValue(/\/meet\//, { timeout: 15_000 });
     await expect(org.locator(".mv-footer").getByRole("button", { name: "Bearbeiten" })).toBeVisible();
-    await expect(org.locator(".mv-footer").getByRole("button", { name: "Absagen" })).toBeVisible();
+    await expect(org.locator(".mv-footer").getByRole("button", { name: "Meeting absagen" })).toBeVisible();
     await expect(org.getByRole("group", { name: "Teilnehmende" })).toContainText("Meeting Orga");
     // Nothing sticks out on the right: the page does not scroll sideways,
     // every button lies inside the screen.
@@ -169,6 +169,16 @@ test("the meeting view fits the screen on desktop and phone", async ({ page, bro
     // The guest link stays one line, however long.
     const field = await org.locator(".mv-link-field").boundingBox();
     expect(field!.height).toBeLessThan(60);
+    // Phones: one way back, the top bar's arrow – to all meetings, although
+    // the link opened this one without a list before it.
+    const back = org.getByRole("button", { name: "Zurück zur Liste", exact: true });
+    await expect(org.getByRole("link", { name: "Alle Meetings" })).toHaveCount(0);
+    if (width < 768) {
+      await expect(back).toHaveCount(1);
+      await back.click();
+      await expect(org.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible();
+      expect(await org.evaluate(() => location.hash)).toBe("#meetings");
+    } else await expect(back).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await orgContext.close();
@@ -201,6 +211,11 @@ test("editing a meeting: a failed refresh keeps the dialog, closing asks, a repe
     await edit.click();
     // Nothing changed: Escape closes.
     await expect(dialog.getByLabel("Titel")).toHaveValue(title);
+    // The row of date and times ends where the fields below it end.
+    if (org.viewportSize()!.width > 600) {
+      const right = async (field: Locator) => field.boundingBox().then((b) => b!.x + b!.width);
+      expect(Math.abs((await right(dialog.getByLabel("Ende", { exact: true }))) - (await right(dialog.getByLabel("Titel"))))).toBeLessThanOrEqual(1);
+    }
     await org.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 

@@ -136,7 +136,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
         )}
         {data.quiet.length > 0 && (
           <details className="mon-advice-quiet">
-            <summary>{t(`${data.quiet.length} ausgeblendet`, `${data.quiet.length} hidden`)}</summary>
+            <summary className="fold-summary">{t(`${data.quiet.length} ausgeblendet`, `${data.quiet.length} hidden`)}</summary>
             <ul>
               {data.quiet.map((q) => (
                 <li key={q.id}>
@@ -167,7 +167,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
   const dirty = Object.keys(draft).length > 0 || JSON.stringify([...off].sort()) !== JSON.stringify([...data.off].sort());
   return (
     <details className="mon-advice-settings">
-      <summary>{t("Schwellen und Regeln", "Thresholds and rules")}</summary>
+      <summary className="fold-summary">{t("Schwellen und Regeln", "Thresholds and rules")}</summary>
       <form
         onSubmit={async (e) => {
           e.preventDefault();

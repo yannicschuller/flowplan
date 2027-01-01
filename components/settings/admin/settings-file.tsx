@@ -14,7 +14,7 @@ import { SettingGroup } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { SecretPath, SettingsChange, SettingsImportResult, SettingsIssue } from "@/lib/settings-file";
-import { changeText, issueText } from "./limits-file";
+import { changeText, fileText, issueText } from "./limits-file";
 
 type T = ReturnType<typeof useT>;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -120,7 +120,7 @@ export function SettingsFile() {
   const apply = async () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
+    if (!(await confirmAsk(fileText.ask(t, n), t("Übernehmen", "Apply")))) return;
     void busyRun(async () => {
       const result = (await mutate({ action: "admin.settingsImport", file: text, dryRun: false })) as SettingsImportResult;
       setApplied(result);
@@ -186,7 +186,7 @@ export function SettingsFile() {
             {!current.ok ? (
               <>
                 <p className="limits-file-head" data-tone="error">
-                  {t(`Die Datei enthält ${current.errorCount} Fehler – nichts wird geändert:`, `The file has ${current.errorCount} error(s) – nothing will be changed:`)}
+                  {fileText.errors(t, current.errorCount)}
                 </p>
                 <ul className="limits-file-list">
                   {current.errors.map((e, i) => (
@@ -196,7 +196,7 @@ export function SettingsFile() {
               </>
             ) : current.changes.length ? (
               <>
-                <p className="limits-file-head">{t(`${current.changes.length} Änderungen:`, `${current.changes.length} changes:`)}</p>
+                <p className="limits-file-head">{fileText.changes(t, current.changes.length)}</p>
                 <ul className="limits-file-list">
                   {current.changes.map((c, i) => (
                     <li key={i}>{settingsChangeText(t, c)}</li>
@@ -227,7 +227,7 @@ export function SettingsFile() {
         )}
         {applied && (
           <p className="limits-file-head" role="status" data-tone="ok">
-            {applied.applied ? t(`${applied.changes.length} Änderungen übernommen.`, `${applied.changes.length} changes applied.`) : t("Keine Änderungen.", "No changes.")}
+            {applied.applied ? fileText.applied(t, applied.changes.length) : t("Keine Änderungen.", "No changes.")}
           </p>
         )}
       </div>

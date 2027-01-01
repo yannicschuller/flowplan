@@ -12,7 +12,6 @@
 // the person may write to – never an encrypted space or a locked page.
 
 export type SortTier = "rule" | "learned" | "ai" | "recent";
-export const SORT_TIERS: readonly SortTier[] = ["rule", "learned", "ai", "recent"];
 
 // "Wenn Titel/Inhalt … enthält → Ziel". `contains` may hold alternatives
 // separated by commas ("Rechnung, invoice").

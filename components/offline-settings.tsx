@@ -650,7 +650,6 @@ export function OfflineSettings({
               "Off. Content needs a connection.",
             )}
           >
-            <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
             <button className="button primary" disabled={busy} onClick={enable}>
               {t(
                 "Auf diesem Gerät offline verfügbar machen",

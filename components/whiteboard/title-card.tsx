@@ -9,8 +9,9 @@
 // The card is the board's sibling in the page (not inside the board, whose
 // keys, focus and region stay its own). It sets on the page two custom
 // properties: --wb-head-h, the room it takes from the top, so the board
-// keeps its tools clear of it, and on itself --wb-board-top, where the board
-// starts below notices that stay with the page (a template draft …).
+// keeps its tools clear of it, and --wb-running-inset, where what runs for
+// everyone goes (the timer, private mode …); on itself --wb-board-top, where
+// the board starts below notices that stay with the page (a template draft …).
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
@@ -19,6 +20,10 @@ import { readTitleCard, titleCardCollapsed, writeTitleCard } from "@/lib/whitebo
 
 // The gap between the card and the tools below it.
 const GAP = 8;
+// What the button "Moderation" takes from the right, and the least room what
+// runs for everyone needs between the two.
+const MODERATION = 150,
+  ROOM = 420;
 
 // head: icon and title; more: tags and properties; links: related pages,
 // pages linking here and sub-pages – behind a row of their own, so the card
@@ -36,7 +41,10 @@ export function WhiteboardTitleCard({ head, more, links }: { head: ReactNode; mo
     if (!el || !page) return;
     let board: HTMLElement | null = null;
     const measure = () => {
-      page.style.setProperty("--wb-head-h", `${Math.ceil(el.offsetHeight) + GAP}px`);
+      const height = Math.ceil(el.offsetHeight) + GAP,
+        end = el.offsetLeft + Math.ceil(el.offsetWidth) + GAP;
+      page.style.setProperty("--wb-head-h", `${height}px`);
+      page.style.setProperty("--wb-running-inset", page.clientWidth - end - MODERATION >= ROOM ? `12px ${MODERATION}px auto ${end}px` : `${12 + height}px 64px auto`);
       el.style.setProperty("--wb-board-top", `${board?.offsetTop ?? 0}px`);
     };
     const sizes = new ResizeObserver(measure);
@@ -59,6 +67,7 @@ export function WhiteboardTitleCard({ head, more, links }: { head: ReactNode; mo
       sizes.disconnect();
       children.disconnect();
       page.style.removeProperty("--wb-head-h");
+      page.style.removeProperty("--wb-running-inset");
     };
   }, []);
   // Another board's card on this device (a split view frame) follows a change.

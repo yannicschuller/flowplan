@@ -139,7 +139,7 @@ export function aiSummary(ai: AiStatus | null | undefined, status: QuotaStatus |
   const state = aiState(ai, status);
   const p = state === "quota" ? personalPeriod(status) : null;
   if (!p || !status) {
-    const text = state === "off" ? t("KI aus", "AI off") : state === "own" ? t("Eigener Anbieter · unbegrenzt", "Own provider · unlimited") : state === "unlimited" ? t("unbegrenzt", "unlimited") : "";
+    const text = state === "off" ? t("KI aus", "AI off") : state === "own" ? t("Eigener Anbieter · unbegrenzt", "Your own provider · unlimited") : state === "unlimited" ? t("unbegrenzt", "unlimited") : "";
     return { state, text, share: null, level: 0, period: null };
   }
   const share = quotaShare(p);

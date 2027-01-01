@@ -80,10 +80,10 @@ export function PrototypePlayer({
       tabIndex={-1}
     >
       <div className="wb-player-bar">
-        <button type="button" onClick={back} disabled={history.length <= 1} aria-label={t("Zurück", "Back")} title={t("Zurück (←)", "Back (←)")}>
+        <button type="button" onClick={back} disabled={history.length <= 1} aria-label={t("Zurück", "Back")} title={t("Zurück", "Back") + keyHints.suffix("ArrowLeft")}>
           <ArrowLeft size={18} />
         </button>
-        <button type="button" onClick={restart} disabled={history.length <= 1} aria-label={t("Neu starten", "Restart")} title={t("Neu starten (Pos1)", "Restart (Home)")}>
+        <button type="button" onClick={restart} disabled={history.length <= 1} aria-label={t("Neu starten", "Restart")} title={t("Neu starten", "Restart") + keyHints.suffix("Home")}>
           <ArrowCounterClockwise size={18} />
         </button>
         <strong aria-live="polite">{current ? title(current) : t("Keine Rahmen", "No frames")}</strong>
@@ -100,7 +100,7 @@ export function PrototypePlayer({
           className={`wb-player-stage${hint ? " hint" : ""}`}
           viewBox={`${current.x} ${current.y} ${Math.max(1, current.w)} ${Math.max(1, current.h)}`}
           preserveAspectRatio="xMidYMid meet"
-          role="img"
+          role="group"
           aria-label={title(current)}
           onPointerDown={(e) => {
             if (!(e.target as Element).closest(".wb-hotspot")) setHint(true);
@@ -144,7 +144,9 @@ export function PrototypePlayer({
         <p className="wb-player-empty">{t("Erstelle Rahmen als Bildschirme und verknüpfe Elemente mit „Bei Klick“.", "Add frames as screens and link elements with “On click”.")}</p>
       )}
       <p className="wb-player-help" aria-hidden="true">
-        {t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")}
+        {keyHints.visible
+          ? t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")
+          : t("Tippe auf verknüpfte Elemente", "Tap linked elements")}
       </p>
     </div>
   );

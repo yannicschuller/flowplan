@@ -132,7 +132,8 @@ export function keyboardHints(): KeyboardHints {
 // For components: whether to show hints and how to write them. `keys`
 // formats a combination ("Mod+Alt+E" → "⌥ ⌘ E" / "Ctrl + Alt + E", "" when
 // hidden); `suffix` the same in brackets for titles (" (⌘ Z)"); `action`
-// the current combination of a global action.
+// the current combination of a global action; `aria` writes a combination as
+// aria-keyshortcuts wants it.
 export function useKeyboardHints() {
   const hints = useSyncExternalStore(subscribe, () => state, () => SERVER);
   const keys = (combo: string) => (hints.visible && combo && !singleComboOff(combo) ? formatCombo(combo, hints.mac) : "");
@@ -142,5 +143,6 @@ export function useKeyboardHints() {
   };
   // The person's own combination of a global action (lib/keymap.ts).
   const action = (name: ShortcutAction) => (hints.visible ? shortcutHint(name, hints.mac) : "");
-  return { ...hints, keys, suffix, action };
+  const aria = (combo: string) => combo.replace(/Mod/g, hints.mac ? "Meta" : "Control");
+  return { ...hints, keys, suffix, action, aria };
 }

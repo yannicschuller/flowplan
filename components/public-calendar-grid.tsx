@@ -110,6 +110,15 @@ export function PublicCalendarGrid({
       setBusy(false);
     }
   }
+  const failed = error && (
+    <p role="alert" className="field-error">
+      {error}
+    </p>
+  );
+  const close = () => {
+    setMoving(null);
+    setError("");
+  };
   return (
     <>
       <div
@@ -195,13 +204,14 @@ export function PublicCalendarGrid({
           </Fragment>
         ))}
       </div>
-      <Modal open={!!moving} onClose={() => setMoving(null)} title={shown ? t(`${shown.title} verschieben`, `Move ${shown.title}`) : ""}>
+      <Modal open={!!moving} onClose={close} title={shown ? t(`${shown.title} verschieben`, `Move ${shown.title}`) : ""}>
         {shown && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               const value = new FormData(e.currentTarget).get("day");
-              if (typeof value === "string" && value) void move(shown, value);
+              if (value === shown.start) close();
+              else if (typeof value === "string" && value) void move(shown, value);
             }}
           >
             <label>
@@ -214,13 +224,9 @@ export function PublicCalendarGrid({
                 required
               />
             </label>
-            {error && (
-              <p role="alert" className="field-error">
-                {error}
-              </p>
-            )}
+            {failed}
             <div className="modal-actions">
-              <button type="button" className="button" onClick={() => setMoving(null)}>
+              <button type="button" className="button" onClick={close}>
                 {t("Abbrechen", "Cancel")}
               </button>
               <button className="button primary" disabled={busy}>
@@ -230,11 +236,7 @@ export function PublicCalendarGrid({
           </form>
         )}
       </Modal>
-      {error && !moving && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
+      {!moving && failed}
     </>
   );
 }

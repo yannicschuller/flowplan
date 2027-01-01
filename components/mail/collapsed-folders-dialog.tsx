@@ -79,7 +79,7 @@ export function CollapsedFoldersDialog({ account, onClose }: { account: MailAcco
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
             {t("Speichern", "Save")}

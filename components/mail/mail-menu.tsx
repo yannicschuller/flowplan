@@ -47,20 +47,19 @@ export type MailMenuActions = {
   remove?: { final: boolean; run: Run };
 };
 
-// "In den Papierkorb", or what goes for good; `key`: with its shortcut.
-export const removeText = (t: T, final: boolean, key = false) =>
-  key ? (final ? t("Endgültig löschen (#)", "Delete permanently (#)") : t("In den Papierkorb (#)", "Move to trash (#)")) : final ? t("Endgültig löschen", "Delete permanently") : t("In den Papierkorb", "Move to trash");
+// "In den Papierkorb", or what goes for good.
+export const removeText = (t: T, final: boolean) => (final ? t("Endgültig löschen", "Delete permanently") : t("In den Papierkorb", "Move to trash"));
 
 export function mailMenu(t: T, can: MailMenuActions): ContextMenuItem[] {
-  const entry = (icon: ReactElement, label: string, run: Run | undefined, disabled?: boolean): ContextMenuItem[] => (run ? [{ icon, label, run, disabled }] : []);
+  const entry = (icon: ReactElement, label: string, run: Run | undefined, shortcut?: string, disabled?: boolean): ContextMenuItem[] => (run ? [{ icon, label, run, shortcut, disabled }] : []);
   const { read, unread, move, link, flag, remove } = can;
   const groups: ContextMenuItem[][] = [
-    [...entry(<EnvelopeOpen />, t("Öffnen", "Open"), can.open), ...entry(<ArrowBendUpLeft />, t("Antworten (R)", "Reply (R)"), can.reply)],
+    [...entry(<EnvelopeOpen />, t("Öffnen", "Open"), can.open), ...entry(<ArrowBendUpLeft />, t("Antworten", "Reply"), can.reply, "R")],
     [
-      ...entry(<EnvelopeOpen />, t("Als gelesen markieren", "Mark as read"), read?.run, read?.disabled),
-      ...entry(<EnvelopeSimple />, unread?.several ? t("Als ungelesen markieren", "Mark as unread") : t("Als ungelesen markieren (U)", "Mark as unread (U)"), unread?.run, unread?.disabled),
+      ...entry(<EnvelopeOpen />, t("Als gelesen markieren", "Mark as read"), read?.run, undefined, read?.disabled),
+      ...entry(<EnvelopeSimple />, t("Als ungelesen markieren", "Mark as unread"), unread?.run, unread?.several ? undefined : "U", unread?.disabled),
       ...(move?.folders.length ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), items: move.folders.map((f) => ({ icon: <FolderIcon use={f.use} />, label: folderName(f, t), run: () => move.run(f.path) })) }] : []),
-      ...entry(<Archive />, t("Archivieren (E)", "Archive (E)"), can.archive),
+      ...entry(<Archive />, t("Archivieren", "Archive"), can.archive, "E"),
       ...entry(<ClockCountdown />, t("Zurückstellen …", "Snooze …"), can.snooze),
     ],
     [
@@ -72,20 +71,20 @@ export function mailMenu(t: T, can: MailMenuActions): ContextMenuItem[] {
               items: [
                 { icon: <CheckSquare />, label: t("Als Aufgabe …", "As a task …"), run: () => link("task") },
                 { icon: <FileText />, label: t("Als Seite …", "As a page …"), run: () => link("page") },
-                { icon: <Database />, label: t("Zu Datensatz …", "To a record …"), run: () => link("record") },
+                { icon: <Database />, label: t("Als Eintrag …", "As a record …"), run: () => link("record") },
                 { icon: <EnvelopeSimple />, label: t("In Seite einfügen …", "Insert into a page …"), run: () => link("card") },
               ],
             },
           ]
         : []),
       ...moreItems(t, [
-        ...entry(<ArrowBendDoubleUpLeft />, t("Allen antworten (A)", "Reply all (A)"), can.replyAll),
-        ...entry(<ArrowBendUpRight />, t("Weiterleiten (F)", "Forward (F)"), can.forward),
-        ...entry(<Flag weight={flag?.on ? "fill" : "regular"} />, flag?.on ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)"), flag?.run),
+        ...entry(<ArrowBendDoubleUpLeft />, t("Allen antworten", "Reply all"), can.replyAll, "A"),
+        ...entry(<ArrowBendUpRight />, t("Weiterleiten", "Forward||mail"), can.forward, "F"),
+        ...entry(<Flag weight={flag?.on ? "fill" : "regular"} />, flag?.on ? t("Markierung entfernen", "Unflag") : t("Markieren", "Flag||action"), flag?.run, "S"),
         ...entry(<DownloadSimple />, t("Als .eml herunterladen", "Download as .eml"), can.eml),
       ]),
     ],
-    remove ? [{ icon: <Trash />, label: removeText(t, remove.final, true), danger: true, run: remove.run }] : [],
+    remove ? [{ icon: <Trash />, label: removeText(t, remove.final), shortcut: "#", danger: true, run: remove.run }] : [],
   ];
   return groups.filter((group) => group.length).flatMap((group, i): ContextMenuItem[] => (i ? ["separator", ...group] : group));
 }

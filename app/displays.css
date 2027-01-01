@@ -5,6 +5,7 @@
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .display-code::placeholder {
   color: var(--muted);
@@ -26,7 +27,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3) 22px;
+  padding: var(--space-3) var(--card-inset);
 }
 .display-list li {
   border-top: 1px solid var(--border);
@@ -92,10 +93,6 @@
 .display-item > .display-add {
   grid-column: 1 / -1;
 }
-/* The weekday toggles are labels: without the global label margin. */
-.display-window .sla-day {
-  margin: 0;
-}
 .display-add {
   justify-self: start;
 }
@@ -132,7 +129,6 @@
 @media (max-width: 700px) {
   .display-list li {
     flex-wrap: wrap;
-    padding-inline: var(--space-4);
   }
   .display-list-side {
     flex: 1 0 100%;

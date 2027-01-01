@@ -40,6 +40,8 @@
   padding: 6px 8px 8px;
   border: 0;
   border-bottom: 2px solid var(--border);
+  /* The line below stays straight to its ends. */
+  border-radius: 0;
   background: none;
   color: var(--muted);
   font: inherit;
@@ -47,9 +49,11 @@
   text-align: left;
   cursor: pointer;
 }
+/* A step still to come cannot be opened yet, but its name says what the
+   dialog will ask: grey, not faded. */
 .step-dialog-steps button:disabled {
   cursor: default;
-  opacity: var(--disabled-opacity);
+  opacity: 1;
 }
 @media (hover: hover) {
   .step-dialog-steps button:not(:disabled):hover {

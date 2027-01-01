@@ -12,7 +12,7 @@
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
 import { isCancelled } from "@/lib/progress-fetch";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
@@ -977,8 +977,8 @@ export default function NotebookView({
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null)) => (
-    <InkMenu label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)} className="notebook-menu" align="start" close={close}>
+  const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null), opener?: RefObject<HTMLElement | null>) => (
+    <InkMenu label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)} className="notebook-menu" align="start" opener={opener} close={close}>
       {member && (<>
       <button type="button" role="menuitem" onClick={() => (close(), void bookmark([sheet.id], !sheet.bookmark))}>
         <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} /> {sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}

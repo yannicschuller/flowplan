@@ -1,5 +1,5 @@
 // Browser side of the AI core: is a feature usable, may the AI read this
-// page, and streaming an answer from POST /api/ai/run (see lib/ai/index.ts).
+// page, and streaming the answers of the AI endpoints (see lib/ai/index.ts).
 import { serverMessage } from "../server-message";
 import { moduleShown } from "../feature-modules-client";
 import { AI_REASON_TEXT, type AiFeature, type AiReason, type AiStatus } from "./features";
@@ -8,7 +8,7 @@ import type { PictureAnswer, PictureMode, PicturePlace } from "./picture-shared"
 import type { ResolvedTitle } from "./title-links";
 import { pacedText } from "./paced-text";
 
-export { aiProviderLabel, AI_FEATURES, type AiFeature, type AiStatus } from "./features";
+export { aiProviderLabel, type AiFeature, type AiStatus } from "./features";
 
 const MARK = "\u001e";
 
@@ -31,23 +31,6 @@ export class AiRequestError extends Error {
   }
 }
 
-export type StreamAiOptions = {
-  feature: AiFeature;
-  workspaceId: string;
-  // The page or record whose content is in the prompt.
-  pageId?: string;
-  rowId?: string;
-  system?: string;
-  messages: { role: "user" | "assistant"; content: string }[];
-  maxTokens?: number;
-  temperature?: number;
-  // Abort to stop the answer (and the provider).
-  signal?: AbortSignal;
-  // Called with what came since the last time and the text so far, a few
-  // times a second (lib/ai/paced-text.ts).
-  onText?: (piece: string, text: string) => void;
-};
-
 function browserZone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -56,14 +39,9 @@ function browserZone() {
   }
 }
 
-// Streams the answer; resolves with the whole text. Rejects with
-// AiRequestError (localized message), or an AbortError when aborted.
-export async function streamAi({ signal, onText, ...body }: StreamAiOptions): Promise<string> {
-  return streamAiFrom("/api/ai/run", body, { signal, onText });
-}
-
-// The same for the other AI endpoints that answer with a text stream
-// (/api/ai/write, /api/ai/summarize). `onResponse` sees the response
+// Streams the answer of an AI endpoint (/api/ai/write, /api/ai/summarize);
+// resolves with the whole text. Rejects with AiRequestError (localized
+// message), or an AbortError when aborted. `onResponse` sees the response
 // before the text (headers such as X-Flowplan-AI-Included).
 export async function streamAiFrom(
   url: string,
@@ -286,7 +264,7 @@ export async function addAiFlashcards(body: Record<string, unknown>) {
 
 // ---- Plans (#462, POST /api/ai/plan{,/run,/undo}, lib/ai/plan.ts) ----
 
-export type { PlanEvent, PlanOutcome, PlanPreview, PlanReadItem, PlanStepResult, PlanUndoResult } from "./plan-shared";
+export type { PlanEvent, PlanOutcome, PlanStepResult, PlanUndoResult } from "./plan-shared";
 import type { PlanEvent, PlanOutcome, PlanStepResult, PlanUndo, PlanUndoResult } from "./plan-shared";
 
 export type PlanAiOptions = {

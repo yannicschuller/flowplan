@@ -443,7 +443,7 @@ function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string
     <div className="query-settings" role="group" aria-label={t("Einstellungen der Abfrage", "Query settings")}>
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Zeigt", "Shows")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           <button type="button" aria-pressed={config.mode === "items"} onClick={() => switchMode("items")}>
             {t("Seiten und Einträge", "Pages and records")}
           </button>
@@ -560,7 +560,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
     <>
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Quelle", "Source")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           <button type="button" aria-pressed={config.source === "filter"} onClick={() => set({ source: "filter" })}>
             {t("Filter", "Filters")}
           </button>
@@ -593,7 +593,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
                 value={text}
                 maxLength={1000}
                 spellCheck={false}
-                placeholder={'#Projekt -#Erledigt updated:-7d'}
+                placeholder={t("#Projekt -#Erledigt updated:-7d", "#Project -#Done updated:-7d")}
                 onChange={(e) => {
                   setText(e.target.value);
                   set({ query: e.target.value });
@@ -615,7 +615,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       )}
       <div className="query-settings-row">
         <span className="query-settings-label">{t("Darstellung", "Display")}</span>
-        <div className="query-segments">
+        <div className="segmented">
           {(
             [
               ["list", t("Liste", "List")],

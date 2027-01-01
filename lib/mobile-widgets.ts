@@ -69,7 +69,7 @@ import {
 } from "./mobile-widget-schema";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 
-export { MAX_ITEMS, MAX_WIDGET_BYTES, LIST_WIDGET_BYTES, MAX_WIDGETS, widgetKinds, type WidgetKind } from "./mobile-widget-schema";
+export { MAX_WIDGET_BYTES, LIST_WIDGET_BYTES, MAX_WIDGETS, widgetKinds, type WidgetKind } from "./mobile-widget-schema";
 const TITLE = 80;
 const DETAIL = 60;
 const uuid = z.uuid();
@@ -1309,7 +1309,7 @@ const INCIDENT_MIN_REQUESTS = 20;
 export async function incidentState(now = Date.now()) {
   const issues: { code: "backup_failed" | "error_rate" | "worker_failing" | "disk_full" | "storage_high" | "login_failures"; text: string; value?: number }[] = [];
   const backup = await scheduledBackupStatus();
-  if (backup.enabled && backup.last?.error) issues.push({ code: "backup_failed", text: ct("Backup fehlgeschlagen", "Backup failed") });
+  if (backup.enabled && backup.last?.error) issues.push({ code: "backup_failed", text: ct("Sicherung fehlgeschlagen", "Backup failed") });
   const live = await liveNumbers(now);
   if (live.requestsHour >= INCIDENT_MIN_REQUESTS && live.errorRate > INCIDENT_ERROR_RATE)
     issues.push({ code: "error_rate", text: ct("Fehlerquote erhöht", "Error rate raised"), value: Math.round(live.errorRate * 1000) / 10 });

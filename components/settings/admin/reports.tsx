@@ -18,7 +18,6 @@ import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
-import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
 import { AdminLoading, AdminPending } from "../shell";
@@ -55,7 +54,7 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
   decision === "dismissed"
     ? t("Abgewiesen", "Dismissed")
     : decision === "suspended"
-      ? t("Eingeschränkt und Konto gesperrt", "Restricted and account suspended")
+      ? t("Eingeschränkt und Konto gesperrt", "Restricted and account blocked")
       : target === "publication"
         ? t("Veröffentlichung beendet", "Publication ended")
         : target === "form"
@@ -65,7 +64,7 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
           : t("Freigabe deaktiviert", "Sharing disabled");
 const stateBadge = (i: Pick<Item, "status" | "decision" | "target" | "reason">, t: T) =>
   i.status === "open" ? (
-    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("offen", "open")}</StatusBadge>
+    <StatusBadge tone={i.reason === "csam" ? "error" : "warn"}>{t("Offen", "Open||task status")}</StatusBadge>
   ) : (
     <StatusBadge tone="off">{decisionText(i.decision, i.target, t)}</StatusBadge>
   );
@@ -270,10 +269,10 @@ function ReportPage({ id }: { id: string }) {
         : decision === "suspended"
           ? {
               text: t(
-                `${restrictLabel(d.target, t)} und das Konto von ${name} sperren? Die Person wird abgemeldet und kann sich nicht mehr anmelden, bis du das Konto unter Konten wieder entsperrst. Sie bekommt eine Begründung per E-Mail.`,
-                `${restrictLabel(d.target, t)} and suspend the account of ${name}? The person is signed out and cannot sign in until you unlock the account under Accounts. They get a statement of reasons by e-mail.`,
+                `${restrictLabel(d.target, t)} und das Konto von ${name} sperren? Die Person wird abgemeldet und kann sich nicht mehr anmelden, bis du das Konto unter „Benutzer“ wieder entsperrst. Sie bekommt eine Begründung per E-Mail.`,
+                `${restrictLabel(d.target, t)} and block the account of ${name}? The person is signed out and cannot sign in until you unblock the account under “Users”. They get a statement of reasons by e-mail.`,
               ),
-              confirm: t("Konto sperren", "Suspend account"),
+              confirm: t("Konto sperren", "Block account"),
             }
           : {
               text: t(
@@ -296,7 +295,7 @@ function ReportPage({ id }: { id: string }) {
     }
   };
   const person = (p: { name: string; email: string; disabled: boolean } | null) =>
-    p ? `${p.name}${p.email ? ` <${p.email}>` : ""}${p.disabled ? ` · ${t("gesperrt", "suspended")}` : ""}` : "–";
+    p ? `${p.name}${p.email ? ` <${p.email}>` : ""}${p.disabled ? ` · ${t("gesperrt", "blocked")}` : ""}` : "–";
   return (
     <div className={`content-report-page ${d.status}`} aria-busy={busy}>
       {back}
@@ -381,7 +380,7 @@ function ReportPage({ id }: { id: string }) {
               {restrictLabel(d.target, t)}
             </button>
             <button type="button" className="button danger" disabled={busy || !d.responsible || d.responsible.disabled} onClick={() => void decide("suspended")}>
-              {t("Konto sperren", "Suspend account")}
+              {t("Konto sperren", "Block account")}
             </button>
             <button type="button" className="button" disabled={busy} onClick={() => void decide("dismissed")}>
               {t("Abweisen", "Dismiss||reject")}
@@ -390,7 +389,7 @@ function ReportPage({ id }: { id: string }) {
           <p className="muted small">
             {t(
               "„Konto sperren“ beendet auch die Veröffentlichung bzw. Freigabe. Jede Entscheidung steht im Aktivitätsprotokoll; Name und E-Mail-Adresse der meldenden Person werden danach gelöscht.",
-              "“Suspend account” ends the publication or sharing as well. Every decision is in the activity log; the notifier's name and e-mail address are deleted afterwards.",
+              "“Block account” ends the publication or sharing as well. Every decision is in the activity log; the notifier's name and e-mail address are deleted afterwards.",
             )}
           </p>
         </section>

@@ -176,14 +176,6 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect.poll(() => fake.mailboxes.get("Sent")!.messages.some((m) => m.raw.toString().includes("Mache ich, bis morgen."))).toBe(true);
     await expect.poll(() => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"))?.flags).toContain("\\Answered");
 
-    // Escape closes the mail: its row has the focus, Enter opens it again.
-    await page.locator("#mail-reader-subject").focus();
-    await page.keyboard.press("Escape");
-    const retro = list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a");
-    await expect(retro).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
-
     // Single-key shortcuts switched off (#2033): E does nothing; on again
     // for the rest. The overview lists choosing and editing a draft too.
     const shortcuts = page.getByRole("dialog", { name: "Tastenkürzel" });
@@ -204,6 +196,14 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
       await expect(compose).toBeHidden();
       await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     }
+
+    // Escape closes the mail: its row has the focus, Enter opens it again.
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("Escape");
+    const retro = list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a");
+    await expect(retro).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
 
     // Archive with E: gone from the inbox, in "Archiv" on the server.
     await page.locator("#mail-reader-subject").focus();
@@ -334,7 +334,10 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     await expect(list).toBeHidden();
+    // One way back: the top bar's arrow, to the folder's list.
     const back = page.getByRole("button", { name: "Zurück zur Liste" });
+    await expect(back).toHaveCount(1);
+    await expect(page.locator(".topbar").getByRole("button", { name: "Zurück zur Liste" })).toBeVisible();
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button", { name: /^Antworten/ }).click();
     const compose = page.getByTestId("mail-compose");
@@ -374,6 +377,19 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(page.getByRole("button", { name: /^Antworten/ })).toBeFocused();
     await back.click();
     await expect(list).toBeVisible();
+
+    // A hit in another folder opens there; the arrow leads back to the hits.
+    fake.deliver("Archive", `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Werkstattbericht\nDate: ${new Date().toUTCString()}\nMessage-ID: <report-1@fake.test>\n\nMit Bildern.\n`);
+    await page.getByLabel("In allen Ordnern suchen").check();
+    const search = page.locator(".mail-search").getByRole("searchbox");
+    await search.fill("Werkstattbericht");
+    await search.press("Enter");
+    await list.locator(".mail-row", { hasText: "Werkstattbericht" }).locator("a").click({ timeout: 30_000 });
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Werkstattbericht");
+    await back.click();
+    await expect(search).toHaveValue("Werkstattbericht");
+    await expect(list.locator(".mail-row", { hasText: "Werkstattbericht" })).toBeVisible();
+    await expect(list.locator(".mail-row")).toHaveCount(1);
 
     // The account's heading in the menu collapses it with a tap (#1911).
     await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).click();
@@ -485,15 +501,17 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     await row.locator("a").click({ button: "right" });
     const menu = page.getByRole("menu", { name: "Retro am Donnerstag" });
     await expect(menu).toBeVisible();
-    for (const name of ["Öffnen", "Antworten (R)", "Als gelesen markieren", "Verschieben nach …", "Archivieren (E)", "In Flowplan übernehmen", "Mehr"])
+    for (const name of ["Öffnen", "Antworten", "Als gelesen markieren", "Verschieben nach …", "Archivieren", "In Flowplan übernehmen", "Mehr"])
       await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
-    await expect(menu.getByRole("menuitem").last()).toHaveText("In den Papierkorb (#)");
+    // The key stands on its own at the right, not in the name.
+    await expect(menu.getByRole("menuitem").last()).toHaveAccessibleName("In den Papierkorb");
+    await expect(menu.getByRole("menuitem").last().locator("kbd")).toHaveText("#");
     const second = (name: string) => page.getByRole("menu", { name, exact: true }).getByRole("menuitem");
     await menu.getByRole("menuitem", { name: "In Flowplan übernehmen" }).click();
-    await expect(second("In Flowplan übernehmen")).toHaveText(["Als Aufgabe …", "Als Seite …", "Zu Datensatz …", "In Seite einfügen …"]);
+    await expect(second("In Flowplan übernehmen")).toHaveText(["Als Aufgabe …", "Als Seite …", "Als Eintrag …", "In Seite einfügen …"]);
     // Pointing at the other one is enough.
     await menu.getByRole("menuitem", { name: "Mehr", exact: true }).hover();
-    await expect(second("Mehr")).toHaveText(["Allen antworten (A)", "Weiterleiten (F)", "Markieren (S)", "Als .eml herunterladen"]);
+    await expect(second("Mehr")).toHaveText([/^Allen antworten/, /^Weiterleiten/, /^Markieren/, "Als .eml herunterladen"]);
     await expect(second("In Flowplan übernehmen")).toHaveCount(0);
     expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
 
@@ -503,7 +521,7 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     await expect.poll(retroFlags).toContain("\\Seen");
     await expect(row).not.toHaveAttribute("data-unread");
     await row.locator("a").click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "Als ungelesen markieren (U)" }).click();
+    await menu.getByRole("menuitem", { name: "Als ungelesen markieren" }).click();
     await expect.poll(retroFlags).not.toContain("\\Seen");
     await expect(row).toHaveAttribute("data-unread", "");
     await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
@@ -544,7 +562,7 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     // The reader's "⋯" is the same menu without the bar's buttons. Unread
     // leaves the mail open, as the key does.
     const bar = page.getByRole("toolbar", { name: "Aktionen für diese Mail" });
-    await expect(bar.getByRole("button", { name: "In den Papierkorb (#)" })).toHaveAttribute("title", "In den Papierkorb (#)");
+    await expect(bar.getByRole("button", { name: "In den Papierkorb", exact: true })).toHaveAttribute("title", "In den Papierkorb (#)");
     const dots = bar.getByRole("button", { name: "Weitere Aktionen" });
     await dots.click();
     await expect(menu.getByRole("menuitem", { name: "Verschieben nach …" })).toBeVisible();
@@ -552,7 +570,7 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     await dots.click();
     await expect(menu).toHaveCount(0);
     await dots.click();
-    await menu.getByRole("menuitem", { name: "Als ungelesen markieren (U)" }).click();
+    await menu.getByRole("menuitem", { name: "Als ungelesen markieren" }).click();
     await expect.poll(retroFlags).not.toContain("\\Seen");
     await expect(row).toHaveAttribute("data-unread", "");
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
@@ -602,6 +620,9 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await expect(folded).toHaveCount(1);
     await expect(folded).toContainText("Lena Hoffmann");
     const newest = thread.locator(".mail-thread-item-open").last();
+    // Folded or open, the senders stand below each other.
+    const senders = await thread.locator(".mail-thread-from, .mail-thread-sender").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().x)));
+    expect(new Set(senders).size).toBe(1);
     await expect(newest.locator(".mail-text")).toContainText("Dienstag um 10 Uhr passt.", { timeout: 30_000 });
     await expect(newest.locator(".mail-text")).not.toContainText("ich schaue es mir an");
     await newest.getByRole("button", { name: "Zitierten Text zeigen" }).click();
@@ -633,7 +654,7 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await folded.click();
     const first = thread.locator(".mail-thread-item-open", { hasText: "anbei unser Angebot" });
     await expect(first).toBeVisible({ timeout: 30_000 });
-    await first.getByRole("button", { name: "Archivieren (E)" }).click();
+    await first.getByRole("button", { name: "Archivieren", exact: true }).click();
     await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
     await expect(offer.locator(".mail-row-count")).toHaveText("2");
     await expect(thread.getByText("2 Mails")).toBeVisible();
@@ -658,7 +679,7 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await page.keyboard.press("Escape");
     await expect(settings).toBeHidden();
 
-    await newest.getByRole("button", { name: "Antworten (R)" }).click();
+    await newest.getByRole("button", { name: "Antworten", exact: true }).click();
     const compose = page.getByTestId("mail-compose");
     const body = compose.getByLabel("Text der Mail");
     await expect(body).toHaveValue(/> Dienstag um 10 Uhr passt\.\n[\s\S]*\n-- \nAnna Mail\nBeispiel GmbH\n$/);
@@ -742,7 +763,12 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await page.getByRole("button", { name: "Weitere Aktionen" }).click();
     await page.getByRole("menuitem", { name: "Zurückstellen …" }).click();
-    await page.getByRole("dialog", { name: "Zurückstellen bis …" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    const until = page.getByRole("dialog", { name: "Zurückstellen bis …" });
+    await expect(until).toBeVisible();
+    // The button is as tall as the field beside it.
+    const row = await until.locator(".mail-time-custom :is(input, button)").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)));
+    expect(Math.abs(row[0] - row[1])).toBeLessThanOrEqual(1);
+    await until.getByRole("button", { name: /^Morgen früh/ }).click();
     await expect(list.locator(".mail-row", { hasText: "Retro am Donnerstag" })).toHaveCount(0);
     // "Zurückgestellt" in modified UTF-7 (the fake server has no UTF8=ACCEPT).
     const snoozedBox = () => [...fake.mailboxes.values()].find((b) => b.path.endsWith("ckgestellt"));
@@ -818,10 +844,12 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     fake.deliver("INBOX", `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Noch ein Newsletter\nDate: ${new Date().toUTCString()}\nMessage-ID: <news-3@fake.test>\n\nMehr Tipps.\n`);
     await expect.poll(() => archived().length, { timeout: 60_000 }).toBe(3);
 
-    // Search in all folders finds the archived newsletter from the inbox.
-    await page.getByLabel("In allen Ordnern suchen").check();
+    // Search in all folders finds the archived newsletter from the inbox: ticking
+    // the box searches again for what is shown.
     await page.getByRole("searchbox", { name: /suchen/ }).fill("Jahreswechsel");
     await page.getByRole("searchbox", { name: /suchen/ }).press("Enter");
+    await expect(page.getByText("0 Treffer")).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel("In allen Ordnern suchen").check();
     await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
     await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
     expect(errors, errors.join("\n")).toEqual([]);
@@ -949,6 +977,15 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${firstUid}`);
     await expect(page.locator("#mail-reader-subject")).toHaveText("Budget 2027");
     const edit = page.getByRole("button", { name: /^Bearbeiten/ });
+    await expect(edit).toBeEnabled();
+    // On a phone it starts where the subject does, and "Weitere Aktionen"
+    // stays at the end of the bar, whatever does not fit before it.
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect.poll(async () => Math.round((await edit.boundingBox())!.x - (await page.locator("#mail-reader-subject").boundingBox())!.x)).toBe(0);
+    const dots = (await page.getByRole("toolbar", { name: "Aktionen für diese Mail" }).getByRole("button", { name: "Weitere Aktionen" }).boundingBox())!;
+    expect(dots.x + dots.width).toBeLessThanOrEqual(375);
+    await page.setViewportSize(wide);
     await expect(edit).toBeEnabled();
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("Enter");
@@ -1155,6 +1192,28 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await expect.poll(() => count("INBOX")).toBe(4);
 
+    // A focused row goes before the open mail: S marks it, Delete takes it.
+    const subject = page.locator("#mail-reader-subject");
+    await links.nth(0).click();
+    await expect(subject).toHaveText("Retro am Donnerstag");
+    await expect(subject).toBeFocused();
+    const flags = rows.locator(".mail-row-flag");
+    await expect(flags).toHaveCount(0);
+    await links.nth(2).focus();
+    await page.keyboard.press("s");
+    await expect(rows.nth(2).locator(".mail-row-flag")).toHaveCount(1);
+    await expect(flags).toHaveCount(1);
+    await page.keyboard.press("s");
+    await expect(flags).toHaveCount(0);
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(2);
+    await expect(subject).toHaveText("Retro am Donnerstag");
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+    await page.keyboard.press("Escape");
+    await expect(subject).toHaveCount(0);
+
     // The menu of a chosen row is the choice's: moving takes them all, and
     // so does E. The message above stays off the bar.
     await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
@@ -1165,7 +1224,7 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
       if (a && b) expect(a.y + a.height <= b.y || a.x >= b.x + b.width || b.x >= a.x + a.width).toBe(true);
     }
     await links.nth(1).click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Antworten", exact: true })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Verschieben nach …" }).click();
     await page.getByRole("menuitem", { name: "Papierkorb", exact: true }).click();
     await expect(rows).toHaveCount(1);
@@ -1218,14 +1277,14 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     // The row's own menu asks as well.
     const left = count("Trash");
     await links.nth(0).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Endgültig löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "Endgültig löschen" }).click();
     await expect(question).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(question).toBeHidden();
     await expect(rows).toHaveCount(1);
     expect(count("Trash")).toBe(left);
     await links.nth(0).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Endgültig löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "Endgültig löschen" }).click();
     await question.getByRole("button", { name: "Endgültig löschen" }).click();
     await expect(rows).toHaveCount(0);
     await expect.poll(() => count("Trash")).toBe(0);
@@ -1295,7 +1354,7 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     // One row: "Mehr" has its whole menu. Back closes the sheet, then the
     // selection, and the list is still there.
     await bar.getByRole("button", { name: "Mehr" }).tap();
-    const answer = page.getByRole("menuitem", { name: "Antworten (R)" });
+    const answer = page.getByRole("menuitem", { name: "Antworten", exact: true });
     await expect(answer).toBeVisible();
     // The second level takes the sheet's place; back leaves it first.
     await page.getByRole("menuitem", { name: "In Flowplan übernehmen …" }).tap();
@@ -1638,8 +1697,8 @@ test("mail: hits follow what is done to them, and the open mail outlives a searc
     await expect(subject).toHaveText("Re: Angebot Website-Relaunch");
     await expect(page.locator(".mail-text")).toContainText("Zeitplan");
     await expect(hit).not.toHaveAttribute("data-unread");
-    const flag = page.getByRole("button", { name: "Markieren (S)" });
-    const unflag = page.getByRole("button", { name: "Markierung entfernen (S)" });
+    const flag = page.getByRole("button", { name: "Markieren", exact: true });
+    const unflag = page.getByRole("button", { name: "Markierung entfernen" });
     await flag.click();
     await expect(unflag).toBeVisible();
     await expect(hit.getByLabel("Markiert")).toBeVisible();
@@ -1670,13 +1729,13 @@ test("mail: hits follow what is done to them, and the open mail outlives a searc
     await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 20_000 });
     await expect(hit.getByLabel("Markiert")).toBeVisible();
     await expect(subject).toHaveText("Rundbrief 50");
-    await page.getByRole("button", { name: "Archivieren (E)" }).click();
+    await page.getByRole("button", { name: "Archivieren", exact: true }).click();
     await expect(page.getByText("Keine Mail ausgewählt")).toBeVisible();
     await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
 
     // A hit deleted from its menu leaves the hits, "Rückgängig" brings it back.
     await hit.locator("a").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "In den Papierkorb (#)" }).click();
+    await page.getByRole("menuitem", { name: "In den Papierkorb" }).click();
     await expect(rows).toHaveCount(0);
     await expect(page.getByText("Nichts gefunden")).toBeVisible();
     await expect.poll(() => offer()).toBeUndefined();

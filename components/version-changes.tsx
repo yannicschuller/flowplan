@@ -106,7 +106,7 @@ export function VersionChanges({
       {error && <p role="alert">{error}</p>}
       {restored > 0 && (
         <p role="status" className="muted small">
-          {t(`${restored} Absatz/Absätze wiederhergestellt.`, `${restored} paragraph(s) restored.`)}
+          {restored === 1 ? t("1 Absatz wiederhergestellt.", "1 paragraph restored.") : t(`${restored} Absätze wiederhergestellt.`, `${restored} paragraphs restored.`)}
         </p>
       )}
       {!result && !error && <p className="muted">{t("Vergleich wird geladen …", "Loading comparison …")}</p>}

@@ -6,11 +6,11 @@
 // scrolls. Escape closes it and returns the focus to the button; a click
 // elsewhere closes it as well. On phones it is a bottom sheet. Also the
 // editor of a record's property (components/record-property-value.tsx,
-// #519).
+// #519) and who has read a page (components/page-activity.tsx).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Modal } from "./ui";
-import { usePhone } from "./block-menu";
+import { Modal, SHEET_MEDIA } from "./ui";
+import { useMedia } from "./use-media";
 import { safeInsets } from "./safe-area";
 import { escapeForLayer, layerHost } from "./layer-host";
 import { sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
@@ -22,6 +22,7 @@ export function AnchoredPopover({
   onClose,
   children,
   className = "",
+  align = "start",
   focusBack,
 }: {
   anchor: HTMLElement | null;
@@ -31,8 +32,10 @@ export function AnchoredPopover({
   onClose: (reason: "escape" | "away") => void;
   children: ReactNode;
   className?: string;
+  // Which edge of the anchor it keeps to.
+  align?: "start" | "end";
 }) {
-  const phone = usePhone();
+  const phone = useMedia(SHEET_MEDIA);
   const panel = useRef<HTMLDivElement>(null);
   // Below the anchor from the first render on (fields inside that measure
   // where they are, a select's list, see the right place); adjusted once the
@@ -59,7 +62,7 @@ export function AnchoredPopover({
       const safe = safeInsets();
       const width = el.offsetWidth,
         height = el.offsetHeight;
-      const left = Math.max(8 + safe.left, Math.min(box.left, window.innerWidth - width - 8 - safe.right));
+      const left = Math.max(8 + safe.left, Math.min(align === "end" ? box.right - width : box.left, window.innerWidth - width - 8 - safe.right));
       let top = box.bottom + 4;
       if (top + height > window.innerHeight - 8 - safe.bottom && box.top - height - 4 >= 8 + safe.top) top = box.top - height - 4;
       const scroll = scrollSnapshot(anchor);
@@ -78,7 +81,7 @@ export function AnchoredPopover({
       window.removeEventListener("scroll", position, true);
       window.removeEventListener("resize", position);
     };
-  }, [phone, anchor]);
+  }, [phone, anchor, align]);
 
   useEffect(() => {
     if (phone) return;

@@ -86,8 +86,8 @@ import { childOf, DAV_NS, emptyElement, errorBody, multistatus, parseXml, XML_LI
 export const WEBDAV_TEXTS = {
   readOnly: "Dieses App-Passwort darf nur lesen.",
   folderReadOnly: "In diesem Ordner darfst du nichts ändern.",
-  onlyInFolders: "Dateien liegen in Ordnern. Lege zuerst einen Ordner an.",
-  spaces: "Bereiche lassen sich nur in Flowplan anlegen, umbenennen und löschen.",
+  onlyInFolders: "Dateien liegen in Ordnern. Erstelle zuerst einen Ordner.",
+  spaces: "Bereiche lassen sich nur in Flowplan erstellen, umbenennen und löschen.",
   hiddenPages: "In diesem Ordner liegen auch Seiten, die hier nicht zu sehen sind. Lösche ihn in Flowplan.",
   otherWorkspace: "Zwischen Arbeitsbereichen lässt sich hier nichts verschieben, nur kopieren.",
   office: "Diese Datei ist gerade im Office-Editor geöffnet.",

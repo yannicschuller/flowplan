@@ -1032,7 +1032,7 @@ function sourceNote(t: T, source: ImportSourceId) {
   switch (source) {
     case "markdown":
       return t(
-        "Markdown wird zu Seiten, CSV zu Datenbanken, Excalidraw- und draw.io-Zeichnungen zu Whiteboards, Ordner zu Unterseiten. Bilder und Dateien, auf die Markdown verweist, werden hochgeladen; Datensatzseiten aus Notion werden den Einträgen zugeordnet. Notions HTML-Export (Exportieren → HTML) behält auch Toggles, Callouts und Farben sowie die Eigenschaftstypen; Verknüpfungen zwischen Datenbanken des Exports bleiben erhalten, Formeln und Rollups kommen als Werte. Was nicht übernommen werden kann, listet ein Importbericht. So groß wie die größte Datei beim Hochladen (100 bis 1024 MB), 10.000 Seiten (vom Betreiber einstellbar) und 5.000 Einträge je Tabelle.",
+        "Markdown wird zu Seiten, CSV zu Datenbanken, Excalidraw- und draw.io-Zeichnungen zu Whiteboards, Ordner zu Unterseiten. Bilder und Dateien, auf die Markdown verweist, werden hochgeladen; Eintragsseiten aus Notion werden den Einträgen zugeordnet. Notions HTML-Export (Exportieren → HTML) behält auch Toggles, Callouts und Farben sowie die Eigenschaftstypen; Verknüpfungen zwischen Datenbanken des Exports bleiben erhalten, Formeln und Rollups kommen als Werte. Was nicht übernommen werden kann, listet ein Importbericht. So groß wie die größte Datei beim Hochladen (100 bis 1024 MB), 10.000 Seiten (vom Betreiber einstellbar) und 5.000 Einträge je Tabelle.",
         "Markdown becomes pages, CSV databases, Excalidraw and draw.io drawings whiteboards, folders sub-pages. Images and files referenced in Markdown are uploaded; Notion record pages are matched to their records. Notion's HTML export (Export → HTML) also keeps toggles, callouts and colours as well as the property types; relations between databases of the export are kept, formulas and rollups come as values. What cannot be carried over is listed in an import report. As large as the largest upload (100 to 1024 MB), 10,000 pages (adjustable by the operator) and 5,000 records per table.",
       );
     case "anytype":
@@ -1153,11 +1153,11 @@ function ConnectStep({
         <p className="wizard-hint">
           {source === "notion"
             ? t(
-                "Öffne notion.so/profile/integrations, lege mit „Neue Integration“ eine interne Integration für deinen Arbeitsbereich an (Berechtigung „Inhalte lesen“; „Benutzerinformationen lesen“, damit Personen zu Mitgliedern werden) und kopiere unter „Konfiguration“ das Secret. Teile dann die Seiten und Datenbanken mit ihr: auf der Seite oben rechts „…“ → Verbindungen → die Integration wählen (Unterseiten gehören dazu). Das Token wird nur für diesen Import verwendet und nicht gespeichert.",
+                "Öffne notion.so/profile/integrations, erstelle mit „Neue Integration“ eine interne Integration für deinen Arbeitsbereich (Berechtigung „Inhalte lesen“; „Benutzerinformationen lesen“, damit Personen zu Mitgliedern werden) und kopiere unter „Konfiguration“ das Secret. Teile dann die Seiten und Datenbanken mit ihr: auf der Seite oben rechts „…“ → Verbindungen → die Integration wählen (Unterseiten gehören dazu). Das Token wird nur für diesen Import verwendet und nicht gespeichert.",
                 "Open notion.so/profile/integrations, create an internal integration for your workspace with “New integration” (capability “Read content”; “Read user information” so that people become members) and copy the secret under “Configuration”. Then share the pages and databases with it: on the page, “…” at the top right → Connections → choose the integration (sub-pages are included). The token is only used for this import and not stored.",
               )
             : t(
-                "Lege in BookStack unter deinem Profil → „Access & Security“ → „API Tokens“ ein Token an und kopiere Token-ID und Token-Secret; deine Rolle braucht die Berechtigung „Access system API“. Importiert wird, was dein Konto sehen darf: Regale, Bücher, Kapitel und Seiten mit Bildern, Anhängen und Tags (ohne Entwürfe und Versionen). Das Token wird nur für diesen Import verwendet und nicht gespeichert.",
+                "Erstelle in BookStack unter deinem Profil → „Access & Security“ → „API Tokens“ ein Token und kopiere Token-ID und Token-Secret; deine Rolle braucht die Berechtigung „Access system API“. Importiert wird, was dein Konto sehen darf: Regale, Bücher, Kapitel und Seiten mit Bildern, Anhängen und Tags (ohne Entwürfe und Versionen). Das Token wird nur für diesen Import verwendet und nicht gespeichert.",
                 "In BookStack, create a token under your profile → “Access & Security” → “API Tokens” and copy the token ID and token secret; your role needs the permission “Access system API”. What your account may see is imported: shelves, books, chapters and pages with images, attachments and tags (without drafts and revisions). The token is only used for this import and not stored.",
               )}
         </p>
@@ -1326,7 +1326,7 @@ function ZipPreview({ summary, files }: { summary: ZipSummary; files: File[] }) 
         {summary.whiteboards > 0 && <li>{counted(t, "whiteboards", summary.whiteboards)}</li>}
         <li>{counted(t, "files", summary.files)} ({mb(summary.bytes)} MB)</li>
       </ul>
-      {summary.notion && <p className="wizard-hint">{t("Ein Export aus Notion: Datensatzseiten werden den Einträgen ihrer Datenbank zugeordnet.", "An export from Notion: record pages are matched to the records of their database.")}</p>}
+      {summary.notion && <p className="wizard-hint">{t("Ein Export aus Notion: Eintragsseiten werden den Einträgen ihrer Datenbank zugeordnet.", "An export from Notion: record pages are matched to the records of their database.")}</p>}
       {!summary.pages && !summary.databases && !summary.whiteboards && (
         <p className="step-dialog-failed">{t("Im ZIP sind keine Markdown-, HTML- oder CSV-Dateien. Wähl die Quelle, aus der es kommt.", "The ZIP holds no Markdown, HTML or CSV files. Choose the source it comes from.")}</p>
       )}

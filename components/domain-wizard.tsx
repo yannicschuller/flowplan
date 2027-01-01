@@ -122,7 +122,6 @@ export function DomainWizard({
     {
       id: "domain",
       label: t("Domain", "Domain"),
-      canContinue: "host" in parsed,
       content: (
         <DomainStep
           host={host}
@@ -276,7 +275,7 @@ function DnsStep({ domain, appHost }: { domain: DomainState["domain"]; appHost: 
         ))}
       </div>
       <details className="setup-registrars">
-        <summary>{t("Wo trage ich das ein?", "Where do I enter this?")}</summary>
+        <summary className="fold-summary">{t("Wo trage ich das ein?", "Where do I enter this?")}</summary>
         <ul className="setup-list">
           {REGISTRARS.map((r) => (
             <li key={r}>{registrarLine(t, r)}</li>

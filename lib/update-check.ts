@@ -87,7 +87,6 @@ export function updateFor(current: string, channel: string, release: Pick<Releas
 // FLOWPLAN_UPDATE_CHECK=off (also false, 0, no) turns the check off for
 // good; the setting can then not turn it on.
 export const updateCheckForcedOff = () => /^(false|0|off|no)$/i.test((process.env.FLOWPLAN_UPDATE_CHECK || "").trim());
-export const updateCheckEnabled = () => !updateCheckForcedOff();
 async function checkOn() {
   if (updateCheckForcedOff()) return false;
   try {

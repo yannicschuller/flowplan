@@ -79,7 +79,8 @@ Regeln:
 - Grundgröße 14 px, Überschriften mit leicht negativer Laufweite
   (`-0.018em`, Seitentitel `-0.028em`, Gewicht 650).
 - Die Serifenschrift erscheint **nur an Eingängen**, nie in Menüs, Tabellen
-  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift.
+  oder Dialogen. Sie ist Stimme, keine Arbeitsschrift. Auch große Zahlen
+  (Kennzahlen, Zeiten, Ergebnisse) stehen in `--font-ui`, Gewicht 600.
 - Zahlen, die verglichen werden (Tabellen, Zähler, Timer, Statistiken),
   nutzen `font-variant-numeric: tabular-nums`.
 - Die Seitenoption „Serif“ im Editor bleibt Georgia (Lesetext des Nutzers,
@@ -128,10 +129,10 @@ Standardwerte in `var(--accent, #…)`.
 ## Form und Tiefe
 
 - Ecken nur aus der Skala (#1354): `--radius-xs` 4 px (Tags, Inline-Code),
-  `--radius-sm` 6 px (Chips, kleine Knöpfe), `--radius-md` 8 px (Knöpfe,
-  Felder, Karten), `--radius-lg` 12 px (Dialoge, Popover, große Karten),
-  `--radius-full` (Pillen, runde Knöpfe). Die Anmeldekarte bleibt runder
-  (16–17 px).
+  `--radius-sm` 6 px (alle Knöpfe, auch die großen der Anmeldung; Chips),
+  `--radius-md` 8 px (Felder, Karten), `--radius-lg` 12 px (Dialoge,
+  Popover, große Karten), `--radius-full` (Pillen, runde Knöpfe). Die
+  Anmeldekarte bleibt runder (16–17 px).
 - Linien vor Schatten. Schatten (`--shadow`) nur für schwebende Ebenen:
   Menüs, Dialoge, Popover, gezogene Elemente. Warm getönt, nie grau-blau.
 
@@ -235,7 +236,10 @@ englisch nebeneinander (`t("…", "…")`), deutsch in der Du-Form.
 | Checkbox | checkbox | der Eigenschaftstyp (nicht „Kontrollkästchen“) |
 | URL | URL | der Eigenschaftstyp (nicht „Webadresse“) |
 | erstellen | create | etwas Neues machen: „Seite erstellen“, „Konto erstellt“ (nicht „anlegen“) |
-| löschen | delete | das Ding ist danach weg (Seite, Eintrag, Kommentar, Regel, Datei) |
+| Benachrichtigung | notification | was Flowplan meldet (nicht „Mitteilung“; so heißt nur die Seite in den Systemeinstellungen von macOS und iOS) |
+| Konto sperren, gesperrt | block account, blocked | die Administration lässt ein Konto nicht mehr hinein (nicht „deaktiviert“, „stillgelegt“, disabled, suspended) |
+| in den Papierkorb (legen) | move to trash | das Ding lässt sich wiederherstellen: Seite, Eintrag, Bereich, Datei. Eintrag im Menü, Frage, Bestätigung und Meldung sagen es gleich, nie „löschen“ |
+| löschen | delete | das Ding ist danach weg (Kommentar, Regel, Ansicht, Eigenschaft); aus dem Papierkorb heraus „endgültig löschen“ |
 | entfernen | remove | das Ding bleibt, nur seine Verknüpfung, Zuordnung oder sein Platz hier geht (Tag von einer Seite, Link aus dem Text, Person aus einer Gruppe, Eigenschaft aus einer Ansicht, Filter); auch das Entfernen eines Kommentars durch die Moderation, das einen Platzhalter stehen lässt |
 
 - Englische Knöpfe und Menüeinträge in Satzschreibung: „New page“, nicht

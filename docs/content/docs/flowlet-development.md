@@ -10,7 +10,7 @@ Wie ein [Flowlet](/flowlets) mit Workflows und KI-Assistenten zusammenarbeitet u
 
 ## Aktionen {since=0.16.0}
 
-Eine Aktion erstellt oder ändert **einen Datensatz**. Sie ist eine Angabe im Manifest, kein Code: Flowplan führt sie selbst aus, ohne dass das Flowlet irgendwo geöffnet ist.
+Eine Aktion erstellt oder ändert **einen Eintrag**. Sie ist eine Angabe im Manifest, kein Code: Flowplan führt sie selbst aus, ohne dass das Flowlet irgendwo geöffnet ist.
 
 ```json
 "actions": {
@@ -42,7 +42,7 @@ Der Schritt **Flowlet-Aktion** führt eine Aktion in einem [Workflow](/workflows
 
 1. Wähle das Flowlet und eine seiner Aktionen.
 2. Wähle die Datenbank und für jede Eigenschaft, die die Aktion schreibt, eine Eigenschaft dieser Datenbank. Gleichnamige werden vorgeschlagen.
-3. Fülle die Eingaben aus, auf Wunsch mit Platzhaltern. Aktionen, die einen Datensatz ändern, nehmen den auslösenden oder den, den du nennst.
+3. Fülle die Eingaben aus, auf Wunsch mit Platzhaltern. Aktionen, die einen Eintrag ändern, nehmen den auslösenden oder den, den du nennst.
 
 :::
 
@@ -50,7 +50,7 @@ Sie läuft mit den Rechten der Person, als die der Workflow läuft. Die Ausgabe 
 
 ### Für KI-Assistenten
 
-Über [MCP](/mcp) listet `list_flowlet_actions` die Aktionen eines Arbeitsbereichs, `run_flowlet_action` führt eine aus – mit einem Schreib-Token und den Rechten der Person, der es gehört. Der Aufruf nennt die Datenbank, die Eigenschaften, die Eingaben und bei Änderungen den Datensatz.
+Über [MCP](/mcp) listet `list_flowlet_actions` die Aktionen eines Arbeitsbereichs, `run_flowlet_action` führt eine aus – mit einem Schreib-Token und den Rechten der Person, der es gehört. Der Aufruf nennt die Datenbank, die Eigenschaften, die Eingaben und bei Änderungen den Eintrag.
 
 ## Ereignisse {since=0.16.0}
 
@@ -75,13 +75,13 @@ Der Auslöser **Flowlet-Ereignis** eines Workflows nennt das Flowlet und das Ere
 - Höchstens 10 Ereignisse je Minute, Person und Ort. Weitere werden mit einem Fehler abgelehnt.
 - Nur wer die Seite bearbeiten darf (auf der Startseite: den Arbeitsbereich), meldet Ereignisse, nie Betrachter und Gäste und nie aus einem [verschlüsselten Bereich](/encrypted-spaces).
 - Das Flowlet erfährt nicht, ob ein Workflow gestartet ist.
-- Die Werte kommen aus dem Code des Flowlets. Ein Workflow behandelt sie wie Daten von außen: Sie dürfen Texte und Eigenschaften füllen, aber nicht bestimmen, welcher Datensatz geändert wird oder wer eine Nachricht bekommt, außer die Einstellungen des Workflows erlauben es.
+- Die Werte kommen aus dem Code des Flowlets. Ein Workflow behandelt sie wie Daten von außen: Sie dürfen Texte und Eigenschaften füllen, aber nicht bestimmen, welcher Eintrag geändert wird oder wer eine Nachricht bekommt, außer die Einstellungen des Workflows erlauben es.
 
 **Vermeide Schleifen.** Melde ein Ereignis, wenn jemand etwas getan hat, nicht aus einem Abonnement oder beim Laden. Ein Workflow startet sich durch eigene Änderungen nie selbst. Ein Flowlet, das von einer Änderung hört und sie wieder als Ereignis meldet, startet aber einen neuen Lauf. Das bremst nur die Grenze von 10 je Minute.
 
 ## Was immer gilt {since=0.16.0}
 
-Aktionen und Ereignisse brauchen ein aktives, eingeschaltetes Flowlet, dessen Berechtigungen jemand für genau diese Version [freigegeben](/flowlets#einfuegen-freigeben-und-verknuepfen) hat. Nach einem Update, das nach mehr fragt, schlagen sie fehl, bis es wieder freigegeben ist. Nichts geht über die Rechte der Person hinaus: Verborgene Eigenschaften und private Datensätze bleiben unerreichbar, verschlüsselte Bereiche und Seiten hinter einer PIN sind zu.
+Aktionen und Ereignisse brauchen ein aktives, eingeschaltetes Flowlet, dessen Berechtigungen jemand für genau diese Version [freigegeben](/flowlets#einfuegen-freigeben-und-verknuepfen) hat. Nach einem Update, das nach mehr fragt, schlagen sie fehl, bis es wieder freigegeben ist. Nichts geht über die Rechte der Person hinaus: Verborgene Eigenschaften und private Einträge bleiben unerreichbar, verschlüsselte Bereiche und Seiten hinter einer PIN sind zu.
 
 ## Das Kommandozeilenwerkzeug {since=0.16.0}
 
@@ -96,7 +96,7 @@ flowlet dev mein-flowlet
 
 | Befehl | Was er tut |
 | --- | --- |
-| `flowlet init [Ordner]` | Legt ein laufendes Flowlet mit Datensätzen, zwei Aktionen und einem Ereignis an. `--name` gibt ihm einen Namen. |
+| `flowlet init [Ordner]` | Legt ein laufendes Flowlet mit Einträgen, zwei Aktionen und einem Ereignis an. `--name` gibt ihm einen Namen. |
 | `flowlet dev [Ordner]` | Zeigt es auf `http://127.0.0.1:4870` mit Beispieldaten und lädt neu, wenn sich eine Datei ändert. `--port` nimmt einen anderen Port. |
 | `flowlet check [Ordner]` | Prüft es mit den Regeln des Servers und zeigt, was der Rahmen blockieren wird. |
 | `flowlet pack [Ordner]` | Schreibt das ZIP zum [Hochladen](/flowlets#ein-flowlet-hochladen). `--out` nennt die Datei. |

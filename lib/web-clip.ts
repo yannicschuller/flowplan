@@ -6,6 +6,7 @@ import { escapeInline } from "./inline-markdown";
 import sanitize from "sanitize-html";
 import { z } from "zod";
 import { all, id, one, run, nowText, sql } from "./db";
+import { ct } from "./content-locale";
 import { createPage } from "./seed";
 import { HttpError } from "./auth";
 import { safeFetch } from "./safe-fetch";
@@ -173,19 +174,21 @@ export async function clipArticle(url: string) {
 
 // ---- Bookmarks database ----
 
-export const BOOKMARK_FIELDS: Field[] = [
-  { id: "title", name: "Titel", type: "text" },
-  { id: "bm_url", name: "Link", type: "url" },
-  { id: "bm_site", name: "Website", type: "select", options: [] },
-  { id: "bm_folder", name: "Ordner", type: "select", options: [] },
-  { id: "bm_note", name: "Notiz", type: "text" },
-  { id: "bm_added", name: "Hinzugefügt", type: "date" },
-  { id: "bm_read", name: "Gelesen", type: "checkbox" },
+// Named in the language of whoever creates it; found again by its property
+// ids, never by a name.
+const bookmarkFields = (): Field[] => [
+  { id: "title", name: ct("Titel", "Title"), type: "text" },
+  { id: "bm_url", name: ct("Link", "Link"), type: "url" },
+  { id: "bm_site", name: ct("Website", "Website"), type: "select", options: [] },
+  { id: "bm_folder", name: ct("Ordner", "Folder"), type: "select", options: [] },
+  { id: "bm_note", name: ct("Notiz", "Note"), type: "text" },
+  { id: "bm_added", name: ct("Hinzugefügt", "Added"), type: "date" },
+  { id: "bm_read", name: ct("Gelesen", "Read||property"), type: "checkbox" },
 ];
-const BOOKMARK_VIEWS: View[] = [
-  { id: "bm_all", name: "Alle", type: "table", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
-  { id: "bm_gallery", name: "Karten", type: "gallery", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
-  { id: "bm_unread", name: "Ungelesen", type: "list", filters: [{ field: "bm_read", op: "unchecked", value: "" }], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
+const bookmarkViews = (): View[] => [
+  { id: "bm_all", name: ct("Alle", "All"), type: "table", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
+  { id: "bm_gallery", name: ct("Karten", "Cards"), type: "gallery", filters: [], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
+  { id: "bm_unread", name: ct("Ungelesen", "Unread"), type: "list", filters: [{ field: "bm_read", op: "unchecked", value: "" }], sorts: [{ field: "bm_added", direction: "desc" }] } as unknown as View,
 ];
 // The bookmarks database of a space; created on first use.
 export async function bookmarksDatabase(workspaceId: string, spaceId: string, userId: string) {
@@ -197,11 +200,11 @@ export async function bookmarksDatabase(workspaceId: string, spaceId: string, us
     spaceId,
   );
   if (existing) return existing.id;
-  const pageId = await createPage(workspaceId, spaceId, userId, "Lesezeichen", "database");
+  const pageId = await createPage(workspaceId, spaceId, userId, ct("Lesezeichen", "Bookmarks"), "database");
   await run(
     "UPDATE databases SET fields=?,views=? WHERE page_id=?",
-    JSON.stringify(BOOKMARK_FIELDS),
-    JSON.stringify(BOOKMARK_VIEWS),
+    JSON.stringify(bookmarkFields()),
+    JSON.stringify(bookmarkViews()),
     pageId,
   );
   await run("UPDATE pages SET icon='🔖' WHERE id=?", pageId);

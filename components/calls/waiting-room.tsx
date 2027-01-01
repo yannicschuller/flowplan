@@ -172,6 +172,3 @@ export function useMeetingWaiting(meetingId: string | null) {
   }, [meetingId]);
   return { guests, decide, all };
 }
-
-// Whether a list of guests has someone waiting (for the small bar).
-export const waitingCount = (guests: readonly WaitingGuest[]) => guests.filter((g) => g.state === "waiting").length;

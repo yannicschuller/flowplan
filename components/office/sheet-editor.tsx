@@ -608,24 +608,23 @@ function CellMenu({ view, readOnly, command, paste }: { view: SheetView; readOnl
     [columns, rows] = [columnsOnly(a), rowsOnly(a)],
     n = a[2] - a[0] + 1,
     m = a[3] - a[1] + 1,
-    ice = frozen(view),
-    modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : t("Strg+", "Ctrl+");
+    ice = frozen(view);
   const later = (what: () => void) => () => setTimeout(what);
   if (readOnly)
     return (
-      <Item icon={<Copy />} hint={`${modifier}C`} onSelect={later(() => command("copy"))}>
+      <Item icon={<Copy />} shortcut="Mod+C" onSelect={later(() => command("copy"))}>
         {t("Kopieren", "Copy")}
       </Item>
     );
   return (
     <>
-      <Item icon={<Scissors />} hint={`${modifier}X`} onSelect={later(() => command("cut"))}>
+      <Item icon={<Scissors />} shortcut="Mod+X" onSelect={later(() => command("cut"))}>
         {t("Ausschneiden", "Cut")}
       </Item>
-      <Item icon={<Copy />} hint={`${modifier}C`} onSelect={later(() => command("copy"))}>
+      <Item icon={<Copy />} shortcut="Mod+C" onSelect={later(() => command("copy"))}>
         {t("Kopieren", "Copy")}
       </Item>
-      <Item icon={<Clipboard />} hint={`${modifier}V`} onSelect={() => void paste()}>
+      <Item icon={<Clipboard />} shortcut="Mod+V" onSelect={() => void paste()}>
         {t("Einfügen", "Paste")}
       </Item>
       <Item icon={<ClipboardText />} onSelect={() => void paste(true)}>

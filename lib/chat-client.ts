@@ -5,7 +5,7 @@
 // and pages show as "@Name" and "#Title" while typing, and go to the server
 // as the tokens <@id>, <!channel> and <#page:id>). Pure: no browser or Node
 // APIs, so tests/chat-client.test.ts runs it as it is.
-import type { ChannelPlace, ChannelSummary, ChatMessageView, NotifyLevel } from "./chat";
+import type { ChannelPlace, ChannelSummary, ChatMessageView } from "./chat";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -258,7 +258,6 @@ export function withConversations<C extends Listed, L extends { channels: C[]; d
   }
   return { list: { ...list!, ...rest, channels: shown.filter((c) => c.kind !== "direct"), direct: shown.filter((c) => c.kind === "direct") }, also };
 }
-export const NOTIFY_LEVELS: readonly NotifyLevel[] = ["all", "mentions", "muted"];
 
 // ---- References in the text ----
 

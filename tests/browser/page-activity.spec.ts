@@ -71,7 +71,14 @@ test("follow a page, see changes since the last visit and recently viewed pages"
   await page.goto(`/#page=${pageId}`);
   const banner = page.locator(".since-visit");
   await expect(banner).toContainText("Kim Weber");
-  await banner.getByRole("button", { name: "Änderungen zeigen" }).click();
+  const show = banner.getByRole("button", { name: "Änderungen zeigen" });
+  if (info.project.name === "mobile") {
+    // Below the text, which has the width beside the X.
+    const [text, close, below] = await Promise.all([banner.locator("> span").nth(1), banner.getByRole("button", { name: "Hinweis schließen" }), show].map(async (el) => (await el.boundingBox())!));
+    expect(close.y).toBeLessThan(text.y + text.height);
+    expect(below.y).toBeGreaterThanOrEqual(text.y + text.height);
+  }
+  await show.click();
   const dialog = page.getByRole("dialog", { name: "Seit deinem letzten Besuch" });
   await expect(dialog.locator("ins").first()).toBeVisible();
   await expect(dialog).toContainText("Neue Ziele");

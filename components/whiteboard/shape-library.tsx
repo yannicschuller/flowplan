@@ -118,7 +118,8 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       onClick={() => add(id)}
     >
       {id === "timeline" ? <ChartBarHorizontal size={30} /> : <LibraryPreview id={id} w={w} h={h} />}
-      <span>{t(...name)}</span>
+      {/* A long name breaks after its slash, not within a word. */}
+      <span>{t(...name).replaceAll("/", "/\u200b")}</span>
     </button>
   );
   const body = (
@@ -129,7 +130,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
           type="search"
           autoFocus={!board.dock}
           aria-label={t("Formen suchen", "Search shapes")}
-          placeholder={t("Formen suchen, z. B. Entscheidung, Server, Button …", "Search shapes, e.g. decision, server, button …")}
+          placeholder={t("Formen suchen", "Search shapes")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -171,8 +172,8 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       </div>
       <p className="wb-lib-note muted">
         {t(
-          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Texte per Doppelklick bearbeiten; Abschnitte mit einer Zeile „--“ trennen.",
-          "All shapes and icons are drawn for Flowplan (no vendor logos). Double-click to edit texts; separate compartments with a line “--”.",
+          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Öffne eine Form, um ihren Text zu bearbeiten; Abschnitte mit einer Zeile „--“ trennen.",
+          "All shapes and icons are drawn for Flowplan (no vendor logos). Open a shape to edit its text; separate compartments with a line “--”.",
         )}
       </p>
     </>

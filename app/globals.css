@@ -23,6 +23,9 @@
   --focus-ring: #3b3fd81a;
   /* Every disabled control, whatever it is (#1354, DESIGN.md "Zustände"). */
   --disabled-opacity: 0.45;
+  /* The track of a switch that is off: 3:1 and more on --bg, --surface and
+     --hover, also in a workspace's own look. */
+  --switch-off: #837e75;
   --cell-selection: #3b3fd81f;
   /* A selected row, column or block of cells (#240): clearly marked. */
   --cell-selection-strong: #3b3fd833;
@@ -150,6 +153,8 @@
   --control-md: 32px;
   --control-lg: 36px;
   --control-touch: 44px;
+  /* Side padding of everything in a settings card: heading, rows, lists. */
+  --card-inset: 22px;
   /* Gaps and padding on a 4 px grid. */
   --space-1: 4px;
   --space-2: 8px;
@@ -396,7 +401,7 @@ textarea,
   min-width: 0;
   outline: none;
 }
-input:focus,
+input:where(:not([type="checkbox"], [type="radio"])):focus,
 textarea:focus,
 :is(select, .fp-select):focus,
 .fp-select:focus-within {
@@ -418,6 +423,41 @@ input[type="checkbox"] {
   height: 16px;
   flex-shrink: 0;
 }
+/* Without the browser's 4 or 5 px at the start, which set a box off from the
+   texts and fields above and below it. Weak, so every class still decides. */
+input:where([type="checkbox"], [type="radio"]) {
+  margin-inline-start: 0;
+}
+/* Alone in the middle of its cell: nothing at its end either. */
+:is(.hit-check, .getting-started-tick, .workflow-matrix td) > input[type="checkbox"] {
+  margin-inline-end: 0;
+}
+/* The browser's cross in a search field is bold and blue; here a thin grey
+   one. Fields with a cross of their own beside them hide it. */
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9m0-9l-9 9' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9m0-9l-9 9' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+  cursor: pointer;
+}
+/* The browser moves a group's title 2 px to the right of what it heads. */
+:where(legend) {
+  padding: 0;
+}
+/* A text field's frame and side padding would stop a slider's knob short of
+   the end of its track. The height stays, for the finger. */
+input:where([type="range"]) {
+  padding: 10px 0;
+  border: 0;
+  background: none;
+}
+/* A hint longer than its field ends in "…", not in the middle of a letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
 textarea {
   resize: vertical;
   min-height: 100px;
@@ -425,6 +465,11 @@ textarea {
 a {
   color: var(--blue);
   text-decoration: none;
+}
+/* A link that looks like a button is dark like one; the primary and the red
+   one keep their colours. */
+a:where(.button) {
+  color: var(--text);
 }
 p {
   margin: 0 0 16px;
@@ -434,7 +479,8 @@ p.muted > a:not([class]),
 .property-type-note a,
 .content-report-facts a,
 .marketplace-choice a,
-.booking-text a {
+.booking-text a,
+.ai-preview a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -483,6 +529,12 @@ label small,
 .field-group small {
   font-weight: 400;
 }
+/* A label drawn as a button (a file picker) is one: its text in one line, no
+   room below it as for a field. */
+label:where(.button) {
+  flex-direction: row;
+  margin-bottom: 0;
+}
 label input,
 label :is(select, .fp-select),
 label textarea,
@@ -491,6 +543,10 @@ label textarea,
 .field-group textarea {
   width: 100%;
   font-weight: 400;
+}
+/* What is chosen reads as text, also where the label's words are grey. */
+:where(label, .field-group) :is(select, .fp-select) {
+  color: var(--text);
 }
 /* A checkbox or radio button stands beside its text, never above it. As
    weak as the rule for fields above, so every class still decides. */
@@ -502,8 +558,7 @@ label input:where([type="radio"]) {
   width: auto;
   flex-shrink: 0;
 }
-kbd,
-.keycap {
+kbd {
   font-size: var(--text-xs);
   color: var(--muted);
   border: 1px solid var(--border);
@@ -514,17 +569,17 @@ kbd,
 }
 /* The server cannot know whether it is a Mac: until the script does, the
    keys keep their room but are not shown ("Ctrl + N" became "⌘ N"). */
-:root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+:root:not([data-keyboard-hints]) :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
   visibility: hidden;
 }
 /* Shortcut hints only where a keyboard is (lib/keyboard-hints.ts sets
    data-keyboard-hints; before that, touch-only screens hide them). The
    shortcut overview itself always lists the keys. */
-:root[data-keyboard-hints="off"] :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+:root[data-keyboard-hints="off"] :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
   display: none !important;
 }
 @media (hover: none) and (pointer: coarse) {
-  :root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+  :root:not([data-keyboard-hints]) :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
     display: none !important;
   }
 }
@@ -1309,7 +1364,8 @@ a.icon-button {
 /* Space header (issue #48): the name folds the space; owners drag the
    header to reorder, the drop line shows like in the page tree. */
 .nav-section-title > .space-toggle {
-  min-width: 72px;
+  /* Its three tools stay beside it in the narrowest sidebar (200 px). */
+  min-width: 64px;
   flex: 1 1 0;
   display: flex;
   align-items: center;
@@ -1522,8 +1578,7 @@ a.icon-button {
 }
 .page-selection-bar {
   position: sticky;
-  /* Below the sticky filter field. */
-  top: 40px;
+  top: 0;
   z-index: 3;
   box-shadow: 0 2px 8px var(--shade-8);
   display: flex;
@@ -1535,6 +1590,10 @@ a.icon-button {
   border-radius: var(--radius-md);
   background: var(--surface);
   font-size: var(--text-sm);
+}
+/* Below the sticky filter field, while it is open (#1374). */
+.tree-filter ~ .page-selection-bar {
+  top: 40px;
 }
 .page-selection-bar > span {
   font-weight: 600;
@@ -1553,6 +1612,17 @@ a.icon-button {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
+}
+/* One line in a sidebar of the usual width; where the words are longer, two
+   that end at the same edge. */
+@media (min-width: 768px) {
+  .page-selection-actions {
+    justify-content: space-between;
+    column-gap: 4px;
+  }
+  .page-selection-actions > .text-button {
+    font-size: var(--text-sm);
+  }
 }
 .favorite-nav {
   display: flex;
@@ -1595,12 +1665,13 @@ a.icon-button {
 .sidebar-tools {
   display: flex;
   justify-content: space-between;
-  gap: 1px;
+  /* All eight at 24 px in the narrowest sidebar (200 px): the row takes the
+     room it lacks from the padding at its sides. */
+  margin-inline: clamp(-7px, calc((100% - 192px) / 2), 0px);
   padding: 6px 0;
 }
 .sidebar-tools > button {
   flex: 1;
-  /* All of them in the narrowest sidebar, none too small to hit. */
   min-width: 24px;
   height: 34px;
   max-width: 44px;
@@ -1856,7 +1927,7 @@ a.icon-button {
 }
 .eyebrow {
   color: var(--muted);
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   letter-spacing: 1.7px;
   font-weight: 600;
 }
@@ -2009,15 +2080,10 @@ a.icon-button {
 }
 .recent-card > small {
   padding: 0 13px;
-  font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
+  font-size: var(--text-xs);
 }
 .quick-section {
   margin: 35px 0;
-}
-.quick-section h2 {
-  font-size: var(--text-base);
-  letter-spacing: 0;
-  margin-bottom: 15px;
 }
 .quick-actions {
   display: grid;
@@ -2147,7 +2213,7 @@ a.icon-button {
 .save-status {
   display: grid;
   align-items: center;
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-right: 8px;
 }
@@ -2672,7 +2738,8 @@ span.large-page-icon {
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
-/* Where the browser's own box sits (its margin), so the text stays in line. */
+/* Every box of a list sits at the same place, so the texts stay in line. */
+.document-editor ul[data-type="taskList"] > li > label input[type="checkbox"],
 .document-editor ul[data-type="taskList"] > li:is([data-status], [data-symbol]) > label input[type="checkbox"] {
   margin: 3px 3px 3px 4px;
 }
@@ -2981,8 +3048,10 @@ span.task-status-icon[data-status="done"]::after {
   width: auto;
   margin: 15px 0 20px;
 }
-.document-editor td,
-.document-editor th {
+/* The tables of the text, not those of a database in it, which look as on
+   the database's own page (:where: weighs nothing) – but the tables of the
+   records' own texts, which a feed or a card shows there. */
+.document-editor :is(td, th):not(:where(.linked-database :not(.linked-database .document-editor *))) {
   border: 0 solid var(--border);
   border-right-width: 1px;
   border-bottom-width: 1px;
@@ -2993,19 +3062,19 @@ span.task-status-icon[data-status="done"]::after {
   line-height: 1.5;
   text-align: start;
 }
-.document-editor :is(td, th) > :is(p, ul, ol, blockquote, pre) {
+.document-editor :is(td, th):not(:where(.linked-database :not(.linked-database .document-editor *))) > :is(p, ul, ol, blockquote, pre) {
   margin-top: 0;
   margin-bottom: 0;
 }
-.document-editor :is(td, th) > * + * {
+.document-editor :is(td, th):not(:where(.linked-database :not(.linked-database .document-editor *))) > * + * {
   margin-top: 6px;
 }
-.document-editor th {
+.document-editor th:not(:where(.linked-database :not(.linked-database .document-editor *))) {
   font-weight: 600;
 }
 /* A header cell's own background colour wins over the header tint (#283):
    `.document-editor th` outweighs the colour's attribute selector. */
-.document-editor th:not([data-block-color$="-background"]) {
+.document-editor th:not(:where(.linked-database :not(.linked-database .document-editor *))):not([data-block-color$="-background"]) {
   background: var(--surface);
 }
 /* Coloured cells (#240): the block colours' names, without the rounding
@@ -3145,13 +3214,25 @@ span.task-status-icon[data-status="done"]::after {
 .block-caption[data-kind="table"] .block-caption-add {
   top: 2px;
 }
-/* The button sits inside the block's bottom corner, never over the first
-   line of the block after it (#241); images and tables have their own
-   tools for it (#240). */
+/* The button sits on the code block's lower edge, in the margin below it:
+   neither over the last line of code nor over the first line of the block
+   after it (#241). Images and tables have their own tools for it (#240). */
 .block-caption[data-state="add"] .block-caption-add {
   top: auto;
   bottom: 0;
-  left: 8px;
+  left: auto;
+  inset-inline-end: 6px;
+}
+/* On a phone the button is half as wide as the code: inside the block, below
+   the last line, where a finger still reaches the code itself. Not where the
+   block ends with "Show all … lines", which it would cover. */
+@media (pointer: coarse) {
+  .document-editor .node-codeBlock:not(:has(.code-block-expand:not([hidden]))):has(+ .block-caption[data-state="add"]) pre {
+    padding-bottom: 34px;
+  }
+  .node-codeBlock:not(:has(.code-block-expand:not([hidden]))) + .block-caption[data-state="add"] .block-caption-add {
+    bottom: 24px;
+  }
 }
 *:hover + .block-caption[data-state="add"] .block-caption-add,
 .block-caption[data-state="add"]:hover .block-caption-add,
@@ -3712,8 +3793,9 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   align-items: center;
   margin-bottom: 20px;
 }
-.comments-panel h3 {
+.comments-panel > header > h2 {
   margin: 0;
+  font-size: var(--text-base);
 }
 .comments-panel textarea {
   width: 100%;
@@ -3739,7 +3821,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .comment small {
   display: block;
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   margin-top: 1px;
 }
 .comment p {
@@ -3749,7 +3831,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   overflow-wrap: anywhere;
 }
 .comment .text-button {
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .comment.resolved {
@@ -3818,8 +3900,12 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  align-items: center;
+  /* The right buttons stay level with the first line of chips. */
+  align-items: flex-start;
   padding: 13px 0;
+}
+.toolbar-left.toolbar-chips {
+  min-height: var(--control-md);
 }
 .toolbar-left,
 .toolbar-right {
@@ -3854,11 +3940,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   position: relative;
 }
 /* Horizontal scrollers (tables, boards): a scrollbar that stays visible and,
-   while more lies to the right, a fade at the edge (components/scroll-fade.tsx). */
-.data-table-scroll,
-.board {
-  scrollbar-gutter: stable;
-}
+   while more lies to the right, a fade at the edge (components/scroll-fade.tsx).
+   No scrollbar-gutter: it keeps room only for a vertical bar, which never comes. */
 .data-table-scroll::-webkit-scrollbar,
 .table-hscroll::-webkit-scrollbar,
 .board::-webkit-scrollbar {
@@ -3919,10 +4002,36 @@ html {
 .scroll-fade.scroll-more::after {
   opacity: 1;
 }
-.scroll-fade > .database-tabs {
+/* A bar of buttons (fadeAtEnd). The fade is stuck to the end instead of a mask,
+   which would also cut the menus inside the bar. --bar-end: its padding there.
+   .ink-end, .bar-end: what stays at the end while the bar scrolls. */
+.bar-end {
+  display: flex;
+  flex: none;
+}
+[data-more-end]:not(:has(> :is(.ink-end, .bar-end)))::after,
+[data-more-end] > :is(.ink-end, .bar-end)::before {
+  content: "";
+  flex: none;
+  align-self: stretch;
+  width: 28px;
+  background: linear-gradient(to right, transparent, var(--ink-bar-bg, var(--bg)));
+  pointer-events: none;
+}
+[data-more-end]:not(:has(> :is(.ink-end, .bar-end)))::after {
+  position: sticky;
+  right: calc(-1 * var(--bar-end, 0px));
+  margin-left: -28px;
+}
+[data-more-end] > :is(.ink-end, .bar-end)::before {
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+}
+.scroll-fade > :is(.database-tabs, .public-views) {
   scrollbar-width: none;
 }
-.scroll-fade > .database-tabs::-webkit-scrollbar {
+.scroll-fade > :is(.database-tabs, .public-views)::-webkit-scrollbar {
   display: none;
 }
 /* "Kompakter Kopf" (#1078, lib/compact-header.ts): a database page's title,
@@ -4087,6 +4196,9 @@ html {
 :is(.field-access, .field-default).sd-group .sd-row:not(.wide) > .sd-row-control > .fp-select {
   min-width: 200px;
 }
+.field-default.sd-group .sd-row:not(.wide) > .sd-row-control > input {
+  width: 200px;
+}
 .field-access-groups {
   display: flex;
   flex-wrap: wrap;
@@ -4121,16 +4233,6 @@ html {
   gap: 25px;
   font-weight: 500;
 }
-.row-open {
-  opacity: 0;
-  color: var(--muted);
-  padding: 2px;
-  margin: -2px;
-}
-tr:hover .row-open,
-.row-open:focus-visible {
-  opacity: 1;
-}
 .data-table .add-property {
   width: 35px;
   min-width: 35px;
@@ -4142,7 +4244,7 @@ tr:hover .row-open,
   cursor: auto;
 }
 /* Touch screens keep a finger's height per footer line (#1174): the touch
-   areas of "Neue Zeile" and the calculations reach out of them to 44 px
+   areas of "Neuer Eintrag" and the calculations reach out of them to 44 px
    (app/mobile-ux.css), inside the cell that would clip them. */
 @media (pointer: coarse) {
   .data-table tfoot td {
@@ -4400,6 +4502,8 @@ tr:hover .row-open,
 }
 .check-display {
   display: inline-flex;
+  /* Ticked or not, in the middle of the line. */
+  vertical-align: middle;
   width: 15px;
   height: 15px;
   /* Not ticked it is as clear as a checkbox one ticks (the browser's own). */
@@ -4663,11 +4767,19 @@ button.check-display {
   align-items: center;
   margin: 12px 0 20px;
 }
-/* In the row with the selects ("Weekends"), without a form field's space below. */
+/* In the row with the selects ("Weekends"): no form field's space below, and
+   closer to its own box than to the next control. */
 .calendar-options > .checkbox-label {
-  margin-bottom: 0;
+  margin: 0;
+  margin-inline: 4px 8px;
 }
-.calendar-controls input,
+.calendar-options > .checkbox-label:last-child {
+  margin-inline-end: 0;
+}
+.calendar-options > .checkbox-label > input {
+  margin: 0;
+}
+.calendar-controls input:where(:not([type="checkbox"])),
 .calendar-controls :is(select, .fp-select) {
   width: auto;
   min-width: 0;
@@ -4868,13 +4980,21 @@ button.check-display {
 }
 .calendar-all-day {
   margin-top: 4px;
-  max-height: 78px;
+  max-height: 90px;
   overflow: auto;
+}
+/* Below the length of a day on which the clocks change. */
+.calendar-hours-heading > span + .calendar-all-day {
+  max-height: 73px;
 }
 .calendar-all-day-label {
   font-size: var(--badge-text);
   color: var(--muted);
   padding: 2px 0;
+}
+/* Where nothing can be added it still names its row. */
+.calendar-all-day-label:disabled {
+  opacity: 1;
 }
 .calendar-hours-day {
   position: relative;
@@ -4924,13 +5044,16 @@ button.check-display {
   display: flex;
   flex-direction: column;
   padding: 9px 24px 6px 5px;
-  gap: 3px;
+  gap: 2px;
   font-size: var(--text-xs);
+  /* Both lines fit into 45 minutes; neither is squeezed and cut in half. */
+  line-height: 1.25;
   overflow: hidden;
   cursor: grab;
 }
 .calendar-time-body strong,
 .calendar-time-body span {
+  flex: none;
   width: 100%;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -5000,6 +5123,10 @@ button.check-display {
   padding-block: 0;
   font-size: var(--badge-text);
 }
+/* Nothing to edit here ("Alle Kalender"): the text has the button's room. */
+.calendar-time-event:not(:has(> .calendar-edit)) > .calendar-time-body {
+  padding-right: 5px;
+}
 .calendar-time-event.short > .calendar-edit {
   top: 50%;
   translate: 0 -50%;
@@ -5050,7 +5177,7 @@ button.check-display {
    selects and the date field like the "Zeitzone" and "Abonnieren" buttons.
    Phones keep 16px in fields (no zoom on iOS). */
 @media (min-width: 768px) {
-  .calendar-options :is(select, .fp-select, input:not([type="checkbox"]), .button) {
+  :is(.calendar-options, .calendar-zone) :is(select, .fp-select, input:not([type="checkbox"]), .button) {
     min-height: var(--control-md);
     padding-block: 5px;
     padding-inline: 10px;
@@ -5437,9 +5564,15 @@ button.check-display {
   margin-right: auto;
   font-size: var(--text-md);
 }
-.timeline-controls > .icon-button > span {
-  font-size: var(--text-xl);
-  line-height: 1;
+/* "Heute", "Einpassen" and the menus between them at one height. */
+.timeline-controls > label > .fp-select {
+  padding-block: 6px;
+}
+@media (pointer: coarse) {
+  .timeline-controls > label > .fp-select,
+  .timeline-controls .button.compact {
+    min-height: var(--control-touch);
+  }
 }
 /* Zoom (components/timeline-frame.tsx, #390): − slider + Einpassen. */
 .timeline-zoom,
@@ -5455,10 +5588,6 @@ button.check-display {
   width: 100%;
   max-width: none;
   accent-color: var(--blue);
-}
-.timeline-zoom .icon-button > span {
-  font-size: var(--text-lg);
-  line-height: 1;
 }
 .timeline-help {
   font-size: var(--text-sm);
@@ -5776,9 +5905,15 @@ button.check-display {
   max-width: 220px;
   overflow: hidden;
   translate: 0 -50%;
-  /* Readable over the grid lines and today's line, without a box. */
+  /* Readable over the grid lines and today's line, without a box: the
+     shadows add up, one alone lets the strong line through between the
+     letters. */
   text-shadow:
+    0 0 1px var(--bg),
     0 0 2px var(--bg),
+    0 0 2px var(--bg),
+    0 0 3px var(--bg),
+    0 0 3px var(--bg),
     0 0 4px var(--bg);
   color: var(--text);
   font-size: var(--text-xs);
@@ -5791,12 +5926,6 @@ button.check-display {
 }
 .timeline-range.label-left .timeline-range-label {
   right: calc(100% + var(--timeline-label-gap));
-}
-/* The hint on holding a bar is for touch screens. */
-@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-  .timeline-touch-help {
-    display: none;
-  }
 }
 .timeline-resize {
   position: absolute;
@@ -5835,6 +5964,10 @@ button.check-display {
   padding: 15px;
   color: var(--secondary);
   font-size: var(--text-md);
+}
+/* Above the calendar it is a line of text, flush with the rest. */
+.calendar-view > .timeline-notice {
+  padding-inline: 0;
 }
 @media (max-width: 650px) {
   .timeline-grid {
@@ -6069,13 +6202,6 @@ button.check-display {
 .settings-section form > label input {
   max-width: 450px;
 }
-.shortcut {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  font-size: var(--text-md);
-  max-width: 450px;
-}
 .admin-page .callout {
   margin-bottom: 25px;
 }
@@ -6095,9 +6221,6 @@ button.check-display {
   font-weight: 600;
 }
 .admin-build code {
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
   color: var(--secondary);
   font: var(--text-sm) var(--font-mono);
 }
@@ -6201,6 +6324,10 @@ button.check-display {
 .update-check-now small {
   color: var(--secondary);
 }
+/* Nothing to say yet: no gap after the button either. */
+.update-check-now > small:empty {
+  margin-inline-start: -10px;
+}
 .update-hint-command .copy-field input {
   background: var(--bg);
   color: var(--text);
@@ -6226,6 +6353,10 @@ button.check-display {
   backdrop-filter: blur(3px);
   z-index: var(--z-modal-overlay);
   animation: fade-in var(--motion-fast) var(--ease-standard);
+}
+/* A dialog over another one dims that too: the later layer lies on top. */
+:where(.modal) ~ .modal-overlay {
+  z-index: var(--z-modal);
 }
 /* A sheet dragged down (components/sheet-gesture.ts): the tint moves to a
    layer of its own, which fades with the drag; the layer around it keeps its
@@ -6437,6 +6568,40 @@ button.check-display {
   gap: var(--space-2);
   margin-top: 24px;
 }
+/* A dialog's buttons – a Modal's `footer` (components/ui.tsx) or the last
+   row of its form – stay at its foot while longer content scrolls below them
+   (a soft edge above says that there is more), so one always sees how to go
+   on. What opens in the dialog, a select's list or a popover, comes after the
+   buttons and changes nothing. They reach into the dialog's bottom padding (a sheet's own is
+   --dialog-foot, app/mobile-ux.css); what gets the focus stops above. Such a
+   form is a block or a column, not a grid: there the buttons' place is their
+   own row, and they would scroll away with it. */
+.modal > .modal-foot,
+.modal > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))),
+.modal > form > .modal-actions:last-child {
+  --foot: var(--dialog-foot, var(--modal-pad-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  z-index: 2;
+  margin-bottom: calc(-1 * var(--foot));
+  padding-bottom: var(--foot);
+  background: var(--modal-bg);
+}
+:where(.modal > .modal-foot, .modal > .modal-actions:not(:has(~ :not(.sr-only, .fp-select-list, [data-layer]))), .modal > form > .modal-actions:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: -24px 0 auto;
+  height: 24px;
+  background: linear-gradient(to top, var(--modal-bg) 8px, transparent);
+  pointer-events: none;
+}
+/* These have a line of their own instead. */
+:is(.np-footer, .mp-plan-actions, .step-dialog-actions)::before {
+  content: none;
+}
+.modal:has(> .modal-foot, > .modal-actions, > form > .modal-actions:last-child) {
+  scroll-padding-bottom: calc(var(--dialog-foot, var(--modal-pad-bottom)) + var(--control-touch) + var(--space-3));
+}
 .modal .settings-section {
   padding-top: 20px;
 }
@@ -6550,10 +6715,12 @@ button.check-display {
   min-width: 250px;
   max-width: min(320px, calc(100vw - 16px));
 }
+/* Their 23 px picture and this gap: the name starts where the workspaces'
+   names do, beside their 25 px letters. */
 .workspace-menu-person {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   padding: 6px 10px 4px;
   cursor: default;
 }
@@ -6660,7 +6827,7 @@ label.corner-tile {
   position: relative;
   display: flex;
   align-items: center;
-  margin: var(--space-2) var(--space-2) 0;
+  margin: var(--space-2) 0 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
@@ -6765,6 +6932,10 @@ label.corner-tile {
 }
 .workspace-menu-check {
   flex: none;
+  margin-inline-start: auto;
+}
+.workspace-menu-check + kbd.shortcut-badge {
+  margin-left: 0;
 }
 .workspace-menu-item.dragging {
   opacity: 0.5;
@@ -6914,7 +7085,7 @@ kbd.shortcut-badge {
 .publication-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
   margin: 4px 0 18px;
@@ -7478,6 +7649,18 @@ td:hover .link-cell-edit,
   }
   .public-calendar-entry {
     font-size: var(--badge-text);
+    line-height: 22px;
+  }
+  /* Side by side, the button left the title one letter. */
+  .public-calendar-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-calendar-item .public-calendar-entry {
+    flex: none;
+  }
+  .public-calendar-move {
+    min-height: 24px;
   }
 }
 .public-views {
@@ -7495,6 +7678,17 @@ td:hover .link-cell-edit,
 .public-views a[aria-current="page"] {
   color: var(--blue);
   border-bottom: 2px solid var(--blue);
+}
+/* One row that scrolls, as the tabs in the app (components/public-view-tabs.tsx). */
+@media (max-width: 767.98px) {
+  .public-views {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .public-views a {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 .public-board .record-card,
 .public-gallery .record-card,
@@ -7520,6 +7714,7 @@ td:hover .link-cell-edit,
 .template-filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 8px 0 12px;
 }
@@ -7529,6 +7724,9 @@ td:hover .link-cell-edit,
 }
 .template-filters :is(select, .fp-select) {
   width: auto;
+}
+.template-filters label.button {
+  margin: 0;
 }
 .version-diff {
   display: grid;
@@ -7555,6 +7753,14 @@ td:hover .link-cell-edit,
   color: inherit;
   text-decoration: line-through;
   border-radius: 2px;
+}
+/* The old and the new word do not run into one. */
+.version-diff .diff-changed :is(del, ins) + :is(del, ins) {
+  margin-left: 3px;
+}
+/* The legend: its grey is too light on the two tints. */
+.version-diff p.muted :is(del, ins) {
+  color: var(--secondary);
 }
 /* Blocks keep the structure they came from (lib/text-diff.ts). */
 .version-diff .diff-kind-heading {
@@ -8369,7 +8575,7 @@ mark[data-color],
   margin: 12px 0;
   padding: 12px 12px 12px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--blue);
   border-radius: var(--radius-md);
   color: var(--text);
 }
@@ -8444,8 +8650,11 @@ mark[data-color],
   background: var(--blue-light);
   border-color: color-mix(in srgb, var(--blue) 35%, transparent);
 }
+/* As tall as the chips beside them; so is the tag's field
+   (app/page-properties.css). */
 .search-filters :is(select, .fp-select) {
   width: auto;
+  padding-block: 3px;
   font-size: var(--text-sm);
 }
 .search-results mark {
@@ -8467,7 +8676,7 @@ mark[data-color],
 }
 .search-results small {
   display: block;
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   margin-top: 1px;
 }
 .search-results svg {
@@ -8606,8 +8815,13 @@ mark[data-color],
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 24px;
   margin: -6px 0 18px;
   font-size: var(--text-md);
+}
+/* No templates between them ("My templates"). */
+.template-categories + .template-more {
+  margin-top: var(--space-3);
 }
 .template-more svg {
   flex: none;
@@ -8714,11 +8928,6 @@ mark[data-color],
 }
 
 /* Settings pages: groups of rows (components/settings-ui.tsx). */
-.limits-overview {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px 28px;
-}
 .setting-value {
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
@@ -8737,6 +8946,20 @@ mark[data-color],
   max-width: 100%;
 }
 
+@media (max-width: 767.98px) {
+  :root {
+    --card-inset: 16px;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-card,
+  .setting-group,
+  .admin-users,
+  .admin-status,
+  .admin-list-card {
+    --card-inset: 16px;
+  }
+}
 .sk-settings-card,
 .setting-group {
   margin-bottom: 22px;
@@ -8750,7 +8973,7 @@ mark[data-color],
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px 14px;
+  padding: 18px var(--card-inset) 14px;
 }
 .sk-settings-card > header h2,
 .setting-group > header h2,
@@ -8783,7 +9006,7 @@ mark[data-color],
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 24px;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .setting-row.wide {
@@ -8835,7 +9058,21 @@ mark[data-color],
   flex-basis: 100%;
 }
 .setting-control > input:not([type="checkbox"]) {
-  width: min(320px, 100%);
+  width: 320px;
+  max-width: 100%;
+}
+/* A long field leaves its label too little of a narrow row: below it. */
+@container main (max-width: 960px) {
+  .setting-row:has(> .setting-control > :is(input:not([type="checkbox"], .control-sm, .control-md), .control-lg)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setting-row > .setting-control:has(> :is(input:not([type="checkbox"], .control-sm, .control-md), .control-lg)) {
+    justify-content: flex-start;
+  }
+  /* With an error below it, the field stays where it is. */
+  .setting-control:has(> .save-state.error):has(> :is(input:not([type="checkbox"], .control-sm, .control-md), .control-lg)) {
+    align-items: flex-start;
+  }
 }
 @media (max-width: 700px) {
   .sk-setting-row,
@@ -8904,7 +9141,7 @@ mark[data-color],
 }
 .about-copyright {
   margin: 0;
-  padding: 12px 22px 14px;
+  padding: 12px var(--card-inset) 14px;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -8914,7 +9151,7 @@ mark[data-color],
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  margin: 0 22px 14px;
+  margin: 0 var(--card-inset) 14px;
 }
 .about-update > svg {
   flex: none;
@@ -8973,9 +9210,14 @@ mark[data-color],
   height: 24px;
   padding: 0;
   border-radius: var(--radius-full);
-  background: var(--hover);
-  box-shadow: inset 0 0 0 1px var(--muted);
+  background: var(--switch-off);
   transition: background var(--motion-base) var(--ease-out);
+}
+/* Not the highlight of a button: that is almost the page's colour. */
+@media (hover: hover) {
+  .switch:hover {
+    background: var(--switch-off);
+  }
 }
 .switch > span {
   position: absolute;
@@ -8984,15 +9226,14 @@ mark[data-color],
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--bg);
+  box-shadow: 0 1px 3px var(--shade-25);
   transition: transform var(--motion-base) var(--ease-out);
 }
 .switch[aria-checked="true"] {
   background: var(--blue);
-  box-shadow: none;
 }
 .switch[aria-checked="true"] > span {
-  background: var(--bg);
   transform: translateX(16px);
 }
 .switch:disabled {
@@ -9471,8 +9712,13 @@ h2:has(> .row-title-editor) .row-title-icon {
   text-align: left;
   cursor: pointer;
 }
-.record-value[aria-expanded="true"] {
+.record-value[aria-expanded="true"],
+.record-value-wrap.with-links:has(> .record-value[aria-expanded="true"]) {
   background: var(--hover);
+}
+/* The whole row is marked, not only the free part behind the links. */
+.record-value-wrap.with-links > .record-value[aria-expanded="true"] {
+  background: transparent;
 }
 @media (hover: hover) {
   button.record-value:hover,
@@ -9697,7 +9943,7 @@ a.relation-chip {
 .row-property:has(> * > .date-input) > span:first-child {
   display: flex;
   align-items: center;
-  min-height: calc(1.5em + 22px);
+  min-height: calc(1.5em + 20px);
 }
 /* In properties: the date (and time) at their own width with "Datum
    entfernen" / "+ Uhrzeit" beside them, wrapping when narrow (#597) –
@@ -9743,6 +9989,10 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   /* Empty, iOS draws the value as nothing at all and the field shrinks to
      a thin strip; one line keeps it as tall as the fields around it. */
   min-height: 1.5em;
+}
+/* Chrome puts 1 px above and below the date: 2 px taller than the rest. */
+input::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
 }
 /* An empty date field on touch screens: iOS shows a blank box, so a hint
    ("Pick a date") sits in it like a placeholder (components/date-input.tsx
@@ -9920,58 +10170,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   align-items: center;
   padding: 38px;
 }
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--display-sm);
-  font-weight: 700;
-  letter-spacing: -1px;
-  align-self: flex-start;
-}
-.login-card {
-  width: 440px;
-  max-width: 100%;
-  padding: 45px 40px;
-  margin: auto;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  text-align: center;
-  box-shadow: 0 10px 60px var(--paint-blue-35-a3);
-}
-.login-mark {
-  background: var(--blue-light);
-  color: var(--blue);
-  height: 76px;
-  width: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 26px;
-  border-radius: var(--radius-lg);
-}
-.login-card h1 {
-  font-size: var(--display-md);
-  letter-spacing: -1px;
-  margin-bottom: 17px;
-}
-.login-card p {
-  font-size: var(--text-base);
-  color: var(--secondary);
-  line-height: 1.8;
-  margin-bottom: 27px;
-}
-.login-card small {
-  display: block;
-  margin-top: 26px;
-  font-size: var(--badge-text);
-}
-.login-card .callout {
-  text-align: left;
-  font-size: var(--text-sm);
-  line-height: 1.8;
-}
 .login footer {
   font-size: var(--badge-text);
   letter-spacing: 1px;
@@ -10129,7 +10327,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 .public-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* A space, as after the slash. */
+  gap: 0.3em;
   margin-bottom: 50px;
   font-weight: 700;
   color: var(--secondary);
@@ -10153,6 +10352,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --text: #ecebf1;
   --muted: #9995a3;
   --secondary: #b3afbd;
+  --switch-off: #7d7989;
   --blue: #959bff;
   --blue-light: #2a2a55;
   --count-emphasis: var(--blue-light);
@@ -10234,7 +10434,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 /* Dark chips: a translucent tint with light text (the --chip-* tokens of
    the dark block); only the plain tag is dimmed, so a coloured tag looks
    like the page tag of the same colour (#700). */
-[data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
+[data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray) {
   filter: brightness(0.85);
 }
 [data-theme="dark"] .workspace-letter {
@@ -10295,9 +10495,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     width: 35px;
     height: 35px;
   }
-  .quick-actions small {
-    font-size: var(--badge-text);
-  }
   .page-content {
     padding: 40px;
   }
@@ -10319,7 +10516,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     gap: 5px;
   }
   .recent-card > small {
-    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 10px;
   }
 }
@@ -10565,9 +10761,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     font-size: var(--text-md);
     max-width: 290px;
   }
-  .eyebrow {
-    font-size: var(--badge-text);
-  }
   .recent-grid {
     gap: 13px;
   }
@@ -10577,7 +10770,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
@@ -10610,7 +10802,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .home-footnote {
     margin-top: 30px;
-    font-size: var(--badge-text);
   }
   .home-footnote > .kbd-hint,
   .home-search-hint {
@@ -10817,12 +11008,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .login {
     padding: 23px;
   }
-  .login-card {
-    padding: 30px 22px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-  }
   .login footer > span {
     display: none;
   }
@@ -10893,9 +11078,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     font-size: var(--text-md);
     max-width: 290px;
   }
-  .eyebrow {
-    font-size: var(--badge-text);
-  }
   .recent-grid {
     gap: 13px;
   }
@@ -10905,7 +11087,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
@@ -10938,7 +11119,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .home-footnote {
     margin-top: 30px;
-    font-size: var(--badge-text);
   }
   .home-footnote > .kbd-hint {
     display: none;
@@ -12055,8 +12235,14 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   position: relative;
   overflow: hidden;
 }
+/* A box of its own, not one in a line of text: there the icon's lower edge
+   sat on the baseline and the name above the middle of the row, so higher
+   than the checkbox beside it. */
 .configurable-table th > button {
+  display: flex;
+  width: fit-content;
   max-width: 100%;
+  min-height: 22px;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -12531,8 +12717,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-wrap: wrap;
   gap: 6px;
 }
+.saved-template-actions .button {
+  margin-left: 0;
+}
 @media (max-width: 600px) {
-  .saved-template-actions {
+  .saved-template-row .saved-template-actions {
     width: 100%;
     padding-left: 28px;
   }
@@ -12686,11 +12875,22 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-top: 12px;
 }
 /* The live editing state below the editor (#758), as quiet as the
-   permission line. */
+   permission line. It keeps the room of its longest text: on a phone that is
+   a line more than "saving …", and the buttons below moved away under the
+   finger when the content was saved. */
 .shared-live-status {
+  display: grid;
   margin: 8px 0 0;
   color: var(--secondary);
   font-size: var(--text-md);
+}
+.shared-live-status > span,
+.shared-live-status::after {
+  grid-area: 1 / 1;
+}
+.shared-live-status::after {
+  content: attr(data-room);
+  visibility: hidden;
 }
 .shared-rich-editor {
   border: 1px solid var(--border);
@@ -12731,13 +12931,16 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.relation-options ~ .button {
+  margin-top: var(--space-2);
+}
 /* The filter below the search (#1694, components/relation-filter-bar.tsx):
    chips with the conditions, and the open one's controls in the picker. */
 .relation-picker:focus {
   outline: none;
 }
 .relation-filter {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
   font-size: var(--text-sm);
 }
 .relation-filter-chips {
@@ -12918,7 +13121,13 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  /* The box is 16 px wide: with this its area of 24 px ends at the handle. */
+  gap: 5px;
+}
+/* As wide in the header as in the rows, whose cells are narrower by their
+   line on the right: centred in them, the boxes stood a pixel apart. */
+.selection-cell > .row-selection-controls {
+  width: calc(var(--selection-column, 76px) - 10px);
 }
 .row-order-handle-spacer {
   flex-shrink: 0;
@@ -13300,6 +13509,7 @@ tr.order-drop-after > td {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  margin-bottom: 8px;
 }
 .filter-group-header > label {
   flex: 1;
@@ -14039,6 +14249,38 @@ tr.order-drop-after > td {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* On a phone a table's heading shows a total whole or not at all: what does
+   not fit wraps below the one visible line. */
+@media (max-width: 600px) {
+  .data-table .group-summary {
+    align-content: flex-start;
+    height: 1lh;
+    overflow: hidden;
+  }
+  .data-table .group-summary::before {
+    content: "";
+    width: 1px;
+    height: 1lh;
+  }
+  .data-table .group-summary > span {
+    flex: none;
+  }
+}
+@container main (max-width: 600px) {
+  .data-table .group-summary {
+    align-content: flex-start;
+    height: 1lh;
+    overflow: hidden;
+  }
+  .data-table .group-summary::before {
+    content: "";
+    width: 1px;
+    height: 1lh;
+  }
+  .data-table .group-summary > span {
+    flex: none;
+  }
 }
 .database-list-group {
   border-bottom: 1px solid var(--border);
@@ -15214,11 +15456,11 @@ tr.order-drop-after > td {
   margin: 0;
   font-weight: 400;
 }
-.code-option-field span {
+.code-option-field > span:not(.fp-select) {
   color: var(--secondary);
   font-size: var(--text-sm);
 }
-.code-option-field :is(input, select) {
+.code-option-field :is(input, .fp-select) {
   width: 100%;
   padding: 6px 9px;
   font-size: var(--text-md);
@@ -15304,7 +15546,7 @@ tr.order-drop-after > td {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-.mermaid-block[role="button"] {
+.mermaid-block:is([role="button"], [role="group"]) {
   cursor: pointer;
 }
 .mermaid-block:focus-visible {
@@ -15357,7 +15599,7 @@ tr.order-drop-after > td {
   color-scheme: light;
   overflow: auto;
 }
-.drawio-block[role="button"] {
+.drawio-block[role="group"] {
   cursor: pointer;
 }
 .drawio-block:focus-visible {
@@ -15966,9 +16208,6 @@ details[data-heading] > summary {
   box-shadow: none;
   font-size: var(--text-md);
   color: var(--text);
-}
-.block-menu-search input::-webkit-search-cancel-button {
-  display: none;
 }
 .block-menu-heading {
   padding: 8px 10px 4px;
@@ -16805,6 +17044,9 @@ img.inline-comment-mark {
   flex-wrap: wrap;
   gap: 8px;
 }
+.inline-comment-actions + .muted {
+  margin-top: var(--space-2);
+}
 .inline-comment-tools {
   margin: 16px 0;
 }
@@ -16900,6 +17142,7 @@ img.inline-comment-mark {
   width: 100%;
   padding: 12px;
   border-top: 1px solid var(--border);
+  border-radius: 0;
 }
 .inline-thread-link > span {
   display: block;
@@ -17236,6 +17479,10 @@ img.inline-comment-mark {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
+/* A frame's line keeps a gap to the title in it. */
+:is(.record-layout fieldset, .slack-import-list) > legend {
+  padding: 0 var(--space-1);
+}
 /* The properties right of the text (#1070, "Rechts neben dem Text"): a
    column of fixed width that stays in view while the text scrolls, with a
    scroll of its own when it is longer than the window. Its button folds it
@@ -17547,6 +17794,14 @@ img.inline-comment-mark {
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+/* The headings keep their words and the names room for one; only a longer
+   name breaks, as the values do. */
+.offline-conflict thead th {
+  overflow-wrap: break-word;
+}
+.offline-conflict tbody th {
+  min-width: 7.5em;
+}
 /* Placeholders (components/skeleton.tsx; the pages' shapes in
    app/page-loading.css) */
 .sk {
@@ -17580,6 +17835,40 @@ img.inline-comment-mark {
 @media (prefers-reduced-motion: reduce) {
   .sk {
     animation: none;
+  }
+}
+/* The heading of a part that folds open (<summary>): the thin arrow in front,
+   turned when open, instead of the browser's black triangle. */
+.fold-summary {
+  list-style: none;
+  cursor: pointer;
+}
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+.fold-summary::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: 1px 9px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  /* Its middle at the middle of the capitals, whatever the text's size. */
+  vertical-align: calc(0.35em - 3px);
+  transform: rotate(-45deg);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.fold-summary:dir(rtl)::before {
+  transform: rotate(135deg);
+}
+[open] > .fold-summary::before {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-summary::before {
+    transition: none;
   }
 }
 /* Styled dropdowns (components/select.tsx) */
@@ -18867,6 +19156,10 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   margin: 0 var(--space-1);
   align-self: center;
 }
+/* Nothing to its left to be parted from. */
+.wb-style-scroll > .wb-sep:first-child {
+  display: none;
+}
 .wb-toolbar .wb-sep {
   width: 16px;
   height: 1px;
@@ -19046,9 +19339,6 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   font: inherit;
   appearance: none;
 }
-.wb-plus-search input::-webkit-search-cancel-button {
-  display: none;
-}
 .wb-plus h2 {
   margin: 4px 6px 4px;
   font-size: var(--text-xs);
@@ -19222,6 +19512,10 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   border-radius: 50% !important;
   border: 1px solid var(--shade-14);
 }
+/* Room between two circles (WCAG 2.5.8); the phone's row has its own. */
+.whiteboard:not(.wb-layout-dock) .wb-style-scroll > :is(.wb-swatch, .wb-own-color) {
+  margin: 2px;
+}
 .wb-swatch.none {
   background: linear-gradient(135deg, var(--white) 45%, var(--paint-red-60-2) 45% 55%, var(--white) 55%) !important;
 }
@@ -19291,11 +19585,18 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   width: 100%;
   margin-bottom: 10px;
 }
+/* A line at the edge behind which more lies: the first two layers move with
+   the list and cover it at the list's start and end. */
 .wb-card-list {
   display: grid;
   gap: 2px;
   max-height: 50vh;
   overflow: auto;
+  background:
+    linear-gradient(var(--modal-bg), var(--modal-bg)) top / 100% 1px no-repeat local,
+    linear-gradient(var(--modal-bg), var(--modal-bg)) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll,
+    linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat scroll;
 }
 .wb-card-list button {
   justify-content: space-between;
@@ -19474,19 +19775,21 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
     text-decoration-thickness: 2px;
   }
 }
+/* No second arrow where the link draws one itself (components/consent-embed.tsx),
+   none at the address of such a card: cut short it lost the arrow.
+   Inline, its width a padding: a box of its own (inline-block) could wrap to
+   the next line without the link's last word. The height counts only in a
+   card (.link-card), whose link is a flex box. */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"]::after {
+  a[href^="http"]:not(:where(.consent-embed-open, .consent-embed-url))::after {
   content: "";
-  display: inline-block;
-  width: 0.7em;
   height: 0.7em;
-  margin-left: 2px;
-  vertical-align: 0.05em;
+  padding-left: calc(0.7em + 2px);
   background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 3h8v8M13 3 3 13' stroke='black' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+    right calc(50% - 0.05em) / 0.7em 0.7em no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 3h8v8M13 3 3 13' stroke='black' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+    right calc(50% - 0.05em) / 0.7em 0.7em no-repeat;
 }
 /* "Symbol bei externen Links" off (#217, lib/external-link-icon-pref.ts):
    no arrow; colour and underline stay. On a published page the class sits
@@ -19674,10 +19977,19 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   max-height: 260px;
   overflow: auto;
 }
-.wb-comment-message span {
+/* Name and time; the comment's own text is made of spans too (mentions). */
+.wb-comment-message > span {
   display: flex;
   gap: 6px;
   align-items: baseline;
+}
+/* A name stays on one line; a long time goes on below itself. */
+.wb-comment-message > span > strong {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wb-comment-message small {
   color: var(--muted);
@@ -19688,6 +20000,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 }
 /* Own messages (#455): pencil and bin, shown on hover and focus. */
 .wb-comment-message > span > .wb-comment-message-actions {
+  display: flex;
   margin-left: auto;
   gap: 2px;
   align-self: center;
@@ -19705,12 +20018,22 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 .wb-comment-message-actions button {
   display: inline-grid;
   place-items: center;
+  min-width: 24px;
+  min-height: 24px;
   padding: 3px;
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+/* As large as a finger, without pushing the comment's text down. */
+@media (pointer: coarse) {
+  .wb-comment-message-actions button {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    margin-block: -10px;
+  }
 }
 @media (hover: hover) {
   .wb-comment-message-actions button:hover {
@@ -19993,12 +20316,12 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 }
 .wb-toolbar.wb-dock .wb-more {
   position: relative;
-  margin-left: 2px;
+  margin-left: 5px;
 }
 .wb-toolbar.wb-dock .wb-more::before {
   content: "";
   position: absolute;
-  left: -2px;
+  left: -3px;
   top: 10px;
   bottom: 10px;
   width: 1px;
@@ -20046,7 +20369,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   box-shadow: var(--shadow);
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
-.wb-sheet h2 {
+.wb-sheet section > h2 {
   margin: 0 6px 4px;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -20254,7 +20577,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   min-height: 40px;
   white-space: nowrap;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button) {
+.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button, .wb-arrange-menu > *) {
   min-width: 40px;
   justify-content: center;
 }
@@ -20491,14 +20814,6 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   font-size: var(--text-base);
   outline: none;
   box-shadow: none;
-}
-.settings-tile-group h2 {
-  margin: 26px 2px 10px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .settings-tiles {
   display: grid;
@@ -20776,7 +21091,11 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 }
 .setting-group > .settings-empty,
 .setting-rows > .settings-empty {
-  margin: 4px 22px 20px;
+  margin: 4px var(--card-inset) 20px;
+}
+/* These bodies bring the card's side padding themselves. */
+:is(.security-center, .my-security, .sharing-overview) .setting-rows > .settings-empty {
+  margin-inline: 0;
 }
 .settings-empty-icon {
   display: grid;
@@ -20791,6 +21110,10 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 .settings-empty-icon > svg {
   width: 20px;
   height: 20px;
+}
+/* A button in it is as dark as anywhere. */
+:where(.settings-empty) button:where(.button) {
+  color: var(--text);
 }
 .settings-empty strong {
   color: var(--text);
@@ -20932,9 +21255,6 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   .settings-tile-value {
     font-size: var(--text-base);
   }
-  .settings-tile-group h2 {
-    margin-top: 20px;
-  }
   /* Detail page: a sticky bar with "back" instead of the breadcrumb. */
   .sk-settings-crumbs,
   .settings-breadcrumb {
@@ -21003,8 +21323,13 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
+  /* What holds the table has an edge of its own below the last entry. */
+  .responsive-table tbody:last-child > tr:last-child {
+    border-bottom: 0;
+  }
   .responsive-table td {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 3px 0;
@@ -21021,6 +21346,15 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   }
   .responsive-table td.hide-phone {
     display: none;
+  }
+  /* The icon of a button stands at the edge, not its larger box. */
+  .responsive-table td > .icon-button:last-child {
+    margin-inline-end: -7px;
+  }
+  @media (max-width: 860px) {
+    .responsive-table td > .icon-button:last-child {
+      margin-inline-end: -14px;
+    }
   }
   /* Long labels (French, German) wrap instead of widening the page. */
   .settings-shell .settings-body .button {
@@ -21574,7 +21908,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
   gap: 8px 12px;
-  padding: 12px 22px;
+  padding: 12px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .ai-price-row label {
@@ -21589,7 +21923,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   min-width: 0;
 }
 .ai-price-add {
-  padding: 12px 22px 16px;
+  padding: 12px var(--card-inset) 16px;
   border-top: 1px solid var(--border);
 }
 /* The statistics' body inside its setting group (as wide as a row). */
@@ -21597,11 +21931,11 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   display: grid;
   gap: 4px;
   min-width: 0;
-  padding: 4px 22px 18px;
+  padding: 4px var(--card-inset) 18px;
 }
 #ai-statistics > .settings-loading,
 #ai-statistics > .empty-state {
-  margin: 0 22px 18px;
+  margin: 0 var(--card-inset) 18px;
 }
 @container main (max-width: 767.98px) {
   .ai-price-row {
@@ -21620,14 +21954,6 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px 16px;
   margin-bottom: 14px;
-}
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-.kpi-grid.placeholder {
-  min-height: 110px;
 }
 .kpi {
   display: grid;
@@ -21755,7 +22081,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 .mon-note {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin: 0 0 14px;
   padding: 10px 14px;
@@ -21783,10 +22109,16 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   min-width: 0;
   flex: 1 1 0;
 }
-.mon-note:has(> .mon-note-actions) {
-  align-items: flex-start;
+.mon-note.security-my-alerts > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
 }
-.mon-note:has(> .mon-note-actions) > svg {
+.security-my-alerts > span > span {
+  flex: 1 1 200px;
+}
+/* At the first line. */
+.mon-note > svg {
   flex: none;
   margin-top: 2px;
 }
@@ -21893,7 +22225,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
 }
 .mon-card-body {
   min-width: 0;
-  padding: 0 20px 16px;
+  padding: 0 var(--card-inset) 16px;
 }
 /* The small heading over a list or table inside a settings card: one look
    in every section (#1354) – monitoring, the security centre, the AI
@@ -22051,17 +22383,24 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   border-bottom: 0;
 }
 .mon-table .responsive-table :is(th, td):first-child {
-  padding-left: 22px;
+  padding-left: var(--card-inset);
 }
 .mon-table .responsive-table :is(th, td):last-child {
-  padding-right: 22px;
+  padding-right: var(--card-inset);
+}
+/* Inside a padded body the table is already at the card's text. */
+.mon-card-body .mon-table .responsive-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.mon-card-body .mon-table .responsive-table :is(th, td):last-child {
+  padding-right: 0;
 }
 .mon-error {
   color: var(--danger);
   overflow-wrap: anywhere;
 }
 .mon-sent {
-  padding: 12px 22px 16px;
+  padding: 12px var(--card-inset) 16px;
   border-top: 1px solid var(--border);
 }
 .mon-sent h3 {
@@ -22092,7 +22431,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .mon-checks {
@@ -22186,10 +22525,13 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
     flex: 1;
   }
   .mon-card-body {
-    padding: 0 16px 14px;
+    padding: 0 var(--card-inset) 14px;
   }
   .mon-table .responsive-table {
-    padding: 0 16px;
+    padding: 0 var(--card-inset);
+  }
+  .mon-card-body .mon-table .responsive-table {
+    padding: 0;
   }
   .mon-table .responsive-table :is(th, td):is(:first-child, :last-child) {
     padding-left: 0;
@@ -22197,7 +22539,7 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   }
   .mon-sent,
   .mon-form-actions {
-    padding: 12px 16px;
+    padding: 12px var(--card-inset);
   }
   .mon-value {
     text-align: left;
@@ -22277,7 +22619,6 @@ h3 {
 code,
 kbd,
 pre,
-.keycap,
 .font-mono {
   font-family: var(--font-mono);
 }
@@ -22311,8 +22652,7 @@ pre,
 .brand-mark g.brand-mark-ink {
   stroke: var(--logo-ink, #fff);
 }
-.brand,
-.login-brand {
+.brand {
   font-weight: 620;
   letter-spacing: -0.035em;
 }
@@ -22323,34 +22663,12 @@ pre,
 .brand > span:first-of-type {
   transform: translateY(-1px);
 }
-.login-brand {
-  font-size: var(--display-sm);
-}
-.login-mark {
-  background: none;
-  height: auto;
-  width: auto;
-  margin: 0 auto 24px;
-}
-.login-mark .brand-mark {
-  margin: 0 auto;
-  transition: transform 0.5s var(--ease-spring, ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .login-card:hover .login-mark .brand-mark {
-    transform: rotate(-4deg) translateY(-2px);
-  }
-}
 /* The serif speaks only at entrances: sign-in and the home greeting. */
-.login-card h1,
 .home-greeting h1 {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
   letter-spacing: -0.01em;
   line-height: 1.05;
-}
-.login-card h1 {
-  font-size: var(--display-xl);
 }
 .home-greeting h1 {
   font-size: var(--display-xl);
@@ -22369,29 +22687,9 @@ pre,
   }
 }
 @media (max-width: 700px) {
-  .login-card h1 {
-    font-size: var(--display-lg);
-  }
-  /* Phones: the logo row sits centred above the card, which then needs no
-     second logo; less outer margin leaves room for the form. */
+  /* Phones: less outer margin leaves room for the form. */
   .login {
     padding: max(28px, var(--safe-top, 0px)) 16px max(24px, var(--safe-bottom, 0px));
-  }
-  .login-brand {
-    align-self: center;
-    margin-bottom: 22px;
-  }
-  .login-card {
-    margin: 0 auto auto;
-    padding: 32px 22px;
-  }
-  .login-card .login-mark {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .login-card:hover .login-mark .brand-mark {
-    transform: none;
   }
 }
 
@@ -22847,7 +23145,7 @@ th[data-field-drop] {
 .journal-today-date small {
   width: 100%;
   text-align: center;
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -23004,37 +23302,16 @@ th[data-field-drop] {
 .journal-toolbar-gap {
   flex: 1;
 }
-.journal-layout {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.journal-layout button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-md);
-  color: var(--secondary);
-}
-.journal-layout button.active {
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 1px 2px var(--shade-10);
-}
 /* Phones: view switch on the left, "Rückblick" and the gear on the right –
    one row. The switch keeps its words and drops its symbols to make room. */
 @media (max-width: 600px) {
   .journal-toolbar {
     gap: 6px;
   }
-  .journal-layout button {
-    padding: 4px 9px;
+  .journal-toolbar > .segmented button {
+    padding-inline: 10px;
   }
-  .journal-layout button svg {
+  .journal-toolbar > .segmented svg {
     display: none;
   }
   .journal-toolbar > .button {
@@ -23616,6 +23893,13 @@ th[data-field-drop] {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 12px;
+}
+/* ‹ the period ›: together, on a line of their own where there is no room. */
+.journal-review-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .journal-review-head strong {
   font-size: var(--text-base);
@@ -24313,6 +24597,9 @@ button.task-assignee {
   width: auto;
   max-width: 100%;
 }
+.segmented.my-tasks-range > * {
+  flex: 1 1 auto;
+}
 .my-tasks-range-hint {
   font-size: var(--text-sm);
   color: var(--muted);
@@ -24383,8 +24670,7 @@ button.task-assignee {
 .chip-panel.chip-options {
   gap: 2px;
 }
-.chip-panel.chip-options > label,
-.chip-options > .chip-option {
+.chip-panel.chip-options > label {
   position: relative;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
@@ -24470,19 +24756,6 @@ button.task-assignee {
   font-size: var(--text-xs);
   font-weight: 650;
   vertical-align: 1px;
-}
-.notification-count + .notification-count {
-  margin-left: 4px;
-}
-.notification-count.new-tasks {
-  background: var(--blue);
-  color: var(--on-accent);
-}
-/* "Meine Aufgaben" with something overdue (#1112): the danger tint and
-   text of both themes (4.5:1 and more, the tokens' own promise). */
-.notification-count.due-tasks.overdue {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 /* Phones: the choices in the sheet "Filter" (touch sizes in
    app/mobile-ux.css). */
@@ -24667,7 +24940,8 @@ button.task-assignee {
   --my-task-bell: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto var(--my-task-bell) var(--my-task-move);
+  /* A word without a break wraps: it must not push the page's name to nothing. */
+  grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-bell) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -24681,6 +24955,7 @@ button.task-assignee {
    and struck the whole field through once its text was selected. As in the
    documents, ticking off fades the line in (@keyframes strike-in). */
 .my-tasks-group li .my-task-text {
+  overflow-wrap: anywhere;
   transition: color var(--motion-slow) var(--ease-out);
 }
 .my-tasks-group li.checked .my-task-text {
@@ -24838,6 +25113,8 @@ button.task-assignee {
   align-items: center;
   gap: 5px;
   max-width: 220px;
+  /* Starts where a record's database does (.my-record-db). */
+  padding-inline: 0;
   font-size: var(--text-sm);
   color: var(--secondary);
   overflow: hidden;
@@ -24883,6 +25160,7 @@ button.task-assignee {
 .my-task-record {
   display: inline-flex;
   flex: 0 1 auto;
+  padding-inline: 0;
   align-items: center;
   gap: 5px;
   min-width: 0;
@@ -25127,27 +25405,16 @@ button.task-assignee {
 .modal:is(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading > .icon-button {
   flex: none;
 }
-/* The move dialog's buttons get a row of their own below title and close
-   button, at every width, on one line: "„Seite“ öffnen" gives up width
-   (its page name ends in an ellipsis), "Abbrechen" and "Verschieben" never. */
-.modal.my-task-move-modal > .modal-heading {
-  flex-wrap: wrap;
-}
-.modal.my-task-move-modal > .modal-heading > .icon-button {
-  margin-left: auto;
-}
-.modal.my-task-move-modal .modal-heading-actions {
-  order: 2;
-  flex-basis: 100%;
+/* The move dialog's buttons stay on one line at every width: "„Seite“
+   öffnen" gives up width (its page name ends in an ellipsis), "Abbrechen"
+   and "Verschieben" never. */
+.my-task-move-modal > .modal-foot {
   flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-left: 0;
 }
-.modal.my-task-move-modal .modal-heading-actions > .button {
+.my-task-move-modal > .modal-foot > .button {
   flex: none;
 }
-.modal.my-task-move-modal .modal-heading-actions > .my-task-move-open {
+.my-task-move-modal > .modal-foot > .my-task-move-open {
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -25224,16 +25491,6 @@ button.task-assignee {
 }
 
 /* Following, readers, changes since the last visit. */
-.visited-section {
-  margin-top: 30px;
-}
-.visited-section h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-base);
-  margin: 0 0 10px;
-}
 .visited-list {
   display: flex;
   flex-wrap: wrap;
@@ -25279,12 +25536,28 @@ button.task-assignee {
   font-variant-numeric: tabular-nums;
   color: var(--secondary);
 }
-.readers-menu {
-  min-width: 260px;
-  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
-  overflow: auto;
+.readers-popover.meeting-popover {
+  width: 260px;
+}
+/* The panel around it shows that it is open. */
+.readers-menu:focus {
+  outline: none;
+}
+/* In the phone's sheet the title says "Gesehen von", and the names start
+   below it. */
+.meeting-popover-sheet > .readers-menu {
+  margin: 0 -8px;
+}
+.meeting-popover-sheet > .readers-menu > .menu-label {
+  display: none;
+}
+.readers-menu > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .readers-menu .menu-label {
+  margin: 0;
   padding: 6px 8px 4px;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -25294,7 +25567,7 @@ button.task-assignee {
 }
 .readers-menu .reader {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
@@ -25313,6 +25586,9 @@ button.task-assignee {
 .readers-menu .reader span {
   display: grid;
   line-height: 1.25;
+}
+.readers-menu .reader strong {
+  overflow-wrap: anywhere;
 }
 .readers-menu .reader small {
   color: var(--muted);
@@ -25352,6 +25628,19 @@ button.task-assignee {
   border-radius: 50%;
   background: var(--blue);
   flex: none;
+}
+@media (max-width: 600px) {
+  /* "Änderungen zeigen" below the text, which gets the width. */
+  .since-visit {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .since-visit > .text-button {
+    order: 1;
+    flex-basis: calc(100% - 18px);
+    min-height: var(--control-touch);
+    margin: 0 0 -8px 18px;
+  }
 }
 @keyframes since-visit-in {
   from {
@@ -25809,6 +26098,10 @@ button.task-assignee {
 .move-page-dialog {
   display: grid;
   gap: 14px;
+}
+/* With the grid's gap the 24 px every dialog has above its buttons. */
+.move-page-dialog > .modal-actions {
+  margin-top: 10px;
 }
 .move-page-note {
   margin: 0;
@@ -26471,7 +26764,12 @@ h3 .block-reactions {
   font-size: var(--text-md);
   color: var(--secondary);
   animation: since-visit-in 0.3s var(--ease-out);
+  /* At left: 50% it would only get half the window to lay itself out in. */
+  width: max-content;
   max-width: calc(100vw - 24px);
+}
+.focus-count {
+  white-space: nowrap;
 }
 .focus-count strong {
   color: var(--text);
@@ -26737,6 +27035,10 @@ h3 .block-reactions {
 .graph-sheet .graph-places > button {
   min-height: 44px;
 }
+/* Rows of 44 px need no gap, as the switches above them. */
+.graph-sheet .graph-places > [role="group"] {
+  gap: 0;
+}
 .graph-sheet .graph-days {
   justify-content: space-between;
 }
@@ -26746,7 +27048,8 @@ h3 .block-reactions {
     min-height: 44px;
   }
 }
-.graph-days select {
+/* In the bar only: in the sheet on phones it is a field like any other. */
+.graph-toolbar .graph-days .fp-select {
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -26794,19 +27097,7 @@ h3 .block-reactions {
 }
 /* Unlinked mentions below the backlinks. */
 .unlinked-mentions {
-  margin-bottom: 14px;
-}
-.unlinked-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--secondary);
-}
-.unlinked-toggle small {
-  color: var(--muted);
-  font-weight: 400;
+  margin: 18px 0 14px;
 }
 .unlinked-mentions ul {
   list-style: none;
@@ -26828,6 +27119,7 @@ h3 .block-reactions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 0;
   font-weight: 550;
   justify-self: start;
 }
@@ -26915,6 +27207,7 @@ h3 .block-reactions {
 }
 .clipper-settings .bookmarklet {
   width: fit-content;
+  color: var(--blue);
   cursor: grab;
   border-style: dashed;
 }
@@ -27122,13 +27415,12 @@ h3 .block-reactions {
   min-width: 52px;
   font-variant-numeric: tabular-nums;
 }
-.notebook-audio-menu {
+.notebook-menu.notebook-audio-menu {
   width: min(340px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   max-height: min(420px, 70dvh);
   overflow-y: auto;
 }
 .notebook-menu .notebook-audio-record {
-  justify-content: flex-start;
   font-weight: 550;
 }
 .notebook-audio-dot {
@@ -27167,14 +27459,11 @@ h3 .block-reactions {
   display: grid;
   min-width: 0;
 }
-.notebook-audio-name strong,
-.notebook-audio-name small {
+.notebook-audio-name strong {
   overflow: hidden;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.notebook-audio-name strong {
-  font-weight: 550;
 }
 .notebook-audio-name small {
   color: var(--secondary);
@@ -27194,6 +27483,12 @@ h3 .block-reactions {
 .notebook-menu .notebook-audio-actions .icon-button.danger {
   color: var(--danger);
 }
+@media (pointer: coarse), (max-width: 600px) {
+  .notebook-menu .notebook-audio-actions .icon-button {
+    width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+}
 @media (max-width: 640px) {
   .notebook-audio-bar {
     gap: 4px;
@@ -27203,8 +27498,12 @@ h3 .block-reactions {
   .notebook-audio-time.is-total {
     display: none;
   }
+  .notebook-audio-player {
+    flex-wrap: nowrap;
+  }
   .notebook-audio-scrub {
-    min-width: 80px;
+    flex-basis: 0;
+    min-width: 60px;
   }
 }
 
@@ -27316,9 +27615,8 @@ h3 .block-reactions {
     content: " (" attr(href) ")";
     display: inline;
     position: static;
-    width: auto;
     height: auto;
-    margin: 0;
+    padding: 0;
     background: none;
     mask: none;
     -webkit-mask: none;
@@ -27474,6 +27772,12 @@ h3 .block-reactions {
 .wb-stamp-choice {
   font-size: var(--text-lg);
   line-height: 1;
+}
+@media (pointer: coarse) {
+  .wb-stamp-choice {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
 }
 .wb-menu-hint {
   grid-column: 1 / -1;
@@ -27660,7 +27964,7 @@ h3 .block-reactions {
   width: 90%;
   height: 90%;
 }
-.wb-media-search .journal-layout {
+.wb-media-search > .segmented {
   margin-bottom: 10px;
 }
 .wb-media-query {
@@ -27998,7 +28302,7 @@ h3 .block-reactions {
 .js-current-actions {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-2);
 }
 /* The current template's preview. */
 .js-current .journal-template-preview {
@@ -28022,16 +28326,14 @@ h3 .block-reactions {
   border-radius: var(--radius-md);
   background: var(--bg);
 }
-.js-trackers input,
-.js-trackers select {
+.js-trackers :is(input, .fp-select) {
   min-width: 0;
   padding: 6px 9px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.js-trackers input:focus,
-.js-trackers select:focus {
+.js-trackers :is(input:focus, .fp-select:focus-within) {
   border-color: var(--blue);
   outline: none;
 }
@@ -28190,7 +28492,7 @@ h3 .block-reactions {
   .js-trackers li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .js-trackers select,
+  .js-trackers .fp-select,
   .js-trackers .js-unit {
     grid-column: 1;
   }
@@ -28627,7 +28929,7 @@ h3 .block-reactions {
   margin-left: auto;
   min-width: 0;
 }
-/* Text buttons (Cancel, Move) need air between them. */
+/* Text buttons (Discard, Publish) need air between them. */
 .modal-heading-actions:has(> :is(.button, .ui-button)) {
   gap: var(--space-2);
 }
@@ -29062,41 +29364,12 @@ h3 .block-reactions {
 .login-form .button {
   margin-top: 4px;
 }
-.login-card > .button + .button,
-.login-card > .button + a.button {
-  margin-top: 10px;
-}
-.login-or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 14px 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.login-or::before,
-.login-or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-.login-card .login-switch {
-  margin: 18px 0 0;
-  font-size: var(--text-md);
-}
 .login-switch .text-button {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--blue);
 }
 /* In the apps: the sign-in in the system browser, for password managers. */
-.login-card .login-browser {
-  margin: 0 0 14px;
-  font-size: var(--text-md);
-  line-height: 1.5;
-  color: var(--muted);
-}
 .login-browser a {
   display: inline-flex;
   align-items: center;
@@ -29178,17 +29451,6 @@ h3 .block-reactions {
   margin-top: 8px;
 }
 /* Plain http (components/plain-http-note.tsx): one quiet note, no alarm. */
-.login-card .login-http-note {
-  display: flex;
-  gap: 8px;
-  margin: 18px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  text-align: left;
-}
 .login-http-note > svg {
   flex: none;
   margin-top: 2px;
@@ -29538,7 +29800,7 @@ h3 .block-reactions {
   z-index: var(--z-viewer);
   display: flex;
   flex-direction: column;
-  background: color-mix(in srgb, var(--paint-grey-20) 92%, transparent);
+  background: var(--paint-grey-20);
   animation: fade-in var(--motion-base) var(--ease-standard) both;
 }
 .pdf-viewer-bar {
@@ -29625,7 +29887,6 @@ h3 .block-reactions {
   color: var(--paint-grey-95-2);
 }
 @media (max-width: 600px) {
-  .pdf-viewer-zoom,
   .pdf-viewer-pages {
     display: none;
   }
@@ -29773,7 +30034,8 @@ h3 .block-reactions {
   margin: 0 2px;
   border-radius: 50%;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  /* From the text colour: black shows on the dark dialog too. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent);
 }
 /* A swatch keeps its colour under the pointer and the pen (#404: it turned
    grey, which looked like picking grey); hover is a ring instead. */
@@ -29781,7 +30043,7 @@ h3 .block-reactions {
   .annotator-tools .annotator-color:hover:not(:disabled) {
     background: var(--swatch);
     box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.15),
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent),
     0 0 0 2px var(--border);
   }
 }
@@ -30052,12 +30314,6 @@ h3 .block-reactions {
     background: var(--light-12);
   }
 }
-.ink-selection-hint {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  color: var(--paint-grey-75-2);
-}
 /* Lasso selection: corner and rotation handles, the bar's style menu,
    "In Text umwandeln" with the AI (components/ink/ink-selection-bar.tsx,
    components/ink/ai-convert.tsx). */
@@ -30091,6 +30347,10 @@ h3 .block-reactions {
 }
 .ink-bar-scroll::-webkit-scrollbar {
   display: none;
+}
+/* The fade while more lies beyond the edge (fadeAtEnd), in the bar's colour. */
+.ink-bar-scroll::after {
+  --ink-bar-bg: var(--bar-dark);
 }
 .ink-bar-scroll > * {
   flex: none;
@@ -30136,6 +30396,12 @@ h3 .block-reactions {
 }
 .ink-selection-colors .ink-swatch {
   margin: 0;
+}
+/* Seven of them, "No fill" included, in one row of the menu. */
+.ink-selection-bar .ink-selection-colors .ink-swatch {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
 }
 .ink-selection-widths {
   display: flex;
@@ -30419,6 +30685,46 @@ h3 .block-reactions {
   box-shadow: 0 12px 32px var(--shade-25);
   font-size: var(--text-base);
 }
+/* On phones in a bottom sheet (components/ink/ink-sheet.tsx): the sheet has
+   the frame, its entries the look of the other menus' rows. */
+.ink-sheet > .ink-menu {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ink-sheet > .notebook-menu > button:not(.danger) {
+  color: var(--secondary);
+}
+.ink-sheet .ink-menu :is(button:not(.ink-swatch), .ink-text-size-field label, .color-picker-hex input) {
+  min-height: var(--control-touch);
+}
+.ink-sheet :is(.ink-text-size-field button, .color-picker-eyedropper) {
+  min-width: var(--control-touch);
+}
+/* 36 px to see, 44 px to hit. */
+.ink-sheet :is(.ink-selection-colors, .color-picker-recent) {
+  gap: var(--space-2);
+}
+.ink-sheet .ink-swatch {
+  position: relative;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  margin: 0;
+}
+.ink-sheet .ink-swatch::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.ink-sheet .ink-swatch.active {
+  outline-color: var(--blue);
+}
 .ink-menu label {
   display: flex;
   align-items: center;
@@ -30568,7 +30874,7 @@ h3 .block-reactions {
   max-height: 50vh;
   overflow-y: auto;
 }
-.ink-toolbar .ink-versions button {
+:is(.ink-toolbar, .ink-sheet) .ink-versions button {
   display: grid;
   justify-items: start;
   gap: 2px;
@@ -30660,15 +30966,37 @@ h3 .block-reactions {
   padding: 4px;
   color: inherit;
 }
+/* The sheet of the header's "…" (components/pdf-more-menu.tsx) lies over the
+   viewer it belongs to, as does the 3D viewer's "Ansicht". */
+.modal:is(.pdf-more-sheet, .ink-sheet, .viewer3d-sheet),
+.modal-overlay:has(+ :is(.pdf-more-sheet, .ink-sheet, .viewer3d-sheet)) {
+  z-index: calc(var(--z-viewer) + 1);
+}
 @media (max-width: 600px) {
-  .pdf-viewer-annotate span,
-  .pdf-viewer-fit {
+  /* Four buttons a finger hits, the rest of the width for the file's name. */
+  .pdf-viewer-bar {
+    padding-right: var(--space-1);
+  }
+  .pdf-viewer-bar > strong {
+    flex: 1;
+  }
+  .pdf-viewer-actions {
+    gap: 0;
+  }
+  .pdf-viewer-actions :is(.icon-button, .pdf-viewer-annotate) {
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .pdf-viewer-annotate span {
     display: none;
   }
   .pdf-viewer-annotate {
-    padding: 0 9px;
+    margin-right: 0;
+    padding: 0;
   }
   .ink-toolbar {
+    --bar-end: 8px;
     flex-wrap: nowrap;
     gap: 4px 6px;
     padding: 4px 8px;
@@ -30685,7 +31013,6 @@ h3 .block-reactions {
     right: -8px;
     padding: 0 8px 0 6px;
     background: var(--ink-bar-bg);
-    box-shadow: -10px 0 10px -6px var(--ink-bar-bg);
   }
 }
 
@@ -31103,7 +31430,7 @@ h3 .block-reactions {
 .metric-value {
   margin-top: 4px;
   color: var(--text);
-  font: var(--font-display-weight) var(--display-xl)/1.05 var(--font-display);
+  font: 600 var(--display-xl)/1.05 var(--font-ui);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -31630,18 +31957,6 @@ h3 .block-reactions {
   gap: var(--space-1);
   margin-bottom: 0;
 }
-/* Always whole at the dialog's foot (phones: app/mobile-ux.css), not cut by
-   its edge while the rule is longer than the window. */
-@media (min-width: 768px) {
-  .modal > .automation-editor > .modal-actions {
-    position: sticky;
-    bottom: calc(-1 * var(--modal-pad-bottom));
-    z-index: 2;
-    margin: 0 0 calc(-1 * var(--modal-pad-bottom));
-    padding: var(--space-3) 0 var(--modal-pad-bottom);
-    background: var(--modal-bg);
-  }
-}
 .automation-row {
   display: flex;
   flex-wrap: wrap;
@@ -31659,6 +31974,13 @@ h3 .block-reactions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
+}
+.check-grid .checkbox-label,
+.check-grid + .checkbox-label {
+  margin-bottom: 0;
+}
+.check-grid + .checkbox-label {
+  margin-top: 4px;
 }
 .workflow-matrix-wrap {
   overflow-x: auto;
@@ -31688,8 +32010,12 @@ h3 .block-reactions {
 }
 .workflow-statuses summary {
   display: flex;
+  align-items: center;
   gap: 10px;
   cursor: pointer;
+}
+.workflow-statuses summary::before {
+  margin-inline-end: 0;
 }
 
 /* ---------- Subtasks (lib/subtasks.ts) ---------- */
@@ -31838,7 +32164,7 @@ h3 .block-reactions {
   margin-bottom: 8px;
 }
 .record-time-head strong {
-  font: var(--font-display-weight) var(--display-md)/1 var(--font-display);
+  font: 600 var(--display-md)/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 .record-time-head .button {
@@ -32713,6 +33039,8 @@ h3 .block-reactions {
   .my-tasks-group li.my-record > input[type="checkbox"] {
     grid-row: 1;
     grid-column: 1;
+    /* In the middle of the 24 px a task's box takes. */
+    margin-left: 4px;
     margin-right: 7px;
   }
   .my-tasks-group li.my-record > .my-record-main {
@@ -32869,7 +33197,8 @@ h3 .block-reactions {
 
 .diff-restore {
   float: right;
-  margin-left: 10px;
+  /* On the line of the text it floats beside. */
+  margin: -4px 0 0 10px;
   font-size: var(--text-sm);
 }
 
@@ -32981,7 +33310,7 @@ h3 .block-reactions {
 }
 .survey-question > input,
 .survey-question > textarea,
-.survey-dropdown select,
+.survey-dropdown .fp-select,
 .survey-dropdown input {
   width: 100%;
   max-width: 520px;
@@ -33698,7 +34027,7 @@ h3 .block-reactions {
   display: grid;
 }
 .result-hero strong {
-  font: var(--font-display-weight) var(--display-xl)/1 var(--font-display);
+  font: 600 var(--display-xl)/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 .result-hero span {
@@ -33736,18 +34065,21 @@ h3 .block-reactions {
   margin: 0;
   font-size: var(--text-base);
 }
+/* One grid for all rows: every bar starts and ends at the same place, and the
+   labels take no more room than the longest one. */
 .result-bars {
   display: grid;
-  gap: 6px;
+  grid-template-columns: fit-content(min(45%, 200px)) minmax(60px, 1fr) auto;
+  gap: 6px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .result-bars li {
   display: grid;
-  grid-template-columns: minmax(80px, 200px) minmax(60px, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
   font-size: var(--text-md);
 }
 .result-label {
@@ -33940,6 +34272,8 @@ h3 .block-reactions {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
+  /* As tall as the row, its two lines together. */
+  align-content: center;
   gap: 2px 10px;
   margin: 0;
   padding: 10px 12px;
@@ -34044,11 +34378,17 @@ h3 .block-reactions {
   outline-offset: -2px;
 }
 /* Segments as toggle buttons (aria-pressed: collections, the security
-   centre, restarts, study optimisation) look like the label/radio ones
-   (#736): one base and one pressed state, light and dark. Tabs
-   (role="tab", .sh-tabs) are styled on their own. */
+   centre, restarts, study optimisation, the journal) or as tabs (the
+   whiteboard's dialogs) look like the label/radio ones (#736): one base and
+   one pressed state, light and dark. The share dialog's tabs (.sh-tabs) are
+   styled on their own. */
+:where(.segmented) > button {
+  padding: 6px 14px;
+  font-size: var(--text-md);
+}
 .segmented > button[aria-pressed],
-.segmented > button[role="radio"] {
+.segmented > button[role="radio"],
+.segmented:not(.sh-tabs) > button[role="tab"] {
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -34058,7 +34398,8 @@ h3 .block-reactions {
 }
 .segmented label[data-active="true"],
 .segmented > button[aria-pressed="true"],
-.segmented > button[aria-checked="true"] {
+.segmented > button[aria-checked="true"],
+.segmented:not(.sh-tabs) > button[aria-selected="true"] {
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px var(--shade-14);
@@ -34190,6 +34531,13 @@ h3 .block-reactions {
 }
 .focus-bar {
   bottom: calc(18px + var(--safe-bottom));
+}
+/* While one types on a phone the bar stands above "Hide keyboard", which lay
+   on its ✕ – and above a keyboard that covers the page's end. */
+html.keyboard-docked:has(.hide-keyboard-fab) .focus-bar {
+  top: calc(var(--keyboard-visible-end) - 44px - 8px - 8px);
+  bottom: auto;
+  translate: -50% -100%;
 }
 /* In focus mode a toast rises above the bar (48 px high, 57 px on touch
    screens) instead of covering it (#688) – unless it stands above the
@@ -34697,9 +35045,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: -2px 0 2px;
   font-size: var(--text-md);
 }
-.login-card .login-options {
-  margin-bottom: 12px;
-}
 .login-form .login-remember,
 .login-remember {
   margin: 0;
@@ -34760,7 +35105,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .setting-rows > .setting-note {
   margin: 0;
-  padding: 12px 22px;
+  padding: 12px var(--card-inset);
   border-top: 1px solid var(--border);
   color: var(--secondary);
   font-size: var(--text-md);
@@ -34773,10 +35118,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 /* Offline & Geräte (#417): the storage budget's meter and the storage per
    space with "Keep offline" per space. */
 .setting-rows > .offline-budget {
-  padding: 0 22px 14px;
+  padding: 0 var(--card-inset) 14px;
 }
 .setting-rows > .offline-spaces {
-  padding: 12px 22px;
+  padding: 12px var(--card-inset);
   border-top: 1px solid var(--border);
   overflow-x: auto;
 }
@@ -34832,7 +35177,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   top: 0;
   right: 0;
   left: 0;
-  padding: 10px 22px;
+  padding: 10px var(--card-inset);
   border-block: 1px solid var(--border);
   background: var(--bg);
   box-shadow: 0 6px 12px -10px var(--shade-25);
@@ -34875,13 +35220,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .setting-group-actions:not(:has(> :not(.save-state.idle))) {
   display: none;
 }
-.webhook-actions a.button,
-.webhook-editor-head a.button,
-.webhook-editor-actions a.button,
-.clipper-settings a.button:not(.bookmarklet) {
-  color: var(--text);
-}
-.setting-control .save-state:empty {
+.setting-control .save-state:empty,
+.ws-item-controls > .save-state:empty {
   display: none;
 }
 /* An error goes under the field and wraps there instead of taking the
@@ -35011,7 +35351,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   grid-template-columns: minmax(0, 1fr) repeat(3, 96px);
   align-items: center;
   gap: 8px 12px;
-  padding: 12px 22px;
+  padding: 12px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .notif-head {
@@ -35126,6 +35466,11 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   min-height: 38px;
   color: var(--text);
 }
+.api-token-checks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
 .api-token-option {
   display: grid;
   flex: 1 1 260px;
@@ -35175,7 +35520,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .webhook-item-main {
@@ -35345,7 +35690,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 10px 22px 14px;
+  padding: 10px var(--card-inset) 14px;
   border-top: 1px solid var(--border);
 }
 .calendar-sync-mapping {
@@ -35362,11 +35707,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .calendar-sync-unsynced {
   display: block;
   font-size: var(--text-md);
-}
-.calendar-sync-mapping-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
 }
 /* The syncs of a database in its "Kalender-Sync" dialog (#964). */
 .calendar-sync-current {
@@ -35604,24 +35944,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   color: var(--secondary);
 }
 
-/* Sign-in and sign-up fit the screen without scrolling: tighter spacing,
-   and on short screens the logo and the tagline give way to the form. */
+/* Sign-in and sign-up fit the screen without scrolling: tighter spacing. */
 .login {
   padding: 24px 32px;
-}
-.login-card {
-  padding: 32px 36px 28px;
-}
-.login-card .login-mark {
-  margin-bottom: 16px;
-}
-.login-card h1 {
-  font-size: var(--display-lg);
-  margin-bottom: 10px;
-}
-.login-card > p {
-  line-height: 1.55;
-  margin-bottom: 20px;
 }
 .login-form {
   gap: 12px;
@@ -35634,46 +35959,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .login-form .button {
   margin-top: 2px;
 }
-.login-card > .button + .button,
-.login-card > .button + a.button,
-.login-card > a.button + a.button {
-  margin-top: 8px;
-}
-.login-or {
-  margin: 12px 0;
-}
-.login-card .login-switch {
-  margin-top: 14px;
-}
-.login-card small {
-  margin-top: 16px;
-}
 .login footer {
   margin-top: 16px;
-}
-@media (max-height: 940px) {
-  .login-card .login-mark {
-    display: none;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-  }
 }
 @media (max-height: 700px) {
   .login {
     padding-top: 16px;
     padding-bottom: 12px;
-  }
-  .login-card {
-    padding: 22px 28px 20px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-    margin-bottom: 6px;
-  }
-  .login-card > p {
-    font-size: var(--text-md);
-    margin-bottom: 14px;
   }
   .login-form {
     gap: 9px;
@@ -35681,36 +35973,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .login-form input {
     padding: 8px 11px;
   }
-  .login footer,
-  .login-card > small {
+  .login footer {
     display: none;
   }
 }
 @media (max-width: 700px) {
   .login {
     padding: max(16px, var(--safe-top, 0px)) 16px max(14px, var(--safe-bottom, 0px));
-  }
-  .login-brand {
-    margin-bottom: 14px;
-  }
-  .login-card {
-    padding: 24px 20px 20px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-  }
-}
-@media (max-width: 700px) and (max-height: 700px) {
-  .login-brand {
-    margin-bottom: 10px;
-    font-size: var(--text-xl);
-  }
-  .login-card h1 {
-    font-size: var(--display-sm);
-  }
-  /* The tagline is a greeting; the form matters more on a small phone. */
-  .login-card > p:not(.login-switch) {
-    display: none;
   }
 }
 
@@ -35824,6 +36093,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex-wrap: wrap;
   max-width: 100%;
 }
+/* Stacked, every choice is as wide as the control. */
+.onboarding-fields .segmented > label {
+  flex: 1 1 auto;
+}
 .onboarding-label {
   display: block;
   margin-bottom: 6px;
@@ -35926,7 +36199,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: grid;
   justify-items: end;
   gap: 8px;
-  width: min(420px, 100%);
+  /* As wide as that also where the column asks for the content's width. */
+  width: 420px;
+  max-width: 100%;
 }
 .ai-model-row {
   display: flex;
@@ -36009,7 +36284,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex: 1 1 240px;
   min-width: 0;
 }
-.ai-rule-add > :first-child select,
 .ai-rule-add > :first-child button {
   width: 100%;
 }
@@ -36052,12 +36326,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   font-size: var(--text-sm);
 }
 .ai-key-note {
-  margin: 0 22px 14px;
+  margin: 0 var(--card-inset) 14px;
 }
 /* Several saved providers (components/ai-saved-providers.tsx): the row above
    the note already has the card's padding. */
 .ai-providers-note {
-  margin: 0 22px 14px;
+  margin: 0 var(--card-inset) 14px;
   font-size: var(--text-sm);
 }
 /* The dialog is too narrow for a label beside its field, as on phones. */
@@ -36066,6 +36340,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-provider-rows .setting-control {
   justify-content: flex-start;
+}
+.ai-provider-rows .setting-control > :is(input:not([type="checkbox"]), .fp-select) {
+  width: 100%;
 }
 @media (max-width: 860px) {
   .ai-providers .button {
@@ -36474,8 +36751,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-writer-ask textarea {
   flex: 1;
   min-width: 0;
+  /* As high as its text, up to six lines. */
+  min-height: 0;
+  max-height: 124px;
+  field-sizing: content;
   resize: none;
   border: 0;
+  box-shadow: none;
   background: transparent;
   padding: 5px 0;
   font-size: var(--text-md);
@@ -36513,6 +36795,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-writer-actions button.ai-writer-action {
   display: grid;
+  /* Beside a higher one (the tones, the language) its words stay together. */
+  align-content: start;
   justify-content: start;
   justify-items: start;
   width: 100%;
@@ -36555,6 +36839,34 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex-wrap: wrap;
   gap: 4px;
   padding: 0 9px 4px;
+}
+/* Chips in what the AI offers and proposes: to press (tones, properties to
+   insert) or to read (a person, a date, a property's type). */
+:is(.ai-writer-chips, .ai-field-references, .ai-proposal, .ai-action-tasks, .ai-plan-tasks, .ai-plan-tags) .chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+/* In a line of text a date stays in one piece. */
+:is(.ai-action-tasks, .ai-plan-tasks) .chip {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: 6px;
+}
+@media (hover: hover) {
+  :is(.ai-writer-chips, .ai-field-references) .chip:hover:not(:disabled) {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  :is(.ai-writer-chips, .ai-field-references) .chip {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
 }
 /* The pages the answer links (lib/ai/links.ts), under the preview. */
 .ai-writer-linked {
@@ -36634,6 +36946,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   border-collapse: collapse;
   margin: 0.5em 0;
   font-size: var(--text-md);
+  /* No column narrower than a word ("anywhere" above breaks in it); what is
+     wider then scrolls sideways. */
+  overflow-wrap: break-word;
 }
 .ai-preview th,
 .ai-preview td {
@@ -36697,6 +37012,24 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* The same on phones, in a sheet: up to six buttons at its foot, each row
+   as wide as the sheet. */
+.ai-writer-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* The sheet scrolls, not the answer in it. */
+.ai-writer-sheet .ai-preview {
+  max-height: none;
+}
+.modal-foot > .ai-writer-buttons {
+  flex: 1;
+}
+.modal-foot > .ai-writer-buttons > .button {
+  flex: 1 1 auto;
+  min-height: var(--control-touch);
 }
 .ai-footer {
   display: flex;
@@ -36791,8 +37124,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   z-index: 30;
   left: 0;
   top: 100%;
-  display: grid;
-  gap: 10px;
   width: min(440px, 100%);
   margin-top: 4px;
   padding: 12px;
@@ -36802,8 +37133,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   box-shadow: var(--shadow);
   font-size: var(--text-base);
 }
-.ai-title-popover:focus {
+/* What the popover and the phone's sheet show. */
+.ai-title-body,
+.ai-title-body form {
+  display: grid;
+  gap: 10px;
+}
+.ai-title-body:focus {
   outline: none;
+}
+.ai-title-body > .ai-device-chip {
+  justify-self: start;
 }
 /* A record's: below its title in the dialog, the dock or as a page. */
 .record-title-suggest {
@@ -36835,15 +37175,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0;
   color: var(--text);
 }
-.ai-title-popover form {
-  display: grid;
-  gap: 10px;
-}
 .ai-title-options {
   display: grid;
   gap: 4px;
 }
 .ai-title-option {
+  justify-content: flex-start;
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -36866,11 +37203,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-title-field {
   display: grid;
   gap: 4px;
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 .ai-title-field input {
   width: 100%;
+  color: var(--text);
   min-height: 34px;
   font-size: var(--text-base);
 }
@@ -36886,7 +37225,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   }
   .ai-title-option,
   .ai-title-field input {
-    min-height: 40px;
+    min-height: var(--control-touch);
   }
 }
 /* Quick capture's text field on phones (#1119, components/quick-capture.tsx):
@@ -37004,12 +37343,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-summary-panel {
   width: 340px;
 }
-.ai-summary-panel h3 {
+.ai-summary-panel > header > h2 {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.ai-summary-panel h3 svg {
+.ai-summary-panel > header > h2 svg {
   color: var(--blue);
 }
 .ai-summary-panel .ai-preview {
@@ -37996,6 +38335,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   overflow-wrap: anywhere;
 }
 .ai-plan-tasks {
+  display: grid;
+  gap: 4px;
   padding-left: 4px;
   list-style: none;
 }
@@ -38282,25 +38623,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     display: none !important;
   }
 }
-.ai-provider-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  color: var(--secondary);
-  font-size: var(--text-sm);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ai-provider-chip.local {
-  color: var(--accent-strong);
-  border-color: var(--blue-light);
-  background: var(--blue-light);
-}
 /* AI answers as Markdown (components/ai-markdown.tsx). */
 .ai-md {
   line-height: 1.55;
@@ -38484,26 +38806,29 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   background: var(--bg);
   min-width: 0;
 }
-.ai-action-list > li.blocked {
+/* The choice only: the reason below it is to be read. */
+.ai-action-list > li.blocked > label {
   opacity: 0.75;
 }
 .ai-action-list label {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  margin: 0;
+}
+.ai-action-list .error {
+  margin: 0;
 }
 .ai-action-title {
   margin: 0;
   font-weight: 600;
 }
 .ai-action-tasks {
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding-left: 4px;
   list-style: none;
-}
-.ai-action-tasks .chip {
-  margin-left: 6px;
 }
 .ai-action-cells {
   display: grid;
@@ -38603,6 +38928,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .related-pages-label {
   font-weight: 500;
 }
+/* "· 8": the dot as far from the number as from the label (the gap). */
+.related-pages-count {
+  word-spacing: 0.2em;
+}
 .related-pages.foldable :is(h2, h3) small {
   font-size: var(--text-sm);
 }
@@ -38650,9 +38979,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .record-lists-bottom:empty {
   display: none;
 }
-/* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
-   with the same chevron, in the look of "Nicht verlinkte Erwähnungen"
-   between them (.unlinked-toggle). */
+/* Below a page (#1201): "Verwandte Seiten · 3", "Nicht verlinkte
+   Erwähnungen · 2" and "Verlinkt von · 4" fold with the same chevron. */
 .backlinks .related-pages-toggle {
   gap: 6px;
   font-size: var(--text-md);
@@ -38828,9 +39156,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-}
-.ai-field-references .chip {
-  font-size: var(--text-sm);
 }
 .ai-field-run {
   margin-top: 4px;
@@ -39161,6 +39486,10 @@ td.ai-filled {
 @media (max-width: 767.98px) {
   .modal.shortcuts-dialog {
     --shortcuts-pad: 20px;
+  }
+  /* A sheet (app/mobile-ux.css) brings its own padding at the sides. */
+  .modal.modal-sheet.shortcuts-dialog {
+    padding-inline: 0;
   }
 }
 .modal.shortcuts-dialog > :not(.shortcuts-body, .modal-scroll-sentinel) {
@@ -39850,6 +40179,10 @@ td.ai-filled {
   height: 16px;
   margin: 0 var(--space-1);
   background: var(--border);
+}
+/* In a page's text the chips just fit in one line without them. */
+.document-editor .toolbar-divider {
+  display: none;
 }
 /* Phones: the chips wrap onto several lines, where a divider would dangle
    at a line's end; the gaps are enough there. */
@@ -40699,7 +41032,8 @@ tr:hover .row-open-mark,
   gap: 6px;
 }
 .page-review-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .page-review-form p.muted {
@@ -40726,11 +41060,25 @@ tr:hover .row-open-mark,
   background: var(--blue-light);
   color: var(--accent-strong);
 }
+/* For a finger: seven equal targets in one row, also at 360 px. */
+@media (pointer: coarse) {
+  .record-repeat-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, var(--control-touch)));
+    gap: 1px;
+  }
+  .record-repeat-days .chip {
+    justify-content: center;
+    min-height: var(--control-touch);
+    padding-inline: 0;
+  }
+}
 /* "Wiederholen …" in My tasks (#978, components/my-task-repeat-dialog.tsx):
    as "Besitzer und Prüfung" – rows in a group, the summary below, Cancel
    beside Save and "Wiederholung entfernen" apart on the left. */
 .my-task-repeat-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .my-task-repeat-form .sd-row-control > .fp-select {
@@ -40758,7 +41106,8 @@ tr:hover .row-open-mark,
 /* "Zuweisen …" in My tasks (#1089, components/my-task-assign-dialog.tsx):
    the people picker, then the buttons. */
 .my-task-assign-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 /* #1131: opened from a record's people chip, at the chip (its place from
@@ -40809,8 +41158,10 @@ tr:hover .row-open-mark,
 }
 .automation-schedule label {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
+  margin-bottom: 0;
   font-size: var(--text-md);
 }
 .automation-schedule input[type="number"] {
@@ -40902,7 +41253,7 @@ tr:hover .row-open-mark,
   overflow-y: auto;
 }
 .wf-picker-group {
-  padding: 8px 6px 3px;
+  padding: 8px 10px 3px;
   font-size: var(--text-xs);
   font-weight: 650;
   color: var(--muted);
@@ -41127,8 +41478,9 @@ tr:hover .row-open-mark,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 2.6rem;
+  font-weight: 600;
   line-height: 1.05;
   color: var(--text);
   text-decoration: none;
@@ -41278,6 +41630,7 @@ tr:hover .row-open-mark,
   gap: 10px;
 }
 .dashboard-ai label {
+  margin: 0;
   font-weight: 600;
 }
 .dashboard-ai textarea {
@@ -41861,8 +42214,9 @@ tr:hover .row-open-mark,
 }
 /* A row right above the keyboard ends before the button: it lay on what
    stands at the row's end (send, the icons). What scrolls in it: chat.css,
-   mail.css. */
-html.keyboard-docked:has(.hide-keyboard-fab) :is(.chat-composer:focus-within .chat-composer-bar, .mail-compose-foot, .ai-ask-composer:focus-within .ai-ask-tools, .call-chat-form:focus-within) {
+   mail.css. A chat's composer also while one types elsewhere in the chat;
+   a call's topic stands at the top, away from the button. */
+html.keyboard-docked:has(.hide-keyboard-fab) :is(.chat-composer:not(.chat-call-announce *) .chat-composer-bar, .mail-compose-foot, .ai-ask-composer:focus-within .ai-ask-tools, .call-chat-form:focus-within) {
   padding-right: calc(var(--control-touch) + var(--space-3));
 }
 /* A dialog leaves a strip at its end for the button above (design review): otherwise it covered the dialog's main button at the bottom
@@ -42156,7 +42510,8 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
 /* Aliases of a page (components/page-aliases.tsx) and the alias a search
    or mention hit was found by. */
 .page-aliases-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .page-aliases-form > p {
@@ -42325,6 +42680,9 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
+.time-report-rate-list legend {
+  padding: 0 var(--space-1);
+}
 .time-report-rate-list label {
   display: grid;
   grid-template-columns: 1fr 90px auto;
@@ -42418,6 +42776,13 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
   left: 50%;
   width: 960px;
   transform-origin: center center;
+}
+/* Upright (a phone in the hand): fewer words to a line and letters to read,
+   not the wide slide made small. */
+@media screen and (orientation: portrait) {
+  .presentation-body .presentation-slide {
+    width: 520px;
+  }
 }
 .presentation-slide.animate {
   animation: presentation-in 0.3s ease-out;
@@ -42829,7 +43194,6 @@ body:not(.print-view) .presentation-print {
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  --group-line: var(--opt-fg);
 }
 .frame-tab-group-name {
   min-width: 0;
@@ -43286,12 +43650,16 @@ html.split-resizing.split-resizing-stacked * {
   padding: 4px;
   color: var(--secondary);
 }
+/* No combination, nothing to remove: the place stays, so the rows line up. */
+.shortcut-no-remove {
+  visibility: hidden;
+}
 .shortcut-custom,
 .shortcut-fixed {
   margin-left: 6px;
   padding: 1px 5px;
   border-radius: var(--radius-xs);
-  font-size: var(--badge-text);
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -43620,71 +43988,6 @@ html.split-resizing.split-resizing-stacked * {
   margin: 0 0 10px;
   padding-left: 20px;
 }
-/* AFFiNE (#167): documents with one link to them below the linking one. */
-.import-sources-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.import-sources-option-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.import-sources-option-text small {
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-.import-sources-option .switch {
-  flex-shrink: 0;
-}
-/* PDFs only recognised (#936): as file pages or as notebooks. */
-.import-sources-pdf-as {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.import-sources-pdf-as legend {
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-.import-sources-pdf-as-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 400;
-}
-.import-sources-pdf-as-option.chosen {
-  border-color: var(--blue);
-  background: var(--blue-light);
-}
-.import-sources-pdf-as-option input[type="radio"] {
-  flex: none;
-  margin-top: 3px;
-}
-.import-sources-pdf-as-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.import-sources-pdf-as-option small {
-  color: var(--secondary);
-}
 .import-sources-warnings {
   color: var(--muted);
   font-size: var(--text-md);
@@ -43767,7 +44070,7 @@ html.split-resizing.split-resizing-stacked * {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 14px;
-  padding: 12px 16px;
+  padding: 12px var(--card-inset);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -43933,7 +44236,7 @@ html.split-resizing.split-resizing-stacked * {
 .admin-counts > div {
   display: grid;
   gap: 2px;
-  padding: 12px 22px;
+  padding: 12px var(--card-inset);
   background: var(--bg);
 }
 .admin-counts dt {
@@ -43964,7 +44267,7 @@ html.split-resizing.split-resizing-stacked * {
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 18px 22px 14px;
+  padding: 18px var(--card-inset) 14px;
 }
 .admin-users-tools {
   display: flex;
@@ -44019,21 +44322,21 @@ html.split-resizing.split-resizing-stacked * {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 0 22px 14px;
+  padding: 0 var(--card-inset) 14px;
 }
 .admin-list-card .responsive-table th:first-child,
 .admin-list-card .responsive-table td:first-child {
-  padding-left: 22px;
+  padding-left: var(--card-inset);
 }
 .admin-list-card .responsive-table th:last-child,
 .admin-list-card .responsive-table td:last-child {
-  padding-right: 22px;
+  padding-right: var(--card-inset);
 }
 .admin-list-card .responsive-table tr:last-child td {
   border-bottom: 0;
 }
 .admin-list-card .settings-empty {
-  margin: 0 22px 18px;
+  margin: 0 var(--card-inset) 18px;
 }
 .admin-more {
   display: flex;
@@ -44046,7 +44349,7 @@ html.split-resizing.split-resizing-stacked * {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 22px;
+  padding: 10px var(--card-inset);
   border-top: 1px solid var(--border);
   background: var(--blue-light);
 }
@@ -44055,7 +44358,7 @@ html.split-resizing.split-resizing-stacked * {
   font-size: var(--text-md);
 }
 .admin-users .settings-empty {
-  margin: 0 22px 18px;
+  margin: 0 var(--card-inset) 18px;
 }
 /* Usage of a workspace: text and a small bar. */
 .admin-usage {
@@ -44094,18 +44397,11 @@ html.split-resizing.split-resizing-stacked * {
 }
 @container main (max-width: 767.98px) {
   .admin-status {
-    padding: 12px 14px;
-  }
-  .admin-status {
     grid-template-columns: minmax(0, 1fr);
   }
   .admin-status-action {
     grid-column: 1;
     grid-row: auto;
-  }
-  .admin-users-head,
-  .admin-filters {
-    padding-inline: 16px;
   }
   .admin-users-tools,
   .admin-search,
@@ -44118,20 +44414,17 @@ html.split-resizing.split-resizing-stacked * {
   .admin-search {
     min-height: 44px;
   }
-  .admin-bulk {
-    padding-inline: 16px;
-  }
   .admin-bulk strong {
     flex-basis: 100%;
   }
   .admin-counts > div {
-    padding: 10px 16px;
+    padding: 10px var(--card-inset);
   }
   .admin-list-card .responsive-table {
     border-top: 1px solid var(--border);
   }
   .admin-list-card .responsive-table tr {
-    padding: 10px 16px;
+    padding: 10px var(--card-inset);
   }
   .admin-list-card .responsive-table tr:last-child {
     border-bottom: 0;
@@ -44147,10 +44440,6 @@ html.split-resizing.split-resizing-stacked * {
   .admin-list-card .responsive-table td > * {
     min-width: 0;
     text-align: right;
-  }
-  .admin-list-card .settings-empty,
-  .admin-users .settings-empty {
-    margin-inline: 16px;
   }
   .admin-usage {
     min-width: 0;
@@ -44193,7 +44482,7 @@ html.split-resizing.split-resizing-stacked * {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 14px;
-  padding: 14px 22px;
+  padding: 14px var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .ws-item-icon {
@@ -44510,10 +44799,6 @@ html.split-resizing.split-resizing-stacked * {
   gap: 6px;
   max-width: 320px;
 }
-.setting-group a.button:not(.primary) {
-  color: var(--text);
-  text-decoration: none;
-}
 /* "Slack-Export importieren" (components/settings/user/slack-import.tsx):
    the preview's lists use the row's whole width. */
 .ws-stack.slack-import {
@@ -44560,6 +44845,12 @@ html.split-resizing.split-resizing-stacked * {
 .ws-form {
   display: grid;
   gap: 14px;
+}
+/* As a dialog's form a column: in a grid its buttons could not stay at the
+   dialog's foot, a sticky grid item never leaves its own row. */
+.modal > form.ws-form {
+  display: flex;
+  flex-direction: column;
 }
 .ws-form-inline {
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -44668,12 +44959,6 @@ label.ws-search input {
 .ws-modal-field {
   margin-bottom: 16px;
 }
-/* The space dialog: duplicate and delete apart from the fields. */
-.ws-modal-more {
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
 /* Gruppen & Rechte: one block per space, the groups indented below it. */
 .ws-space + .ws-space {
   border-top: 1px solid var(--border);
@@ -44688,7 +44973,7 @@ label.ws-search input {
   flex-wrap: wrap;
 }
 .setting-row.ws-sub {
-  padding-left: 44px;
+  padding-left: calc(var(--card-inset) * 2);
   border-top-style: dashed;
 }
 .setting-row.ws-sub label {
@@ -44701,7 +44986,7 @@ label.ws-search input {
 .ws-space-state {
   display: flex;
   justify-content: flex-end;
-  padding: 0 22px 10px;
+  padding: 0 var(--card-inset) 10px;
 }
 /* SSO groups → role and group (components/sso-mappings.tsx), in the
    administration and in Groups & permissions: the fields in a grid that
@@ -44740,10 +45025,10 @@ label.ws-search input {
   padding: 0;
 }
 .sso-mapping-list .responsive-table :is(th, td):first-child {
-  padding-left: 22px;
+  padding-left: var(--card-inset);
 }
 .sso-mapping-list .responsive-table :is(th, td):last-child {
-  padding-right: 22px;
+  padding-right: var(--card-inset);
 }
 .sso-mapping-list .responsive-table tr:last-child td {
   border-bottom: 0;
@@ -44773,7 +45058,7 @@ label.ws-search input {
 /* Below 860 px the table is a list of cards (settings-ui ResponsiveTable). */
 @container main (max-width: 767.98px) {
   .sso-mapping-list .responsive-table tr {
-    padding: 10px 22px;
+    padding: 10px var(--card-inset);
   }
   .sso-mapping-list .responsive-table :is(th, td):is(:first-child, :last-child) {
     padding-inline: 0;
@@ -44798,7 +45083,7 @@ label.ws-search input {
   .sso-mapping-list .responsive-table td.end {
     position: absolute;
     top: 2px;
-    right: 9px;
+    right: var(--card-inset);
     width: auto;
     padding: 0;
   }
@@ -44808,6 +45093,7 @@ label.ws-search input {
   .sso-mapping-list .responsive-table td.end .icon-button {
     width: 44px;
     height: 44px;
+    margin-inline-end: -14px;
   }
 }
 .settings-shell .workspace-icon-picker {
@@ -44836,6 +45122,10 @@ label.ws-search input {
   font-size: var(--text-sm);
   font-weight: 500;
 }
+.time-report-filter :is(.fp-select, input) {
+  color: var(--text);
+  font-size: var(--text-md);
+}
 .ws-time .time-report-bar {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -44856,7 +45146,6 @@ label.ws-search input {
   .ws-item {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    padding: 14px 16px;
   }
   .ws-item-controls {
     grid-column: 1 / -1;
@@ -44891,12 +45180,8 @@ label.ws-search input {
   .ws-buttons {
     justify-content: flex-start;
   }
-  .setting-row.ws-sub {
-    padding-left: 32px;
-  }
   .ws-space-state {
     justify-content: flex-start;
-    padding-inline: 16px;
   }
   .ws-time .time-report-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -44909,7 +45194,6 @@ label.ws-search input {
   .ws-item {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    padding: 14px 16px;
   }
   .ws-item-controls {
     grid-column: 1 / -1;
@@ -44944,12 +45228,8 @@ label.ws-search input {
   .ws-buttons {
     justify-content: flex-start;
   }
-  .setting-row.ws-sub {
-    padding-left: 32px;
-  }
   .ws-space-state {
     justify-content: flex-start;
-    padding-inline: 16px;
   }
   .ws-time .time-report-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -45055,8 +45335,11 @@ label.ws-search input {
   padding: 6px 10px;
   border-radius: var(--radius-md);
   text-align: left;
-  color: var(--text);
-  font-size: var(--text-base);
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.notebook-menu button.danger {
+  color: var(--danger);
 }
 @media (hover: hover) {
   .notebook-menu button:hover:not(:disabled) {
@@ -45065,6 +45348,12 @@ label.ws-search input {
 }
 .notebook-menu button:disabled {
   opacity: var(--disabled-opacity);
+}
+/* A tablet's menu; phones show a sheet. */
+@media (pointer: coarse) {
+  .notebook-menu button {
+    min-height: var(--control-touch);
+  }
 }
 .notebook-notice {
   display: flex;
@@ -45144,6 +45433,11 @@ label.ws-search input {
   inset: 0;
   border-radius: var(--radius-md);
 }
+/* Pressed, it does not give like other buttons: a scaled button would hold
+   its own ::after, and a click on the picture would miss it. */
+.notebook-thumb-open:is(:active, [data-pressing]):not(:disabled) {
+  scale: none;
+}
 .notebook-thumb-open:focus-visible {
   outline: none;
 }
@@ -45176,10 +45470,12 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
+/* On the sheet itself (120 px, centred), clear of the frame around the
+   current one. */
 .notebook-thumb-more {
   position: absolute;
-  top: 6px;
-  right: 2px;
+  top: 10px;
+  right: calc((100% - 120px) / 2 + 4px);
 }
 .notebook-thumb-more .icon-button {
   width: 28px;
@@ -45613,6 +45909,7 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 }
 .notebook-cell-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: 100%;
   height: 100%;
@@ -45722,9 +46019,6 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
 }
 .notebook-cell-tools .notebook-menu-anchor {
   margin-left: auto;
-}
-.notebook-cell-tools .notebook-menu button {
-  justify-content: flex-start;
 }
 /* In the side strip the menu button is at the top right: the ribbon left. */
 .notebook-thumb .notebook-ribbon {
@@ -45918,7 +46212,11 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   background: var(--blue-light);
   color: var(--text);
 }
+.notebook-peers ul:empty {
+  display: none;
+}
 .notebook-peers-empty {
+  margin: 0;
   padding: 8px;
   color: var(--secondary);
   font-size: var(--text-md);
@@ -46804,10 +47102,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   margin-bottom: 14px;
 }
 .home-widget .quick-section {
-  margin: 6px 0;
-}
-.home-widget .quick-section h2 {
-  margin-top: 0;
+  margin: 0;
 }
 .home-widget .quick-actions {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -47014,14 +47309,18 @@ svg.page-mark {
 .home-list li.home-agenda-task > .calendar-tick {
   width: auto;
   display: grid;
+  justify-self: start;
+  justify-items: start;
+  padding-left: 6px;
 }
+/* The box takes the place of the time (6 px padding, its width below, 9 px
+   gap, less the button's own 4 px): the names stand below each other. */
 .home-list li.home-agenda-task {
-  display: flex;
+  display: grid;
+  grid-template-columns: calc(4.7 * var(--text-sm) + 11px) minmax(0, 1fr);
   align-items: center;
 }
 .home-list li.home-agenda-task > button {
-  flex: 1;
-  width: auto;
   padding-left: var(--space-1);
 }
 .home-agenda-stale {
@@ -47040,9 +47339,10 @@ svg.page-mark {
   font-weight: 600;
   margin: 0 0 4px;
 }
+/* As wide as "12:30 PM", also in the larger text of phones. */
 .home-list li > button > span.home-agenda-time {
   flex: 0 0 auto;
-  min-width: 52px;
+  min-width: calc(4.7 * var(--text-sm));
   font-size: var(--text-sm);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -48313,6 +48613,7 @@ svg.page-mark {
 .wb-ai-menu > button {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
@@ -48444,13 +48745,13 @@ svg.page-mark {
   border-radius: var(--radius-xs);
   border: 1px solid var(--shade-12);
 }
+/* As long as its notes: the dialog scrolls, not a box in it that the
+   keyboard could not reach. */
 .wb-ai-preview {
   display: grid;
   gap: 6px;
-  max-height: 220px;
   margin: 0;
   padding: 0;
-  overflow: auto;
   list-style: none;
 }
 .wb-ai-preview li {
@@ -48521,9 +48822,10 @@ svg.page-mark {
   }
 }
 /* Administration → Users: the status filter as a row of buttons with their
-   counts (scrolls sideways on phones). */
+   counts (scrolls sideways on phones, wraps where there is room). */
 .admin-user-filters {
   display: flex;
+  flex-wrap: wrap;
   flex: 1 1 100%;
   gap: 6px;
   overflow: auto hidden;
@@ -48532,11 +48834,17 @@ svg.page-mark {
   /* A scrolling row clips on both axes: room for the pills' borders and
      focus ring (on iPhone the bottom edge was cut by a fraction of a
      pixel), taken back from the layout by the negative margin. */
-  padding: 3px 2px;
-  margin: -3px -2px;
+  --bar-end: 2px;
+  padding: 3px var(--bar-end);
+  margin: -3px calc(-1 * var(--bar-end));
 }
 .admin-user-filters::-webkit-scrollbar {
   display: none;
+}
+@container main (max-width: 767.98px) {
+  .admin-user-filters {
+    flex-wrap: nowrap;
+  }
 }
 .admin-user-filter {
   display: inline-flex;
@@ -48813,7 +49121,7 @@ svg.page-mark {
 }
 /* The section's own lists and tables keep the card's inner margin. */
 .security-center .setting-rows {
-  padding: 0 22px 20px;
+  padding: 0 var(--card-inset) 20px;
 }
 .security-cell-actions {
   display: inline-flex;
@@ -48822,7 +49130,7 @@ svg.page-mark {
 }
 @container main (max-width: 600px) {
   .security-center .setting-rows {
-    padding: 0 14px 16px;
+    padding: 0 var(--card-inset) 16px;
   }
 }
 .security-export {
@@ -48890,7 +49198,7 @@ svg.page-mark {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 14px 16px;
-  padding: 4px 2px;
+  padding: 4px 0;
 }
 .security-incidents {
   list-style: none;
@@ -49162,7 +49470,13 @@ svg.page-mark {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 8px;
+}
+/* What is blocked, with its button on a line of its own. */
+.security-actions > .security-cell-actions {
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
 }
 .security-actions .text-button.danger,
 .security-center .text-button.danger {
@@ -49295,7 +49609,7 @@ svg.page-mark {
   gap: 18px;
 }
 .my-security .setting-rows {
-  padding: 0 22px 20px;
+  padding: 0 var(--card-inset) 20px;
 }
 .my-security-meter {
   height: 6px;
@@ -49368,7 +49682,7 @@ svg.page-mark {
 }
 @container main (max-width: 600px) {
   .my-security .setting-rows {
-    padding: 0 14px 16px;
+    padding: 0 var(--card-inset) 16px;
   }
   .my-security-checks li {
     flex-wrap: wrap;
@@ -49407,7 +49721,7 @@ svg.page-mark {
 .messenger-form {
   display: grid;
   gap: 12px;
-  padding: 14px 22px 18px;
+  padding: 14px var(--card-inset) 18px;
   border-top: 1px solid var(--border);
 }
 .messenger-form label {
@@ -49420,7 +49734,7 @@ svg.page-mark {
   color: var(--muted);
 }
 .messenger-form input,
-.messenger-form select {
+.messenger-form .fp-select {
   width: 100%;
   max-width: 420px;
 }
@@ -49743,9 +50057,15 @@ svg.page-mark {
 .identity-list li span {
   overflow-wrap: anywhere;
 }
+/* Not a grid: its buttons could not stay in view there. */
 .step-up-form {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   background: transparent;
+}
+.step-up-form > .modal-actions {
+  margin-top: var(--space-1);
 }
 .step-up-form > p {
   margin: 0;
@@ -49770,6 +50090,7 @@ svg.page-mark {
 }
 .step-up-confirm .text-button {
   justify-self: start;
+  color: var(--blue);
 }
 .link-account-other {
   display: flex;
@@ -50122,6 +50443,10 @@ html.native-app body {
     background: var(--hover);
   }
 }
+/* Ink lies on paper, in the dark theme too: black ink stays visible. */
+.notebook-library-tile:has(> .notebook-library-ink) {
+  background: var(--white);
+}
 .notebook-library-tile:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
@@ -50294,34 +50619,17 @@ html.native-app body {
   stroke-width: 1;
 }
 .ink-shape-bar {
-  /* In the middle of the two sides shape-editor.tsx gives it. No transform:
-     its "Mehr" menu would be placed in the bar instead of the window, and
-     cut off at the edge of a drawing block. */
+  /* Centred on the shape by shape-editor.tsx, and inside the sheet. */
   width: max-content;
-  margin-inline: auto;
-  flex-wrap: nowrap;
-  /* The fill swatches open above the bar (.ink-shape-fills): the selection
-     bar's scrolling would clip them, and a click went to the shape below. */
-  overflow: visible;
 }
-.ink-shape-bar .ink-swatch {
+.ink-shape-bar .ink-bar-scroll > .ink-swatch {
   width: 22px;
   min-width: 22px;
   height: 22px;
 }
-.ink-shape-bar .ink-swatch.active {
+.ink-shape-bar .ink-bar-scroll > .ink-swatch.active {
   outline: 2px solid var(--paint-grey-95-2);
   outline-offset: 1px;
-}
-.ink-shape-fill-anchor {
-  position: relative;
-  display: grid;
-}
-.ink-shape-fills {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
 }
 .ink-swatch-none {
   background: linear-gradient(135deg, transparent 45%, var(--paint-red-60-2) 45% 55%, transparent 55%), var(--white) !important;
@@ -50560,16 +50868,11 @@ html.native-app body {
 .login-column .button.wide {
   margin: 0;
   min-height: 48px;
-  border-radius: var(--radius-lg);
   font-size: var(--text-base);
   font-weight: 600;
 }
 .login-column .button.wide.primary {
   min-height: 52px;
-}
-.login-column a.button.wide:not(.primary) {
-  color: var(--text);
-  text-decoration: none;
 }
 .login-last-used {
   margin: -4px 0 2px;
@@ -50796,7 +51099,6 @@ html.native-app body {
     --auth-glow-x: 72.73%;
   }
   /* The panel carries the logo and the instance's name. */
-  .auth-split .login-brand,
   .login-head-mark,
   .login-instance {
     display: none;
@@ -50806,11 +51108,6 @@ html.native-app body {
   }
   .login-head h1 {
     font-size: var(--display-xl);
-  }
-  .auth-split .login-card {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
   }
 }
 /* The other pages before signing in (components/auth-screen.tsx, #737):
@@ -50905,9 +51202,6 @@ html.native-app body {
   display: grid;
   gap: var(--space-2);
 }
-.auth-screen[data-screen="connect-app"] .button.wide {
-  border-radius: var(--radius-sm);
-}
 
 /* ---- Meeting block (#199, components/meeting-block.tsx) ---- */
 .meeting-block {
@@ -50921,13 +51215,15 @@ html.native-app body {
 .meeting-block.meeting-expanded {
   position: fixed;
   inset: 12px;
-  z-index: 60;
+  /* Over the page, under the dialogs and sheets it opens. */
+  z-index: calc(var(--z-modal-overlay) - 1);
   margin: 0;
   overflow: auto;
   box-shadow: var(--shadow);
 }
 .meeting-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .meeting-head-row {
@@ -51059,20 +51355,6 @@ html.native-app body {
 .meeting-panel p {
   margin: 0;
 }
-.meeting-choice {
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  text-align: start;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .meeting-choice:hover {
-    background: var(--hover);
-  }
-}
 .meeting-panel input:not([type]),
 .meeting-panel textarea,
 .meeting-panel select {
@@ -51113,7 +51395,10 @@ html.native-app body {
   align-items: center;
   column-gap: 10px;
   min-width: 0;
+  height: 100%;
   min-height: 44px;
+  /* Name and translation stay together in a tile as high as a longer one. */
+  align-content: center;
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--border);
@@ -51152,16 +51437,6 @@ html.native-app body {
   grid-column: 2;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-.meeting-settings label {
-  display: grid;
-  gap: 4px;
-  color: var(--secondary);
-}
-.meeting-settings-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .meeting-consent .meeting-consent-check {
   display: flex;
@@ -51312,16 +51587,20 @@ html.native-app body {
   color: var(--text);
   font-size: var(--text-md);
 }
-.meeting-tabs {
+.meeting-tabs,
+.meeting-tablist {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+}
+.meeting-tabs {
   border-bottom: 1px solid var(--border);
 }
-/* The tabs alone, laid out in the row beside "Frag diese Besprechung". */
-.meeting-tabs-list {
-  display: contents;
+/* Long tab names scroll; the question beside them keeps its place. */
+.meeting-tablist {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .meeting-tabs button {
   display: inline-flex;
@@ -51333,13 +51612,21 @@ html.native-app body {
   background: none;
   color: var(--secondary);
   font: 500 var(--text-md) var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
+}
+.meeting-tablist button {
+  flex: none;
+}
+.meeting-tablist button:focus-visible {
+  outline-offset: -2px;
 }
 .meeting-tabs button.active {
   border-bottom-color: var(--blue);
   color: var(--text);
 }
 .meeting-tabs .meeting-ask-toggle {
+  flex: none;
   margin-inline-start: auto;
 }
 .meeting-ask form {
@@ -51606,7 +51893,9 @@ p[data-segment][data-edited]::before {
 }
 .meeting-event-time {
   flex: none;
-  width: 58px;
+  /* "12:30 PM" on one line. */
+  width: 5em;
+  white-space: nowrap;
   color: var(--secondary);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -51652,6 +51941,13 @@ p[data-segment][data-edited]::before {
 .meeting-content {
   margin-top: 4px;
 }
+/* Touch: the handles of the blocks inside stand beside their text (-17 to
+   -9 px), not on the meeting's own line. */
+@media (pointer: coarse) {
+  .meeting-content {
+    padding-inline-start: 10px;
+  }
+}
 .meeting-block[data-tab="summary"] [data-meeting-part="agenda"],
 .meeting-block[data-tab="summary"] [data-meeting-part="transcript"],
 .meeting-block[data-tab="agenda"] [data-meeting-part="summary"],
@@ -51680,9 +51976,6 @@ p[data-segment]::before {
 }
 p[data-segment][data-track="others"]::before {
   color: var(--accent-strong);
-}
-.meeting-segment-flash {
-  background: color-mix(in srgb, var(--blue) 14%, var(--bg));
 }
 /* A citation chip: the time of its transcript passage ("08:17"). */
 sup.meeting-cite,
@@ -51740,8 +52033,15 @@ sup.meeting-cite,
   .meeting-block {
     padding: 8px 10px 10px;
   }
+  .meeting-tabs button {
+    padding-inline: var(--space-2);
+  }
   .meeting-tabs .meeting-ask-toggle {
-    margin-inline-start: 0;
+    justify-content: center;
+    min-width: var(--control-touch);
+  }
+  .meeting-ask-toggle span {
+    display: none;
   }
   .meeting-cite-popover {
     left: 50% !important;
@@ -51786,14 +52086,22 @@ sup.meeting-cite,
   min-width: 0;
   flex-shrink: 1;
 }
-.breadcrumb-path li:not(.breadcrumb-current) {
+/* The last one is the open page, or the page an open office file lies on:
+   those above it give way first, down to their symbol. */
+.breadcrumb-path li:not(:last-child) {
+  /* Far more than the open page's 1: a pixel off its title cuts a letter. */
+  flex-shrink: 10000;
+  min-width: 44px;
   max-width: 180px;
 }
-.breadcrumb-path li.breadcrumb-current {
-  min-width: min(10em, 60%);
+/* In cqw, not %: a percentage does not count for the path's own width, and
+   the ancestors were cut for it in a bar with plenty of room. */
+.breadcrumb-path li:last-child {
+  min-width: min(10em, 20cqw);
 }
 .breadcrumb-path li.breadcrumb-more {
   flex-shrink: 0;
+  min-width: 0;
 }
 /* Spacing as the .breadcrumb's own gap, so a single segment looks as the
    title alone did; the hover area reaches beyond it without moving it. */
@@ -51974,7 +52282,8 @@ a.favorite-nav.selected {
 /* Next to a row's label, a card's title and a section's heading, without
    changing their accessible names. */
 .setting-text:has(> .level-dot) {
-  grid-template-columns: auto minmax(0, 1fr);
+  /* As wide as the widest mark, so every label starts at the same edge. */
+  grid-template-columns: 10px minmax(0, 1fr);
   column-gap: 8px;
 }
 .setting-text:has(> .level-dot) > :not(.level-dot) {
@@ -51983,11 +52292,11 @@ a.favorite-nav.selected {
 .setting-text > .level-dot {
   grid-row: 1;
   grid-column: 1;
-  align-self: center;
+  place-self: center;
 }
 .setting-group-title {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 10px minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
 }
@@ -51997,6 +52306,7 @@ a.favorite-nav.selected {
 .setting-group-title > .level-dot {
   grid-row: 1;
   grid-column: 1;
+  justify-self: center;
 }
 .settings-detail-head > div:has(> h1 + .level-dot) {
   display: grid;
@@ -52082,7 +52392,8 @@ a.favorite-nav.selected {
    does not shrink, so the line being typed could stay behind the keyboard
    with no way to scroll it into view. */
 @media (pointer: coarse) {
-  .page-content:has(.ProseMirror[contenteditable="true"]) {
+  /* Not a board: it fills its page, and the field there is a comment's. */
+  .page-content:not(.whiteboard-page):has(.ProseMirror[contenteditable="true"]) {
     padding-bottom: max(70px, 45vh);
   }
 }
@@ -52293,9 +52604,6 @@ td > span > .required-missing:only-child {
   padding: 0;
   border: 0;
   min-width: 0;
-}
-.space-library-toggle small.space-library-workspace {
-  color: var(--secondary);
 }
 
 /* ---------- My tasks: all workspaces and the board (#564) ----------
@@ -52771,6 +53079,9 @@ td > span > .required-missing:only-child {
 }
 .file-field-missing p {
   margin: 0 0 8px;
+}
+.file-field-missing .checkbox-label {
+  margin-bottom: 0;
 }
 .nav-section.space-file-drop {
   outline: 2px dashed var(--blue);

@@ -691,7 +691,7 @@ export function TextMenu({
     const removal = checkedRemoval(editor.state.doc, tasks);
     if (!removal.removed) return;
     const before = editor.state.doc;
-    const question = deleteCheckedQuestion(t, removal);
+    const question = deleteCheckedQuestion(t, removal, keyHints.suffix("Mod+Z"));
     if (!(await confirmDanger(question.text, question.confirm))) return;
     if (editor.isDestroyed || !editor.isEditable) return;
     if (!sameTasks(before, editor.state.doc, tasks))
@@ -1161,9 +1161,9 @@ export function TextMenu({
               ["h3", t("Überschrift 3", "Heading 3"), <TextHThree key="3" size={16} />, () => editor.isActive("heading", { level: 3 }), (c) => c.setHeading({ level: 3 })],
               ["bullet", t("Aufzählung", "Bulleted list"), <ListBullets key="b" size={16} />, () => editor.isActive("bulletList"), (c) => c.toggleBulletList()],
               ["ordered", t("Nummerierte Liste", "Numbered list"), <ListNumbers key="o" size={16} />, () => editor.isActive("orderedList"), (c) => c.toggleOrderedList()],
-              ["task", t("Aufgabe", "Task"), <CheckSquare key="k" size={16} />, () => editor.isActive("taskList"), (c) => c.toggleTaskList()],
+              ["task", t("Aufgabenliste", "Task list"), <CheckSquare key="k" size={16} />, () => editor.isActive("taskList"), (c) => c.toggleTaskList()],
               ["quote", t("Zitat", "Quote"), <Quotes key="q" size={16} />, () => editor.isActive("blockquote"), (c) => c.toggleBlockquote()],
-              ["code", t("Codeblock", "Code block"), <CodeBlock key="c" size={16} />, () => editor.isActive("codeBlock"), (c) => c.setCodeBlock()],
+              ["code", t("Code", "Code"), <CodeBlock key="c" size={16} />, () => editor.isActive("codeBlock"), (c) => c.setCodeBlock()],
             ] as [string, string, React.ReactNode, () => boolean, (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>][]
           ).map(([key, label, icon, isActive, apply]) => {
             const plain = !["heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"].some((n) => editor.isActive(n));

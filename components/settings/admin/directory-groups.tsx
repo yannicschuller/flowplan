@@ -88,7 +88,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
       {error ? (
         <LoadFailed size="sm" error={error} onRetry={refresh} />
       ) : !view ? (
-        <p className="ux-more-note muted">{t("Lädt …", "Loading …")}</p>
+        <p className="ux-more-note muted">{t("Wird geladen …", "Loading …")}</p>
       ) : view.groups.length === 0 ? (
         <p className="ux-more-note muted">{t("In keiner Verzeichnisgruppe (SCIM, LDAP, SSO).", "In no directory group (SCIM, LDAP, SSO).")}</p>
       ) : (
@@ -214,7 +214,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
       {error ? (
         <LoadFailed size="sm" error={error} onRetry={refresh} />
       ) : !info ? (
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : info.members.length === 0 ? (
         <p className="muted">{t("Noch keine Mitglieder.", "No members yet.")}</p>
       ) : (
@@ -248,7 +248,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
         <MagnifyingGlass size={16} aria-hidden />
         <input type="search" aria-label={t("Person suchen", "Search a person")} placeholder={t("Name oder E-Mail suchen …", "Search name or e-mail …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </span>
-      {needle && !people && (failed ? <LoadFailed size="sm" error={failed} onRetry={() => ensure("people")} /> : <p className="muted">{t("Lädt …", "Loading …")}</p>)}
+      {needle && !people && (failed ? <LoadFailed size="sm" error={failed} onRetry={() => ensure("people")} /> : <p className="muted">{t("Wird geladen …", "Loading …")}</p>)}
       {needle && people && candidates.length === 0 && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
       <ul className="merge-candidates">
         {candidates.map((u) => (

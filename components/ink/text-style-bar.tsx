@@ -268,12 +268,15 @@ export function TextStyleBar({
   const fontId = useId();
   const sizeId = useId();
   const alignId = useId();
+  // Typing (with the colour): see InkPopover's `floating`.
+  const floating = !!color;
   const AlignIcon = look.align ? ALIGN_ICONS[look.align] : null;
   const fontName = look.font === null ? MIXED : look.font ? INK_FONT_NAMES[look.font] : "Helvetica";
   const sizeShown = look.size === null ? MIXED : `${look.size.toLocaleString(locale, { maximumFractionDigits: 1 })}`;
   return (
     <div className={`ink-text-bar ${className}`} role="group" aria-label={t("Textstil", "Text style")}>
       <InkPopover
+        floating={floating}
         label={t("Schrift", "Font")}
         title={`${t("Schrift", "Font")}: ${fontName}`}
         className="ink-text-font"
@@ -289,6 +292,7 @@ export function TextStyleBar({
         </div>
       </InkPopover>
       <InkPopover
+        floating={floating}
         label={t("Schriftgröße", "Text size")}
         title={`${t("Schriftgröße", "Text size")}: ${look.size === null ? MIXED : `${sizeShown} pt`}`}
         className="ink-text-size"
@@ -307,6 +311,7 @@ export function TextStyleBar({
       <LookToggles look={look} onChange={onChange} />
       <span className="ink-text-sep" aria-hidden="true" />
       <InkPopover
+        floating={floating}
         label={t("Ausrichtung und Zeilenabstand", "Alignment and line spacing")}
         className="ink-text-align"
         button={AlignIcon ? <AlignIcon size={17} /> : <span className="ink-text-mixed">{MIXED}</span>}
@@ -318,6 +323,7 @@ export function TextStyleBar({
       </InkPopover>
       {color && (
         <InkPopover
+          floating={floating}
           label={t("Farbe", "Colour")}
           title={`${t("Farbe", "Colour")}: ${look.color ? look.color.toUpperCase() : MIXED}`}
           className="ink-selection-style"

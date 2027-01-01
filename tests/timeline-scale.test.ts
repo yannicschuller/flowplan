@@ -4,8 +4,10 @@ import {
   chosenLeft,
   arrowPath,
   arrowStep,
+  axisLabelOffset,
   axisSegments,
   axisUnits,
+  besideLabel,
   clampDayWidth,
   dataRange,
   dayAt,
@@ -19,6 +21,7 @@ import {
   keyDay,
   LAST_END,
   MAX_WINDOW_DAYS,
+  outsideLabel,
   readScrollDay,
   scheduleSlot,
   scheduleSpan,
@@ -26,7 +29,6 @@ import {
   scrollFor,
   settleDayWidth,
   sliderToZoom,
-  stickyLabelLeft,
   timelineWindow,
   todayLeft,
   unitSegments,
@@ -230,10 +232,27 @@ test("the axis rows follow the zoom and are built only for the visible part", ()
   assert.equal(days.bottom.length, 20);
   assert.deepEqual(days.top.map((s) => dayKey(s.start)), ["2030-05-01"]);
   assert.equal(days.bottom[0].value, 1);
-  // A month label sticks to the visible left edge, inside its segment.
-  assert.equal(stickyLabelLeft(0, 900, 300, 100), 300);
-  assert.equal(stickyLabelLeft(0, 900, 850, 100), 800);
-  assert.equal(stickyLabelLeft(400, 900, 300, 100), 400);
+  // A month label sticks to the visible left edge as long as it fits there.
+  assert.equal(axisLabelOffset({ left: 0, width: 900 }, 300, 100), 300);
+  assert.equal(axisLabelOffset({ left: 0, width: 900 }, 850, 100), null);
+  assert.equal(axisLabelOffset({ left: 400, width: 500 }, 300, 100), 0);
+  // A narrow segment in full view keeps its (cut) label.
+  assert.equal(axisLabelOffset({ left: 400, width: 60 }, 300, 100), 0);
+});
+
+test("a bar's title stays in the part that is in view", () => {
+  const name = "Build and test the new site"; // about 170 px, 193 with its gaps
+  const day = { left: 900, width: 20 };
+  // The lane goes on far beyond the right edge of the window.
+  assert.equal(outsideLabel(day, name, 5000), "right");
+  assert.equal(outsideLabel(day, name, 5000, { left: 0, right: 1000 }), "left");
+  assert.equal(besideLabel(day, name, 5000, { left: 0, right: 1000 }), "left");
+  assert.equal(outsideLabel(day, name, 5000, { left: 0, right: 1200 }), "right");
+  // No room on either side of the visible part, or not in it at all: as before.
+  assert.equal(outsideLabel(day, name, 5000, { left: 800, right: 1000 }), "right");
+  assert.equal(outsideLabel(day, name, 5000, { left: 1000, right: 2000 }), "right");
+  // Wide enough for its title.
+  assert.equal(outsideLabel({ left: 700, width: 290 }, name, 5000, { left: 0, right: 1000 }), null);
 });
 
 test("dependency arrows leave and enter the linked ends", () => {

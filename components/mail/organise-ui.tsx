@@ -7,6 +7,7 @@
 // cannot act on them.
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretUp, Info, PaperPlaneTilt, Plus, Trash, X } from "@phosphor-icons/react";
+import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import {
   fromLocalInput,
@@ -32,7 +33,7 @@ import { folderName } from "./folder-icon";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import type { Organiser } from "./organise";
 
-const formatWhen = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const formatWhen = (ms: number) => formatDateTime(ms, LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function DeviceNote({ text }: { text: string }) {
   return (
@@ -186,7 +187,7 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
                         {account(s.accountId)}
                       </span>
                       <span className={s.error ? "form-error" : "muted"}>{s.error ? t(`Nicht gesendet: ${s.error}`, `Not sent: ${s.error}`) : formatWhen(s.due)}</span>
-                      {s.remindDays > 0 && <span className="muted">{t(`Erinnerung, wenn ${s.remindDays} Tag(e) keine Antwort`, `Reminder after ${s.remindDays} day(s) without an answer`)}</span>}
+                      {s.remindDays > 0 && <span className="muted">{s.remindDays === 1 ? t("Erinnerung, wenn 1 Tag keine Antwort", "Reminder after 1 day without an answer") : t(`Erinnerung, wenn ${s.remindDays} Tage keine Antwort`, `Reminder after ${s.remindDays} days without an answer`)}</span>}
                     </div>
                     <div className="mail-actions-row">
                       <Button size="sm" icon={<PaperPlaneTilt size={14} />} loading={busy === `send:${s.id}`} onClick={() => run(`send:${s.id}`, () => org.sendNow(s.id))}>
@@ -562,7 +563,7 @@ function RuleEditor({ initial, onSave, onCancel }: { initial: FilterRule; onSave
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onCancel}>{t("Zurück", "Back")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
             {t("Regel speichern", "Save rule")}

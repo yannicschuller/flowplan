@@ -300,7 +300,7 @@ test("pasting many lines into a checklist says how many were left out", async ()
   const { checklistRule } = await import("../lib/checklist-view");
   const rule = checklistRule(fields)!;
   const added: string[] = [];
-  const list = h(DatabaseChecklist, { databaseId: PAGE, view: { id: "v", name: "Liste", type: "checklist", filters: [], sorts: [] } as never, fields, rows: [], rule, members: [], related: {}, editable: true, display: () => null, onOpen: () => {}, onTick: () => {}, onAdd: (title: string) => void added.push(title), onBulk: () => {}, orderHandle: () => null, rowEvents: () => ({}) });
+  const list = h(DatabaseChecklist, { databaseId: PAGE, view: { id: "v", name: "Liste", type: "checklist", filters: [], sorts: [] } as never, fields, rows: [], rule, members: [], related: {}, editable: true, titleText: () => "", display: () => null, onOpen: () => {}, onTick: () => {}, onAdd: (title: string) => void added.push(title), onBulk: () => {}, orderHandle: () => null, rowEvents: () => ({}) });
   const view = await show(h(Modal, { open: true, onClose: () => {}, title: "Liste", children: list }));
   const paste = async (count: number) => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -324,7 +324,7 @@ test("a planned sprint says which sprint keeps it from starting", async () => {
     { id: "b", name: "Sprint 2", start: "2026-03-16", end: "2026-03-27", state: "planned" },
   ];
   server = () => ({ sprint: sprints[0], unit: null, days: [], remaining: [], ideal: [], total: 0, velocity: [] });
-  const props = (list: unknown[]) => ({ pageId: PAGE, database: { version: 1, fields: [{ id: "title", name: "Name", type: "text" }, { id: "s", name: "Sprint", type: "sprint" }], views: [], settings: { sprints: list } } as never, rows: [], allRows: [], members: [], editable: true, act: async () => null, onOpen: () => {} });
+  const props = (list: unknown[]) => ({ pageId: PAGE, database: { version: 1, fields: [{ id: "title", name: "Name", type: "text" }, { id: "s", name: "Sprint", type: "sprint" }], views: [], settings: { sprints: list } } as never, rows: [], allRows: [], members: [], editable: true, titleText: () => "", act: async () => null, onOpen: () => {} });
   const view = await show(h(DatabaseSprints, props(sprints)));
   const start = () => document.querySelector<HTMLButtonElement>('section[aria-label="Sprint 2"] .sprint-actions button')!;
   assert.equal(start().disabled, true);

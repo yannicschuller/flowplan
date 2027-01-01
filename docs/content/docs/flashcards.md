@@ -143,7 +143,7 @@ Flowplan nutzt **FSRS-6**, das Verfahren, das auch Anki anbietet. Es schätzt f�
 
 Die Zahlen gelten für den ganzen Stapel. Eine Lernen-Ansicht mit Filtern lernt davon nur einen Teil, und Geschwister einer schon gelernten Karte warten bis morgen – eine Sitzung kann deshalb etwas weniger Karten zeigen.
 
-Auf der [Startseite](/first-steps#startseite-anpassen) zeigt das Widget **Fällige Karten** dasselbe: wie viele Karten heute fällig sind, die Stapel mit neuen und fälligen Karten, deine Serie und **Lernen**. In den Einstellungen des Widgets wählst du alle Stapel oder bestimmte.
+Auf der [Startseite](/first-steps#startseite-anpassen) zeigt das Widget **Karten für heute** dasselbe: wie viele Karten heute dran sind, die Stapel mit neuen und fälligen Karten, deine Serie und **Lernen**. In den Einstellungen des Widgets wählst du alle Stapel oder bestimmte.
 
 {since=0.10.0} Die [Schnellsuche](/search-and-notifications#befehle) bietet jeden Stapel mit Karten für heute als Befehl an, etwa **Lernen: Spanisch A1**.
 

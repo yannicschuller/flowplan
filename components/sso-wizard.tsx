@@ -497,7 +497,7 @@ function TestStep({
   const lines = ssoEnvLines(draft);
   const reload = (
     <button type="button" className="button" disabled={!!busy} onClick={() => void onReload()}>
-      {busy === "reload" ? t("Lädt …", "Loading …") : t("Erneut prüfen", "Check again")}
+      {busy === "reload" ? t("Wird geladen …", "Loading …") : t("Erneut prüfen", "Check again")}
     </button>
   );
   if (draft.kind === "scim") {

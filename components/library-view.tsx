@@ -240,7 +240,7 @@ function Subspaces({ subspaces, pages }: { subspaces: Space[]; pages: Page[] }) 
             <a className="subspace-card-head" href={`#${sub.library ? libraryHash(sub.id) : subspaceHash(sub.id)}`}>
               <SubspaceIcon space={sub} />
               <span className="subspace-card-name">{sub.name}</span>
-              {sub.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+              {sub.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Separate access")} />}
               <span className="subspace-card-count">
                 {pagesLabel(t, pages.filter((p) => p.space_id === sub.id).length)} <ArrowRight size={13} aria-hidden />
               </span>

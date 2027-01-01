@@ -20,22 +20,6 @@ export const PLAN_LIMITS = {
   targets: 50,
 } as const;
 
-export const PLAN_TOOLS = [
-  "create_page",
-  "create_database",
-  "create_tasks",
-  "append_text",
-  "create_record",
-  "update_record",
-  "insert_link",
-  "set_relation",
-  "rename_page",
-  "move_page",
-  "set_properties",
-  "edit_text",
-] as const;
-export type PlanTool = (typeof PLAN_TOOLS)[number];
-
 // A local reference: "$page1" names a page (database, record) a step
 // creates; later steps use it in place of an id.
 export const REF_PATTERN = /^\$[A-Za-z][A-Za-z0-9_]{0,30}$/;

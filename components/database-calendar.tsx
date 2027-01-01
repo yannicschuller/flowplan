@@ -68,8 +68,10 @@ import {
 import { scheduleFields, schedulePatch, dateDay } from "@/lib/database-timeline";
 import { entriesByDay, usePeriodTexts } from "./calendar-entries";
 import { useLandings } from "./landings";
+import { formatFieldDate } from "@/lib/field-format";
 import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
+import { datesChanged } from "@/lib/row-patch";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
 import { announce } from "@/lib/announce";
@@ -161,6 +163,8 @@ export default function DatabaseCalendar({
       start: string;
       end: string;
       zone: string;
+      // The dates were changed meanwhile, and the dialog has said so.
+      warned?: boolean;
     } | null>(null),
     [optionsOpen, setOptionsOpen] = useState(false),
     [zoneOpen, setZoneOpen] = useState(false);
@@ -383,6 +387,15 @@ export default function DatabaseCalendar({
     close = false,
   ) {
     if (pending.current || landings.has(row.id) || !movable(row, scheduleEdge(change.operation))) return;
+    // Somebody else moved the record while its dialog was open: said once,
+    // with the dates as they are now. Saved again, the draft counts.
+    const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
+    if (now && datesChanged(now.cells, row.cells, [start, end])) {
+      const dates = [start, end].flatMap((f) => (f && now.cells[f.id] ? [formatFieldDate(now.cells[f.id], f, zone)] : [])).join(" – ") || t("ohne Datum", "without a date");
+      setDraft((d) => d && { ...d, row: now, warned: true });
+      setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
+      return;
+    }
     setError("");
     // The dialog waits for the answer; an entry that was dragged does not
     // keep the others from being moved.
@@ -406,6 +419,8 @@ export default function DatabaseCalendar({
     } catch (e) {
       // It goes back to where it was.
       follow(row);
+      // The server noticed it first: that was the warning.
+      if (close && (e as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError(serverMessage((e as Error).message));
     } finally {
       if (close) {
@@ -998,7 +1013,7 @@ export default function DatabaseCalendar({
             ))}
           </datalist>
           <button
-            className="button compact"
+            className="button"
             disabled={waiting || zoneDraft === zone}
           >
             {t("Übernehmen", "Apply")}
@@ -1016,8 +1031,8 @@ export default function DatabaseCalendar({
       {!start || invalidEnd ? (
         <p className="timeline-notice">
           {t(
-            "In den Ansichtsoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
-            "Choose valid, different date fields for start and end in the view options.",
+            "In den Kalenderoptionen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
+            "Choose valid, different date fields for start and end in the calendar options.",
           )}
         </p>
       ) : (
@@ -1026,7 +1041,7 @@ export default function DatabaseCalendar({
             <p className="timeline-notice">
               {t(
                 `Die Formel „${start.name}“ bestimmt die Daten: Einträge lassen sich hier nicht verschieben.`,
-                `The formula “${start.name}” sets the dates: entries can't be moved here.`,
+                `The formula “${start.name}” sets the dates: records can't be moved here.`,
               )}
             </p>
           )}
@@ -1153,7 +1168,7 @@ export default function DatabaseCalendar({
           ) : (
             <>
               {!overview && <details className="calendar-help">
-                <summary>{t("Kalenderhilfe", "Calendar help")}</summary>
+                <summary className="fold-summary">{t("Kalenderhilfe", "Calendar help")}</summary>
                 <p className="timeline-help">
                   {t("Ziehen verschiebt Termine in 15-Minuten-Schritten, Randgriffe ändern Beginn und Ende. Alt + ↑/↓ verschiebt per Tastatur, Alt + ←/→ um einen Tag; zusätzlich Umschalt ändert das Ende. Ohne Enddatum wird eine Stunde angezeigt. Zeitumstellungen erscheinen mit ihrer tatsächlichen Tageslänge.", "Dragging moves events in 15-minute steps, the edge handles change start and end. Alt + ↑/↓ moves with the keyboard, Alt + ←/→ by one day; adding Shift changes the end. Without an end date one hour is shown. Clock changes appear with their real day length.")}
                 </p>
@@ -1190,7 +1205,8 @@ export default function DatabaseCalendar({
                             },
                           )}
                         </strong>
-                        <span>{day.minutes / 60} {t("Stunden", "Hours")}</span>
+                        {/* Only the days on which the clocks change are longer or shorter. */}
+                        {day.minutes !== 1440 && <span>{t(`${day.minutes / 60} Stunden`, `${day.minutes / 60} hours`)}</span>}
                         <div
                           className={`calendar-all-day ${touchTarget === day.date ? "touch-target" : ""}`}
                           data-day={day.date}
@@ -1221,7 +1237,10 @@ export default function DatabaseCalendar({
                               ),
                               label = at.toZonedDateTimeISO(zone),
                               // "8 AM", not "8:00 AM": events start 40px in.
-                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, "");
+                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, ""),
+                              // The hour that comes twice when the clocks go back says which one it is.
+                              twice = [-1, 1].some((step) => at.add({ hours: step }).toZonedDateTimeISO(zone).hour === label.hour),
+                              hourName = twice ? `${text} (UTC${label.offset})` : text;
                             return (
                               <button
                                 key={i}
@@ -1231,7 +1250,7 @@ export default function DatabaseCalendar({
                                 onFocus={() => setHourAt({ date: day.date, hour: i })}
                                 onKeyDown={(e) => moveHour(e, { day: dayIndex, hour: i })}
                                 style={{ top: i * 60 * PX }}
-                                aria-label={plan ? t(`Meeting am ${day.date} um ${text} planen`, `Plan a meeting on ${day.date} at ${text}`) : t(`Termin am ${day.date} um ${text} UTC${label.offset} erstellen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
+                                aria-label={plan ? t(`Meeting am ${dayLabel(day.date)} um ${hourName} planen`, `Plan a meeting on ${dayLabel(day.date)} at ${hourName}`) : t(`Termin am ${dayLabel(day.date)} um ${hourName} erstellen`, `Create event on ${dayLabel(day.date)} at ${hourName}`)}
                                 title={planOn(day.date) ? t("Doppelklick: Meeting planen", "Double-click to plan a meeting") : undefined}
                                 disabled={(!canEdit && !planOn(day.date)) || busy}
                                 // "Alle Kalender" (#1901): a double-click plans
@@ -1550,7 +1569,7 @@ export default function DatabaseCalendar({
               </label>
             ) : (
               <p>
-                {t("Für einen Zeitraum in den Ansichtsoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the view options.")}
+                {t("Für einen Zeitraum in den Kalenderoptionen ein Enddatumsfeld auswählen.", "For a period, choose an end date field in the calendar options.")}
               </p>
             )}
             <p className="muted">

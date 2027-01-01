@@ -191,6 +191,7 @@ export function Modal({
   onEscapeKeyDown,
   className: classNow = "",
   actions,
+  footer,
   sheet: sheetNow = true,
   subtitle,
   dirty = false,
@@ -204,7 +205,10 @@ export function Modal({
   question?: string;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
+  // Tools beside the close button. Cancel and the main button go in `footer`.
   actions?: ReactNode;
+  // The buttons at the bottom right, in view while longer content scrolls.
+  footer?: ReactNode;
   // Phones (up to 600 px): a bottom sheet with a grab handle that is
   // dragged down to close (components/sheet-drag.ts) – every dialog by
   // default (#1354); false only for what fills the phone's screen anyway
@@ -271,6 +275,14 @@ export function Modal({
     if (!dirty || (await confirmDiscard(discardText))) onClose();
   };
   useSheetDrag(element, sheet && open, { onDismiss: () => void requestClose(), media: SHEET_MEDIA, backdrop: () => overlay.current });
+  // A field with autoFocus has the focus before the dialog's focus trap
+  // listens, so the trap knows no place to give it back to. A menu that
+  // closes late then took it to its button behind the dialog ("Als Vorlage
+  // speichern …"), and what was typed went nowhere. The trap is told once.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (element && field !== element && element.contains(field)) field!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  }, [element]);
   useEffect(() => {
     if (!open) return;
     const sink: DialogSink = {
@@ -398,6 +410,7 @@ export function Modal({
           {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
           {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => setNotice(null)} />}
           {children}
+          {footer && <div className="modal-actions modal-foot">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -505,7 +518,7 @@ function DialogNotice({ text, copy, onDismiss, ref }: { text: string; copy?: str
         <span>{text}</span>
         {copy !== undefined && <CopyByHand text={copy} />}
       </div>
-      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Dismiss message")} onClick={onDismiss}>
+      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Close message")} onClick={onDismiss}>
         <X size={16} />
       </button>
     </div>
@@ -539,14 +552,14 @@ export function ErrorAlert({
             error.retry?.();
           }}
         >
-          {t("Erneut versuchen", "Retry")}
+          {t("Erneut versuchen", "Try again")}
         </button>
       )}
       {onDismiss && (
         <button
           type="button"
           className="icon-button"
-          aria-label={t("Meldung schließen", "Dismiss message")}
+          aria-label={t("Meldung schließen", "Close message")}
           onClick={onDismiss}
         >
           <X size={16} />

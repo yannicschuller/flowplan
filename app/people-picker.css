@@ -8,15 +8,13 @@
   gap: 6px;
   min-width: 0;
 }
-.people-picker-label {
-  font-weight: 600;
-}
 .people-picker-field {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  /* As high as a text field of one line. */
+  min-height: 41px;
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -121,7 +119,7 @@
 .people-picker-option.unavailable .people-picker-name {
   color: var(--muted);
 }
-.people-picker-option.unavailable .chat-avatar-presence {
+.people-picker-option.unavailable :is(.chat-avatar-presence, .people-picker-mail) {
   opacity: var(--disabled-opacity);
 }
 .people-picker-text {
@@ -201,10 +199,11 @@
 label.people-picker-label {
   display: block;
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--secondary);
 }
 @media (pointer: coarse) {
+  .people-picker-field {
+    min-height: var(--control-touch);
+  }
   .people-picker-chip {
     height: var(--control-touch);
     padding: 0 0 0 8px;

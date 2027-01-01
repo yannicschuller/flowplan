@@ -39,6 +39,7 @@ import {
 } from "@/lib/database-chart";
 import { numberFields } from "@/lib/cell-label";
 import { cellText } from "@/lib/cell-text";
+import { recordTitleText } from "@/lib/record-title-text";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
@@ -1368,7 +1369,7 @@ export default function DatabaseChart({
             </p>
           )}
           <details className="chart-values" open={valuesOpen} onToggle={(e) => setValuesOpen(e.currentTarget.open)}>
-            <summary>{valuesOpen ? t("Werte ausblenden", "Hide values") : t("Werte anzeigen", "Show values")}</summary>
+            <summary className="fold-summary">{valuesOpen ? t("Werte ausblenden", "Hide values") : t("Werte anzeigen", "Show values")}</summary>
             <p className="chart-note muted">
               {t("Datenpunkt oder Gruppe auswählen, um Einträge zu öffnen. Mehrfachzuordnungen zählen in jeder Gruppe. Leere oder nicht numerische Messwerte werden ausgelassen; „–“ bedeutet kein berechenbarer Wert.", "Select a data point or group to open its records. Records in several groups count in each. Empty or non-numeric measures are left out; “–” means no computable value.")}
             </p>
@@ -1475,7 +1476,7 @@ export default function DatabaseChart({
                   onOpenRow(r.id);
                 }}
               >
-                <span>{cellText(r.cells.title) || t("Ohne Titel", "Untitled")}</span>
+                <span>{recordTitleText(r, fields, { fields, members, related, ...names, t }) || t("Ohne Titel", "Untitled")}</span>
                 {config.aggregate !== "count" && (
                   <small>{typeof r.cells[config.yField || ""] === "number" ? number(r.cells[config.yField || ""] as number) : cellText(r.cells[config.yField || ""]) || "–"}</small>
                 )}

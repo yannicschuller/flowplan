@@ -188,7 +188,7 @@ export function RecordActivity({
           )}
           {failed !== null && mode === "activity" && <LoadFailed size="sm" error={failed} onRetry={retry} />}
           {entries === null && failed === null && <SlowLoad onRetry={retry} />}
-          {entries === null && failed === null && <p className="muted">{t("Lädt …", "Loading …")}</p>}
+          {entries === null && failed === null && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
           {mode === "history" ? (
             <RecordHistory pageId={pageId} rowId={rowId} refreshKey={refreshKey} base={items} loaded={entries !== null} baseFailed={failed} onRetryBase={retry} addresses={addresses} editable={editable} />
           ) : (
@@ -261,7 +261,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       icon = <PencilSimple size={14} aria-hidden />;
       what = (
         <>
-          <span className="activity-field">{e.field?.name}</span>
+          · <span className="activity-field">{e.field?.name}</span>
           <span className="activity-change">
             <ActivityValueView value={e.from} />
             <ArrowRight size={12} aria-label={t("zu", "to")} />

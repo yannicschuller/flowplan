@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { enterFullscreen, fullscreenElement, leaveFullscreen, watchFullscreen } from "@/lib/fullscreen";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { singleKeyOff } from "@/lib/keymap";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { Deck, Slide } from "./model";
@@ -34,6 +35,7 @@ const Layer = memo(function Layer({ slide, deck, frame, scale, coming }: { slide
 
 export default function Present({ deck, start, frame, fonts, presenter, second, onClose }: Presenting & { deck: Deck; start: string; frame: Omit<Frame, "number">; fonts: Face[]; second: boolean; onClose: (slide: string) => void }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const stage = useRef<HTMLDivElement>(null),
     view = useRef<HTMLDivElement>(null);
   const shown = deck.slides.filter((s) => !s.hidden || s.id === start),
@@ -232,7 +234,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
           </button>
         )}
         {bigger && (
-          <button type="button" onClick={() => enterFullscreen(stage.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild (F)", "Full screen (F)")}>
+          <button type="button" onClick={() => enterFullscreen(stage.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild", "Full screen") + keyHints.suffix("F")}>
             <CornersOut size={20} aria-hidden />
           </button>
         )}

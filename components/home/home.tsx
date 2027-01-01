@@ -214,13 +214,13 @@ export default function HomeScreen(props: HomeProps) {
     canCreate: props.canCreate,
     editing,
     data,
+    dataError,
     // A record shows over the start page where its database opens records in
     // the middle (#2075); a place inside it (a task's line) goes there.
     openPage: (id, target) => {
       if (target?.rowId && Object.keys(target).length === 2 && openRecordOver({ pageId: id, rowId: target.rowId })) return;
       props.openPage(id, target);
     },
-    dataError,
     addPage: props.addPage,
     openCapture: props.openCapture,
     go: props.go,

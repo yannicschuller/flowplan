@@ -1,5 +1,5 @@
 import type { EditorView } from "@tiptap/pm/view";
-import { isFollowing } from "@/lib/scroll-follow";
+import { isFollowing } from "@/lib/following";
 
 // Where a menu or popover that floats above the content is rendered: inside
 // the open dialog its button sits in (a database record, #232), else in

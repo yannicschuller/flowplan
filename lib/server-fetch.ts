@@ -2,8 +2,9 @@
 // own English one ("Failed to fetch", "Load failed"): offline, or the
 // server not answering (#733). Free of React and of the app's bundle, so the
 // pages outside the app (sign-in, forms, booking, links) use it as well.
-import { rememberError, type Translate } from "./error-kinds";
+import type { Translate } from "./error-kinds";
 import { progressFetch, type Watch } from "./progress-fetch";
+import { rememberError } from "./remembered-errors";
 import { serverMessage } from "./server-message";
 
 export const unreachableText = (t: Translate) =>

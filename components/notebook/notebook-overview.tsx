@@ -13,7 +13,7 @@
 //  - the menu of each sheet, and the tab "Inhalt" (notebook-outline.tsx).
 // Pure helpers: lib/notebook-organize-model.ts.
 import { haptic } from "@/lib/haptics";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ArrowsDownUp,
   BookmarkSimple,
@@ -42,7 +42,6 @@ import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { NotebookOutline } from "./notebook-outline";
 import { shortcutLetter } from "@/lib/keymap";
 import { useBackLayer } from "../use-back-layer";
-import { useMenuKeys } from "../menu-keys";
 
 export type OverviewActions = {
   show: (sheetId: string, y?: number) => void;
@@ -92,7 +91,7 @@ export function NotebookOverview({
   onTab: (tab: "pages" | "outline") => void;
   actions: OverviewActions;
   // The menu of one sheet (the same as in the side strip).
-  sheetMenu: (sheet: NotebookSheet, index: number, close: () => void) => React.ReactNode;
+  sheetMenu: (sheet: NotebookSheet, index: number, close: () => void, opener?: RefObject<HTMLElement | null>) => React.ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -297,7 +296,8 @@ export function NotebookOverview({
   };
   const onPointerDown = (event: React.PointerEvent, sheet: NotebookSheet) => {
     if (!canReorder || (event.pointerType === "mouse" && event.button !== 0)) return;
-    if ((event.target as Element).closest(".notebook-cell-tools")) return;
+    // The tools, and the sheet of their menu on phones.
+    if (!event.currentTarget.contains(event.target as Node) || (event.target as Element).closest(".notebook-cell-tools")) return;
     endPress();
     const p: Press = { pointer: event.pointerId, sheet: sheet.id, x: event.clientX, y: event.clientY, type: event.pointerType, timer: null };
     if (event.pointerType !== "mouse")
@@ -373,7 +373,6 @@ export function NotebookOverview({
   // What opened it (its button, or the sheet with the menu key).
   const opener = useRef<HTMLElement | null>(null);
   useBackLayer(true, onClose);
-  const menuKeys = useMenuKeys<HTMLDivElement>({ open: !!menu, close: () => setMenu(null), trigger: opener });
   // Escape: the menu, then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -481,7 +480,7 @@ export function NotebookOverview({
               </button>
             )}
             {canEdit && (
-              <div className="notebook-menu-anchor" ref={menu === sheet.id ? menuKeys.ref : undefined} onKeyDown={menu === sheet.id ? menuKeys.onKeyDown : undefined}>
+              <div className="notebook-menu-anchor">
                 <button
                   type="button"
                   className="icon-button"
@@ -496,7 +495,7 @@ export function NotebookOverview({
                 >
                   <DotsThreeVertical size={16} weight="bold" />
                 </button>
-                {menu === sheet.id && sheetMenu(sheet, index, () => setMenu(null))}
+                {menu === sheet.id && sheetMenu(sheet, index, () => setMenu(null), opener)}
               </div>
             )}
           </div>

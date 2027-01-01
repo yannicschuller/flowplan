@@ -160,6 +160,8 @@ test("Retro board: columns, a card and a vote", async ({ page }) => {
   const app = await open("retro-board");
   await app.getByRole("button", { name: "Lief gut · Lief nicht gut · Maßnahmen" }).click(SLOW);
   await expect(app.locator("section.column")).toHaveCount(3);
+  // The content keeps a distance to the block's frame (#2063).
+  await expect(app.locator("xpath=..")).toHaveCSS("padding", "12px");
   const first = app.locator("section.column").first();
   await expect(first).toContainText("Noch keine Karten.");
   await first.getByRole("textbox", { name: "Neue Karte" }).fill("Gutes Release");
@@ -315,12 +317,28 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   const second = frames.nth(1).contentFrame().locator("#app");
   await expect(second.getByRole("button", { name: "Heute", exact: true })).toBeVisible(SLOW);
   const era = (app: typeof second) => app.getByRole("textbox", { name: "Zeitalter", exact: true });
-  await second.getByRole("button", { name: "Einrichten" }).click();
+  // The frame grows and shrinks with what is open and the page scrolls along.
+  // Playwright only waits for a button to stand still inside its frame, and a
+  // click while the frame moves goes to the page around it.
+  const press = async (frame: number, name: string | RegExp) => {
+    const button = frames.nth(frame).contentFrame().locator("#app").getByRole("button", { name });
+    await button.scrollIntoViewIfNeeded();
+    await frames.nth(frame).evaluate(async (el) => {
+      for (let same = 0, last = ""; same < 10; ) {
+        await new Promise(requestAnimationFrame);
+        const { top, height } = el.getBoundingClientRect();
+        same = last === `${top} ${height}` ? same + 1 : 0;
+        last = `${top} ${height}`;
+      }
+    });
+    await button.click();
+  };
+  await press(1, "Einrichten");
   await expect(era(second)).toHaveValue("n. R.");
   await era(second).fill("anders");
-  await second.getByRole("button", { name: /^Speichern/ }).click();
+  await press(1, /^Speichern/);
   await expect(era(second)).toHaveCount(0);
   const first = frames.nth(0).contentFrame().locator("#app");
-  await first.getByRole("button", { name: "Einrichten" }).click();
+  await press(0, "Einrichten");
   await expect(era(first)).toHaveValue("n. R.");
 });

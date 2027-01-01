@@ -79,7 +79,7 @@ export function ConsentEmbed({ src, title, published = false }: { src: string; t
       </div>
       <div className="consent-embed-actions">
         {view === "card" && (
-          <button type="button" className="consent-embed-load" onClick={() => markEmbedLoaded(src)}>
+          <button type="button" className="button primary consent-embed-load" onClick={() => markEmbedLoaded(src)}>
             {t("Mit Google laden", "Load from Google")}
           </button>
         )}

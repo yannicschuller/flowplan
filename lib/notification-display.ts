@@ -267,7 +267,7 @@ export function notificationLine(
         return { category, subtype, title: t(`Neue Meldung: ${reason}`, `New report: ${reason}`), place: p.page || undefined, detail: p.ref || undefined, severity: p.reason === "csam" ? "critical" : "warn", plain: false };
       const what =
         p.action === "suspended"
-          ? t("Inhalt eingeschränkt und Konto gesperrt", "Content restricted and account suspended")
+          ? t("Inhalt eingeschränkt und Konto gesperrt", "Content restricted and account blocked")
           : p.action === "form"
             ? t("Öffentliches Formular geschlossen", "Public form closed")
             : p.action === "link"

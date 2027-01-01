@@ -106,7 +106,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/whiteboard/connect-handles.tsx", ["--wb-connect-left", "--wb-connect-top"], "the connected-shape picker's position (#942)"],
   ["components/whiteboard/board-export.ts", ["--wb-cell-fill", "--wb-cell-fill-text"], "a table cell's fill on a board"],
   ["components/whiteboard/render.tsx", ["--wb-cell-head", "--wb-cell-head-text", "--wb-cell-line", "--wb-cell-text"], "a board table's colours"],
-  ["components/whiteboard/title-card.tsx", ["--wb-board-top", "--wb-head-h"], "where a whiteboard page's title card sits and the room it takes (#994)"],
+  ["components/whiteboard/title-card.tsx", ["--wb-board-top", "--wb-head-h", "--wb-running-inset"], "where a whiteboard page's title card sits, the room it takes and what goes beside it (#994)"],
   ["components/vocabulary-host.tsx", ["--vocabulary-left", "--vocabulary-max", "--vocabulary-top"], "where a vocabulary term's card goes and how tall it may be (#1799)"],
 ];
 // Set by Radix on its menu content (@radix-ui/react-dropdown-menu).
@@ -132,6 +132,13 @@ test("every custom property read in app/*.css is defined in the style sheets or 
       }
     });
   assert.deepEqual(missing, [], "use an existing token (DESIGN.md, app/globals.css :root) or define it in :root and [data-theme=\"dark\"]");
+});
+
+// Only a workspace with a look of its own has them (lib/workspace-theme.ts):
+// without a fallback the whole declaration is void everywhere else.
+test("the look's own accent is read with a fallback, or as --blue", () => {
+  const found = sheets.flatMap(({ file, css }) => css.split("\n").flatMap((line, i) => (/var\(\s*--accent(?:-soft|-ink|-hover)?\s*\)/.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])));
+  assert.deepEqual(found, [], "use var(--blue), or var(--accent, <the place's own colour>)");
 });
 
 test("the runtime list is current: each property is set in its file and read in the style sheets", () => {
@@ -189,4 +196,14 @@ test("--warn keeps 3:1 as a bar on the page, the surface and the bars' track, li
   };
   for (const text of [block(":root {"), block('[data-theme="dark"] {')])
     for (const bg of ["bg", "surface", "hover"]) assert.ok(contrast(token(text, "warn"), token(text, bg)) >= 3, `--warn on --${bg}`);
+});
+
+// Large numbers are read, not looked at (DESIGN.md, #2063): the display face
+// keeps to entrances, a key figure stands in the interface's font.
+test("no rule for numbers uses the display face", () => {
+  const found: string[] = [];
+  for (const { file, css } of sheets)
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      if (/var\(--font-display\)/.test(m[2]) && /tabular-nums/.test(m[2])) found.push(`${file} ${m[1].trim()}`);
+  assert.deepEqual(found, [], "use var(--font-ui), weight 600");
 });

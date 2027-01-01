@@ -63,7 +63,7 @@ export function BannersSection() {
         tone: "promo",
         surface: "browser",
         title: t("Flowplan als App", "Flowplan as an app"),
-        message: t("Für iPhone, iPad, Android und den Computer – mit Widgets, Mitteilungen und Schnellerfassung.", "For iPhone, iPad, Android and your computer – with widgets, notifications and quick capture."),
+        message: t("Für iPhone, iPad, Android und den Computer – mit Widgets, Benachrichtigungen und Schnellerfassung.", "For iPhone, iPad, Android and your computer – with widgets, notifications and quick capture."),
         linkUrl: "https://flowplan.org/download",
         linkLabel: t("Apps ansehen", "See the apps"),
       },

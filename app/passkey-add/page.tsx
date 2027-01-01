@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import AppPasskeyAdd from "@/components/app-passkey-add";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { isAppPasskeyReturn } from "@/lib/app-passkey";
 import { appPasskeyTokenAccount } from "@/lib/local-auth";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Passkey hinzufügen · Flowplan", "Add a passkey · Flowplan"),
+    title: await brandedTitle((await serverT())("Passkey hinzufügen", "Add a passkey")),
     referrer: "no-referrer",
     robots: { index: false, follow: false },
   };

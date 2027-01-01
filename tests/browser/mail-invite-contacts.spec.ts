@@ -131,7 +131,7 @@ test("mail: an invitation's attendees are matched with contacts and linked to th
 
     // No relation yet: added from the dialog.
     await expect(dialog).toContainText("Relation zu „Kunden“");
-    await dialog.getByRole("button", { name: "Eigenschaft „Kontakte“ anlegen" }).click();
+    await dialog.getByRole("button", { name: "Eigenschaft „Kontakte“ erstellen" }).click();
     const people = dialog.getByRole("list", { name: "Teilnehmende" });
     const lenaBox = people.getByRole("checkbox", { name: /Lena Hoffmann/ });
     await expect(lenaBox).toBeEnabled({ timeout: 20_000 });
@@ -140,7 +140,7 @@ test("mail: an invitation's attendees are matched with contacts and linked to th
     await expect(people.getByRole("listitem")).toHaveCount(2);
     await expect(people).not.toContainText(address);
     await expect(people).not.toContainText("raum2@partner.test");
-    await people.getByRole("listitem").filter({ hasText: "tom@partner.test" }).getByRole("button", { name: "Als Kontakt anlegen" }).click();
+    await people.getByRole("listitem").filter({ hasText: "tom@partner.test" }).getByRole("button", { name: "Als Kontakt hinzufügen" }).click();
     const tomBox = people.getByRole("checkbox", { name: /Tom Berger/ });
     await expect(tomBox).toBeChecked({ timeout: 20_000 });
     await dialog.getByRole("button", { name: "Übernehmen" }).click();

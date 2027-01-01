@@ -353,6 +353,8 @@
   place-items: center;
   width: 22px;
   height: 22px;
+  /* A button's own 6 px left less room than the icon needs. */
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -690,6 +692,7 @@
 }
 :is(.workflow-page, .wf-dialog) label.wf-field-label {
   display: block;
+  font-weight: 600;
 }
 :is(.wf-check, .wf-segmented label, .wf-onoff) {
   flex-direction: row !important;
@@ -708,6 +711,10 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--secondary);
+}
+/* A legend stands outside its group's gap: the room of a label. */
+:is(.wf-group, .wf-list, .wf-checks) > legend {
+  margin-bottom: 4px;
 }
 .wf-panel input[type="text"],
 .wf-panel input:not([type]),
@@ -732,6 +739,14 @@
 .wf-panel textarea,
 .wf-template textarea {
   resize: vertical;
+}
+/* A choice as high as the text fields above and below it; a finger keeps the
+   larger one. */
+@media (pointer: fine) {
+  .wf-panel .fp-select {
+    padding: 6px 9px;
+    font-size: var(--text-md);
+  }
 }
 /* Typing and chips take the same room: no jump when the focus leaves. */
 .wf-template textarea,

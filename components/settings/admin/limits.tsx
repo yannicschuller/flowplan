@@ -79,7 +79,7 @@ export default function LimitsSection() {
         />
         <InstanceNumber
           field="defaultUserWorkspaces"
-          label={t("Eigene Arbeitsbereiche je Person", "Own workspaces per person")}
+          label={t("Eigene Arbeitsbereiche je Person", "Owned workspaces per person")}
           description={t("Wie viele Arbeitsbereiche eine Person besitzen darf.", "How many workspaces a person may own.")}
           max={10000}
           placeholder={unlimited}
@@ -322,8 +322,8 @@ function GroupLimits() {
               },
               {
                 key: "workspaces",
-                header: t("Eigene Arbeitsbereiche", "Own workspaces"),
-                render: (r) => <NumberInput value={r.limits.workspaces ?? null} max={10_000} label={t(`${name(r.target)}: eigene Arbeitsbereiche`, `${name(r.target)}: own workspaces`)} placeholder={s.defaultUserWorkspaces ? String(s.defaultUserWorkspaces) : unlimited} onCommit={(v) => set(r, "workspaces", v)} />,
+                header: t("Eigene Arbeitsbereiche", "Owned workspaces"),
+                render: (r) => <NumberInput value={r.limits.workspaces ?? null} max={10_000} label={t(`${name(r.target)}: eigene Arbeitsbereiche`, `${name(r.target)}: owned workspaces`)} placeholder={s.defaultUserWorkspaces ? String(s.defaultUserWorkspaces) : unlimited} onCommit={(v) => set(r, "workspaces", v)} />,
               },
               {
                 key: "upload",

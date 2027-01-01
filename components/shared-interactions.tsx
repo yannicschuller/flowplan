@@ -56,6 +56,7 @@ export function SharedInteractions({
       setData((d) => (d.version === version ? d : { ...d, version }));
     },
   });
+  const saved = t("Live · Inhalt gespeichert, Änderungen anderer erscheinen automatisch", "Live · content saved, changes by others appear automatically");
   async function upload(original: File, watch?: Watch) {
     setAbout("save");
     setError("");
@@ -205,12 +206,8 @@ export function SharedInteractions({
                   disabled={busy}
                   upload={upload}
                 />
-                <p className="shared-live-status" aria-live="polite">
-                  {live.state === "error"
-                    ? t(`Live-Bearbeitung: ${live.error}`, `Live editing: ${live.error}`)
-                    : live.state === "saving"
-                      ? t("Live · wird gespeichert …", "Live · saving …")
-                      : t("Live · Inhalt gespeichert, Änderungen anderer erscheinen automatisch", "Live · content saved, changes by others appear automatically")}
+                <p className="shared-live-status" aria-live="polite" data-room={saved}>
+                  <span>{live.state === "error" ? t(`Live-Bearbeitung: ${live.error}`, `Live editing: ${live.error}`) : live.state === "saving" ? t("Live · wird gespeichert …", "Live · saving …") : saved}</span>
                 </p>
               </>
             ) : (

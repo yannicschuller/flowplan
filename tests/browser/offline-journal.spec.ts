@@ -56,7 +56,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 30_000 });
   // The database was opened once online: this tab keeps a copy of it.
   await page.evaluate((id) => (location.hash = `page=${id}`), database);
-  const newRow = page.getByRole("button", { name: "Neue Zeile" });
+  const newRow = page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true });
   await expect(newRow).toBeVisible({ timeout: 30_000 });
   const offlineIcon = page.locator(".topbar .offline-status-button");
 

@@ -721,8 +721,8 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus(
       t(
-        "Einstellungsdatei gespeichert – importiere sie unter Administration → Instanz → Einstellungen exportieren / importieren.",
-        "Settings file saved – import it under Administration → Instance → Export / import settings.",
+        "Einstellungsdatei gespeichert – importiere sie unter Einstellungen → Instanz → Name & Version → Einstellungen exportieren / importieren.",
+        "Settings file saved – import it under Settings → Instance → Name & version → Export / import settings.",
       ),
     );
   };
@@ -907,7 +907,7 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
         a={a}
         className="sticky"
         leading={
-          <button type="button" className="text-button" onClick={onClose}>
+          <button type="button" className="button assistant-cancel" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
         }

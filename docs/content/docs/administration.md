@@ -87,7 +87,7 @@ Seiten und Datenbanken für den Markdown-Export wählen, den Git-Export der Bere
 
 ## Push-Benachrichtigungen
 
-Ob Mitteilungen an die Apps ankommen können und über welchen Dienst (`/#settings/instance/push`). Die Kachel unter **Überwachung → Zustand** zeigt das Relay mit einem grünen, gelben oder roten Hinweis – etwa „Erreichbar (85 ms)“ – und die Zustellungen der letzten 24 Stunden.
+Ob Benachrichtigungen an die Apps ankommen können und über welchen Dienst (`/#settings/instance/push`). Die Kachel unter **Überwachung → Zustand** zeigt das Relay mit einem grünen, gelben oder roten Hinweis – etwa „Erreichbar (85 ms)“ – und die Zustellungen der letzten 24 Stunden.
 
 Relay, Erreichbarkeit, Signaturschlüssel und Zustellungen im Einzelnen: [Zustand in den Einstellungen der Instanz](/configuration-ai-push#zustand-in-den-einstellungen-der-instanz).
 

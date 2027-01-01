@@ -26,6 +26,7 @@
 }
 .folder-toolbar,
 .folder-actions,
+.folder-actions-end,
 .folder-filters,
 .folder-links {
   display: flex;
@@ -82,10 +83,19 @@ button.folder-file-link {
   justify-content: flex-start;
   cursor: pointer;
 }
-/* Without "Collect files" the buttons leave room beside them: the search
-   stays with the filters, as in every folder. */
-.folder-view[data-encrypted] .folder-actions {
+/* The buttons leave room beside them (more so without office files): the
+   search stays with the filters. */
+.folder-view[data-encrypted] .folder-actions,
+.folder-actions:has(> .button) {
   flex-basis: 100%;
+}
+.folder-actions-end {
+  flex-wrap: nowrap;
+}
+/* The caret after a label, as small as it says: the row fits in one line. */
+.folder-actions > .button > svg + svg {
+  width: 12px;
+  height: 12px;
 }
 .folder-entry[aria-busy="true"] {
   opacity: 0.6;
@@ -192,6 +202,7 @@ button.folder-file-link {
   min-height: 44px;
   padding: 0 var(--space-2);
   border-bottom: 1px solid var(--border);
+  border-radius: 0;
 }
 .folder-list.as-list > .folder-entry.is-public {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -358,6 +369,10 @@ button.folder-file-link {
   .as-list .is-public .folder-meta {
     grid-column: 1;
   }
+  /* Only the person's name gives way. */
+  .as-list .folder-meta > :is(.folder-size, .folder-date) {
+    flex: none;
+  }
   .folder-list.as-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -366,6 +381,21 @@ button.folder-file-link {
   .folder-more {
     width: var(--control-touch);
     height: var(--control-touch);
+  }
+  /* Beside lower buttons: its row stays as high as theirs. */
+  .folder-actions-end > .folder-more {
+    margin-block: -5px;
+  }
+  /* 44 px with the track around it, as the fields beside it: the track is
+     part of each button's area. */
+  .folder-filters > .segmented.folder-look > button {
+    position: relative;
+    min-height: calc(var(--control-touch) - 6px);
+  }
+  .folder-look > button::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0;
   }
 }
 
@@ -379,6 +409,11 @@ button.folder-file-link {
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
+  font-size: var(--text-md);
+}
+/* Beside the first line, not above it. */
+.folder-effects-box > svg {
+  height: 1lh;
 }
 .folder-effects {
   display: grid;

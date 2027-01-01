@@ -243,7 +243,7 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       )}
       {failures.resolvedTotal > 0 && (
         <details className="setting-row wide admin-details">
-          <summary>{t(`Erledigt (${num(failures.resolvedTotal)})`, `Resolved (${num(failures.resolvedTotal)})`)}</summary>
+          <summary className="fold-summary">{t(`Erledigt (${num(failures.resolvedTotal)})`, `Resolved (${num(failures.resolvedTotal)})`)}</summary>
           <ResponsiveTable
             label={t("Erledigte aufgegebene E-Mails", "Resolved given-up e-mails")}
             rows={failures.resolved}

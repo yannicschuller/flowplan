@@ -20,7 +20,7 @@ import { liveReload } from "@/lib/live-reload";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 // Runs what takes the pressed button's row away.
-type Leave = (button: HTMLElement, action: () => Promise<unknown>) => Promise<unknown>;
+type Leave = (button: HTMLElement | null, action: () => Promise<unknown>) => Promise<unknown>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
 type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string; cipher?: string; spaceId?: string };
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
@@ -117,7 +117,9 @@ export default function TrashView({
   // is gone, the focus goes on to the next one, the one before or the heading.
   const root = useRef<HTMLDivElement>(null),
     heading = useRef<HTMLHeadingElement>(null),
-    leaving = useRef<HTMLElement[] | null>(null);
+    leaving = useRef<HTMLElement[] | null>(null),
+    // Of the row whose permanent deletion is asked about.
+    pressed = useRef<HTMLElement | null>(null);
   const leave: Leave = async (button, action) => {
     const rows = [...(root.current?.querySelectorAll<HTMLElement>(".trash-row") ?? [])],
       at = rows.findIndex((row) => row.contains(button));
@@ -126,13 +128,16 @@ export default function TrashView({
     if (!done) leaving.current = null;
     return done;
   };
-  // After every render: the lists below report their new count here.
-  useEffect(() => {
+  const goOn = () => {
     const rows = leaving.current;
     if (!rows?.length || rows[0].isConnected) return;
     leaving.current = null;
-    if (document.activeElement !== document.body) return;
     (rows.find((row) => row.isConnected)?.querySelector("button") ?? heading.current)?.focus();
+  };
+  // After every render: the lists below report their new count here. The
+  // question of a permanent deletion goes on by itself when it closes.
+  useEffect(() => {
+    if (document.activeElement === document.body && !document.querySelector('[role="alertdialog"]')) goOn();
   });
   const restored = (name: string, open?: { label: string; pageId: string }) =>
     showToast({
@@ -176,7 +181,7 @@ export default function TrashView({
     if (!purging) return;
     setBusy(true);
     try {
-      if (await act({ action: "page.purge", pageId: purging.id })) setPurging(null);
+      if (await leave(pressed.current, () => act({ action: "page.purge", pageId: purging.id }))) setPurging(null);
     } finally {
       setBusy(false);
     }
@@ -269,7 +274,10 @@ export default function TrashView({
             <button
               className="button danger compact"
               aria-label={purgeLabel(t, p.title || t("Ohne Titel", "Untitled"))}
-              onClick={() => setPurging(p)}
+              onClick={(event) => {
+                pressed.current = event.currentTarget;
+                setPurging(p);
+              }}
             >
               {t("Endgültig löschen", "Delete permanently")}
             </button>
@@ -292,6 +300,7 @@ export default function TrashView({
         workspaceId={boot.workspace.id}
         act={act}
         leave={leave}
+        goOn={goOn}
         left={left}
         onCount={setFileCount}
         onRestored={(file) =>
@@ -305,6 +314,7 @@ export default function TrashView({
       <Modal sheet
         open={!!purging}
         onClose={() => !busy && setPurging(null)}
+        onCloseAutoFocus={goOn}
         title={t("Endgültig löschen", "Delete permanently")}
         question="trash-purge-page"
       >
@@ -331,6 +341,10 @@ export default function TrashView({
       <Modal sheet
         open={!!emptying}
         onClose={() => !busy && setEmptying(null)}
+        onCloseAutoFocus={() => {
+          // Emptied, the button that asked is gone as well.
+          if (!root.current?.querySelector(".trash-toolbar button")) heading.current?.focus();
+        }}
         title={t("Papierkorb leeren", "Empty trash")}
         question="trash-empty"
       >
@@ -465,6 +479,7 @@ function FileTrash({
   workspaceId,
   act,
   leave,
+  goOn,
   left,
   onCount,
   onRestored,
@@ -474,6 +489,7 @@ function FileTrash({
   workspaceId: string;
   act: Act;
   leave: Leave;
+  goOn: () => void;
   left: (deletedAt: string) => string | null;
   onCount: (count: number) => void;
   onRestored: (file: FileEntry) => void;
@@ -484,6 +500,7 @@ function FileTrash({
     [failed, setFailed] = useState<unknown>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
+  const pressed = useRef<HTMLElement | null>(null);
   const load = useCallback(() => {
     api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`)
       .then(async (found) => {
@@ -503,7 +520,7 @@ function FileTrash({
     if (!purging) return;
     setBusy(true);
     try {
-      if (await act({ action: "file.purge", fileId: purging.id })) {
+      if (await leave(pressed.current, () => act({ action: "file.purge", fileId: purging.id }))) {
         setPurging(null);
         load();
       }
@@ -546,7 +563,10 @@ function FileTrash({
               <button
                 className="button danger compact"
                 aria-label={purgeLabel(t, e.name)}
-                onClick={() => setPurging(e)}
+                onClick={(event) => {
+                  pressed.current = event.currentTarget;
+                  setPurging(e);
+                }}
               >
                 {t("Endgültig löschen", "Delete permanently")}
               </button>
@@ -554,7 +574,7 @@ function FileTrash({
           </div>
         );
       })}
-      <Modal sheet open={!!purging} onClose={() => !busy && setPurging(null)} title={t("Endgültig löschen", "Delete permanently")} question="trash-purge-file">
+      <Modal sheet open={!!purging} onClose={() => !busy && setPurging(null)} onCloseAutoFocus={goOn} title={t("Endgültig löschen", "Delete permanently")} question="trash-purge-file">
         <p id="trash-purge-file">
           {t(`„${purging?.name}“ endgültig löschen?`, `Delete “${purging?.name}” permanently?`)}{" "}
           {t(

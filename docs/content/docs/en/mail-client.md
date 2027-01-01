@@ -63,7 +63,7 @@ Right-clicking a mail in the list (phones: long press, then **More**; keyboard: 
 
 ### Selecting several mails {since=0.17.1}
 
-`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, `E` archives it, else the open mail; `Esc` clears it. Deleting for good asks first.
+`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete`/`#`, `E`, `S`, `U` act on the selection, else focused row, else open mail; `Esc` clears it. Permanent deletion asks first.
 
 On phones, long-press a mail, tap others. Below: **Move**, **More**, **Move to trash**. Back ends the selection.
 
@@ -114,7 +114,7 @@ In a mail's **…** menu under **Add to Flowplan** {since=0.18.0}:
 
 - **As a task …** creates a task in **My tasks** with the subject as its title, with a due date if you like. Only the title is saved.
 - **As a page …** creates a page with the sender, date and the mail's text as a quote.
-- **To a record …** makes it a record of a database you choose.
+- **As a record …** makes it a record of a database you choose.
 - **Insert into a page …** puts a mail card into a document (see below).
 
 What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog always says so.

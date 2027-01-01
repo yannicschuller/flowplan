@@ -38,6 +38,7 @@ import {
 } from "@/lib/whiteboard-comments";
 import type { WhiteboardItem, WhiteboardMessage } from "@/lib/whiteboard-model";
 import { useBackLayer } from "../use-back-layer";
+import { BoardSheet, useBoardSheet } from "./board-sheet";
 
 const CommentComposer = lazy(() => loadView(() => import("../comment-composer").then((m) => ({ default: m.CommentComposer }))));
 
@@ -180,6 +181,7 @@ export function BoardCommentPopover({
   actions: BoardCommentActions;
 }) {
   const t = useT();
+  const sheet = useBoardSheet();
   const root = useRef<HTMLDivElement>(null);
   const [body, setBody] = useState("");
   const [content, setContent] = useState<CommentNode | null>(null);
@@ -207,7 +209,7 @@ export function BoardCommentPopover({
     const observer = new ResizeObserver(place);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [anchor.x, anchor.y, bounds.width, bounds.height]);
+  }, [sheet, anchor.x, anchor.y, bounds.width, bounds.height]);
   const rich = editable && !guest;
   const label = messages.length ? t("Antworten", "Reply") : t("Kommentar schreiben", "Write a comment");
   async function submit() {
@@ -261,45 +263,28 @@ export function BoardCommentPopover({
     setEditing(null);
     await notify(messageId, stored.content);
   }
-  useBackLayer(true, actions.close);
+  useBackLayer(!sheet, actions.close);
   // Without a field to write in, the thread itself takes the focus.
   useEffect(() => {
-    if (!editable) root.current?.focus({ preventScroll: true });
-  }, [editable]);
-  return (
-    <div
-      ref={root}
-      className="wb-comment-popover"
-      role="dialog"
-      tabIndex={-1}
-      aria-label={t("Kommentar", "Comment||noun")}
-      data-comment-color={boardCommentColor(item.commentColor)}
-      onPointerDown={(e) => e.stopPropagation()}
-      // Files dropped or pasted belong to the comment, not the board.
-      onDrop={(e) => e.stopPropagation()}
-      onDragOver={(e) => e.stopPropagation()}
-      onPaste={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Escape" && !e.defaultPrevented) actions.close();
-      }}
-    >
-      <div className="wb-comment-head">
-        <strong>{item.resolved ? t("Erledigter Kommentar", "Resolved comment") : t("Kommentar", "Comment||noun")}</strong>
-        {editable && !!messages.length && (
-          <button type="button" onClick={actions.resolve}>
-            {item.resolved ? t("Wieder öffnen", "Reopen") : t("Erledigt", "Resolve")}
-          </button>
-        )}
-        {editable && (
-          <button type="button" aria-label={t("Kommentar löschen", "Delete comment")} onClick={actions.remove}>
-            <Trash size={14} />
-          </button>
-        )}
-        <button type="button" aria-label={t("Kommentar schließen", "Close comment")} onClick={actions.close}>
-          <X size={14} />
+    if (!editable && !sheet) root.current?.focus({ preventScroll: true });
+  }, [editable, sheet]);
+  // Written and not sent: a sheet is swiped away easily, so it asks.
+  const draft = editing ? editing.body !== (messages.find((m) => m.id === editing.id)?.text || "") : rich ? commentReady(body, content) : !!plain.trim();
+  const title = item.resolved ? t("Erledigter Kommentar", "Resolved comment") : t("Kommentar", "Comment||noun");
+  const tools = editable && (
+    <>
+      {!!messages.length && (
+        <button type="button" className={sheet ? "text-button" : undefined} onClick={actions.resolve}>
+          {item.resolved ? t("Wieder öffnen", "Reopen") : t("Erledigt", "Resolve")}
         </button>
-      </div>
+      )}
+      <button type="button" className={sheet ? "icon-button" : undefined} aria-label={t("Kommentar löschen", "Delete comment")} onClick={actions.remove}>
+        <Trash size={sheet ? 18 : 14} />
+      </button>
+    </>
+  );
+  const thread = (
+    <>
       <div className="wb-comment-thread">
         {messages.map((m) => {
           const mine = rich && mayChangeBoardMessage(m, userId);
@@ -445,6 +430,49 @@ export function BoardCommentPopover({
           </div>
         </form>
       )}
+    </>
+  );
+  if (sheet)
+    return (
+      <BoardSheet
+        title={title}
+        name={t("Kommentar", "Comment||noun")}
+        className="wb-comment-sheet"
+        actions={tools}
+        dirty={draft}
+        onClose={actions.close}
+      >
+        <div className="wb-comment-popover" data-comment-color={boardCommentColor(item.commentColor)}>
+          {thread}
+        </div>
+      </BoardSheet>
+    );
+  return (
+    <div
+      ref={root}
+      className="wb-comment-popover"
+      role="dialog"
+      tabIndex={-1}
+      aria-label={t("Kommentar", "Comment||noun")}
+      data-comment-color={boardCommentColor(item.commentColor)}
+      onPointerDown={(e) => e.stopPropagation()}
+      // Files dropped or pasted belong to the comment, not the board.
+      onDrop={(e) => e.stopPropagation()}
+      onDragOver={(e) => e.stopPropagation()}
+      onPaste={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape" && !e.defaultPrevented) actions.close();
+      }}
+    >
+      <div className="wb-comment-head">
+        <strong>{title}</strong>
+        {tools}
+        <button type="button" aria-label={t("Kommentar schließen", "Close comment")} onClick={actions.close}>
+          <X size={14} />
+        </button>
+      </div>
+      {thread}
     </div>
   );
 }

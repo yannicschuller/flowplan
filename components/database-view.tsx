@@ -102,16 +102,18 @@ import {
   type RecordOpenMode,
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
-import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, propertiesChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode, viewToolsOf } from "@/lib/view-toolbar";
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
-import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, PropertiesChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneToolSheet, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
+import { PhoneEmbedMore, PhoneEmbedTools, useCurrentTab } from "./database-phone-embed";
 import { useLongPress } from "./long-press";
 import { PHONE_CARD_MAX, filterChipText, filterChips, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useMedia } from "./use-media";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -180,6 +182,7 @@ import {
   Fragment,
   lazy,
   Suspense,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
   useCallback,
@@ -309,12 +312,10 @@ import {
   Image as ImageIcon,
   PencilSimple,
   BookOpen,
-  Copy,
   CopySimple,
   ArrowLeft,
   ArrowRight,
   ShareNetwork,
-  QrCode,
   Bell as BellIcon,
   ArrowsClockwise as RecurrenceIcon,
   TrayArrowDown,
@@ -323,6 +324,7 @@ import {
   Repeat,
   PushPin,
   EnvelopeSimple,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -361,6 +363,8 @@ import {
   unitFormat,
 } from "@/lib/field-format";
 import { DraftInput } from "./draft-input";
+import { NumberInput } from "./number-field";
+import { SkipOccurrence } from "./skip-occurrence";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
 import { recordAddresses } from "@/lib/record-mail";
@@ -409,6 +413,7 @@ const LinkCheckDialog = dynamic(() => loadView(() => import("./link-check")), { 
 const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
 import { useAppliedSearch } from "./use-applied-search";
+import { recordTitleText as titleTextOf } from "@/lib/record-title-text";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
 import type {
   Database,
@@ -1091,7 +1096,7 @@ function DatabaseViewBody({
     } catch {}
   }, [templateDraftKey]);
   const [documentRevision, setDocumentRevision] = useState(0);
-  const [bulk, setBulk] = useState<"update" | "delete" | null>(null),
+  const [bulk, setBulk] = useState(false),
     [bulkField, setBulkField] = useState(""),
     [bulkValue, setBulkValue] = useState<unknown>(undefined),
     [bulkBusy, setBulkBusy] = useState(false);
@@ -1177,13 +1182,13 @@ function DatabaseViewBody({
     ? t("Neue Aufgabe", "New task")
     : recordLayout.open === "full"
       ? t("Neues Dokument", "New document")
-      : t("Neuer Eintrag", "New entry");
+      : t("Neuer Eintrag", "New record");
   // The address asks for the record as a page of its own (#231, "&full=1").
   const [fullFromUrl, setFullFromUrl] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false),
     // The recurrence or repeating task added from the date's panel (#521):
     // its row shows for this record, `open` with its controls opened.
-    [addedExtras, setAddedExtras] = useState<{ rowId: string; recurrence?: boolean; repeat?: boolean; open?: "recurrence" | "repeat" } | null>(null),
+    [addedExtras, setAddedExtras] = useState<{ rowId: string; recurrence?: boolean; repeat?: boolean; reminders?: string[]; open?: string } | null>(null),
     [layoutOpen, setLayoutOpen] = useState(false),
     [accessOpen, setAccessOpen] = useState(false);
   // The record's Share menu (#231): links and publishing of this record only.
@@ -1254,7 +1259,7 @@ function DatabaseViewBody({
       const [rows, max] = [result.rows.length.toLocaleString(LOCALE_TAG), IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG)];
       onError(
         t(
-          `Die CSV-Datei hat ${rows} Datensätze; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
+          `Die CSV-Datei hat ${rows} Einträge; ein Import nimmt höchstens ${max}. Teile die Datei auf.`,
           `The CSV file has ${rows} records; one import takes at most ${max}. Split the file.`,
         ),
       );
@@ -1442,7 +1447,7 @@ function DatabaseViewBody({
   function addFilter(id: string) {
     setFilterStart(id);
     if (compact || hasNestedFilterGroups(effectiveFilterGroup(view))) return setFilterOpen(true);
-    if (phoneBar) return setPhoneSheet("filter");
+    if (phoneBar || phoneEmbed) return setPhoneSheet("filter");
     setToolsOpen(true);
     setFilterChipOpen(true);
   }
@@ -1468,7 +1473,7 @@ function DatabaseViewBody({
     order.splice(order.indexOf(target), 0, source);
     await updateView({ fieldOrder: order });
   }
-  // "Erledigte löschen" / "Alle wieder öffnen" of a checklist (#1050): after
+  // "Erledigte in den Papierkorb" / "Alle wieder öffnen" of a checklist (#1050): after
   // asking, in batches of rows.bulk online (the workspace offers "Undo"; the
   // deleted records go to the trash), one record change each offline – those
   // wait in the offline queue (lib/checklist-view.ts checklistBulkCommands).
@@ -1479,8 +1484,8 @@ function DatabaseViewBody({
     const asked =
       kind === "delete"
         ? await confirmDanger(
-            n === 1 ? t("Den erledigten Eintrag löschen? Er kommt in den Papierkorb.", "Delete the completed record? It goes to the trash.") : t(`${n} erledigte Einträge löschen? Sie kommen in den Papierkorb.`, `Delete ${n} completed records? They go to the trash.`),
-            t("Löschen", "Delete"),
+            n === 1 ? t("Den erledigten Eintrag in den Papierkorb legen?", "Move the completed record to the trash?") : t(`${n} erledigte Einträge in den Papierkorb legen?`, `Move ${n} completed records to the trash?`),
+            t("In den Papierkorb", "Move to trash"),
           )
         : await confirmAsk(
             n === 1 ? t("Den erledigten Eintrag wieder öffnen?", "Mark the completed record as open?") : t(`${n} erledigte Einträge wieder öffnen?`, `Mark ${n} completed records as open?`),
@@ -1510,12 +1515,15 @@ function DatabaseViewBody({
   const saveOpenRecord = async (rowIds: string[]) => {
     if (rowId && rowIds.includes(rowId)) await flushOpenDocuments().catch(() => {});
   };
+  // Several records go to the trash after asking; for one "Rückgängig" does.
+  const mayTrash = async (n: number) =>
+    n < 2 || (await confirmDanger(t(`${n} Einträge in den Papierkorb legen?`, `Move ${n} records to the trash?`), t("In den Papierkorb", "Move to trash")));
   // Duplicate or delete the records of a record's menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
     const list = chosenRecords(rowIds, data.rows, data.rowsPaged ? selection : null);
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
     if (list.length > ROWS_BULK_MAX) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
-    if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
+    if (operation === "delete" && !(await mayTrash(list.length))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
     else await saveOpenRecord(rowIds);
@@ -1549,6 +1557,7 @@ function DatabaseViewBody({
   }
   async function bulkAction(operation: "update" | "duplicate" | "delete") {
     if (tooManyRows) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
+    if (operation === "delete" && !(await mayTrash(selectionRows.length))) return;
     setBulkBusy(true);
     const since = toastSerial();
     const result = await act({
@@ -1563,7 +1572,7 @@ function DatabaseViewBody({
     setBulkBusy(false);
     if (result) {
       setSelection(new Map());
-      setBulk(null);
+      setBulk(false);
       if (!undoShownSince(since))
         showToast({
           text:
@@ -1571,7 +1580,7 @@ function DatabaseViewBody({
               ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert.", "1 record updated.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
               : operation === "duplicate"
                 ? selectionRows.length === 1 ? t("1 Eintrag dupliziert.", "1 record duplicated.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
-                : selectionRows.length === 1 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.") : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
+                : selectionRows.length === 1 ? t("1 Eintrag in den Papierkorb gelegt.", "1 record moved to the trash.") : t(`${selectionRows.length} Einträge in den Papierkorb gelegt.`, `${selectionRows.length} records moved to the trash.`),
         });
     }
   }
@@ -1584,6 +1593,11 @@ function DatabaseViewBody({
   // "Tabelle" was chosen for it on this device. Desktop: never.
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneBar = phoneLayout && routeNavigation && !compact && !record;
+  // Inside a page or record on a phone (#2063): the view tabs and the tools
+  // on one row (components/database-phone-embed.tsx).
+  const narrow = useMedia(SHEET_MEDIA);
+  const phoneEmbed = narrow && !routeNavigation && !rememberView && !compact && !record;
+  useCurrentTab(boardRef, phoneEmbed, view.id);
   // The compact tools (#1605) belong to every view of that page.
   const phoneTableView = phoneBar && view.type === "table";
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
@@ -1869,12 +1883,7 @@ function DatabaseViewBody({
   function computedTitleText(row: Row) {
     return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], labelContext);
   }
-  function recordTitleText(row: Row) {
-    const mode = titleMode(fields[0]);
-    if (mode === "readonly") return computedTitleText(row);
-    const v = row.cells[fields[0]?.id || "title"];
-    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, labelContext);
-  }
+  const recordTitleText = (row: Row) => titleTextOf(row, fields, labelContext, data.relatedSchemas);
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
   const labelContext = useMemo(
@@ -2240,6 +2249,13 @@ function DatabaseViewBody({
         })
       : null;
   const openExtra = selected && addedExtras?.rowId === selected.id ? addedExtras.open : undefined;
+  // A date's reminder has a row only once set or added from the date's panel
+  // (#2080); where the date has no panel (read only), the row stays the way
+  // to one's own reminder.
+  const hasReminder = (row: Row, field: Field) => !!data.reminders?.some((x) => x.rowId === row.id && x.fieldId === field.id);
+  const reminderRow = (row: Row, field: Field) =>
+    hasReminder(row, field) ||
+    (validDateValue(row.cells[field.id]) && (!rowEditable(row) || fieldLocked(row, field) || (addedExtras?.rowId === row.id && !!addedExtras.reminders?.includes(field.id))));
   const emptyHidden = emptyFields.size + (dateExtras?.hiddenEmpty ?? 0);
   // The folded properties (#186): a few values as chips, most telling first.
   const recordDevice = useRecordDevice();
@@ -2268,7 +2284,7 @@ function DatabaseViewBody({
       return;
     }
     if (rowAskedFor === rowId)
-      onError(t("Dieser Datensatz ist nicht mehr verfügbar.", "This record is no longer available."));
+      onError(t("Dieser Eintrag ist nicht mehr verfügbar.", "This record is no longer available."));
   }, [rowId, selected, rowAskedFor, onError, onRefresh]);
   // A checklist ticks the database's done property (#1050); the view type is
   // offered only when there is one.
@@ -2527,7 +2543,7 @@ function DatabaseViewBody({
     if (tooLong >= 0)
       throw new Error(
         t(
-          `Der Inhalt von Datensatz ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
+          `Der Inhalt von Eintrag ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
           `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
         ),
       );
@@ -2585,19 +2601,19 @@ function DatabaseViewBody({
         const { from, to, message } = outcome.failed;
         onError(
           t(
-            `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert. Die Datensätze ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
+            `Import gestoppt: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert. Die Einträge ${count(from)}–${count(to)} der Datei konnten nicht importiert werden (${message}); die folgenden wurden nicht mehr versucht.`,
             `Import stopped: ${count(outcome.imported)} of ${count(outcome.total)} records were imported. Records ${count(from)}–${count(to)} of the file could not be imported (${message}); the ones after them were not attempted.`,
           ),
         );
       } else if (outcome.cancelled)
         showToast({
           text: t(
-            `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Datensätzen sind importiert.`,
+            `Import abgebrochen: ${count(outcome.imported)} von ${count(outcome.total)} Einträgen sind importiert.`,
             `Import cancelled: ${count(outcome.imported)} of ${count(outcome.total)} records were imported.`,
           ),
         });
       else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Einträge importiert.`, `${count(outcome.imported)} records imported.`) });
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
@@ -4439,6 +4455,10 @@ function DatabaseViewBody({
         />
       );
     }
+    // What the panel of a date can add below it.
+    const opened = f.type === "date" && r.id === selected?.id;
+    const canAddReminder = opened && validDateValue(v) && !reminderRow(r, f);
+    const added = opened && f.id === firstDateId ? dateExtras : null;
     // Values of one choice or one line: the panel closes once it is saved.
     const closes =
       ["sprint", "number", "aliases", "url", "email", "phone"].includes(f.type) ||
@@ -4477,10 +4497,25 @@ function DatabaseViewBody({
             upload={uploadFile}
             files={data.files}
           />
-          {f.id === firstDateId && r.id === selected?.id && dateExtras && (dateExtras.canAddRecurrence || dateExtras.canAddRepeat) && (
-            // Not set yet, so no rows of their own (#521): added here.
+          {(canAddReminder || added?.canAddRecurrence || added?.canAddRepeat) && (
+            // Not set yet, so no rows of their own (#521, #2080): added here.
             <span className="record-date-more">
-              {dateExtras.canAddRecurrence && (
+              {canAddReminder && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setAddedExtras((x) => {
+                      const own = x?.rowId === r.id ? x : null;
+                      return { ...own, rowId: r.id, reminders: [...(own?.reminders ?? []), f.id], open: `reminder:${f.id}` };
+                    });
+                    leave();
+                  }}
+                >
+                  <Plus size={13} aria-hidden /> {t("Erinnerung", "Reminder")}
+                </button>
+              )}
+              {added?.canAddRecurrence && (
                 <button
                   type="button"
                   className="text-button"
@@ -4492,7 +4527,7 @@ function DatabaseViewBody({
                   <Plus size={13} aria-hidden /> {t("Wiederholung", "Recurrence")}
                 </button>
               )}
-              {dateExtras.canAddRepeat && (
+              {added?.canAddRepeat && (
                 <button
                   type="button"
                   className="text-button"
@@ -4592,6 +4627,12 @@ function DatabaseViewBody({
         recurrence: next,
       });
     const base: Recurrence = rule || { freq: "weekly", interval: 1 };
+    // The earliest date of the record: each of them can repeat.
+    const seriesStart = fields
+      .filter((f) => f.type === "date")
+      .map((f) => String(row.cells[f.id] ?? "").slice(0, 10))
+      .filter(validDateValue)
+      .sort()[0];
     return (
       <div className="row-property recurrence-property">
         <span className="row-property-name">
@@ -4633,21 +4674,13 @@ function DatabaseViewBody({
                     <>
                       <label>
                         {t("Alle", "Every")}
-                        <input
-                          type="number"
+                        <NumberInput
                           min={1}
                           max={99}
                           aria-label={t("Wiederholungsintervall", "Recurrence interval")}
                           disabled={!rowEditable(row)}
-                          defaultValue={rule.interval}
-                          onBlur={(e) => {
-                            const interval = Math.min(
-                              99,
-                              Math.max(1, Math.round(Number(e.target.value) || 1)),
-                            );
-                            if (interval !== rule.interval)
-                              void save({ ...rule, interval });
-                          }}
+                          value={rule.interval}
+                          onValue={(interval) => void save({ ...rule, interval })}
                         />
                         {t(recurrenceLabels[rule.freq][1])}
                       </label>
@@ -4667,14 +4700,12 @@ function DatabaseViewBody({
                       </label>
                       <label>
                         {t("Termin auslassen", "Skip occurrence")}
-                        <input
-                          type="date"
-                          aria-label={t("Termin auslassen am", "Skip occurrence on")}
+                        <SkipOccurrence
+                          label={t("Termin auslassen am", "Skip occurrence on")}
                           disabled={!rowEditable(row)}
-                          onChange={(e) => {
-                            const date = e.target.value;
-                            e.target.value = "";
-                            if (date && !rule.exclude?.includes(date))
+                          start={seriesStart}
+                          onSkip={(date) => {
+                            if (!rule.exclude?.includes(date))
                               void save({
                                 ...rule,
                                 exclude: [...(rule.exclude || []), date].sort(),
@@ -4787,9 +4818,7 @@ function DatabaseViewBody({
     if (!model) return null;
     const { reminder, value, options, hint, change, paused } = model;
     // Several dates with a reminder row: each says which one (#521).
-    const rows = recordFields.filter(
-      (d) => d.type === "date" && (validDateValue(row.cells[d.id]) || data.reminders?.some((x) => x.rowId === row.id && x.fieldId === d.id)),
-    ).length;
+    const rows = recordFields.filter((d) => d.type === "date" && reminderRow(row, d)).length;
     return (
       <label className="row-property reminder-property">
         <span className="row-property-name">
@@ -4798,6 +4827,7 @@ function DatabaseViewBody({
         </span>
         <span className={`reminder-choice${paused ? " paused" : ""}`}>
           <Select
+            autoOpen={openExtra === `reminder:${field.id}`}
             aria-label={t(`Erinnerung für ${field.name}`, `Reminder for ${field.name}`)}
             disabled={reminderBusy || !validDateValue(value)}
             value={reminder ? String(reminder.offset) : ""}
@@ -5486,10 +5516,11 @@ function DatabaseViewBody({
             {editingCell?.rowId === r.id &&
             editingCell?.fieldId === f.id &&
             editingCell?.groupKey === groupKey &&
-            f.type === "date" ? (
+            f.type === "date" &&
+            !narrow ? (
               // A date opens its whole editor next to the cell (#607): in
               // the cell it was clipped by narrow columns and, with a time,
-              // spilled out of the row.
+              // spilled out of the row. On phones: cellDateSheet.
               <CellPopover label={f.name} display={display(r, f)} onClose={() => setEditingCell(null)}>
                 {(active) => (
                   <CellInput
@@ -5504,7 +5535,8 @@ function DatabaseViewBody({
               </CellPopover>
             ) : editingCell?.rowId === r.id &&
               editingCell?.fieldId === f.id &&
-              editingCell?.groupKey === groupKey ? (
+              editingCell?.groupKey === groupKey &&
+              f.type !== "date" ? (
               <InlineCellEditor
                 // Only this cell's edit ends (another may be open by now).
                 onClose={() => closeCell(r.id, f.id, groupKey)}
@@ -5919,10 +5951,11 @@ function DatabaseViewBody({
     );
   }
   // The database's ⋯; on phones pinned beside the row of tools.
-  function databaseTools() {
+  function databaseTools(extra?: ReactNode) {
     if (!editable) return null;
     return (
       <DatabaseTools
+        extra={extra}
         onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
         // Not in an embedded view: the source database has it.
         onCheckLinks={editable && data.sourceVersion === undefined && fields.some((f) => f.type === "url") ? () => setLinkCheck(true) : undefined}
@@ -5937,6 +5970,65 @@ function DatabaseViewBody({
       />
     );
   }
+  // What the export menu offers (components/record-export.tsx).
+  function exportOptions(): ComponentProps<typeof DatabaseExportMenu> {
+    return {
+      pageId: page.id,
+      title: page.title,
+      onError,
+      onQrLabels: () => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null }),
+      // A PDF file from the server (#1205): the selected records, else
+      // the view's – in the order shown when every record is loaded
+      // (also grouped), else filtered, sorted and searched on the server.
+      selected: selection.size,
+      onPdfTemplates: editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined,
+      onPdf:
+        data.sourceVersion === undefined
+          ? () => {
+              const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+              const target = selection.size
+                ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                  ? { pageId: page.id, rowIds: shownIds }
+                  : { pageId: page.id, viewId: view.id, query: appliedQuery };
+              requestPrint({
+                kind: "book",
+                download: true,
+                templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                run: (options, templateId, watch) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId, watch),
+              });
+            }
+          : undefined,
+      // The records' content as a column (#1096): read by the server
+      // with the reader's rights – not in an embedded view, whose
+      // views the source database does not have.
+      contentColumn: data.sourceVersion === undefined,
+      onCsv: (content) =>
+        paging.window || content
+          ? // Every record of the view, written by the server (lib/row-window.ts).
+            void (content ? flushOpenDocuments() : Promise.resolve())
+              .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
+              .catch((error) => onError(error instanceof Error ? error.message : String(error)))
+          : download(
+              `${page.title}.csv`,
+              // The view's columns, people and records by name (lib/database-csv.ts).
+              databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
+              "text/csv",
+            ),
+    };
+  }
+  const contactsOptions = () => ({ pageId: page.id, title: page.title, editable, selected: [...selection.keys()], onChanged: onRefresh, onError });
+  const newRecordButton = () =>
+    withTemplates(
+      <button className="button primary compact" onClick={() => createRow()}>
+        {!phoneEmbed && <Plus size={16} />}
+        {t("Neu", "New")}
+      </button>,
+    );
+  const summarize = () => {
+    if (aiSummarize === "ok") setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
+  };
+  const serialMailOffered = () => editable && data.sourceVersion === undefined && !!mailClient()?.boot.serial && fields.some((f) => f.type === "email");
   // The toolbar's actions on the right (AI summary, export, import, new,
   // the ⋯); on phones with cards in the tools row, without the ⋯.
   function toolbarRightItems(tools = true) {
@@ -5951,80 +6043,23 @@ function DatabaseViewBody({
                   ? aiBlockedHint
                   : t(`Mit KI zusammenfassen – die ${shown.length} Einträge dieser Ansicht (mit Filtern)`, `Summarise with AI – the ${shown.length} records of this view (with filters)`)
               }
-              onClick={() => {
-                if (aiSummarize !== "ok") return;
-                setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
-              }}
+              onClick={summarize}
             >
               <Sparkle size={17} />
             </button>
           )}
-          <DatabaseExportMenu
-            pageId={page.id}
-            title={page.title}
-            onError={onError}
-            onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            // A PDF file from the server (#1205): the selected records, else
-            // the view's – in the order shown when every record is loaded
-            // (also grouped), else filtered, sorted and searched on the server.
-            selected={selection.size}
-            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
-            onPdf={
-              data.sourceVersion === undefined
-                ? () => {
-                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
-                    const target = selection.size
-                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
-                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
-                        ? { pageId: page.id, rowIds: shownIds }
-                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
-                    requestPrint({
-                      kind: "book",
-                      download: true,
-                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
-                      run: (options, templateId, watch) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId, watch),
-                    });
-                  }
-                : undefined
-            }
-            // The records' content as a column (#1096): read by the server
-            // with the reader's rights – not in an embedded view, whose
-            // views the source database does not have.
-            contentColumn={data.sourceVersion === undefined}
-            onCsv={(content) =>
-              paging.window || content
-                ? // Every record of the view, written by the server (lib/row-window.ts).
-                  void (content ? flushOpenDocuments() : Promise.resolve())
-                    .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
-                    .catch((error) => onError(error instanceof Error ? error.message : String(error)))
-                : download(
-                    `${page.title}.csv`,
-                    // The view's columns, people and records by name (lib/database-csv.ts).
-                    databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
-                    "text/csv",
-                  )
-            }
-          />
-          {editable && data.sourceVersion === undefined && mailClient()?.boot.serial && fields.some((f) => f.type === "email") && (
+          <DatabaseExportMenu {...exportOptions()} />
+          {serialMailOffered() && (
             <button
               className="database-serial-mail"
               aria-label={t("An diese Ansicht senden …", "Send to this view …")}
-              title={t("An diese Ansicht senden … – eine Mail je Datensatz", "Send to this view … – one mail per record")}
+              title={t("An diese Ansicht senden … – eine Mail je Eintrag", "Send to this view … – one mail per record")}
               onClick={() => setSerialMail(true)}
             >
               <EnvelopeSimple size={17} />
             </button>
           )}
-          {recordLayout.card === "contact" && (
-            <ContactsMenu
-              pageId={page.id}
-              title={page.title}
-              editable={editable}
-              selected={[...selection.keys()]}
-              onChanged={onRefresh}
-              onError={onError}
-            />
-          )}
+          {recordLayout.card === "contact" && <ContactsMenu {...contactsOptions()} />}
           {editable && onSortInbox && (
             <button className="button compact database-sort-inbox" onClick={onSortInbox} aria-label={t("Eingang sortieren", "Sort the inbox")}>
               <TrayArrowDown size={16} aria-hidden="true" />
@@ -6036,19 +6071,160 @@ function DatabaseViewBody({
               <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
               {/* A database page on phones: the bottom bar's "+" (quick add)
                   instead (#1606). */}
-              {!phoneBar && withTemplates(
-                <button
-                  className="button primary compact"
-                  onClick={() => createRow()}
-                >
-                  <Plus size={16} />
-                  {t("Neu", "New")}
-                </button>
-              )}{" "}
+              {!phoneBar && newRecordButton()}{" "}
               {tools && databaseTools()}
             </>
           )}
       </>
+    );
+  }
+  // The body of a phone's open sheet: the toolbar's own panels.
+  function phoneSheetBody(sheet: Exclude<PhoneSheet, null>) {
+    return sheet === "search" ? (
+      <>
+        <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
+        <p className="phone-search-count muted" role="status">
+          {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
+        </p>
+      </>
+    ) : sheet === "filter" && quiet ? (
+      // Whoever may not change the view filters it for themselves (#1347).
+      <PersonalFilterBar
+        view={view}
+        fields={fields}
+        rows={data.rows}
+        related={related}
+        relatedSchemas={data.relatedSchemas}
+        members={members}
+        personal={personal && !paging.window ? personal : undefined}
+        onChange={changePersonal}
+        onAdvanced={(index) => {
+          setPhoneSheet(null);
+          setPersonalAdvanced(index);
+        }}
+      />
+    ) : sheet === "filter" ? (
+      <FilterChipBody
+        view={view}
+        fields={fields}
+        rows={data.rows}
+        related={related}
+        relatedSchemas={data.relatedSchemas}
+        members={members}
+        me={userId}
+        partial={!!data.rowsPaged}
+        editable={viewEditable}
+        save={(filterGroup) => updateView({ filters: [], filterGroup })}
+        onAdvanced={() => {
+          setFilterStart(undefined);
+          setPhoneSheet(null);
+          setFilterOpen(true);
+        }}
+        start={filterStart}
+        phone={{
+          onDone: () => {
+            setFilterStart(undefined);
+            setPhoneSheet(null);
+          },
+        }}
+      />
+    ) : sheet === "sort" ? (
+      <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} phone />
+    ) : sheet === "properties" ? (
+      <PropertiesChipBody
+        view={view}
+        fields={fields}
+        editable={viewEditable}
+        updateView={updateView}
+        onConfigure={() => {
+          setPhoneSheet(null);
+          setConfig(true);
+        }}
+      />
+    ) : (
+      <GroupChipBody
+        view={view}
+        fields={fields}
+        editable={viewEditable}
+        groupSettings={groupSettings}
+        updateView={updateView}
+        onConfigure={() => {
+          setPhoneSheet(null);
+          setConfig(true);
+        }}
+      />
+    );
+  }
+  const openPhoneSheet = (next: PhoneSheet) => {
+    setFilterStart(undefined);
+    setPhoneSheet(next);
+  };
+  // "Zurücksetzen" of the open sheet, while there is something to reset.
+  const resetPhoneSheet = () =>
+    !viewEditable
+      ? undefined
+      : phoneSheet === "sort" && sortChipLabel(view, fields, t).active
+        ? () => void updateView({ sorts: [] })
+        : phoneSheet === "group" && groupChipLabel(view, fields, t).active
+          ? () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } })
+          : undefined;
+  // A table's date cell on phones: the date sheet of the record (#2063).
+  function cellDateSheet() {
+    const f = narrow && editingCell ? fields.find((x) => x.id === editingCell.fieldId && x.type === "date") : undefined;
+    const r = f && data.rows.find((x) => x.id === editingCell!.rowId);
+    if (!f || !r) return null;
+    const close = () => setEditingCell(null);
+    return (
+      <Modal sheet open title={t(`${f.name} ändern`, `Change ${f.name}`)} onClose={close} className="phone-quick-field-sheet">
+        <PhoneDatePanel
+          name={f.name}
+          value={r.cells[f.id]}
+          allowTime={!f.noTime}
+          timeFormat={f.timeFormat}
+          onChange={(next) => updateCell(r, f, next, undefined, true)}
+          reminder={phoneReminder(r, f)}
+          onDone={close}
+        />
+      </Modal>
+    );
+  }
+  // The one row of a database inside a page (components/database-phone-embed.tsx).
+  function phoneEmbedTools() {
+    const chips = {
+      sort: sortChipLabel(view, fields, t),
+      filter: quiet && personalActive ? { label: t("eigene Filter aktiv", "your own filters active"), active: true } : filterChipLabel(view, t),
+      group: groupChipLabel(view, fields, t),
+      properties: propertiesChipLabel(view, fields, t),
+    };
+    const entry = (icon: ReactNode, label: string, onSelect: () => void, blocked?: string) => (
+      <Dropdown.Item className="dropdown-item" disabled={!!blocked} title={blocked} onSelect={onSelect}>
+        {icon}
+        <span>{label}</span>
+      </Dropdown.Item>
+    );
+    return (
+      <PhoneEmbedTools
+        query={query}
+        onSearch={view.type === "study" ? undefined : () => openPhoneSheet("search")}
+        tools={viewToolsOf(view.type, viewEditable).map((id) => ({ id, set: chips[id].active ? chips[id].label : undefined }))}
+        onTool={openPhoneSheet}
+        folds={grouped && view.type === "table" ? { busy: schemaBusy, fold: (collapsed) => void setGroupsCollapsed(groups.map((g) => g.key), collapsed) } : undefined}
+        onConfigure={viewEditable ? () => setConfig(true) : undefined}
+      >
+        {editable && newRecordButton()}
+        <PhoneEmbedMore
+          menu={databaseTools}
+          exports={exportOptions()}
+          contacts={recordLayout.card === "contact" ? contactsOptions() : undefined}
+          items={
+            <>
+              {aiSummarize !== "hidden" && entry(<Sparkle />, t("Mit KI zusammenfassen", "Summarise with AI"), summarize, aiSummarize === "blocked" ? aiBlockedHint : undefined)}
+              {serialMailOffered() && entry(<EnvelopeSimple />, t("An diese Ansicht senden …", "Send to this view …"), () => setSerialMail(true))}
+              {editable && entry(<UploadSimple />, t("Importieren …", "Import …"), () => importRef.current?.click())}
+            </>
+          }
+        />
+      </PhoneEmbedTools>
     );
   }
   function phoneTools() {
@@ -6079,10 +6255,7 @@ function DatabaseViewBody({
             : undefined
         }
         sheet={phoneSheet}
-        onSheet={(next) => {
-          setFilterStart(undefined);
-          setPhoneSheet(next);
-        }}
+        onSheet={openPhoneSheet}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
@@ -6096,81 +6269,10 @@ function DatabaseViewBody({
           ...(view.type === "study" ? (["search", "sort"] as const) : []),
           ...(["table", "list", "board", "gallery"].includes(view.type) ? [] : (["group"] as const)),
         ]}
-        onReset={
-          viewEditable
-            ? {
-                sort: () => void updateView({ sorts: [] }),
-                group: () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }),
-              }
-            : undefined
-        }
+        onReset={resetPhoneSheet()}
         extra={<span className="phone-tool-extra">{toolbarRightItems(false)}</span>}
         pinned={databaseTools()}
-        sheetBody={(sheet) =>
-          sheet === "search" ? (
-            <>
-              <SearchScope fields={fields} value={searchField} onChange={setSearchIn} />
-              <p className="phone-search-count muted" role="status">
-                {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
-              </p>
-            </>
-          ) : sheet === "filter" && quiet ? (
-            // Whoever may not change the view filters it for themselves (#1347).
-            <PersonalFilterBar
-              view={view}
-              fields={fields}
-              rows={data.rows}
-              related={related}
-              relatedSchemas={data.relatedSchemas}
-              members={members}
-              personal={personal && !paging.window ? personal : undefined}
-              onChange={changePersonal}
-              onAdvanced={(index) => {
-                setPhoneSheet(null);
-                setPersonalAdvanced(index);
-              }}
-            />
-          ) : sheet === "filter" ? (
-            <FilterChipBody
-              view={view}
-              fields={fields}
-              rows={data.rows}
-              related={related}
-              relatedSchemas={data.relatedSchemas}
-              members={members}
-              me={userId}
-              partial={!!data.rowsPaged}
-              editable={viewEditable}
-              save={(filterGroup) => updateView({ filters: [], filterGroup })}
-              onAdvanced={() => {
-                setFilterStart(undefined);
-                setPhoneSheet(null);
-                setFilterOpen(true);
-              }}
-              start={filterStart}
-              phone={{
-                onDone: () => {
-                  setFilterStart(undefined);
-                  setPhoneSheet(null);
-                },
-              }}
-            />
-          ) : sheet === "sort" ? (
-            <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
-          ) : (
-            <GroupChipBody
-              view={view}
-              fields={fields}
-              editable={viewEditable}
-              groupSettings={groupSettings}
-              updateView={updateView}
-              onConfigure={() => {
-                setPhoneSheet(null);
-                setConfig(true);
-              }}
-            />
-          )
-        }
+        sheetBody={phoneSheetBody}
       />
     );
   }
@@ -6254,7 +6356,7 @@ function DatabaseViewBody({
       {/* The view tabs and, at the row's end, the search – in reading mode
           (and wherever the view may not be changed, #1347) with filter and
           sort as plain icons beside it, their details below the tabs. */}
-      <div className={`database-tab-row${quiet ? " quiet" : ""}`}>
+      <div className={`database-tab-row${quiet ? " quiet" : ""}${phoneEmbed ? " phone-embed-row" : ""}`}>
         <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
           {viewTabs.shown.map((v) => {
             const Icon = viewIcons[v.type];
@@ -6363,6 +6465,7 @@ function DatabaseViewBody({
             </button>
           )}
         </ScrollFade>
+        {phoneEmbed ? phoneEmbedTools() : (
         <div className="database-tab-tools">
           {/* A grouped table folds all its groups from here (#1347): small
               icons, shown on hover or keyboard focus (always on touch
@@ -6437,8 +6540,14 @@ function DatabaseViewBody({
             <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
           )}
         </div>
+        )}
       </div>
-      {quiet && quietPanel === "filter" && (
+      {phoneEmbed && phoneSheet && (
+        <PhoneToolSheet sheet={phoneSheet} onClose={() => openPhoneSheet(null)} query={query} onQuery={setQuery} onReset={resetPhoneSheet()}>
+          {phoneSheetBody(phoneSheet)}
+        </PhoneToolSheet>
+      )}
+      {quiet && !phoneEmbed && quietPanel === "filter" && (
         <PersonalFilterBar
           view={view}
           fields={fields}
@@ -6451,8 +6560,8 @@ function DatabaseViewBody({
           onAdvanced={setPersonalAdvanced}
         />
       )}
-      {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
-      {!quiet && (!iconTools || toolsOpen || viewShaped) && (
+      {quiet && !phoneEmbed && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
+      {!quiet && !phoneEmbed && (!iconTools || toolsOpen || viewShaped) && (
         <div className="database-toolbar">
           <div className="toolbar-left toolbar-chips">
             <DatabaseToolbarChips
@@ -6545,7 +6654,7 @@ function DatabaseViewBody({
                 fields.find((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))?.id || "",
               );
               setBulkValue(undefined);
-              setBulk("update");
+              setBulk(true);
             }}
           >
             {t("Gemeinsam bearbeiten", "Edit together")}
@@ -6559,10 +6668,10 @@ function DatabaseViewBody({
           </button>
           <button
             className="button compact"
-            title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument · ⌘C / Strg+C", "Copy to the clipboard – to paste into Excel, Numbers or a document · ⌘C / Ctrl+C")}
+            title={t("In die Zwischenablage kopieren – zum Einfügen in Excel, Numbers oder ein Dokument", "Copy to the clipboard – to paste into Excel, Numbers or a document") + keyHints.suffix("Mod+C")}
             onClick={() => void copySelection()}
           >
-            <Copy size={14} /> {t("Kopieren", "Copy")}
+            {t("Kopieren", "Copy")}
           </button>
           {canAi && (
             <button className="button compact" disabled={bulkBusy} onClick={() => setAiFill(true)}>
@@ -6573,13 +6682,13 @@ function DatabaseViewBody({
             {t("Verschieben / kopieren nach …", "Move / copy to …")}
           </button>
           <button className="button compact" onClick={() => setQrLabels({ rowIds: [...selection.keys()] })}>
-            <QrCode size={14} /> {t("QR-Etiketten drucken", "Print QR labels")}
+            {t("QR-Etiketten drucken", "Print QR labels")}
           </button>
           <button
             className="button compact danger"
             disabled={bulkBusy || tooManyRows || !selectionWritable}
             title={selectionHint}
-            onClick={() => setBulk("delete")}
+            onClick={() => void bulkAction("delete")}
           >
             {t("In den Papierkorb", "Move to trash")}
           </button>
@@ -6944,7 +7053,7 @@ function DatabaseViewBody({
               </tbody>
             )}
 
-            {/* The footer (#1174): "Neue Zeile" (and the pages, #1173) in one
+            {/* The footer (#1174): "Neuer Eintrag" (and the pages, #1173) in one
                 line, the count and the calculations in one more, below their
                 columns. */}
             <tfoot>
@@ -6955,7 +7064,7 @@ function DatabaseViewBody({
                       {editable && (
                         <button className="new-record" onClick={() => createRow()}>
                           <Plus size={15} />
-                          {t("Neue Zeile", "New row")}
+                          {t("Neuer Eintrag", "New record")}
                         </button>
                       )}
                       {!!pageSize && shownCount > 0 && <TablePager page={pageNow} size={pageSize} total={shownCount} busy={paging.busy} onPage={turnPage} />}
@@ -7154,7 +7263,7 @@ function DatabaseViewBody({
               "A board's columns come from a select, status or person property.",
             )}
           </span>
-          <button type="button" className="button compact" onClick={() => (phoneBar ? setPhoneSheet("group") : setGroupChipOpen(true))}>
+          <button type="button" className="button compact" onClick={() => (phoneBar || phoneEmbed ? setPhoneSheet("group") : setGroupChipOpen(true))}>
             <Rows size={15} aria-hidden />
             {t("Gruppieren nach", "Group by")}
           </button>
@@ -7335,6 +7444,7 @@ function DatabaseViewBody({
           members={members}
           editable={editable}
           readOnlyFields={data.readOnlyFields}
+          titleText={recordTitleText}
           act={act}
           onOpen={setRowId}
         />
@@ -7386,6 +7496,7 @@ function DatabaseViewBody({
           editable={editable}
           readOnlyFields={data.readOnlyFields}
           display={(r, f) => display(r, f, "button")}
+          titleText={recordTitleText}
           onOpen={setRowId}
           onTick={(r, ticked) => {
             if (checklistRuleNow) return updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
@@ -7400,6 +7511,7 @@ function DatabaseViewBody({
       {view.type === "feed" && drawn && (
         <DatabaseFeed
           key={view.id}
+          titleText={recordTitleText}
           databaseId={page.id}
           folds={data.feedFolds?.[view.id]}
           rows={shown}
@@ -7665,6 +7777,7 @@ function DatabaseViewBody({
       </>
       </ViewTransition>
       </>)}
+      {cellDateSheet()}
       <input
         type="file"
         accept=".csv,.xlsx,.numbers,.md,.markdown,.zip"
@@ -8125,7 +8238,7 @@ function DatabaseViewBody({
                       >
                         <option value="none">{t("Keine Bilder", "No images")}</option>
                         <option value="auto">{t("Cover, sonst erstes Bild", "Cover, else first image")}</option>
-                        <option value="record">{t("Datensatz-Cover", "Record cover")}</option>
+                        <option value="record">{t("Cover des Eintrags", "Record cover")}</option>
                         <option value="document">{t("Erstes Bild im Eintragsinhalt", "First image in the record content")}</option>
                         {fields
                           .filter((field) => field.type === "files")
@@ -8547,64 +8660,56 @@ function DatabaseViewBody({
         </SettingsDialog>
       )}
       <Modal sheet
-        open={bulk !== null}
+        open={bulk}
         onClose={() => {
-          if (!bulkBusy) setBulk(null);
+          if (!bulkBusy) setBulk(false);
         }}
-        title={
-          bulk === "delete"
-            ? t("Einträge löschen", "Delete records")
-            : t("Einträge gemeinsam bearbeiten", "Edit records together")
-        }
+        title={t("Einträge gemeinsam bearbeiten", "Edit records together")}
       >
         <p>
           {t("Ausgewählt:", "Selected:")} {counted(t, "records", selectionRows.length)}. {t("Vor der Änderung wird eine Datenbankversion gesichert.", "A database version is saved before the change.")}
         </p>
-        {bulk === "update" && (
-          <>
-            <label>
-              {t("Eigenschaft", "Property")}
-              <Select
-                aria-label={t("Eigenschaft", "Property")}
-                value={bulkField}
-                onChange={(e) => {
-                  setBulkField(e.target.value);
-                  setBulkValue(undefined);
-                }}
-              >
-                {fields
-                  .filter((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-              </Select>
-            </label>
-            {fields.find((f) => f.id === bulkField) && (
-              <FieldLabel field={fields.find((f) => f.id === bulkField)!}>
-                {t("Neuer Wert", "New value")}
-                <CellInput
-                  key={bulkField}
-                  field={fields.find((f) => f.id === bulkField)!}
-                  value={bulkValue}
-                  members={members}
-                  related={related}
-                  relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
-                  relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
-                  onChange={setBulkValue}
-                  upload={editable ? uploadFile : undefined}
-                  files={data.files}
-                  formatted={isFormattedText(fields.find((f) => f.id === bulkField), fields)}
-                  commit="change"
-                />
-              </FieldLabel>
-            )}
-          </>
+        <label>
+          {t("Eigenschaft", "Property")}
+          <Select
+            aria-label={t("Eigenschaft", "Property")}
+            value={bulkField}
+            onChange={(e) => {
+              setBulkField(e.target.value);
+              setBulkValue(undefined);
+            }}
+          >
+            {fields
+              .filter((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+          </Select>
+        </label>
+        {fields.find((f) => f.id === bulkField) && (
+          <FieldLabel field={fields.find((f) => f.id === bulkField)!}>
+            {t("Neuer Wert", "New value")}
+            <CellInput
+              key={bulkField}
+              field={fields.find((f) => f.id === bulkField)!}
+              value={bulkValue}
+              members={members}
+              related={related}
+              relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
+              relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
+              onChange={setBulkValue}
+              upload={editable ? uploadFile : undefined}
+              files={data.files}
+              formatted={isFormattedText(fields.find((f) => f.id === bulkField), fields)}
+              commit="change"
+            />
+          </FieldLabel>
         )}
         <button
-          className={`button ${bulk === "delete" ? "danger" : "primary"}`}
-          disabled={bulkBusy || (bulk === "update" && bulkValue === undefined)}
+          className="button primary"
+          disabled={bulkBusy || bulkValue === undefined}
           onClick={(e) => {
             const invalid = e.currentTarget
               .closest('[role="dialog"]')
@@ -8613,14 +8718,12 @@ function DatabaseViewBody({
               invalid.reportValidity();
               return;
             }
-            void bulkAction(bulk === "delete" ? "delete" : "update");
+            void bulkAction("update");
           }}
         >
           {bulkBusy
             ? t("Wird gespeichert …", "Saving …")
-            : bulk === "delete"
-              ? t("Einträge löschen", "Delete records")
-              : t("Änderung anwenden", "Apply change")}
+            : t("Änderung anwenden", "Apply change")}
         </button>
       </Modal>
       <p role="status" className="sr-only">
@@ -9099,7 +9202,7 @@ function DatabaseViewBody({
                   setFieldDraft((f) => ({ ...f, tagOptions: e.target.value === "tags" ? true : undefined }))
                 }
               >
-                <option value="own">{t("Eigene Liste", "Own list")}</option>
+                <option value="own">{t("Eigene Liste", "Custom list")}</option>
                 <option value="tags">{t("Tags des Arbeitsbereichs", "Workspace tags")}</option>
               </Select>
               <small id="tag-options-hint" className="muted">
@@ -9285,23 +9388,14 @@ function DatabaseViewBody({
               {fieldDraft.rollupDisplay === "rating" && (
                 <label>
                   {t("Anzahl Sterne", "Number of stars")}
-                  <input
+                  <NumberInput
                     aria-label={t("Anzahl Sterne", "Number of stars")}
-                    type="number"
-                    min="1"
-                    max="10"
-                    step="1"
+                    min={1}
+                    max={10}
                     required
                     value={ratingMax(fieldDraft)}
-                    onChange={(e) =>
-                      setFieldDraft((f) => ({
-                        ...f,
-                        rollupMax: Math.min(
-                          10,
-                          Math.max(1, Math.round(Number(e.target.value) || 5)),
-                        ),
-                      }))
-                    }
+                    live
+                    onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                   />
                 </label>
               )}
@@ -9310,19 +9404,15 @@ function DatabaseViewBody({
                 fieldDraft.rollupDisplay !== "rating" && (
                   <label>
                     {t("Zielwert", "Target value")}
-                    <input
+                    <NumberInput
                       aria-label={t("Zielwert", "Target value")}
-                      type="number"
-                      min="0.000001"
+                      min={0.000001}
                       step="any"
+                      whole={false}
                       required
                       value={fieldDraft.rollupMax || 100}
-                      onChange={(e) =>
-                        setFieldDraft((f) => ({
-                          ...f,
-                          rollupMax: Number(e.target.value),
-                        }))
-                      }
+                      live
+                      onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                     />
                   </label>
                 )}
@@ -9474,7 +9564,7 @@ function DatabaseViewBody({
             <p className="muted">
               {fields.some((f) => f.parent)
                 ? t("Zeigt, wie viel der Unteraufgaben erledigt ist (über alle Ebenen).", "Shows how much of the subtasks is done (across all levels).")
-                : t("Lege zuerst eine Eigenschaft „Übergeordneter Eintrag“ an.", "First add a “Parent record” property.")}
+                : t("Erstelle zuerst eine Eigenschaft „Übergeordneter Eintrag“.", "First add a “Parent record” property.")}
             </p>
           )}
           {fieldDraft.type === "relation" && !fieldDraft.parent && (
@@ -9575,7 +9665,7 @@ function DatabaseViewBody({
           {fieldDraft.type === "rollup" && (
             <>
               <label>
-                Relation
+                {t("Relation", "Relation")}
                 <Select
                   aria-label={t("Rollup-Relation", "Rollup relation")}
                   required
@@ -9612,7 +9702,7 @@ function DatabaseViewBody({
                     }))
                   }
                 >
-                  <option value="">{t("Nur verknüpfte Einträge zählen", "Only linked records count")}</option>
+                  <option value="">{t("Nur verknüpfte Einträge zählen", "Only count linked records")}</option>
                   {rollupFields.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name} · {t(...fieldNames[f.type])}
@@ -9673,19 +9763,15 @@ function DatabaseViewBody({
                     !percentAggregate(fieldDraft.aggregate) && (
                       <label>
                         {t("Zielwert", "Target value")}
-                        <input
+                        <NumberInput
                           aria-label={t("Rollup-Zielwert", "Rollup target value")}
-                          type="number"
-                          min="0.000001"
+                          min={0.000001}
                           step="any"
+                          whole={false}
                           required
                           value={fieldDraft.rollupMax || 100}
-                          onChange={(e) =>
-                            setFieldDraft((f) => ({
-                              ...f,
-                              rollupMax: Number(e.target.value),
-                            }))
-                          }
+                          live
+                          onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                         />
                       </label>
                     )}
@@ -9850,6 +9936,7 @@ function DatabaseViewBody({
       {calculationEdit && (
         <CalculationEditor
           field={calculationEdit.field}
+          labels={labelContext}
           initial={calculationEdit.choice}
           rows={shown}
           version={calculationEdit.version}
@@ -9964,7 +10051,7 @@ function DatabaseViewBody({
       <Modal sheet
         open={manageTemplates}
         onClose={() => setManageTemplates(false)}
-        title={t("Datensatzvorlagen", "Record templates")}
+        title={t("Eintragsvorlagen", "Record templates")}
       >
         <p className="muted">
           {t("Speichere einen Eintrag mit seinen Eigenschaften und Inhalten als Vorlage. Platzhalter wie {{Firma}} oder {{Heute}} werden beim Anwenden durch die Werte des Eintrags ersetzt.", "Save a record with its properties and content as a template. Placeholders like {{Company}} or {{Today}} are replaced with the record's values when the template is applied.")}
@@ -10399,7 +10486,7 @@ function DatabaseViewBody({
                           onError={onError}
                         />
                       )}
-                      {f.type === "date" && !phoneRecord && reminderControl(selected, f)}
+                      {f.type === "date" && !phoneRecord && reminderRow(selected, f) && reminderControl(selected, f)}
                       {f.id === firstDateId && dateExtras?.recurrence && recurrenceControl(selected)}
                       {f.id === firstDateId && dateExtras?.repeat && (
                         <RecordRepeat row={selected} fields={fields} editable={!!rowEditable(selected)} act={act} autoOpen={openExtra === "repeat"} />

@@ -185,6 +185,7 @@ test("Escape that closes a menu keeps focus mode on (#709)", async ({ page }, in
 
   // The progress towards a goal is a labelled progress bar.
   await bar.getByLabel("Wortziel").fill("100");
+  await bar.getByLabel("Wortziel").press("Enter");
   await expect(bar.getByRole("progressbar", { name: "Fortschritt zum Wortziel" })).toHaveAttribute("aria-valuenow", "3");
 
   // Without a menu, Escape ends focus mode as before.

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { RuleTextInput } from "./rule-text-input";
@@ -20,11 +21,6 @@ import type { Database, Field, Page, User } from "@/lib/types";
 export type DatabaseRef = { id: string; title: string; space_id?: string | null; parent_id?: string | null };
 type T = (de: string, en: string) => string;
 type TaskSchema = { fields: Field[]; settings?: DatabaseSettings; problem?: string };
-
-const whole = (value: string) => {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(3650, Math.max(-3650, n)) : 0;
-};
 
 // A new task: in the record's document (scheduled rules: into a database),
 // for the record's person if there is one, due three days later.
@@ -191,15 +187,7 @@ export function TaskActionFields({
       </label>
       <label className="automation-row">
         <span>{t("Fällig", "Due")}</span>
-        <input
-          aria-label={t("Fällig in Tagen", "Due in days")}
-          type="number"
-          min={-3650}
-          max={3650}
-          placeholder={t("ohne Fälligkeit", "no due date")}
-          value={action.due ?? ""}
-          onChange={(e) => onChange({ ...action, due: e.target.value === "" ? null : whole(e.target.value) })}
-        />
+        <NumberInput aria-label={t("Fällig in Tagen", "Due in days")} min={-3650} max={3650} placeholder={t("ohne Fälligkeit", "no due date")} value={action.due} empty onValue={(due) => onChange({ ...action, due })} />
         <small className="muted">{scheduled ? t("Tage nach dem Termin (0 = am Tag selbst)", "days after the run (0 = the same day)") : t("Tage nach dem Auslösen (0 = am selben Tag)", "days after it triggers (0 = the same day)")}</small>
       </label>
       {!intoDatabase ? (

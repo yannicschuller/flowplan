@@ -59,7 +59,6 @@
 }
 .all-calendars-list input {
   flex: none;
-  width: auto;
   margin: 0;
 }
 .all-calendars-dot {

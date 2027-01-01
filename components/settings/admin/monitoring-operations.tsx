@@ -267,7 +267,8 @@ function System({ s }: { s: SystemOverview }) {
     t(
       `Dateien ${num(q.storageDue)} fällig, ${num(q.storageInFlight)} in Arbeit · E-Mail ${num(q.mailDue)} · Push ${num(q.pushDue)} · Webhooks ${num(q.webhooksDue)} · Chat-Apps ${num(q.messengersDue)}`,
       `files ${num(q.storageDue)} due, ${num(q.storageInFlight)} in progress · mail ${num(q.mailDue)} · push ${num(q.pushDue)} · webhooks ${num(q.webhooksDue)} · chat apps ${num(q.messengersDue)}`,
-    ),
+      // A number stays with its word at the end of a line.
+    ).replace(/([^,]) (?=\d)/g, "$1\u00a0"),
   ]);
   return (
     <SettingGroup
@@ -333,7 +334,7 @@ function InstanceNumbers() {
           ))
         : t(`${num(m.pages)} aktiv · ${num(m.trashedPages)} im Papierkorb`, `${num(m.pages)} active · ${num(m.trashedPages)} in trash`),
     ],
-    [t("Datensätze", "Records"), num(m.rows)],
+    [t("Einträge", "Records"), num(m.rows)],
     [t("Versionen", "Versions"), (m.retentionDays ? t(`${num(m.snapshots)} · Aufbewahrung ${m.retentionDays} Tage`, `${num(m.snapshots)} · kept ${m.retentionDays} days`) : t(`${num(m.snapshots)} · Aufbewahrung unbegrenzt`, `${num(m.snapshots)} · kept forever`))],
     [t("Erinnerungen", "Reminders"), num(m.reminders)],
     [

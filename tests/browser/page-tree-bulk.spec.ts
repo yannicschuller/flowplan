@@ -55,10 +55,39 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     // the selection here; while selecting, Ctrl/⌘-click adds a page.
     await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
     await title(`Alpha ${tag}`).click();
+    // The keyboard selects like the click instead of opening the page, and
+    // the row says whether it is selected.
+    const beta = nav.locator(`[data-tree-id="${b}"]`);
+    await expect(nav.locator(`[role="tree"]:has([data-tree-id="${b}"])`)).toHaveAttribute("aria-multiselectable", "true");
+    await beta.focus();
+    await page.keyboard.press("Enter");
+    await expect(beta).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Space");
+    await expect(beta).toHaveAttribute("aria-selected", "false");
+    await expect(nav.locator(`[data-tree-id="${a}"]`)).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(new RegExp(`page=${target}`));
     await title(`Beta ${tag}`).click({ modifiers: ["ControlOrMeta"] });
   }
   const bar = nav.getByRole("toolbar", { name: "Seitenauswahl" });
   await expect(bar).toContainText("2 ausgewählt");
+  // It pushes the first space down and does not lie on its title.
+  await nav.locator(".sidebar-scroll").evaluate((el) => el.scrollTo(0, 0));
+  const covered = () =>
+    bar.evaluate((el) => {
+      const title = [...document.querySelectorAll(".sidebar .nav-section-title")].find((t) => el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)!;
+      return el.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
+    });
+  await expect.poll(covered).toBeLessThanOrEqual(0);
+  if (!mobile) {
+    // The actions take one line, or as many as the words need that all end
+    // at the same edge.
+    const ragged = await bar.locator(".page-selection-actions").evaluate((el) => {
+      const boxes = [...el.children].map((button) => button.getBoundingClientRect());
+      const ends = boxes.map((box) => Math.max(...boxes.filter((other) => other.top < box.bottom && other.bottom > box.top).map((other) => other.right)));
+      return ends.filter((end) => Math.abs(end - el.getBoundingClientRect().right) > 1).length;
+    });
+    expect(ragged).toBe(0);
+  }
   await page.screenshot({
     path: `test-results/page-tree-verification/${testInfo.project.name}-selection.png`,
   });
@@ -93,7 +122,7 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await title(`Beta ${tag}`).click({ modifiers: ["Shift"] });
     await expect(bar).toContainText("2 ausgewählt");
   }
-  await bar.getByRole("button", { name: "Papierkorb" }).click();
+  await bar.getByRole("button", { name: "In den Papierkorb", exact: true }).click();
   // At once, without a question: "Rückgängig" brings them back.
   const undo = page.locator(".toast", { hasText: "2 Seiten in den Papierkorb gelegt" }).getByRole("button", { name: "Rückgängig" });
   await expect(undo).toBeVisible();

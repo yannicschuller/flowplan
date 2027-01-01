@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Eisenhower matrix",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offene Aufgaben einer Datenbank nach Wichtigkeit und Dringlichkeit. / Open tasks of a database by importance and urgency.",
   "entry": "index.html",
   "blocks": [

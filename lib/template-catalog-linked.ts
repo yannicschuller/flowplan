@@ -258,7 +258,7 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
       `<h2>${w("Einrichten in vier Schritten", "Set up in four steps")}</h2>` +
       tasks(
         task(w(
-          "<strong>E-Mail-Eingang:</strong> Unter Einstellungen → Allgemein → E-Mail-Eingang eine Adresse mit „Tickets“ als Ziel anlegen und „Antworten an Anfragende“ einschalten. Mails an die Adresse werden Tickets, die Absenderadresse landet in „Anfragende Person“.",
+          "<strong>E-Mail-Eingang:</strong> Unter Einstellungen → Allgemein → E-Mail-Eingang eine Adresse mit „Tickets“ als Ziel erstellen und „Antworten an Anfragende“ einschalten. Mails an die Adresse werden Tickets, die Absenderadresse landet in „Anfragende Person“.",
           "<strong>Inbound e-mail:</strong> under Settings → General → Inbound e-mail, create an address with “Tickets” as its target and switch on “Replies to requesters”. Mail to the address becomes tickets, the sender's address goes into “Requester”.",
         )),
         task(w(

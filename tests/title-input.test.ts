@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseTitleInput, parseTypedDate, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "../lib/title-input";
-import type { Field } from "../lib/types";
+import { recordTitleText } from "../lib/record-title-text";
+import type { Field, Row } from "../lib/types";
 
 type T = (d: string, e: string) => string;
 const de: T = (d) => d;
@@ -174,4 +175,19 @@ test("placeholders say what to type", () => {
   assert.equal(titlePlaceholder(field("date"), de), "Datum, z. B. 23.11.2026");
   assert.equal(titlePlaceholder(field("number", { unit: "kg" }), en), "Number, e.g. 12 kg");
   assert.equal(titlePlaceholder(field("text"), en), "Untitled");
+});
+
+test("a record's title as every view names it: people, dates, numbers and results as text", () => {
+  const row = (cells: Record<string, unknown>) => ({ id: "r1", page_id: "db", number: 7, cells }) as unknown as Row;
+  const title = (f: Field, cells: Record<string, unknown>, extra: Field[] = []) => recordTitleText(row(cells), [f, ...extra], { members: [{ id: "u1", name: "Anna Weber" }], t: de });
+  assert.equal(title(field("text"), { title: "Aufgabe" }), "Aufgabe");
+  assert.equal(title(field("person"), { title: "u1" }), "Anna Weber");
+  const day = title(field("date"), { title: "2026-12-24" });
+  assert.equal(day, titleDisplayText(field("date"), "2026-12-24"));
+  assert.notEqual(day, "2026-12-24");
+  // Worked out from the record, not read from its cells; the title's
+  // property may have any id.
+  const formula = { ...field("formula", { formula: "{Menge} * 2" }), id: "sum" } as Field;
+  assert.equal(title(formula, { n: 21 }, [{ id: "n", name: "Menge", type: "number" }]), "42");
+  assert.equal(title(field("person"), { title: "" }), "");
 });

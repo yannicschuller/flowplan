@@ -27,7 +27,7 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 | **Datenbankansicht** | Eine Ansicht als kompakte Liste, Tabelle oder Board. |
 | **Gewohnheiten** | Die Gewohnheiten von heute zum Abhaken. |
 | **Zähler** | Anzahl, Summe oder Durchschnitt einer Ansicht mit Verlauf. |
-| **Fällige Karten** | Was du heute in deinen [Lernkarten](/flashcards)-Stapeln wiederholen kannst, mit Serie und Start. |
+| **Karten für heute** | Was du heute in deinen [Lernkarten](/flashcards)-Stapeln wiederholen kannst, mit Serie und Start. |
 | **Was hast du heute vor?** | Schnellstarts für eine neue Seite, eine Notiz oder ein Projekt. |
 | **Journal heute** | Der heutige Eintrag mit Serie – und schnell ein paar Zeilen dazuschreiben. |
 | **Angeheftete Seite** | Eine Seite mit Vorschau und Unterseiten. |
@@ -81,7 +81,7 @@ Ohne laufende Fokuszeit zeigt das Widget Knöpfe mit Minuten: deine eingestellte
 
 Während sie läuft, steht dort **Fokus** mit der Restzeit (Minuten und Sekunden). Ist sie um, beginnt von selbst eine **Pause** von 5 Minuten mit eigener Restzeit; danach zeigt das Widget wieder die Start-Knöpfe. **Beenden** bricht die Fokuszeit oder die Pause sofort ab.
 
-Am Ende gibt es im Browser keinen Ton und keine Mitteilung – das Widget wechselt nur in die Pause. Startest du sie in der App für iPhone oder Android, zeigt die App die Restzeit als Live-Aktivität bzw. laufende Mitteilung und folgt dem Wechsel in die Pause ([Live-Aktivitäten](/mobile-widgets#live-aktivitaeten-und-laufende-mitteilungen)).
+Am Ende gibt es im Browser keinen Ton und keine Benachrichtigung – das Widget wechselt nur in die Pause. Startest du sie in der App für iPhone oder Android, zeigt die App die Restzeit als Live-Aktivität bzw. laufende Mitteilung und folgt dem Wechsel in die Pause ([Live-Aktivitäten](/mobile-widgets#live-aktivitaeten-und-laufende-mitteilungen)).
 
 Es gibt eine Fokuszeit pro Person: Startest du sie auf der Startseite, siehst du sie auch auf deinen anderen Geräten und in den Widgets der Apps – und kannst sie dort beenden.
 

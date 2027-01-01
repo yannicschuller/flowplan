@@ -5,7 +5,7 @@
 // already limited to what the person may see. The editing tools live in
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
@@ -391,7 +391,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       </Heading>
       {!shown.length && <Empty>{viewed ? t("Noch nichts geöffnet.", "Nothing opened yet.") : t("Noch keine Seiten.", "No pages yet.")}</Empty>}
       {config.style === "row" ? (
-        <RecentRow label={widgetName(widget, t)} count={shown.length}>
+        <RecentRow label={widgetName(widget, t)} count={shown.length} first={shown[0]?.page.id}>
           {shown.map(({ page: p, at }, i) => (
             <RecentCard key={p.id} page={p} index={i} note={noteOf(when(at))} />
           ))}
@@ -455,15 +455,17 @@ function RecentCard({ page: p, index, note }: { page: Page; index: number; note:
 // "Zeile" (#1495): one line of cards that scrolls sideways – by touch,
 // trackpad or the two arrows at its edges, which show only while there is
 // more to see on their side. The cards snap into place.
-function RecentRow({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+function RecentRow({ label, count, first, children }: { label: string; count: number; first?: string; children: ReactNode }) {
   const t = useT();
   const track = useRef<HTMLDivElement>(null);
+  const atStart = useRef(true);
   const [more, setMore] = useState({ start: false, end: false });
   useEffect(() => {
     const el = track.current;
     if (!el) return;
     const measure = () => {
       const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+      atStart.current = !next.start;
       setMore((prior) => (prior.start === next.start && prior.end === next.end ? prior : next));
     };
     measure();
@@ -475,6 +477,11 @@ function RecentRow({ label, count, children }: { label: string; count: number; c
       observer?.disconnect();
     };
   }, [count]);
+  // A page that comes to the front is seen at once: the browser keeps the
+  // card the row snapped to in its place and scrolls the new one out of sight.
+  useLayoutEffect(() => {
+    if (atStart.current && track.current) track.current.scrollLeft = 0;
+  }, [first]);
   const page = (direction: -1 | 1) => {
     const el = track.current;
     if (!el) return;
@@ -510,7 +517,7 @@ function QuickWidget({ widget, config }: Props<"quick">) {
   } as const;
   return (
     <div className="quick-section">
-      <h2 id={`home-widget-${widget.id}`}>{widgetName(widget, t)}</h2>
+      <Heading widget={widget} />
       <div className="quick-actions">
         {config.actions.filter((key) => moduleShownIn(hiddenModules, QUICK_ACTION_MODULE[key])).map((key) => {
           const a = actions[key];
@@ -688,7 +695,7 @@ function CaptureWidget({ widget, config }: Props<"capture">) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t("Was geht dir durch den Kopf?", "What's on your mind?")}
-            aria-label={t("Neuer Eintrag", "New entry")}
+            aria-label={t("Neuer Eintrag", "New record")}
             maxLength={300}
             disabled={busy}
           />
@@ -1822,7 +1829,7 @@ function TrackTime({
       ) : (
         <button ref={opener} type="button" className="text-button home-track-open" onClick={() => setPicking(true)}>
           <MagnifyingGlass size={13} aria-hidden />
-          {t("Worauf buchen?", "Track time on…")}
+          {t("Worauf buchen?", "Track time on …")}
         </button>
       )}
     </div>
@@ -2107,7 +2114,7 @@ function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<str
   );
 }
 
-// "Fällige Karten" (docs/specs/flashcards.md §10.1): what is left today per
+// "Karten für heute" (docs/specs/flashcards.md §10.1): what is left today per
 // deck – new, in learning steps, due – the person's own, with the streak
 // and "Lernen", which opens the screen #study.
 type StudyDeckLine = { pageId: string; title: string; icon: string; new: number; learning: number; review: number };
@@ -2136,7 +2143,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
         )}
       </Heading>
       <p className="home-study-total">
-        <strong>{formatNumber(due)}</strong> {due === 1 ? t("Karte fällig", "card due") : t("Karten fällig", "cards due")}
+        <strong>{formatNumber(due)}</strong> {due === 1 ? t("Karte für heute", "card for today") : t("Karten für heute", "cards for today")}
       </p>
       <ul className="home-list home-study-decks">
         {decks.map((d) => (
@@ -2151,7 +2158,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
           </li>
         ))}
       </ul>
-      {Number(data.more) > 0 && <p className="muted">{Number(data.more) === 1 ? t("und 1 weiterer Stapel", "and 1 more deck") : t(`und ${data.more} weitere Stapel`, `and ${data.more} more decks`)}</p>}
+      {Number(data.more) > 0 && <p className="home-foot">{Number(data.more) === 1 ? t("und 1 weiterer Stapel", "and 1 more deck") : t(`und ${data.more} weitere Stapel`, `and ${data.more} more decks`)}</p>}
       <a className={`button compact home-study-start${due ? " primary" : ""}`} href="/#study">
         {due === 0 ? t("Für heute geschafft", "Done for today") : t("Lernen", "Study")}
       </a>

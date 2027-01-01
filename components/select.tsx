@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { safeInsets } from "./safe-area";
 import { escapeForLayer, layerHost } from "./layer-host";
+import { fullscreenElement } from "@/lib/fullscreen";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { typedIndex } from "@/lib/menu-keys";
 import { CaretDown, Check } from "@phosphor-icons/react";
@@ -88,7 +89,10 @@ export function listPlacement(el: HTMLElement): ListPlacement {
   // was cut off at the dialog's bottom (#219). Where the dialog (or a box
   // around it) would hold fixed children itself – a transform, as in
   // popovers or while a dialog opens – it stays placed inside the host.
-  const host = layerHost(el);
+  // In the browser's full screen (a call) nothing outside of it shows.
+  const layer = layerHost(el);
+  const full = layer === document.body ? fullscreenElement() : null;
+  const host = full instanceof HTMLElement && full !== document.documentElement && full.contains(el) ? full : layer;
   const fixed = host !== document.body && !holdsFixed(host);
   const base = fixed
     ? { top: 0, left: 0 }
@@ -144,8 +148,13 @@ export function Select({
   value,
   defaultValue,
   onChange,
+  autoOpen = false,
   ...props
-}: ComponentProps<"select">) {
+}: ComponentProps<"select"> & {
+  // Opens its list as soon as it is shown: a row just added (a date's
+  // reminder in a record, #2080).
+  autoOpen?: boolean;
+}) {
   const t = useT();
   const native = useRef<HTMLSelectElement | null>(null),
     list = useRef<HTMLDivElement | null>(null),
@@ -264,6 +273,13 @@ export function Select({
     setOpen(true);
     el.focus({ preventScroll: true });
   }, [read, place_]);
+  // A frame later: the panel it was added from has closed by then.
+  useEffect(() => {
+    if (!autoOpen) return;
+    const frame = requestAnimationFrame(show);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const choose = useCallback((index: number) => {
     const el = native.current,
       choice = el?.options[index];
@@ -322,8 +338,8 @@ export function Select({
   };
   const keyDown = (e: KeyboardEvent<HTMLSelectElement>) => {
     onKeyDown?.(e);
-    // Inside a panel in a dialog, Escape comes marked for the innermost
-    // layer: the open list.
+    // Inside a dialog, Escape comes marked for the innermost layer: the
+    // open list.
     const forList = open && e.key === "Escape" && escapeForLayer(e.nativeEvent);
     if (e.defaultPrevented && !forList) return;
     if (!open) {
@@ -362,6 +378,9 @@ export function Select({
       className={`fp-select${props.disabled ? " disabled" : ""}${open ? " open" : ""} ${className}`}
       style={style}
       aria-disabled={props.disabled || undefined}
+      // Escape closes the open list, not the dialog around it
+      // (components/layer-host.ts).
+      data-layer={open ? "" : undefined}
       onPointerDown={(e) => {
         // Events from the list arrive here through the portal.
         if (e.button !== 0 || list.current?.contains(e.target as Node)) return;

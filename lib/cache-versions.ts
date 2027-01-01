@@ -54,14 +54,3 @@ export class VersionedCache<T> {
     return this.entries.size;
   }
 }
-
-// Computes `fn` for (key, version) or takes it from `cache`; never from or
-// into the cache inside a transaction.
-export async function cachedFor<T>(cache: VersionedCache<T>, key: string, version: string, fn: () => Promise<T>): Promise<T> {
-  if (inTransaction()) return await fn();
-  const hit = cache.get(key, version);
-  if (hit !== undefined) return hit;
-  const value = await fn();
-  cache.set(key, version, value);
-  return value;
-}

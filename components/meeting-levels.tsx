@@ -49,7 +49,8 @@ export function MeetingLevels({
     <span className="meeting-levels">
       {tracks.map((track) => (
         <span key={track} className={`meeting-level${quiet === track ? " silent" : ""}`}>
-          <span className="meeting-level-label">{name(track)}</span>
+          {/* A single one is named by the state before it. */}
+          {tracks.length > 1 && <span className="meeting-level-label">{name(track)}</span>}
           <span
             ref={(bar) => {
               if (!bar) return void bars.current.delete(track);

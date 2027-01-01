@@ -364,7 +364,7 @@ Block =
   { "type": "image", "imageUrl", "width", "height", "alt"? }
   { "type": "table", "header": true, "rows": [ [ [Span] ] ] }
   { "type": "divider" }
-  { "type": "unsupported", "label": "Video" }            // what a TV cannot show, named
+  { "type": "unsupported", "label": "Video (only in Flowplan)" }   // what a TV cannot show, named
 
 Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true, "color"?: "red" }
 ```

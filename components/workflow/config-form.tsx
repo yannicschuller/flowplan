@@ -31,6 +31,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import type { DatabaseInfo } from "./use-databases";
 import { useLocale } from "../i18n";
+import { NumberInput } from "../number-field";
 import { DatabaseOptions, useDatabaseGroups } from "../database-picker";
 
 type Schema = {
@@ -139,8 +140,8 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "channels.messenger": ["Chat-App", "Chat app"],
   "depth.children": ["Nur direkt darunter", "Directly below only"],
   "depth.all": ["Alles darunter", "Everything below"],
-  "join.and": ["Alle Bedingungen", "All conditions"],
-  "join.or": ["Eine der Bedingungen", "Any condition"],
+  "join.and": ["Alle Bedingungen (UND)", "All conditions (AND)"],
+  "join.or": ["Mindestens eine (ODER)", "Any condition (OR)"],
   "mode.sequential": ["Nacheinander", "One after the other"],
   "mode.parallel": ["Parallel (bis 5)", "In parallel (up to 5)"],
   "mode.duration": ["Eine Dauer", "For a duration"],
@@ -174,7 +175,7 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "senders.not_failed": ["Alle außer durchgefallenen", "All but failed ones"],
   "senders.any": ["Alle erlaubten Absender", "All allowed senders"],
   "target.page": ["In eine Seite", "Into a page"],
-  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the own task page (My tasks)"],
+  "target.personal": ["In die eigene Aufgabenseite (Meine Aufgaben)", "Into the personal task page (My tasks)"],
   "day.today": ["Heute", "Today"],
   "day.yesterday": ["Gestern", "Yesterday"],
   "day.date": ["Ein bestimmtes Datum", "A given date"],
@@ -484,16 +485,17 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
   if (type === "integer" || type === "number")
     return (
       <Labeled id={id} label={label}>
-        <input
+        <NumberInput
           id={id}
-          type="number"
           className="wf-number"
           min={schema.minimum}
           max={schema.maximum}
-          value={value === undefined || value === null ? "" : String(value)}
+          whole={type === "integer"}
+          value={typeof value === "number" ? value : null}
           placeholder={schema.default !== undefined ? String(schema.default) : ""}
           disabled={ctx.disabled}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+          empty
+          onValue={(n) => onChange(n ?? undefined)}
         />
       </Labeled>
     );
@@ -734,17 +736,7 @@ function ComparedWith<C extends Comparison>({ label, value: c, field, ctx, onCha
           ))}
         </Select>
         {counted && (
-          <input
-            type="number"
-            className="wf-number"
-            aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`}
-            min={1}
-            max={36600}
-            step={1}
-            value={c.days ?? ""}
-            disabled={ctx.disabled}
-            onChange={(e) => onChange({ ...c, days: e.target.value ? Math.min(36600, Math.max(1, Math.round(Number(e.target.value)))) : undefined })}
-          />
+          <NumberInput className="wf-number" aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`} min={1} max={36600} value={c.days} disabled={ctx.disabled} empty onValue={(days) => onChange({ ...c, days: days ?? undefined })} />
         )}
       </>
     );
@@ -824,7 +816,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
     <div className={`wf-cond-group depth-${depth}`}>
       {(g.rules.length > 1 || depth > 0) && (
         <div className="wf-inline">
-          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
+          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung der Bedingungen", "How conditions combine")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
             <option value="and">{enumLabel("join", "and", t)}</option>
             <option value="or">{enumLabel("join", "or", t)}</option>
           </Select>
@@ -1056,7 +1048,7 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
       </label>
       {value && (
         <div className="wf-inline">
-          <input id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} type="number" className="wf-number" min={1} value={value.amount} disabled={disabled} onChange={(e) => onChange({ ...value, amount: Math.max(1, Number(e.target.value) || 1) })} />
+          <NumberInput id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} className="wf-number" min={1} value={value.amount} disabled={disabled} onValue={(amount) => onChange({ ...value, amount })} />
           <Select aria-label={t("Frist: Einheit", "Deadline: unit")} value={value.unit} disabled={disabled} onChange={(e) => onChange({ ...value, unit: e.target.value as Deadline["unit"] })}>
             {["minutes", "hours", "days"].map((u) => <option key={u} value={u}>{enumLabel("unit", u, t)}</option>)}
           </Select>
@@ -1239,7 +1231,7 @@ function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose
           <Select id={ids.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="bearer">{t("Bearer-Token", "Bearer token")}</option>
             <option value="basic">{t("Benutzer und Passwort (Basic)", "User and password (Basic)")}</option>
-            <option value="header">{t("Eigener Header", "Own header")}</option>
+            <option value="header">{t("Eigener Header", "Custom header")}</option>
             <option value="query">{t("Query-Parameter", "Query parameter")}</option>
           </Select>
         </div>

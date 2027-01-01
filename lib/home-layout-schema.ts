@@ -207,7 +207,7 @@ export const widgetConfigs = {
   // Pages the person created and edited (lib/my-activity.ts), per week,
   // month or year – chosen on the widget itself (home.config).
   myActivity: z.object({ title, period: z.enum(activityPeriods).default("week") }),
-  // "Fällige Karten" (docs/specs/flashcards.md §10.1): the decks with cards
+  // "Karten für heute" (docs/specs/flashcards.md §10.1): the decks with cards
   // due today – all, or the chosen ones.
   study: z.object({ title, pageIds: z.array(uuid).max(20).default([]) }),
   // A Flowlet's block (#1496, docs/specs/flowlets.md): which Flowlet and

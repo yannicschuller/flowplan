@@ -9,6 +9,7 @@ import { Trash, X } from "@phosphor-icons/react";
 import { Select } from "../select";
 import { FILTERS, formatTemplate, parseTemplate, renderText, type FilterArg, type Placeholder, type Segment } from "@/lib/workflows/placeholders";
 import { useLocale } from "../i18n";
+import { NumberInput } from "../number-field";
 import { displayContext, showText, useStableT, type T } from "./model";
 import type { PickerContext } from "./template-input";
 import { useBackLayer } from "../use-back-layer";
@@ -132,26 +133,24 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
       return `⚠ ${(e as Error).message}`;
     }
   }, [placeholder, picker, locale]);
-  const argInput = (f: number, a: number, kind: "text" | "number", label: string, value: FilterArg | undefined): ReactNode => (
-    <input
-      key={a}
-      aria-label={label}
-      placeholder={label}
-      type={kind === "number" ? "number" : "text"}
-      value={value ? (value.kind === "path" ? "" : String(value.value)) : ""}
-      onChange={(e) => {
-        const filters = placeholder.filters.map((x, i) => {
+  const argInput = (f: number, a: number, kind: "text" | "number", label: string, value: FilterArg | undefined): ReactNode => {
+    const setArg = (arg: FilterArg) =>
+      set(
+        placeholder.filters.map((x, i) => {
           if (i !== f) return x;
           const args = [...x.args];
-          args[a] = kind === "number" ? { kind: "number", value: Number(e.target.value) || 0 } : { kind: "string", value: e.target.value };
+          args[a] = arg;
           // Trailing empty optional arguments go.
           while (args.length && args[args.length - 1].kind === "string" && (args[args.length - 1] as { value: string }).value === "" && args.length > 1) args.pop();
           return { ...x, args };
-        });
-        set(filters);
-      }}
-    />
-  );
+        }),
+      );
+    return kind === "number" ? (
+      <NumberInput key={a} aria-label={label} placeholder={label} step="any" whole={false} value={value?.kind === "number" ? value.value : null} onValue={(n) => setArg({ kind: "number", value: n })} />
+    ) : (
+      <input key={a} aria-label={label} placeholder={label} type="text" value={value && value.kind !== "path" ? String(value.value) : ""} onChange={(e) => setArg({ kind: "string", value: e.target.value })} />
+    );
+  };
   return (
     <div
       className="wf-filter-pop"

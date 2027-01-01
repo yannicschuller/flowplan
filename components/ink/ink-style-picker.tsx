@@ -1,12 +1,15 @@
 "use client";
 // Beyond the toolbar's preset colours: an own colour (colour picker with
 // recent colours) – a button with its small menu (.ink-menu, placed by
-// menu-placement.ts). The free width, the text size and face are in the
-// tool's panel (ink-panel.tsx).
+// menu-placement.ts; on phones a bottom sheet, ink-sheet.tsx). The free
+// width, the text size and face are in the tool's panel (ink-panel.tsx).
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import type { InkEditor } from "./use-ink-editor";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { useMedia } from "../use-media";
+import { InkSheet } from "./ink-sheet";
 import { useMenuPlacement } from "./menu-placement";
 import { ColorPicker } from "./color-picker";
 import { useBackLayer } from "../use-back-layer";
@@ -18,12 +21,16 @@ export function InkPopover({
   className,
   pressed,
   button,
+  floating = false,
   children,
 }: {
   label: string;
   title?: string;
   className?: string;
   pressed?: boolean;
+  // No sheet on phones either: a sheet takes the focus from the text being
+  // typed, which ends the typing (ink-layer.tsx).
+  floating?: boolean;
   button: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -31,8 +38,9 @@ export function InkPopover({
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const place = useMenuPlacement();
+  const sheet = useMedia(SHEET_MEDIA) && !floating;
   useEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     const close = (event: PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -48,8 +56,8 @@ export function InkPopover({
       document.removeEventListener("pointerdown", close, true);
       window.removeEventListener("keydown", key, true);
     };
-  }, [open]);
-  useBackLayer(open, () => setOpen(false));
+  }, [open, sheet]);
+  useBackLayer(open && !sheet, () => setOpen(false));
   return (
     <div className="ink-menu-anchor" ref={anchor}>
       <button
@@ -66,7 +74,12 @@ export function InkPopover({
       >
         {button}
       </button>
-      {open && (
+      {open && sheet && (
+        <InkSheet label={label} className="ink-picker" close={() => setOpen(false)}>
+          {children}
+        </InkSheet>
+      )}
+      {open && !sheet && (
         <div ref={place} className="ink-menu ink-picker" role="dialog" aria-label={label}>
           {children}
         </div>

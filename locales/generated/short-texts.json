@@ -134,9 +134,6 @@
   "{0} down": [
     "{0} nach unten"
   ],
-  "{0} file(s)": [
-    "{0} Datei(en)"
-  ],
   "{0} files": [
     "{0} Dateien"
   ],
@@ -204,6 +201,9 @@
   "{0} mails": [
     "{0} Mails"
   ],
+  "{0} masks": [
+    "{0} Masken"
+  ],
   "{0} min": [
     "{0} Min",
     "{0} Min.",
@@ -252,7 +252,7 @@
   "{0} over": [
     "{0} über"
   ],
-  "{0} own": [
+  "{0} owned": [
     "{0} eigene"
   ],
   "{0} pages": [
@@ -300,11 +300,8 @@
   "{0} up": [
     "{0} nach oben"
   ],
-  "{0} vote(s)": [
-    "{0} Stimme(n)"
-  ],
-  "{0} vote(s){1}": [
-    "{0} Stimme(n){1}"
+  "{0} votes": [
+    "{0} Stimmen"
   ],
   "{0} words": [
     "{0} Wörter"

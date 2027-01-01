@@ -166,8 +166,10 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-31: a database at 1264.0 KB, settings at 1069.1 and the instance at 1068.5 KB, up to 1 KB over their budgets; the last merged state was at 1254.1, 1061.6 and 1061.0. Their values were still those of 2026-12-27. The changes of 0.18.0 add 7 to 10 KB to the signed-in pages, spread over some 28 of them (rollups of records, relations and record templates in the database); no new library. The workflow moves with them (1313.3).
 // 2026-12-31: home at 1031.3 KB, 0.3 KB over its budget, monitoring and push status 0.5 KB under theirs; main was at 1027.7. Their values were still those of 2026-12-28, before 0.18.0. Menus and toolbars by keyboard (#2023) add 3.5 KB to every signed-in page together with the focus going back after a dialog (components/dialog-focus.ts): the arrow keys of the shared menus and toolbars, Escape for what floats over a dialog, the menu of a favourite record. No library slipped in. Measured home 1031.3, monitoring 1092.5, push status 1080.5 KB.
 // 2026-12-31: home at 1032.6 KB, monitoring at 1093.9 and push status at 1081.9 KB, up to 1.6 KB over their budgets; main was at 1027.7, 1089.0 and 1077.0. Their values were still those of 2026-12-26 to 28, from before 0.18.0. Asking before typed input is lost (#2021) adds about 5 KB to the signed-in pages, spread over some 60 components (components/use-leave-guard.ts, settings-draft.tsx, use-changed.ts); no new library.
-// 2026-12-31: home at 1031.1 KB, 0.1 KB over its budget, monitoring and push status within 1 KB of theirs; main was at 1027.7, 1089.0 and 1077.0. Their values were still those of 2026-12-28. The shared controls (#2024) add 3.4 KB to every signed-in page: the arrow keys of choices and tabs (components/choice-keys.ts), the upload button, the choice field's announcement and the names of buttons in rows; the colours' names load with the views that show them - no library slipped in: measured home 1031.1, monitoring 1092.5, push status 1080.4 KB.
 // 2026-12-31: home at 1035.1, monitoring at 1096.4 and push status at 1084.4 KB, 3 to 4 KB over their budgets; main was at 1027.7, 1089.0 and 1077.0. Their values were still those of 2026-12-28, from before the nine changes of #2005 and the other changes of 0.18.0, which the other pages were measured again with (above). The lists of related pages (#2011), the journal's overview (#2013), spaces shown as a library and moved in their settings (#2014) and linked sub-pages (#2015) add 7 to 8 KB to every signed-in page, spread over some 20 components; the journal's year view, the space settings and the linked records' pages load when they open - no new library.
+// 2026-12-31: home at 1031.1 KB, 0.1 KB over its budget, monitoring and push status within 1 KB of theirs; main was at 1027.7, 1089.0 and 1077.0. Their values were still those of 2026-12-28. The shared controls (#2024) add 3.4 KB to every signed-in page: the arrow keys of choices and tabs (components/choice-keys.ts), the upload button, the choice field's announcement and the names of buttons in rows; the colours' names load with the views that show them - no library slipped in: measured home 1031.1, monitoring 1092.5, push status 1080.4 KB.
+// 2027-01-01: a settings section at 1117.6 KB, 1.6 KB over its budget; its value was still that of 2026-12-30. The combined interface changes (#2060, #2063, #2069: one sheet for every menu on phones, menus with a second level, focus that returns to what opened a menu, warnings before typed input is lost) add 15 to 20 KB to the signed-in pages, spread over more than 200 components; no library came in. The sign-in pages had grown by 10 KB with them, because the PDF host of the root layout carried the menus: those load with the first menu now (components/pdf-viewer.tsx), and the two pages are back at 269.4 KB.
+// 2027-01-01: document 1652.9, database 1293.1, workflow 1341.5, settings 1095.4 and instance 1094.8 KB, 2 to 6 KB over their budgets; main was at 1637.3, 1277.9, 1327.0, 1081.4 and 1080.9. The same combined changes with the keyboard, names and states of every control (#2024 to #2027, #2033) add about 15 KB (1 %) to every signed-in page; no library came in. Every signed-in page was measured again: home 1053.0, settings section 1127.4, monitoring 1115.9, push status 1103.8 KB. Sign-in is at 270.1 KB (main: 273.0).
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -193,7 +195,7 @@ const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
   { path: "/login", measuredKb: 267.9 },
   { path: "/register", measuredKb: 267.9 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1613.9 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1652.9 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -219,7 +221,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1264.0 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1293.1 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -229,21 +231,21 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1313.3, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1341.5, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 1035.1, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1069.1, ready: ".sv-side-home a:visible" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1094.1, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1053.0, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1095.4, ready: ".sv-side-home a:visible" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1127.4, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1068.5, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1094.8, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1096.4, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1115.9, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1084.4, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1103.8, ready: "#relay" },
   // The same document for a reader with a link, last as it publishes the
   // page: no editor, board or form (tests/lazy-parts.test.ts). The limit is
   // an estimate; once measured, `measuredKb` takes its place.

@@ -79,16 +79,16 @@ export default function PushSection() {
   const sentence = !r.enabled
     ? `${relayReason(t, r.reason)} ${
         r.reason === "off"
-          ? t("Die Apps bekommen Mitteilungen nur noch über Expo, wenn sie ein Expo-Token haben (ältere App-Versionen).", "The apps only get notifications through Expo when they have an Expo token (older app versions).")
-          : t("Bis das behoben ist, bekommen die Flowplan-Apps für iPhone, iPad und Android keine Mitteilungen über das Relay.", "Until that is fixed, the Flowplan apps for iPhone, iPad and Android get no notifications through the relay.")
+          ? t("Die Apps bekommen Benachrichtigungen nur noch über Expo, wenn sie ein Expo-Token haben (ältere App-Versionen).", "The apps only get notifications through Expo when they have an Expo token (older app versions).")
+          : t("Bis das behoben ist, bekommen die Flowplan-Apps für iPhone, iPad und Android keine Benachrichtigungen über das Relay.", "Until that is fixed, the Flowplan apps for iPhone, iPad and Android get no notifications through the relay.")
       }`
     : r.health && !r.health.ok
       ? t(
-          `Die Instanz erreicht ${relayHost(r.url)} nicht – Mitteilungen an die Apps warten und werden erneut versucht. Sie braucht ausgehenden HTTPS-Zugang zum Relay.`,
+          `Die Instanz erreicht ${relayHost(r.url)} nicht – Benachrichtigungen an die Apps warten und werden erneut versucht. Sie braucht ausgehenden HTTPS-Zugang zum Relay.`,
           `The instance cannot reach ${relayHost(r.url)} – notifications to the apps wait and are retried. It needs outgoing HTTPS access to the relay.`,
         )
       : t(
-          `Mitteilungen an die Apps gehen Ende-zu-Ende-verschlüsselt über ${relayHost(r.url)}.`,
+          `Benachrichtigungen an die Apps gehen Ende-zu-Ende-verschlüsselt über ${relayHost(r.url)}.`,
           `Notifications to the apps go end-to-end encrypted through ${relayHost(r.url)}.`,
         );
 
@@ -121,7 +121,7 @@ export default function PushSection() {
         id="relay"
         title={t("Push-Relay", "Push relay")}
         description={t(
-          "Über das Relay gehen Mitteilungen an die Apps für iPhone, iPad und Android – Ende-zu-Ende-verschlüsselt, signiert mit dem Schlüssel dieser Instanz.",
+          "Über das Relay gehen Benachrichtigungen an die Apps für iPhone, iPad und Android – Ende-zu-Ende-verschlüsselt, signiert mit dem Schlüssel dieser Instanz.",
           "Notifications to the apps for iPhone, iPad and Android go through the relay – end-to-end encrypted, signed with this instance's key.",
         )}
         actions={checkButton}
@@ -188,7 +188,7 @@ export default function PushSection() {
         <SettingRow label={t("Anleitung", "Guide")} description={t("Einrichtung, eigenes Relay und Datenschutz.", "Setup, running your own relay and privacy.")}>
           <span className="push-status-links">
             <FixLink href={guide}>{t("Push-Relay", "Push relay")}</FixLink>
-            {!r.official && <FixLink href={ownRelay}>{t("Eigenes Relay", "Own relay")}</FixLink>}
+            {!r.official && <FixLink href={ownRelay}>{t("Eigenes Relay", "Custom relay")}</FixLink>}
           </span>
         </SettingRow>
       </SettingGroup>
@@ -319,7 +319,7 @@ export default function PushSection() {
           <StatusBadge tone={status.mobile.enabled ? "ok" : "off"}>{status.mobile.enabled ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
         </SettingRow>
         <SettingRow
-          label={t("Text der Mitteilung", "Notification text")}
+          label={t("Text der Benachrichtigung", "Notification text")}
           description={
             status.mobile.content === "on"
               ? t("MOBILE_PUSH_CONTENT=on: auch über Expo und in Live-Aktivitäten – lesbar für Expo, Apple und Google.", "MOBILE_PUSH_CONTENT=on: also through Expo and in Live Activities – readable for Expo, Apple and Google.")

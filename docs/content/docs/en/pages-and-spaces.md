@@ -38,43 +38,43 @@ The `…` menu at the top right of every page starts like the page tree's own me
 
 | Action | Effect |
 | --- | --- |
-| Change icon, change cover | **Emoji**, **Icons** (in ten colours), **Image** or **Remove icon** {since=0.12.4}; upload, choose or **Draw** a cover (**Edit drawing** reopens it {since=0.11.3}), position, [crop or rotate it](/media-and-files#images-files-and-embeds) {since=0.13.0}. |
-| Full width | The content uses the whole window width, for everyone. With [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor** you see every page this way; it then says "Your setting". {since=0.9.6} |
+| Change page icon …, change cover … | **Emoji**, **Icons** (in ten colours), **Image** or **Remove icon** {since=0.12.4}; upload, choose or **Draw** a cover (**Edit drawing** reopens it {since=0.11.3}), position, [crop or rotate it](/media-and-files#images-files-and-embeds) {since=0.13.0}. |
+| Full width | The content uses the whole window width – for everyone. With [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor** you see every page this way; it then says "Your setting". {since=0.9.6} |
 | Change font | Default, serif or mono for this page. |
 | Read-only | No accidental changes until someone switches it off ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
 | Duplicate | A copy with sub-pages, [databases](/templates#duplicate-a-database) and files; internal links point to the copies. |
-| Move | Below another page, into another space or workspace. |
-| Save as template | See [Templates](/templates). |
-| Export, print / PDF | See [Import, export and versions](/import-export-versions). |
+| Move … | Below another page, into another space or workspace. |
+| Save as template … | See [Templates](/templates). |
+| Export …, print / PDF | See [Import, export and versions](/import-export-versions). |
 | Present | Full-screen slides, see [Present](/reading-and-presenting#present). |
 | Open a page beside it … | A second page in the [split view](/tabs-and-split-view#split-view). |
 | Owner and review … | Who looks after the page and when to check it, see [Owner and review date](/page-tags#owner-and-review-date). |
 | Version history | Compare and restore earlier states. |
-| Archive | See [Archive](/archive-and-upkeep#archiving-pages). |
+| Archive | [More](/archive-and-upkeep#archiving-pages). |
 | Move to trash | Removes the page with its sub-pages; restorable. |
 
 Clicking a page's icon opens the picker for emoji, icon or your own picture; **Add cover** appears when the pointer is over the title (always on a phone). **Next to the title** under **Settings → Appearance & language → Page icon** puts the icon small beside the title instead of large above it, and **Add cover** in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.
 
 **Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images the workspace no longer uses carry **Not used** and a **Move to trash** button: the image goes to the [trash](#trash) under **Deleted files**, **Undo** brings it back, as in [Media](/media-and-files#deleting-media), with edit rights. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
 
-**Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
+**Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover …** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
 
 **On a phone** a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and `⋯`. **Follow**, **Favourite** and **Share** head the `⋯` menu with their state, **Reading mode** below. The comments button shows in the bar only with open comments, with their count; otherwise **Comments** is in the menu. The saving cloud appears only offline, with pending changes or after an error.
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites (a long press on a phone) opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**, in the page tree **Move up** and **Move down** as well. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection, they apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or favourites (a long press on a phone) opens its actions in the order of `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page …**. {since=0.18.0} Actions with a dialog open it first. If the page is part of a selection, they apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
-**Filter pages** hides what does not match in the page tree (parents of hits stay open); the funnel next to **Search …** opens it. {since=0.16.0} Templates, media, tags, graph, trash, settings and help sit as a toolbar at the sidebar's bottom ([your choice](/settings#symbols-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry right below **Add space**, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, **About Flowplan**, legal pages and **Sign out** are in the workspace menu.
+**Filter pages** hides what does not match in the page tree (parents of hits stay open); the funnel next to **Search …** opens it. {since=0.16.0} Templates, media, tags, graph, trash, settings and help sit as a toolbar at the sidebar's bottom ([your choice](/settings#icons-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry right below **Add space**, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, **About Flowplan**, legal pages and **Sign out** are in the workspace menu.
 
 ## Arrange and move
 
 - Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its [sub-page](/databases#sub-pages-of-a-record). On touch screens a handle picks something up after a short hold (about 0.3 seconds), also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, <kbd>Esc</kbd> cancels. {since=0.12.1} On phones and tablets the handle and the **+** appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}
 - Without dragging: **Move up** and **Move down** in the page's menu or <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> in the page tree. {since=0.18.0}
 - Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}
-- **Select pages** (the tick icon on a space) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move**, **Duplicate** and **Trash**; `⋯` or a right-click (long press) on a selected page also **Make read-only** and **Allow editing**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
+- **Select pages** (the tick icon on a space) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move …**, **Duplicate** and **Move to trash**; `⋯` or a right-click (long press) on a selected page also **Make read-only** and **Allow editing**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
 - Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as [records](/databases#move-a-page-into-a-database), after a summary of the changes. Into a database, **Move** asks: **As records** (the default) or **As sub-pages**. {since=0.13.3}
 - Actions on a selection take up to **1000 pages at a time**, all or nothing; above that they are disabled. **Copy links** works for any number. {since=0.12.3}
 - **Move** searches destinations and shows the five used last ([keys](/keyboard-shortcuts#move-page)). {since=0.13.3}
@@ -116,12 +116,12 @@ Workspace owners set the order of the spaces in the sidebar, the same for every 
 - **Keyboard and phone**: **Move up** or **Move down** in the space's menu. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
-Other members see it within a few seconds. Wherever you choose a space, the same order applies.
+Other members see it within a few seconds. The same order applies wherever you choose a space.
 
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
 - A **restore archive** keeps the order of its spaces; on import they go to the end.
-- Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere; reordering changes nothing about visibility.
+- Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere.
 
 ### Collapse and expand the sidebar
 
@@ -129,8 +129,8 @@ A click on a space's name collapses or expands its pages, likewise for **Favouri
 
 Flowplan remembers what you expanded and collapsed in your account, per workspace, on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
-- **Open page:** opening a page expands its space and the pages above it; nothing else collapses. After a reload, only what you expanded yourself stays open (plus the way to the open page).
-- **Expand all / Collapse all:** in a space's **…** menu under **More**, for all its pages.
+- **Open page:** opening a page expands its space and the pages above it so it is visible; nothing else collapses. This only lasts for the visit; after a reload, only what you expanded yourself stays open (plus the way to the page that is open).
+- **Expand all / Collapse all:** in a space's **…** menu under **More**, for all pages of the space.
 - While filtering the page tree, everything with matches is open.
 - Deleted pages and spaces are forgotten.
 
@@ -153,7 +153,7 @@ Right-click a page with sub-pages (a long press on a phone) or `⋯` on the open
 
 ## Trash
 
-Deleted pages and spaces end up in the **Trash** at the bottom of the sidebar, deleted [database records](/databases) below them under **Deleted records**. Files deleted from [Media](/media-and-files#deleting-media) are listed under **Deleted files**. There they can be restored or deleted permanently. Publications, share links and forms are switched off when deleting and stay off when restoring.
+Deleted pages and spaces end up in the **Trash** at the bottom of the sidebar, deleted [database records](/databases) below them under **Deleted records**. Files deleted from [Media](/media-and-files#deleting-media) are listed under **Deleted files**. Publications, share links and (for spaces) forms stay off after restoring; before a page with a [public link](/sharing#links-with-their-own-permissions) Flowplan asks. {since=0.18.0}
 
 - **Restore** brings a page back with the sub-pages that were deleted together with it. Sub-pages already in the trash before stay there – with their own retention period.
 - **Delete permanently** next to a page deletes it with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.

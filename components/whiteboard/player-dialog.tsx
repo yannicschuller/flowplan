@@ -13,7 +13,7 @@ export function PlayerDialog({ url, onClose }: { url: string | null; onClose: ()
   if (!url || embed?.kind !== "player") return null;
   return (
     <Modal sheet={false} open onClose={onClose} title={embed.provider} wide className="wb-player-dialog">
-      <div className="wb-player">
+      <div className="wb-video-player">
         <iframe
           src={embed.src}
           title={embed.provider}

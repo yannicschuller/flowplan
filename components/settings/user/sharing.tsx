@@ -19,6 +19,7 @@ import { LoadState } from "../../load-state";
 import { api } from "../../ui";
 import { useLoad } from "../../use-load";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
+import { fadeAtEnd } from "../../scroll-fade";
 import { useUserSettings } from "../user-context";
 import { AdminLoading } from "../shell";
 
@@ -197,7 +198,7 @@ function Toolbar(props: {
         <MagnifyingGlass size={16} aria-hidden />
         <input type="search" aria-label={t("Nach Seitentitel suchen", "Search by page title")} placeholder={t("Seite suchen …", "Search page …")} value={props.query} onChange={(e) => props.setQuery(e.target.value)} />
       </span>
-      <div className="admin-user-filters" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
+      <div ref={fadeAtEnd} className="admin-user-filters" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
         {kinds
           .filter(([key]) => key === "all" || props.counts[key])
           .map(([key, label]) => (
@@ -250,7 +251,7 @@ const itemKey = (s: SharingItem, i: number) =>
   `${s.kind}:${s.kind === "link" || s.kind === "collect" ? s.id : s.kind === "person" ? s.userId : s.kind === "group" ? s.groupId : s.kind === "invitation" ? s.email : s.kind === "web" ? s.rowId || "page" : i}`;
 
 function roleName(role: string, t: T) {
-  return role === "editor" ? t("bearbeiten", "edit") : role === "commenter" ? t("kommentieren", "comment") : t("ansehen", "view");
+  return role === "editor" ? t("Bearbeiten", "Edit") : role === "commenter" ? t("Kommentieren", "Comment") : t("Ansehen", "View||role");
 }
 
 function ShareRow({ row, all, act, busy }: { row: SharingRow; all: boolean; act: Act; busy: boolean }) {
@@ -306,7 +307,7 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
     case "web": {
       icon = <Globe size={18} aria-hidden />;
       label = s.rowId ? t("Ein Eintrag ist im Web veröffentlicht", "A record is published on the web") : t("Im Web veröffentlicht", "Published on the web");
-      details = [s.domain ? t(`eigene Domain ${s.domain}`, `own domain ${s.domain}`) : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
+      details = [s.domain ? t(`eigene Domain ${s.domain}`, `custom domain ${s.domain}`) : "", ...protection(s.password, s.expiresAt), s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "", s.by ? t(`von ${s.by}`, `by ${s.by}`) : ""];
       const question = { text: t(`„${title}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${title}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") };
       if (row.can.write) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => void act(s.rowId ? { action: "record.publish", pageId, rowId: s.rowId, enabled: false } : { action: "page.publish", pageId, enabled: false }, question));
       else if (adminFallback) action = button(t("Veröffentlichung beenden", "Stop publishing"), () => void act(s.rowId ? { action: "share.revoke", id: s.id } : { action: "publication.end", pageId }, question, true));

@@ -1,5 +1,5 @@
 // The pure parts of the three setup wizards:
-//   - "Backup-Ziel einrichten" (lib/backup-setup.ts): the Hetzner Storage Box
+//   - "Sicherungsziel einrichten" (lib/backup-setup.ts): the Hetzner Storage Box
 //     login → host and port 23, the connection fields checked like the
 //     server checks them, the commands that install the public key, failed
 //     tests in words;

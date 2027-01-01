@@ -161,6 +161,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The chip stands where a short bar's title beside it would reach in. */
+.timeline-lane:has(> .timeline-offscreen) .timeline-range-label {
+  display: none;
+}
 .timeline-offscreen.right {
   translate: -100% -50%;
 }
@@ -178,6 +182,12 @@
 /* ---- outline: indentation, ▾/▸, groups ---- */
 .timeline-entry-label.timeline-outline {
   padding-left: calc(3px + var(--timeline-depth, 0) * 14px);
+}
+.timeline-outline-toggle,
+.timeline-outline-spacer {
+  flex: none;
+  width: 18px;
+  height: 22px;
 }
 /* Phones: the title column is 140 px. Deep levels indent less (6 px a
    level, at most four) and titles take two lines instead of shrinking to
@@ -227,12 +237,6 @@
     padding-block: 0;
     max-height: 2.5em;
   }
-}
-.timeline-outline-toggle,
-.timeline-outline-spacer {
-  flex: none;
-  width: 18px;
-  height: 22px;
 }
 .timeline-outline-toggle {
   display: inline-flex;

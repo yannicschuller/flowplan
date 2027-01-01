@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // #1046: images and Mermaid diagrams of a document open in one viewer that
 // fills the window – zoom (buttons, keys, Ctrl + wheel), fit and actual
@@ -65,6 +65,9 @@ test("images and diagrams open in the viewer, with zoom, previous and next", asy
   await expect(wide).toBeVisible({ timeout: 30_000 });
   const diagram = editor.locator(".mermaid-block");
   await expect(diagram).toHaveAttribute("data-diagram-state", "ready", { timeout: 30_000 });
+  // A group with its tools, no button around buttons.
+  await expect(editor.getByRole("group", { name: "Mermaid-Diagramm", exact: true }).getByRole("button")).toHaveText(["Bearbeiten", "⤢", "SVG", "PNG"]);
+  await expect(diagram).toHaveAttribute("role", "group");
   const before = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
 
   // The image's Expand button in its tools (top right corner).
@@ -82,6 +85,18 @@ test("images and diagrams open in the viewer, with zoom, previous and next", asy
   const size = page.viewportSize()!;
   expect(panel.width).toBeGreaterThan(size.width - 40);
   expect(panel.height).toBeGreaterThan(size.height - 40);
+  if (info.project.name === "mobile") {
+    // "Close" beside the title at the top right, the tools below.
+    const place = async (target: Locator) => (await target.boundingBox())!;
+    // (In full size once the viewer has opened: it grows a little.)
+    await expect.poll(async () => (await place(viewer.getByRole("button", { name: "Schließen" }))).height).toBeGreaterThanOrEqual(44);
+    const close = await place(viewer.getByRole("button", { name: "Schließen" }));
+    expect(close.x + close.width).toBeGreaterThan(panel.x + panel.width - 12);
+    const title = await place(viewer.locator(".expand-viewer-title"));
+    expect(Math.abs(title.y + title.height / 2 - close.y - close.height / 2)).toBeLessThan(2);
+    for (const name of ["Weiter", "Vergrößern", "Herunterladen"])
+      expect((await place(viewer.getByRole("button", { name, exact: true }))).y).toBeGreaterThanOrEqual(close.y + close.height);
+  }
   // From the original file at full resolution, fitted.
   const img = viewer.locator("img.expand-viewer-content");
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(2400);

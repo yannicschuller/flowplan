@@ -51,18 +51,33 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
-  // On a phone the reminder is a row of the date's own sheet.
+  // On a phone the reminder is a row of the date's own sheet; else it gets a
+  // row once it is set or added from the date's panel (#2080).
   const mobile = testInfo.project.name === "mobile";
   const dateSheet = async (name: string) => {
-    if (!mobile) return;
+    if (!mobile) {
+      const date = dialog.getByRole("button", { name: new RegExp(`^${name}: .*, ändern$`) });
+      await expect(date).toBeVisible({ timeout: 30_000 });
+      if (await page.getByLabel(`Erinnerung für ${name}`, { exact: true }).count()) return;
+      await date.click();
+      await page.getByRole("button", { name: "Erinnerung", exact: true }).click();
+      // The choices are open at once.
+      await expect(page.locator(".fp-select-list")).toContainText("Keine Erinnerung");
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".fp-select-list")).toHaveCount(0);
+      await expect(dialog).toBeVisible();
+      return;
+    }
     if (await page.getByRole("button", { name: "Fertig" }).count()) {
       await page.getByRole("button", { name: "Fertig" }).click();
       await expect(page.getByRole("button", { name: "Fertig" })).toHaveCount(0);
     }
     await dialog.getByRole("button", { name: new RegExp(`^${name}: .*, ändern$`) }).click();
   };
-  await dateSheet("Fällig");
   const timed = page.getByLabel("Erinnerung für Fällig", { exact: true });
+  await expect(dialog.getByRole("button", { name: /^Fällig: .*, ändern$/ })).toBeVisible();
+  await expect(timed).toHaveCount(0);
+  await dateSheet("Fällig");
   await expect(timed).toHaveValue("");
   // Empty date properties offer no reminder.
   await expect(

@@ -28,7 +28,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Dokument [präsentieren](/reading-and-presenting#praesentieren) |
 | <kbd>⌘</kbd> <kbd>P</kbd> | Bei geöffneter Seite: [Druckoptionen](/print-and-pdf#drucken-und-pdf), dann drucken (<kbd>Enter</kbd>); sonst der Druck des Browsers |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Y</kbd> | [Journal](/journal#von-tag-zu-tag): heutigen Tag öffnen (des zuletzt benutzten Journals) |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | Alle [Abschnitte einklappen](/reading-and-presenting#abschnitte-einklappen) (im offenen Dokument oder Eintrag) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | Alle [Abschnitte einklappen](/reading-and-presenting#abschnitte-einklappen) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Alle Abschnitte ausklappen |
 | <kbd>⌘</kbd> <kbd>[</kbd> oder <kbd>⌥</kbd> <kbd>←</kbd> | [Zurück](/first-steps#zurueck-und-vorwaerts) zur zuvor geöffneten Seite (beim Schreiben springt <kbd>⌥</kbd> <kbd>←</kbd> wortweise) |
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
@@ -59,18 +59,18 @@ Erst <kbd>G</kbd>, dann innerhalb gut einer Sekunde der zweite Buchstabe: So kom
 
 ++⌘ ⇧ 1++ … ++⌘ ⇧ 9++ öffnet den 1. … 9. Arbeitsbereich in [deiner Reihenfolge](/workspaces-and-permissions#eigene-reihenfolge); hältst du ++⌘ ⇧++, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ++⌃ ⇧++ (macOS nimmt ++⌘ ⇧ 3++ bis ++5++ für Bildschirmfotos).
 
-Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. deiner **Favoriten** in der Reihenfolge der Seitenleiste, auch bei eingeklappter Liste; hältst du ++⌘ ⌥++, stehen die Nummern daneben. Im Editor bleiben ++⌘ ⌥ 1++ bis ++6++ die Überschriften. Unter Windows ist <kbd>Strg</kbd> <kbd>Alt</kbd> zugleich <kbd>AltGr</kbd>: Schreibt eine Ziffer damit ein Zeichen (etwa `{` auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}
+Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Favoriten** in der Seitenleiste, auch bei eingeklappter Liste; hältst du ++⌘ ⌥++, stehen die Nummern daneben. Im Editor bleiben ++⌘ ⌥ 1++ bis ++6++ die Überschriften. Unter Windows ist <kbd>Strg</kbd> <kbd>Alt</kbd> zugleich <kbd>AltGr</kbd>: Schreibt eine Ziffer damit ein Zeichen (etwa `{`), bleibt es dabei. {since=0.14.1}
 
 ## Eigene Tastenkürzel
 
-<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
+<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.
 
 Das Suchfeld filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
-- **Konflikte**: Gehört die Kombination schon zu einer anderen Aktion, fragt die Übersicht nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit dem Editor (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
-- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene sind mit **Eigene** markiert.
+- **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
+- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
 - **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
-- Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.
+- Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten (mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>) und drückst eine Ziffer. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
 
@@ -78,7 +78,7 @@ Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tast
 
 In der [iPad-App](/mobile-capture#ipad-fenster-tastatur-und-handoff) mit Hardware-Tastatur listet das iPad die Kürzel mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>, auch deine eigenen, wenn du <kbd>⌘</kbd> hältst.
 
-Die Übersicht nennt die Tasten wie dein Gerät (Mac <kbd>⌘</kbd> <kbd>⌥</kbd>, sonst <kbd>Ctrl</kbd> <kbd>Alt</kbd>). Der API-Befehl `shortcuts.save` speichert dieselben Einstellungen ([API und Webhooks](/api-and-webhooks)).
+Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl `shortcuts.save` speichert dieselben Einstellungen ([API und Webhooks](/api-and-webhooks)).
 
 ## Im Dokument
 
@@ -111,9 +111,9 @@ Die Übersicht nennt die Tasten wie dein Gerät (Mac <kbd>⌘</kbd> <kbd>⌥</kb
 | <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke, Tabellenzeilen oder -spalten |
 | <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: nur dieses schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt <kbd>Tab</kbd> den Text {since=0.18.0} |
 | ++⌥ F10++ | Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0} |
-| <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Ausgewählte Blöcke kopieren / ausschneiden; <kbd>⌘</kbd> <kbd>V</kbd> fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In einer Überschrift: ihren [Abschnitt ein- oder ausklappen](/reading-and-presenting#abschnitte-einklappen); in einem [aufklappbaren Block](/documents#aufklappbare-bloecke): diesen |
+| <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Ausgewählte Blöcke kopieren / ausschneiden – <kbd>⌘</kbd> <kbd>V</kbd> fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In einer Überschrift: ihren [Abschnitt ein- oder ausklappen](/reading-and-presenting#abschnitte-einklappen); in einem [aufklappbaren Block](/documents#aufklappbare-bloecke): ihn ein- oder ausklappen |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Zeilenumbruch im selben Block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Rückgängig / Wiederholen |
 | <kbd>⌘</kbd> <kbd>Enter</kbd> | Kommentar senden; in **Als Markdown bearbeiten**: Übernehmen |
@@ -127,8 +127,8 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 | Kürzel | Wirkung |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Zwischen Seiten bewegen |
-| <kbd>→</kbd> / <kbd>←</kbd> | Unterseiten öffnen oder schließen, auch die Jahres- und Monatsordner eines [Journals](/journal#in-der-seitenleiste) |
-| <kbd>Enter</kbd> | Seite öffnen |
+| <kbd>→</kbd> / <kbd>←</kbd> | Unterseiten öffnen oder schließen – auch die Jahres- und Monatsordner eines [Journals](/journal#in-der-seitenleiste) |
+| <kbd>Enter</kbd> | Seite öffnen; bei **Seiten auswählen**: an- oder abwählen (auch <kbd>Leertaste</kbd>) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Seite nach oben oder unten verschieben {since=0.18.0} |
 | <kbd>⇧</kbd>-Klick | Mehrere Seiten auswählen |
 | <kbd>⌘</kbd>-Klick / mittlere Maustaste | In neuem [Tab](/tabs-and-split-view#tabs) öffnen {since=0.9.6} |
@@ -136,7 +136,7 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 
 ## Seite verschieben {since=0.13.3}
 
-Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter **Zuletzt benutzt** deine letzten fünf Ziele (nur dieser Browser, je Arbeitsbereich).
+Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß-/Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter **Zuletzt benutzt** die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).
 
 | Kürzel | Wirkung |
 | --- | --- |

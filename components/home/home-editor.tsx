@@ -26,6 +26,7 @@ import {
 } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "../safe-area";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { choiceKeys, tabStop } from "../choice-keys";
 import { colorName } from "@/lib/color-names";
 import { HOME_WIDGET_MODULE, moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
@@ -760,7 +761,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
           <Toggle label={t("Satz unter der Begrüßung anzeigen", "Show a line under the greeting")} checked={!!c.showMessage} onChange={(v) => set({ showMessage: v })} />
           {c.showMessage && (
             <label>
-              {t("Eigener Satz", "Own line")}
+              {t("Eigener Satz", "Custom line")}
               <input value={c.message || ""} maxLength={140} placeholder={t("Gute Ideen beginnen hier. Mach dort weiter, wo du aufgehört hast.", "Good ideas start here. Pick up where you left off.")} onChange={(e) => set({ message: e.target.value })} />
             </label>
           )}
@@ -909,7 +910,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <>
           <PagePicker label={t("Seite", "Page")} value={c.pageId} pages={linkable} onChange={(id) => set({ pageId: id })} />
-          <Toggle label={t("Vorschau und Unterseiten zeigen", "Show a preview and sub pages")} checked={!!c.preview} onChange={(v) => set({ preview: v })} />
+          <Toggle label={t("Vorschau und Unterseiten zeigen", "Show a preview and sub-pages")} checked={!!c.preview} onChange={(v) => set({ preview: v })} />
         </>
       );
       break;
@@ -1073,7 +1074,7 @@ function Count({ label, value, min, max, onChange }: { label: string; value: num
   return (
     <label>
       {label}
-      <input type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(Number(e.target.value) || min))))} />
+      <NumberInput min={min} max={max} value={value} onValue={onChange} />
     </label>
   );
 }
@@ -1164,7 +1165,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
   );
 }
 
-// "Fällige Karten": all decks, or the ones ticked.
+// "Karten für heute": all decks, or the ones ticked.
 function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; value: string[]; onChange: (ids: string[]) => void }) {
   const t = useT();
   const { value: options, error, retry } = useOptions<{ decks: { id: string; name: string }[] }>(workspaceId, "study");

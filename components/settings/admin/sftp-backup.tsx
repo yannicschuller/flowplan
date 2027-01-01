@@ -16,6 +16,7 @@ import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
+import { NumberInput } from "../../number-field";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { GroupLoading, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
@@ -80,7 +81,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const [test, setTest] = useState<SftpTest | null>(null);
   const [note, setNote] = useState("");
   const saving = useConfirm();
-  // "Backup-Ziel einrichten …" (components/backup-target-wizard.tsx).
+  // "Sicherungsziel einrichten …" (components/backup-target-wizard.tsx).
   const [wizard, setWizard] = useState(false);
   const {
     data: state,
@@ -223,7 +224,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       actions={
         !saved ? (
           <button type="button" className="button primary" onClick={() => setWizard(true)}>
-            <MagicWand size={16} aria-hidden /> {t("Backup-Ziel einrichten …", "Set up a backup target …")}
+            <MagicWand size={16} aria-hidden /> {t("Sicherungsziel einrichten …", "Set up a backup target …")}
           </button>
         ) : saved ? (
           // The transfer runs on in the background; the row below follows it.
@@ -345,7 +346,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label className="sftp-port">
             {t("Port", "Port")}
-            <input type="number" min={1} max={65535} value={form.port} onChange={(e) => set({ port: Number(e.currentTarget.value) || 22 })} required />
+            <NumberInput min={1} max={65535} value={form.port} required live onValue={(port) => set({ port })} />
           </label>
           <label>
             {t("Benutzer", "User")}
@@ -405,7 +406,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label className="sftp-port">
             {t("Aufbewahren", "Keep")}
-            <input type="number" min={1} max={365} value={form.keep} onChange={(e) => set({ keep: Math.min(365, Math.max(1, Number(e.currentTarget.value) || 1)) })} />
+            <NumberInput min={1} max={365} value={form.keep} live onValue={(keep) => set({ keep })} />
           </label>
         </div>
         <small>

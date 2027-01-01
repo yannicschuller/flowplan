@@ -10,6 +10,7 @@ import { addMonths } from "@/lib/date-grid";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarGrid } from "../calendar-grid";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { LoadState } from "../load-state";
 import { localOf, timeZones } from "../scheduling/meeting-format";
 
@@ -18,8 +19,9 @@ const dayIn = (ms: number, zone: string) => localOf(ms, zone).slice(0, 10);
 // A month with a day around it, whatever the zone.
 const spanOf = (month: string) => ({ from: Math.max(0, Date.parse(`${month}-01T00:00:00Z`) - DAY), to: Date.parse(`${addMonths(`${month}-01`, 1)}T00:00:00Z`) + DAY });
 
-// `takeFocus`: come back to, so the focus goes to the chosen time or the day's heading.
-export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; takeFocus?: boolean; onPick: (start: number) => void }) {
+// `back`: the time chosen before, when one returns to choose another one. The
+// picker opens on its day and the focus goes there.
+export function SlotPicker({ load, zone, onZone, lastDay, start, back = null, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; back?: number | null; onPick: (start: number) => void }) {
   const t = useT();
   const id = useId();
   const [now] = useState(() => Date.now());
@@ -29,7 +31,8 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPi
   const [failed, setFailed] = useState<Record<string, unknown>>({});
   const [month, setMonth] = useState<string | null>(null);
   const [first, setFirst] = useState<string | null>(null);
-  const [day, setDay] = useState<string | null>(() => (start === null ? null : dayIn(start, zone)));
+  const [day, setDay] = useState(() => (back === null ? null : dayIn(back, zone)));
+  const heading = useRef<HTMLHeadingElement>(null);
   const today = dayIn(now, zone),
     last = dayIn(lastDay, zone);
   const fetchMonth = useCallback(
@@ -49,13 +52,15 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPi
     },
     [load],
   );
-  // Opens on the first month with a free time; a month that could not be
-  // loaded is asked again from there.
+  // Opens on the month of the day chosen before, else on the first one with a
+  // free time; a month that could not be loaded is asked again from there.
   const search = useRef(0);
-  const findFirst = async (from: string) => {
+  const findFirst = async (from?: string) => {
     const run = ++search.current;
     const until = dayIn(lastDay, "UTC").slice(0, 7);
-    for (let month = from; month <= until; month = addMonths(`${month}-01`, 1).slice(0, 7)) {
+    const order = back === null || from ? [] : [dayIn(back, zone).slice(0, 7)];
+    for (let month = from ?? dayIn(now, "UTC").slice(0, 7); month <= until; month = addMonths(`${month}-01`, 1).slice(0, 7)) order.push(month);
+    for (const month of order) {
       const starts = await fetchMonth(month);
       if (starts === null || run !== search.current) return;
       if (starts.length) return setFirst(new Date(starts[0]).toISOString());
@@ -63,11 +68,16 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPi
     setFirst(`${dayIn(now, "UTC").slice(0, 7)}-01`);
   };
   useEffect(() => {
-    void findFirst(dayIn(now, "UTC").slice(0, 7));
+    void findFirst();
     return () => void search.current++;
     // Once: the months after come as they are shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (first && back !== null) heading.current?.focus();
+    // Once, when the times are there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first]);
   const days = useMemo(() => {
     const out = new Map<string, number[]>();
     for (const ms of [...new Set(Object.values(months).flat())].sort((a, b) => a - b)) {
@@ -76,23 +86,19 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPi
     }
     return out;
   }, [months, zone]);
-  // Another zone may put the times on another day.
-  const shown = day && days.has(day) ? day : ([...days.keys()][0] ?? null);
+  // Another zone may put the times on another day, and the last time of a day
+  // may be taken meanwhile: then the next day with a free one.
+  const free = [...days.keys()];
+  const shown = free.find((d) => !day || d >= day) ?? free.at(-1) ?? null;
   const times = shown ? (days.get(shown) ?? []) : [];
   const zones = useMemo(() => [...new Set([zone, ...timeZones()])], [zone]);
   const dayName = shown && new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${shown}T00:00:00Z`));
   const clock = useMemo(() => new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ timeStyle: "short", timeZone: zone })), [zone]);
-  const part = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (first && takeFocus && document.activeElement === document.body) (part.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? part.current?.querySelector("h2"))?.focus();
-    // Once, when the times are there.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first]);
   const loading = <p role="status">{t("Freie Zeiten werden geladen …", "Loading free times …")}</p>;
   if (!first) {
     const [stuck] = Object.keys(failed);
     return (
-      <LoadState size="sm" error={stuck ? failed[stuck] : null} onRetry={() => void findFirst(stuck ?? dayIn(now, "UTC").slice(0, 7))}>
+      <LoadState size="sm" error={stuck ? failed[stuck] : null} onRetry={() => void findFirst(stuck)}>
         {loading}
       </LoadState>
     );
@@ -120,17 +126,17 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPi
           <label htmlFor={`${id}-zone`}>
             <GlobeSimple size={16} aria-hidden /> {t("Zeitzone", "Time zone")}
           </label>
-          <select id={`${id}-zone`} value={zone} onChange={(e) => onZone(e.target.value)}>
+          <Select id={`${id}-zone`} value={zone} onChange={(e) => onZone(e.target.value)}>
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z.replaceAll("_", " ")}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
-      <section ref={part} className="booking-times" aria-labelledby={`${id}-day`}>
-        <h2 id={`${id}-day`} tabIndex={-1} aria-live="polite">
+      <section className="booking-times" aria-labelledby={`${id}-day`}>
+        <h2 ref={heading} tabIndex={-1} id={`${id}-day`} aria-live="polite">
           {dayName ?? (open ? t("Freie Zeiten", "Free times") : t("Keine freien Zeiten", "No free times"))}
         </h2>
         {open && (

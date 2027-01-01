@@ -332,7 +332,7 @@ export function CoverPicker({
       <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")} onKeyDown={focusKeys}>
         {(
           [
-            ["own", t("Farben & eigene Bilder", "Colours & own images")],
+            ["own", t("Farben & eigene Bilder", "Colours & your images")],
             ["media", t("Mediathek", "Media library")],
             ...(library ? ([["library", t("Bildbibliothek", "Image library")]] as const) : []),
           ] as const
@@ -409,7 +409,7 @@ export function CoverPicker({
         </div>
         {/* The file field as one of Flowplan's buttons: the input stays
             focusable but hidden, its label is the button. */}
-        <h3 className="cover-group-title">{t("Eigenes Bild", "Own image")}</h3>
+        <h3 className="cover-group-title">{t("Eigenes Bild", "Your own image")}</h3>
         <div className="file-pick">
           <input
             id={uploadId}

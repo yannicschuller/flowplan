@@ -17,7 +17,7 @@
 // text back (TipTap's undoInputRule) – also with the collaboration's undo,
 // which would otherwise take the typing of the last half second along.
 import { Extension, InputRule, type AnyExtension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
 import { dollarMathAtEnd, insideOpenDollarMath, type DollarMath } from "./math-dollars";
 
@@ -159,9 +159,6 @@ export const MathDollars = Extension.create<MathDollarsOptions>({
     ];
   },
 });
-
-// For the tests: whether the last change was a dollar conversion.
-export const justConvertedDollars = (state: EditorState) => !!mathDollarKey.getState(state);
 
 // Another extension's input rules (Typography: "^2" → "²", "->" → "→")
 // leave the LaTeX of a formula being typed between dollars alone.

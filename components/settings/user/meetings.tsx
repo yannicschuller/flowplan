@@ -9,7 +9,8 @@
 import { useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
-import { GroupLoading, SaveState, SettingGroup, SettingRow, SwitchRow, useSaveState } from "../../settings-ui";
+import { NumberInput } from "../../number-field";
+import { CONTROL, GroupLoading, SaveState, SettingGroup, SettingRow, SwitchRow, useSaveState } from "../../settings-ui";
 import { Select } from "../../select";
 import { api } from "../../ui";
 import { useLoad } from "../../use-load";
@@ -262,18 +263,7 @@ export default function MeetingsSection() {
         </SettingRow>
         {settings.retention === "days" && (
           <SettingRow label={t("Tage", "Days")} id="meeting-days">
-            <input
-              id="meeting-days"
-              type="number"
-              min={1}
-              max={3650}
-              disabled={!owner}
-              defaultValue={settings.retentionDays}
-              onBlur={(e) => {
-                const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
-                if (days !== settings.retentionDays) void save("audio", { retentionDays: days });
-              }}
-            />
+            <NumberInput id="meeting-days" className={CONTROL.sm} min={1} max={3650} disabled={!owner} value={settings.retentionDays} onValue={(retentionDays) => void save("audio", { retentionDays })} />
           </SettingRow>
         )}
       </SettingGroup>

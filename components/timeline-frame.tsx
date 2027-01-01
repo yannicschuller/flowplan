@@ -5,13 +5,16 @@
 // continuous zoom (buttons, slider, Ctrl/⌘ + wheel, pinch) around the
 // cursor or the fingers, ‹/› by 80 % of the width, the two-row axis built
 // only for the visible part, and the remembered scroll position.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CaretLeft, CaretRight, Minus, Plus } from "@phosphor-icons/react";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { singleKeyOff } from "@/lib/keymap";
 import { distance, midpoint, pinchFactor, wheelFactor } from "@/lib/pinch-zoom";
 import { readCollapsed, writeCollapsed } from "@/lib/timeline-tree";
 import {
   arrowGeometry,
   arrowStep,
+  axisLabelOffset,
   axisSegments,
   chosenLeft,
   clampDay,
@@ -33,7 +36,7 @@ import {
   scrollFor,
   settleDayWidth,
   sliderToZoom,
-  stickyLabelLeft,
+  type SeenPart,
   timelineWindow,
   todayLeft,
   writeScrollDay,
@@ -96,6 +99,7 @@ export function useTimelineFrame({
   const [extra, setExtra] = useState<DayRange | null>(null);
   // The visible lanes: width and the title column left of them.
   const [lane, setLane] = useState({ width: 800, label: 200 });
+  const [seen, setSeen] = useState<SeenPart | null>(null);
   const base = timelineWindow({ range, data, today, scale });
   const window_ = extendWindow(base, extra);
   const target = fitTarget(range, data, today, scale);
@@ -179,6 +183,13 @@ export function useTimelineFrame({
     }
     live.current.leftDay = dayAt(window_.start, scrollLeftNow(), 0, dayWidth);
     notify();
+    // The bars' titles go by what is in view now – not by every scroll, or
+    // they would jump from side to side while it moves.
+    if (a || before.start !== window_.start || before.dayWidth !== dayWidth || before.lane !== lane) {
+      const left = scrollLeftNow(),
+        right = left + lane.width;
+      startTransition(() => setSeen((s) => (s && s.left === left && s.right === right ? s : { left, right })));
+    }
   });
   // The width of the lanes.
   useEffect(() => {
@@ -324,6 +335,7 @@ export function useTimelineFrame({
     window: window_,
     dayWidth,
     lane,
+    seen,
     today,
     zoomTo,
     zoomIn: () => zoomTo(zoomStep(live.current.dayWidth, 1)),
@@ -414,7 +426,6 @@ export function TimelineAxis({
   const from = w.start + (view.left - view.width) / dayWidth,
     to = w.start + (view.left + view.width * 2) / dayWidth;
   const { top, bottom } = axisSegments(w, dayWidth, from, to);
-  const visibleLeft = view.left;
   const pos = (s: AxisSegment) => ({ left: (s.start - w.start) * dayWidth, width: (s.end - s.start) * dayWidth });
   const today = frame.today;
   return (
@@ -422,23 +433,25 @@ export function TimelineAxis({
       {top.map((s) => {
         const p = pos(s),
           text = segmentLabel(s, tag, t, p.width, true);
-        const labelWidth = Math.min(p.width, text.length * 6.5 + 10);
+        const offset = axisLabelOffset(p, view.left, text.length * 6.5 + 10);
         return (
           <span key={`t${s.start}`} className="timeline-axis-top" style={{ left: p.left, width: p.width }}>
-            <span style={{ left: stickyLabelLeft(p.left, p.left + p.width, visibleLeft, labelWidth) - p.left }}>{text}</span>
+            {offset !== null && <span style={{ left: offset }}>{text}</span>}
           </span>
         );
       })}
       {bottom.map((s) => {
-        const p = pos(s);
+        const p = pos(s),
+          text = p.width >= 14 ? segmentLabel(s, tag, t, p.width, false) : "",
+          offset = axisLabelOffset(p, view.left, text.length * 6.5 + 6);
         return (
           <span
             key={`b${s.start}`}
             className={`timeline-axis-bottom${s.unit === "day" && today === s.start ? " is-today" : ""}`}
-            style={{ left: p.left, width: p.width }}
+            style={{ left: p.left, width: p.width, ...(offset ? { paddingLeft: offset + 4 } : {}) }}
             title={s.unit === "week" ? `${t("Kalenderwoche", "Calendar week")} ${s.value} (${s.year})` : undefined}
           >
-            {p.width >= 14 ? segmentLabel(s, tag, t, p.width, false) : ""}
+            {offset !== null && text}
           </span>
         );
       })}
@@ -491,6 +504,7 @@ export function GoToDate({ frame, t }: { frame: TimelineFrame; t: Translate }) {
 }
 // ‹ Heute › and the zoom: −, slider, +, Einpassen.
 export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; t: Translate; extra?: React.ReactNode }) {
+  const keyHints = useKeyboardHints();
   // The days that are visible then (VisibleRange beside the buttons), said
   // once after a press: they change with every scroll, so no live region.
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -503,13 +517,13 @@ export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; 
   return (
     <>
       <button className="icon-button" aria-label={t("Timeline: vorheriger Zeitraum", "Timeline: previous period")} title={t("Zurück", "Back")} onClick={(e) => move(e, () => frame.step(-1))}>
-        <span aria-hidden="true">‹</span>
+        <CaretLeft size={17} />
       </button>
-      <button className="button compact" onClick={(e) => move(e, frame.showToday)} title={t("Heute (T)", "Today (T)")}>
+      <button className="button compact" onClick={(e) => move(e, frame.showToday)} title={t("Heute", "Today") + keyHints.suffix("T")}>
         {t("Heute", "Today")}
       </button>
       <button className="icon-button" aria-label={t("Timeline: nächster Zeitraum", "Timeline: next period")} title={t("Weiter", "Forward")} onClick={(e) => move(e, () => frame.step(1))}>
-        <span aria-hidden="true">›</span>
+        <CaretRight size={17} />
       </button>
       {extra}
     </>
@@ -518,6 +532,7 @@ export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; 
 // −, + and Einpassen in the header line; the slider (fine zoom) sits in
 // the settings.
 export function TimelineZoom({ frame, t }: { frame: TimelineFrame; t: Translate }) {
+  const keyHints = useKeyboardHints();
   const { dayWidth } = frame;
   // At a limit the button is disabled: the other one takes the focus.
   const press = (button: HTMLButtonElement, zoom: () => void, other: Element | null) => {
@@ -526,13 +541,13 @@ export function TimelineZoom({ frame, t }: { frame: TimelineFrame; t: Translate 
   };
   return (
     <span className="timeline-zoom" role="group" aria-label={t("Zoom", "Zoom")}>
-      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomOut, e.currentTarget.nextElementSibling)}>
-        <span aria-hidden="true">−</span>
+      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern", "Zoom out") + keyHints.suffix("-")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomOut, e.currentTarget.nextElementSibling)}>
+        <Minus size={17} />
       </button>
-      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomIn, e.currentTarget.previousElementSibling)}>
-        <span aria-hidden="true">+</span>
+      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern", "Zoom in") + keyHints.suffix("Plus")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={(e) => press(e.currentTarget, frame.zoomIn, e.currentTarget.previousElementSibling)}>
+        <Plus size={17} />
       </button>
-      <button className="button compact" onClick={frame.fit} title={t("Alles einpassen (F)", "Fit everything (F)")}>
+      <button className="button compact" onClick={frame.fit} title={t("Alles einpassen", "Fit everything") + keyHints.suffix("F")}>
         {t("Einpassen", "Fit")}
       </button>
     </span>
@@ -973,7 +988,3 @@ export function OutlineToggle({
     </button>
   );
 }
-// Where a summary bar's or milestone's title goes: right of it, or left
-// where the window ends.
-export const besideLabel = (box: { left: number; width: number }, width: number) =>
-  width - box.left - box.width >= 120 || box.left < 120 ? "right" : "left";

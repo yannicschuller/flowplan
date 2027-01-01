@@ -57,6 +57,11 @@
 .confirm-label {
   position: relative;
   display: inline-grid;
+  /* Beside an icon the shorter text stays at it, not in the middle of the
+     room with a hole between them. */
+  justify-items: start;
+}
+.confirm-plain .confirm-label {
   justify-items: center;
 }
 .confirm-label::after {

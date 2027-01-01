@@ -42,7 +42,7 @@ Eine unendliche Fläche für Brainstorming, Abläufe und Workshops: Notizzettel,
   - **KI**, wenn sie für dich eingeschaltet ist
 - **Moderation** oben rechts: Abstimmung, Timer, Privater Modus, Schätzen, Alle zu mir holen und Folge mir (siehe [Gemeinsam arbeiten](/whiteboard-collaboration#gemeinsam-arbeiten)). Ein Punkt am Knopf zeigt, dass gerade etwas läuft.
 - **Unten links** eine Leiste mit Rückgängig und Wiederholen, Zoom, den Pfeilen zum vorigen und nächsten Rahmen, **Präsentieren** (beides, sobald es Rahmen gibt) und **…** (**Ansicht und Aktionen**: Raster, Einpassen, Vollbild, Kommentare, Rahmen-Übersicht, Minikarte, Suche, Prototyp, dunkle Fläche und Export).
-- **Auf dem Handy** steht die Leiste unten: Auswählen, Verschieben, Notizzettel, Text, Form, Zeichnen und **Weitere Werkzeuge** – darin dasselbe wie unter **+**, ebenfalls mit Suche. **Moderation** ist das Symbol oben rechts.
+- **Auf dem Handy** steht die Leiste unten: Auswählen, Verschieben, Notizzettel, Text, Form, Zeichnen und **Weitere Werkzeuge** – darin dasselbe wie unter **+**, ebenfalls mit Suche. **Moderation** ist das Symbol oben rechts. Die Menüs eines Elements, Kommentare und die Werkzeuge der Moderation öffnen sich als Blatt von unten. {since=0.18.0}
 
 Wer nur lesen darf, sieht Auswählen, Verschieben, den Laserpointer und die Leiste unten.
 

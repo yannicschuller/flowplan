@@ -94,6 +94,8 @@ test("present a page on a display, control it, and hand it over", async ({ brows
     await page.getByRole("button", { name: "Control with a phone" }).click();
     const code = page.getByRole("dialog", { name: "Control with a phone" });
     await code.getByRole("img", { name: "QR code of the remote" }).click();
+    // The code's frame is not around the cross that closes it.
+    await expect(code.getByRole("button", { name: "Close", exact: true }).locator("svg")).toHaveCSS("border-top-width", "0px");
     await code.getByRole("button", { name: "Close" }).click();
     await expect(code).toHaveCount(0);
   }

@@ -68,11 +68,11 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
         </Select>
       </div>
       <div className="booking-actions">
-        <button type="submit" className="button primary" disabled={status.state === "saving"}>
-          {t("Übergeben", "Hand over")}
-        </button>
         <button type="button" className="button" onClick={() => setOpen(false)}>
           {t("Abbrechen", "Cancel")}
+        </button>
+        <button type="submit" className="button primary" disabled={status.state === "saving"}>
+          {t("Übergeben", "Hand over")}
         </button>
       </div>
       {status.state !== "idle" && <SaveState status={status} />}

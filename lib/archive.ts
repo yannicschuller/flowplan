@@ -1347,18 +1347,18 @@ function validateArchive(input: unknown, files: Map<string, ArchiveEntry>) {
       const rowIds = new Set(p.database.rows.map((r) => r.id));
       for (const c of p.comments)
         if (c.row_id && !rowIds.has(c.row_id))
-          throw new HttpError(400, "Kommentar verweist auf fremden Datensatz.");
+          throw new HttpError(400, "Kommentar verweist auf fremden Eintrag.");
       for (const t of p.inlineThreads)
         if (!t.row_id || !rowIds.has(t.row_id))
           throw new HttpError(
             400,
-            "Textkommentar verweist auf fremden Datensatz.",
+            "Textkommentar verweist auf fremden Eintrag.",
           );
     } else if (
       p.comments.some((c) => c.row_id) ||
       p.inlineThreads.some((t) => t.row_id)
     )
-      throw new HttpError(400, "Ungültiger Datensatzkommentar.");
+      throw new HttpError(400, "Ungültiger Eintragskommentar.");
   }
   for (const pair of data.relationPairs) check(pair.id);
   validateRelationGraph(
@@ -1920,7 +1920,7 @@ async function importEntries(
                     if (!t.row_id || !snapshotRowMap.has(t.row_id))
                       throw new HttpError(
                         400,
-                        "Textkommentar verweist auf fremden Datensatz.",
+                        "Textkommentar verweist auf fremden Eintrag.",
                       );
                     return { ...t, row_id: snapshotRowMap.get(t.row_id)! };
                   });

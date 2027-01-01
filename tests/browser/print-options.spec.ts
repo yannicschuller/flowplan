@@ -54,10 +54,10 @@ test("the print dialog: options leave cover and icon out of the copy, page numbe
   const dialog = page.getByRole("dialog", { name: "Drucken / PDF" });
   await expect(dialog).toBeVisible();
   // As before: everything on.
-  for (const name of ["Titelbild", "Icon", "Tags", "Eigenschaften", "Seitenzahlen"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
+  for (const name of ["Titelbild", "Symbol", "Tags", "Eigenschaften", "Seitenzahlen"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Titelseite" })).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "Titelbild" }).uncheck();
-  await dialog.getByRole("checkbox", { name: "Icon" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Symbol" }).uncheck();
   await dialog.getByRole("button", { name: "Drucken", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => printed(page)).toBe(1);

@@ -161,6 +161,8 @@ Include the SDK and its stylesheet, which Flowplan serves next to every Flowlet:
 
 No inline scripts or styles: the policy only allows files. The stylesheet brings classes (`fp-button`, `fp-input`, `fp-card`, `fp-muted`) and Flowplan's design tokens as CSS variables (`--fp-bg`, `--fp-text`, `--fp-accent`, `--fp-border` …) that follow light and dark mode, contrast and the workspace's accent.
 
+{since=0.18.0} **Padding:** the frame around a Flowlet has none, your stylesheet gives it: `body { padding: 12px; }`. On the home page and dashboards the card already has some, `2px` is enough there; `info.context.surface` from `flowlet.ready` names the place (`home`, `dashboard`). The template for new Flowlets and the example bring both.
+
 | Call | What it does |
 | --- | --- |
 | `flowlet.ready` | Promise of the handshake: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (per data source `bound` and the mapped `properties`), `data`. |

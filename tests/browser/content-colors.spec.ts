@@ -159,6 +159,10 @@ test("“Add caption” below an image, a table and a code block never covers th
       const n = (await next.boundingBox())!;
       // Entirely above the next block's first line.
       expect.soft(a.y + a.height, `${name}: the button ends above the next block`).toBeLessThanOrEqual(n.y + 0.5);
+      // … and inside the code block, not across its lower edge.
+      const frame = (await block.locator("xpath=ancestor-or-self::*[contains(@class, 'code-block-view')][1]").boundingBox())!;
+      expect.soft(a.y + a.height, `${name}: the button ends inside the block`).toBeLessThanOrEqual(frame.y + frame.height);
+      expect.soft(a.x + a.width).toBeLessThanOrEqual(frame.x + frame.width);
       if (shots) {
         const b = (await block.boundingBox())!;
         await page.screenshot({ path: `${shots}/caption-${name}-${theme}.png`, clip: { x: b.x - 20, y: b.y - 10, width: Math.min(b.width + 40, 760), height: n.y + n.height - b.y + 20 } });

@@ -70,7 +70,7 @@ test("deactivating ends the sessions and refuses sign-in; enabling lets the pers
   assert.equal(await status(() => command(admin.identity, { action: "admin.user", userId: admin.identity.id, disabled: true })), 400);
   await command(admin.identity, { action: "admin.user", userId: target.identity.id, disabled: true });
   assert.equal(await identityFromToken(target.token), null);
-  await assert.rejects(passwordLogin({ email: target.email, password: "a-long-password" }, "", "de"), /deaktiviert/);
+  await assert.rejects(passwordLogin({ email: target.email, password: "a-long-password" }, "", "de"), /gesperrt/);
   await command(admin.identity, { action: "admin.user", userId: target.identity.id, disabled: false });
   const login = await passwordLogin({ email: target.email, password: "a-long-password" }, "", "de");
   assert.equal(login.userId, target.identity.id);

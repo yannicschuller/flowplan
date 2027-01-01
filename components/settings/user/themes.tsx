@@ -53,7 +53,7 @@ export default function ThemesSection() {
   const { data: view, error, reload: load } = useLoad(() => api<View>("/api/command", { action: "theme.list", workspaceId }), { key: workspaceId, onError });
 
   const scopeLabel = (scope: ThemeEntry["scope"]) =>
-    scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Own");
+    scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Yours");
   const nameOf = useThemeName();
   const newScopes = (v: View): EditorScope[] => ["user", ...(v.canSetDefault ? (["workspace"] as const) : []), ...(v.canInstall ? (["instance"] as const) : [])];
 
@@ -146,7 +146,7 @@ export default function ThemesSection() {
       ) : (
         <>
           <SettingRow anchor="theme-choice" id="theme-choice-select" label={t("Dein Theme", "Your theme")} description={t("In allen Arbeitsbereichen und auf allen Geräten.", "In every workspace and on every device.")}>
-            <Select id="theme-choice-select" className={CONTROL.md} value={view.choice ?? ""} disabled={busy} onChange={(e) => void choose(e.target.value || null)}>
+            <Select id="theme-choice-select" className={CONTROL.lg} value={view.choice ?? ""} disabled={busy} onChange={(e) => void choose(e.target.value || null)}>
               <option value="">{t(`Wie der Arbeitsbereich (${activeName})`, `As the workspace (${activeName})`)}</option>
               {view.themes.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -157,7 +157,7 @@ export default function ThemesSection() {
           </SettingRow>
           {view.canSetDefault && (
             <SettingRow anchor="workspace-theme-default" id="workspace-theme-select" label={t("Standard des Arbeitsbereichs", "The workspace's default")} description={t("Für alle, die kein eigenes Theme gewählt haben.", "For everyone who hasn't chosen a theme of their own.")}>
-              <Select id="workspace-theme-select" className={CONTROL.md} value={view.workspaceDefault ?? DEFAULT_THEME_ID} disabled={busy} onChange={(e) => void setDefault(e.target.value)}>
+              <Select id="workspace-theme-select" className={CONTROL.lg} value={view.workspaceDefault ?? DEFAULT_THEME_ID} disabled={busy} onChange={(e) => void setDefault(e.target.value)}>
                 {workspaceChoices.map((e) => (
                   <option key={e.id} value={e.id}>
                     {nameOf(e)} · {scopeLabel(e.scope)}

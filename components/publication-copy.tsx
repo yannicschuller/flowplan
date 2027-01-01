@@ -160,7 +160,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
                 {t("Abbrechen", "Cancel")}
               </button>
               <button className="button primary" disabled={busy || loading || !space}>
-                {busy ? t("Wird kopiert …", "Copying …") : loading ? t("Lädt …", "Loading …") : t("Kopie erstellen", "Create copy")}
+                {busy ? t("Wird kopiert …", "Copying …") : loading ? t("Wird geladen …", "Loading …") : t("Kopie erstellen", "Create copy")}
               </button>
             </div>
           </form>

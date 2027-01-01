@@ -592,7 +592,7 @@ export default function DatabaseFilterEditor({
         <legend>{label}</legend>
         <div className="filter-group-header">
           <label>
-            {t("Verknüpfung", "Link")}
+            {t("Verknüpfung der Bedingungen", "How conditions combine")}
             <Select
               aria-label={t(`${label}: Verknüpfung`, `${label}: combination`)}
               value={node.join}
@@ -603,8 +603,8 @@ export default function DatabaseFilterEditor({
                 }))
               }
             >
-              <option value="and">{t("UND – alle Bedingungen", "AND – all conditions")}</option>
-              <option value="or">{t("ODER – mindestens eine", "OR – at least one")}</option>
+              <option value="and">{t("Alle Bedingungen (UND)", "All conditions (AND)")}</option>
+              <option value="or">{t("Mindestens eine (ODER)", "Any condition (OR)")}</option>
             </Select>
           </label>
           {path.length > 0 && (

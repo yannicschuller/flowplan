@@ -151,3 +151,12 @@ test("the placeholder carries the title and icon the page tree knows, bars for t
     assert.match(html(page), /sk-page-title/);
   }
 });
+
+test("the server's document placeholder has no toolbar for a person who hides it", async () => {
+  registerHooks({ load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)) });
+  const { RoutePendingPlaceholder } = await import("../components/route-pending");
+  const html = (toolbar: boolean) => renderToStaticMarkup(createElement(RoutePendingPlaceholder, { toolbar }));
+  assert.match(html(true), /class="sk-toolbar"/);
+  assert.doesNotMatch(html(false), /class="sk-toolbar"/);
+  assert.match(html(false), /class="sk-paragraphs"/);
+});

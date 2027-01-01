@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
 import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
+import { Select } from "./select";
 import { localeTag } from "@/lib/i18n";
 import { LoadFailed } from "./load-state";
 import { api } from "./ui";
@@ -182,14 +183,14 @@ export function RecordTime({
           <input type="date" aria-label={t("Datum", "Date")} value={timeEntryDay(manual.date)} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
           <input aria-label={t("Notiz", "Note")} placeholder={t("Notiz (optional)", "Note (optional)")} maxLength={300} value={manual.note} onChange={(e) => setManual({ ...manual, note: e.target.value })} />
           {data.people.length > 0 && (
-            <select aria-label={t("Zeit von", "Time of")} value={manual.person} onChange={(e) => setManual({ ...manual, person: e.target.value })}>
+            <Select aria-label={t("Zeit von", "Time of")} value={manual.person} onChange={(e) => setManual({ ...manual, person: e.target.value })}>
               <option value="">{t("Ich", "Me")}</option>
               {data.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           <button className="button compact" disabled={busy || !manual.minutes}>
             {t("Nachtragen", "Add")}

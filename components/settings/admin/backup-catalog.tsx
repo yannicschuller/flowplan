@@ -207,7 +207,7 @@ function BackupOverview({ data, targets }: { data: AdminData; targets: TargetLis
       <SettingRow
         label={t("Aufbewahrung", "Retention")}
         description={[
-          t(`die neuesten ${backup.keep} Sicherungen (${name(backup.target)})`, `the latest ${backup.keep} backups (${name(backup.target)})`),
+          t(`Die neuesten ${backup.keep} Sicherungen (${name(backup.target)})`, `The latest ${backup.keep} backups (${name(backup.target)})`),
           sftpWhere ? t(`die neuesten ${sftpWhere.keep} auf dem SFTP-Server`, `the latest ${sftpWhere.keep} on the SFTP server`) : "",
         ]
           .filter(Boolean)
@@ -334,7 +334,7 @@ function BackupList({
                             aria-label={t(`${entry.name} wiederherstellen`, `Restore ${entry.name}`)}
                             onClick={() => setConfirm({ target: listing.target, name: entry.name, at: entry.at })}
                           >
-                            {t("Wiederherstellen", "Restore")}
+                            {t("Wiederherstellen …", "Restore …")}
                           </button>
                         </td>
                       </tr>

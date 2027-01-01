@@ -39,6 +39,7 @@ import { TextStyleBar } from "./text-style-bar";
 import { MenuAvoid } from "./menu-placement";
 import { InkSizeMenu } from "./ink-size-menu";
 import { useAiAvailability, useAiBlockedHint } from "../ai-context";
+import { fadeAtEnd } from "../scroll-fade";
 import { ColorPicker } from "./color-picker";
 import { InkPopover } from "./ink-style-picker";
 import type { InkAiInsert } from "./ai-convert";
@@ -154,11 +155,13 @@ export function InkSelectionBar({
       role="toolbar"
       aria-label={t("Auswahl", "Selection")}
       style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: "hidden" }}
-      onPointerDown={(e) => e.stopPropagation()}
+      // Not what comes from a sheet or dialog opened here: a press beside it
+      // reaches the document, which closes it.
+      onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && e.stopPropagation()}
     >
       <MenuAvoid.Provider value={avoid}>
         <div className="ink-selection-row">
-        <div className="ink-bar-scroll">
+        <div className="ink-bar-scroll" ref={fadeAtEnd}>
         <InkPopover
           label={t("Farbe und Stärke", "Colour and width")}
           className="ink-selection-style"

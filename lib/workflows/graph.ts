@@ -57,7 +57,6 @@ export const workflowGraphSchema = z.object({
 export type WorkflowNode = z.infer<typeof workflowNodeSchema>;
 export type WorkflowEdge = z.infer<typeof workflowEdgeSchema>;
 export type WorkflowGraph = z.infer<typeof workflowGraphSchema>;
-export type WorkflowSettings = z.infer<typeof workflowSettingsSchema>;
 
 export const emptyGraph = (timeZone = "UTC"): WorkflowGraph => ({
   format: GRAPH_FORMAT,
@@ -344,7 +343,7 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   page_not_writable: ["Diese Seite darf die ausführende Person nicht bearbeiten.", "The person running it may not edit this page."],
   unknown_template: ["Die Vorlage gibt es nicht (mehr).", "The template does not exist (any more)."],
   unknown_person: ["Die Person ist kein Mitglied.", "The person is not a member."],
-  no_target_page: ["Eine Zielseite wählen – oder die eigene Aufgabenseite.", "Choose a target page – or the own task page."],
+  no_target_page: ["Eine Zielseite wählen – oder die eigene Aufgabenseite.", "Choose a target page – or the personal task page."],
   no_task_text: ["Die Aufgabe braucht einen Text.", "The task needs a text."],
   no_reply_text: ["Die Antwort braucht einen Text.", "The reply needs a text."],
   no_reply_address: [

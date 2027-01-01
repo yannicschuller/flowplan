@@ -92,10 +92,26 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await expect(editor).toContainText("Dankbar für", { timeout: 30_000 }); // The first editor of the session.
   await expect(editor).toContainText("Interviewtermine vereinbaren");
   const bar = page.locator(".journal-daybar");
+  const entrySent = () => page.waitForResponse((r) => r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "journal.entry");
+  const mood = entrySent();
   await bar.getByRole("button", { name: "Großartig" }).click();
   await expect(bar.getByRole("button", { name: "Großartig" })).toHaveAttribute("aria-pressed", "true");
-  await bar.getByLabel("Ort").fill("Café am Markt");
-  await bar.getByLabel("Ort").blur();
+  await mood;
+  // A change made elsewhere does not take away what is being typed.
+  const place = bar.getByLabel("Ort");
+  await place.fill("Hamburg");
+  const openDay = (await (await page.request.get(`/api/pages/${journalId}`)).json()).journal.days[0].id;
+  await command({ action: "journal.entry", pageId: openDay, entry: { values: { mood: 2 } } });
+  await expect(bar.getByRole("button", { name: "Großartig" })).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await expect(place).toHaveValue("Hamburg");
+  // Back to the value before is a change like any other.
+  for (const text of ["Hamburg", "", "Café am Markt"]) {
+    const sent = entrySent();
+    await place.fill(text);
+    await place.blur();
+    expect((await sent).request().postDataJSON().entry).toEqual({ place: text });
+  }
+  await bar.getByRole("button", { name: "Großartig" }).click();
   await page.waitForTimeout(400);
   await page.reload();
   await expect(page.locator(".journal-daybar").getByRole("button", { name: "Großartig" })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 }); // After the reload: the page view and the editor load anew.
@@ -107,7 +123,9 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   const settings = page.getByRole("dialog", { name: "Journal einrichten" });
   await settings.getByRole("button", { name: /Arbeitslog/ }).click();
   await expect(settings.locator(".journal-template-preview")).toContainText("Blockiert");
-  await expect(settings.getByRole("button", { name: "Heutigen Tag als Vorlage speichern" })).toHaveAttribute("title", /Vorlage für jeden neuen Tag/);
+  await expect(settings.getByRole("button", { name: "Heute als Vorlage speichern" })).toHaveAttribute("title", /Vorlage für jeden neuen Tag/);
+  // Buttons, not lines that look like the note above them (#2063).
+  expect(await settings.locator(".js-current-actions button").evaluateAll((all) => all.map((b) => getComputedStyle(b).borderTopWidth))).toEqual(["1px", "1px", "1px"]);
   // A saved document template, copied as the daily template (#316); the
   // database template is not offered.
   const templateName = `Morgenroutine ${info.project.name} ${Date.now()}`;
@@ -125,12 +143,20 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await expect(picker).toHaveCount(0);
   await settings.getByRole("tab", { name: "Tracker" }).click();
   await settings.getByRole("button", { name: "Sport" }).click();
+  // One's own starts without a name, the caret in it; without one it is not saved.
+  await settings.getByRole("button", { name: "Eigener" }).click();
+  const names = settings.getByLabel("Name des Trackers");
+  await expect(names).toHaveCount(4);
+  await expect(names.last()).toBeFocused();
+  await expect(names.last()).toHaveValue("");
   await settings.getByRole("button", { name: "Tracker speichern" }).click();
   // The confirmation is a neutral notice in the dialog, not an alert; nothing
   // is left unsaved.
   await expect(settings.getByRole("status").filter({ hasText: "Tracker gespeichert" })).toBeVisible();
   await expect(settings.getByRole("alert")).toHaveCount(0);
   await expect(settings.getByText("Nicht gespeichert", { exact: true })).toHaveCount(0);
+  await expect(names).toHaveCount(3);
+  await expect(names.last()).toHaveValue("Sport");
   // The place can be switched off for the whole journal.
   await settings.getByRole("tab", { name: "Tagesleiste" }).click();
   await settings.getByRole("switch", { name: /Ort/ }).uncheck();

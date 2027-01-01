@@ -27,7 +27,7 @@ import { announce } from "@/lib/announce";
 
 const panelElement = () => document.querySelector<HTMLElement>(".side-panel-call");
 // Dialogs, menus and lists that take Escape themselves (as components/side-panel.tsx).
-const OWN_ESCAPE = "[aria-modal=true], [role=menu], [role=listbox], [role=dialog], [data-radix-popper-content-wrapper], .dropdown";
+const OWN_ESCAPE = "[aria-modal=true], [role=menu], [role=listbox], [role=dialog], [data-radix-popper-content-wrapper], .dropdown, .fp-select-list";
 const LANDSCAPE_PHONE = "(orientation: landscape) and (max-height: 500px)";
 
 export function CallViewActions() {
@@ -48,7 +48,7 @@ export function CallViewActions() {
         {gallery ? <UserSquare size={18} /> : <SquaresFour size={18} />}
       </button>
       {prefs.full && fullscreenSupported() && (
-        <button type="button" className="icon-button" title={t("Vollbild (F)", "Full screen (F)")} aria-label={t("Vollbild", "Full screen")} onClick={() => void toggleFullscreen(panelElement())}>
+        <button type="button" className="icon-button" title={t("Vollbild", "Full screen") + keyHints.suffix("F")} aria-label={t("Vollbild", "Full screen")} onClick={() => void toggleFullscreen(panelElement())}>
           {typeof document !== "undefined" && document.fullscreenElement ? <CornersIn size={18} /> : <CornersOut size={18} />}
         </button>
       )}

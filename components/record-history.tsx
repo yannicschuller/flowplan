@@ -168,7 +168,7 @@ export default function RecordHistory({
           key: `m${m.account}:${m.folder}:${m.uid}`,
           source: "mail",
           node: (
-            <button type="button" className="record-mail-open history-mail" onClick={() => openLiveMail(m)} title={t("In Mail öffnen", "Open in Mail")}>
+            <button type="button" className="record-mail-open" onClick={() => openLiveMail(m)} title={t("In Mail öffnen", "Open in Mail")}>
               <LiveMailLine envelope={m} addresses={addresses} t={t} />
             </button>
           ),

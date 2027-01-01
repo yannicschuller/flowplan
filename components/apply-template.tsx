@@ -42,7 +42,7 @@ export function ApplyTemplateDialog({
         }}
       >
         <label>
-          {t("Datensatzvorlage", "Record template")}
+          {t("Eintragsvorlage", "Record template")}
           <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
             {templates.map((x) => (
               <option key={x.id} value={x.id}>

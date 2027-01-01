@@ -33,6 +33,8 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
   // The time as the history's listener sees it.
   const picked = useRef(start);
   picked.current = start;
+  // The time chosen last, also when it was taken meanwhile.
+  const [chosen, setChosen] = useState<number | null>(null);
   const [step, setStep] = useState<"time" | "details" | "held" | "confirmed">("time");
   const [round, setRound] = useState(0);
   const [name, setName] = useState(""),
@@ -75,11 +77,8 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
   const toTimes = () => (inForm.current ? window.history.back() : setStep("time"));
   // A new step is read out from its heading; back at the times it is the
   // picker's, once they are loaded.
-  const left = useRef(false);
   useEffect(() => {
-    if (step === "time") return;
-    left.current = true;
-    heading.current?.focus();
+    if (step !== "time") heading.current?.focus();
   }, [step]);
   const load = useCallback(async (from: number, to: number) => (await ask<{ starts: number[] }>(`slots?${query}&from=${from}&to=${to}`)).starts, [query]);
   const when = start !== null && zone ? formatWhen(start, offer.type.duration, zone, LOCALE_TAG) : "";
@@ -150,6 +149,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     <>
       {head}
       {step === "time" && offer.type.description && <p className="booking-text">{offer.type.description}</p>}
+      {step === "time" && people}
       {error && (
         <p role="alert" className="booking-error">
           {error}
@@ -164,9 +164,10 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onZone={setZone}
             lastDay={offer.lastDay}
             start={start}
-            takeFocus={left.current}
+            back={chosen}
             onPick={(ms) => {
               setStart(ms);
+              setChosen(ms);
               setError(null);
               toForm();
             }}

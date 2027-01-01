@@ -400,8 +400,10 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
               <button type="button" aria-label={t("Durchgestrichen", "Strikethrough")} aria-pressed={!!look.font?.strike} onClick={() => letters({ strike: look.font?.strike ? undefined : true })}>
                 <s>S</s>
               </button>
-              {color(t("Text", "Text"), hex(look.font?.color), t("Automatisch", "Automatic"), (next) => letters({ color: next || undefined }))}
-              {color(t("Füllfarbe", "Fill colour"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
+              <span className="sheet-letter-colours">
+                {color(t("Text", "Text"), hex(look.font?.color), t("Automatisch", "Automatic"), (next) => letters({ color: next || undefined }))}
+                {color(t("Füllfarbe", "Fill colour"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
+              </span>
             </div>
             <p className="sheet-preview">
               {t("Vorschau", "Preview")}

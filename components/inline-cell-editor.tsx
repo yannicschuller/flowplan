@@ -10,6 +10,7 @@
 // does it (components/database-view.tsx), and at once here after Enter, whose
 // save may take a moment.
 import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { lostFor } from "./focus-after";
 import { usingKeyboard } from "./input-modality";
 import { escapeForLayer } from "./layer-host";
 import { useBackLayer } from "./use-back-layer";
@@ -84,14 +85,14 @@ export function InlineCellEditor({
         e.stopPropagation();
         const cell = box.current?.closest("td");
         latestClose.current();
-        if (cell) requestAnimationFrame(() => document.activeElement === document.body && cell.focus({ preventScroll: true }));
+        if (cell) requestAnimationFrame(() => lostFor(cell) && cell.focus({ preventScroll: true }));
       }}
       onBlur={(e) => {
         const to = e.relatedTarget as Node | null;
         if (to && !outside(to)) return;
         // Not when a pointer took the focus away (Enter in a multi-select keeps it open).
         const cell = entered.current && usingKeyboard() && !touch && !to ? box.current?.closest("td") : null;
-        if (cell) queueMicrotask(() => document.activeElement === document.body && cell.focus({ preventScroll: true }));
+        if (cell) queueMicrotask(() => lostFor(cell) && cell.focus({ preventScroll: true }));
         clearTimeout(timer.current);
         // After a moment: the focus may come back (a tap on the editor's
         // own list), and the editor saves on its blur first.

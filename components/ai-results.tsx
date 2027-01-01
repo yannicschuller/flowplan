@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, CaretDown, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Modal, api } from "./ui";
 import { useNextRow } from "./focus-after";
 import { confirmDiscard } from "./confirm-dialog";
@@ -301,17 +302,7 @@ export function AiResultsPanel({
                 disabled={off && !item.problem}
                 onChange={(e) => edit(item.id, { start: e.target.value || null, problem: undefined })}
               />
-              <input
-                className="ai-results-minutes"
-                type="number"
-                min={5}
-                max={1440}
-                step={5}
-                aria-label={t("Dauer in Minuten", "Duration in minutes")}
-                value={item.duration || 30}
-                disabled={off}
-                onChange={(e) => edit(item.id, { duration: Math.max(5, Math.min(1440, Math.round(Number(e.target.value) || 30))) })}
-              />
+              <NumberInput className="ai-results-minutes" min={5} max={1440} step={5} aria-label={t("Dauer in Minuten", "Duration in minutes")} value={item.duration || 30} disabled={off} onValue={(duration) => edit(item.id, { duration })} />
               <span className="ai-results-unit" aria-hidden>
                 {t("Min.", "min")}
               </span>
@@ -496,6 +487,7 @@ export function AiResultsPanel({
           )}
         </div>
       )}
+      <AiProviderFooter />
       <div className="modal-actions">
         {phase === "done" ? (
           <button type="button" className="button primary" onClick={onClose}>
@@ -508,7 +500,7 @@ export function AiResultsPanel({
             </button>
             {phase === "error" && (
               <button type="button" className="button" onClick={() => void load(true)}>
-                {t("Erneut", "Retry")}
+                {t("Erneut versuchen", "Try again")}
               </button>
             )}
             {(phase === "review" || phase === "running") && items.some(usable) && (
@@ -519,7 +511,6 @@ export function AiResultsPanel({
           </>
         )}
       </div>
-      <AiProviderFooter />
     </Modal>
   );
 }

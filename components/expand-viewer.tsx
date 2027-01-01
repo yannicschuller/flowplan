@@ -466,7 +466,7 @@ export default function ExpandViewer({
                   className="expand-viewer-button expand-viewer-text"
                   title={t("Als SVG herunterladen", "Download SVG")}
                   aria-label={t("Als SVG herunterladen", "Download SVG")}
-                  onClick={() => void exportUrl(item).then((url) => save(url, "diagramm.svg"))}
+                  onClick={() => void exportUrl(item).then((url) => save(url, t("diagramm.svg", "diagram.svg")))}
                 >
                   SVG
                 </button>
@@ -478,7 +478,7 @@ export default function ExpandViewer({
                   onClick={() =>
                     void exportUrl(item)
                       .then((url) => import("@/lib/diagram-tools").then((m) => m.diagramPng(url)))
-                      .then((png) => save(png, "diagramm.png"))
+                      .then((png) => save(png, t("diagramm.png", "diagram.png")))
                   }
                 >
                   PNG

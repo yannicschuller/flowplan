@@ -66,8 +66,8 @@ const kindHints: Partial<Record<NotificationKind, [string, string]>> = {
     "Administrators only: when the AI quota of the whole instance is almost or fully used up. A tap opens Settings → Instance → AI → Quotas.",
   ],
   error_digest: [
-    "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Administration → Überwachung.",
-    "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Administration → Monitoring.",
+    "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Instanz → Überwachung.",
+    "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Instance → Monitoring.",
   ],
   ops_warning: [
     "Nur für Administratoren: wenn Arbeitsspeicher, Speicherplatz oder CPU knapp werden, viele Serverfehler auftreten oder eine Warteschlange steht – mit Entwarnung. Schwellen unter Einstellungen → Instanz → Überwachung → Betrieb.",

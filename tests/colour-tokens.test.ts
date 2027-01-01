@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { contrast } from "../lib/workspace-theme";
+import { BACKGROUND_PRESETS, contrast } from "../lib/workspace-theme";
 
 const css = readFileSync("app/globals.css", "utf8");
 const light = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
@@ -38,18 +38,38 @@ test("grey text keeps 4.5:1 on every ground it stands on, selected rows and tint
     }
 });
 
-test("the border of a focused field and a switch that is off reach 3:1, light and dark (#2024)", () => {
+test("a switch that is off is seen on every ground, in every background a workspace can choose", () => {
+  for (const [mode, block] of [["light", light], ["dark", dark]] as const)
+    for (const preset of BACKGROUND_PRESETS)
+      for (const ground of ["bg", "surface", "sidebar", "hover"] as const) {
+        const ratio = contrast(token(block, "switch-off"), preset[mode][ground]);
+        assert.ok(ratio >= 3, `${preset.id}, ${mode}: --switch-off on --${ground} ${ratio.toFixed(2)}`);
+      }
+  assert.match(css, /\n\.switch \{[^}]*background: var\(--switch-off\);/);
+  // Under the mouse too: buttons are highlighted in almost the page's colour.
+  assert.match(css, /\n {2}\.switch:hover \{[^}]*background: var\(--switch-off\);/);
+  // The switch of the dialogs' rows is a checkbox of its own.
+  const dialogs = stylesheets().find(([file]) => file.endsWith("settings-dialog.css"))![1];
+  assert.match(dialogs, /\ninput\.sd-switch \{[^}]*var\(--switch-off\);/);
+});
+
+test("the number of the chosen mask keeps 4.5:1 on its colour, light and dark", () => {
+  const study = stylesheets().find(([file]) => file === "study.css")![1];
+  const palette = stylesheets().find(([file]) => file === "palette.css")![1];
+  const grounds = [...study.matchAll(/--occlusion-asked: (#\w{6});/g)].map((m) => m[1]);
+  assert.equal(grounds.length, 2);
+  for (const rule of [/\.occlusion-edit-mask\.selected \.occlusion-number \{[^}]*fill: var\(--([\w-]+)\);/, /\.occlusion-list li\.selected \.occlusion-badge \{[^}]*\bcolor: var\(--([\w-]+)\);/]) {
+    const ink = token(palette, rule.exec(study)![1]);
+    for (const ground of grounds) assert.ok(contrast(ink, ground) >= 4.5, `${ink} on ${ground} ${contrast(ink, ground).toFixed(2)}`);
+  }
+});
+
+test("the border of a focused field reaches 3:1, light and dark (#2024)", () => {
   for (const [name, block] of [["light", light], ["dark", dark]] as const) {
     for (const ground of ["bg", "surface", "sidebar", "hover", "border"]) {
       const ratio = contrast(token(block, "focus-border"), token(block, ground));
       assert.ok(ratio >= 3, `${name}: --focus-border on --${ground} ${ratio.toFixed(2)}`);
     }
-  }
-  // The switch's ring and knob are --muted, whose contrast is tested above.
-  for (const [file, selector] of [["app/globals.css", ".switch"], ["app/settings-dialog.css", "input.sd-switch"]]) {
-    const sheet = readFileSync(file, "utf8");
-    const from = sheet.indexOf(`\n${selector} {`);
-    assert.match(sheet.slice(from, sheet.indexOf("}", from)), /box-shadow: inset 0 0 0 1px var\(--muted\);/, selector);
   }
 });
 

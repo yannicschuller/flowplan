@@ -60,7 +60,7 @@ async function openMeeting(page: Page, options: Options = {}) {
     ["s3", 31, "Untertitel im Auftrag des ZDF", true],
   ] as const;
   const html =
-    `<div data-meeting="${meetingId}" data-meeting-title="Wochentermin" data-meeting-date="${date}" data-meeting-attendees='[{"name":"Gast Grace"}]' data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Wochentermin</p><div class="meeting-parts">` +
+    `<p>Davor</p><div data-meeting="${meetingId}" data-meeting-title="Wochentermin" data-meeting-date="${date}" data-meeting-attendees='[{"name":"Gast Grace"}]' data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Wochentermin</p><div class="meeting-parts">` +
     `<div data-meeting-part="summary"><h3>Aufgaben</h3><ul><li><p>Budget umsetzen <sup data-meeting-cite="s2" data-n="1">①</sup> <sup data-meeting-cite="s1" data-n="2" data-cite-start="3">00:03</sup> <sup data-meeting-cite="gone" data-n="3" data-cite-start="3725">1:02:05</sup></p></li></ul></div>` +
     `<div data-meeting-part="agenda"><p>Budget</p></div><div data-meeting-part="transcript">` +
     segments
@@ -106,6 +106,7 @@ test("the settings menu opens anchored below the gear and closes with Escape, no
   // A second level, then back with Escape, then closed.
   await menu.getByRole("menuitem", { name: /^Anweisungen/ }).click();
   await expect(page.getByRole("menuitemradio", { name: "Automatisch" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: "Automatisch" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu.getByRole("menuitem", { name: /^Anweisungen/ })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -376,6 +377,10 @@ test("a recording to upload waits for the consent, then uploads; no recording st
   await expect(upload).toBeDisabled();
   await expectButtonsFree(dialog);
   expect(sent).toEqual([]);
+  // Inside the dialog, and not over its close button.
+  const [area, button, close] = [(await dialog.boundingBox())!, (await upload.boundingBox())!, (await dialog.getByRole("button", { name: "Schließen" }).boundingBox())!];
+  expect(button.x + button.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(button.x + button.width <= close.x || button.y >= close.y + close.height).toBe(true);
   await dialog.getByRole("checkbox").check();
   await upload.click();
   await expect(dialog).toHaveCount(0);
@@ -394,13 +399,28 @@ test("the consent's “Aufnahme starten” is whole and beside the close button 
 
 test("phones: the settings menu is a bottom sheet", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Phones only.");
-  const { block } = await openMeeting(page);
+  const { block } = await openMeeting(page, { status: { audio: [{ session: 1, track: "me", url: "/api/files/x" }] } });
+  // The player holds the recording before a time chip is tapped.
+  await expect(block.locator(".meeting-audio")).toHaveAttribute("src", "/api/files/x");
+  // The tabs and the question button beside them on one line, inside the block.
+  const ask = (await block.getByRole("button", { name: "Frag diese Besprechung" }).boundingBox())!;
+  const tabs = (await block.getByRole("tablist").boundingBox())!;
+  const around = (await block.boundingBox())!;
+  expect(Math.abs(ask.y + ask.height / 2 - tabs.y - tabs.height / 2)).toBeLessThan(6);
+  expect(ask.x + ask.width).toBeLessThanOrEqual(around.x + around.width);
   await block.getByRole("button", { name: "Einstellungen der Besprechung" }).click();
   const sheet = page.getByRole("dialog", { name: "Besprechung" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("menuitem", { name: "Weiter aufnehmen" })).toBeVisible();
   const box = (await sheet.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(page.viewportSize()!.height - 4);
+  // It stays open (the editor drew the block anew and closed it) and leads on.
+  await sheet.getByRole("menuitem", { name: "Audio jetzt löschen …" }).click();
+  const asked = page.getByRole("alertdialog", { name: /^Audio jetzt löschen\?/ });
+  await asked.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(asked).toHaveCount(0);
+  await block.getByRole("button", { name: "Einstellungen der Besprechung" }).click();
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 });

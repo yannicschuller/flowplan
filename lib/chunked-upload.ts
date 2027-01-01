@@ -1,6 +1,6 @@
 // Uploads in parts (#862). Proxies in front of Flowplan refuse large
 // request bodies – Cloudflare everything over 100 MB – so the web app sends
-// a file above a threshold (CHUNKED_THRESHOLD, 64 MB) in parts of at most
+// a file above a threshold (64 MB, lib/upload-progress.ts) in parts of at most
 // 50 MB, each a request of its own, and resumes after a dropped connection
 // instead of starting over:
 //
@@ -52,8 +52,6 @@ const MB = 1024 * 1024;
 export const DEFAULT_PART_BYTES = 50 * MB;
 // The smallest part a client may ask for (a slow line, the browser specs).
 export const MIN_PART_BYTES = MB;
-// Files above this go in parts (the web app; smaller ones in one request).
-export const CHUNKED_THRESHOLD = 64 * MB;
 export const MAX_OPEN_UPLOADS = 3;
 export const KEEP_MS = 6 * 3600e3;
 // Far longer than a part takes on a slow line.

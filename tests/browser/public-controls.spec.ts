@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
 
 // Pages without an account, for screen readers and voice control (#2024):
 // the times of a poll and the password fields have names of their own.
@@ -27,8 +30,26 @@ test("an invitation's poll: every vote says its time, a new answer clears the ol
   await expect(page.getByRole("alert").filter({ hasText: "Das ging nicht." })).toHaveCount(0);
 });
 
+// The token of a reset link that still works: the form shows only behind one.
+function resetToken() {
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  const uid = randomUUID(),
+    email = `${uid}@example.test`,
+    token = randomBytes(24).toString("hex");
+  try {
+    db.exec("PRAGMA busy_timeout=5000;");
+    db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(uid, `local:${uid}`, "Rita Reset", email, Date.now());
+    db.prepare("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,verify_required,created_at) VALUES(?,?,'',0,1,0,?)").run(uid, email, Date.now());
+    db.prepare("INSERT INTO auth_tokens(id,user_id,kind,expires) VALUES(?,?,'reset',?)").run(createHash("sha256").update(token).digest("hex"), uid, Date.now() + 600_000);
+  } finally {
+    db.close();
+  }
+  return token;
+}
+
 test("a password field is called by its label, the hint describes it", async ({ page }) => {
-  await page.goto("/reset?token=controls");
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  await page.goto(`/reset?token=${resetToken()}`);
   const field = page.locator("input[name=password]");
   await expect(field).toHaveAccessibleName("Neues Passwort");
   await expect(field).toHaveAccessibleDescription("Mindestens 10 Zeichen.");

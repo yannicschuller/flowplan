@@ -22,6 +22,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { LoadState } from "./load-state";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api } from "./ui";
@@ -971,7 +972,7 @@ function TileEditor({
         {type === "recent" && (
           <label>
             {t("Anzahl Seiten", "Number of pages")}
-            <input type="number" min={1} max={20} value={Number(draft.limit) || 6} onChange={(e) => set({ limit: Number(e.target.value) })} />
+            <NumberInput min={1} max={20} value={Number(draft.limit) || 6} onValue={(limit) => set({ limit })} />
           </label>
         )}
         {type === "flowlet" && (

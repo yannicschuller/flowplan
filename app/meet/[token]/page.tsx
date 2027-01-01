@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { GuestMeeting } from "@/components/scheduling/guest-meeting";
 import { serverT } from "@/lib/i18n-server";
 
@@ -12,5 +13,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  return <GuestMeeting token={token} />;
+  return <GuestMeeting token={token} footer={<PublicLegalFooter />} />;
 }

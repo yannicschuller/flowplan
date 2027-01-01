@@ -23,6 +23,8 @@ export function BookingManage({ token }: { token: string }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
+  // The time that was taken meanwhile: the picker opens on its day again.
+  const [taken, setTaken] = useState<number | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
@@ -59,11 +61,13 @@ export function BookingManage({ token }: { token: string }) {
       setDone(text);
       setMode("view");
       setStart(null);
+      setTaken(null);
       setReason("");
       heading.current?.focus();
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof AskError && e.status === 409 && path === "move") {
+        setTaken(start);
         setStart(null);
         setRound((n) => n + 1);
         part.current?.focus();
@@ -81,7 +85,7 @@ export function BookingManage({ token }: { token: string }) {
       <>
         <h1>{t("Dein Termin", "Your appointment")}</h1>
         <LoadState size="sm" error={failed} onRetry={open}>
-          <p role="status">{t("Lädt …", "Loading …")}</p>
+          <p role="status">{t("Wird geladen …", "Loading …")}</p>
         </LoadState>
       </>
     );
@@ -162,7 +166,7 @@ export function BookingManage({ token }: { token: string }) {
           <h3 ref={part} tabIndex={-1} className="sr-only">
             {t("Neue Zeit wählen", "Choose a new time")}
           </h3>
-          <SlotPicker key={round} load={load} zone={zone} onZone={setZone} lastDay={b.lastDay} start={start} onPick={setStart} />
+          <SlotPicker key={round} load={load} zone={zone} onZone={setZone} lastDay={b.lastDay} start={start} back={start ?? taken} onPick={setStart} />
           <div className="booking-form">
             {start !== null && (
               <>

@@ -80,7 +80,7 @@ export default function WorkspacesSection() {
         ]}
         action={<FixLink href="#settings/instance/limits/storage-limits">{t("Standard ändern", "Change default")}</FixLink>}
       >
-        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "An own quota applies instead of the default; empty = default, 0 = unlimited.")}
+        {t("Ein eigenes Kontingent gilt statt des Standards; leer = Standard, 0 = unbegrenzt.", "A separate quota applies instead of the default; empty = default, 0 = unlimited.")}
       </AdminStatus>
       <section className="admin-list-card" aria-labelledby="admin-workspaces-title">
         <header className="admin-users-head">
@@ -92,7 +92,7 @@ export default function WorkspacesSection() {
             <input
               type="search"
               aria-label={t("Arbeitsbereiche suchen", "Search workspaces")}
-              placeholder={t("Arbeitsbereich oder Besitzer suchen …", "Search workspace or owner …")}
+              placeholder={t("Arbeitsbereich oder Eigentümer suchen …", "Search workspace or owner …")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -115,7 +115,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "owners",
-              header: t("Besitzer", "Owner"),
+              header: t("Eigentümer", "Owner"),
               render: (w) =>
                 w.owners.length ? (
                   <span className="admin-owners">
@@ -127,7 +127,7 @@ export default function WorkspacesSection() {
                     ))}
                   </span>
                 ) : (
-                  <span className="muted">{t("Kein Besitzer", "No owner")}</span>
+                  <span className="muted">{t("Kein Eigentümer", "No owner")}</span>
                 ),
             },
             {
@@ -180,7 +180,7 @@ export default function WorkspacesSection() {
             },
             {
               key: "quota",
-              header: t("Eigenes Kontingent", "Own quota"),
+              header: t("Eigenes Kontingent", "Separate quota"),
               align: "end",
               render: (w) => <Quota row={w} fallback={quota} />,
             },

@@ -232,6 +232,15 @@
 .page-comment-form .comment-composer {
   margin-top: 8px;
 }
+/* The unseen field that holds back sending while files upload: it stays
+   inside the composer, a sheet around it scrolled sideways because of it. */
+.comment-composer {
+  position: relative;
+}
+.comment-composer > input.sr-only {
+  left: 0;
+  width: 1px;
+}
 .comment-file-count {
   color: var(--secondary);
   font-size: var(--text-sm);
@@ -300,6 +309,35 @@
   color: var(--muted);
   cursor: help;
 }
+/* A finger tells them apart: 44 px each with the symbols at their size, here
+   and under a text comment (components/inline-comment-thread.tsx); the first
+   one stays in line with the text. */
+@media (pointer: coarse) {
+  .page-comment-actions,
+  .inline-comment-message .inline-comment-actions {
+    gap: 0;
+  }
+  :is(.page-comment-actions, .inline-comment-message .inline-comment-actions):not(:has(.reaction-button)) {
+    margin-inline-start: calc((18px - var(--control-touch)) / 2);
+  }
+  .page-comment-actions .reactions {
+    gap: 4px 0;
+    margin: 0;
+  }
+  /* "Als erledigt markieren" below reaches 44 px too, not into this row. */
+  .page-comment-actions + .text-button {
+    margin-top: var(--space-2);
+  }
+  .page-comment-actions .icon-button,
+  .page-comment-locked,
+  .inline-comment-message .inline-comment-actions .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  :is(.page-comment-actions, .inline-comment-message .inline-comment-actions) .reaction-button {
+    margin-inline-end: 4px;
+  }
+}
 .comment-removed-note {
   margin: 2px 0 4px;
   color: var(--muted);
@@ -356,13 +394,14 @@
 }
 .comment.comment-system strong {
   display: inline;
+  margin-right: 6px;
   font-weight: 400;
   font-size: var(--text-xs);
   color: var(--muted);
 }
+/* The time goes to the next line as a whole. */
 .comment.comment-system small {
-  display: inline;
-  margin-left: 6px;
+  display: inline-block;
   color: var(--muted);
 }
 .comment.comment-system .comment-kind {
@@ -533,6 +572,10 @@
   gap: 9px;
   margin-top: 4px;
 }
+/* The avatar in the middle of the field's first line. */
+.page-comment-compose > :first-child {
+  margin-top: 6px;
+}
 .page-comment-compose > :last-child {
   flex: 1;
   min-width: 0;
@@ -677,6 +720,18 @@ form.inline-comment-reply.compact > .text-button {
   justify-self: start;
 }
 @media (max-width: 700px) {
+  /* The text on one line with the larger tools; the folded field is as high,
+     a height a finger hits. */
+  .page-comment-field.compact textarea {
+    height: 46px;
+    padding-block: 10px;
+  }
+  .page-comment-compose > :first-child {
+    margin-top: 11px;
+  }
+  .comment-composer.compact .comment-input {
+    padding-block: 10px;
+  }
   .comment-inline-tools button {
     width: 36px;
     height: 40px;

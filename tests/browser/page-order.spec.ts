@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
 // The order of pages in the sidebar's tree without dragging (#2033): "Nach
-// oben"/"Nach unten" in the page's menu – on phones under "Mehr …" – and
+// oben"/"Nach unten" in the page's menu, under "Mehr", and
 // Alt + ↑/↓ on the focused page.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -63,14 +63,17 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   await page.goto("/#home");
   await expect.poll(() => titles(page)).toEqual(["Anna", "Bert", "Carl"]);
 
-  // Right beside "Verschieben"; the first page has nowhere further up.
+  // First under "Mehr"; the first page has nowhere further up.
   await row(page, "Anna").click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Aktionen für Anna" });
-  await expect(menu.getByRole("menuitem", { name: "Verschieben", exact: true })).toBeVisible();
-  const entries = (await menu.getByRole("menuitem").allTextContents()).map((x) => x.trim());
-  expect(entries.slice(entries.indexOf("Verschieben"), entries.indexOf("Verschieben") + 3)).toEqual(["Verschieben", "Nach oben", "Nach unten"]);
-  await expect(menu.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveAttribute("aria-disabled", "true");
-  await menu.getByRole("menuitem", { name: "Nach unten", exact: true }).click();
+  await expect(menu.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Mehr", exact: true }).click();
+  const more = page.getByRole("menu", { name: "Mehr", exact: true });
+  await expect(more.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  const entries = (await more.getByRole("menuitem").allTextContents()).map((x) => x.trim());
+  expect(entries.slice(0, 2)).toEqual(["Nach oben", "Nach unten"]);
+  await expect(more.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await more.getByRole("menuitem", { name: "Nach unten", exact: true }).click();
   await expect.poll(() => titles(page)).toEqual(["Bert", "Anna", "Carl"]);
   await said(page, "„Anna“ ist jetzt an Position 2 von 3.");
   await expect(row(page, "Anna")).toBeFocused();
@@ -94,9 +97,12 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   // A favourite's menu is about the list of favourites: no order of pages there.
   await page.locator("#favorites-list .favorite-nav").filter({ hasText: "Bert" }).click({ button: "right" });
   const favourite = page.getByRole("menu", { name: "Aktionen für Bert" });
-  await expect(favourite.getByRole("menuitem", { name: "Verschieben", exact: true })).toBeVisible();
-  await expect(favourite.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveCount(0);
+  await expect(favourite.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeVisible();
+  await favourite.getByRole("menuitem", { name: "Mehr", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Unterseite hinzufügen …", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // Who may only read moves nothing.
   await page.context().clearCookies();
@@ -137,7 +143,7 @@ test("on phones the entries are under \"Mehr …\"", async ({ page }, info) => {
   await expect(page.locator(".nav-open .sidebar")).toBeVisible();
   await row(page, "Carl").click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Aktionen für Carl" });
-  await expect(menu.getByRole("menuitem", { name: "Verschieben", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Mehr …" }).click();
   const up = page.getByRole("menuitem", { name: "Nach oben", exact: true });

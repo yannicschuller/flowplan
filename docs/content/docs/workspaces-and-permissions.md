@@ -10,7 +10,7 @@ Ein Arbeitsbereich gehört einem Team: eigene Mitglieder, Gruppen, Bereiche und 
 
 ## Arbeitsbereiche
 
-- **Anlegen**: Name oben in der Seitenleiste oder Schnellsuche → **Arbeitsbereich erstellen**. Ob alle das dürfen, legt die Administration fest.
+- **Erstellen**: Name oben in der Seitenleiste oder Schnellsuche → **Arbeitsbereich erstellen**. Ob alle das dürfen, legt die Administration fest.
 - **Wechseln**: über denselben Namen; jede Person kann Mitglied mehrerer Arbeitsbereiche sein.
 - **Einstellungen → Allgemein**: Name und Symbol ändern (**Name & Symbol**). Verlassen und Löschen stehen am Ende in der **Gefahrenzone**; ist ein Knopf ausgegraut, steht darüber, warum.
 
@@ -48,7 +48,7 @@ Angenommen, du baust Websites für die Kunden A, B und C. Wohin kommt was?
   - **Tags und Seiteneigenschaften** – sie können [nur in einem Bereich](/page-tags#geltungsbereich-arbeitsbereich-oder-bereich) gelten.
 - **Unterseiten** in einem Bereich, wenn sich nichts davon unterscheidet. Einzelne Seiten lassen sich trotzdem eigens teilen, und in der Seitenleiste kannst du [einen Zweig fokussieren](/pages-and-spaces#einen-zweig-in-der-seitenleiste-fokussieren).
 
-Für die Kunden A, B und C, an denen du allein arbeitest: ein Arbeitsbereich, ein privater Bereich „Kunden“ mit einer Seite pro Kunde und darunter Briefings, Notizen und eine Aufgaben-Datenbank. Soll Kunde B mitlesen oder sollen die Seiten von A in ein eigenes Git-Repository, bekommt dieser Kunde einen eigenen Bereich. Seiten lassen sich später in einen anderen Bereich verschieben (**Verschieben** im Seitenmenü) – einfach anzufangen kostet also nichts.
+Für die Kunden A, B und C, an denen du allein arbeitest: ein Arbeitsbereich, ein privater Bereich „Kunden“ mit einer Seite pro Kunde und darunter Briefings, Notizen und eine Aufgaben-Datenbank. Soll Kunde B mitlesen oder sollen die Seiten von A in ein eigenes Git-Repository, bekommt dieser Kunde einen eigenen Bereich. Seiten lassen sich später in einen anderen Bereich verschieben (**Verschieben …** im Seitenmenü) – einfach anzufangen kostet also nichts.
 
 ## Rollen
 
@@ -136,7 +136,7 @@ Beides steht im `…`-Menü einer Seite und in ihrem Rechtsklick-Menü in der Se
 Solange eine Seite schreibgeschützt ist:
 
 - lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover,
-- auch Titel, Icon, Darstellung und Aliasse nicht; sie lässt sich weder archivieren noch löschen (im Menü ausgegraut), geht aber mit ihrer Oberseite mit; **Duplizieren** geht, die Kopie ist bearbeitbar, {since=0.17.1}
+- auch Titel, Symbol, Darstellung und Aliasse nicht; sie lässt sich weder archivieren noch löschen (im Menü ausgegraut), geht aber mit ihrer Oberseite mit; **Duplizieren** geht, die Kopie ist bearbeitbar, {since=0.17.1}
 - lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter **Web** unter **Teilen** weist darauf hin,
 - endet das Bearbeiten über [Links](/sharing#links-mit-eigenen-berechtigungen); Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,
 - lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und [MCP-Server](/mcp), Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.

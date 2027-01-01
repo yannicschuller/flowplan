@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Plugs } from "@phosphor-icons/react";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { useStoredDraft } from "./settings-draft";
 import { SaveState, SettingGroup, SettingRow, StatusBadge, CONTROL, useSaveState } from "./settings-ui";
 import { useLeaveGuard } from "./use-leave-guard";
@@ -90,7 +91,7 @@ export function AdminContactsLdap({
             <input id="contacts-filter" className={CONTROL.lg} value={filter} placeholder={status.filterSource === "admin" ? "" : status.filter} spellCheck={false} onChange={(e) => set({ filter: e.target.value })} />
           </SettingRow>
           <SettingRow id="contacts-interval" label={t("Abgleich alle", "Sync every")} description={t("Minuten (15 bis 1440)", "minutes (15 to 1440)")}>
-            <input id="contacts-interval" className={CONTROL.sm} type="number" min={15} max={1440} value={interval} onChange={(e) => set({ interval: Number(e.target.value) })} />
+            <NumberInput id="contacts-interval" className={CONTROL.sm} min={15} max={1440} value={interval} live onValue={(interval) => set({ interval })} />
           </SettingRow>
           <SettingRow
             id="contacts-attributes"

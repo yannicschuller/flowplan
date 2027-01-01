@@ -8,7 +8,7 @@
 // account, where it stands, and a ⋯ menu with its actions. CalDAV connects
 // with server address, username and app password (no sign-in page); a new
 // connection is made in "Kalender verbinden" (components/calendar-wizard.tsx).
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CloudSlash, DotsThree, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plugs, StopCircle } from "@phosphor-icons/react";
 import { docsLanguage } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -27,7 +27,6 @@ import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyn
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-export { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
 import { MappingStatus, providerName, syncedAt, useSyncFollow, type SyncBefore } from "./calendar-sync-status";
 
 // A docs page in the reader's language (docs.flowplan.org), with the
@@ -106,21 +105,23 @@ export function CalendarListRow({
 const providerIcon = (provider: string) =>
   provider === "google" ? <GoogleLogo size={18} /> : provider === "microsoft" ? <MicrosoftOutlookLogo size={18} /> : <CalendarBlank size={18} />;
 
-const askStatus = () => api<CalendarSyncStatus>("/api/calendar-sync/status");
-
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
   const docs = useDocsLink();
   const synced = useSynced();
-  const { data: status, error, reload: load, set } = useLoad(askStatus);
+  // What the last request got (null: nothing), for the sync that is followed.
+  const last = useRef<CalendarSyncStatus | null>(null);
+  const { data: status, error, reload } = useLoad(async () => {
+    last.current = null;
+    return (last.current = await api<CalendarSyncStatus>("/api/calendar-sync/status"));
+  });
+  const load = useCallback(async () => {
+    await reload();
+    return last.current;
+  }, [reload]);
   const [busy, setBusy] = useState(false);
   const devices = useDeviceCalendars();
-  const follow = useSyncFollow(status, () =>
-    askStatus().then(
-      (s) => (set(s), s),
-      () => null,
-    ),
-  );
+  const follow = useSyncFollow(status, load);
   useEffect(() => {
     // "Kalender verbinden" (components/calendar-wizard.tsx) closed: connections may have changed.
     const again = () => void load();

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedMeanwhile, patchBase, patchStillApplies, sameCell } from "../lib/row-patch";
+import { changedMeanwhile, datesChanged, patchBase, patchStillApplies, sameCell } from "../lib/row-patch";
 import type { Identity } from "../lib/types";
 
 test("cells compare by value; empty values are alike", () => {
@@ -83,13 +83,23 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   );
   assert.deepEqual([(await row()).cells.title, (await row()).cells.status, (await row()).version], ["test", "In Arbeit", 3]);
   // Without a base an older version stays refused (API clients as before).
-  await assert.rejects(async () => await act({ action: "row.update", pageId, rowId, version: 1, cells: { priority: "Hoch" } }), /Datensatz wurde geändert/);
+  await assert.rejects(async () => await act({ action: "row.update", pageId, rowId, version: 1, cells: { priority: "Hoch" } }), /Eintrag wurde geändert/);
   // The status changed since the person saw it: a real conflict.
   await assert.rejects(
     async () => await act({ action: "row.update", pageId, rowId, version: 2, cells: { status: "Erledigt" }, base: { status: null } }),
-    /Datensatz wurde geändert/,
+    /Eintrag wurde geändert/,
   );
   assert.equal((await row()).cells.status, "In Arbeit");
   // Other changes of the record answer with its version too.
   assert.equal((await act({ action: "row.appearance", pageId, rowId, version: 3, icon: "Star" })).rowVersion, 4);
+});
+
+test("the date dialogs notice dates somebody else changed, and nothing else", () => {
+  const opened = { start: "2026-09-22", end: "", title: "Plan" };
+  const dates = [{ id: "start" }, { id: "end" }];
+  assert.equal(datesChanged({ start: "2026-09-22", title: "Plan B" }, opened, dates), false);
+  assert.equal(datesChanged({ ...opened, start: "2026-09-24" }, opened, dates), true);
+  assert.equal(datesChanged({ ...opened, end: "2026-09-25" }, opened, dates), true);
+  // A view without an end property looks at the start alone.
+  assert.equal(datesChanged({ ...opened, end: "2026-09-25" }, opened, [{ id: "start" }, undefined]), false);
 });

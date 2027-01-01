@@ -275,7 +275,7 @@ export async function flushRelationChanges(actor?: Identity) {
     const [{ rowRoleResolver }, { assertFieldsWritable }] = await Promise.all([import("./row-access"), import("./field-access")]);
     if (!resolvers.has(page.id)) resolvers.set(page.id, await rowRoleResolver(actor!, page));
     const role = resolvers.get(page.id)!(row);
-    if (!role) throw new HttpError(404, "Datensatz nicht gefunden.");
+    if (!role) throw new HttpError(404, "Eintrag nicht gefunden.");
     if (role === "viewer")
       throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
     const key = page.id + ":" + field;
@@ -408,7 +408,7 @@ export async function flushRelationChanges(actor?: Identity) {
     for (const row of patches.values()) {
       const cells = JSON.stringify(row.cells);
       if (cells.length > 200000)
-        throw new HttpError(413, "Datensatz mit Rückrelationen ist zu groß.");
+        throw new HttpError(413, "Eintrag mit Rückrelationen ist zu groß.");
       await run(
         "UPDATE rows SET cells=?,version=version+1,updated_at=?,updated_by=? WHERE id=? AND cells!=?",
         cells, nowText(),

@@ -5,10 +5,10 @@ import { useState } from "react";
 import { colorName } from "@/lib/color-names";
 import {
   iconColors,
-  iconLibrary,
   libraryIconValue,
   parseLibraryIcon,
 } from "@/lib/icon-library";
+import { libraryIconNames } from "./icon-names";
 import { libraryIcons } from "./library-icons";
 
 // Symbols from the icon library in one of ten colours. `tinted` (tag
@@ -29,15 +29,9 @@ export function IconLibraryPicker({
     selected?.color || iconColors[1][1],
   );
   const [query, setQuery] = useState("");
-  const term = query.trim().toLocaleLowerCase("de");
-  const names = Object.keys(iconLibrary).filter(
-    (name) =>
-      !term ||
-      name.toLowerCase().includes(term) ||
-      iconLibrary[name].includes(term),
-  );
+  const icons = libraryIconNames(t, query);
   const valueOf = (name: string) => (tinted ? `icon:${name}` : libraryIconValue(name, color));
-  const chosen = names.findIndex((name) => valueOf(name) === current);
+  const chosen = icons.findIndex(({ name }) => valueOf(name) === current);
   return (
     <div className={`icon-library${tinted ? " icon-library-tinted" : ""}`}>
       <input
@@ -65,7 +59,7 @@ export function IconLibraryPicker({
         </div>
       )}
       <div className="icon-grid" role="listbox" aria-label={t("Symbole", "Icons")} onKeyDown={gridKeys}>
-        {names.map((name, i) => {
+        {icons.map(({ name, label, words }, i) => {
           const Symbol = libraryIcons[name];
           const value = valueOf(name);
           return (
@@ -75,15 +69,15 @@ export function IconLibraryPicker({
               role="option"
               aria-selected={current === value}
               tabIndex={tabStop(i, chosen)}
-              aria-label={t(`Symbol ${name}`, `Icon ${name}`)}
-              title={iconLibrary[name]}
+              aria-label={t(`Symbol ${label}`, `Icon ${label}`)}
+              title={words}
               onClick={() => onSelect(value)}
             >
               {tinted ? <Symbol size={22} weight="bold" /> : <Symbol size={22} color={color} weight="duotone" />}
             </button>
           );
         })}
-        {!names.length && <p className="muted">{t("Kein Symbol gefunden.", "No icon found.")}</p>}
+        {!icons.length && <p className="muted">{t("Kein Symbol gefunden.", "No icon found.")}</p>}
       </div>
     </div>
   );

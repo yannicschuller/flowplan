@@ -21,6 +21,15 @@ export type LinkTarget = {
   textEditable: boolean;
 };
 
+// The address as somebody types it: "example.com" gets https://, an e-mail
+// address mailto:. Null for what is no address.
+export function typedAddress(text: string): string | null {
+  const value = text.trim();
+  if (/^(https?:\/\/|mailto:|\/)/i.test(value)) return value;
+  if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(value)) return `mailto:${value}`;
+  return /^[\p{L}\p{N}][\p{L}\p{N}.-]*\.\p{L}[\p{L}\p{N}-]+(:\d+)?([/?#]\S*)?$/u.test(value) ? `https://${value}` : null;
+}
+
 const linkOf = (marks: readonly Mark[]) => marks.find((m) => m.type.name === "link") || null;
 
 export function linkTarget(state: EditorState): LinkTarget {

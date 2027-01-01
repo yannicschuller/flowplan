@@ -5,7 +5,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 // have room there; inside the cell (overflow hidden, 44 px high) they were
 // clipped by a narrow column and spilled out of the row. Enter saves and
 // closes, Escape closes without saving, Tab goes on from the cell, a click
-// elsewhere saves.
+// elsewhere saves. Phones open the date sheet (mobile-editor-db.spec.ts).
 test.use({ timezoneId: "UTC" });
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -65,6 +65,7 @@ async function fullyShown(page: Page, popover: Locator, cell: Locator) {
 }
 
 test("#607: a table's date opens in a popover beside the cell, keys as in the other cells", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Phones open the date sheet of a record.");
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -107,22 +108,20 @@ test("#607: a table's date opens in a popover beside the cell, keys as in the ot
   await page.waitForTimeout(400);
   expect(await due()).toBe("2026-11-03T10:30:00Z");
 
-  if (info.project.name === "desktop") {
-    // Tab past the last control saves and goes on from the cell.
-    await cell.click();
-    await date.fill("2026-12-24");
-    const controls = editor.locator("input, button");
-    await controls.last().focus();
-    await page.keyboard.press("Tab");
-    await expect(editor).toHaveCount(0);
-    await expect.poll(due).toBe("2026-12-24T10:30:00Z");
-    // Shift+Tab before the first one goes back from the cell.
-    await cell.click();
-    await expect(date).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(editor).toHaveCount(0);
-    await expect(page.locator("body")).not.toBeFocused();
-  }
+  // Tab past the last control saves and goes on from the cell.
+  await cell.click();
+  await date.fill("2026-12-24");
+  const controls = editor.locator("input, button");
+  await controls.last().focus();
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveCount(0);
+  await expect.poll(due).toBe("2026-12-24T10:30:00Z");
+  // Shift+Tab before the first one goes back from the cell.
+  await cell.click();
+  await expect(date).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator("body")).not.toBeFocused();
 
   // A click elsewhere saves and closes: "Datum entfernen" empties it.
   await cell.click();

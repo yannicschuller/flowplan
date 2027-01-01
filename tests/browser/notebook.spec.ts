@@ -443,7 +443,28 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   expect(box.width).toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
-  await expect(page.getByRole("navigation", { name: "Seitenübersicht" })).toBeVisible();
+  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  await expect(thumbs).toBeVisible();
+
+  // The menus and the colour picker are bottom sheets with a title; a tap beside closes them.
+  const isSheet = async (dialog: ReturnType<Page["locator"]>) => {
+    await expect(dialog.getByRole("heading").first()).toBeVisible();
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.width)).toBe(width);
+  };
+  const beside = () => page.touchscreen.tap(width / 2, 30);
+  await thumbs.getByRole("button", { name: "Aktionen für Blatt 1" }).click();
+  const menu = page.getByRole("dialog", { name: "Blatt 1" });
+  await isSheet(menu);
+  expect((await menu.getByRole("menuitem", { name: "Duplizieren" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await beside();
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  await expect(thumbs).toBeHidden();
+  await page.getByRole("toolbar", { name: "Schreibwerkzeuge" }).getByRole("button", { name: "Eigene Farbe" }).click();
+  const picker = page.getByRole("dialog", { name: "Eigene Farbe" });
+  await isSheet(picker);
+  await beside();
+  await expect(picker).toHaveCount(0);
 });
 
 test("the pen settings open under the gear and inside the window, wherever the toolbar wraps it", async ({ page }, info) => {
@@ -601,7 +622,7 @@ test("pictures and stickers: upload, frame (resize, front/back), sticker panel, 
   // A built-in sticker.
   await page.getByRole("button", { name: "Bild oder Sticker einfügen" }).click();
   await page.getByRole("menuitem", { name: "Sticker …" }).click();
-  await page.getByRole("button", { name: "Herz", exact: true }).click();
+  await page.getByRole("dialog", { name: "Sticker" }).getByRole("button", { name: "Herz" }).click();
   await expect(sheet(page, 0).locator(".ink-strokes [data-image]")).toHaveCount(2);
   await expect(page.locator(".notebook-status")).toHaveText("Gespeichert", { timeout: 15_000 });
   await page.reload();

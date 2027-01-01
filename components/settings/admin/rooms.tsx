@@ -82,7 +82,7 @@ export default function RoomsSection() {
             <SaveState status={saveState} />
             {n > 0 && (
               <button type="button" className="button primary" onClick={add}>
-                <Plus size={16} aria-hidden /> {t("Raum hinzufügen", "Add a room")}
+                <Plus size={16} aria-hidden /> {t("Raum hinzufügen …", "Add a room …")}
               </button>
             )}
           </>
@@ -137,7 +137,7 @@ export default function RoomsSection() {
             title={t("Noch keine Räume", "No rooms yet")}
             action={
               <button type="button" className="button primary" onClick={add}>
-                <Plus size={16} aria-hidden /> {t("Raum hinzufügen", "Add a room")}
+                <Plus size={16} aria-hidden /> {t("Raum hinzufügen …", "Add a room …")}
               </button>
             }
           >

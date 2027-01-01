@@ -62,9 +62,6 @@
   gap: 14px;
   text-align: left;
 }
-.login-card .setup-restore p {
-  margin: 0;
-}
 .setup-restore .login-switch {
   text-align: center;
 }
@@ -162,10 +159,6 @@
   gap: 6px;
   min-width: 0;
 }
-.login-card .setup-restore-hostkey small {
-  margin: 0;
-  font-size: var(--text-sm);
-}
 .setup-restore-hostkey code {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -178,11 +171,6 @@
 }
 .login-form .setup-restore-confirm input {
   width: auto;
-}
-.login-card .setup-restore > small {
-  margin-top: 0;
-  font-size: var(--text-xs);
-  line-height: 1.6;
 }
 @media (max-width: 480px) {
   .setup-restore-row,

@@ -280,7 +280,7 @@ export function PageGraph({
           className={`graph-node kind-${node.kind}${node.id === currentId ? " current" : ""}${dim ? " dim" : ""}${match ? " match" : ""}`}
           transform={`translate(${p.x} ${p.y})`}
           role="link"
-          tabIndex={node.id === tabStop ? 0 : -1}
+          tabIndex={-1}
           aria-label={
             node.pageTitle
               ? `${node.title} · ${node.pageTitle}`
@@ -308,7 +308,14 @@ export function PageGraph({
         </g>
       );
     });
-  }, [nodes, positions, needle, currentId, screen, labelled, titled, tabStop, t]);
+  }, [nodes, positions, needle, currentId, screen, labelled, titled, t]);
+  // The one dot Tab leads to, marked on the element as well.
+  useEffect(() => {
+    const dot = tabStop && svg.current?.querySelector(`[data-node="${CSS.escape(tabStop)}"]`);
+    if (!dot) return;
+    dot.setAttribute("tabindex", "0");
+    return () => dot.setAttribute("tabindex", "-1");
+  }, [tabStop, dots]);
   // The dot in focus and what it is connected with stand out (.graph-canvas
   // [data-focus] in app/globals.css). Marked on the elements: hovering would
   // draw thousands of dots and lines again.
@@ -353,7 +360,7 @@ export function PageGraph({
       <div className="utility-title">
         <Graph size={30} />
         <h1>{t("Graph", "Graph")}</h1>
-        <p>{t("Wie deine Seiten und Datensätze miteinander verlinkt sind. Größere Punkte haben mehr Verbindungen.", "How your pages and records link to each other. Bigger dots have more connections.")}</p>
+        <p>{t("Wie deine Seiten und Einträge miteinander verlinkt sind. Größere Punkte haben mehr Verbindungen.", "How your pages and records link to each other. Bigger dots have more connections.")}</p>
       </div>
       <div className="graph-toolbar">
         <label className="graph-search">

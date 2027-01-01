@@ -108,7 +108,7 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
         {stage && <ExportProgress stage={stage} />}
         {space && !stage && format === "zip" && (
           <p className="muted small">
-            {t("Für Skripte mit einem Lese-Token:", "For scripts with a read token:")} <code>{`{"spaceId":"${space.id}","format":"zip"}`}</code>
+            {t("Für Skripte mit einem Lese-Token:", "For scripts with a read token:")} <code>{`POST /api/markdown-export {"spaceId":"${space.id}","format":"zip"}`}</code>
           </p>
         )}
         {space && !stage && format !== "zip" && (

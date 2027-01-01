@@ -327,7 +327,10 @@ async function main() {
     // fields (the "mm/dd/yyyy" of <input type="date">) in the language of
     // the browser itself, which on Linux comes from the process locale.
     const launch = async () => {
-      const launched = await launchChromium({ env: { ...process.env, ...LANGUAGE.processEnv } });
+      // Sandboxed frames (Flowlets) in the page's own process: in one of their
+      // own they take the emulated pixel density twice, and a phone's picture
+      // shows them at half their width.
+      const launched = await launchChromium({ args: ["--disable-site-isolation-trials"], env: { ...process.env, ...LANGUAGE.processEnv } });
       if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}. Run \`npx playwright install chromium\`.`);
       return launched.browser as Browser;
     };
@@ -387,6 +390,9 @@ async function main() {
       // Started only after the job was given up: nobody closes it otherwise.
       if (result.givenUp) return void (await context.close().catch(() => {}));
       context.setDefaultTimeout(10_000);
+      // Another scene's call, still going on, would put its bar ("You are in
+      // a call on another device") over this one.
+      await context.route("**/api/calls/mine*", (route) => route.fulfill({ json: { calls: [] } }));
       // A database opens in the view open last (components/last-view.ts), kept
       // in the account all scenes share: each starts in its first view.
       await context.route("**/api/command", (route) => (route.request().postData()?.includes('"database.lastView"') ? route.fulfill({ json: { ok: true } }) : route.fallback()));

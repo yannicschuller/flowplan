@@ -88,6 +88,13 @@
   opacity: 0.8;
   cursor: progress;
 }
+/* At a dialog's foot as large as the class .button of the other dialogs. */
+.modal-actions .ui-button {
+  height: auto;
+  padding: 9px 14px;
+  font-size: var(--text-base);
+  line-height: 1.4;
+}
 /* The shortcut in the button's own colour. */
 .ui-button-kbd {
   margin-inline-start: var(--space-1);

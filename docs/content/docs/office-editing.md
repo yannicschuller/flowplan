@@ -80,7 +80,7 @@ Im Menü **Daten** stehen:
 - **Bedingte Formatierung …**: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.
 - **Auswahlliste …**: Zellen bekommen eine Liste, aus eigenen Werten oder aus anderen Zellen. Der Pfeil an der Zelle oder **Alt+↓** öffnet sie. Unter **Andere Werte** legst du fest, was mit anderen Eingaben geschieht. Eingefügtes wird wie in Excel nicht geprüft.
 - **Diagramm einfügen …**: Aus den markierten Zellen entsteht ein Säulen-, Balken-, Linien-, Flächen-, Kreis-, Ring- oder Punktdiagramm. Art, Bereich, Titel, Legende und Farben änderst du daneben. Du verschiebst es durch Ziehen oder mit den Pfeiltasten, änderst die Größe an den Griffen und löschst es mit **Entf**.
-- **Flowplan-Datenbank einfügen …**: Die Spalten und Datensätze einer Ansicht landen ab der gewählten Zelle in der Tabelle, höchstens 10.000. Spätere Änderungen in der Datenbank kommen nicht nach, und alle, die die Datei öffnen dürfen, sehen die Werte.
+- **Flowplan-Datenbank einfügen …**: Die Spalten und Einträge einer Ansicht landen ab der gewählten Zelle in der Tabelle, höchstens 10.000. Spätere Änderungen in der Datenbank kommen nicht nach, und alle, die die Datei öffnen dürfen, sehen die Werte.
 
 **Suchen und ersetzen** (**Strg/Cmd+F**) durchsucht dieses Blatt oder alle Blätter.
 

@@ -77,6 +77,8 @@ test("toast, save pill and focus bar keep above the tab bar and the home indicat
   await showNotes(page);
   const focus = await edges(page, ".focus-bar");
   expect(focus.bottom).toBeGreaterThanOrEqual(SAFE_BOTTOM + 18 - 1);
+  // The count on one line.
+  expect((await edges(page, ".focus-count")).height).toBeLessThan(30);
   const toast = await edges(page, ".toast.test-note");
   expect(toast.bottom).toBeGreaterThanOrEqual(focus.bottom + focus.height + 4);
   expect((await edges(page, ".offline-refresh-status")).bottom).toBeGreaterThanOrEqual(SAFE_BOTTOM + 12 - 1);

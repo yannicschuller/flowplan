@@ -3,8 +3,9 @@
 // the meeting – title, time, organiser, agenda – and the answer, or the
 // poll's times to vote on. Nothing about the other people invited. An
 // answer is sent only with a click (POST), never by opening the link.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { LoadState } from "../load-state";
 import { useLoad } from "../use-load";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
@@ -27,13 +28,13 @@ type Invitation = {
 };
 const ask = <T extends object>(url: string, body?: unknown) => serverAsk<T>(tr, url, body);
 
-export function InvitationAnswer({ token }: { token: string }) {
+export function InvitationAnswer({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
   const { data: inv, error: failed, reload, set: setInv } = useLoad(() => ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`), { key: token });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  // Each try starts afresh: an old error does not stay beside the new
-  // confirmation, and the same confirmation is said again.
+  // Emptied first: no old message beside the new one, and the same words
+  // are said again.
   const begin = () => {
     setError(null);
     setSaved(null);
@@ -66,7 +67,7 @@ export function InvitationAnswer({ token }: { token: string }) {
           <>
             <h1>{t("Einladung", "Invitation")}</h1>
             <LoadState size="sm" error={failed} onRetry={reload}>
-              <p role="status">{t("Lädt …", "Loading …")}</p>
+              <p role="status">{t("Wird geladen …", "Loading …")}</p>
             </LoadState>
           </>
         ) : (
@@ -95,14 +96,14 @@ export function InvitationAnswer({ token }: { token: string }) {
                     <tr key={s.id}>
                       <th scope="row">{slotTime(s.startsAt)}</th>
                       <td>
-                        <select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
+                        <Select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
                           <option value="" disabled>
                             –
                           </option>
                           <option value="yes">{t("Ja", "Yes")}</option>
                           <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                           <option value="no">{t("Nein", "No")}</option>
-                        </select>
+                        </Select>
                       </td>
                     </tr>
                   ))}
@@ -121,6 +122,7 @@ export function InvitationAnswer({ token }: { token: string }) {
           </>
         )}
       </div>
+      {footer}
     </main>
   );
 }

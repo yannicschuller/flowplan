@@ -36,7 +36,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
       <>
         {back}
         <LoadState error={error} onRetry={() => void load()} size="sm">
-          <p className="setting-note">{t("Lädt …", "Loading …")}</p>
+          <p className="setting-note">{t("Wird geladen …", "Loading …")}</p>
         </LoadState>
       </>
     );

@@ -413,7 +413,7 @@ test("a customer's reply: said to have arrived, and a lost connection in the pag
   const TicketClient = (await import("../components/ticket-client")).default;
   const ticket = { title: "Hilfe", subject: "Drucker", created_at: 1, status: [], answers: [], messages: [] };
   server = () => unreachable;
-  const close = await show(h(TicketClient, { token: "t", initial: ticket } as unknown as React.ComponentProps<typeof TicketClient>));
+  const close = await show(h(TicketClient, { token: "t", brand: { logo: null, name: "" }, initial: ticket } as unknown as React.ComponentProps<typeof TicketClient>));
   const field = document.querySelector("textarea")!;
   await type(field, "Er druckt wieder.");
   await submit();
@@ -513,7 +513,7 @@ test("a public form sent without its script posts, never into the address", asyn
   const { FormFlow } = await import("../components/form-flow");
   const TicketClient = (await import("../components/ticket-client")).default;
   const form = renderToStaticMarkup(h(FormFlow, { fields: [], config: { hiddenFields: [], fieldOrder: [], blocks: [], logic: {}, required: [] }, internal: false, members: [], related: {}, onSubmit: async () => {} } as unknown as React.ComponentProps<typeof FormFlow>));
-  const ticket = renderToStaticMarkup(h(TicketClient, { token: "t", initial: { title: "", subject: "", created_at: 1, status: [], answers: [], messages: [] } } as unknown as React.ComponentProps<typeof TicketClient>));
+  const ticket = renderToStaticMarkup(h(TicketClient, { token: "t", brand: { logo: null, name: "" }, initial: { title: "", subject: "", created_at: 1, status: [], answers: [], messages: [] } } as unknown as React.ComponentProps<typeof TicketClient>));
   for (const html of [form, ticket]) assert.match(html, /<form[^>]*method="post"[^>]*action="\/api\/auth\/no-script"|<form[^>]*action="\/api\/auth\/no-script"[^>]*method="post"/);
   assert.match(ticket, /<noscript>/);
 });

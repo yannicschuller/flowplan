@@ -22,7 +22,7 @@ function systemHint(t: Translate, os: string | undefined) {
     );
   if (os === "darwin")
     return t(
-      "Erscheint sie nicht, prüfe unter Systemeinstellungen → Mitteilungen → Flowplan, ob Mitteilungen erlaubt sind und kein Fokus aktiv ist.",
+      "Erscheint sie nicht, prüfe unter Systemeinstellungen → Mitteilungen → Flowplan, ob Benachrichtigungen erlaubt sind und kein Fokus aktiv ist.",
       "If it does not appear, check in System Settings → Notifications → Flowplan that notifications are allowed and no Focus is on.",
     );
   return t(
@@ -35,13 +35,13 @@ export function desktopTestText(t: Translate, result: DesktopNotificationTestRes
   if (result.throttled) return t("Bitte warte einen Moment und versuche es dann noch einmal.", "Please wait a moment, then try again.");
   if (!result.supported)
     return t(
-      "Dieses System zeigt keine Mitteilungen an. Unter Linux braucht es dafür einen Benachrichtigungsdienst der Arbeitsumgebung.",
+      "Dieses System zeigt keine Benachrichtigungen an. Unter Linux braucht es dafür einen Benachrichtigungsdienst der Arbeitsumgebung.",
       "This system does not show notifications. On Linux this needs a notification service of the desktop environment.",
     );
   const off = result.enabled
     ? ""
-    : " " + t("Die Mitteilungen der Desktop-App sind ausgeschaltet: Neue Benachrichtigungen erscheinen erst, wenn du sie einschaltest.", "The desktop app's notifications are turned off: new notifications only appear once you turn them on.");
-  if (!result.shown) return t("Das System hat die Mitteilung abgelehnt.", "The system refused the notification.") + " " + systemHint(t, os) + off;
+    : " " + t("Die Benachrichtigungen der Desktop-App sind ausgeschaltet: Neue Benachrichtigungen erscheinen erst, wenn du sie einschaltest.", "The desktop app's notifications are turned off: new notifications only appear once you turn them on.");
+  if (!result.shown) return t("Das System hat die Benachrichtigung abgelehnt.", "The system refused the notification.") + " " + systemHint(t, os) + off;
   return t("Die Testbenachrichtigung wurde an das System übergeben.", "The test notification was handed to the system.") + " " + systemHint(t, os) + off;
 }
 

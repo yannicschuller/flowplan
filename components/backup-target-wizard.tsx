@@ -1,5 +1,5 @@
 "use client";
-// "Backup-Ziel einrichten": the SFTP target of the scheduled backup
+// "Sicherungsziel einrichten": the SFTP target of the scheduled backup
 // (lib/sftp-backup.ts) step by step, on the step dialog
 // (components/step-dialog.tsx), opened from Administration → Speicher &
 // Sicherung → SFTP-Ziel while none is set up. The form there stays for
@@ -43,6 +43,7 @@ import {
 } from "@/lib/backup-setup";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { api } from "./ui";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Switch } from "./settings-ui";
@@ -250,7 +251,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
           return;
         }
       } else {
-        showToast({ text: t("Das Backup-Ziel ist eingerichtet.", "The backup target is set up.") });
+        showToast({ text: t("Das Sicherungsziel ist eingerichtet.", "The backup target is set up.") });
         onClose();
       }
     } finally {
@@ -302,7 +303,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   ];
   return (
     <StepDialog
-      title={t("Backup-Ziel einrichten", "Set up a backup target")}
+      title={t("Sicherungsziel einrichten", "Set up a backup target")}
       className="setup-wizard backup-wizard"
       steps={steps}
       step={step}
@@ -358,8 +359,8 @@ function KindStep({ draft, onChoose }: { draft: Draft; onChoose: (kind: BackupTa
       />
       <p className="wizard-hint">
         {t(
-          "S3 (Bucket mit Litestream) richtest du über die Umgebungsvariablen S3_* ein – siehe die Karte „Sicherungen“. SMB- oder NFS-Freigaben hängst du als Docker-Volume ein.",
-          "S3 (a bucket with Litestream) is set up through the S3_* environment variables – see the “Backups” card. Mount SMB or NFS shares as a Docker volume.",
+          "S3 (Bucket mit Litestream) richtest du über die Umgebungsvariablen S3_* ein – siehe die Karte „Einstellungen der Sicherung“. SMB- oder NFS-Freigaben hängst du als Docker-Volume ein.",
+          "S3 (a bucket with Litestream) is set up through the S3_* environment variables – see the “Backup settings” card. Mount SMB or NFS shares as a Docker volume.",
         )}
       </p>
     </div>
@@ -423,7 +424,7 @@ function ConnectionStep({ draft, change }: StepProps) {
           </label>
           <label>
             {t("Port", "Port")}
-            <input {...wrong("port")} type="number" min={1} max={65535} value={draft.port} onChange={(e) => change({ port: Number(e.target.value) || 0 })} />
+            <NumberInput {...wrong("port")} min={1} max={65535} value={draft.port} live onValue={(port) => change({ port })} />
           </label>
           <label className="wide">
             {t("Benutzer", "User")}
@@ -662,8 +663,8 @@ function ScheduleStep({ draft, change }: StepProps) {
     <div className="setup-step">
       <p className="wizard-hint">
         {t(
-          "Jede geplante Sicherung geht auch auf dieses Ziel. Den Zeitplan teilen sich alle Ziele (Datenordner, S3, SFTP); ändern kannst du ihn später unter „Sicherungen“.",
-          "Every scheduled backup also goes to this target. All targets (data folder, S3, SFTP) share the schedule; change it later under “Backups”.",
+          "Jede geplante Sicherung geht auch auf dieses Ziel. Den Zeitplan teilen sich alle Ziele (Datenordner, S3, SFTP); ändern kannst du ihn später unter „Einstellungen der Sicherung“.",
+          "Every scheduled backup also goes to this target. All targets (data folder, S3, SFTP) share the schedule; change it later under “Backup settings”.",
         )}
       </p>
       <div className="setup-switch-row">
@@ -682,7 +683,7 @@ function ScheduleStep({ draft, change }: StepProps) {
       </div>
       <label className="setup-field">
         {t("Aufbewahrte Sicherungen auf dem Ziel", "Backups kept on the target")}
-        <input type="number" min={1} max={365} value={draft.keep} onChange={(e) => change({ keep: Math.min(365, Math.max(1, Number(e.target.value) || 1)) })} />
+        <NumberInput min={1} max={365} value={draft.keep} live onValue={(keep) => change({ keep })} />
         <small>
           {t(
             `Die neuesten ${draft.keep} bleiben, ältere werden entfernt – das reicht ${Math.round(keptSpan(draft) / 24) || 1} Tage zurück.`,
@@ -804,7 +805,7 @@ function RunningView({ initial, onDone }: { initial: SftpState; onDone: () => vo
   const last = state.status.last;
   return (
     <div className="setup-done">
-      <SetupNote tone="ok" title={t("Das Backup-Ziel ist eingerichtet.", "The backup target is set up.")}>
+      <SetupNote tone="ok" title={t("Das Sicherungsziel ist eingerichtet.", "The backup target is set up.")}>
         <p>{t("Die erste Sicherung läuft im Hintergrund – du kannst den Dialog schließen.", "The first backup runs in the background – you can close the dialog.")}</p>
       </SetupNote>
       {running && state.status.run ? (

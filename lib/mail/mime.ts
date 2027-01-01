@@ -3,7 +3,7 @@
 // headers as RFC 2047 encoded words, replies and forwards), parsing with
 // postal-mime into a typed result, and grouping messages into threads.
 
-import PostalMime, { decodeWords } from "postal-mime";
+import PostalMime from "postal-mime";
 import { utf8 } from "./transport";
 
 export interface MailAddress {
@@ -88,8 +88,6 @@ export function encodeWords(text: string): string {
   if (chunk) words.push(chunk);
   return words.map((word) => `=?UTF-8?B?${bytesToBase64(utf8(word))}?=`).join(" ");
 }
-
-export { decodeWords };
 
 /** One address for a header: Name <addr>, the name quoted or encoded as needed. */
 export function formatAddress({ name, address }: MailAddress): string {
@@ -455,13 +453,6 @@ export function quoteText(text: string, attribution: string): string {
     .map((line) => (line.startsWith(">") ? `>${line}` : `> ${line}`))
     .join("\n");
   return `\n\n${attribution}\n${quoted}\n`;
-}
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
-
-/** The original HTML (already sanitized by the caller) in a cite blockquote. */
-export function quoteHtml(sanitizedHtml: string, attribution: string): string {
-  return `<p><br></p><p>${escapeHtml(attribution)}</p><blockquote type="cite">${sanitizedHtml}</blockquote>`;
 }
 
 /** The forwarded message's header block for the body, with labels from the UI. */

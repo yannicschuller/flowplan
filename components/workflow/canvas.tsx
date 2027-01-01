@@ -29,12 +29,14 @@ import {
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { isTrigger } from "@/lib/workflows/catalog";
-import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
+import { incoming, nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
+import { viewBesidePanel } from "@/lib/workflows/panel-view";
 import { displayContext, issuesOf, nodeSummary, orderedNodes, portLabel, typeName, worstLevel, type Issue, type Workspace, useStableT } from "./model";
 import { NodeCard, inlineNodes, type CardNode } from "./node-card";
 import { DRAG_TYPE } from "./palette";
 import { stepStatus } from "./node-panel";
 import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
+import { DURATION, prefersReducedMotion } from "@/lib/motion";
 
 export type NodeStatus = { status: string; duration: string };
 export type CanvasProps = {
@@ -253,11 +255,35 @@ function Flow(props: CanvasProps) {
   };
   // Fit the view once the nodes have their sizes.
   const fitted = useRef(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (fitted.current || !nodes.length || !nodes.every((n) => n.measured)) return;
     fitted.current = true;
-    void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 });
+    void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 }).then(() => setReady(true));
   }, [nodes, flow]);
+  // The side panel covers the opened step or the one after it (the one before
+  // it, where nothing follows): the canvas gives way, once per opened step and
+  // never under a step that is being dragged.
+  const [dragging, setDragging] = useState(false);
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selected) shown.current = null;
+    if (!selected || shown.current === selected || !ready || dragging) return;
+    const panel = wrapper.current?.closest(".wf-workspace")?.querySelector(".wf-panel")?.getBoundingClientRect();
+    const box = (id: string | undefined) => {
+      const n = nodes.find((x) => x.id === id);
+      return n?.measured?.width && n.measured.height ? { ...n.position, width: n.measured.width, height: n.measured.height } : null;
+    };
+    const step = box(selected);
+    if (!panel || !step) return;
+    shown.current = selected;
+    const node = graph.nodes.find((n) => n.id === selected);
+    const next = (node && nodePorts(node).flatMap((port) => outgoing(graph, selected, port))[0]?.to.node) ?? incoming(graph, selected)[0]?.from.node;
+    const canvas = wrapper.current!.getBoundingClientRect();
+    const view = flow.getViewport();
+    const to = viewBesidePanel(view, canvas, { left: panel.left - canvas.left, width: panel.width }, step, box(next));
+    if (to !== view) void flow.setViewport(to, { duration: prefersReducedMotion() ? 0 : DURATION.slow, interpolate: "linear" });
+  }, [selected, nodes, graph, ready, dragging, flow]);
   // What the keys do on a node, for screen readers.
   const keysText = editable
     ? t(
@@ -286,12 +312,18 @@ function Flow(props: CanvasProps) {
         onEdgesChange={(changes) => {
           for (const c of changes) if (c.type === "select") setSelectedEdge((cur) => (c.selected ? c.id : cur === c.id ? null : cur));
         }}
+        onNodeDragStart={() => setDragging(true)}
         onNodeClick={(_e, n) => {
+          // A second finger breaks a drag off without onNodeDragStop.
+          setDragging(false);
           if (!pending) return;
           if (n.id !== pending.node) props.onConnect(pending, n.id);
           setPending(null);
         }}
-        onNodeDragStop={(_e, _n, dragged) => editable && props.onMove(dragged.map((n) => ({ id: n.id, x: Math.round(n.position.x), y: Math.round(n.position.y) })))}
+        onNodeDragStop={(_e, _n, dragged) => {
+          setDragging(false);
+          if (editable) props.onMove(dragged.map((n) => ({ id: n.id, x: Math.round(n.position.x), y: Math.round(n.position.y) })));
+        }}
         onConnect={(c: Connection) => c.source && c.target && props.onConnect({ node: c.source, port: c.sourceHandle || "out" }, c.target)}
         isValidConnection={(c) => {
           const to = graph.nodes.find((n) => n.id === c.target);

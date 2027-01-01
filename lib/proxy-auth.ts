@@ -97,7 +97,7 @@ export async function proxyAccount(person: ProxyIdentity, config: ProxyAuthConfi
   if (!user) throw new HttpError(403, "This account no longer exists.");
   // The proxy vouches for the person: a dormant account is active again
   // (lib/dormant-accounts.ts); a locked one stays locked.
-  if (user.disabled && !(await (await import("./dormant-accounts")).wakeByProvider(userId, "proxy"))) throw new HttpError(403, "This account is disabled.");
+  if (user.disabled && !(await (await import("./dormant-accounts")).wakeByProvider(userId, "proxy"))) throw new HttpError(403, "This account is blocked.");
   // Name and address come from the proxy (accounts with e-mail and password
   // are never linked here, see above); the proxy vouches for the address.
   if (person.email)

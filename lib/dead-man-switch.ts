@@ -237,8 +237,6 @@ export async function deadmanOverview(user: Identity, now = Date.now()): Promise
 
 // ---- Commands (POST /api/command, action "deadman.*", session only) ----
 
-export const DEADMAN_ACTIONS = ["deadman.save", "deadman.remove", "deadman.checkin", "deadman.preview"] as const;
-
 const email = z
   .string()
   .max(320)

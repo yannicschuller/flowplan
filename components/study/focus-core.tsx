@@ -930,12 +930,12 @@ export function FocusSession({
           disabled={phase !== "card"}
           aria-pressed={scratch}
           aria-keyshortcuts="S"
-          title={t("Notizzettel (S)", "Scratchpad (S)")}
+          title={t("Notizzettel", "Scratchpad") + keyHints.suffix("S")}
           aria-label={t("Notizzettel", "Scratchpad")}
         >
           <NotePencil size={20} />
         </button>
-        <button className="icon-button" onClick={() => void undo()} disabled={!history.length} title={t("Letzte Wertung rückgängig (Z)", "Undo last rating (Z)")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
+        <button className="icon-button" onClick={() => void undo()} disabled={!history.length} title={t("Letzte Wertung rückgängig", "Undo last rating") + keyHints.suffix("Z")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
           <ArrowCounterClockwise size={20} />
         </button>
       </header>
@@ -1063,8 +1063,8 @@ export function FocusSession({
                   {shown.hint ? (
                     <Side side={shown.card.hint} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                   ) : (
-                    <button className="button compact" onClick={() => setShown({ ...shown, hint: true })}>
-                      <Lightbulb aria-hidden /> {t("Hinweis (H)", "Hint (H)")}
+                    <button className="button compact" title={keyHints.keys("H") || undefined} onClick={() => setShown({ ...shown, hint: true })}>
+                      <Lightbulb aria-hidden /> {t("Hinweis", "Hint")}
                     </button>
                   )}
                 </div>
@@ -1151,7 +1151,7 @@ export function FocusSession({
                           </span>
                         </span>
                         {interval && (
-                          <span className="study-rate-interval" aria-hidden>
+                          <span className={`study-rate-interval${practice ? " in-words" : ""}`} aria-hidden>
                             {interval.short}
                           </span>
                         )}

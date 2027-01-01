@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { serverT, requestLocale } from "@/lib/i18n-server";
 import { HttpError } from "@/lib/auth";
 import { withContentLocale } from "@/lib/content-locale";
-import { customerTicket } from "@/lib/service-desk";
+import { customerTicket, ticketWorkspace } from "@/lib/service-desk";
+import { brandHead } from "@/lib/publication-meta";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { PublicBrand } from "@/components/public-brand";
 import TicketClient from "@/components/ticket-client";
 export const dynamic = "force-dynamic";
 // The link is private: no indexing, no referrer to other sites.
@@ -17,13 +20,17 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   try {
     const ticket = await withContentLocale(locale, async () => await customerTicket(token));
-    return <TicketClient token={token} initial={ticket} />;
+    return (
+      <>
+        <TicketClient token={token} initial={ticket} brand={await brandHead(await ticketWorkspace(token))} />
+        <PublicLegalFooter />
+      </>
+    );
   } catch (e) {
     return (
+      <>
       <main className="public-page">
-        <a className="public-brand" href="/">
-          flowplan
-        </a>
+        <PublicBrand brand={await brandHead()} />
         <h1>{t("Anfrage", "Request")}</h1>
         <p>
           {e instanceof HttpError && e.status === 404
@@ -34,6 +41,8 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
             : t("Die Anfrage konnte nicht geladen werden. Lade die Seite neu.", "The request could not be loaded. Reload the page.")}
         </p>
       </main>
+      <PublicLegalFooter />
+      </>
     );
   }
 }

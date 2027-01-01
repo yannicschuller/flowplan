@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import MailOAuthReturn from "@/components/mail/oauth-return";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Mail-Anmeldung · Flowplan", "Mail sign-in · Flowplan"),
+    title: await brandedTitle((await serverT())("Mail-Anmeldung", "Mail sign-in")),
     referrer: "no-referrer",
     robots: { index: false, follow: false },
   };

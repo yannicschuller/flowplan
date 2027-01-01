@@ -42,7 +42,7 @@ Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=
 
 Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.
 
-A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date**. The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
+A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date** (on phones **No date**). The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
 
 **Date or journal link?** `@today` lists both: first **Link to journal day**, a page link to today's entry, which lists it under **Linked from**; below it **Insert date**, a date and nothing else. For every other date (`@tomorrow`, `@yesterday`, `@2026-10-27` …) the date comes first. Existing journal links stay as they are.
 
@@ -50,13 +50,13 @@ What is stored is an unambiguous value: the day, with a time together with its t
 
 ### Picking a date in the calendar {since=0.15.0}
 
-Every small date picker shows the same calendar: a month in your language's weekday order, with today highlighted and the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is open right away; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.
+Every small date picker shows the same calendar: a month in your language's weekday order, today highlighted, the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is already open; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, on a phone also the system's picker.
 
 With the keyboard: <kbd>Alt</kbd>+<kbd>↓</kbd> in a date field opens the calendar. The arrow keys move by a day or a week, <kbd>Page ↑</kbd>/<kbd>Page ↓</kbd> by a month (with <kbd>Shift</kbd> by a year), <kbd>Home</kbd>/<kbd>End</kbd> to the start and end of the week; <kbd>Enter</kbd> or <kbd>Space</kbd> picks, <kbd>Esc</kbd> closes.
 
 ### Adding links to the web {since=0.11.6}
 
-**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, <kbd>Esc</kbd> cancels.
+**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text or a link at the cursor is prefilled. Without a selection, an empty text inserts the address itself. {since=0.18.0} Flowplan adds a missing `https://` or `mailto:`. Changed text keeps its formatting. Saving is one undo step, <kbd>Esc</kbd> cancels.
 
 ### Automatic links
 

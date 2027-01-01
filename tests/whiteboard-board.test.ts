@@ -20,6 +20,7 @@ const { searchBoard, fold } = await import("../lib/whiteboard-search");
 const links = await import("../lib/whiteboard-links");
 const rich = await import("../lib/whiteboard-richtext");
 const tags = await import("../lib/whiteboard-tags");
+const { contrastRatio } = await import("../lib/whiteboard-display-colors");
 const embeds = await import("../lib/whiteboard-embeds");
 const pdf = await import("../lib/whiteboard-pdf");
 const gallery = await import("../lib/whiteboard-template-gallery");
@@ -262,6 +263,7 @@ test("tags: normalized, unique, coloured and counted", () => {
   assert.deepEqual(tags.addTag(["A"], "a"), ["A"]);
   assert.deepEqual(tags.removeTag(["A", "B"], "a"), ["B"]);
   assert.deepEqual(tags.tagColor("Idee"), tags.tagColor("idee"));
+  for (const [chip, text] of tags.tagPalette) assert.ok(contrastRatio(text, chip) >= 4.5, `${text} on ${chip}`);
   assert.deepEqual(tags.boardTags([{ tags: ["x", "y"] }, { tags: ["Y"] }]).map((e) => [e.tag, e.count]), [["y", 2], ["x", 1]]);
   assert.ok(tags.hasTag({ tags: ["Idee"] }, "IDEE"));
   assert.match(itemText({ text: "Zettel", tags: ["Rot"] }), /Rot/);

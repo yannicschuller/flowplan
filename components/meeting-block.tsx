@@ -92,6 +92,7 @@ import {
 import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { localeTag, textLocale } from "@/lib/i18n";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -220,6 +221,7 @@ const useTranscriptUnlocked = (meetingId: string) =>
 
 function MeetingView({ node, updateAttributes, editor, extension, getPos }: NodeViewProps) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const locale = useLocale();
   const context = (extension.options as { context: () => MeetingContext }).context();
   const hostEditable = useEditorEditable(editor);
@@ -649,8 +651,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     await load();
   };
+  const undoKeys = keyHints.suffix("Mod+Z");
   const deleteTranscript = async () => {
-    if (!(await confirmDanger(t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere. Rückgängig machen geht mit ⌘Z / Strg+Z.", "Delete the transcript? The summary stays; its source references then point nowhere. Undo with ⌘Z / Ctrl+Z."), t("Löschen", "Delete"))))
+    if (!(await confirmDanger(`${t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere.", "Delete the transcript? The summary stays; its source references then point nowhere.")} ${t(`Das lässt sich rückgängig machen${undoKeys}.`, `This can be undone${undoKeys}.`)}`, t("Löschen", "Delete"))))
       return;
     const pos = position();
     if (pos === undefined) return;
@@ -1076,9 +1079,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               )}
             </span>
           ) : calm.kind === "done" ? (
-            <span className="muted meeting-status meeting-status-done">
-              {doneText}
-            </span>
+            <span className="muted meeting-status meeting-status-done">{doneText}</span>
           ) : canEdit && transcription ? (
             <>
               <button type="button" className="button primary meeting-start" onClick={() => void begin(false)} disabled={quotaUsedUp}>
@@ -1120,7 +1121,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         )}
         {notice && <p className="meeting-notice">{notice}</p>}
         <div className="meeting-tabs">
-          <div className="meeting-tabs-list" role="tablist" aria-label={t("Besprechung", "Meeting")} onKeyDown={choiceKeys}>
+          <div className="meeting-tablist" role="tablist" aria-label={t("Besprechung", "Meeting")} onKeyDown={choiceKeys}>
             {(
               [
                 ["summary", t("Zusammenfassung", "Summary")],
@@ -1134,8 +1135,15 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             ))}
           </div>
           {!transcriptEmpty && (
-            <button type="button" className={`meeting-ask-toggle${askOpen ? " active" : ""}`} aria-expanded={askOpen} onClick={() => setAskOpen(!askOpen)}>
-              <ChatCircleText size={14} /> {t("Frag diese Besprechung", "Ask this meeting")}
+            <button
+              type="button"
+              className={`meeting-ask-toggle${askOpen ? " active" : ""}`}
+              aria-label={t("Frag diese Besprechung", "Ask this meeting")}
+              title={t("Frag diese Besprechung", "Ask this meeting")}
+              aria-expanded={askOpen}
+              onClick={() => setAskOpen(!askOpen)}
+            >
+              <ChatCircleText size={14} /> <span>{t("Frag diese Besprechung", "Ask this meeting")}</span>
             </button>
           )}
         </div>
@@ -1277,7 +1285,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           {hover.text}
         </div>
       )}
-      <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} preload="none" />
+      {/* The first kept recording; a time chip of a later one puts that in. */}
+      <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} src={status?.audio[0]?.url} preload="metadata" />
       <input
         ref={files}
         type="file"
@@ -1311,6 +1320,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         onClose={() => setCorrected(0)}
         title={t("Erneut transkribieren", "Transcribe again")}
         className="meeting-retranscribe"
+        footer={
+          <>
+            <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
+              {t("Ersetzen", "Replace")}
+            </button>
+            <button type="button" className="button primary" onClick={() => void retranscribe(false)} autoFocus>
+              {corrected === 1 ? t("Korrigierte Stelle behalten", "Keep the corrected passage") : t(`${corrected} korrigierte Stellen behalten`, `Keep ${corrected} corrected passages`)}
+            </button>
+          </>
+        }
       >
         <p>
           {corrected === 1
@@ -1323,36 +1342,28 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 `${corrected} passages of the transcript were corrected by hand. They are kept when transcribing again – or replaced by the new recognition.`,
               )}
         </p>
-        <div className="modal-actions">
-          <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
-            {t("Ersetzen", "Replace")}
-          </button>
-          <button type="button" className="button primary" onClick={() => void retranscribe(false)} autoFocus>
-            {corrected === 1 ? t("Korrigierte Stelle behalten", "Keep the corrected passage") : t(`${corrected} korrigierte Stellen behalten`, `Keep ${corrected} corrected passages`)}
-          </button>
-        </div>
       </Modal>
       <Modal sheet
         open={consentOpen}
         onClose={() => setConsentOpen(false)}
         title={t("Einwilligung", "Consent")}
         className="meeting-consent"
+        footer={
+          <>
+            <button type="button" className="button" onClick={playConsent}>
+              <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
+            </button>
+            <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
+              {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
+            </button>
+          </>
+        }
       >
         <p>{consentText}</p>
         <label className="meeting-consent-check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           {t("Alle, die transkribiert werden, haben zugestimmt", "Everyone being transcribed has agreed")}
         </label>
-        {/* Below the text, where they wrap: beside the title these two are
-            wider than the dialog and ran under the close button (#1249). */}
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={playConsent}>
-            <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
-          </button>
-          <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
-            {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
-          </button>
-        </div>
       </Modal>
       {resultsRequest && (
         <AiResultsPanel

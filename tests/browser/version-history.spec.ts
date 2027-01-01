@@ -69,7 +69,7 @@ test("version history marks manual versions and shows word-level changes since a
   // A single paragraph comes back; the editor gets it live.
   await diff.getByRole("button", { name: "Wiederherstellen: Der Hund bellt laut" }).click();
   await expect.poll(html, { timeout: 15000 }).toContain("Der Hund bellt laut");
-  await expect(changes.getByText(/1 Absatz\/Absätze wiederhergestellt/)).toBeVisible();
+  await expect(changes.getByText(/1 Absatz wiederhergestellt/)).toBeVisible();
   // The focus stays in the dialog when the pressed button is gone (#2025).
   expect(await changes.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await changes.getByRole("button", { name: "Schließen", exact: true }).click();
@@ -122,8 +122,8 @@ test("record versions show changes and compare two saved versions", async ({
       .snapshots.length as number;
   const save = async () => {
     const before = await saved();
-    await entry.getByTitle("Datensatz-Versionen").click();
-    const dialog = page.getByRole("dialog", { name: "Datensatz-Versionen" });
+    await entry.getByTitle("Versionen des Eintrags").click();
+    const dialog = page.getByRole("dialog", { name: "Versionen des Eintrags" });
     await dialog
       .getByRole("button", { name: "Aktuelle Version sichern" })
       .click();

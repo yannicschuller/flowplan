@@ -47,8 +47,31 @@ test("PDF preview in a document and the viewer", async ({ page }, info) => {
   await expect(viewer.locator("canvas.pdf-page")).toHaveCount(2);
   await expect.poll(() => viewer.locator("canvas.pdf-page").first().evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(300);
   await expect(viewer.getByRole("link", { name: "Herunterladen" })).toHaveAttribute("href", url);
-  await viewer.getByRole("button", { name: "Vergrößern" }).click();
-  if (info.project.name === "desktop") await expect(viewer).toContainText("125 %");
+  if (info.project.name === "desktop") {
+    await viewer.getByRole("button", { name: "Vergrößern" }).click();
+    await expect(viewer).toContainText("125 %");
+  } else {
+    // Phones: annotating, the download, "…" and closing, each for a finger,
+    // leave the file's name room; the rest is a sheet over the viewer.
+    const tools = viewer.locator(".pdf-viewer-actions").locator("button, a");
+    await expect(tools).toHaveCount(4);
+    for (const box of await tools.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect((await viewer.getByText("Angebot.pdf", { exact: true }).boundingBox())!.width).toBeGreaterThan(120);
+    const more = viewer.getByRole("button", { name: "Weitere Aktionen" });
+    await more.click();
+    const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
+    for (const name of ["Umbenennen", "Versionen", "Verkleinern"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    // By its class: under the open sheet the viewer has no role to be found by.
+    const wide = async () => (await page.locator(".pdf-viewer .pdf-page-wrap").first().boundingBox())!.width;
+    const before = await wide();
+    await menu.getByRole("menuitem", { name: "Vergrößern" }).click();
+    await expect(menu.getByRole("menuitem", { name: "Vergrößern" })).toContainText("125 %");
+    await expect.poll(async () => Math.round(((await wide()) / before) * 100)).toBe(125);
+    // Back closes the sheet, not the viewer.
+    await page.goBack();
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeVisible();
+  }
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -17,7 +17,7 @@ import { appCache, DOCUMENT_PERSIST_BYTES, pageKey, recordCachePolicy, rowKey, t
 import { parsePageLocation } from "@/lib/page-location";
 import { pageRequest, withPageRows } from "./page-rows";
 
-export const PREFETCH_HEADER = "X-Flowplan-Prefetch";
+const PREFETCH_HEADER = "X-Flowplan-Prefetch";
 export const INTENT_DELAY = 80;
 // Focus within this time of a press comes from the press.
 const PRESS_MS = 1000;

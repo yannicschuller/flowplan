@@ -17,7 +17,7 @@ import { recordCrumb } from "./public-nav";
 import { SHARE_COOKIE, shareProtection, shareState, withShareCookie } from "./share-access";
 import { publicFieldIds } from "./shared-content";
 import { recordScope, recordTitle } from "./record-share";
-import { htmlText } from "./search-index";
+import { excerptText } from "./search-index";
 import { publicBase } from "./public-pages";
 import type { Field, Row } from "./types";
 import { DEFAULT_APP_NAME, requestBrand, workspaceBrand } from "./branding";
@@ -34,7 +34,7 @@ export async function publicationPreview(
 ): Promise<{ description?: string; image?: string }> {
   const { page, pages } = context;
   const html = String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "");
-  const description = html ? excerpt(htmlText(await publishedHtml(html, token, pages))) : "";
+  const description = html ? excerpt(excerptText(await publishedHtml(html, token, pages))) : "";
   let image: string | undefined;
   const coverId = imageFileId(page.cover || "");
   if (coverId)
@@ -80,8 +80,7 @@ async function drawnImageOf(token: string, pageId: string) {
 
 const base: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 // `row`: the record of a published database the address names (?row=).
-export const publicationMetadata = async (token: string, pageId?: string, row?: string | string[]): Promise<Metadata> => await withReadMemo(() => metadataOf(token, pageId, row));
-async function metadataOf(token: string, pageId?: string, row?: string | string[]): Promise<Metadata> {
+export async function publicationMetadata(token: string, pageId?: string, row?: string | string[]): Promise<Metadata> {
   let unlock: string | undefined;
   try {
     unlock = (await cookies()).get(SHARE_COOKIE)?.value;
@@ -183,6 +182,17 @@ async function openMetadata(token: string, pageId?: string, rowId?: string): Pro
       : {}),
     ...(customHost ? { metadataBase: new URL(`https://${customHost}`), robots: { index: true, follow: true } } : {}),
   };
+}
+
+// The logo and the name at the head of a public page (components/public-brand.tsx):
+// a workspace's, or without one the host's or the instance's.
+export async function brandHead(workspaceId?: string | null): Promise<{ logo: string | null; name: string }> {
+  if (workspaceId) {
+    const { logo, siteName } = await publicBranding(workspaceId);
+    return { logo, name: siteName };
+  }
+  const brand = await requestBrand();
+  return { logo: brand?.logo ?? null, name: brand?.name || brand?.appName || DEFAULT_APP_NAME };
 }
 
 // What a public page of a workspace shows of branding (#1127): the

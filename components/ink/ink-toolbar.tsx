@@ -30,10 +30,21 @@ import { INK_TOOL_KEYS, type InkEditor } from "./use-ink-editor";
 import { InkCustomColor } from "./ink-style-picker";
 import { FavoriteChips, InkPanel } from "./ink-panel";
 import { RulerToggle } from "./shape-panel";
+import { fadeAtEnd } from "../scroll-fade";
 import { useBackLayer } from "../use-back-layer";
 
 // Tools with a panel of their own (tap the tool in hand again).
 const PANEL_TOOLS: InkTool[] = ["pen", "highlighter", "text", "eraser", "shape"];
+
+// Phones: the row scrolls, its end (save, done) stays. A button that lies half
+// under that end or the fade before it comes out whole.
+function reveal(bar: HTMLElement, button: Element) {
+  const { left, right } = button.getBoundingClientRect(),
+    row = bar.getBoundingClientRect();
+  const end = (bar.querySelector(":scope > .ink-end")?.getBoundingClientRect().left ?? row.right) - 28,
+    start = row.left + 8;
+  if (right > end || left < start) bar.scrollBy({ left: right > end ? right - end : left - start });
+}
 
 export function InkToolbar({
   editor,
@@ -54,6 +65,15 @@ export function InkToolbar({
   const [panel, setPanel] = useState<"tool" | "gear" | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => fadeAtEnd(bar.current), []);
+  // When the bar opens, the pen in hand is whole. After a press the row stays:
+  // it would slide from under a finger that taps the same tool again.
+  const pressed = useRef(false);
+  useEffect(() => {
+    const chosen = bar.current?.querySelector(":scope > .ink-group > .ink-preset.active");
+    if (chosen && !pressed.current) reveal(bar.current!, chosen);
+  }, [editor.favorite]);
   useEffect(() => {
     if (!panel) return;
     const close = (event: PointerEvent) => {
@@ -99,7 +119,18 @@ export function InkToolbar({
       ? [t("Kleine Schrift", "Small text"), t("Mittlere Schrift", "Medium text"), t("Große Schrift", "Large text")][i]
       : [t("Fein", "Fine||pen width"), t("Mittel", "Medium"), t("Breit", "Bold||pen width")][i];
   return (
-    <div className="ink-toolbar" role="toolbar" aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}>
+    <div
+      className="ink-toolbar"
+      ref={bar}
+      onClick={(e) => {
+        pressed.current = true;
+        const button = (e.target as Element).closest("button");
+        // Not one in a sheet or dialog opened here.
+        if (button && e.currentTarget.contains(button) && !button.closest(".ink-menu, .ink-end")) reveal(e.currentTarget, button);
+      }}
+      role="toolbar"
+      aria-label={label || t("Werkzeuge zum Anmerken", "Annotation tools")}
+    >
       <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} className="ink-group" onKeyDown={choiceKeys}>
         {tools.map(([id, label, icon]) => {
           const on = editor.tool === id;

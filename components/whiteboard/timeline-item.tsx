@@ -18,6 +18,7 @@ import { todayKey } from "@/lib/database-timeline";
 import { parseTimeline, timelineScales, type TimelineData, type TimelineBar } from "@/lib/whiteboard-diagram-model";
 import {
   barColors,
+  barPaint,
   barSvg,
   boundPatch,
   boundTimeline,
@@ -173,7 +174,7 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
           onPointerCancel={end}
         >
           <title>{`${bar.title} · ${bar.start} – ${bar.end}`}</title>
-          <g dangerouslySetInnerHTML={{ __html: colors.markup(barSvg(bar)) }} />
+          <g dangerouslySetInnerHTML={{ __html: colors.markup(barSvg(bar), Object.values(barPaint(bar))) }} />
           {editable && (
             <>
               <rect className="wb-timeline-grip" x={bar.x} y={bar.y} width={Math.min(8, bar.w / 3)} height={bar.h} onPointerDown={(e) => begin(e, bar, "resize-start")} />
@@ -294,7 +295,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                 else save({ source: { pageId, startField: "" } as never });
               }}
             >
-              <option value="">{t("Eigene Balken auf dem Board", "Own bars on the board")}</option>
+              <option value="">{t("Eigene Balken auf dem Board", "Its own bars on the board")}</option>
               {databases.map((p) => (
                 <option key={p.id} value={p.id}>
                   {t("Datenbank", "Database")}: {p.title || t("Ohne Titel", "Untitled")}
@@ -374,15 +375,15 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                     </button>
                   </div>
                 ))}
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={data.lanes.length >= 40}
-                  onClick={() => save((now) => ({ lanes: [...now.lanes, { id: newId("l", now.lanes), name: t(`Spur ${now.lanes.length + 1}`, `Lane ${now.lanes.length + 1}`) }] }))}
-                >
-                  <Plus size={14} /> {t("Spur hinzufügen", "Add lane")}
-                </button>
               </div>
+              <button
+                type="button"
+                className="text-button"
+                disabled={data.lanes.length >= 40}
+                onClick={() => save((now) => ({ lanes: [...now.lanes, { id: newId("l", now.lanes), name: t(`Spur ${now.lanes.length + 1}`, `Lane ${now.lanes.length + 1}`) }] }))}
+              >
+                <Plus size={14} /> {t("Spur hinzufügen", "Add lane")}
+              </button>
               <div className="wb-timeline-rows" role="list" aria-label={t("Balken", "Bars")}>
                 {data.bars.map((bar) => (
                   <div key={bar.id} role="listitem" className="wb-timeline-row bar">
@@ -416,22 +417,22 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                     </button>
                   </div>
                 ))}
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={data.bars.length >= 400}
-                  onClick={() =>
-                    save((now) => ({
-                      bars: [
-                        ...now.bars,
-                        { id: newId("b", now.bars), lane: now.lanes[0]?.id || "", title: t("Neuer Balken", "New bar"), start: now.start, end: now.end < addDays(now.start, 13) ? now.end : addDays(now.start, 13), color: barColors[now.bars.length % barColors.length] },
-                      ],
-                    }))
-                  }
-                >
-                  <Plus size={14} /> {t("Balken hinzufügen", "Add bar")}
-                </button>
               </div>
+              <button
+                type="button"
+                className="text-button"
+                disabled={data.bars.length >= 400}
+                onClick={() =>
+                  save((now) => ({
+                    bars: [
+                      ...now.bars,
+                      { id: newId("b", now.bars), lane: now.lanes[0]?.id || "", title: t("Neuer Balken", "New bar"), start: now.start, end: now.end < addDays(now.start, 13) ? now.end : addDays(now.start, 13), color: barColors[now.bars.length % barColors.length] },
+                    ],
+                  }))
+                }
+              >
+                <Plus size={14} /> {t("Balken hinzufügen", "Add bar")}
+              </button>
             </>
           )}
         </fieldset>

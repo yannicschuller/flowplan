@@ -19,6 +19,7 @@ import {
   pickRange,
   rangePart,
   startOfWeek,
+  isoWeekdayOrder,
   weekdayOrder,
   withDayPart,
 } from "../lib/date-grid";
@@ -72,6 +73,9 @@ test("weeks of a month: full rows of seven, starting on Monday or Sunday", () =>
     }
   assert.deepEqual(weekdayOrder("monday"), [1, 2, 3, 4, 5, 6, 0]);
   assert.deepEqual(weekdayOrder("sunday"), [0, 1, 2, 3, 4, 5, 6]);
+  // The weekday buttons of a repeat rule count Monday as 1 (#2060).
+  assert.deepEqual(isoWeekdayOrder("monday"), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(isoWeekdayOrder("sunday"), [7, 1, 2, 3, 4, 5, 6]);
 });
 
 test("the journal's and the sidebar's month grids are the shared weeks with gaps", () => {

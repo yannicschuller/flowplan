@@ -150,8 +150,8 @@ export function recordMenu(t: T, a: RecordMenuActions, exports: RecordMenuEntry[
           a.unschedule && { id: "unschedule", icon: <CalendarX />, label: t("Termin entfernen", "Unschedule"), run: a.unschedule },
         ],
         [
-          icon && { id: "icon", icon: <Smiley />, label: icon.set ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: icon.run },
-          cover && { id: "cover", icon: <ImageIcon />, label: cover.set ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: cover.run },
+          icon && { id: "icon", icon: <Smiley />, label: icon.set ? t("Symbol ändern …", "Change icon …") : t("Symbol hinzufügen …", "Add icon …"), run: icon.run },
+          cover && { id: "cover", icon: <ImageIcon />, label: cover.set ? t("Cover ändern …", "Change cover …") : t("Cover hinzufügen …", "Add cover …"), run: cover.run },
           access && { id: "access", icon: <UsersThree />, label: t("Rechte des Eintrags", "Record permissions"), checked: access.on, run: access.run },
           arrange && { id: "arrange", icon: <ArrowsDownUp />, label: t("Eigenschaften anordnen", "Arrange properties"), checked: arrange.on, run: arrange.run },
           layout && { id: "layout", icon: <SlidersHorizontal />, label: t("Layout anpassen", "Adjust layout"), checked: layout.on, run: layout.run },

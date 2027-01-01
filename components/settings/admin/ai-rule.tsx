@@ -142,7 +142,7 @@ export function choiceText(policy: ModelPolicy, t: T) {
 // Where a model comes from, in a few words.
 export function modelSource(policy: ModelPolicy | null, t: T, groupNames: Record<string, string> = {}) {
   if (!policy || policy.source === "instance") return t("Standard der Instanz", "Instance default");
-  if (policy.source === "user") return policy.model === policy.default ? t("Standard der Instanz (fest)", "Instance default (fixed)") : t("eigene Einstellung", "own setting");
+  if (policy.source === "user") return policy.model === policy.default ? t("Standard der Instanz (fest)", "Instance default (fixed)") : t("eigene Einstellung", "custom setting");
   if (policy.source === "role") {
     const role = ROLE_NAMES[policy.target || ""];
     return role ? t(`Rolle ${role[0]}`, `role ${role[1]}`) : t("Rolle", "role");
@@ -331,7 +331,7 @@ export function AiRulePanel({ scope, target, name, className = "" }: { scope: Sc
                 }}
               >
                 <option value="inherit">{scope === "user" ? t("Geerbt", "Inherited") : t("Keine Grenze der Gruppe", "No group limit")}</option>
-                <option value="own">{t("Eigene Grenzen", "Own limits")}</option>
+                <option value="own">{t("Eigene Grenzen", "Custom limits")}</option>
                 <option value="exempt">{t("Ausgenommen", "Exempt")}</option>
               </Select>
             </span>

@@ -47,6 +47,7 @@ import {
   sortChipLabel,
   canHideField,
   viewHiddenFields,
+  viewToolsOf,
 } from "@/lib/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/lib/types";
 import { hasSortByChoice, sortByOf, type SortBy } from "@/lib/sort-by";
@@ -109,14 +110,10 @@ export function DatabaseToolbarChips({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  // Reading (and anyone who may not change the view): Group, Properties
-  // and the view's settings would only open disabled panels – they are left
-  // out instead (#1347); filter, sort and search stay to look at.
-  const groupable = editable && ["table", "list", "board", "gallery"].includes(view.type);
-  // A study view orders its cards by the schedule and studies its filtered
-  // rows whatever is searched: sorting and searching do nothing there.
-  const study = view.type === "study";
-  const propertiesShown = editable && ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+  const tools = viewToolsOf(view.type, editable);
+  const groupable = tools.includes("group"),
+    study = !tools.includes("sort"),
+    propertiesShown = tools.includes("properties");
   const name = (base: string, chip: { label: string; active: boolean }) =>
     chip.active ? `${base} · ${chip.label}` : base;
   return (
@@ -400,12 +397,12 @@ export function FilterChipBody({
       {conditions.length > 1 && (
         <Select
           className="chip-join"
-          aria-label={t("Verknüpfung", "Link")}
+          aria-label={t("Verknüpfung der Bedingungen", "How conditions combine")}
           value={draft.join}
           onChange={(e) => change({ ...draft, join: e.target.value as "and" | "or" })}
         >
-          <option value="and">{t("Alle Bedingungen treffen zu (UND)", "All conditions apply (AND)")}</option>
-          <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
+          <option value="and">{t("Alle Bedingungen (UND)", "All conditions (AND)")}</option>
+          <option value="or">{t("Mindestens eine (ODER)", "Any condition (OR)")}</option>
         </Select>
       )}
       {conditions.length === 0 && (
@@ -544,11 +541,14 @@ export function SortChipBody({
   fields,
   editable,
   updateView,
+  phone = false,
 }: {
   view: View;
   fields: Field[];
   editable: boolean;
   updateView: (patch: Partial<View>) => Promise<unknown>;
+  // In the phone's sheet: added like a filter's condition.
+  phone?: boolean;
 }) {
   const t = useT();
   const unused = fields.find((f) => !view.sorts.some((s) => s.field === f.id)) || fields[0];
@@ -626,13 +626,13 @@ export function SortChipBody({
       <div className="chip-panel-actions">
         <button
           type="button"
-          className="button compact"
+          className={phone ? "phone-add-condition" : "button compact"}
           disabled={view.sorts.length >= 20}
           onClick={() =>
             updateView({ sorts: [...view.sorts, { field: unused.id, direction: "asc" }] })
           }
         >
-          <Plus size={14} />
+          <Plus size={phone ? 16 : 14} />
           {t("Sortierung hinzufügen", "Add sorting")}
         </button>
         {view.sorts.length > 0 && (
@@ -783,7 +783,7 @@ export function GroupChipBody({
 }
 
 // Visible properties of the view; order and widths stay in the settings.
-function PropertiesChipBody({
+export function PropertiesChipBody({
   view,
   fields,
   editable,

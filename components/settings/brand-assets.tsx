@@ -88,7 +88,7 @@ export function BrandAssetRow({
               }}
             />
             <button type="button" className="button compact" disabled={busy} onClick={() => input.current?.click()}>
-              <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Hochladen", "Upload")}
+              <UploadSimple aria-hidden /> {busy ? t("Wird hochgeladen …", "Uploading …") : t("Hochladen", "Upload")}
             </button>
             {url && (
               <button type="button" className="button compact" disabled={busy} onClick={async () => {

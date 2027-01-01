@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { PaperPlaneRight } from "@phosphor-icons/react";
 import type { ChannelSummary } from "@/lib/chat";
 import type { ChatMessage } from "@/lib/chat-client";
+import { counted } from "@/lib/counted";
 import { useT } from "../i18n";
 import { LoadState } from "../load-state";
 import { api, reportError } from "../ui";
@@ -86,7 +87,7 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
             <li key={m.id} className={m.author?.id === self.id ? "mine" : undefined}>
               <span className="call-chat-name">{m.author?.id === self.id ? t("Du", "You") : (m.author?.name ?? t("Gelöschtes Konto", "Deleted account"))}</span>
               <span className="call-chat-text">
-                {m.text ? <ChatText text={m.text} refs={page?.refs ?? NO_REFS} me={self.id} people={NO_PEOPLE} pages={NO_PAGES} /> : t(`${m.attachments.length} Datei(en)`, `${m.attachments.length} file(s)`)}
+                {m.text ? <ChatText text={m.text} refs={page?.refs ?? NO_REFS} me={self.id} people={NO_PEOPLE} pages={NO_PAGES} /> : counted(t, "files", m.attachments.length)}
               </span>
             </li>
           ))}
@@ -101,7 +102,7 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
           }}
           size="sm"
         >
-          <p className="call-hint subtle">{t("Lädt …", "Loading …")}</p>
+          <p className="call-hint subtle">{t("Wird geladen …", "Loading …")}</p>
         </LoadState>
       ) : mayWrite && page.channel.mayPost ? (
         <form

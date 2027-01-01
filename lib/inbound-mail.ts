@@ -37,7 +37,11 @@ import { takeAnonymousBudget } from "./anonymous-budget";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { openSecret, sealSecret } from "./secret-box";
 import { claimOnce } from "./replay-guard";
-import { ct } from "./content-locale";
+import { contentLocale, ct, withContentLocale } from "./content-locale";
+import { localeTag } from "./i18n";
+import { withClock } from "./clock-pref";
+import { deviceZone, userClockHours } from "./user-clock";
+import { userLocale } from "./user-locale";
 import { addresses, parseHeaders, parseMime, parseDate, type MimeAttachment } from "./mime-parse";
 import { ImapClient, type ImapOptions } from "./imap";
 import type { Field, Identity, Page } from "./types";
@@ -644,6 +648,11 @@ const sqlTime = (date: Date) => date.toISOString().slice(0, 19).replace("T", " "
 export async function receiveInboundMail(token: string, mail: InboundMail, now = Date.now(), via: "http" | "imap" = "http"): Promise<ReceiveResult> {
   const address = await inboundAddressByToken(token);
   if (!address) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
+  // No request of a reader here: what the server writes into the record or
+  // page is in the language of the person whose address it is.
+  return await withContentLocale(await userLocale(address.created_by), () => receiveFor(address, mail, now, via));
+}
+async function receiveFor(address: AddressRow, mail: InboundMail, now: number, via: "http" | "imap"): Promise<ReceiveResult> {
   await takeRate(address.id, now);
   const from = (mail.from || "").trim().toLowerCase();
   const messageId = (mail.messageId || "").trim().slice(0, 500) || `sha256:${hash([from, mail.subject, mail.date?.toISOString() || "", mail.text, mail.html].join("\n"))}`;
@@ -819,6 +828,13 @@ export async function decideInboundReview(user: Identity, raw: unknown) {
   return { ok: true as const, ...result };
 }
 
+// When the mail was sent, in the zone of the person's device (else the
+// server's). The zone is named: others read the record as well.
+async function mailDate(date: Date, userId: string) {
+  const locale = contentLocale();
+  const options = withClock({ year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }, await userClockHours(userId, locale));
+  return new Intl.DateTimeFormat(localeTag(locale), { ...options, timeZone: (await deviceZone(userId)) ?? undefined, timeZoneName: "short" }).format(date);
+}
 async function storeMail(address: AddressRow, mail: InboundMail, from: string, messageId: string, now: number, skippedBefore: string[] = []): Promise<ReceiveResult> {
   const user = await creatorIdentity(address.created_by);
   const target = await one<Page>("SELECT * FROM pages WHERE id=?", address.page_id);
@@ -854,7 +870,7 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
   const rest = stored.filter((a) => !used.has(a.url));
   const listed = database && filesField ? [] : rest;
   const date = mail.date && mail.date.getTime() <= now ? mail.date : new Date(now);
-  const meta = `<p><strong>${esc(ct("Von", "From"))}:</strong> ${esc(from)}<br><strong>${esc(ct("Datum", "Date"))}:</strong> ${esc(date.toISOString().slice(0, 16).replace("T", " "))} UTC</p>`;
+  const meta = `<p><strong>${esc(ct("Von", "From"))}:</strong> ${esc(from)}<br><strong>${esc(ct("Datum", "Date"))}:</strong> ${esc(await mailDate(date, user.id))}</p>`;
   const attachmentsHtml = listed.length
     ? `<hr><p><strong>${esc(ct("Anhänge", "Attachments"))}</strong></p>` +
       listed.map((a) => (a.mime.startsWith("image/") ? `<p><img src="${a.url}" alt="${esc(a.filename)}"></p>` : `<p><a href="${a.url}">${esc(a.filename)}</a></p>`)).join("")

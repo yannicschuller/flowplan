@@ -71,6 +71,7 @@ import {
   publicLayout,
   publicMonth,
 } from "./public-views";
+import { PublicViewTabs } from "./public-view-tabs";
 import { mapAsync } from "../lib/each-async";
 import { recordScope } from "@/lib/record-share";
 import { renderPublicRecord } from "./public-record";
@@ -91,8 +92,8 @@ import { appOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 import { pageRole } from "@/lib/permissions";
 import { compactHeaderOn } from "@/lib/compact-header";
-import { publicBranding } from "@/lib/publication-meta";
-import { requestBrand } from "@/lib/branding";
+import { brandHead, publicBranding } from "@/lib/publication-meta";
+import { PublicBrand } from "./public-brand";
 import { smallPictureUrl } from "@/lib/small-picture-address";
 
 // A property value on a published page; formatted text (#126) with its
@@ -149,10 +150,7 @@ export async function PublishedPage(props: PublishedPageProps) {
     const t = await serverT();
     return (
       <main className="public-page share-gate">
-        <a href="/" className="public-brand">
-          {/* The host's or the instance's own logo (#1127), else Flowplan's name. */}
-          <PublicBrandLogo logo={(await requestBrand())?.logo ?? null} alt={t("Startseite", "Home")} /> <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
-        </a>
+        <PublicBrand brand={await brandHead()} place={t("Geteilte Seite", "Shared page")} />
         <section className="share-gate-card">
           {state === "expired" ? (
             <>
@@ -217,9 +215,7 @@ async function renderPublishedPage({
   if (await moduleOff(pageModule(page)))
     return (
       <main className="public-page">
-        <a className="public-brand" href="/">
-          flowplan
-        </a>
+        <PublicBrand brand={await brandHead(root.workspace_id)} />
         <h1>{page.title || t("Ohne Titel", "Untitled")}</h1>
         <p>{t("Diese Seite ist nicht verfügbar: Seiten dieser Art sind auf dieser Instanz ausgeschaltet.", "This page is not available: pages of this kind are switched off on this instance.")}</p>
       </main>
@@ -366,6 +362,12 @@ async function renderPublishedPage({
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
   const moreHref = viewHref(href(page.id), { ...viewState, show: String(show + PUBLIC_RECORDS) });
   const more = <MoreRecords left={records.length - show} href={`${moreHref}#more`} t={t} />;
+  const viewTabs = publicViews.length > 1 && (
+    <PublicViewTabs
+      label={t("Ansichten", "Views")}
+      tabs={publicViews.map((v) => ({ id: v.id, name: v.name, href: `${href(page.id)}?view=${encodeURIComponent(v.id)}`, active: v.id === activeView?.id }))}
+    />
+  );
   // A record opened from one of the views (its address names it, #393):
   // "← Back to <view>" with the same month, scale and scroll position.
   const fromView = record && d && viewId && activeView?.id === viewId ? activeView : undefined;
@@ -454,11 +456,12 @@ async function renderPublishedPage({
             <img src={branding.logo} alt={branding.own ? branding.workspaceName : siteTitle} />
             {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
-        ) : (
+        ) : customHost ? (
           <a href="/" className="public-brand">
-            {customHost ? siteTitle : "flowplan"}{" "}
-            {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
+            {siteTitle}
           </a>
+        ) : (
+          <PublicBrand brand={{ logo: null, name: branding.siteName }} place={t("Geteilte Seite", "Shared page")} />
         )}
         <PublicThemeToggle />
       </header>
@@ -543,19 +546,7 @@ async function renderPublishedPage({
         // without icon and cover.
         <div className="public-compact-head">
           <h1 id="page-title" tabIndex={-1}>{page.title}</h1>
-          {publicViews.length > 1 && (
-            <nav className="public-views" aria-label={t("Ansichten", "Views")}>
-              {publicViews.map((v) => (
-                <a
-                  key={v.id}
-                  href={`${href(page.id)}?view=${encodeURIComponent(v.id)}`}
-                  aria-current={v.id === activeView?.id ? "page" : undefined}
-                >
-                  {v.name}
-                </a>
-              ))}
-            </nav>
-          )}
+          {viewTabs}
         </div>
       ) : !record && look.pageIcon === "inline" ? (
         // "Neben dem Titel" (#214, #526, app/page-icon-inline.css).
@@ -571,19 +562,7 @@ async function renderPublishedPage({
           <h1 id="page-title" tabIndex={-1}>{record ? cellText(record.cells["title"]) : page.title}</h1>
         </>
       )}
-      {d && !record && !compactHead && publicViews.length > 1 && (
-        <nav className="public-views" aria-label={t("Ansichten", "Views")}>
-          {publicViews.map((v) => (
-            <a
-              key={v.id}
-              href={`${href(page.id)}?view=${encodeURIComponent(v.id)}`}
-              aria-current={v.id === activeView?.id ? "page" : undefined}
-            >
-              {v.name}
-            </a>
-          ))}
-        </nav>
-      )}
+      {d && !record && !compactHead && viewTabs}
       {page.kind === "folder" ? (
         <PublicFolder
           {...await publicFolder(token, page, publicFolderState(query))}
@@ -1057,12 +1036,4 @@ async function publicStudySection({
       memberHref={memberHref}
     />
   );
-}
-
-// The logo of a page before its content is known (a link's password or
-// end): the host's or the instance's own (#1127), else Flowplan's name.
-function PublicBrandLogo({ logo, alt }: { logo: string | null; alt: string }) {
-  if (!logo) return <>flowplan</>;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className="public-brand-logo" src={logo} alt={alt} />;
 }

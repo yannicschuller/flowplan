@@ -642,7 +642,9 @@ export function KeyboardShortcuts({
                             <ArrowCounterClockwise size={15} />
                           </button>
                         )}
-                        {map[action].length > 0 && (
+                        {map[action].length === 0 ? (
+                          <span className="icon-button shortcut-no-remove" aria-hidden="true"><X size={15} /></span>
+                        ) : (
                           <button
                             type="button"
                             className="icon-button"

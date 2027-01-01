@@ -5,17 +5,16 @@
 // select property in its option order (or not grouped); the done records
 // folded into "Erledigt (n)" at the end of each group or of the view; a
 // "+ Hinzufügen" line per group (Enter creates the record with the group's
-// value and the view's filter values); "Erledigte löschen" and "Alle wieder
-// öffnen" for the done records. Mobile first: the lines are tall enough to
-// hit with a thumb. Ticking, adding and deleting go through the database
-// view's record changes, so they wait in the offline queue without a
-// connection (#370). Loaded only when a database shows this view.
+// value and the view's filter values); "Erledigte in den Papierkorb" and
+// "Alle wieder öffnen" for the done records. Mobile first: the lines are
+// tall enough to hit with a thumb. Ticking, adding and deleting go through
+// the database view's record changes, so they wait in the offline queue
+// without a connection (#370). Loaded only when a database shows this view.
 import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { showNotice } from "./ui";
 import { usePhoneGroupFolds } from "./database-phone";
-import { cellText } from "@/lib/cell-text";
 import {
   checklistGroupField,
   canTick,
@@ -52,6 +51,7 @@ export default function DatabaseChecklist({
   editable,
   readOnlyFields,
   display,
+  titleText,
   onOpen,
   onTick,
   onAdd,
@@ -75,6 +75,7 @@ export default function DatabaseChecklist({
   editable: boolean;
   readOnlyFields?: string[];
   display: (row: Row, field: Field) => ReactNode;
+  titleText: (row: Row) => string;
   onOpen: (id: string) => void;
   onTick: (row: Row, ticked: boolean) => Promise<unknown> | void;
   // A new record from a group's add line (title and group value).
@@ -131,7 +132,7 @@ export default function DatabaseChecklist({
     focusSoon(next, box);
   };
   const line = (row: Row, groupKey: string | undefined, ticked: boolean) => {
-    const title = cellText(row.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled");
+    const title = titleText(row) || t("Ohne Titel", "Untitled");
     const tickable = canTick(row, who, rule);
     const shown = meta.filter((f) => !empty(row.cells[f.id]));
     const events = rowEvents(row, groupKey);
@@ -207,7 +208,7 @@ export default function DatabaseChecklist({
             )}
             {deletable.length > 0 && (
               <button type="button" className="button compact danger" onClick={() => onBulk("delete", deletable)}>
-                <Trash size={14} aria-hidden /> {t("Erledigte löschen", "Delete completed")}
+                <Trash size={14} aria-hidden /> {t("Erledigte in den Papierkorb", "Move completed to trash")}
               </button>
             )}
           </div>

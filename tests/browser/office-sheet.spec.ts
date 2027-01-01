@@ -113,6 +113,20 @@ async function data(page: Page, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+test("the path above a workbook names its folder and the page above it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A phone folds the path to its last part.");
+  const { boot, command, file, end } = await workbook(page, info.project.name);
+  const above = `Haushalt ${Date.now()}`;
+  const { id: parent } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "document", title: above });
+  const { id: folder } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: parent, kind: "folder", title: "Belege" });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: folder, kind: "sheet", name: "Kosten" } });
+  await page.goto(`/#office/${((await made.json()) as typeof file).id}`);
+  await ready(page);
+  await expect(page.getByRole("navigation", { name: "Pfad" }).getByRole("link")).toHaveText([above, "Belege"]);
+  await end();
+  await command({ action: "page.delete", pageId: parent });
+});
+
 test("text from an input method goes into a cell that is only selected", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "a finger opens the cell first");
   const { file, end } = await workbook(page, info.project.name);
@@ -141,6 +155,9 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
   await data(page, /^Bedingte Formatierung/);
   await page.getByRole("button", { name: "Neue Regel" }).click();
   await expect(page.getByRole("textbox", { name: "Zellbereich", exact: true })).toHaveValue("A1:A2");
+  // The two colours stay side by side.
+  const colours = await page.locator(".sheet-letters .sheet-color").evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
+  expect(colours).toEqual([colours[0], colours[0]]);
   // Without a value it says so and stays.
   await page.getByRole("button", { name: "Regel speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Hier fehlt noch ein Wert." })).toBeVisible();
@@ -439,18 +456,6 @@ test("a cell still being written survives a reload, and a new version from outsi
   await end();
 });
 
-test("on a phone Data and Find and replace are in view beside the scrolling tools", async ({ page }, info) => {
-  test.skip(info.project.name !== "mobile", "Phones only.");
-  const { file, end } = await workbook(page, info.project.name);
-  await page.goto(`/#office/${file.id}`);
-  await ready(page);
-  await expect(tools(page).getByRole("button", { name: "Daten", exact: true })).toBeInViewport({ ratio: 1 });
-  const find = tools(page).getByRole("button", { name: /^Suchen und ersetzen/ });
-  await expect(find).toBeInViewport({ ratio: 1 });
-  expect((await find.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await end();
-});
-
 test("the grid is no trap: Escape, then Tab leaves it; a screen reader hears the cell", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a keyboard");
   test.setTimeout(90_000);
@@ -482,5 +487,17 @@ test("the grid is no trap: Escape, then Tab leaves it; a screen reader hears the
   await page.keyboard.press("Escape");
   await page.keyboard.press("Shift+Tab");
   await expect(name).toBeFocused();
+  await end();
+});
+
+test("on a phone Data and Find and replace are in view beside the scrolling tools", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await expect(tools(page).getByRole("button", { name: "Daten", exact: true })).toBeInViewport({ ratio: 1 });
+  const find = tools(page).getByRole("button", { name: /^Suchen und ersetzen/ });
+  await expect(find).toBeInViewport({ ratio: 1 });
+  expect((await find.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await end();
 });

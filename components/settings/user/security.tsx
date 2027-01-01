@@ -152,7 +152,7 @@ function checkText(c: SecurityCheck, t: T): { title: string; text: string; link?
       return c.state === "ok"
         ? { title: t("API-Tokens sind aufgeräumt", "API tokens are tidy"), text: t("Alle haben ein Ablaufdatum und werden benutzt.", "All have an end date and are in use.") }
         : {
-            title: t(`${n} API-Tokens ohne Ablauf oder ungenutzt`, `${n} API tokens without end or unused`),
+            title: n === 1 ? t("1 API-Token ohne Ablauf oder ungenutzt", "1 API token without end or unused") : t(`${n} API-Tokens ohne Ablauf oder ungenutzt`, `${n} API tokens without end or unused`),
             text: t("Tokens ohne Ablaufdatum oder seit drei Monaten ungenutzt besser widerrufen.", "Better revoke tokens without an end date or unused for three months."),
             link: [settingsHash({ area: "settings", section: "api" }), t("Tokens ansehen", "See tokens")],
           };

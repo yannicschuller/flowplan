@@ -2109,7 +2109,7 @@
       },
       "description": {
         "de": "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.",
-        "en": "Take templates from the marketplace and add own block types.",
+        "en": "Take templates from the marketplace and add custom block types.",
         "fr": "Reprendre des modèles du marketplace et ajouter vos propres types de blocs.",
         "pl": "Pobieraj szablony z marketplace i dodawaj własne typy bloków.",
         "pt": "Usar modelos do marketplace e adicionar tipos de blocos próprios.",

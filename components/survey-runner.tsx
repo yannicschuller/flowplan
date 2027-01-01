@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
+import { Select } from "./select";
 import { choiceKeys, tabStop } from "./choice-keys";
 import { focusSoon, useAfterMove } from "./focus-after";
 import { describedBy, FormFiles, QuestionLegend } from "./form-questions";
@@ -353,7 +354,7 @@ function Answer({
     case "dropdown":
       return (
         <div className="survey-dropdown">
-          <select aria-label={label} aria-describedby={described} disabled={disabled} value={otherOn ? "@other" : typeof value === "string" ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
+          <Select aria-label={label} aria-describedby={described} disabled={disabled} value={otherOn ? "@other" : typeof value === "string" ? value : ""} onChange={(e) => (e.target.value === "@other" ? (setOtherOn(true), set("")) : (setOtherOn(false), set(e.target.value)))}>
             <option value="">{t("Bitte wählen …", "Please choose …")}</option>
             {options.map((o) => (
               <option key={o} value={o}>
@@ -361,7 +362,7 @@ function Answer({
               </option>
             ))}
             {q.other && <option value="@other">{t("Andere …", "Other …")}</option>}
-          </select>
+          </Select>
           {otherOn && <input aria-label={t(`${label}: andere Antwort`, `${label}: other answer`)} maxLength={300} disabled={disabled} value={otherValue} onChange={(e) => set(e.target.value)} />}
         </div>
       );

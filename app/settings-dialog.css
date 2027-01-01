@@ -21,6 +21,22 @@
 .sd-form {
   display: contents;
 }
+/* Without a footer: a soft edge above the strip the round corners need
+   (--modal-edge, app/globals.css), not a cut. It lies in the dialog's bottom
+   padding, so nothing is below it at the end. */
+@media (min-width: 601px) {
+  .modal.sd-dialog:not(:has(.sd-footer))::after {
+    content: "";
+    position: sticky;
+    bottom: calc(-1 * var(--modal-pad-bottom));
+    z-index: 1;
+    flex: none;
+    height: var(--modal-pad-bottom);
+    margin-bottom: calc(-1 * var(--modal-pad-bottom));
+    background: linear-gradient(to top, var(--modal-bg), transparent);
+    pointer-events: none;
+  }
+}
 .sd-layout {
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
@@ -183,6 +199,7 @@
 /* Free content in a group (a list, an embedded control). */
 .sd-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
   padding: 12px 16px;
@@ -207,9 +224,9 @@ input.sd-switch {
   border: 0;
   border-radius: var(--radius-full);
   background:
-    radial-gradient(circle at 11px 50%, var(--muted) 7.5px, transparent 8.5px),
-    var(--hover);
-  box-shadow: inset 0 0 0 1px var(--muted);
+    radial-gradient(circle at 11px 50%, var(--bg) 7.5px, transparent 8.5px),
+    var(--switch-off);
+  box-shadow: none;
   cursor: pointer;
   transition: background-position var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out);
 }
@@ -217,7 +234,6 @@ input.sd-switch:checked {
   background:
     radial-gradient(circle at 27px 50%, var(--bg) 7.5px, transparent 8.5px),
     var(--blue);
-  box-shadow: none;
 }
 input.sd-switch:disabled {
   opacity: var(--disabled-opacity);
@@ -226,9 +242,6 @@ input.sd-switch:disabled {
 input.sd-switch:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-}
-input.sd-switch:focus:not(:checked) {
-  box-shadow: inset 0 0 0 1px var(--muted);
 }
 /* Saving: at a group's foot, sticky while the dialog scrolls: at the
    dialog's very edge, or the rows showed again below it in the dialog's
@@ -385,7 +398,7 @@ input.sd-switch:focus:not(:checked) {
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  border: 1.5px solid var(--border);
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
   background: var(--bg);
 }
@@ -428,6 +441,11 @@ input.sd-switch:focus:not(:checked) {
 :is(.sd-choices, .sd-segmented)[data-disabled] :is(label, input) {
   cursor: default;
 }
+/* More choices than a phone is wide take a second line. */
+.sd-segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 .sd-segmented label:has(input:focus-visible) {
   outline: 2px solid var(--blue);
 }
@@ -466,6 +484,7 @@ input.sd-switch:focus:not(:checked) {
     position: static;
     display: flex;
     gap: 4px;
+    --bar-end: 20px;
     margin: 0 -20px;
     padding: 0 20px 8px;
     overflow-x: auto;
@@ -484,6 +503,10 @@ input.sd-switch:focus:not(:checked) {
   }
   .sd-row-control {
     justify-content: flex-start;
+  }
+  /* A text field alone in its row: as wide as the ones beside and below. */
+  .sd-row:not(.inline) > .sd-row-control > input:only-child:is(:not([type]), [type="text"], [type="email"], [type="url"], [type="tel"], [type="search"], [type="password"]) {
+    width: 100%;
   }
   .sd-choices,
   .sd-choices.compact {

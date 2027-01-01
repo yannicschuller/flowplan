@@ -66,7 +66,7 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("Neuer Kanal", "New channel")} sheet className="chat-dialog">
+    <Modal open onClose={onClose} dirty={!busy && (!!name.trim() || !!topic.trim() || members.length > 0)} title={t("Neuer Kanal", "New channel")} sheet className="chat-dialog">
       <form
         className="chat-form"
         onSubmit={(e) => {
@@ -157,7 +157,7 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("Neue Direktnachricht", "New direct message")} sheet className="chat-dialog">
+    <Modal open onClose={onClose} dirty={!busy && people.length > 1} title={t("Neue Direktnachricht", "New direct message")} sheet className="chat-dialog">
       {fullMembers(ctx).length === 0 ? (
         // Nobody else in the workspace yet: an explanation instead of an
         // empty search.

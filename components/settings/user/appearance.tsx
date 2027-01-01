@@ -448,7 +448,7 @@ export default function AppearanceSection() {
                 anchor="start-screen"
                 label={t("Beim Öffnen auf dem Handy", "When opening on a phone")}
                 description={t(
-                  "Schnellerfassung: Öffnest du Flowplan auf dem Handy (App, installierte Web-App oder Browser), erscheint zuerst das Erfassen – Titel antippen ist nicht nötig, die Tastatur ist da. Nach dem Sichern geht es mit „Noch eins“ weiter oder mit „Zur App“ in den Arbeitsbereich. Links, Mitteilungen und Teilen öffnen weiter ihr Ziel; Tablets und Computer zeigen immer die Startseite. Gilt auf allen Geräten.",
+                  "Schnellerfassung: Öffnest du Flowplan auf dem Handy (App, installierte Web-App oder Browser), erscheint zuerst das Erfassen – Titel antippen ist nicht nötig, die Tastatur ist da. Nach dem Sichern geht es mit „Noch eins“ weiter oder mit „Zur App“ in den Arbeitsbereich. Links, Benachrichtigungen und Teilen öffnen weiter ihr Ziel; Tablets und Computer zeigen immer die Startseite. Gilt auf allen Geräten.",
                   "Quick capture: when you open Flowplan on a phone (app, installed web app or browser), capturing comes first – no need to tap the title, the keyboard is up. After saving, “One more” goes on, “To the app” opens the workspace. Links, notifications and sharing still open their target; tablets and computers always show the home page. Applies on all devices.",
                 )}
               >
@@ -635,8 +635,8 @@ export default function AppearanceSection() {
                 anchor="quote-shortcut"
                 label={t("„>“ erzeugt", "“>” creates")}
                 description={t(
-                  "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit „\"“ und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
-                  "What “>” and a space at the start of an empty line create. A quote is always “\"” and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
+                  "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit einem geraden Anführungszeichen (\") und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
+                  "What “>” and a space at the start of an empty line create. A quote is always a straight quotation mark (\") and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
                 )}
               >
                 <SaveState status={quoteStatus} />
@@ -778,7 +778,7 @@ export default function AppearanceSection() {
               <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
                 <SaveState status={status} />
                 <Select
-                  className={`language-select ${CONTROL.md}`}
+                  className={`language-select ${CONTROL.lg}`}
                   name="profile-language"
                   aria-label={t("Sprache", "Language")}
                   value={boot.language ?? ""}

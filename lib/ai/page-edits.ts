@@ -20,7 +20,7 @@
 // accepted or rejected on its own. Pure functions on ProseMirror nodes;
 // lib/ai/page-edit.ts runs them on the stored document.
 import { RECORD_VALUE } from "../record-value-node";
-import { Fragment, type Mark, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { validBlockId } from "../block-ids";
 import { markdownSymbol } from "../task-status";
@@ -443,6 +443,3 @@ export function applyPageEdits(doc: PMNode, edits: PageEdit[], snapshots: BlockS
   }
   return { doc: tr.doc, applied, unchanged, failed };
 }
-
-// Marks of a suggestion in a document, for tests and summaries.
-export const suggestionMarks = (node: PMNode): Mark[] => node.marks.filter((m) => m.type.name === "suggestion");

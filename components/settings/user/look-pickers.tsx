@@ -78,7 +78,7 @@ export function AccentPicker({
         ))}
         <button type="button" className={`button compact look-custom${own ? " active" : ""}`} aria-expanded={customOpen} disabled={disabled} onClick={() => setCustomOpen((v) => !v)}>
           <Palette aria-hidden />
-          {own ? <code>{value}</code> : t("Eigene Farbe", "Own colour")}
+          {own ? <code>{value}</code> : t("Eigene Farbe", "Custom colour")}
         </button>
       </div>
       {customOpen && !disabled && (

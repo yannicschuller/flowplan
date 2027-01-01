@@ -8,7 +8,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Image as ImageIcon, Images, Plus, Sticker } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { Modal } from "../ui";
+import { Modal, SHEET_MEDIA } from "../ui";
+import { useMedia } from "../use-media";
+import type { ContextMenuAction } from "../context-menu";
+import { ContextMenuSheet } from "../context-menu-sheet";
 import { InkMenu } from "../ink/ink-menu";
 import type { InkEditor } from "../ink/use-ink-editor";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
@@ -183,6 +186,20 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
     e.target.value = "";
     if (files.length) void insert.insertFiles(files);
   };
+  const sheet = useMedia(SHEET_MEDIA);
+  const entries: ContextMenuAction[] = [
+    { icon: <Plus size={16} />, label: t("Bild aus Datei …", "Picture from file …"), run: () => choose(fileInput) },
+    { icon: <Camera size={16} />, label: t("Foto aufnehmen …", "Take photo …"), run: () => choose(cameraInput) },
+    { icon: <Images size={16} />, label: t("Bild dieser Seite …", "Picture of this page …"), run: () => void openPictures() },
+    {
+      icon: <Sticker size={16} />,
+      label: t("Sticker …", "Stickers …"),
+      run: () => {
+        setOpen(false);
+        setStickers(true);
+      },
+    },
+  ];
   return (
     <div className="notebook-menu-anchor">
       <button
@@ -196,27 +213,14 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
       >
         <ImageIcon size={18} />
       </button>
-      {open && (
+      {open && sheet && <ContextMenuSheet title={t("Einfügen", "Insert")} items={entries} onClose={() => setOpen(false)} />}
+      {open && !sheet && (
         <InkMenu label={t("Einfügen", "Insert")} className="notebook-menu" close={() => setOpen(false)}>
-          <button type="button" role="menuitem" onClick={() => choose(fileInput)}>
-            <Plus size={16} /> {t("Bild aus Datei …", "Picture from file …")}
-          </button>
-          <button type="button" role="menuitem" onClick={() => choose(cameraInput)}>
-            <Camera size={16} /> {t("Foto aufnehmen …", "Take photo …")}
-          </button>
-          <button type="button" role="menuitem" onClick={() => void openPictures()}>
-            <Images size={16} /> {t("Bild dieser Seite …", "Picture of this page …")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setStickers(true);
-            }}
-          >
-            <Sticker size={16} /> {t("Sticker …", "Stickers …")}
-          </button>
+          {entries.map(({ icon, label, run }) => (
+            <button key={label} type="button" role="menuitem" onClick={run}>
+              {icon} {label}
+            </button>
+          ))}
         </InkMenu>
       )}
       <input ref={fileInput} type="file" accept={`${PICTURE_TYPES},application/pdf`} multiple hidden onChange={onFiles} />

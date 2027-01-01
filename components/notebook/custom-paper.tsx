@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import { PdfBackground } from "./paper";
@@ -94,7 +95,7 @@ export function CustomPaperSection({
   };
   return (
     <fieldset className="paper-dialog-section notebook-own-paper">
-      <legend>{t("Eigene", "Own||paper templates")}</legend>
+      <legend>{t("Eigene", "Custom||paper templates")}</legend>
       <div className="paper-dialog-templates">
         {templates?.map((template) => (
           <label key={template.id} className={`notebook-own-template${chosen === template.id ? " chosen" : ""}`}>
@@ -242,11 +243,11 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
         {pdf && pages > 1 && (
           <label>
             {t("Seite", "Page")}
-            <input className="input" type="number" min={1} max={pages} value={page} onChange={(e) => setPage(Math.max(1, Math.min(pages, Number(e.target.value) || 1)))} />
+            <NumberInput className="input" min={1} max={pages} value={page} live onValue={setPage} />
             <span className="notebook-insert-hint">{t(`von ${pages}`, `of ${pages}`)}</span>
           </label>
         )}
-        <label>
+        <label className="notebook-field">
           {t("Name", "Name")}
           <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </label>

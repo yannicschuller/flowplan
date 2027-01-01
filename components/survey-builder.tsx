@@ -30,13 +30,15 @@ import {
 } from "@phosphor-icons/react";
 import { CopyButton } from "./confirm-button";
 import { useT, useLocale } from "./i18n";
+import { NumberInput } from "./number-field";
 import { choiceKeys, tabStop } from "./choice-keys";
 import { colorLabel } from "./color-label";
 import { Select } from "./select";
+import { useReportDirty } from "./settings-draft";
 import { dismissToast, showUndo } from "./toast";
 import { SurveyRunner } from "./survey-runner";
 import { SurveyResults } from "./survey-results";
-import { choiceTypes, isQuestion, newQuestion, surveySchema, type Condition, type Survey, type SurveyItem, type SurveyQuestion, type SurveyType } from "@/lib/survey";
+import { choiceTypes, isQuestion, newQuestion, surveyDraft, surveySchema, type Condition, type QuestionGap, type QuestionText, type Survey, type SurveyItem, type SurveyQuestion, type SurveyType } from "@/lib/survey";
 import { formRedirect, type FormConfig } from "@/lib/form-settings";
 import { validRedirect } from "@/lib/form-logic";
 import { FormConditionEditor, FormFollowUpSettings, type ConditionTarget } from "./form-logic-editor";
@@ -45,7 +47,7 @@ import { FormTextInput } from "./form-text-input";
 import { clientPublicBase } from "@/lib/public-pages";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 
-type Texts = Record<string, { title: string; options?: string[] }>;
+type Texts = Record<string, QuestionText>;
 type Form = { token: string; enabled: number; internal: number; anonymous: number; config: FormConfig } | null;
 
 export const typeInfo: Record<SurveyType, { icon: typeof TextT; de: string; en: string }> = {
@@ -127,6 +129,7 @@ export function SurveyBuilder({
   act,
   members = [],
   onForm,
+  onDirty,
 }: {
   pageTitle: string;
   fields: Field[];
@@ -139,6 +142,8 @@ export function SurveyBuilder({
   members?: { id: string; name: string }[];
   // The survey became an ordinary form again (#1740).
   onForm: () => void;
+  // Something that closing would lose: a question that is not finished.
+  onDirty?: (dirty: boolean) => void;
 }) {
   const t = useT();
   const de = useLocale();
@@ -214,7 +219,7 @@ export function SurveyBuilder({
   const add = (type: SurveyType | "text" | "page") => {
     const at = item ? items.indexOf(item) + 1 : items.length;
     let created: SurveyItem;
-    if (type === "text") created = { kind: "text", id: Math.random().toString(36).slice(2, 10), title: t("Abschnitt", "Section"), body: "" };
+    if (type === "text") created = { kind: "text", id: Math.random().toString(36).slice(2, 10), title: "", body: "" };
     else if (type === "page") created = { kind: "page", id: Math.random().toString(36).slice(2, 10), title: "" };
     else {
       const made = newQuestion(type, de);
@@ -224,7 +229,17 @@ export function SurveyBuilder({
     change([...items.slice(0, at), created, ...items.slice(at)]);
     setSelected(created.id);
     setPicker(false);
+    setAdded(created.id);
   };
+  // The caret goes into the text of what was just added.
+  const card = useRef<HTMLDivElement>(null);
+  const [added, setAdded] = useState("");
+  useEffect(() => {
+    if (!added) return;
+    const field = card.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, input");
+    field?.focus();
+    field?.select();
+  }, [added]);
   const move = (id: string, d: number) => {
     const i = items.findIndex((x) => x.id === id);
     if (i + d < 0 || i + d >= items.length) return;
@@ -250,31 +265,27 @@ export function SurveyBuilder({
     });
   };
   // What keeps the draft from being saved (checked here, so typing does not
-  // produce error messages from the server).
-  const problem = useMemo(() => {
-    for (const q of items.filter(isQuestion)) {
-      const text = texts[q.id];
-      const name = text?.title.trim();
-      if (!name) return t("Eine Frage hat noch keinen Text.", "A question has no text yet.");
-      if (["single", "dropdown", "multiple", "ranking", "yesno"].includes(q.type)) {
-        const options = text.options || [];
-        if (!options.length) return t(`„${name}“ braucht mindestens eine Antwort.`, `“${name}” needs at least one answer.`);
-        if (options.some((o) => !o.trim())) return t(`„${name}“ hat eine leere Antwort.`, `“${name}” has an empty answer.`);
-      }
-      if (q.type === "matrix" && (!q.rows.length || q.columns.length < 2 || q.rows.some((r) => !r.label.trim()) || q.columns.some((c) => !c.trim())))
-        return t(`„${name}“: Jede Zeile und Spalte braucht einen Text.`, `“${name}”: every row and column needs a text.`);
-      if (q.type === "scale" && (q.min ?? 1) >= (q.max ?? 5)) return t(`„${name}“: „Bis“ muss größer sein als „Von“.`, `“${name}”: “To” must be larger than “From”.`);
-    }
-    if (!followUpValid) return t("Die Weiterleitung braucht eine Adresse mit https://.", "The redirect needs an address starting with https://.");
-    return "";
-  }, [items, texts, t, followUpValid]);
+  // produce error messages from the server), and what a new question that
+  // waits outside still needs.
+  const draft = useMemo(() => surveyDraft(items, texts), [items, texts]);
+  const lacks = (open: { q: SurveyQuestion; gap: QuestionGap }) => {
+    const name = texts[open.q.id]?.title.trim();
+    if (open.gap === "text") return t("Eine Frage hat noch keinen Text.", "A question has no text yet.");
+    if (open.gap === "answers") return t(`„${name}“ braucht mindestens eine Antwort.`, `“${name}” needs at least one answer.`);
+    if (open.gap === "emptyAnswer") return t(`„${name}“ hat eine leere Antwort.`, `“${name}” has an empty answer.`);
+    if (open.gap === "matrix") return t(`„${name}“: Jede Zeile und Spalte braucht einen Text.`, `“${name}”: every row and column needs a text.`);
+    return t(`„${name}“: „Bis“ muss größer sein als „Von“.`, `“${name}”: “To” must be larger than “From”.`);
+  };
+  const problem = draft.blocked ? lacks(draft.blocked) : followUpValid ? "" : t("Die Weiterleitung braucht eine Adresse mit https://.", "The redirect needs an address starting with https://.");
+  const unsaved = (dirty && problem) || (draft.waiting ? lacks(draft.waiting) : "");
+  useReportDirty(editable && !!unsaved, onDirty);
   const save = async () => {
     if (saving.current || !editable) return;
     saving.current = true;
     const at = revision.current;
     setStatus("saving");
-    const questions = Object.fromEntries(items.filter(isQuestion).map((q) => [q.id, texts[q.id]]));
-    const result = (await act({ action: "survey.save", version: knownVersion.current, survey: { ...survey, redirect: undefined }, questions, form: formTexts })) as { fields: Record<string, string> } | null;
+    const questions = Object.fromEntries(draft.ready.filter(isQuestion).map((q) => [q.id, texts[q.id]]));
+    const result = (await act({ action: "survey.save", version: knownVersion.current, survey: { ...survey, items: draft.ready, redirect: undefined }, questions, form: formTexts })) as { fields: Record<string, string> } | null;
     saving.current = false;
     if (!result) {
       failedRevision.current = at;
@@ -292,7 +303,8 @@ export function SurveyBuilder({
           ({
             ...i,
             ...(i.showIf ? { showIf: { ...i.showIf, field: id(i.showIf.field) } } : {}),
-            ...(isQuestion(i) ? { field: id(i.field), rows: i.rows.map((r) => ({ ...r, field: id(r.field) })) } : {}),
+            // A matrix is stored under its first row (lib/survey-server.ts).
+            ...(isQuestion(i) ? { field: (i.type === "matrix" && result.fields[i.rows[0]?.field]) || id(i.field), rows: i.rows.map((r) => ({ ...r, field: id(r.field) })) } : {}),
           }) as SurveyItem,
       ),
     }));
@@ -331,7 +343,7 @@ export function SurveyBuilder({
     }
     return list;
   }, [fields, items, texts]);
-  const previewSurvey = { ...survey, items: items.map((i) => (isQuestion(i) ? { ...i, title: texts[i.id]?.title || "" } : i)) };
+  const previewSurvey = { ...survey, items: draft.ready.map((i) => (isQuestion(i) ? { ...i, title: texts[i.id]?.title || "" } : i)) };
   // A public survey on the address for public pages (#819, lib/public-pages.ts).
   const link = form?.token ? `${typeof location === "undefined" ? "" : share.public ? clientPublicBase() : location.origin}/forms/${form.token}` : "";
   const questionsBefore = (id: string) => items.slice(0, items.findIndex((x) => x.id === id)).filter(isQuestion);
@@ -355,8 +367,8 @@ export function SurveyBuilder({
         </div>
         {editable && (
           <SaveStatus
-            state={status === "failed" ? "failed" : dirty && problem ? "paused" : status === "saving" ? "saving" : dirty ? "pending" : "saved"}
-            problem={problem}
+            state={status === "failed" ? "failed" : unsaved ? "paused" : status === "saving" ? "saving" : dirty ? "pending" : "saved"}
+            problem={unsaved}
             onRetry={() => {
               failedRevision.current = -1;
               void save();
@@ -373,6 +385,7 @@ export function SurveyBuilder({
                 const label = i.kind === "question" ? texts[i.id]?.title : i.kind === "text" ? i.title || t("Textblock", "Text block") : i.title || t("Neue Seite", "New page");
                 const number = i.kind === "question" ? items.slice(0, index + 1).filter(isQuestion).length : null;
                 const page = i.kind === "page" ? items.slice(0, index + 1).filter((x) => x.kind === "page").length + 1 : null;
+                const name = label || t("Ohne Text", "No text");
                 return (
                   <li key={i.id} className={`${selected === i.id && !picker ? "selected" : ""} kind-${i.kind}`}>
                     <button
@@ -395,13 +408,13 @@ export function SurveyBuilder({
                     </button>
                     {editable && (
                       <span className="survey-outline-actions">
-                        <button type="button" className="icon-button" aria-label={t(`${label} nach oben`, `${label} up`)} disabled={index === 0} onClick={() => move(i.id, -1)}>
+                        <button type="button" className="icon-button" aria-label={t(`${name} nach oben`, `${name} up`)} disabled={index === 0} onClick={() => move(i.id, -1)}>
                           <ArrowUp />
                         </button>
-                        <button type="button" className="icon-button" aria-label={t(`${label} nach unten`, `${label} down`)} disabled={index === items.length - 1} onClick={() => move(i.id, 1)}>
+                        <button type="button" className="icon-button" aria-label={t(`${name} nach unten`, `${name} down`)} disabled={index === items.length - 1} onClick={() => move(i.id, 1)}>
                           <ArrowDown />
                         </button>
-                        <button type="button" className="icon-button" aria-label={t(`${label} löschen`, `Delete ${label}`)} onClick={() => remove(i.id, label || t("Ohne Text", "No text"))}>
+                        <button type="button" className="icon-button" aria-label={t(`${name} löschen`, `Delete ${name}`)} onClick={() => remove(i.id, name)}>
                           <Trash />
                         </button>
                       </span>
@@ -426,7 +439,7 @@ export function SurveyBuilder({
               </div>
             )}
           </nav>
-          <div className="survey-editor">
+          <div className="survey-editor" ref={card}>
             {picker && editable ? (
               <div className="survey-type-picker">
                 <div className="survey-pane-head">
@@ -476,7 +489,7 @@ export function SurveyBuilder({
                 </p>
                 <label>
                   {t("Überschrift", "Heading")}
-                  <input disabled={!editable} value={item.title} maxLength={300} onChange={(e) => update(item.id, { title: e.target.value })} />
+                  <input disabled={!editable} placeholder={t("Abschnitt", "Section")} value={item.title} maxLength={300} onChange={(e) => update(item.id, { title: e.target.value })} />
                 </label>
                 <label>
                   {t("Text", "Text")}
@@ -494,6 +507,7 @@ export function SurveyBuilder({
                   {t(`Frage ${items.filter(isQuestion).indexOf(item) + 1}`, `Question ${items.filter(isQuestion).indexOf(item) + 1}`)} · {translate(de)(typeInfo[item.type].de, typeInfo[item.type].en)}
                 </p>
                 <QuestionEditor
+                  key={item.id}
                   q={item}
                   text={texts[item.id] || { title: "" }}
                   fields={previewFields}
@@ -592,7 +606,7 @@ export function SurveyBuilder({
             </label>
             <label>
               {t("Höchstens so viele Antworten (optional)", "At most this many answers (optional)")}
-              <input type="number" min={1} value={survey.limit ?? ""} onChange={(e) => (setSurvey({ ...survey, limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : undefined }), setDirty(true))} />
+              <NumberInput min={1} max={1_000_000} value={survey.limit} empty live onValue={(limit) => (setSurvey({ ...survey, limit: limit ?? undefined }), setDirty(true))} />
             </label>
             <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="survey-accents" onKeyDown={choiceKeys}>
               {ACCENTS.map(([a, color], i) => (
@@ -619,7 +633,7 @@ export function SurveyBuilder({
       )}
       {tab === "share" && (
         <div className="survey-share" {...panel}>
-          {dirty && problem && <p className="callout-inline">{t(`Noch nicht gespeichert – ${problem}`, `Not saved yet – ${problem}`)}</p>}
+          {unsaved && <p className="callout-inline">{t(`Noch nicht gespeichert – ${unsaved}`, `Not saved yet – ${unsaved}`)}</p>}
           <label className="checkbox-label">
             <input type="checkbox" disabled={!editable} checked={share.enabled} onChange={(e) => void toggle("enabled", e.target.checked)} />
             {t("Umfrage ist geöffnet (Link aktiv)", "Survey is open (link active)")}
@@ -722,7 +736,8 @@ function QuestionEditor({
   const t = useT();
   const de = useLocale();
   const options = text.options || [];
-  const num = (v: string) => (v === "" ? undefined : Number(v));
+  // The field an added answer, row or column got: the caret goes there.
+  const [added, setAdded] = useState("");
   return (
     <div className="question-editor">
       <label className="question-title">
@@ -783,6 +798,8 @@ function QuestionEditor({
             <div key={i} className="question-option">
               <input
                 aria-label={t(`Antwort ${i + 1}`, `Answer ${i + 1}`)}
+                placeholder={t(`Option ${i + 1}`, `Option ${i + 1}`)}
+                autoFocus={added === `option-${i}`}
                 value={o}
                 disabled={disabled}
                 maxLength={100}
@@ -800,7 +817,7 @@ function QuestionEditor({
               </button>
             </div>
           ))}
-          <button type="button" className="text-button" disabled={disabled || options.length >= 60} onClick={() => onText({ options: [...options, t(`Option ${options.length + 1}`, `Option ${options.length + 1}`)] })}>
+          <button type="button" className="text-button" disabled={disabled || options.length >= 60} onClick={() => (onText({ options: [...options, ""] }), setAdded(`option-${options.length}`))}>
             <Plus /> {t("Antwort hinzufügen", "Add answer")}
           </button>
           <small className="muted">{t("Tipp: mehrere Zeilen einfügen erstellt mehrere Antworten.", "Tip: pasting several lines adds several answers.")}</small>
@@ -820,11 +837,11 @@ function QuestionEditor({
             <div className="question-editor-row">
               <label>
                 {t("Mindestens", "At least")}
-                <input type="number" min={0} disabled={disabled} value={q.minChoices ?? ""} onChange={(e) => onChange({ minChoices: num(e.target.value) })} />
+                <NumberInput min={0} max={100} disabled={disabled} value={q.minChoices} empty live onValue={(n) => onChange({ minChoices: n ?? undefined })} />
               </label>
               <label>
                 {t("Höchstens", "At most")}
-                <input type="number" min={1} disabled={disabled} value={q.maxChoices ?? ""} onChange={(e) => onChange({ maxChoices: num(e.target.value) })} />
+                <NumberInput min={1} max={100} disabled={disabled} value={q.maxChoices} empty live onValue={(n) => onChange({ maxChoices: n ?? undefined })} />
               </label>
             </div>
           )}
@@ -856,16 +873,16 @@ function QuestionEditor({
         <div className="question-editor-row">
           <label>
             {t("Von", "From||range")}
-            <input type="number" disabled={disabled} value={q.min ?? ""} onChange={(e) => onChange({ min: num(e.target.value) })} />
+            <NumberInput whole={false} disabled={disabled} value={q.min} empty live onValue={(n) => onChange({ min: n ?? undefined })} />
           </label>
           <label>
             {t("Bis", "To||range")}
-            <input type="number" disabled={disabled} value={q.max ?? ""} onChange={(e) => onChange({ max: num(e.target.value) })} />
+            <NumberInput whole={false} disabled={disabled} value={q.max} empty live onValue={(n) => onChange({ max: n ?? undefined })} />
           </label>
           {q.type === "slider" && (
             <label>
               {t("Schritt", "Step")}
-              <input type="number" min={0.01} disabled={disabled} value={q.step ?? ""} onChange={(e) => onChange({ step: num(e.target.value) })} />
+              <NumberInput min={0.01} whole={false} disabled={disabled} value={q.step} empty live onValue={(n) => onChange({ step: n ?? undefined })} />
             </label>
           )}
         </div>
@@ -895,13 +912,13 @@ function QuestionEditor({
             <legend>{t("Zeilen (Aussagen)", "Rows (statements)")}</legend>
             {q.rows.map((r, i) => (
               <div key={r.field} className="question-option">
-                <input aria-label={t(`Zeile ${i + 1}`, `Row ${i + 1}`)} value={r.label} disabled={disabled} maxLength={300} onChange={(e) => onChange({ rows: q.rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+                <input aria-label={t(`Zeile ${i + 1}`, `Row ${i + 1}`)} placeholder={t(`Aussage ${i + 1}`, `Statement ${i + 1}`)} autoFocus={added === `row-${i}`} value={r.label} disabled={disabled} maxLength={300} onChange={(e) => onChange({ rows: q.rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
                 <button type="button" className="icon-button" aria-label={t(`Zeile ${i + 1} entfernen`, `Remove row ${i + 1}`)} disabled={disabled || q.rows.length <= 1} onClick={() => onChange({ rows: q.rows.filter((_, j) => j !== i) })}>
                   <Trash />
                 </button>
               </div>
             ))}
-            <button type="button" className="text-button" disabled={disabled || q.rows.length >= 30} onClick={() => onChange({ rows: [...q.rows, { field: `new:${q.id}-${Math.random().toString(36).slice(2, 7)}`, label: t(`Aussage ${q.rows.length + 1}`, `Statement ${q.rows.length + 1}`) }] })}>
+            <button type="button" className="text-button" disabled={disabled || q.rows.length >= 30} onClick={() => (onChange({ rows: [...q.rows, { field: `new:${q.id}-${Math.random().toString(36).slice(2, 7)}`, label: "" }] }), setAdded(`row-${q.rows.length}`))}>
               <Plus /> {t("Zeile", "Row")}
             </button>
           </fieldset>
@@ -909,13 +926,13 @@ function QuestionEditor({
             <legend>{t("Spalten (Antworten)", "Columns (answers)")}</legend>
             {q.columns.map((c, i) => (
               <div key={i} className="question-option">
-                <input aria-label={t(`Spalte ${i + 1}`, `Column ${i + 1}`)} value={c} disabled={disabled} maxLength={100} onChange={(e) => onChange({ columns: q.columns.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <input aria-label={t(`Spalte ${i + 1}`, `Column ${i + 1}`)} placeholder={t(`Antwort ${i + 1}`, `Answer ${i + 1}`)} autoFocus={added === `column-${i}`} value={c} disabled={disabled} maxLength={100} onChange={(e) => onChange({ columns: q.columns.map((x, j) => (j === i ? e.target.value : x)) })} />
                 <button type="button" className="icon-button" aria-label={t(`Spalte ${i + 1} entfernen`, `Remove column ${i + 1}`)} disabled={disabled || q.columns.length <= 2} onClick={() => onChange({ columns: q.columns.filter((_, j) => j !== i) })}>
                   <Trash />
                 </button>
               </div>
             ))}
-            <button type="button" className="text-button" disabled={disabled || q.columns.length >= 12} onClick={() => onChange({ columns: [...q.columns, t(`Antwort ${q.columns.length + 1}`, `Answer ${q.columns.length + 1}`)] })}>
+            <button type="button" className="text-button" disabled={disabled || q.columns.length >= 12} onClick={() => (onChange({ columns: [...q.columns, ""] }), setAdded(`column-${q.columns.length}`))}>
               <Plus /> {t("Spalte", "Column")}
             </button>
           </fieldset>
@@ -952,7 +969,7 @@ function ConditionEditor({
       ? q.rows.map((r) => ({ field: r.field, label: `${texts[q.id]?.title} – ${r.label}`, options: q.columns, kind: "choice" as const }))
       : q.type === "file"
         ? []
-        : [{ field: q.field, label: texts[q.id]?.title || "", options: ["single", "dropdown", "yesno", "multiple", "ranking"].includes(q.type) ? texts[q.id]?.options || [] : [], kind: kind(q) }],
+        : [{ field: q.field, label: texts[q.id]?.title || t("Ohne Text", "No text"), options: ["single", "dropdown", "yesno", "multiple", "ranking"].includes(q.type) ? texts[q.id]?.options || [] : [], kind: kind(q) }],
   );
   void fields;
   return <FormConditionEditor condition={condition} targets={targets} disabled={disabled} label={page ? t("Seite nur zeigen, wenn …", "Only show this page if …") : undefined} onChange={onChange} />;

@@ -77,9 +77,6 @@ const ORIGINAL_MAX = 50_000;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export type CommentKind = "external_reply" | "external_answer";
-export const EXTERNAL_KINDS: readonly CommentKind[] = ["external_reply", "external_answer"];
-
 // The server's refusals (German; lib/i18n-errors.ts has the English).
 export const REPLY_OFF = "Antworten an Anfragende sind für diesen Eintrag nicht eingeschaltet.";
 export const REPLY_NO_REQUESTER = "Dieser Eintrag hat keine E-Mail-Adresse einer anfragenden Person.";

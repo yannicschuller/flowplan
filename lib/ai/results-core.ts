@@ -8,7 +8,6 @@ import type { DatabaseProposal } from "./database-fields";
 
 export const RESULT_TYPES = ["task", "decision", "record", "followup", "page", "database"] as const;
 export type ResultType = (typeof RESULT_TYPES)[number];
-export const isResultType = (value: unknown): value is ResultType => typeof value === "string" && (RESULT_TYPES as readonly string[]).includes(value);
 
 // The cards of the panel, in this order.
 export const RESULT_GROUPS = ["tasks", "decisions", "records", "followups", "pages"] as const;

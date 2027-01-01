@@ -356,7 +356,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     title: t("Neue Konten", "New accounts"),
     value: num(created),
     unit: t("in 30 Tagen", "in 30 days"),
-    line: [counted(t, "accounts", a.total), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} disabled`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
+    line: [counted(t, "accounts", a.total), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} blocked`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
       .filter(Boolean)
       .join(" · "),
     body: (
@@ -389,7 +389,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           <Legend
             items={[
               { label: t("Erfolgreich", "Successful"), color: 0 },
-              { label: t("Fehlgeschlagen", "Failed"), color: 4 },
+              { label: t("Fehlgeschlagen", "Failed"), color: 1 },
             ]}
           />
         )}
@@ -400,7 +400,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           tips={si.points.map((x) => dateTime(x.at))}
           series={[
             ...(si.ok !== null ? [{ key: "ok", label: t("Erfolgreich", "Successful"), values: si.points.map((x) => x.ok), color: 0 }] : []),
-            { key: "failed", label: t("Fehlgeschlagen", "Failed"), values: si.points.map((x) => x.failed), color: 4 },
+            { key: "failed", label: t("Fehlgeschlagen", "Failed"), values: si.points.map((x) => x.failed), color: 1 },
           ]}
           formatY={(n) => num(n)}
           height={CHART}

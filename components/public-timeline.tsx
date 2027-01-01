@@ -9,12 +9,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { dataRange, outsideLabel, type LinkType, type SavedRange, type Scale } from "@/lib/timeline-scale";
+import { besideLabel, dataRange, outsideLabel, type LinkType, type SavedRange, type Scale } from "@/lib/timeline-scale";
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import {
   barPlacement,
   BarText,
-  besideLabel,
   DEFAULT_ARROWS,
   frameStyle,
   measureLinks,
@@ -176,7 +175,7 @@ export function PublicTimelineGrid({
           {baseline && <span className="timeline-baseline" aria-hidden="true" style={{ left: baseline.left, width: baseline.width }} />}
           {box ? (
             <div
-              className={`timeline-range summary label-${besideLabel(box, width)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${lineHover ? " link-hover" : ""}`}
+              className={`timeline-range summary label-${besideLabel(box, name, width, frame.seen)}${box.clippedStart ? " clipped-start" : ""}${box.clippedEnd ? " clipped-end" : ""}${lineHover ? " link-hover" : ""}`}
               style={{ left: box.left, width: box.width, "--bar-left": `${box.left}px` } as React.CSSProperties}
               {...hover(line.id)}
             >
@@ -205,7 +204,7 @@ export function PublicTimelineGrid({
     const placed = own ? barPlacement(own, !!entry.milestone, period, milestoneOnly) : null;
     const bar = placed?.box,
       milestone = !!placed?.milestone;
-    const outside = bar ? (milestone ? besideLabel(bar, width) : outsideLabel(bar, entry.title, width)) : null;
+    const outside = bar ? (milestone ? besideLabel(bar, entry.title, width, frame.seen) : outsideLabel(bar, entry.title, width, frame.seen)) : null;
     return (
       <div className="timeline-lane">
         {todayLine}

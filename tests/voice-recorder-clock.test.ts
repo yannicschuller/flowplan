@@ -72,7 +72,7 @@ const wait = (ms = 20) => act(async () => void (await new Promise((done) => setT
 // Also after a failure: its clock would keep the test running.
 let close: () => Promise<void> = async () => {};
 afterEach(() => close());
-async function recorder(onInsert: (...args: unknown[]) => void = () => {}) {
+async function recorder(onInsert: (...args: unknown[]) => Promise<void> = async () => {}) {
   Recorder.now = null;
   microphones.length = 0;
   const host = document.createElement("div");
@@ -90,7 +90,7 @@ test("the clock shows the time that has passed, whatever the timers did, and it 
   let ahead = 0;
   t.mock.method(Date, "now", () => real() + ahead);
   let length = 0;
-  const view = await recorder((_file, _text, _summary, _tasks, seconds) => (length = seconds as number));
+  const view = await recorder(async (_file, _text, _summary, _tasks, seconds) => void (length = seconds as number));
   await view.press(".voice-start");
   allow();
   await wait();

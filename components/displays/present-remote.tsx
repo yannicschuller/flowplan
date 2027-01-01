@@ -268,7 +268,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
             void alive();
           }}
         >
-          <p role="status">{t("Lädt …", "Loading …")}</p>
+          <p role="status">{t("Wird geladen …", "Loading …")}</p>
         </LoadState>
       </div>
     );
@@ -336,7 +336,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
       </p>
       <section className="present-remote-next" aria-label={t("Nächste Folie", "Next slide")}>
         <h2>{t("Als Nächstes", "Up next")}</h2>
-        {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Lädt …", "Loading …")}</p>}
+        {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Wird geladen …", "Loading …")}</p>}
       </section>
       <section className="present-remote-notes" aria-label={t("Notizen", "Notes")}>
         <h2>{t("Notizen", "Notes")}</h2>

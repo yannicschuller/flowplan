@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import SerialUnsubscribe from "@/components/serial-unsubscribe";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Abmelden · Flowplan", "Unsubscribe · Flowplan"),
+    title: await brandedTitle((await serverT())("Abmelden", "Unsubscribe")),
     referrer: "no-referrer",
     robots: { index: false, follow: false },
   };

@@ -16,6 +16,7 @@ import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import { parseSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
+import { fadeAtEnd } from "../../scroll-fade";
 import { AdminLoading } from "../shell";
 import type { ErrorSlot } from "./monitoring-errors";
 import type { Range } from "./monitoring-parts";
@@ -127,6 +128,7 @@ function TabBar({ tab, names, onOpen }: { tab: MonitoringTab; names: Record<Moni
   const t = useT();
   const refs = useRef<Partial<Record<MonitoringTab, HTMLButtonElement | null>>>({});
   const list = useRef<HTMLDivElement>(null);
+  useEffect(() => fadeAtEnd(list.current), []);
   // The chosen tab inside the row (narrow screens), without moving the page.
   useEffect(() => {
     const row = list.current,

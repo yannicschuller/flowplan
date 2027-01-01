@@ -32,7 +32,7 @@ An infinite canvas for brainstorming, processes and workshops: sticky notes, sha
 
 ### How the toolbar is laid out
 
-- **At the top left** a card with the page's icon, title, tags and properties – the board fills the whole page. The arrow collapses the card to the title (remembered on this device; on phones it starts collapsed). {since=0.14.0}
+- **At the top left** a card with the page's icon, title, tags and properties – the board fills the whole page. The arrow collapses it to the title (remembered on this device; on phones from the start). {since=0.14.0}
 - **On the left** are the tools for creating: Select, Move, Sticky note, Text, Shape, Connector, **Draw**, Frame, Table and Comment. **Draw** combines pen, eraser and laser pointer: the button shows the last one used; switch at the top of its options. Every tool keeps its key from the table.
 - **Options:** a small corner triangle marks tools with options. A tap opens them; a second tap on the tool, or on touch screens the first touch on the board, closes them. {since=0.9.8}
 - **+** (**Insert and more**) opens a panel with a search – typing filters, <kbd>Enter</kbd> takes the first match:
@@ -40,23 +40,23 @@ An infinite canvas for brainstorming, processes and workshops: sticky notes, sha
   - **Mind map:** a new [mind map](/whiteboard-diagrams#mind-maps-with-levels) in the middle of the view {since=0.16.0}
   - **Templates & library:** [templates](/whiteboard-collaboration#templates), shape library and racks (see [Racks and cabling](/whiteboard-racks))
   - **AI**, when it is on for you
-- **Facilitation** at the top right: voting, timer, private mode, estimation, bring everyone here and follow me (see [Work together](/whiteboard-collaboration#work-together)). A dot on the button shows that something is running.
+- **Facilitation** at the top right: voting, timer, private mode, estimation, bring everyone here and follow me (see [Work together](/whiteboard-collaboration#work-together)). A dot on the button means something is running.
 - **At the bottom left** a bar with undo and redo, zoom, the arrows to the previous and next frame, **Present** (both once there are frames) and **…** (**View and actions**: grid, fit, full screen, comments, frames panel, minimap, search, prototype, dark canvas and export).
-- **On phones** the bar sits at the bottom: Select, Move, Sticky note, Text, Shape, Draw and **More tools** – the same as **+**, with search. **Facilitation** is the icon at the top right.
+- **On phones** the bar sits at the bottom: Select, Move, Sticky note, Text, Shape, Draw and **More tools** – the same as **+**, with search. **Facilitation** is the icon at the top right. An element's menus, comments and the facilitation tools open as a sheet from the bottom. {since=0.18.0}
 
 Readers who may only view see Select, Move, the laser pointer and the bottom bar.
 
 ## Style elements
 
-Selected elements show a bar with colour, font size, bold, alignment, line width and style, **Bring forward**/**Send backward**, **Duplicate** (++⌘ D++) and **Delete** (<kbd>Del</kbd>). Sticky notes and text can also be **hidden** – like a spoiler in a document, revealed with a click. On a phone this bar is one row that scrolls sideways. A click or tap on an empty spot of the board deselects, as does picking the Hand tool. {since=0.9.8}
+Selected elements show a bar with colour, font size, bold, alignment, line width and style, **Bring forward**/**Send backward**, **Duplicate** (++⌘ D++) and **Delete** (<kbd>Del</kbd>). Sticky notes and text can also be **hidden** like a spoiler, revealed with a click. On a phone this bar is one row that scrolls sideways. A click or tap on an empty spot of the board deselects, as does picking the Hand tool. {since=0.9.8}
 
-A double click edits an element's text. Copy and paste work within and between whiteboards. **Italic** and **Underline** apply to the whole text of an element, like **Bold**.
+A double click edits an element's text. Copy and paste work between whiteboards too. **Italic** and **Underline** apply to an element's whole text, like **Bold**.
 
-**Text fit** in the bar, for shapes and text: **Grow shape to fit text** (default for new ones) never gets lower than its text; **Shrink text to fit** shrinks the font to 6 px; **Fixed** marks cut text at the bottom edge. Scaling a selection rewraps growing text. Font sizes start at 6 px. {since=0.14.1}
+**Text fit** in the bar, for shapes and text: **Grow shape to fit text** (default for new ones) never gets lower than its text; **Shrink text to fit** shrinks the font to 6 px; **Fixed** marks cut text at the bottom edge. Scaling a selection rewraps growing text. Sizes start at 6 px. {since=0.14.1}
 
 ## Group
 
-Select several elements and press ++⌘ G++ (or **Group** in the bar): from then on they behave like one. A click selects the whole group, and it is moved, scaled at the corners, duplicated and copied (as a new group), locked and deleted together. Groups can be combined into larger groups.
+Select several elements and press ++⌘ G++ (or **Group** in the bar): they then behave like one: a click selects the whole group, and it is moved, scaled, duplicated, copied (as a new group), locked and deleted together. Groups can be combined into larger groups.
 
 - A **double click** on a grouped element enters the group: a dashed outline shows it, and clicks now select single elements inside (in nested groups, the next level). <kbd>Esc</kbd> or a click elsewhere leaves the group.
 - ++⇧ ⌘ G++ or **Ungroup** dissolves the outermost group of the selection.
@@ -73,7 +73,7 @@ Sticky notes, shapes and texts know a few formats right in the text:
 | `1. item` | Numbered list; <kbd>Enter</kbd> continues, an empty line ends it |
 | `**bold**`, `*italic*`, `__underline__` | Emphasis, while typing ++⌘ B++, ++⌘ I++, ++⌘ U++ |
 | `[text](https://…)` | Link – or **Insert a link into the text** in the bar |
-| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom [**Size …**](/whiteboard-diagrams#size-and-connections-without-dragging) {since=0.18.0} |
+| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; [**Size …**](/whiteboard-diagrams#size-and-connections-without-dragging) {since=0.18.0} |
 
 Links may only point to `https://`, `http://` and `mailto:` or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a **link** of its own (chain icon in the bar); a small icon at its corner leads there.
 
