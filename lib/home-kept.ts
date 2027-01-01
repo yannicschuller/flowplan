@@ -12,7 +12,7 @@ import type { SwrCache } from "./swr-cache";
 type Widget = { id: string; kind: string; config: unknown };
 type Result = { id: string; kind: string; ok: boolean };
 type Kept = { day: string; results: Record<string, { asked: string; pages: string[]; result: Result }> };
-type KnownPage = { id: string; parent_id: string | null; kind: string; journal_date?: string | null; protected_at?: string | null };
+type KnownPage = { id: string; parent_id: string | null; kind: string; journal_date?: string | null; protected_at?: string | null; deleted_at?: string | null };
 type Place = { workspaceId: string; today: string; zone: string };
 
 const keyOf = (workspaceId: string) => `home:${workspaceId}`;
@@ -20,13 +20,14 @@ const dayOf = (place: Place) => `${place.today} ${place.zone}`;
 const askedOf = (widget: Widget) => JSON.stringify([widget.kind, widget.config]);
 
 // Which of the workspace's pages a copy may show: those the person sees in
-// the tree, without journals, protected pages and everything below them.
+// the tree, without journals, protected pages, the trash and everything
+// below them.
 function readable(pages: readonly KnownPage[]) {
   const byId = new Map(pages.map((p) => [p.id, p]));
   const open = (id: string) => {
     let page = byId.get(id);
     for (let depth = 0; page && depth < 64; page = page.parent_id ? byId.get(page.parent_id) : undefined, depth++)
-      if (page.protected_at || page.journal_date || page.kind === "journal") return false;
+      if (page.deleted_at || page.protected_at || page.journal_date || page.kind === "journal") return false;
     return byId.has(id);
   };
   return { known: (id: string) => byId.has(id), open };

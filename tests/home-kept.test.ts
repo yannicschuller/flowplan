@@ -52,6 +52,8 @@ test("nothing that names a journal, its days or a protected page and what is bel
     const widgets = [widget("a", "tasks"), widget("b", "calendar"), widget("c", "counter", { pageId: id })];
     keepHome(cache, homeRequest(), place, widgets, [result("a", "tasks", { items: [{ pageId: list }, { pageId: id, text: "Geheim" }] }), result("b", "calendar", { items: [{ url: `/#page=${id}&row=${uuid(9)}` }] }), result("c", "counter", { value: 3 })], pages);
     assert.deepEqual(keptHome(cache, place, widgets, pages), {}, id);
+    // Not only left out when shown: it is never in the memory.
+    assert.deepEqual(cache.get<{ results: object }>("home:w")?.value.results, {}, id);
   }
 });
 
@@ -69,6 +71,8 @@ test("a page that is gone, closed or protected since takes its widget's copy alo
   keepHome(cache, homeRequest(), place, widgets, [result("a", "pinned")], pages);
   assert.deepEqual(keptHome(cache, place, widgets, pages.slice(1)), {});
   assert.deepEqual(keptHome(cache, place, widgets, [{ ...pages[0], protected_at: "2026-01-02" }]), {});
+  // In the trash it is still among the workspace's pages.
+  assert.deepEqual(keptHome(cache, place, widgets, [{ ...pages[0], deleted_at: "2026-01-02 10:00:00" }]), {});
   assert.deepEqual(Object.keys(keptHome(cache, place, widgets, pages)), ["a"]);
 });
 
@@ -88,7 +92,7 @@ test("an older answer and one from before a change made here are not kept", () =
   assert.equal(shown(), 4);
 });
 
-test("the start page itself: a placeholder the first time, the last answer the next", async () => {
+test("the start page itself: a placeholder the first time, the last answer the next", async (t) => {
   const win = new Window({ url: "https://flowplan.test/" });
   const g = globalThis as Record<string, unknown>;
   for (const key of ["document", "location", "history", "localStorage", "sessionStorage", "HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "MutationObserver"]) g[key] = (win as unknown as Record<string, unknown>)[key];
@@ -132,9 +136,12 @@ test("the start page itself: a placeholder the first time, the last answer the n
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
+    const close = () => act(async () => root.unmount());
+    // Its timers would keep a failed test running.
+    t.after(close);
     await act(async () => root.render(h(HomeScreen, props as never)));
     await settle();
-    return { text: () => host.textContent || "", waits: () => !!host.querySelector(".skeleton-widget"), close: () => act(async () => root.unmount()) };
+    return { text: () => host.textContent || "", waits: () => !!host.querySelector(".skeleton-widget"), close };
   };
   const first = await open();
   assert.ok(first.waits());
