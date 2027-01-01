@@ -175,12 +175,20 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
   }
+  // The icon stands beside the text, not on a line of its own (#2069).
+  const beside = await wb.locator(".wb-private-banner").evaluate((banner) => {
+    const icon = banner.querySelector("svg")!.getBoundingClientRect(),
+      lines = [...banner.querySelectorAll(":scope > span")].map((el) => el.getBoundingClientRect());
+    return lines.every((line) => icon.right <= line.left) && icon.top >= lines[0].top - 1 && icon.bottom <= lines.at(-1)!.bottom + 1;
+  });
+  expect(beside).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   if (shots) await page.screenshot({ path: `${shots}/phone.png` });
   await post({ action: "page.delete", pageId: board.id });
 });
 
-test("moderation: one setup panel at a time, panels fit, running tools in one column", async ({ page }) => {
+test("moderation: one setup panel at a time, panels fit, running tools in one column", async ({ page }, info) => {
+  const phone = info.project.name === "mobile";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const post = (data: Record<string, unknown>) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
@@ -188,10 +196,12 @@ test("moderation: one setup panel at a time, panels fit, running tools in one co
   const board = await post({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Panels ${Date.now()}`, kind: "whiteboard" });
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
-  const panels = wb.locator(".wb-panel");
+  // Beside the board, on phones a sheet over it.
+  const panels = page.locator(".wb-panel");
+  const panel = (name: string) => page.getByRole("dialog", { name, exact: true });
   // The vote panel fits: no sideways scrolling, the long checkbox label wraps.
   await boardModeration(wb, "Abstimmung");
-  const vote = wb.getByRole("dialog", { name: "Abstimmung" });
+  const vote = panel("Abstimmung");
   await expect(vote.getByRole("button", { name: "Abstimmung starten" })).toBeVisible();
   expect(await vote.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const inside = await vote.evaluate((el) => {
@@ -199,20 +209,26 @@ test("moderation: one setup panel at a time, panels fit, running tools in one co
     return [...el.querySelectorAll("label, .fp-select, button")].every((c) => c.getBoundingClientRect().right <= outer.right + 0.5);
   });
   expect(inside).toBe(true);
+  if (phone) {
+    await expect(vote.getByRole("heading", { name: "Abstimmung" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panels).toHaveCount(0);
+  }
   // Another tool replaces the panel instead of opening a second one on top.
   await boardModeration(wb, "Privater Modus");
   await expect(panels).toHaveCount(1);
-  await expect(wb.getByRole("dialog", { name: "Privater Modus" })).toBeVisible();
+  await expect(panel("Privater Modus")).toBeVisible();
   // The moderation menu closes the open panel.
+  if (phone) await page.keyboard.press("Escape");
   await wb.getByRole("button", { name: "Moderation", exact: true }).click();
   await expect(moderationPanel(wb)).toBeVisible();
   await expect(panels).toHaveCount(0);
   await moderationEntry(wb, "Privater Modus").click();
-  await wb.getByRole("dialog", { name: "Privater Modus" }).getByRole("button", { name: "Privaten Modus starten" }).click();
+  await panel("Privater Modus").getByRole("button", { name: "Privaten Modus starten" }).click();
   await expect(wb.locator(".wb-private-banner")).toBeVisible();
   // Timer, "Folge mir" and private mode run together: one below the other.
   await boardModeration(wb, "Timer");
-  await wb.getByRole("dialog", { name: "Timer einstellen" }).getByRole("button", { name: "5 Min", exact: true }).click();
+  await panel("Timer einstellen").getByRole("button", { name: "5 Min", exact: true }).click();
   await boardModeration(wb, "Folge mir");
   const running = [wb.locator(".wb-presenting"), wb.locator(".wb-timer"), wb.locator(".wb-private-banner")];
   for (const el of running) await expect(el).toBeVisible();
@@ -222,5 +238,16 @@ test("moderation: one setup panel at a time, panels fit, running tools in one co
   for (const box of boxes) expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   if (shots) await page.screenshot({ path: `${shots}/moderation-running.png` });
+  // Clear of the title card: beside it, in a narrow window below it (#2069).
+  for (const size of phone ? [] : [1440, 1100]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect(async () => {
+      const card = (await page.locator(".wb-title-card").boundingBox())!;
+      for (const el of running) {
+        const box = (await el.boundingBox())!;
+        expect(box.x >= card.x + card.width || box.y >= card.y + card.height, `${size}`).toBe(true);
+      }
+    }).toPass({ timeout: 5000 });
+  }
   await post({ action: "page.delete", pageId: board.id });
 });

@@ -36,6 +36,7 @@ import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { FOCUSABLE } from "../dialog-focus";
 import { useMenuKeys } from "../menu-keys";
+import { BarMenu, useBoardSheet } from "./board-sheet";
 
 type Props = {
   selected: WhiteboardItem[];
@@ -105,7 +106,10 @@ export function fitBarMenu(menu: HTMLElement | null) {
 // A popover of the bar (a field, choices): it takes the focus when it opens –
 // while a text is being edited, the caret stays there (`takeFocus`) –, Escape
 // closes it and goes back to its button, and its keys are not the board's.
-export function useBarPopover(open: boolean, close: () => void, takeFocus = true) {
+// On phones it is a sheet, which looks after all that itself (BarMenu).
+export function useBarPopover(shown: boolean, close: () => void, takeFocus = true) {
+  const sheet = useBoardSheet();
+  const open = shown && !sheet;
   const trigger = useRef<HTMLButtonElement>(null);
   const keys = useMenuKeys<HTMLElement>({ open, close, trigger, autoFocus: false, dismissOnOutside: false });
   const panel = keys.ref;
@@ -260,7 +264,7 @@ export function ItemTools(props: Props) {
             <LinkSimple size={16} />
           </button>
           {open === "link" && (
-            <span {...linkPopover.panel} className="wb-arrange-menu wb-link-menu" role="dialog" aria-label={t("Link", "Link")}>
+            <BarMenu panel={linkPopover.panel} className="wb-link-menu" label={t("Link", "Link")} keepFocus={props.editingText} onClose={shut}>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -300,7 +304,7 @@ export function ItemTools(props: Props) {
                   {t("Link entfernen", "Remove link")}
                 </button>
               )}
-            </span>
+            </BarMenu>
           )}
         </span>
       )}
@@ -310,7 +314,7 @@ export function ItemTools(props: Props) {
             <Tag size={16} />
           </button>
           {open === "tags" && (
-            <span {...tagsPopover.panel} className="wb-arrange-menu wb-tags-menu" role="dialog" aria-label={t("Tags", "Tags")}>
+            <BarMenu panel={tagsPopover.panel} className="wb-tags-menu" label={t("Tags", "Tags")} onClose={shut}>
               {tags.length > 0 && (
                 <span className="wb-tags-edit">
                   {tags.map((x) => {
@@ -359,7 +363,7 @@ export function ItemTools(props: Props) {
                   ))}
                 </span>
               )}
-            </span>
+            </BarMenu>
           )}
         </span>
       )}
@@ -405,7 +409,7 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
   const cover = single?.type === "sticky" && !single.locked ? single : null;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <span {...props.panel} className="wb-arrange-menu wb-more-menu" role="dialog" aria-label={t("Mehr Textformate", "More text formats")}>
+    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr Textformate", "More text formats")} keepFocus={props.editingText} onClose={props.close}>
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (
@@ -488,6 +492,6 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
           )}
         </>
       )}
-    </span>
+    </BarMenu>
   );
 }

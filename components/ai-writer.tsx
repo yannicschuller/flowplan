@@ -15,6 +15,7 @@
 // name a page by its exact title stay no plain text either: once the answer
 // is complete they are resolved against the pages the person may read
 // (lib/ai/title-links.ts, #134).
+// On phones it is a sheet, its buttons at the foot.
 import { AiQuotaNote } from "./ai-quota";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
@@ -42,6 +43,8 @@ import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scro
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useBackLayer } from "./use-back-layer";
 import { escapeForLayer, takeEscape } from "./layer-host";
+import { Modal, SHEET_MEDIA } from "./ui";
+import { useMedia } from "./use-media";
 
 export type AiWriterRequest =
   // Actions on selected text (or the current line).
@@ -96,6 +99,7 @@ export function AiWriter({
   const keyHints = useKeyboardHints();
   const t = useT();
   const locale = aiLocale(useLocale());
+  const phone = useMedia(SHEET_MEDIA);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -117,7 +121,7 @@ export function AiWriter({
   // `scroll`: the containers around the text when it was measured; the
   // panel moves with them from there (#1189).
   const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number; scroll: ScrollSnapshot } | null>(null);
-  useFollowScroll(box, place?.scroll);
+  useFollowScroll(box, phone ? undefined : place?.scroll);
   // A prompt's answer goes in at the caret ("Einfügen"; an empty line is
   // replaced); a selection is replaced ("Ersetzen").
   const atCaret = request.kind === "prompt";
@@ -168,6 +172,7 @@ export function AiWriter({
     else setPlace({ left, bottom: window.innerHeight - start.top + 8, maxHeight: Math.max(160, start.top - 16), scroll });
   }, [editor, request]);
   useEffect(() => {
+    if (phone) return;
     position();
     const update = () => position();
     window.addEventListener("scroll", update, true);
@@ -178,7 +183,7 @@ export function AiWriter({
       window.removeEventListener("resize", update);
       editor.off("transaction", update);
     };
-  }, [editor, position]);
+  }, [editor, position, phone]);
 
   const run = useCallback(
     async (next: Job) => {
@@ -292,21 +297,23 @@ export function AiWriter({
   // The prompt takes the focus once the panel is placed (hidden until then,
   // and a hidden field cannot be focused) – once per return to "choose", so
   // later repositioning (scrolling) leaves the focus alone.
+  // In the phone's sheet only where one writes anyway: for a selection the
+  // keyboard would cover the actions.
   const wantsFocus = useRef(false);
+  const placed = phone || !!place;
   useEffect(() => {
     if (phase === "choose") wantsFocus.current = true;
   }, [phase]);
   useEffect(() => {
-    if (phase !== "choose" || !place || !wantsFocus.current) return;
+    if (phase !== "choose" || !placed || !wantsFocus.current) return;
     wantsFocus.current = false;
-    input.current?.focus();
-  }, [phase, place]);
+    if (!phone || atCaret) input.current?.focus();
+  }, [phase, placed, phone, atCaret]);
   // Each step takes away the button that led to it: the focus stays in the
   // panel, on what the answer offers first once it is there. Not out of the
   // text, where someone went on meanwhile.
-  const placed = !!place;
   useEffect(() => {
-    const el = box.current,
+    const el = box.current?.closest<HTMLElement>('[role="dialog"]'),
       now = document.activeElement;
     if (phase === "choose" || !placed || !el || (now && now !== document.body && !el.contains(now))) return;
     ((phase === "running" ? null : el.querySelector<HTMLElement>(".ai-writer-buttons button")) ?? el).focus({ preventScroll: true });
@@ -318,9 +325,9 @@ export function AiWriter({
     if (!editor.isDestroyed) editor.commands.focus();
   }, [editor, onClose]);
   // As Escape: the first one only stops a running answer.
-  useBackLayer(!actions, () => (phase === "running" ? controller.current?.abort() : close()));
+  useBackLayer(!phone && !actions, () => (phase === "running" ? controller.current?.abort() : close()));
   useEffect(() => {
-    if (actions) return;
+    if (phone || actions) return;
     const escape = () => (phase === "running" ? controller.current?.abort() : close());
     // In the panel its open list closes first; a dialog around the text (a
     // record) leaves Escape to it (data-layer).
@@ -339,7 +346,7 @@ export function AiWriter({
       document.removeEventListener("keydown", key);
       untake();
     };
-  }, [close, phase, actions, editor]);
+  }, [close, phase, actions, editor, phone]);
 
   function insert(mode: AiInsertMode) {
     if (editor.isDestroyed) return;
@@ -380,26 +387,59 @@ export function AiWriter({
   const style = place
     ? { left: place.left, top: place.top, bottom: place.bottom, maxHeight: place.maxHeight }
     : { visibility: "hidden" as const };
-
-  return (
-    <div
-      ref={box}
-      // While "KI-Aktionen" is open the writer steps aside: the dialog
-      // (a portal to the body) sat below it and the writer covered its
-      // buttons (#400). It comes back with its answer when the dialog is
-      // cancelled; once the actions ran, it closes as well.
-      className={`ai-writer${actions ? " ai-writer-aside" : ""}`}
-      aria-hidden={actions ? true : undefined}
-      style={style}
-      role="dialog"
-      data-layer=""
-      tabIndex={-1}
-      aria-label={t("KI-Schreibassistent", "AI writing assistant")}
-      onMouseDown={(event) => {
-        // Buttons keep the editor's state; fields take the focus.
-        if (!(event.target as HTMLElement).closest("input, textarea, select, .fp-select")) event.preventDefault();
-      }}
-    >
+  const buttons = phase !== "choose" && (
+    <div className="ai-writer-buttons">
+      {phase === "running" ? (
+        <button type="button" className="button compact" onClick={() => controller.current?.abort()}>
+          <Stop size={14} weight="fill" /> {t("Stopp", "Stop")}
+        </button>
+      ) : (
+        <>
+          {answer.trim() && request.kind !== "transcript" && (
+            <button type="button" className="button primary compact" onClick={() => insert("replace")}>
+              <Check size={14} /> {atCaret ? t("Einfügen", "Insert") : t("Ersetzen", "Replace")}
+            </button>
+          )}
+          {answer.trim() && (
+            <button type="button" className={`button compact${request.kind === "transcript" ? " primary" : ""}`} onClick={() => insert("below")}>
+              <ArrowBendDownLeft size={14} /> {t("Darunter einfügen", "Insert below")}
+            </button>
+          )}
+          {job && (
+            <button type="button" className="button compact" onClick={() => void run(job)}>
+              <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
+            </button>
+          )}
+          {answer.trim() && actionsUsable && (
+            <button
+              type="button"
+              className="button compact"
+              onClick={() =>
+                setActions({
+                  instruction: job?.label || instruction || t("Was lässt sich aus diesem Text erstellen?", "What can be created from this text?"),
+                  context: request.kind === "transcript" ? `${request.text}\n\n${answer}` : answer,
+                  pageId,
+                  mode: request.kind === "transcript" ? "transcript" : "general",
+                })
+              }
+            >
+              <Sparkle size={14} weight="fill" aria-hidden /> {t("Aktionen vorschlagen", "Propose actions")}
+            </button>
+          )}
+          {request.kind !== "transcript" && (
+            <button type="button" className="button compact" onClick={() => setPhase("choose")}>
+              <ArrowsClockwise size={14} /> {t("Andere Aktion", "Other action")}
+            </button>
+          )}
+          <button type="button" className="button compact" onClick={close}>
+            <X size={14} /> {t("Verwerfen", "Discard")}
+          </button>
+        </>
+      )}
+    </div>
+  );
+  const content = (
+    <>
       {writeRoute.primary !== "device" && <AiQuotaNote />}
       {phase === "choose" && request.kind !== "transcript" && (
         <>
@@ -540,59 +580,62 @@ export function AiWriter({
               ))}
             </p>
           )}
-          <div className="ai-writer-buttons">
-            {phase === "running" ? (
-              <button type="button" className="button compact" onClick={() => controller.current?.abort()}>
-                <Stop size={14} weight="fill" /> {t("Stopp", "Stop")}
-              </button>
-            ) : (
-              <>
-                {answer.trim() && request.kind !== "transcript" && (
-                  <button type="button" className="button primary compact" onClick={() => insert("replace")}>
-                    <Check size={14} /> {atCaret ? t("Einfügen", "Insert") : t("Ersetzen", "Replace")}
-                  </button>
-                )}
-                {answer.trim() && (
-                  <button type="button" className={`button compact${request.kind === "transcript" ? " primary" : ""}`} onClick={() => insert("below")}>
-                    <ArrowBendDownLeft size={14} /> {t("Darunter einfügen", "Insert below")}
-                  </button>
-                )}
-                {job && (
-                  <button type="button" className="button compact" onClick={() => void run(job)}>
-                    <ArrowClockwise size={14} /> {t("Erneut", "Retry")}
-                  </button>
-                )}
-                {answer.trim() && actionsUsable && (
-                  <button
-                    type="button"
-                    className="button compact"
-                    onClick={() =>
-                      setActions({
-                        instruction: job?.label || instruction || t("Was lässt sich aus diesem Text erstellen?", "What can be created from this text?"),
-                        context: request.kind === "transcript" ? `${request.text}\n\n${answer}` : answer,
-                        pageId,
-                        mode: request.kind === "transcript" ? "transcript" : "general",
-                      })
-                    }
-                  >
-                    <Sparkle size={14} weight="fill" aria-hidden /> {t("Aktionen vorschlagen", "Propose actions")}
-                  </button>
-                )}
-                {request.kind !== "transcript" && (
-                  <button type="button" className="button compact" onClick={() => setPhase("choose")}>
-                    <ArrowsClockwise size={14} /> {t("Andere Aktion", "Other action")}
-                  </button>
-                )}
-                <button type="button" className="button compact" onClick={close}>
-                  <X size={14} /> {t("Verwerfen", "Discard")}
-                </button>
-              </>
-            )}
-          </div>
+          {!phone && buttons}
         </>
       )}
       <AiProviderFooter device={ranOn ? ranOn === "device" : (request.kind === "transcript" ? summaryRoute : writeRoute).primary === "device"} />
       {ai.workspaceId && <AiActionsPanel workspaceId={ai.workspaceId} request={actions} onClose={() => setActions(null)} onFinished={close} />}
+    </>
+  );
+  if (phone)
+    return (
+      <Modal
+        open
+        title={t("KI-Schreibassistent", "AI writing assistant")}
+        onClose={close}
+        dirty={phase !== "choose" && !!answer.trim()}
+        discardText={t("Antwort der KI verwerfen?", "Discard the AI’s answer?")}
+        onEscapeKeyDown={(event) => {
+          if (phase !== "running") return;
+          event.preventDefault();
+          controller.current?.abort();
+        }}
+        onOpenAutoFocus={(event) => {
+          if (!atCaret || !input.current) return;
+          event.preventDefault();
+          input.current.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (!editor.isDestroyed) editor.commands.focus();
+        }}
+        footer={buttons}
+      >
+        <div ref={box} className="ai-writer-sheet">
+          {content}
+        </div>
+      </Modal>
+    );
+  return (
+    <div
+      ref={box}
+      // While "KI-Aktionen" is open the writer steps aside: the dialog
+      // (a portal to the body) sat below it and the writer covered its
+      // buttons (#400). It comes back with its answer when the dialog is
+      // cancelled; once the actions ran, it closes as well.
+      className={`ai-writer${actions ? " ai-writer-aside" : ""}`}
+      aria-hidden={actions ? true : undefined}
+      style={style}
+      role="dialog"
+      data-layer=""
+      tabIndex={-1}
+      aria-label={t("KI-Schreibassistent", "AI writing assistant")}
+      onMouseDown={(event) => {
+        // Buttons keep the editor's state; fields take the focus.
+        if (!(event.target as HTMLElement).closest("input, textarea, select, .fp-select")) event.preventDefault();
+      }}
+    >
+      {content}
     </div>
   );
 }

@@ -105,8 +105,7 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
   await expect(block).toHaveAttribute("data-diagram-state", "ready", {
     timeout: 30_000,
   });
-  await block.focus();
-  await block.press("Enter");
+  await block.getByRole("button", { name: "Diagramm bearbeiten", exact: true }).press("Enter");
   const edited = "sequenceDiagram\nTeam->>Flowplan: Gemeinsam planen";
   await input.fill(edited);
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();

@@ -86,6 +86,8 @@
 .media-picker-pick {
   display: flex;
   flex-direction: column;
+  /* As wide as the tile (a button centres its parts): names end in "…". */
+  align-items: stretch;
   gap: 3px;
   width: 100%;
   min-width: 0;
@@ -184,6 +186,8 @@
 }
 .media-duplicate-file {
   display: grid;
+  /* Lines as high as their text beside a file with one more. */
+  align-content: start;
   gap: 3px;
   min-width: 0;
 }
@@ -191,6 +195,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 0;
   font-size: var(--text-sm);
 }
 .media-duplicate-annotated {
@@ -212,11 +217,21 @@
   align-items: center;
   gap: 8px;
 }
+/* "Zusammenführen geht nicht:" and its reasons, all in one size. */
+.media-duplicate-actions > .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
 .media-duplicate-blockers {
   margin: 0;
   padding-left: 18px;
   font-size: var(--text-sm);
   color: var(--secondary);
+}
+.media-duplicate-blockers .text-button {
+  font-size: inherit;
 }
 
 /* The target of "Als Eintrag in Datenbank" / "In Seite einfügen". */

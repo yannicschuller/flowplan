@@ -73,7 +73,7 @@ test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, pape
 
   await page.goto(`/#page=${p.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const card = editor.getByRole("button", { name: "Zeichnung „Grundriss.dxf“ öffnen" });
+  const card = editor.getByRole("button", { name: /^Grundriss\.dxf .*Im Zeichnungs-Viewer öffnen$/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("DXF · Im Zeichnungs-Viewer öffnen");
   await card.click();
@@ -91,7 +91,7 @@ test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, pape
   expect(fitted).toBeGreaterThan(0);
 
   // Layers: the off and frozen ones start hidden; the room's goes off and on.
-  const layersButton = viewer.getByRole("button", { name: "Layer", exact: true });
+  const layersButton = viewer.getByRole("button", { name: /^Layer \d+\/\d+$/ });
   await layersButton.click();
   const layers = viewer.getByRole("region", { name: "Layer" });
   await expect(layers).toBeVisible();
@@ -144,7 +144,7 @@ test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, pape
   // DWG: LibreDWG from Flowplan's own origin; this file is no real drawing.
   const wasm = page.waitForResponse((r) => r.url() === new URL("/libredwg/wasm/libredwg-web.wasm", origin).href);
   const reader = page.waitForResponse((r) => r.url() === new URL("/libredwg/dist/libredwg-web.js", origin).href);
-  await editor.getByRole("button", { name: "Zeichnung „Altbau.dwg“ öffnen" }).click();
+  await editor.getByRole("button", { name: /^Altbau\.dwg .*Im Zeichnungs-Viewer öffnen$/ }).click();
   const old = page.getByRole("dialog", { name: "Altbau.dwg" });
   await expect(old).toBeVisible();
   const [wasmAnswer, readerAnswer] = await Promise.all([wasm, reader]);
@@ -159,7 +159,7 @@ test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, pape
   await expect(old).toHaveCount(0);
 
   if (sample) {
-    await editor.getByRole("button", { name: "Zeichnung „Muster.dwg“ öffnen" }).click();
+    await editor.getByRole("button", { name: /^Muster\.dwg .*Im Zeichnungs-Viewer öffnen$/ }).click();
     const real = page.getByRole("dialog", { name: "Muster.dwg" });
     await expect(real.locator(".viewer2d-size")).toBeVisible({ timeout: 60_000 });
     await expect(real.getByRole("alert")).toHaveCount(0);

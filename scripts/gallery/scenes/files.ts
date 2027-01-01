@@ -248,7 +248,7 @@ const htmlBlock = (url: string, name: string) => `<div data-html-file="true" dat
 async function openBracket(page: Page, ctx: SceneContext) {
   await documentWithFiles(page, ctx, "Wall shelf for the workshop", [{ name: "Shelf bracket.stl", buffer: shelfBracket() }], (url) =>
     `<p>Two brackets per shelf, printed in PETG with four walls.</p>${modelBlock(url("Shelf bracket.stl"), "Shelf bracket.stl")}<p>Screws: 4 × 40 mm, countersunk.</p>`);
-  await button(editor(page), "Open 3D model “Shelf bracket.stl”").click();
+  await button(editor(page), /^Shelf bracket\.stl .*Open in 3D viewer/).click();
 }
 async function openReport(page: Page, ctx: SceneContext) {
   await documentWithFiles(page, ctx, "Office energy use", [{ name: "Energy report 2026.html", mime: "text/html", buffer: Buffer.from(ENERGY_REPORT) }], (url) =>
@@ -429,7 +429,8 @@ export const fileScenes: Scene[] = [
       const viewer = dialog(page, "Shelf bracket.stl");
       await viewer.locator(".viewer3d-size").waitFor();
       await button(viewer, "View").click();
-      await viewer.getByRole("menuitemradio", { name: "Isometric" }).waitFor();
+      // On phones a sheet over the viewer.
+      await page.getByRole("menuitemradio", { name: "Isometric" }).waitFor();
       await pointerAway(page);
     },
   },
@@ -442,10 +443,10 @@ export const fileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await documentWithFiles(page, ctx, "Holiday home by the lake", [{ name: "Ground floor.dxf", buffer: groundFloor() }], (url) =>
         `<p>The plan the architect sent on Monday:</p>${modelBlock(url("Ground floor.dxf"), "Ground floor.dxf")}<p>The bath still needs a window.</p>`);
-      await button(editor(page), "Open drawing “Ground floor.dxf”").click();
+      await button(editor(page), /^Ground floor\.dxf .*Open in drawing viewer/).click();
       const viewer = dialog(page, "Ground floor.dxf");
       await viewer.locator("canvas.viewer2d-canvas.is-ready").waitFor();
-      await button(viewer, "Layers").click();
+      await button(viewer, /^Layers \d/).click();
       await viewer.getByRole("checkbox", { name: /^Electrics/ }).waitFor();
       await pointerAway(page);
     },
@@ -607,7 +608,7 @@ export const fileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await visitedPage(page, ctx);
       await button(page, "Seen by 5").click();
-      await menu(page).getByText("Linnea Sandström").waitFor();
+      await dialog(page, "Seen by 5").getByText("Linnea Sandström").waitFor();
     },
   },
   {

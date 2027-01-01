@@ -1,14 +1,12 @@
 "use client";
 // Following a page, who has read it and what changed since one's own last
 // visit (components of the page header and above the content).
-import { safeCollisionPadding } from "./safe-area";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "./i18n";
 import { translate, type Locale } from "@/lib/i18n";
-import { useState } from "react";
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent } from "./menu-sheet";
+import { useRef, useState } from "react";
 import { Bell, CheckCircle, Eye, X } from "@phosphor-icons/react";
+import { AnchoredPopover } from "./meeting-popover";
 import { Avatar, Modal } from "./ui";
 import { TextChanges } from "./version-changes";
 import type { TextChange } from "@/lib/text-diff";
@@ -74,46 +72,61 @@ export function FollowButton({
 
 // How many readers the "Gesehen von" list shows; the server sends up to 50.
 const READERS_SHOWN = 20;
+// Nothing to press in the list: it takes the focus itself, for Escape and
+// the keys that scroll it.
+const takeFocus = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
 export function ReadersButton({ readers }: { readers: Reader[] }) {
   const t = useT();
   const locale = useLocale();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const others = readers.filter((r) => !r.self);
   if (!others.length) return null;
+  const label = t(`Gesehen von ${others.length}`, `Seen by ${others.length}`);
+  const close = (reason: "escape" | "away") => {
+    setOpen(false);
+    // A phone's sheet holds the focus until it is gone.
+    if (reason === "escape") requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
+  };
   return (
-    <Dropdown.Root>
-      <Dropdown.Trigger className="icon-button readers-button" aria-label={t(`Gesehen von ${others.length}`, `Seen by ${others.length}`)}>
+    <>
+      <button ref={button} type="button" className="icon-button readers-button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Eye size={19} />
         <small>{others.length}</small>
-      </Dropdown.Trigger>
-      <Dropdown.Portal>
-        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown readers-menu" align="end" sideOffset={6}>
-          <Dropdown.Label className="menu-label">{t("Gesehen von", "Seen by")}</Dropdown.Label>
-          {others.slice(0, READERS_SHOWN).map((reader) => (
-            <div className="reader" key={reader.id}>
-              <Avatar name={reader.name} userId={reader.id} small />
-              <span>
-                <strong>{reader.name}</strong>
-                <small>{ago(reader.seenAt, Date.now(), locale)}</small>
-              </span>
-              {reader.current ? (
-                <CheckCircle size={16} weight="fill" className="reader-current" aria-label={t("Neuester Stand gesehen", "Saw the latest state")} />
-              ) : (
-                <span className="reader-stale" title={t("Hat die letzten Änderungen noch nicht gesehen", "Has not seen the latest changes yet")}>
-                  {t("älter", "older")}
-                </span>
-              )}
-            </div>
-          ))}
-          {/* The trigger counts everyone; the list says how many it leaves out (#756). */}
-          {others.length > READERS_SHOWN && (
-            <p className="readers-more" data-testid="readers-more">
-              {t(`${others.length - READERS_SHOWN} weitere`, `${others.length - READERS_SHOWN} more`)}
-            </p>
-          )}
-        </MenuContent>
-      </Dropdown.Portal>
-    </Dropdown.Root>
+      </button>
+      {open && (
+        <AnchoredPopover anchor={button.current} align="end" label={label} className="readers-popover" onClose={close}>
+          <div ref={takeFocus} className="readers-menu" tabIndex={0}>
+            <p className="menu-label">{t("Gesehen von", "Seen by")}</p>
+            <ul>
+              {others.slice(0, READERS_SHOWN).map((reader) => (
+                <li className="reader" key={reader.id}>
+                  <Avatar name={reader.name} userId={reader.id} small />
+                  <span>
+                    <strong>{reader.name}</strong>
+                    <small>{ago(reader.seenAt, Date.now(), locale)}</small>
+                  </span>
+                  {reader.current ? (
+                    <CheckCircle size={16} weight="fill" className="reader-current" role="img" aria-label={t("Neuester Stand gesehen", "Saw the latest state")} />
+                  ) : (
+                    <span className="reader-stale" title={t("Hat die letzten Änderungen noch nicht gesehen", "Has not seen the latest changes yet")}>
+                      {t("älter", "older")}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {/* The button counts everyone; the list says how many it leaves out (#756). */}
+            {others.length > READERS_SHOWN && (
+              <p className="readers-more" data-testid="readers-more">
+                {t(`${others.length - READERS_SHOWN} weitere`, `${others.length - READERS_SHOWN} more`)}
+              </p>
+            )}
+          </div>
+        </AnchoredPopover>
+      )}
+    </>
   );
 }
 

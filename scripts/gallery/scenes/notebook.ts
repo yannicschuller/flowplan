@@ -298,8 +298,12 @@ async function lessonRecordings(page: Page, ctx: SceneContext) {
   const recording = (recId: string, name: string, minutes: number, createdAt: number): NotebookRecording => ({ id: recId, fileId: recId, name, mime: "audio/webm", size: 2_400_000, durationMs: minutes * 60_000 + 23_000, createdAt, createdBy: null, createdByName: "Mara Lindqvist" });
   const recordings = [recording(lesson, "Lesson on photosynthesis", 13, Date.UTC(2026, 9, 7, 7, 5)), recording(randomUUID(), "Questions before the exam", 6, Date.UTC(2026, 9, 14, 7, 10))];
   await page.route(`**/api/pages/${id}/recordings`, (route) => route.fulfill({ json: { recordings, canEdit: true, room: null, maxMs: 10_800_000, maxBytes: 200_000_000, chunkBytes: 4_194_304 } }));
-  // 14 minutes, 8 bits at 3 kHz.
-  const samples = 14 * 60 * 3000;
+  await servesSilence(page, `**/api/files/${lesson}`, 14 * 60);
+  await openNotebook(page, ctx, id);
+}
+// A recording of this length without a sound, 8 bits at 3 kHz.
+async function servesSilence(page: Page, url: string, seconds: number) {
+  const samples = seconds * 3000;
   const wav = Buffer.alloc(44 + samples, 128);
   wav.write("RIFF", 0, "latin1");
   wav.writeUInt32LE(36 + samples, 4);
@@ -307,11 +311,10 @@ async function lessonRecordings(page: Page, ctx: SceneContext) {
   [[16, 4], [1, 2], [1, 2], [3000, 4], [3000, 4], [1, 2], [8, 2]].reduce((at, [value, bytes]) => wav.writeUIntLE(value, at, bytes), 16);
   wav.write("data", 36, "latin1");
   wav.writeUInt32LE(samples, 40);
-  await page.route(`**/api/files/${lesson}`, (route) => {
+  await page.route(url, (route) => {
     const from = Number(/bytes=(\d+)-/.exec(route.request().headers().range ?? "")?.[1] ?? 0);
     return route.fulfill({ status: 206, contentType: "audio/wav", headers: { "accept-ranges": "bytes", "content-range": `bytes ${from}-${wav.length - 1}/${wav.length}` }, body: wav.subarray(from) });
   });
-  await openNotebook(page, ctx, id);
 }
 // Until every PDF page in this part of the page is drawn (a canvas starts at 300 × 150).
 const pdfDrawn = (page: Page, within: string) =>
@@ -358,6 +361,7 @@ async function meetingPage(page: Page, ctx: SceneContext, recorded: boolean) {
       }
     : { status: "new", durationMs: 0, sessions: [], audio: [], summarizedAt: null };
   await page.route(`**/api/meetings/${meetingId}`, (route) => route.fulfill({ json: { id: meetingId, error: null, audioUntil: null, consentRequired: false, transcription: true, ...status } }));
+  if (recorded) await servesSilence(page, `**/api/meetings/${meetingId}/audio/1`, 1934);
   await page.route("**/api/meetings/settings?*", (route) =>
     route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "This meeting is recorded and transcribed.", transcription: true } }),
   );
@@ -629,7 +633,7 @@ export const notebookScenes: Scene[] = [
     id: "notebook-pen-colour",
     group: "Documents & editor",
     title: "Notebook – a pen colour of one's own",
-    covers: ["components/ink/ink-style-picker.tsx", "components/ink/color-picker.tsx"],
+    covers: ["components/ink/ink-style-picker.tsx", "components/ink/ink-sheet.tsx", "components/ink/color-picker.tsx"],
     steps: async (page, ctx) => {
       await biology(page, ctx);
       await button(page.getByRole("toolbar", { name: "Writing tools" }), /^Custom colou?r$/).click();
@@ -668,9 +672,6 @@ export const notebookScenes: Scene[] = [
     },
   },
   // A meeting on a page ("/meet"), recorded and summarised, with its menu.
-  // On phones without the menu, and the next scene not at all: a sheet opened
-  // from the block closes at once there (its dialog marks the block's parts
-  // aria-hidden, the editor then draws the block anew).
   {
     id: "meeting-block",
     group: "Documents & editor",
@@ -679,7 +680,6 @@ export const notebookScenes: Scene[] = [
     steps: async (page, ctx) => {
       const block = await meetingPage(page, ctx, true);
       await block.getByText(/^32:14 recorded · transcribed · summari[sz]ed$/).waitFor();
-      if (ctx.phone) return;
       await button(block, "Meeting settings").click();
       await page.getByRole("menuitem", { name: /^Re-generate summary/ }).waitFor();
     },
@@ -689,7 +689,6 @@ export const notebookScenes: Scene[] = [
     group: "Documents & editor",
     title: "A meeting on a page – choosing its event",
     covers: ["components/meeting-popover.tsx", "components/meeting-block.tsx"],
-    devices: ["desktop"],
     steps: async (page, ctx) => {
       const block = await meetingPage(page, ctx, false);
       await button(block, "Choose an event from the calendar").click();

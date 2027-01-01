@@ -20,8 +20,11 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { ContextMenuSheet } from "../context-menu-sheet";
 import { useT } from "../i18n";
 import { useMenuKeys } from "../menu-keys";
+import { SHEET_MEDIA } from "../ui";
+import { useMedia } from "../use-media";
 import { useViewerDialog } from "../use-viewer-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS, isCadFormat, type LengthUnit, type ModelFormat } from "@/lib/model-formats";
@@ -72,7 +75,8 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
   const [dimensions, setDimensions] = useState<{ axis: DimensionAxis; value: number }[] | null>(null);
   const [viewMenu, setViewMenu] = useState(false);
   const viewButton = useRef<HTMLButtonElement>(null);
-  const menu = useMenuKeys<HTMLDivElement>({ open: viewMenu, close: () => setViewMenu(false), trigger: viewButton });
+  const phone = useMedia(SHEET_MEDIA);
+  const menu = useMenuKeys<HTMLDivElement>({ open: viewMenu && !phone, close: () => setViewMenu(false), trigger: viewButton });
   const cube = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const unitRef = useRef<LengthUnit>("mm");
@@ -210,6 +214,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
     const [, de, en] = viewNames.find(([v]) => v === id)!;
     return t(de, en);
   };
+  const menuLabel = (id: StandardView) => (id === "iso" ? t("Isometrisch", "Isometric") : viewLabel(id));
   const openViewMenu = () => {
     // The menu hangs below its button, in the stage (the toolbar scrolls
     // sideways and would cut it off).
@@ -328,11 +333,19 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
             </div>
           </div>
         )}
-        {viewMenu && (
+        {viewMenu && phone && (
+          <ContextMenuSheet
+            title={t("Ansicht", "View||3D view")}
+            items={MENU_VIEWS.map(([id]) => ({ icon: null, label: menuLabel(id), checked: view === id, run: () => scene()?.setView(id) }))}
+            className="viewer3d-sheet"
+            onClose={() => setViewMenu(false)}
+          />
+        )}
+        {viewMenu && !phone && (
           <div ref={menu.ref} className="viewer3d-menu" role="menu" aria-label={t("Ansicht", "View||3D view")} onKeyDown={menu.onKeyDown}>
             {MENU_VIEWS.map(([id, key]) => (
               <button key={id} type="button" role="menuitemradio" aria-checked={view === id} aria-keyshortcuts={key} onClick={() => chooseView(id)}>
-                <span>{id === "iso" ? t("Isometrisch", "Isometric") : viewLabel(id)}</span>
+                <span>{menuLabel(id)}</span>
                 <kbd aria-hidden="true">{key}</kbd>
               </button>
             ))}

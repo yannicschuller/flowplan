@@ -216,9 +216,9 @@ export function AiSummaryPanel({ target, onClose }: { target: AiSummaryTarget; o
   return (
     <aside className="comments-panel ai-summary-panel" aria-label={t("KI-Zusammenfassung", "AI summary")}>
       <header>
-        <h3>
+        <h2>
           <Sparkle size={16} weight="fill" aria-hidden /> {t("Zusammenfassung", "Summary")}
-        </h3>
+        </h2>
         <button className="icon-button" aria-label={t("Zusammenfassung schließen", "Close summary")} onClick={onClose}>
           <X />
         </button>

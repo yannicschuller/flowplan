@@ -32,6 +32,8 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { dayLabel } from "@/lib/page-verification";
 import { serverMessage } from "@/lib/server-message";
 import { runAiPlan, undoAiPlan } from "@/lib/ai/client";
 import { dependents, effectiveSelection, readItemText, type PlanPreview, type PlanReadItem, type PlanStepResult, type PlanTokens, type PlanUndoResult } from "@/lib/ai/plan-shared";
@@ -326,7 +328,7 @@ function StepPreview({ step }: { step: PlanPreview }) {
           <li key={i}>
             ☐ {task.text}
             {task.assignee && <span className="chip">@{task.assignee}</span>}
-            {task.due && <span className="chip">{task.due}</span>}
+            {task.due && <span className="chip">{dayLabel(task.due, LOCALE_TAG)}</span>}
           </li>
         ))}
       </ul>,

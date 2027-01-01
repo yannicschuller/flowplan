@@ -291,7 +291,8 @@ export function NotebookOverview({
   };
   const onPointerDown = (event: React.PointerEvent, sheet: NotebookSheet) => {
     if (!canReorder || (event.pointerType === "mouse" && event.button !== 0)) return;
-    if ((event.target as Element).closest(".notebook-cell-tools")) return;
+    // The tools, and the sheet of their menu on phones.
+    if (!event.currentTarget.contains(event.target as Node) || (event.target as Element).closest(".notebook-cell-tools")) return;
     endPress();
     const p: Press = { pointer: event.pointerId, sheet: sheet.id, x: event.clientX, y: event.clientY, type: event.pointerType, timer: null };
     if (event.pointerType !== "mouse")

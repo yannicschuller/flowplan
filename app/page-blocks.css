@@ -174,3 +174,25 @@ span[data-status-badge] {
     width: 240px;
   }
 }
+/* The same on phones, in a sheet. */
+.status-sheet-fields {
+  display: grid;
+  gap: var(--space-4);
+}
+.status-sheet-fields > input {
+  min-height: var(--control-touch);
+}
+.status-sheet-fields > .status-popover-colors {
+  gap: var(--space-3);
+}
+.status-sheet-fields .option-swatch {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+.status-sheet > .modal-foot {
+  justify-content: space-between;
+}
+.status-sheet > .modal-foot > .icon-button {
+  width: var(--control-touch);
+  height: var(--control-touch);
+}

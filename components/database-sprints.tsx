@@ -10,6 +10,7 @@ import { Select } from "./select";
 import { useReportDirty } from "./settings-draft";
 import { Modal, api } from "./ui";
 import { useChanged } from "./use-changed";
+import { useWidth } from "./use-width";
 import { cellText } from "@/lib/cell-text";
 import { doneRule, isDone, type Sprint } from "@/lib/database-settings-schema";
 import { ticketId } from "@/lib/ticket-ids";
@@ -307,7 +308,7 @@ export function DatabaseSprints({
                 </div>
               )}
             </header>
-            {s.state === "active" && <SprintCharts pageId={pageId} sprintId={s.id} version={database.version + rows.length} />}
+            {s.state === "active" && <SprintCharts pageId={pageId} sprintId={s.id} version={database.version + rows.length} date={date} />}
             {list(items)}
           </section>
         );
@@ -423,7 +424,7 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
 }
 
 // Burndown of the running sprint: remaining work per day against the ideal.
-function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId: string; version: number }) {
+function SprintCharts({ pageId, sprintId, version, date }: { pageId: string; sprintId: string; version: number; date: (day: string) => string }) {
   const t = useT();
   const [charts, setCharts] = useState<Charts | null>(null);
   const [show, setShow] = useState(true);
@@ -433,7 +434,21 @@ function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId:
       .catch(() => setCharts(null));
   }, [pageId, sprintId, version]);
   if (!charts || !charts.days.length) return null;
-  const w = 560,
+  return (
+    <div className="sprint-chart">
+      <button type="button" className="text-button" aria-expanded={show} onClick={() => setShow(!show)}>
+        <ChartLine /> {t("Burndown", "Burndown")}
+      </button>
+      {show && <Burndown charts={charts} date={date} />}
+    </div>
+  );
+}
+
+// Drawn at the width it has, not scaled to it: the labels keep their size.
+function Burndown({ charts, date }: { charts: Charts; date: (day: string) => string }) {
+  const t = useT();
+  const [box, width] = useWidth<HTMLDivElement>();
+  const w = Math.min(640, width || 560),
     h = 170,
     pad = 28,
     left = Math.max(pad, chartTextWidth(String(charts.total)) + 8);
@@ -444,28 +459,24 @@ function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId:
     .map((v, i) => (v === null ? null : `${x(i)},${y(v)}`))
     .filter(Boolean)
     .join(" ");
+  const now = charts.remaining.filter((v) => v !== null).at(-1) ?? charts.total;
   return (
-    <div className="sprint-chart">
-      <button type="button" className="text-button" aria-expanded={show} onClick={() => setShow(!show)}>
-        <ChartLine /> {t("Burndown", "Burndown")}
-      </button>
-      {show && (
-        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t(`Burndown: noch ${charts.remaining.filter((v) => v !== null).at(-1) ?? charts.total} von ${charts.total}`, `Burndown: ${charts.remaining.filter((v) => v !== null).at(-1) ?? charts.total} of ${charts.total} left`)}>
-          <line className="chart-axis" x1={left} y1={h - pad + 4} x2={w - pad} y2={h - pad + 4} />
-          <polyline className="chart-ideal" points={charts.ideal.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-          <polyline className="chart-actual" points={actual} />
-          {charts.remaining.map((v, i) => v !== null && <circle key={i} className="chart-dot" cx={x(i)} cy={y(v)} r={3} />)}
-          <text className="chart-label" x={left} y={h - 6}>
-            {charts.days[0].slice(5)}
-          </text>
-          <text className="chart-label" x={w - pad} y={h - 6} textAnchor="end">
-            {charts.days.at(-1)!.slice(5)}
-          </text>
-          <text className="chart-label" x={left - 6} y={y(max) + 4} textAnchor="end">
-            {charts.total}
-          </text>
-        </svg>
-      )}
+    <div ref={box}>
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t(`Burndown: noch ${now} von ${charts.total}`, `Burndown: ${now} of ${charts.total} left`)}>
+        <line className="chart-axis" x1={left} y1={h - pad + 4} x2={w - pad} y2={h - pad + 4} />
+        <polyline className="chart-ideal" points={charts.ideal.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+        <polyline className="chart-actual" points={actual} />
+        {charts.remaining.map((v, i) => v !== null && <circle key={i} className="chart-dot" cx={x(i)} cy={y(v)} r={3} />)}
+        <text className="chart-label" x={left} y={h - 6}>
+          {date(charts.days[0])}
+        </text>
+        <text className="chart-label" x={w - pad} y={h - 6} textAnchor="end">
+          {date(charts.days.at(-1)!)}
+        </text>
+        <text className="chart-label" x={left - 6} y={y(max) + 4} textAnchor="end">
+          {charts.total}
+        </text>
+      </svg>
     </div>
   );
 }

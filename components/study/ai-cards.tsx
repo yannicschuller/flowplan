@@ -506,7 +506,7 @@ export function StudyAiCards({
                 <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("z. B. Kapitel 3", "e.g. Chapter 3")} />
               </label>
               <p className="muted">
-                {t("Ziel:", "Target:")} {deck === NEW_DECK ? t(`neuer Stapel „${newTitle}“`, `new deck “${newTitle}”`) : `„${deckTitle(deck)}“`}
+                {t("Ziel:", "Target:")} {deck === NEW_DECK ? t(`neuer Stapel „${newTitle}“`, `new deck “${newTitle}”`) : t(`„${deckTitle(deck)}“`, `“${deckTitle(deck)}”`)}
               </p>
             </div>
           </>

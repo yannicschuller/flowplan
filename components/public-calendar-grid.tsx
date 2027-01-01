@@ -1,6 +1,7 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
+import { Modal } from "./ui";
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -108,6 +109,15 @@ export function PublicCalendarGrid({
       setBusy(false);
     }
   }
+  const failed = error && (
+    <p role="alert" className="field-error">
+      {error}
+    </p>
+  );
+  const close = () => {
+    setMoving(null);
+    setError("");
+  };
   return (
     <>
       <div
@@ -178,7 +188,10 @@ export function PublicCalendarGrid({
                       aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
                       title={t("Verschieben", "Move")}
                       disabled={busy}
-                      onClick={() => setMoving(e)}
+                      onClick={() => {
+                        setError("");
+                        setMoving(e);
+                      }}
                     >
                       <ArrowsLeftRight size={14} aria-hidden="true" />
                     </button>
@@ -190,42 +203,37 @@ export function PublicCalendarGrid({
         ))}
       </div>
       {moving && (
-        <form
-          className="public-calendar-dialog"
-          role="dialog"
-          aria-label={t(`${moving.title} verschieben`, `Move ${moving.title}`)}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const value = new FormData(e.currentTarget).get("day");
-            if (typeof value === "string" && value) void move(moving, value);
-          }}
-        >
-          <label>
-            {t("Neuer Beginn", "New start")}
-            <input
-              type="date"
-              name="day"
-              defaultValue={moving.start}
-              required
-            />
-          </label>
-          <button className="button primary" disabled={busy}>
-            {t("Verschieben", "Move")}
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => setMoving(null)}
+        <Modal open onClose={close} title={t(`${moving.title} verschieben`, `Move ${moving.title}`)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = new FormData(e.currentTarget).get("day");
+              if (value === moving.start) close();
+              else if (typeof value === "string" && value) void move(moving, value);
+            }}
           >
-            {t("Abbrechen", "Cancel")}
-          </button>
-        </form>
+            <label>
+              {t("Neuer Beginn", "New start")}
+              <input
+                type="date"
+                name="day"
+                defaultValue={moving.start}
+                required
+              />
+            </label>
+            {failed}
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={close}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+              <button className="button primary" disabled={busy}>
+                {t("Verschieben", "Move")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
+      {!moving && failed}
     </>
   );
 }

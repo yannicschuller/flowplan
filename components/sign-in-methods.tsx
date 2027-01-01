@@ -323,20 +323,20 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
             {error}
           </p>
         )}
-        <div className="account-form-actions">
-          {(asks || methods.recentOk || ((pending.newPassword || pending.newEmail) && !passkeys)) && (
-            <button className={`button ${pending.danger ? "danger-solid" : "primary"}`} disabled={!!busy}>
-              {busy === "form" ? <SpinnerGap className="spin" aria-hidden /> : pending.link ? <LinkSimple size={16} aria-hidden /> : null} {pending.button}
-            </button>
-          )}
+        <div className="modal-actions">
+          <button type="button" className="button" disabled={!!busy} onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
           {passkeys && (
             <button type="button" className={`button${asks || methods.recentOk ? "" : pending.danger ? " danger-solid" : " primary"}`} disabled={!!busy} onClick={() => void (pending.newPassword || pending.newEmail ? passkeyWithForm() : passkey())}>
               {busy === "passkey" ? <SpinnerGap className="spin" aria-hidden /> : <Fingerprint size={16} aria-hidden />} {t("Mit Passkey bestätigen", "Confirm with passkey")}
             </button>
           )}
-          <button type="button" className="button" disabled={!!busy} onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
-          </button>
+          {(asks || methods.recentOk || ((pending.newPassword || pending.newEmail) && !passkeys)) && (
+            <button className={`button ${pending.danger ? "danger-solid" : "primary"}`} disabled={!!busy}>
+              {busy === "form" ? <SpinnerGap className="spin" aria-hidden /> : pending.link ? <LinkSimple size={16} aria-hidden /> : null} {pending.button}
+            </button>
+          )}
         </div>
       </form>
     </Modal>

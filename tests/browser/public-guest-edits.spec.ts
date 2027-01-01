@@ -93,8 +93,15 @@ test("guests with edit links change relations and files and move calendar entrie
     const day = (d: string) =>
       guest.locator(`.public-calendar-day[data-day="${month}-${d}"]`);
     await expect(day("10")).toContainText("Review");
+    // On phones the title has the day's whole width, the button is below it.
+    if (testInfo.project.name === "mobile") {
+      const cell = (await day("10").boundingBox())!,
+        title = (await day("10").getByRole("link", { name: "Review" }).boundingBox())!;
+      expect(title.width).toBeGreaterThan(cell.width - 8);
+    }
     await guest.getByRole("button", { name: "Review verschieben" }).click();
     const dialog = guest.getByRole("dialog", { name: "Review verschieben" });
+    await expect(dialog.getByRole("heading", { name: "Review verschieben" })).toBeInViewport();
     await dialog.getByLabel("Neuer Beginn").fill(`${month}-17`);
     await dialog.getByRole("button", { name: "Verschieben" }).click();
     // The calendar shows the move after the page's server part is loaded

@@ -42,7 +42,7 @@ An infinite canvas for brainstorming, processes and workshops: sticky notes, sha
   - **AI**, when it is on for you
 - **Facilitation** at the top right: voting, timer, private mode, estimation, bring everyone here and follow me (see [Work together](/whiteboard-collaboration#work-together)). A dot on the button shows that something is running.
 - **At the bottom left** a bar with undo and redo, zoom, the arrows to the previous and next frame, **Present** (both once there are frames) and **…** (**View and actions**: grid, fit, full screen, comments, frames panel, minimap, search, prototype, dark canvas and export).
-- **On phones** the bar sits at the bottom: Select, Move, Sticky note, Text, Shape, Draw and **More tools** – the same as **+**, with search. **Facilitation** is the icon at the top right.
+- **On phones** the bar sits at the bottom: Select, Move, Sticky note, Text, Shape, Draw and **More tools** – the same as **+**, with search. **Facilitation** is the icon at the top right. An element's menus, comments and the facilitation tools open as a sheet from the bottom. {since=0.18.0}
 
 Readers who may only view see Select, Move, the laser pointer and the bottom bar.
 

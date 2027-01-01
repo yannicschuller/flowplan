@@ -23,6 +23,11 @@ export function watchDiagramTheme(onChange: (theme: DiagramTheme) => void) {
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => observer.disconnect();
 }
+// A label on a line covers the line: Mermaid's own box is half see-through,
+// and the line ran through the words. A diagram that names a theme of its own
+// keeps that theme's colour for it.
+const LABEL_BACKGROUND = { light: "#f5f5f5", dark: "#3d3d3d" };
+const LABEL_CSS = ".edgeLabel rect, .edgeLabel .label rect { opacity: 1; }";
 export function renderDiagram(source: string, theme: DiagramTheme = pageDiagramTheme()): Promise<string> {
   const error = diagramSourceError(source);
   if (error) return Promise.reject(new Error(error));
@@ -38,6 +43,8 @@ export function renderDiagram(source: string, theme: DiagramTheme = pageDiagramT
       maxTextSize: 20_000,
       maxEdges: 500,
       theme: theme === "dark" ? "dark" : "default",
+      themeVariables: /\btheme\b/.test(source) ? {} : { edgeLabelBackground: LABEL_BACKGROUND[theme] },
+      themeCSS: LABEL_CSS,
       fontFamily: "Arial, sans-serif",
       htmlLabels: false,
       flowchart: { htmlLabels: false },

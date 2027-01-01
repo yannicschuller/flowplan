@@ -136,6 +136,26 @@ test("the template “Lernkarten-Datenbank” is a deck at once", async ({ page 
   await expect(focus).toBeHidden();
 });
 
+test("custom study: its buttons stay in view, and a practice session's words fit the ratings", async ({ page }, info) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 });
+  const { boot, command } = await signedIn(page);
+  const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Üben ${info.project.name} ${Date.now()}`, kind: "database", starterTemplate: "flashcards" });
+  await page.goto(`/#page=${created.id}`);
+  await page.getByRole("button", { name: "Benutzerdefiniert lernen" }).click();
+  const custom = page.getByRole("dialog", { name: "Benutzerdefiniert lernen" });
+  const start = custom.getByRole("button", { name: "Sitzung starten" });
+  // Longer than the window, and the buttons are there all the same.
+  await expect.poll(() => custom.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await custom.getByRole("radio", { name: /^Neue Karten vorschauen/ }).check();
+  await start.click();
+  const focus = page.getByRole("dialog", { name: /^Lernen: / });
+  await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
+  await expect(focus.locator(".study-rate-interval").first()).toHaveText("gleich wieder");
+  const over = await focus.locator(".study-rate").evaluateAll((buttons) => buttons.map((b) => b.scrollWidth - b.clientWidth));
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
+});
+
 test("a reader studies with their own state but cannot set up the cards", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.setTimeout(120_000);

@@ -164,9 +164,9 @@ export function StickerPanel({
       </div>
       {tab === "builtin" ? (
         <>
-          <div className="notebook-library-grid is-stickers" role="list">
+          <div className="notebook-library-grid is-stickers" role="group" aria-label={t("Sticker", "Stickers")}>
             {STICKERS.map((sticker) => (
-              <button key={sticker.id} type="button" role="listitem" className="notebook-library-tile" title={name(sticker.id)} aria-label={name(sticker.id)} onClick={() => builtin(sticker.id)}>
+              <button key={sticker.id} type="button" className="notebook-library-tile" title={name(sticker.id)} aria-label={name(sticker.id)} onClick={() => builtin(sticker.id)}>
                 <img src={`/stickers/${sticker.id}.svg`} alt="" width={56} height={56} />
               </button>
             ))}

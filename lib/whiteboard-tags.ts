@@ -8,13 +8,13 @@ export const MAX_TAG_LENGTH = 40;
 // Pairs of chip background and text colour, readable on every note colour.
 export const tagPalette: [string, string][] = [
   ["#3b3fd8", "#ffffff"],
-  ["#2f9e44", "#ffffff"],
-  ["#e8590c", "#ffffff"],
+  ["#237a35", "#ffffff"],
+  ["#c2410c", "#ffffff"],
   ["#c2255c", "#ffffff"],
   ["#1971c2", "#ffffff"],
   ["#7048e8", "#ffffff"],
   ["#495057", "#ffffff"],
-  ["#0c8599", "#ffffff"],
+  ["#0b7285", "#ffffff"],
 ];
 export function normalizeTag(raw: string) {
   return String(raw ?? "")

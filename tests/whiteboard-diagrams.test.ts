@@ -10,10 +10,11 @@ import { drawLibraryShape, libraryDraft, libraryShapeSvg, libraryShapes, library
 import { autoLayoutItems, layeredLayout } from "../lib/whiteboard-autolayout";
 import { boardToMermaid, detectDiagramSource, importDiagram, parseDiagramText, DiagramImportError, DIAGRAM_LIMITS } from "../lib/whiteboard-diagram-import";
 import { followLink, frameContents, hotspots, prototypeFrames, startFrame } from "../lib/whiteboard-prototype";
-import { boundPatch, boundTimeline, changeBar, daysFor, defaultTimeline, isoWeek, laneAt, timelineColumns, timelineLayout, timelineSvg } from "../lib/whiteboard-timeline";
+import { barColors, barPaint, barSvg, boundPatch, boundTimeline, changeBar, daysFor, defaultTimeline, isoWeek, laneAt, timelineColumns, timelineLayout, timelineSvg } from "../lib/whiteboard-timeline";
 import { placeDrafts } from "../lib/whiteboard-import";
 import { whiteboardSvg, type WhiteboardSvgContext } from "../lib/whiteboard-svg";
 import { dateDay } from "../lib/database-timeline";
+import { contrastRatio, DARK_PALETTE } from "../lib/whiteboard-display-colors";
 import type { Field, Row } from "../lib/types";
 
 const de = (a: string) => a;
@@ -505,6 +506,22 @@ test("SVG export: library shapes, connector ends and timelines", () => {
   const own = timelineSvg({ w: 500, h: 200 }, parseTimeline(items[3].timeline)!, { today: "2026-02-01" });
   assert.match(own, /stroke="#e03131"/, "today marker");
   assert.equal(itemText(items[3]), "Roadmap Team <A> Phase 1");
+});
+
+test("timeline: a bar's title reads on every bar colour, and both stay on the dark canvas", () => {
+  for (const color of barColors) {
+    const bar = { id: "b", lane: "", title: "Einstellungen", start: "2026-01-01", end: "2026-01-31", color, x: 0, y: 0, w: 200, h: 24, clippedStart: false, clippedEnd: false };
+    const { fill, title } = barPaint(bar);
+    assert.equal(fill, color);
+    // White on the default blue has 4.3:1; the others have at least 4.5:1.
+    assert.ok(contrastRatio(title, fill) >= 4.3, `${title} on ${fill}`);
+    const svg = barSvg(bar);
+    assert.ok(svg.includes(`fill="${title}"`) && svg.includes(`fill="${fill}"`));
+    assert.equal(DARK_PALETTE.markup(svg, Object.values(barPaint(bar))), svg);
+  }
+  // No colour, or none that is one: the first of the palette.
+  assert.equal(barPaint({ color: undefined }).fill, barColors[0]);
+  assert.equal(barPaint({ color: '"/><script>' }).fill, barColors[0]);
 });
 
 test("Mermaid subgraphs: frames and their titles do not overlap", () => {

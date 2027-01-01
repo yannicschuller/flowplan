@@ -77,7 +77,7 @@ What you capture – in the app, with Siri, by sharing, with the web clipper or 
 - **AI**: when AI is on for you, a destination from your structure (such as projects, areas, resources and archive in PARA), with your model and your [AI quota](/ai-quotas).
 - **Recently used**: otherwise the destination you chose last.
 
-**Sort in** (++Enter++) moves the item – into another database as a record, onto a page as a sub-page, into a space at its top level. **Change destination** (++E++) opens the destination search as when moving, **Skip** (++→++) goes on, **Delete** (++Del++) puts the record in the trash, ++Esc++ closes. **Undo** brings back the item sorted or deleted last. Destinations you may not write to, locked pages and end-to-end encrypted spaces cannot be chosen.
+**Sort in** (++Enter++) moves the item – into another database as a record, onto a page as a sub-page, into a space at its top level. **Change destination** (++E++) opens the destination search as when moving, **Skip** (++→++) goes on, **Move to trash** (++Del++) deletes the record, ++Esc++ closes. **Undo** brings back the item sorted or deleted last. Destinations you may not write to, locked pages and end-to-end encrypted spaces cannot be chosen.
 
 With AI, a better title and a cleaned-up text are offered as well – a voice note as notes or tasks, for example – old and new side by side. Only what you tick is taken, and only with **Sort in**; the previous text stays as a version of the record, attachments stay below it.
 

@@ -54,11 +54,10 @@ import type { Field, Row, View } from "@/lib/types";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { dragCursor, startPointerDrag } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
-import { dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
+import { besideLabel, dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
 import {
   barPlacement,
   BarText,
-  besideLabel,
   GoToDate,
   scaleOptions,
   ZoomSlider,
@@ -981,7 +980,7 @@ export default function DatabaseTimeline({
         line.type === "group"
           ? count === 1 ? t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, 1 Eintrag`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, 1 record`) : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, ${count} Einträge`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, ${count} records`)
           : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)} (aus ${count} Untereinträgen)`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)} (from ${count} sub-records)`);
-      const side = box ? besideLabel(box, width) : null;
+      const side = box ? besideLabel(box, name, width, frame.seen) : null;
       return (
         <div className="timeline-lane">
           {todayLine}
@@ -1039,7 +1038,7 @@ export default function DatabaseTimeline({
       // A bar too short for its title (a day in the month scale showed
       // "O…") has it beside it instead: right of the bar, or left where
       // the period ends (#346).
-      outside = bar ? (milestone ? besideLabel(bar, width) : outsideLabel(bar, name, width)) : null;
+      outside = bar ? (milestone ? besideLabel(bar, name, width, frame.seen) : outsideLabel(bar, name, width, frame.seen)) : null;
     const handlers = {
       onPointerMove: pointerMove,
       onPointerUp: finish,

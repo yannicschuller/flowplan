@@ -9734,7 +9734,7 @@ export default function WorkspaceApp({
                 {comments && commentsShown && !recordFull && !commentsAbove && (
                   <aside className="comments-panel">
                     <header>
-                      <h3>{t("Kommentare", "Comments")}</h3>
+                      <h2>{t("Kommentare", "Comments")}</h2>
                       <button
                         className="icon-button"
                         aria-label={t("Kommentare schließen", "Close comments")}

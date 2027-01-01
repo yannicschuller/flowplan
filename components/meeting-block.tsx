@@ -87,6 +87,7 @@ import {
 import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
+import { announce } from "@/lib/announce";
 import { localeTag, textLocale } from "@/lib/i18n";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -854,6 +855,37 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const levelTracks = (Object.keys(levels) as MeetingTrack[]).filter((k) => recorder?.tracks.includes(k) ?? true);
   const quiet = silent || silentSourceOf(recording);
 
+  // ---- How the recording stands, and its changes for screen readers ----
+  // (not a live region: the timer and the levels in it never rest).
+  const liveText = !live
+    ? ""
+    : recording.phase === "paused"
+      ? t("Pausiert", "Paused")
+      : recording.phase === "uploading" || recording.phase === "stopping"
+        ? t("Wird hochgeladen …", "Uploading …")
+        : recorder?.tracks.length === 2
+          ? t("Mikrofon und Systemton", "Microphone and system sound")
+          : t("Mikrofon", "Microphone");
+  const busyText = status?.status === "transcribing" ? t("Wird transkribiert …", "Transcribing …") : t("Zusammenfassung wird erstellt …", "Writing the summary …");
+  const doneText =
+    calm.kind === "done"
+      ? [
+          calm.durationMs ? t(`${formatTimestamp(calm.durationMs / 1000)} aufgenommen`, `${formatTimestamp(calm.durationMs / 1000)} recorded`) : "",
+          calm.transcribed ? t("transkribiert", "transcribed") : "",
+          calm.summarized && !calm.note ? t("zusammengefasst", "summarised") : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+  const spokenState = liveText || (upload !== null ? t("Wird hochgeladen …", "Uploading …") : calm.kind === "busy" ? busyText : doneText);
+  const spokenBefore = useRef<string | null>(null);
+  useEffect(() => {
+    // What the block opens with is read where it stands.
+    if (!status && !spokenState) return;
+    if (spokenBefore.current !== null && spokenState && spokenState !== spokenBefore.current) announce(spokenState, root.current);
+    spokenBefore.current = spokenState;
+  }, [status, spokenState]);
+
   return (
     <NodeViewWrapper
       className={`meeting-block${expanded ? " meeting-expanded" : ""}${showHidden ? " meeting-show-hidden" : ""}${unlocked ? " meeting-transcript-open" : ""}`}
@@ -934,19 +966,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             </button>
           )}
         </div>
-        <div className="meeting-record" aria-live="polite">
+        <div className="meeting-record">
           {live && recording ? (
             <>
               <span className={`meeting-dot${recording.phase === "recording" ? " on" : ""}`} aria-hidden />
               <span className="meeting-timer">{formatTimestamp(recording.elapsedMs / 1000)}</span>
               <span className="muted meeting-record-state">
-                {recording.phase === "paused"
-                  ? t("Pausiert", "Paused")
-                  : recording.phase === "uploading" || recording.phase === "stopping"
-                    ? t("Wird hochgeladen …", "Uploading …")
-                    : recorder?.tracks.length === 2
-                      ? t("Mikrofon und Systemton", "Microphone and system sound")
-                      : t("Mikrofon", "Microphone")}
+                {liveText}
                 {recording.offline ? ` · ${t("Keine Verbindung – Teile werden nachgereicht", "No connection – pieces will be sent later")}` : ""}
                 {recording.limitMs && recording.limitMs < 2 * 60 * 60_000
                   ? ` · ${t(`höchstens ${Math.floor(recording.limitMs / 60_000)} Min.`, `at most ${Math.floor(recording.limitMs / 60_000)} min`)}`
@@ -956,7 +982,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 <span className="meeting-levels">
                   {levelTracks.map((track) => (
                     <span key={track} className={`meeting-level${quiet === track ? " silent" : ""}`}>
-                      <span className="meeting-level-label">{trackLabel(track)}</span>
+                      {/* A single one is named by the state before it. */}
+                      {levelTracks.length > 1 && <span className="meeting-level-label">{trackLabel(track)}</span>}
                       <span
                         className="meeting-level-bar"
                         role="meter"
@@ -994,7 +1021,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           ) : calm.kind === "busy" ? (
             <span className="muted meeting-record-state">
               <span className="meeting-spinner" aria-hidden />
-              {status!.status === "transcribing" ? t("Wird transkribiert …", "Transcribing …") : t("Zusammenfassung wird erstellt …", "Writing the summary …")}
+              {busyText}
             </span>
           ) : calm.kind === "failed" ? (
             <span className="meeting-status meeting-status-failed" role="alert">
@@ -1021,15 +1048,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               )}
             </span>
           ) : calm.kind === "done" ? (
-            <span className="muted meeting-status meeting-status-done">
-              {[
-                calm.durationMs ? t(`${formatTimestamp(calm.durationMs / 1000)} aufgenommen`, `${formatTimestamp(calm.durationMs / 1000)} recorded`) : "",
-                calm.transcribed ? t("transkribiert", "transcribed") : "",
-                calm.summarized && !calm.note ? t("zusammengefasst", "summarised") : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
+            <span className="muted meeting-status meeting-status-done">{doneText}</span>
           ) : canEdit && transcription ? (
             <>
               <button type="button" className="button primary meeting-start" onClick={() => void begin(false)} disabled={quotaUsedUp}>
@@ -1070,21 +1089,30 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           </p>
         )}
         {notice && <p className="meeting-notice">{notice}</p>}
-        <div className="meeting-tabs" role="tablist">
-          {(
-            [
-              ["summary", t("Zusammenfassung", "Summary")],
-              ["agenda", t("Notizen", "Notes")],
-              ["transcript", t("Transkript", "Transcript")],
-            ] as [Tab, string][]
-          ).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
+        <div className="meeting-tabs">
+          <div className="meeting-tablist" role="tablist">
+            {(
+              [
+                ["summary", t("Zusammenfassung", "Summary")],
+                ["agenda", t("Notizen", "Notes")],
+                ["transcript", t("Transkript", "Transcript")],
+              ] as [Tab, string][]
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
           {!transcriptEmpty && (
-            <button type="button" className={`meeting-ask-toggle${askOpen ? " active" : ""}`} aria-expanded={askOpen} onClick={() => setAskOpen(!askOpen)}>
-              <ChatCircleText size={14} /> {t("Frag diese Besprechung", "Ask this meeting")}
+            <button
+              type="button"
+              className={`meeting-ask-toggle${askOpen ? " active" : ""}`}
+              aria-label={t("Frag diese Besprechung", "Ask this meeting")}
+              title={t("Frag diese Besprechung", "Ask this meeting")}
+              aria-expanded={askOpen}
+              onClick={() => setAskOpen(!askOpen)}
+            >
+              <ChatCircleText size={14} /> <span>{t("Frag diese Besprechung", "Ask this meeting")}</span>
             </button>
           )}
         </div>
@@ -1222,7 +1250,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           {hover.text}
         </div>
       )}
-      <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} preload="none" />
+      {/* The first kept recording; a time chip of a later one puts that in. */}
+      <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} src={status?.audio[0]?.url} preload="metadata" />
       <input
         ref={files}
         type="file"

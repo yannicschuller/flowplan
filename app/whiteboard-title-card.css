@@ -226,6 +226,15 @@
 .whiteboard:not(.wb-layout-dock) .wb-shape-menu {
   top: calc(50% + var(--wb-head-h, 0px) / 2);
 }
+/* What runs for everyone (the timer, private mode …): between the card and
+   "Moderation", or below the card where the board is narrow. */
+.whiteboard:not(.wb-layout-dock, .wb-fullscreen, :has(.wb-present)) .wb-running {
+  inset: var(--wb-running-inset, 12px 64px auto);
+}
+/* Beside an open side panel, which "Moderation" makes room for as well. */
+.whiteboard:not(.wb-layout-dock, .wb-fullscreen, :has(.wb-present)):has(> .wb-side-panel) .wb-running {
+  inset: calc(12px + var(--wb-head-h, 0px)) 324px auto 64px;
+}
 /* The compact layout (phones, narrow frames): undo and redo below the card,
    the card beside the actions at the top right. */
 .page-content.board-full:has(> .whiteboard.wb-layout-dock) > .wb-title-card {

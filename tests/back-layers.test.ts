@@ -20,11 +20,10 @@ const EXEMPT: Record<string, string> = {
   "components/confirm-dialog.tsx": "Radix' dialog (data-state) with its role set",
   "components/link-preview.tsx": "a contact's card at its link: leaving the link closes it",
   "components/menu-sheet.tsx": "the menu inside Radix' sheet, which carries the data-state back looks for",
-  "components/public-calendar-grid.tsx": "a page for visitors, without the app's back",
   "components/text-menu.tsx": "the tools of a text selection: they go with the selection",
   "components/whiteboard/rack-panels.tsx": "the library beside the board; on phones a Modal",
   "components/whiteboard/shape-library.tsx": "the library beside the board; on phones a Modal",
-  "components/whiteboard/facilitation.tsx": "whiteboard.tsx registers its panel (toolPanel)",
+  "components/whiteboard/board-sheet.tsx": "whiteboard.tsx registers the panel (toolPanel), useBarPopover and useMenuKeys the bar's menus; on phones a Modal",
 };
 
 const LAYER = /^(dialog|menu|alertdialog)$/;

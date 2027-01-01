@@ -5,10 +5,10 @@
 // ("Regel", "Wie zuletzt", "KI", "Zuletzt benutzt"). ✓ moves the item there
 // (POST /api/command inbox.apply: rows.transfer or record.toPage on the
 // server, checked there), "Ziel ändern" opens the move picker (#929),
-// "Überspringen" goes on, "Löschen" puts the record in the trash. With AI a
+// "Überspringen" goes on, "In den Papierkorb" deletes the record. With AI a
 // better title and a cleaned-up text are offered, old and new side by side;
 // only ticked and with ✓ are they applied (the old text stays a version).
-// Keys: Enter ✓, → skip, Del delete, E change destination, Esc close.
+// Keys: Enter ✓, → skip, Del trash, E change destination, Esc close.
 // Rules ("Wenn Titel enthält … → Ziel") are edited under "Regeln".
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -506,7 +506,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             <div className="inbox-sort-actions">
               <button type="button" className="button danger" onClick={() => void remove()} disabled={busy} aria-keyshortcuts="Delete">
                 <Trash size={16} aria-hidden="true" />
-                {t("Löschen", "Delete")}
+                {t("In den Papierkorb", "Move to trash")}
               </button>
               <button type="button" className="button" onClick={skip} disabled={busy} aria-keyshortcuts="ArrowRight">
                 <ArrowRight size={16} aria-hidden="true" />
@@ -528,7 +528,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
               </button>
             </div>
             <p className="inbox-sort-keys muted small" aria-hidden="true">
-              {t("Enter einsortieren · → überspringen · Entf löschen · E Ziel ändern · Esc schließen", "Enter sort in · → skip · Del delete · E change destination · Esc close")}
+              {t("Enter einsortieren · → überspringen · Entf in den Papierkorb · E Ziel ändern · Esc schließen", "Enter sort in · → skip · Del move to trash · E change destination · Esc close")}
             </p>
             {skipped > 0 && <span className="sr-only">{t(`${skipped} übersprungen`, `${skipped} skipped`)}</span>}
           </>
