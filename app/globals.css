@@ -18605,6 +18605,7 @@ textarea {
   grid-template-columns: minmax(0, 1fr) auto auto;
   column-gap: 8px;
   row-gap: 2px;
+  margin-bottom: 10px;
 }
 .upload-placeholder.is-failed :is(.upload-placeholder-name, .upload-placeholder-status) {
   grid-column: 1;
@@ -18688,6 +18689,9 @@ textarea {
   .upload-placeholder.is-failed .upload-placeholder-cancel {
     grid-column: 2;
     grid-row: 1;
+    width: var(--control-touch);
+    height: var(--control-touch);
+    margin: -10px -6px -10px 0;
   }
   .upload-placeholder-retry {
     grid-column: 1 / -1;
