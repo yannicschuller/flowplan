@@ -104,7 +104,7 @@
     "livekit-server-sdk": "2.21.0",
     "marked": "^18.2.0",
     "mathjs": "^15.3.0",
-    "mermaid": "^12.2.0",
+    "mermaid": "^13.0.0",
     "next": "^16.5.3",
     "nodemailer": "^10.6.11",
     "occt-import-js": "^0.0.23",
