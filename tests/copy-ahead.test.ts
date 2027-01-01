@@ -150,6 +150,19 @@ test("what changes in between is copied as it is then", async () => {
   assert.deepEqual(leftovers(), []);
 });
 
+test("a page that goes in between is not named by the copies, although their texts did not change", async () => {
+  const e = await example();
+  const { id: copy } = (await withCopiesAhead(ana, "space.duplicate", e.input, async () => {
+    assert.ok(copyPlans.getStore()!.trees.get(e.sid)!.texts.size);
+    await run("UPDATE pages SET deleted_at=? WHERE id=?", "2026-01-01 00:00:00", e.target);
+    return await transaction(async () => await duplicateSpace(ana, e.input), ana);
+  })) as { id: string };
+  const linking = await copyOf(copy, "Mit Verweisen"),
+    table = await copyOf(copy, "Tabelle");
+  assert.match((await document(linking)).html, new RegExp(`#page=${e.target}`));
+  assert.match((await one<{ content: string }>("SELECT content FROM rows WHERE page_id=?", table))!.content, new RegExp(`#page=${e.target}`));
+});
+
 test("a page with what is below it, and a selection, through the commands", async () => {
   const root = await page(start, "Wurzel"),
     child = await page(start, "Kind", "document", root),
