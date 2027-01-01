@@ -8,6 +8,7 @@ import { createElement as h } from "react";
 import type { FocusBackend, FocusReview, Ready, StudyCard } from "../components/study/focus-core";
 
 const { FocusSession } = await import("../components/study/focus-core");
+const { KEEP_AFTER } = await import("../components/study/rating-queue");
 
 const DAY = 86_400_000;
 const card = (n: number, more: Partial<StudyCard> = {}): StudyCard => ({
@@ -208,4 +209,19 @@ test("what is still on its way is left on the device when the page goes away, an
   const other = await session(t, () => deck([card(1), card(2)], 2));
   await other.press("Escape");
   assert.equal(other.closed(), 1);
+});
+
+test("a rating without an answer for a while is left on the device, and only once", async (t) => {
+  // The wait, in short.
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number) => real(fn, ms === KEEP_AFTER ? 60 : ms)) as typeof setTimeout;
+  t.after(() => void (globalThis.setTimeout = real));
+  const view = await session(t, () => deck([card(1), card(2), card(3), card(4)], 4));
+  await view.rate(3);
+  await pass();
+  await view.sent[0].answer();
+  await view.rate(3);
+  await view.rate(3);
+  await pass(150);
+  assert.deepEqual(view.kept, [["r2"], ["r3"]]);
 });
