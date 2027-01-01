@@ -146,7 +146,7 @@ export default function ChatNav({
         )}
         {badge.count > 0 ? (
           // Read out through the row's name (aria-label above).
-          <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} />
+          <CountBadge className="chat-nav-count" emphasis={badge.strong} count={badge.count} named />
         ) : badge.dot ? (
           <span className="chat-nav-dot" aria-hidden="true" />
         ) : muted ? (

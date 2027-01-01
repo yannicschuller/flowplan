@@ -428,6 +428,10 @@ test("a meeting as a full page: “Zurück” at the top left, Escape and back m
   expect(button.x - around.x).toBeLessThan(20);
   expect(button.y - around.y).toBeLessThan(20);
   expect(button.y + button.height).toBeLessThanOrEqual((await block.getByLabel("Titel der Besprechung").boundingBox())!.y);
+  // Nothing moves sideways, and the handles of the page's blocks do not look
+  // out beside it.
+  expect(await block.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator(".document-block-handle").filter({ visible: true })).toHaveCount(0);
   // It stays there over a long meeting scrolled down.
   await page.addStyleTag({ content: ".meeting-expanded .meeting-content { min-height: 3000px; }" });
   expect(await block.evaluate((el) => (el.scrollTop = 900) && el.scrollTop)).toBe(900);

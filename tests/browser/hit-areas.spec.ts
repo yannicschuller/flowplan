@@ -603,7 +603,10 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
     await expect(bar).toBeVisible({ timeout: 30_000 });
     const removes = bar.locator(".page-tag-remove");
     await check(removes, tags.length, "24×24");
-    // The links to the tags' pages: hit from one end to the other.
+    // The links to the tags' pages: large enough for the shortest name too,
+    // and hit from one end to the other.
+    const small = await bar.locator("button.page-tag-name").evaluateAll((names) => names.map((name) => name.getBoundingClientRect()).filter((r) => r.width < 24 || r.height < 24).length);
+    expect(small).toBe(0);
     const covered = await bar.locator("button.page-tag-name").evaluateAll((names) =>
       names
         .filter((name) => {

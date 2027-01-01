@@ -51306,6 +51306,11 @@ html.native-app body {
   /* What gets the focus is not left under the bar below. */
   scroll-padding-top: calc(var(--control-md) + var(--space-5));
 }
+/* The handles of the page's blocks stay behind with the page: on phones they
+   looked out beside the meeting. */
+.block-editor-surface:has(.meeting-expanded) .block-handle-layer {
+  visibility: hidden;
+}
 /* The way back at the top left (#2099): it stays there while a long
    transcript scrolls under it. Edge to edge, over the block's padding. */
 .meeting-back-bar {

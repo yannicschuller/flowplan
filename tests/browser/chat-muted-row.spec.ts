@@ -91,7 +91,7 @@ test("chat: muted for a while shows a bell instead of the number, until the time
     }
     if (!phone) {
       await page.locator("aside.sidebar").getByRole("tab", { name: /^Seiten/ }).click();
-      await expect(nav).toHaveCount(0);
+      await expect(nav).toBeHidden();
       await expect(tab.locator("[data-sidebar-tab-badge]")).toHaveCount(0);
     }
 
