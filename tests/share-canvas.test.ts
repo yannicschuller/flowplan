@@ -14,6 +14,7 @@ const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const canvas = await import("../lib/share-canvas");
 const { guestUpload } = await import("../lib/shared-uploads");
+const { liveKey } = await import("../lib/shared-live");
 const { whiteboardSnapshotItems, whiteboardData } = await import("../lib/whiteboard");
 const { pageInkDocs } = await import("../lib/page-ink-store");
 const { securityWritesSettled } = await import("../lib/security-events");
@@ -213,6 +214,106 @@ test("guests get no ids, records, votes or covered content, and write only what 
   // Security events are written after the request (on Postgres a turn later).
   await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='blocked.content' AND detail LIKE '%whiteboard%'"));
+});
+
+// A guest who only asks, like a board does after a "changed" signal.
+async function asking(token: string, pid: string) {
+  const first = await canvas.syncSharedBoard(token, { pageId: pid });
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(first.state, "base64"));
+  const pull = async () => {
+    const result = await canvas.syncSharedBoard(token, { pageId: pid, generation: first.generation, vector: b64(Y.encodeStateVector(doc)) });
+    Y.applyUpdate(doc, Buffer.from(result.state, "base64"));
+    return doc.getMap("items").toJSON() as Record<string, Record<string, unknown>>;
+  };
+  return { pull };
+}
+
+test("guests who only ask save nothing: a change is brought into the link's copy once", async () => {
+  const board = await page("whiteboard", "Workshop");
+  await memberBoard(board, (map) => map.set("a", item({ type: "sticky", text: "Eins" })));
+  const token = await share(board, "editor");
+  const guests = [await asking(token, board), await asking(token, board), await asking(token, board)];
+  const key = liveKey(token, board, "whiteboard");
+  // Whether the copy was saved: the time is put back before each look.
+  const mark = Date.now() - 60_000;
+  const saved = async () => Number((await one<{ updated_at: number }>("SELECT updated_at FROM share_live WHERE key=?", key))!.updated_at) !== mark;
+  const reset = async () => await run("UPDATE share_live SET updated_at=? WHERE key=?", mark, key);
+  await reset();
+  for (const g of guests) assert.equal((await g.pull()).a.text, "Eins");
+  assert.equal(await saved(), false, "nothing changed, nothing written");
+  await memberBoard(board, (map) => map.set("b", item({ type: "sticky", text: "Zwei" })));
+  // All at once, as after the signal.
+  for (const shown of await Promise.all(guests.map((g) => g.pull()))) assert.equal(shown.b.text, "Zwei");
+  assert.equal(await saved(), true);
+  await reset();
+  for (const g of guests) assert.equal((await g.pull()).b.text, "Zwei");
+  assert.equal(await saved(), false, "once for all of them");
+  // A guest's own change reaches the others and the members as before.
+  const writer = await guest(token, board);
+  writer.items().get("a")!.set("text", "Vom Gast");
+  await writer.sync();
+  for (const g of guests) assert.equal((await g.pull()).a.text, "Vom Gast");
+  assert.equal((await boardItems(board)).find((i) => i.id === "a")?.text, "Vom Gast");
+  // Decoded by another process, the elements come in another order: still
+  // the same copy.
+  await reset();
+  (globalThis as { flowplanDecodedBoards?: Map<string, unknown> }).flowplanDecodedBoards!.clear();
+  for (const g of guests) assert.equal((await g.pull()).a.text, "Vom Gast");
+  assert.equal(await saved(), false);
+  // Used for a long time without a change: not forgotten.
+  await run("UPDATE share_live SET updated_at=? WHERE key=?", Date.now() - 2 * 86_400_000, key);
+  await guests[0].pull();
+  assert.ok(Number((await one<{ updated_at: number }>("SELECT updated_at FROM share_live WHERE key=?", key))!.updated_at) > Date.now() - 60_000);
+});
+
+test("what the link may show is asked every time, also while the board stays as it is", async () => {
+  const board = await page("whiteboard", "Rechte");
+  const child = await page("document", "Unterseite", board);
+  const token = await share(board, "editor", { includeChildren: true });
+  const [own, theirs] = [id(), id()];
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", own, board, "own.png", "image/png", 1, owner.id);
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", theirs, child, "child.png", "image/png", 1, owner.id);
+  await run("UPDATE documents SET html=? WHERE page_id=?", `<p><img src="/api/files/${theirs}"></p>`, child);
+  await memberBoard(board, (map) => {
+    map.set("own", item({ type: "image", src: `/api/files/${own}` }));
+    map.set("theirs", item({ type: "image", src: `/api/files/${theirs}` }));
+    map.set("card", item({ type: "card", pageId: child }));
+    map.set("jump", item({ type: "shape", link: `/#page=${child}&item=abc` }));
+    map.set("mention", item({ type: "sticky", text: `Siehe [Unterseite](/#page=${child})` }));
+  });
+  const g = await asking(token, board);
+  let shown = await g.pull();
+  assert.equal(shown.own.src, `/api/share/${token}/files/${own}`);
+  assert.equal(shown.theirs.src, `/api/share/${token}/files/${theirs}`);
+  assert.equal(shown.card.pageId, child);
+  assert.ok(shown.jump.link);
+  assert.match(String(shown.mention.text), /Unterseite/);
+  // The picture is gone from the page that published it.
+  await run("UPDATE documents SET html='<p></p>' WHERE page_id=?", child);
+  shown = await g.pull();
+  assert.equal(shown.theirs.src, undefined);
+  assert.ok(shown.own.src);
+  // A file in the trash.
+  await run("UPDATE files SET deleted_at=? WHERE id=?", new Date().toISOString(), own);
+  assert.equal((await g.pull()).own.src, undefined);
+  await run("UPDATE files SET deleted_at=NULL WHERE id=?", own);
+  assert.ok((await g.pull()).own.src);
+  // The page leaves the link.
+  await command(owner, { action: "page.delete", pageId: child });
+  shown = await g.pull();
+  assert.equal(shown.card.pageId, undefined);
+  assert.equal(shown.jump.link, undefined);
+  assert.ok(!String(shown.mention.text).includes("[Unterseite]"), "nor is its title told");
+  // The link itself: locked for writing, expired, no longer for editing.
+  await run("UPDATE share_links SET expires_at=? WHERE token=?", Date.now() - 1000, token);
+  assert.equal(await status(g.pull), 410);
+  await run("UPDATE share_links SET expires_at=NULL,role='viewer' WHERE token=?", token);
+  assert.equal(await status(g.pull), 403);
+  await run("UPDATE share_links SET role='editor' WHERE token=?", token);
+  // A version of the board restored: the guest loads it anew.
+  await run("UPDATE whiteboards SET generation=? WHERE page_id=?", id(), board);
+  assert.equal(await status(g.pull), 409);
 });
 
 test("comments by guests carry the link's guest name, never someone else's", async () => {

@@ -9,7 +9,9 @@ const { run, id, all, one } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, pageData } = await import("../lib/api");
 const { htmlState } = await import("../lib/document-server");
-const { withActivity, visitPage } = await import("../lib/page-activity");
+const { withActivity, visitPage, pageReaders } = await import("../lib/page-activity");
+const { withReadMemo } = await import("../lib/read-memo");
+const { statementsOf } = await import("./helpers/statement-log");
 
 const person = async (name: string) => {
   const uid = id();
@@ -130,4 +132,70 @@ test("an unchanged document's visit only moves the time; a changed one keeps the
   assert.equal((await row()).html, null);
   await visitPage(ben, page, `<p>${"x".repeat(300_001)}</p>`);
   assert.equal((await row()).html, null);
+});
+
+test("who saw a page is read for everybody at once, and names exactly those who may read it", async () => {
+  const boss = await person("boss");
+  const wid = await createWorkspace(boss.id, "Leser");
+  const team = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? AND visibility='team' LIMIT 1", wid))!.id;
+  const closed = id();
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)", closed, wid, "Zu", "private", boss.id);
+  const below = id();
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility,parent_id) VALUES(?,?,?,?,?)", below, wid, "Darunter", "team", closed);
+  const make = async (spaceId: string, parentId?: string) =>
+    ((await command(boss, { action: "page.create", workspaceId: wid, spaceId, title: "Seite", ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  const open = await make(team);
+  const parent = await make(closed);
+  const hidden = await make(closed, parent);
+  const nested = await make(below);
+  const pages = [open, parent, hidden, nested];
+  const group = id();
+  await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", group, wid, "Gruppe");
+  await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", parent, "", group, "viewer", "page", wid);
+  const visitor = async (name: string, how: { member?: boolean; guest?: boolean; group?: boolean; grant?: [string, "page" | "space"] }) => {
+    const u = await person(name);
+    if (how.member || how.guest) await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, u.id, "editor");
+    if (how.guest) await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, u.id);
+    if (how.group) await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, u.id);
+    if (how.grant) await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", how.grant[0], u.id, "", "viewer", how.grant[1], wid);
+    for (const pageId of pages) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", u.id, pageId, 1);
+    return u;
+  };
+  const people = {
+    member: await visitor("r-member", { member: true }),
+    guest: await visitor("r-guest", { guest: true }),
+    guestOfPage: await visitor("r-guest-page", { guest: true, grant: [open, "page"] }),
+    inGroup: await visitor("r-group", { member: true, group: true }),
+    ofSpace: await visitor("r-space", { member: true, grant: [closed, "space"] }),
+    gone: await visitor("r-gone", {}),
+  };
+  const inCall = await visitor("r-call", { member: true });
+  const callId = id();
+  await run("INSERT INTO calls(id,workspace_id,context_kind,context_id,started_by,started_at) VALUES(?,?,?,?,?,?)", callId, wid, "page", hidden, boss.id, Date.now());
+  await run("INSERT INTO call_members(call_id,user_id,client_id,joined_at,seen_at) VALUES(?,?,?,?,?)", callId, inCall.id, id(), Date.now(), Date.now());
+  await run("INSERT INTO call_page_shares(call_id,page_id,role,by_id,started_at) VALUES(?,?,?,?,?)", callId, hidden, "viewer", boss.id, Date.now());
+  const page = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
+  const { member, guestOfPage, inGroup, ofSpace } = people;
+  const expected = new Map([
+    [open, [member, guestOfPage, inGroup, ofSpace, inCall]],
+    [parent, [inGroup, ofSpace]],
+    [hidden, [inGroup, ofSpace, inCall]],
+    [nested, [ofSpace]],
+  ]);
+  const reads = async (pageId: string) => {
+    const p = await page(pageId);
+    return await statementsOf(async () => await withReadMemo(() => pageReaders(boss, p)));
+  };
+  for (const [pageId, who] of expected) {
+    const { value } = await reads(pageId);
+    const names = (list: { name: string }[]) => list.map((r) => r.name).sort();
+    assert.deepEqual(names(value), names(who));
+    // The same answer as asking about each person alone.
+    assert.deepEqual(names(await pageReaders(boss, await page(pageId))), names(who), "without a memo");
+  }
+  const before = (await reads(hidden)).statements.length;
+  for (let i = 0; i < 10; i++) await visitor(`r-more-${i}`, { member: true, group: true });
+  const after = await reads(hidden);
+  assert.equal(after.value.length, 13);
+  assert.equal(after.statements.length, before);
 });

@@ -19,6 +19,8 @@ Offline arbeitest du mit dem weiter, was das Gerät hat – im Browser mit einge
 - **Der heutige Journal-Eintrag:** **Heute** in der Seitenleiste, das **+** neben einem Journal, **Heute** auf der Journalseite und die Tagesauswahl öffnen den Tag – seine gespeicherte Seite, wenn die Offline-Kopie sie hat, sonst einen Eintrag auf diesem Gerät. Oben steht dann „Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist“. Was du dort schreibst, bleibt auf dem Gerät, auch wenn du die App schließt. Sobald die Verbindung zurück ist, legt Flowplan den Tag wie gewohnt an – mit Vorlage und übernommenen Aufgaben – und fügt deinen Text darin ein; die Seite des Tages öffnet sich an seiner Stelle. Siehe auch [Journal](/journal).
 - {since=0.10.0} **Lernkarten:** Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server ([Offline lernen](/flashcards-app#offline-lernen)).
 
+**Antwortet der Server nicht, obwohl das Gerät ein Netz hat** (das VPN ist aus, der Empfang schwach), öffnet sich Flowplan beim Start nach vier Sekunden aus der Offline-Kopie. Sobald der Server antwortet, siehst du wieder den aktuellen Stand. {since=0.18.0}
+
 ## Nicht gesendete Änderungen {since=0.16.1}
 
 Was du ohne Verbindung in Dokumente, Einträge, Whiteboards, Workflows, Notizbücher und Zeichenblöcke schreibst, bleibt auf dem Gerät und wird gesendet, sobald die Instanz wieder antwortet – auch wenn die Seite geschlossen ist und auch nach dem Neuladen oder einem Neustart der App. Flowplan muss dafür nur geöffnet sein.

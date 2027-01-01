@@ -2135,6 +2135,18 @@
   {
    "slug": "call-effects-and-privacy",
    "page": "Im Anruf: Effekte und Datenschutz",
+   "heading": "Wenn die Verbindung abreißt",
+   "anchor": "wenn-die-verbindung-abreisst",
+   "paragraphs": [
+    "– Der Server ist kurz weg (ein Update, eine Störung im Netz): Der Anruf geht weiter. Ihr hört und seht euch wie zuvor, denn Ton und Bild laufen nicht über den Flowplan-Server; nur Chat, Reaktionen und neue Personen warten. Dauert es länger als ein paar Sekunden, steht im Anruf Verbindung wird wiederhergestellt …. Ist der Server zurück, holt der Anruf alles von selbst nach.",
+    "– Er bleibt weg: Nach anderthalb Minuten endet der Anruf auf diesem Gerät, mit Mikrofon und Kamera aus.",
+    "– Der Medienserver ist weg: Bis er antwortet, hört ihr euch nicht. Der Anruf zeigt so lange Verbindung wird wiederhergestellt … und verbindet sich von selbst neu; Mikrofon und Kamera bleiben, wie sie sind.",
+    "– Mikrofon abgesteckt: Es geht mit dem Standardmikrofon weiter; gibt es keins, bist du stumm. Eine abgesteckte Kamera geht aus, eine andere schaltet sich nicht von selbst ein. Beides steht als Hinweis im Anruf."
+   ]
+  },
+  {
+   "slug": "call-effects-and-privacy",
+   "page": "Im Anruf: Effekte und Datenschutz",
    "heading": "Wie groß ein Anruf werden kann",
    "anchor": "wie-gross-ein-anruf-werden-kann",
    "paragraphs": [
@@ -13789,7 +13801,7 @@
     "– Wischen vom rechten Rand: {since=0.12.3} Steht Wischen vom linken Rand auf Zurück, geht ein Wischen vom rechten Rand wieder vorwärts – wie der Pfeil → oben links, und nur, wenn es einen Schritt vorwärts gibt. Ein runder Pfeil kommt mit dem Finger herein; lässt du hinter der Schwelle los (die App tippt kurz), geht es vorwärts, sonst bleibt alles, wie es war. Über einer Tabelle, Tafel oder Zeitleiste, die sich noch nach rechts scrollen lässt, scrollt das Wischen sie; Dialoge, die Seitenleiste rechts, KI fragen, Kommentare, Whiteboards und markierter Text bleiben ebenfalls beim Alten. Auf iPhone und iPad geht das mit jeder App, die die Wahl anbietet; auf Android braucht es die App 1.1.11 oder neuer – sie hält dafür einen Streifen am rechten Rand (in der Mitte der Höhe) von der Zurück-Geste des Systems frei, der Rest des Rands bleibt die Zurück-Geste. Mit Seitenleiste öffnen bleibt der rechte Rand, wie er war.",
     "– Zurück: Die Zurück-Geste oder -Taste (Android) – und auf iPhone und iPad das Wischen vom linken Rand, solange es auf Zurück steht – schließt zuerst, was gerade offen ist (Menü, Dialog, Seitenleiste), und geht dann eine Ebene nach oben: von einem Abschnitt der Einstellungen zur Liste, von einem Eintrag zur Datenbank, von einer Seite zur vorherigen Seite. In den App-Einstellungen (iPhone, iPad) gehen nur ihre Knöpfe zurück, nicht das Wischen. {since=0.17.0} Im Browser auf dem Smartphone schließt der Zurück-Knopf ebenso zuerst, was obenauf liegt.",
     "– Wie eine App {since=0.16.0}: Auf dem Telefon öffnen Dialoge und Menüs als Blatt von unten (nach unten wischen schließt) über der Tastatur; eine Liste nach unten ziehen lädt sie neu; Seiten gleiten herein; Abhaken und Löschen tippen kurz in der Hand.",
-    "– Exporte und Downloads gehen in das Teilen-Menü des Systems (z. B. „In Dateien sichern“).",
+    "– Exporte und Downloads gehen in das Teilen-Menü des Systems (z. B. „In Dateien sichern“). Ab der nächsten App-Version zeigt ein Balken, wie weit sie sind, mit Abbrechen.",
     "– Ohne Verbindung: Die App öffnet die Offline-Kopie des Profils, auch auf iPhone und iPad – siehe Offline in der App für iPhone und iPad. Die Kopie ist keine Sicherung: Geht der Server verloren, holt die App die Daten nicht zurück.",
     "– iPad und Tablets: alle Ausrichtungen, Split View, Slide Over und Stage Manager, mehrere Fenster, Hardware-Tastatur mit den Tastenkürzeln, die erscheinen, wenn du ⌘ hältst, Trackpad und Handoff zum Mac – siehe iPad: Fenster, Tastatur und Handoff. Mit dem Apple Pencil schreibst du in Notizbücher und Zeichenblöcke, zeichnest auf Whiteboards und schreibst auf PDFs (siehe PDFs anmerken) mit Druckstärke, während Finger die Fläche bewegen und eine aufliegende Hand keine Spuren hinterlässt; Doppeltippen und Drücken wechseln das Werkzeug, Scribble schreibt in jedes Textfeld (siehe Whiteboards). Die App erkennt deine Handschrift auf dem Gerät: Die Suche findet sie, und In Text umwandeln macht aus ausgewählten Strichen Text (siehe Handschrift erkennen).",
     "– iPhone Duo: Auf- und Zuklappen während der Arbeit – die Seite bleibt, wie sie ist (kein Neuladen, dieselbe Stelle, der Text, den du gerade tippst) und ordnet sich neu: Telefon-Layout mit der unteren Leiste auf dem zugeklappten Display und auf dem aufgeklappten im Hochformat, die Seitenleiste auf dem aufgeklappten Display im Querformat. Inhalte bleiben frei von Statusleiste und Kamera am Rand des zugeklappten Displays. Auf dem aufgeklappten Display gibt es mehrere Fenster wie auf dem iPad (siehe unten); das zugeklappte hat eines. Den ganzen Bildschirm nutzt auf dem iPhone Duo eine App, die für iOS 27.1 oder neuer gebaut ist.",
@@ -13919,7 +13931,7 @@
    "heading": "Dokumente scannen und Spotlight (iPhone und iPad)",
    "anchor": "dokumente-scannen-und-spotlight-iphone-und-ipad",
    "paragraphs": [
-    "Dokumente scannen. Tippe in einer Seite / und wähle Dokument scannen (in den Apps für iPhone, iPad und Android). Die Kamera findet die Ränder und richtet jede Seite gerade aus; nimm so viele Seiten auf, wie du möchtest. Flowplan erkennt den Text auf dem Gerät (Deutsch, Englisch, Französisch) und fügt ein PDF am Ende der Seite ein – oder des Eintrags, in dem du gerade bist. Das PDF trägt den Text unsichtbar mit, sodass du ihn in jedem PDF-Programm markieren und durchsuchen kannst, und die Suche in Flowplan findet den Scan sofort über seinen Text. Der Link flowplan://scan (z. B. in einem Kurzbefehl) öffnet den Scanner mit der Wahl zwischen Eingang, Seite und Datenbank. Nach dem Sichern bleibt das PDF nicht auf dem Telefon.",
+    "Dokumente scannen. Tippe in einer Seite / und wähle Dokument scannen (in den Apps für iPhone, iPad und Android). Die Kamera findet die Ränder und richtet jede Seite gerade aus; nimm so viele Seiten auf, wie du möchtest. Flowplan erkennt den Text auf dem Gerät (Deutsch, Englisch, Französisch) und fügt ein PDF am Ende der Seite ein – oder des Eintrags, in dem du gerade bist. Das PDF trägt den Text unsichtbar mit, sodass du ihn in jedem PDF-Programm markieren und durchsuchen kannst, und die Suche in Flowplan findet den Scan sofort über seinen Text. Der Link flowplan://scan (z. B. in einem Kurzbefehl) öffnet den Scanner mit der Wahl zwischen Eingang, Seite und Datenbank. Nach dem Sichern bleibt das PDF nicht auf dem Telefon. Ab der nächsten App-Version wartet ein Scan, der sich nicht speichern ließ, unter Schnell erfassen.",
     "Auf Android scannt Flowplan mit dem Dokumentenscanner der Google Play-Dienste: Er findet die Ränder, richtet die Seiten gerade aus und lässt dich zuschneiden; den Text erkennt Flowplan auf dem Gerät (Sprachen in lateinischer Schrift) und fügt wie auf dem iPhone ein durchsuchbares PDF ein. Eine Kamera-Berechtigung braucht die App dafür nicht. Beim ersten Scan laden die Play-Dienste Scanner und Texterkennung einmal herunter; bis dahin kommt ein Scan ohne Text an. Ohne Google Play-Dienste bietet Dokument scannen an, stattdessen ein PDF oder Foto als Datei hinzuzufügen.",
     "Spotlight. Die App legt die Titel deiner zuletzt geänderten Seiten (bis zu 500, mit Ort und einer Zeile Inhalt) und deine offenen Aufgaben – auch Datenbank-Einträge, die dir zugewiesen sind, die mit Fälligkeit zuerst – in die Suche des Telefons. Ein Tipp auf einen Treffer öffnet ihn in Flowplan. Nichts aus Ende-zu-Ende-verschlüsselten Bereichen, hinter einer Journal-PIN oder aus Journaltagen landet dort; Abmelden oder ein Profilwechsel leert die Suche. Der Index bleibt auf dem Telefon."
    ]
@@ -17345,7 +17357,7 @@
    "paragraphs": [
     "Reicht eine Regel nicht mehr – mehrere Schritte, Warten, Freigaben, KI, E-Mails oder andere Dienste –, öffnet das Symbol Im Canvas öffnen neben der Regel sie als Workflow: eine Workflow-Seite neben der Datenbank mit der Regel als Entwurf. Die Regel läuft weiter, bis du den Workflow aktivierst; dann wird sie in derselben Änderung durch einen Verweis ersetzt („Erweitert als Workflow“). So läuft nie beides und nie keins von beiden.",
     "Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als die Person, die ihn aktiviert – der Aktivieren-Dialog sagt das.",
-    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren Regeln aus – so entstehen keine Schleifen. Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Benachrichtigungen erscheinen als „Automationen in Datenbanken“ und lassen sich in den Einstellungen abstellen."
+    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren aus (keine Schleifen). Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen stellst du in den Einstellungen unter „Automationen in Datenbanken“ ab."
    ]
   },
   {
@@ -17358,7 +17370,7 @@
     "– Wann: täglich bzw. alle N Tage, wöchentlich bzw. alle N Wochen an einem Wochentag oder monatlich bzw. alle N Monate an einem Tag (der 31. wird in kürzeren Monaten zum letzten Tag), jeweils zu einer Uhrzeit in deiner Zeitzone. Beispiele: „Jeden Montag 09:00“, „Monatlich am 1.“, „Alle 3 Tage“.",
     "– Dann: Eintrag erstellen aus einer Eintragsvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder Aufgabe erstellen als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.",
     "Der Vorschlag „Jeden Montag 09:00 einen Eintrag anlegen“ richtet das mit der Standardvorlage ein.",
-    "> Eine geplante Regel läuft einmal je Termin – auch nach einem Neustart – und erst ab dem Zeitpunkt, an dem sie gespeichert wurde. Termine, an denen der Server nicht lief, werden nicht einzeln nachgeholt; der letzte verpasste läuft einmal. Die Einträge legt die Regel im Namen der Person an, die sie zuletzt geändert hat; hat diese kein Bearbeitungsrecht mehr oder ist die Datenbank gesperrt, ruht die Regel. Ein- und Ausschalten ändert die Person nicht.",
+    "> Eine geplante Regel läuft einmal je Termin, auch nach einem Neustart. Von Terminen, an denen der Server nicht lief, holt sie nur den letzten nach; Termine vor dem Speichern zählen nicht. Sie handelt im Namen der Person, die sie zuletzt geändert hat (Ein- und Ausschalten zählt nicht), und ruht, wenn diese kein Bearbeitungsrecht mehr hat oder die Datenbank gesperrt ist.",
     "Wiederkehrende Aufgaben, deren nächster Eintrag erst entsteht, wenn der vorige erledigt ist, stellst du im Eintrag ein, siehe Wiederkehrende Aufgaben."
    ]
   },
@@ -19794,6 +19806,7 @@
     "– Dateien: Jede hochgeladene Datei geht direkt nach dem Speichern in den Bucket, gelöschte Dateien wandern dort nach /.deleted/uploads/ und werden erst entfernt, wenn keine aufbewahrte geplante Sicherung im Bucket sie mehr braucht, frühestens nach einem Tag (verzögertes Löschen). uploads/ bleibt Arbeitskopie – außer du hältst nur einen Teil der Dateien lokal. Fehlt dort eine Datei – neuer Host, verlorenes Volume –, holt Flowplan sie aus dem Bucket: beim Abruf sofort, alle übrigen im Hintergrund.",
     "– Datenbank: Litestream überträgt Änderungen der SQLite-Datei etwa im Sekundentakt nach /db. Startet der Container ohne Datenbank, stellt Litestream sie zuerst aus dem Bucket wieder her.",
     "Beim ersten Start mit S3 lädt Flowplan alle vorhandenen Dateien hoch. Den Fortschritt zeigen Einstellungen → Instanz → Speicher & Sicherung (Karten Sicherungen und Belegung, dazu die Verbindung und die Verteilung lokal/S3) und – mit FLOWPLAN_METRICS_TOKEN oder als Admin angemeldet – /api/health unter objectStorage.pending.",
+    "Ist der Bucket nicht erreichbar, versucht Flowplan es weiter, bis jede Datei dort liegt: zuerst nach Sekunden, dann in wachsenden Abständen bis zu einer Stunde, auch nach einem Neustart. So lange zeigt objectStorage.pending die ausstehenden Dateien. {since=0.18.0}",
     "Geeignet sind MinIO, Garage, SeaweedFS, AWS S3 und andere S3-kompatible Dienste."
    ]
   },
@@ -20905,7 +20918,7 @@
    "paragraphs": [
     "– Versionshinweise lesen. Was sich geändert hat, steht in den Releases auf GitHub und unter Alle Versionen. Achte besonders auf Breaking Changes: Sie nennen, was du vor oder nach dem Update anpassen musst.",
     "– Sichern. Beim Start bringt Flowplan die Datenbank selbst auf den neuen Stand. Zurück geht es danach nur mit einer Sicherung von vorher – siehe Vorher sichern.",
-    "– Zeitpunkt wählen. Mit SQLite ist Flowplan für die Sekunden des Neustarts nicht erreichbar."
+    "– Zeitpunkt wählen. Mit SQLite ist Flowplan für die Sekunden des Neustarts nicht erreichbar. Laufende Anrufe gehen dabei weiter. {since=0.18.0}"
    ]
   },
   {
@@ -21286,9 +21299,9 @@
     "– Zugangsdaten: Du bekommst Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.",
     "– Apple: In Apple Kalender einrichten (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → Profil geladen. Mehrere Kalender auf einmal: Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.",
     "– Thunderbird und DAVx⁵: Sie nehmen die Kalender-Adresse direkt.",
-    "– Mehrere Geräte: Jedes Profil bekommt einen eigenen Zugang, ein auf dem Mac eingerichteter Kalender läuft also weiter, wenn du das Profil auf dem iPhone installierst. Zugang beenden oder Neues Passwort erzeugen beendet alle Zugänge zu diesem Kalender, auch die der Profile.",
+    "– Mehrere Geräte: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. Zugang beenden oder Neues Passwort erzeugen beendet alle Zugänge zu diesem Kalender, auch die der Profile.",
     "– Rechte: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.",
-    "Google Kalender kennt keine CalDAV-Konten; dafür gibt es den Kalender-Sync unten."
+    "Für Google Kalender (ohne CalDAV-Konten) gibt es den Kalender-Sync unten."
    ]
   },
   {
@@ -21297,7 +21310,7 @@
    "heading": "Kontakte als Adressbuch (CardDAV)",
    "anchor": "kontakte-als-adressbuch-carddav",
    "paragraphs": [
-    "Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen (Passwort nur einmal sichtbar) und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe Als Adressbuch abonnieren."
+    "Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe Als Adressbuch abonnieren."
    ]
   },
   {
@@ -21307,22 +21320,23 @@
    "anchor": "mit-google-kalender-oder-outlook-synchronisieren",
    "paragraphs": [
     "Mit dem Kalender-Sync hältst du eine Ansicht mit Datum und einen Kalender in Google Kalender, Microsoft Outlook / 365 oder auf einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) in beide Richtungen gleich – persönlich, mit deinem eigenen Konto.",
-    "– Einstellungen → Kalender & Issues → Kalender verbinden führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an. Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud), Benutzername und ein App-Passwort (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan sucht deine Kalender selbst, bietet nur die an, in die es schreiben darf, und speichert das Passwort verschlüsselt. Serien kommen als einzelne Einträge je Termin im Zeitraum an; änderst oder löschst du einen davon, betrifft das nur diesen Termin der Serie, die Regel selbst änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.",
+    "– Einstellungen → Kalender & Issues → Kalender verbinden führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an. Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud), Benutzername und ein App-Passwort (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan findet die Kalender, in die es schreiben darf, und speichert das Passwort verschlüsselt. Änderst oder löschst du einen Termin einer Serie, betrifft das nur ihn; die Regel änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.",
     "– In der Datenbank … → Verbindungen → Kalender-Sync öffnen {since=0.18.0}, die Ansicht, das Konto und den Kalender wählen und Verbinden.",
     "Noch keine Datenbank? Wähle in Kalender verbinden unter Wo „Neue Datenbank erstellen“. {since=0.17.0}",
     "Was synchronisiert wird:",
     "– Titel ↔ Titel des Termins.",
     "– Datum ↔ Beginn und Ende: Datum ohne Uhrzeit wird ein ganztägiger Termin, Datum mit Uhrzeit ein Termin mit Uhrzeit. Die Ansicht bestimmt, welche Datumseigenschaften Beginn und Ende sind; die Zeitzone der Kalenderansicht gilt für Termine ohne eigene Zeitzone.",
     "– Dokument des Eintrags → Beschreibung, als reiner Text mit Link zurück zum Eintrag. Nur in diese Richtung: Eine im Kalender geänderte Beschreibung lässt das Dokument unberührt; nur ein neuer Termin bringt seine mit. {since=0.14.0}",
-    "– Neu, geändert, gelöscht – in beide Richtungen. Im Kalender gelöschte Termine landen als Einträge im Papierkorb der Datenbank.",
+    "– Neu, geändert, gelöscht – in beide Richtungen. Im Kalender gelöschte Termine landen im Papierkorb der Datenbank.",
     "Gut zu wissen:",
     "– Flowplan gleicht alle zehn Minuten ab und holt dabei nur Änderungen; Jetzt synchronisieren im Dialog sofort.",
+    "– {since=0.18.0} Die erste Synchronisierung zeigt ihren Fortschritt und läuft bei geschlossenem Fenster weiter. Lehnt der Kalender einen Termin ab, gehen die anderen trotzdem hinüber.",
     "– {since=0.14.0} Gemischte Uhrzeiten gehen ganztägig hinaus; der Dialog zeigt jede Synchronisierung mit Jetzt synchronisieren, Synchronisierung beenden und Hierher verschieben.",
-    "– Konflikte: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Das Protokoll hält jeden Konflikt fest.",
+    "– Konflikte: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung; das Protokoll hält es fest.",
     "– Rechte: Nur Einträge, die du sehen und bearbeiten darfst, gehen in den Kalender und werden vom Kalender geändert. Workflow und Automationen gelten wie bei jeder Änderung.",
-    "– Zeitraum: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine aus dem Kalender kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin in den Kalender.",
-    "– Trennen im Menü ⋯ unter Einstellungen → Kalender & Issues {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff kannst du zusätzlich in deinem Google- oder Microsoft-Konto widerrufen.",
-    "– Die Administration muss die Anbieter einmal einrichten, siehe Konfiguration."
+    "– Zeitraum: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin hinaus.",
+    "– Trennen im Menü ⋯ unter Einstellungen → Kalender & Issues {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff widerrufst du zusätzlich bei Google oder Microsoft.",
+    "– Die Administration richtet die Anbieter einmal ein, siehe Konfiguration."
    ]
   },
   {
@@ -21650,7 +21664,8 @@
     "– {since=0.11.0} Neue Seiten: Dokumente (auch Unterseiten), Datenbanken, Whiteboards und Notizbücher legst du offline wie gewohnt über Neue Seite an – siehe Offline neu anlegen.",
     "– {since=0.11.0} Bilder und Dateien in Dokumenten – neue und bestehende Seiten – bis 25 MB je Datei warten auf dem Gerät und werden hochgeladen, sobald die Verbindung zurück ist.",
     "– Der heutige Journal-Eintrag: Heute in der Seitenleiste, das + neben einem Journal, Heute auf der Journalseite und die Tagesauswahl öffnen den Tag – seine gespeicherte Seite, wenn die Offline-Kopie sie hat, sonst einen Eintrag auf diesem Gerät. Oben steht dann „Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist“. Was du dort schreibst, bleibt auf dem Gerät, auch wenn du die App schließt. Sobald die Verbindung zurück ist, legt Flowplan den Tag wie gewohnt an – mit Vorlage und übernommenen Aufgaben – und fügt deinen Text darin ein; die Seite des Tages öffnet sich an seiner Stelle. Siehe auch Journal.",
-    "– {since=0.10.0} Lernkarten: Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server (Offline lernen)."
+    "– {since=0.10.0} Lernkarten: Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server (Offline lernen).",
+    "Antwortet der Server nicht, obwohl das Gerät ein Netz hat (das VPN ist aus, der Empfang schwach), öffnet sich Flowplan beim Start nach vier Sekunden aus der Offline-Kopie. Sobald der Server antwortet, siehst du wieder den aktuellen Stand. {since=0.18.0}"
    ]
   },
   {
@@ -25170,6 +25185,18 @@
    "paragraphs": [
     "A shared screen shows large, the people small beside it; several sit side by side or one below the other (The view in a call). {since=0.14.0}",
     "Whoever shares decides whether the others point at it: below their own picture is the switch Others may point, off at first. When it is on, whoever may speak points at it with the mouse – everyone sees the pointer with a name – and draws with the mouse button held; the strokes fade after a few seconds. The person sharing sees pointers and strokes in their own preview, not on the real screen. With the switch off, the server refuses the pointers too. Controlling someone else's computer is not possible, on purpose. {since=0.14.0}"
+   ]
+  },
+  {
+   "slug": "call-effects-and-privacy",
+   "page": "In a call: effects and privacy",
+   "heading": "When the connection drops",
+   "anchor": "when-the-connection-drops",
+   "paragraphs": [
+    "– The server is away for a moment (an update, a network problem): the call goes on. You hear and see each other as before, because sound and picture do not run through the Flowplan server; only the chat, reactions and new people wait. When it takes longer than a few seconds, the call says Reconnecting …. Once the server is back, the call catches up by itself.",
+    "– It stays away: after a minute and a half the call ends on this device, with microphone and camera off.",
+    "– The media server is away: until it answers, you do not hear each other. The call says Reconnecting … meanwhile and connects again by itself; microphone and camera stay as they are.",
+    "– Microphone unplugged: the default microphone takes over; without one you are muted. An unplugged camera goes off, and no other one switches itself on. The call tells you about both."
    ]
   },
   {
@@ -36825,7 +36852,7 @@
     "– Swipe from the right edge: {since=0.12.3} while Swipe from the left edge is on Back, a swipe from the right edge goes forward again – like the → arrow at the top left, and only when there is a step forward. A round arrow comes in with your finger; let go past the threshold (the app taps once) and you go forward, otherwise nothing changes. A table, board or timeline that can still scroll right scrolls instead; dialogs, the panel on the right, Ask AI, comments, whiteboards and selected text are left alone too. On iPhone and iPad this works with every app that offers the choice; on Android it needs app 1.1.11 or newer, which keeps a strip of the right edge (in the middle of its height) from the system's back gesture. With Open sidebar the right edge stays as it was.",
     "– Back: the back gesture or button (Android) – and on iPhone and iPad the swipe from the left edge while it is on Back – first closes what is open (menu, dialog, sidebar) and then goes up a level: from a settings section to the list, from a record to its database, from a page to the previous page. In the App settings (iPhone, iPad) only their buttons do. {since=0.17.0} In a phone's browser the back button also closes what is on top first.",
     "– Like an app {since=0.16.0}: on phones, dialogs and menus open as a sheet from the bottom (swipe down closes) above the keyboard; pulling a list down reloads it; pages slide in; ticking and deleting tap in the hand.",
-    "– Exports and downloads go to the system's share menu (e.g. \"Save to Files\").",
+    "– Exports and downloads go to the system's share menu (e.g. \"Save to Files\"). The next app version shows how far they are, with Cancel.",
     "– Without a connection: the app opens the profile's offline copy, on iPhone and iPad too – see Offline in the app for iPhone and iPad. The copy is not a backup: if the server is lost, the app cannot bring the data back.",
     "– iPad and tablets: every orientation, Split View, Slide Over and Stage Manager, several windows, a hardware keyboard with the shortcuts listed when you hold ⌘, the trackpad, and Handoff to the Mac – see iPad: windows, keyboard and Handoff. With the Apple Pencil you write in notebooks and drawing blocks, draw on whiteboards and write on PDFs (see Annotate PDFs) with pressure while fingers move the board and a resting hand leaves no marks; double-tap and squeeze switch the tool, Scribble writes into any text field (see Whiteboards). The app recognises your handwriting on the device: search finds it, and Convert to text turns selected strokes into text (see Recognising handwriting).",
     "– iPhone Duo: open or close it while you work – the page stays as it is (no reload, the same place, the text you are typing) and lays itself out anew: the phone layout with the bottom bar on the closed display and on the open one held upright, the sidebar on the open display held sideways. Content stays clear of the status bar and camera at the side of the closed display. On the open display you can use several windows as on the iPad (see below); the closed display has one. Full screen on iPhone Duo needs an app built for iOS 27.1 or later.",
@@ -36955,8 +36982,8 @@
    "heading": "Scan documents and Spotlight (iPhone and iPad)",
    "anchor": "scan-documents-and-spotlight-iphone-and-ipad",
    "paragraphs": [
-    "Scan documents. In a page, type / and choose Scan document (in the iPhone, iPad and Android apps). The camera finds the edges and straightens each page; take as many pages as you like. Flowplan recognises the text on the device (German, English, French) and adds one PDF at the end of the page – or of the record you are in. The PDF carries the text invisibly, so you can select and search it in any PDF viewer, and Flowplan's search finds the scan by its text right away. The link flowplan://scan (e.g. in a shortcut) opens the scanner with the choice of inbox, page or database. The PDF does not stay on the phone after saving.",
-    "On Android Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF, just as on the iPhone. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, Scan document offers to add a PDF or photo as a file instead.",
+    "Scan documents. In a page, type / and choose Scan document (in the iPhone, iPad and Android apps). The camera finds the edges and straightens each page; take as many pages as you like. Flowplan recognises the text on the device (German, English, French) and adds one PDF at the end of the page – or of the record you are in. The PDF carries the text invisibly, so you can select and search it in any PDF viewer, and Flowplan's search finds the scan by its text right away. The link flowplan://scan (e.g. in a shortcut) opens the scanner with the choice of inbox, page or database. The PDF does not stay on the phone after saving. From the next app version, a scan that could not be saved waits under Quick capture.",
+    "On Android Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, Scan document offers to add a PDF or photo as a file instead.",
     "Spotlight. The app puts the titles of your most recently changed pages (up to 500, with where they are and a line of their content) and your open tasks – including database records assigned to you, those with a due date first – into the phone's search. A tap on a result opens it in Flowplan. Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days goes there; signing out or switching profiles empties it. The index stays on the phone."
    ]
   },
@@ -36985,7 +37012,7 @@
     "– Insert as text (iPhone, iPad, Android 13+): the spoken words become text with the device's own speech recognition – the recording does not leave the phone. The text follows below the audio as a Transcript (on iPhone and iPad with timestamps). The app asks once for permission. It works for the languages the device can recognise by itself (set by the device's language; most major languages, depending on the iOS version).",
     "– Where the device cannot (older Android versions, other languages), your instance's speech recognition turns it into text if it is set up (Voice notes); otherwise the audio stays on its own.",
     "– Then summarise with AI puts a summary below the text when the AI is available to you.",
-    "This needs a Flowplan server 0.7.0 or newer. In the browser, /voice records as before."
+    "This needs a Flowplan server 0.7.0 or newer."
    ]
   },
   {
@@ -40381,7 +40408,7 @@
    "paragraphs": [
     "For more than a rule can do – several steps, waits, approvals, AI, e-mails or other services –, the Open in canvas icon next to the rule opens it as a workflow draft on a page next to the database. The rule runs until you activate the workflow, which replaces it in the same change (“Extended as a workflow”): never both, never neither.",
     "The difference: a rule acts for the database, a workflow runs as the person who activates it – the activate dialog says so.",
-    "> Rules run on the server, however a record changes; what they change triggers no further rules, so they cannot loop. Overdue records are checked every few minutes; each rule fires once per record and date. Notifications appear as “Database automations” (can be switched off in the settings)."
+    "> Rules run on the server; what they change triggers no further rules (no loops). Overdue records are checked every few minutes; each rule fires once per record and date. If one fails, its creator (else the owners) gets one message. {since=0.18.0} Switch notifications off under “Database automations” in the settings."
    ]
   },
   {
@@ -40394,7 +40421,7 @@
     "– When: every N days, every N weeks on a weekday or every N months on a day (the 31st becomes the last day of shorter months), at a time in your time zone. E.g. “Every Monday at 09:00”, “Every 3 days”.",
     "– Then: Create a record from a record template (properties and text) or empty. Dates relative to the run, e.g. “Due: +3 days”. Or create a task as a record in a task database, such as “Standup {{Today}}” for the person who saves the rule {since=0.11.0}. If that fails, the date counts as done and the message goes to your inbox.",
     "A suggestion sets up “every Monday at 09:00” with the default template.",
-    "> A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of the dates the server missed, only the latest runs, once. It creates records on behalf of whoever last changed it; if they lose edit rights or the database is locked, it rests. Switching it on or off keeps that person.",
+    "> A scheduled rule runs once per date, also after a restart; dates before it was saved do not count. Of dates the server missed, only the latest runs. It acts for whoever last changed it (not: switched it on or off) and rests without edit rights or while the database is locked.",
     "Repeating tasks (the next record once the previous one is done) are set in the record, see Repeating tasks."
    ]
   },
@@ -42830,6 +42857,7 @@
     "– Files: every uploaded file goes into the bucket right after saving, and deleted files move to /.deleted/uploads/ there; they are removed only once no kept scheduled backup in the bucket needs them, after one day at the earliest (delayed deletion). uploads/ stays the working copy – unless you keep only part of the files locally. If a file is missing there – a new host, a lost volume –, Flowplan fetches it from the bucket: right away when requested, all others in the background.",
     "– Database: Litestream transfers changes to the SQLite file to /db about every second. If the container starts without a database, Litestream first restores it from the bucket.",
     "On the first start with S3, Flowplan uploads all existing files. Settings → Instance → Storage & backup shows the progress, the connection and the split between local and S3 (cards Backups and Usage); with FLOWPLAN_METRICS_TOKEN, or signed in as an administrator, /api/health shows it under objectStorage.pending.",
+    "If the bucket cannot be reached, Flowplan keeps trying until every file is there: after seconds at first, then at growing intervals of up to an hour, also after a restart. Until then objectStorage.pending shows the files that are waiting. {since=0.18.0}",
     "MinIO, Garage, SeaweedFS, AWS S3 and other S3-compatible services are suitable."
    ]
   },
@@ -43939,7 +43967,7 @@
    "paragraphs": [
     "– Read the release notes. What changed is in the releases on GitHub and under All releases. Look out for breaking changes in particular: they say what you have to adjust before or after the update.",
     "– Back up. On start, Flowplan brings the database up to date by itself. After that, the only way back is a backup from before – see Back up first.",
-    "– Pick a moment. With SQLite, Flowplan is unreachable for the seconds of the restart."
+    "– Pick a moment. With SQLite, Flowplan is unreachable for the seconds of the restart. Running calls go on meanwhile. {since=0.18.0}"
    ]
   },
   {
@@ -44320,7 +44348,7 @@
     "– Credentials: you get a server, a username and a password that is shown only once.",
     "– Apple: Set up in Apple Calendar downloads a configuration profile with the account – install it under Settings → Profile Downloaded. Several calendars at once: Settings → Calendars & issues → On iPhone, iPad and Mac. By hand: Add account → Other → CalDAV account, type “Manual”.",
     "– Thunderbird and DAVx⁵: they take the calendar address directly.",
-    "– Several devices: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. End access or Create new password ends all accesses to this calendar, those of profiles included.",
+    "– Several devices: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. End access or Create new password ends all accesses to this calendar, those of profiles included.",
     "– Permissions: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.",
     "Google Calendar has no CalDAV; use the calendar sync below."
    ]
@@ -44341,7 +44369,7 @@
    "anchor": "sync-with-google-calendar-or-outlook",
    "paragraphs": [
     "Calendar sync keeps a view with a date and a calendar in Google Calendar, Microsoft Outlook / 365 or on a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) the same both ways – personally, with your own account.",
-    "– Settings → Calendars & issues → Connect calendar goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in. With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. caldav.icloud.com or your Nextcloud), username and an app password (required for iCloud). Flowplan looks up your calendars, offers only those it may write to and stores the password encrypted. Series arrive as single records, one per occurrence in the period; changing or deleting one affects only that occurrence, and the rule itself is changed in the calendar. Reminders, attendees and location stay.",
+    "– Settings → Calendars & issues → Connect calendar goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in. With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. caldav.icloud.com or your Nextcloud), username and an app password (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.",
     "– In the database, open … → Connections → Calendar sync {since=0.18.0}, pick the view, the account and the calendar, and Connect.",
     "No database yet? Choose “Create a new database” in Connect a calendar under Where. {since=0.17.0}",
     "What is synced:",
@@ -44351,12 +44379,13 @@
     "– New, changed, deleted – both ways. Events deleted in the calendar move their records to the database's trash.",
     "Good to know:",
     "– Flowplan fetches changes every ten minutes; Sync now in the dialog syncs right away.",
+    "– {since=0.18.0} The first sync shows its progress and carries on when you close the window. An event the calendar refuses doesn't stop the others.",
     "– {since=0.14.0} Mixed times go out all-day; the dialog lists every sync with Sync now, Stop syncing and Move here.",
     "– Conflicts: when both sides change the same event, the later change wins, noted in the audit log.",
-    "– Permissions: only records you may see and edit go to the calendar and are changed by it. Workflow and automations apply as for any change.",
-    "– Range: events from 90 days back to one year ahead. Recurring events from the calendar arrive as single records; a recurring record goes to the calendar with its first date.",
+    "– Permissions: only records you may see and edit are synced. Workflow and automations apply as for any change.",
+    "– Range: events from 90 days back to one year ahead. Recurring events arrive as single records; a recurring record goes out with its first date.",
     "– Disconnect (menu ⋯) under Settings → Calendars & issues {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.",
-    "– An administrator sets up the providers once, see Configuration."
+    "– Administrators set up the providers once, see Configuration."
    ]
   },
   {
@@ -44684,7 +44713,8 @@
     "– {since=0.11.0} New pages: documents (sub-pages too), databases, whiteboards and notebooks you create offline through New page as usual – see Creating offline.",
     "– {since=0.11.0} Pictures and files in documents – new and existing pages – up to 25 MB per file wait on the device and are uploaded as soon as the connection is back.",
     "– Today's journal entry: Today in the sidebar, the + next to a journal, Today on the journal page and the day picker open the day – its stored page when the offline copy has it, otherwise an entry on this device. The top bar then says \"Offline draft – created once the connection is back\". What you write there stays on the device, also when you close the app. As soon as the connection is back, Flowplan creates the day as usual – with its template and carried-over tasks – and adds your text to it; the day's page opens in its place. See also Journal.",
-    "– {since=0.10.0} Flashcards: decks you studied in the last 14 days you keep studying offline; the ratings wait on the device (\"2 ratings are waiting for the connection\") and go to the server with the connection (Studying offline)."
+    "– {since=0.10.0} Flashcards: decks you studied in the last 14 days you keep studying offline; the ratings wait on the device (\"2 ratings are waiting for the connection\") and go to the server with the connection (Studying offline).",
+    "If the server does not answer although the device has a network (the VPN is off, reception is poor), Flowplan opens from the offline copy four seconds after the start. As soon as the server answers, you see the current state again. {since=0.18.0}"
    ]
   },
   {

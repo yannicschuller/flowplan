@@ -1,7 +1,7 @@
 import { revokeRecordSharesOfPage } from "./record-share";
 import { spacePageModeOf } from "./page-mode";
 import { forgetPagePresence } from "./page-presence";
-import { duplicatePages } from "./page-tree";
+import { copyPlans, duplicatePages, plannedId } from "./page-tree";
 import { placeAfter } from "./space-order";
 import { claimTicketPrefix } from "./ticket-refs";
 import { z } from "zod";
@@ -380,7 +380,8 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, userId);
 }
 
-export async function duplicateSpace(user: Identity, input: Record<string, unknown>) {
+// The space to copy, when this person may.
+async function copyableSpace(user: Identity, input: Record<string, unknown>) {
   const space = await requireSpaceManager(
     user,
     z.string().uuid().parse(input.spaceId),
@@ -398,16 +399,35 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
       409,
       "Der Bereich wurde inzwischen geändert. Bitte neu laden.",
     );
-  const name = z.string().trim().min(1).max(500).parse(input.name);
-  const visibility = z.enum(["team", "private"]).parse(input.visibility);
-  const pages = await all<Page>(
+  return space;
+}
+const copiedPages = async (space: Pick<Space, "id" | "workspace_id">) =>
+  await all<Page>(
     // A template's open edits (lib/template-drafts.ts) are no page to copy.
     "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id",
     space.id,
     space.workspace_id,
   );
+// The pages of each space duplicateSpace() copies, ahead of its transaction
+// (lib/copy-ahead.ts); `copies`: the ids of the copied spaces so far.
+export async function* spacesToCopy(user: Identity, input: Record<string, unknown>, copies: Map<string, string>) {
+  const space = await copyableSpace(user, input);
+  plannedId(copies, space.id);
+  yield { space, pages: await copiedPages(space) };
+  for (const sub of await storedDescendants(space.id)) {
+    if (!copies.has(sub.parent_id!) || sub.deleted_at || !(await spaceRole(user, sub))) continue;
+    plannedId(copies, sub.id);
+    yield { space: sub, pages: await copiedPages(sub) };
+  }
+}
+export async function duplicateSpace(user: Identity, input: Record<string, unknown>) {
+  const space = await copyableSpace(user, input);
+  const name = z.string().trim().min(1).max(500).parse(input.name);
+  const visibility = z.enum(["team", "private"]).parse(input.visibility);
+  const pages = await copiedPages(space);
   const copySpace = async (source: Space, parentId: string | null, name: string, visibility: string) => {
-    const target = id();
+    const planned = copyPlans.getStore()?.spaces;
+    const target = planned ? plannedId(planned, source.id) : id();
     await run(
       "INSERT INTO spaces(id,workspace_id,name,icon,icon_color,visibility,owner_id,library,parent_id,description,overview,page_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       target,
@@ -456,8 +476,7 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
     if (!parent || sub.deleted_at || !(await spaceRole(user, sub))) continue;
     const copy = await copySpace(sub, parent, sub.name, sub.visibility);
     copies.set(sub.id, copy);
-    const subPages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id", sub.id);
-    const done = await duplicatePages(user, subPages, sub.workspace_id, copy, undefined, user, copies);
+    const done = await duplicatePages(user, await copiedPages(sub), sub.workspace_id, copy, undefined, user, copies);
     await copyOverview(sub, copy, done.pageIds);
     count += done.pages;
   }

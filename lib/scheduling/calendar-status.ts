@@ -9,8 +9,9 @@
 //
 // Computed when presence is read: the blocks of the workspace's people
 // around now are kept for CACHE_MS per workspace, so the polls of many
-// tabs read the database once; the state at `now` comes from them.
-import { all, sql } from "../db";
+// tabs read the database once – also those that arrive while it is being
+// read; the state at `now` comes from them.
+import { all, inTransaction, sql } from "../db";
 import { busyOfPeople, mergeBlocks, type Block, type PersonBusy } from "./freebusy";
 
 export type AutoStatus = { kind: "meeting" | "out"; until: number };
@@ -34,9 +35,17 @@ export function statusAt(person: PersonBusy | undefined, now: number): AutoStatu
   return busy !== null ? { kind: "meeting", until: busy } : null;
 }
 
-type Cached = { at: number; key: string; people: Map<string, PersonBusy> };
+type Cached = { at: number; key: string; people: Promise<Map<string, PersonBusy>> };
 const cache = ((globalThis as { flowplanCalendarStatus?: Map<string, Cached> }).flowplanCalendarStatus ??= new Map());
 export const forgetCalendarStatus = () => cache.clear();
+
+async function readBusy(workspaceId: string, userIds: string[], now: number) {
+  const sharing = (
+    await all<{ id: string }>(`SELECT id FROM users WHERE id IN ${sql.jsonValues()} AND freebusy_off=0 AND disabled=0`, JSON.stringify(userIds))
+  ).map((r) => r.id);
+  // From a day back (a running all-day event), so the run's end is right.
+  return await busyOfPeople(sharing, workspaceId, now - DAY, now + AHEAD_MS, { rule: "attending" });
+}
 
 // The automatic state of those of these people (of the workspace) who share
 // their busy times.
@@ -44,18 +53,21 @@ export async function calendarStatuses(workspaceId: string, userIds: string[], n
   const out = new Map<string, AutoStatus>();
   if (!userIds.length) return out;
   const key = userIds.join(",");
-  let entry = cache.get(workspaceId);
+  // A transaction's own reading is not shared, and it does not wait for one
+  // outside of it: on SQLite each would wait for the other's end.
+  const own = inTransaction();
+  let entry = own ? undefined : cache.get(workspaceId);
   if (!entry || entry.key !== key || now - entry.at > CACHE_MS || now < entry.at) {
-    const sharing = (
-      await all<{ id: string }>(`SELECT id FROM users WHERE id IN ${sql.jsonValues()} AND freebusy_off=0 AND disabled=0`, JSON.stringify(userIds))
-    ).map((r) => r.id);
-    // From a day back (a running all-day event), so the run's end is right.
-    const people = await busyOfPeople(sharing, workspaceId, now - DAY, now + AHEAD_MS, { rule: "attending" });
-    entry = { at: now, key, people };
-    cache.set(workspaceId, entry);
-    if (cache.size > 500) for (const [k, v] of cache) if (now - v.at > CACHE_MS) cache.delete(k);
+    const reading: Cached = { at: now, key, people: readBusy(workspaceId, userIds, now) };
+    entry = reading;
+    if (!own) {
+      cache.set(workspaceId, reading);
+      // Not read: the next one asks again.
+      reading.people.catch(() => cache.get(workspaceId) === reading && cache.delete(workspaceId));
+      if (cache.size > 500) for (const [k, v] of cache) if (now - v.at > CACHE_MS) cache.delete(k);
+    }
   }
-  for (const [id, person] of entry.people) {
+  for (const [id, person] of await entry.people) {
     const state = statusAt(person, now);
     if (state) out.set(id, state);
   }

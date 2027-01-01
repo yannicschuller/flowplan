@@ -19,6 +19,8 @@ Offline you keep working with what the device has – in the browser with [offli
 - **Today's journal entry:** **Today** in the sidebar, the **+** next to a journal, **Today** on the journal page and the day picker open the day – its stored page when the offline copy has it, otherwise an entry on this device. The top bar then says "Offline draft – created once the connection is back". What you write there stays on the device, also when you close the app. As soon as the connection is back, Flowplan creates the day as usual – with its template and carried-over tasks – and adds your text to it; the day's page opens in its place. See also [Journal](/journal).
 - {since=0.10.0} **Flashcards:** decks you studied in the last 14 days you keep studying offline; the ratings wait on the device ("2 ratings are waiting for the connection") and go to the server with the connection ([Studying offline](/flashcards-app#studying-offline)).
 
+**If the server does not answer although the device has a network** (the VPN is off, reception is poor), Flowplan opens from the offline copy four seconds after the start. As soon as the server answers, you see the current state again. {since=0.18.0}
+
 ## Unsent changes {since=0.16.1}
 
 What you write without a connection in documents, records, whiteboards, workflows, notebooks and drawing blocks stays on the device and is sent as soon as the instance answers again – also while the page is closed, and after a reload or a restart of the app. Flowplan only has to be open.

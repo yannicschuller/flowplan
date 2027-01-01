@@ -227,17 +227,32 @@ export function snapshotPath(id: string) {
   const path = resolve(snapshotDir(), `move-snapshot-${id}.sqlite`);
   return existsSync(path) ? path : null;
 }
+// One at a time: the one made last is the one that stays, and a target that
+// asked again (its first request was cut off) must not lose the copy it waits
+// for to the one it gave up on.
+const making = globalThis as unknown as { flowplanMoveSnapshot?: Promise<unknown> };
 export async function createSnapshot() {
+  const mine = (making.flowplanMoveSnapshot ?? Promise.resolve()).then(snapshotNow);
+  making.flowplanMoveSnapshot = mine.catch(() => {});
+  return await mine;
+}
+async function snapshotNow() {
   mkdirSync(snapshotDir(), { recursive: true });
   const id = randomUUID(),
     name = `move-snapshot-${id}.sqlite`,
     path = resolve(snapshotDir(), name);
-  await snapshotDatabase(path);
-  const copy = new DatabaseSync(path);
   try {
-    copy.prepare("DELETE FROM instance_settings WHERE key IN (?,?)").run(MOVE_KEY, INCOMING_KEY);
-  } finally {
-    copy.close();
+    await snapshotDatabase(path);
+    const copy = new DatabaseSync(path);
+    try {
+      copy.prepare("DELETE FROM instance_settings WHERE key IN (?,?)").run(MOVE_KEY, INCOMING_KEY);
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    // Not half a copy of the database.
+    rmSync(path, { force: true });
+    throw error;
   }
   removeSnapshots(name);
   return { id, size: statSync(path).size, sha256: await fileSha256(path) };
@@ -284,6 +299,11 @@ export async function moveManifest(): Promise<MoveManifest> {
   const dir = dataDir(),
     uploads = resolve(dir, "uploads");
   const snapshot = await createSnapshot();
+  // Revoked or expired while the copy was made: nobody may fetch it any more.
+  if (!tokenUsable(await sourceState(), Date.now())) {
+    removeSnapshots();
+    throw new HttpError(401, "Ungültiges oder abgelaufenes Umzugstoken.");
+  }
   // Cache mode (cluster, S3_LOCAL_CACHE): the folder holds only part of the
   // files – the ones only in the bucket are hashed from there, and served
   // from there when the target asks for them (serveMoveUpload).

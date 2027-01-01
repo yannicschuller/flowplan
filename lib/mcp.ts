@@ -28,7 +28,7 @@ import { pageRole, requireMember, requirePage, spaceRole } from "./permissions";
 import { studyDecks } from "./study-stats";
 import { studyOptimize } from "./study";
 import { command, database } from "./api";
-import { relatedData } from "./related-data";
+import { relatedForRows } from "./related-data";
 import { computedCells } from "./database";
 import { queryDatabaseRows } from "./database-query";
 import { cellText } from "./cell-text";
@@ -472,10 +472,10 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
   const { page, row } = await requireRow(user, args.databaseId, args.recordId);
   await requireUnlocked(user, page);
   const schema = await readableDatabase(user, page, await database(page.id));
-  const { related, relatedSchemas } = await relatedData(user, page);
   const [parsed] = await stripHiddenCells(user, page, [
     { ...row, cells: typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells } as Row,
   ]);
+  const { related, relatedSchemas } = await relatedForRows(user, page, schema.fields, [parsed]);
   const cells = computedCells(parsed, schema.fields, related, relatedSchemas);
   const stored = await one<{ html: string; state: Uint8Array | null }>("SELECT html,state FROM row_documents WHERE row_id=?", row.id);
   const html = await labelsFor(user, stored?.html || row.content || "");

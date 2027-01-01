@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -101,4 +102,12 @@ test("large archives stream through disk in both directions", async () => {
       .length,
     1,
   );
+  // A file deleted for good before its turn: the download fails instead of
+  // standing still or looking complete.
+  const second = id();
+  writeFileSync(join(dir, second), "Notiz");
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", second, page, "notiz.txt", "text/plain", 5, owner.id);
+  const stream = await exportArchiveStream(owner, wid);
+  rmSync(join(dir, second));
+  await assert.rejects(pipeline(stream, createWriteStream(archive)), /ENOENT/);
 });

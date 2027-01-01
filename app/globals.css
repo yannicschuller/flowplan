@@ -1460,6 +1460,22 @@ a.icon-button {
 .page-nav {
   cursor: pointer;
 }
+/* Rows outside the visible part of the sidebar are neither styled nor laid
+   out: with 1,500 pages open in the tree, every page switch worked through
+   21,000 elements. Such a row is cut off at its edge, and the margin leaves
+   room for what reaches over it: the guide lines, the fold arrow and Apple's
+   wider emoji. Safari knows no such margin, so its rows stay as they were; a
+   row that shows a drop line paints freely everywhere. */
+@supports (overflow-clip-margin: 6px) {
+  .sidebar .page-nav {
+    content-visibility: auto;
+    overflow-clip-margin: 6px;
+  }
+}
+.sidebar .page-nav.drop-before,
+.sidebar .page-nav.drop-after {
+  content-visibility: visible;
+}
 /* A long press opens the page menu instead of the system callout. */
 .page-nav,
 .favorite-nav,
@@ -2131,6 +2147,10 @@ a.icon-button {
   border-bottom: 1px solid var(--border);
   gap: 12px;
   font-size: var(--text-md);
+  /* The widget lists every page of the workspace: as in the sidebar, only
+     the rows that show are worked out. 56px: the icon, the padding, the line. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 56px;
 }
 .page-row-icon {
   display: flex;
@@ -26872,11 +26892,13 @@ h3 .block-reactions {
   stroke-width: 1.6;
   stroke-dasharray: 8 3 1.5 3;
 }
-.graph-edge.active {
+/* A dot in focus: its lines and the dots they lead to stand out
+   ([data-lit], components/page-graph.tsx). */
+.graph-edge[data-lit] {
   stroke: var(--blue);
   stroke-width: 1.8;
 }
-.graph-edge.dim {
+.graph-canvas[data-focus] .graph-edge:not([data-lit]) {
   opacity: 0.25;
 }
 .graph-node {
@@ -26895,7 +26917,7 @@ h3 .block-reactions {
 .graph-node.kind-journal circle { fill: var(--paint-violet-60); }
 .graph-node.kind-record circle { fill: var(--paint-blue-60-2); }
 /* Hundreds of dots: finer lines, and nothing fades one by one. */
-.graph-canvas.crowded .graph-edge:not(.active) {
+.graph-canvas.crowded .graph-edge:not([data-lit]) {
   stroke: color-mix(in srgb, var(--text) 18%, transparent);
   stroke-width: 0.8;
 }
@@ -27015,7 +27037,14 @@ h3 .block-reactions {
   stroke-width: 3px;
   pointer-events: none;
 }
-.graph-node.dim {
+.graph-node text.unlabelled {
+  display: none;
+}
+.graph-node[data-lit] text.unlabelled {
+  display: inline;
+}
+.graph-node.dim,
+.graph-canvas[data-focus] .graph-node:not([data-lit]) {
   opacity: 0.22;
 }
 .graph-node:focus-visible {

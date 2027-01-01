@@ -13,6 +13,8 @@
 // moves the read memo and the live signal's comparison, lib/db.ts). A tab
 // that closes leaves at once (components/calls/call-session.ts sends the
 // leave); one that vanished (a crash, no network) drops out after STALE_MS.
+// A tab whose stream ended opens it again and first hears the call as it is
+// now (followCall).
 //
 // With the media server (#954, lib/calls/media-config.ts) the same state
 // runs the call: who is in it, who speaks, raised hands. The media goes
@@ -59,7 +61,7 @@ import { bestEffort, deviceIdentity, identityMetadata, livekitToken, roomName } 
 import { ADMITTED, LISTENS, isModerator, joinNeedsConsent, orderQuestions, speakerLevel, type RecordingStatus } from "./media-rules";
 import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type CallRight } from "./rights";
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
-import { deliver } from "./hub";
+import { deliver, watchCall } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
 import { extraDevices, extraParticipants, extraScreens, loadExtras, type SentBy } from "./extras";
@@ -71,6 +73,16 @@ import type { CallExtrasView } from "./call-features";
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
 export const STALE_MS = 70_000;
+// Who was last seen before this time counts as gone. A server that was away
+// (an update) saw nobody: whoever was in a call until shortly before gets
+// STALE_MS from the start on to come back (their tabs open the stream again,
+// components/calls/call-session.ts); otherwise the first one back would put
+// everybody else out. Unseen for AWAY_MS before that: their tab gave up.
+const AWAY_MS = 150_000;
+// One time for the process: the build loads this module more than once, a
+// copy perhaps hours later (./extras.ts), and that is no start of the server.
+const STARTED_AT = ((globalThis as { flowplanCallsSince?: number }).flowplanCallsSince ??= Date.now());
+export const staleBefore = (now = Date.now(), startedAt = STARTED_AT) => (now < startedAt + STALE_MS ? Math.min(now - STALE_MS, startedAt - AWAY_MS) : now - STALE_MS);
 
 // `screenAudio`: the shared screen sends its sound too.
 // `pointers`: the sharer lets the others point and draw on the shared
@@ -379,9 +391,10 @@ async function announcePromotions(callId: string, promoted: Promotion[]) {
 // (announcePromotions) once the caller's transaction went through.
 // Reads first: nothing is written while everyone is there.
 async function sweep(row: CallRow, now = Date.now()) {
-  const stale = await all<{ user_id: string; client_id: string }>("SELECT user_id,client_id FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS);
-  const staleDevice = await one("SELECT 1 x FROM call_devices WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
-  const goneDevices = staleDevice ? await run("DELETE FROM call_devices WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
+  const since = staleBefore(now);
+  const stale = await all<{ user_id: string; client_id: string }>("SELECT user_id,client_id FROM call_members WHERE call_id=? AND seen_at<?", row.id, since);
+  const staleDevice = await one("SELECT 1 x FROM call_devices WHERE call_id=? AND seen_at<? LIMIT 1", row.id, since);
+  const goneDevices = staleDevice ? await run("DELETE FROM call_devices WHERE call_id=? AND seen_at<?", row.id, since) : { changes: 0 };
   const promoted: Promotion[] = [];
   let gone = 0;
   for (const m of stale) {
@@ -390,7 +403,7 @@ async function sweep(row: CallRow, now = Date.now()) {
       promoted.push(p);
       // The vanished device's call token ends with it (#955) – only that one.
       await revokeCallTokens(row.id, m.user_id, m.client_id);
-    } else gone += (await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=? AND seen_at<?", row.id, m.user_id, m.client_id, now - STALE_MS)).changes;
+    } else gone += (await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=? AND seen_at<?", row.id, m.user_id, m.client_id, since)).changes;
   }
   const left = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
   if (!Number(left?.n)) {
@@ -434,10 +447,31 @@ export async function callViewOf(callId: string) {
   const row = await callRow(callId);
   return row ? await view(row) : null;
 }
+// A tab's event stream: "ready", then the call as it is now (who came or
+// left while the stream was away), unless a newer state is there already.
+// Returns the function that ends it.
+export function followCall(callId: string, userId: string, clientId: string, send: (event: string) => void) {
+  let told = false;
+  const unwatch = watchCall(callId, userId, clientId, (event) => {
+    if (event.startsWith('data: {"type":"state"')) told = true;
+    send(event);
+  });
+  send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
+  void callViewOf(callId)
+    .then((call) => {
+      if (call && !told) send(`data: ${JSON.stringify({ type: "state", call })}\n\n`);
+    })
+    // Closed meanwhile; otherwise the next change brings the state.
+    .catch(() => {});
+  return () => {
+    told = true;
+    unwatch();
+  };
+}
 export async function runningCall(context: CallContext) {
   const row = await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id);
   if (!row) return null;
-  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=? AND seen_at>=?", row.id, Date.now() - STALE_MS);
+  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=? AND seen_at>=?", row.id, staleBefore());
   return Number(n?.n) ? { id: row.id } : null;
 }
 
@@ -472,7 +506,7 @@ export async function myCalls(user: Identity, workspaceId: unknown, now = Date.n
   if (user.apiScope) return [];
   const { isGuest, memberRole } = await import("../permissions");
   if (!(await memberRole(user, wid)) || (await isGuest(user, wid))) return [];
-  const since = now - STALE_MS;
+  const since = staleBefore(now);
   const rows = await all<CallRow>(
     `SELECT c.* FROM calls c WHERE c.workspace_id=?
        AND (EXISTS (SELECT 1 FROM call_members m WHERE m.call_id=c.id AND m.user_id=? AND m.seen_at>=?)
@@ -526,6 +560,9 @@ export type JoinOptions = {
   // The app installation that joins (a call token's, #955): the others of
   // the person stop ringing, this one knows already.
   deviceId?: string | null;
+  // Only this running call: a tab that dropped out while it was away comes
+  // back by itself, and never starts a new one.
+  call?: string;
 };
 export const ALREADY_IN_CALL = "Du bist schon auf einem anderen Gerät in diesem Anruf.";
 export const TOO_MANY_DEVICES = "Du bist schon mit 3 Geräten in diesem Anruf.";
@@ -555,6 +592,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       promoted = swept.promoted;
       if (swept.ended) row = undefined;
     }
+    if (options.call && row?.id !== options.call) throw new HttpError(404, "Dieser Anruf ist beendet.");
     if (!row) {
       if (access.right !== "speak") throw new HttpError(403, "Einen Anruf starten kann, wer hier kommentieren darf.");
       if (access.start === false) throw new HttpError(403, "In dieser Unterhaltung darfst du keinen Anruf starten.");

@@ -73,6 +73,10 @@ export function noticeText(t: T, text: string) {
   if (text === "effect:simple") return t("Die Personenerkennung ließ sich nicht laden – der Hintergrund wird einfacher weichgezeichnet.", "Person detection could not be loaded – the background is blurred more simply.");
   if (text === "effect:picture") return t("Dieses Bild ließ sich nicht verwenden.", "This picture could not be used.");
   if (text === "noise:failed") return t("Die verstärkte Rauschunterdrückung ließ sich nicht starten – es bleibt die des Browsers.", "The enhanced noise suppression could not be started – the browser's own stays on.");
+  // A microphone or camera that went away while it ran.
+  if (text === "device:mic-default") return t("Dein Mikrofon ist nicht mehr da. Es geht mit dem Standardmikrofon weiter.", "Your microphone is gone. The default microphone has taken over.");
+  if (text === "device:mic-gone") return t("Dein Mikrofon ist nicht mehr da. Du bist jetzt stumm.", "Your microphone is gone. You are muted now.");
+  if (text === "device:cam-gone") return t("Deine Kamera ist nicht mehr da. Sie ist jetzt aus.", "Your camera is gone. It is off now.");
   return mediaNoticeText(t, text) ?? text;
 }
 

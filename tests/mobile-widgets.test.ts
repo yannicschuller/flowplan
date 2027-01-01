@@ -10,6 +10,7 @@ import { mapAsync } from "../lib/each-async";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widgets-"));
 delete process.env.WHISPER_URL;
+const { statementsOf } = await import("./helpers/statements");
 const { id, one, all, run } = await import("../lib/db");
 const { command, bootstrap, database } = await import("../lib/api");
 const { createWorkspace, createPage } = await import("../lib/seed");
@@ -584,6 +585,32 @@ test("pinned views and counters show only what the person may read", async () =>
   assert.equal(hidden.status, 400);
 });
 
+test("a pinned list reads its lines and a counter its number, not the whole database", async () => {
+  const db = await makeDatabase(owner.user, wid, sid, "Stock", [
+    { id: "title", name: "Title", type: "text" },
+    { id: "stage", name: "Stage", type: "select", options: ["in", "out"] },
+    { id: "amount", name: "Amount", type: "number" },
+    { id: "double", name: "Double", type: "formula", formula: 'prop("Amount") * 2' },
+  ]);
+  for (let i = 0; i < 12; i++) await addRow(owner.user, db, { title: `Item ${i}`, stage: i % 3 ? "in" : "out", amount: i });
+  // Statements that read whole records, without a limit.
+  const read = async (config: Record<string, unknown>, kind = "counter"): Promise<Record<string, any>> => {
+    const { result, statements } = await statementsOf(async () => await one_(O, kind, { pageId: db, ...config }));
+    return { ...(result as object), whole: statements.filter((q) => /^SELECT \* FROM rows\b/.test(q) && !/LIMIT/.test(q)).length };
+  };
+  const list = await read({ mode: "page", properties: ["double"], max: 3 }, "pinned");
+  assert.deepEqual([list.total, list.items.map((i: { title: string; values: string[] }) => [i.title, i.values[0]]), list.whole], [12, [["Item 0", "0"], ["Item 1", "2"], ["Item 2", "4"]], 0]);
+  const plain = await read({ history: false });
+  assert.deepEqual([plain.value, plain.records, plain.whole], [12, 12, 0]);
+  const sum = await read({ history: false, aggregate: "sum", fieldId: "amount", groupFieldId: "stage", groupValue: "out" });
+  assert.deepEqual([sum.value, sum.records, sum.whole], [18, 4, 0]);
+  // A formula and the days before today need the records themselves.
+  const computed = await read({ history: false, aggregate: "average", fieldId: "double" });
+  assert.deepEqual([computed.value, computed.records, computed.whole], [11, 12, 1]);
+  const days = await read({ history: true, aggregate: "sum", fieldId: "double", groupFieldId: "stage", groupValue: "in" });
+  assert.deepEqual([days.value, days.records, days.history.length, days.history[0], days.whole], [96, 8, 14, { day: day(-13), value: null, estimated: true }, 1]);
+});
+
 test("recently opened pages (Android app shortcuts): newest first, only what the person may read", async () => {
   const acc = await account("widget-recent");
   await run("INSERT INTO members VALUES(?,?,?)", wid, acc.user.id, "editor");
@@ -889,6 +916,8 @@ test("long-running jobs: progress for the Live Activity, only the person's own",
   await assert.rejects(trackJob(owner.user, "export", "Markdown", () => Promise.reject(new Error("disk full"))), /disk full/);
   assert.equal((await one_(O, "jobs")).items[0].status, "failed");
   assert.deepEqual((await one_(E, "jobs")).items, []);
+  await trackJob(owner.user, "calendar", "Arbeit", async () => {});
+  assert.deepEqual((await one_(O, "jobs")).items.filter((j: { kind: string }) => j.kind === "calendar").map((j: { name: string; label: string }) => [j.name, j.label]), [["Calendar sync", "Arbeit"]]);
   // Entries of an earlier server process count as interrupted.
   await run("UPDATE background_jobs SET status='running',boot='old',finished_at=NULL WHERE id=?", seen);
   assert.equal((await one_(O, "jobs")).items.find((j: { id: string }) => j.id === seen).status, "interrupted");

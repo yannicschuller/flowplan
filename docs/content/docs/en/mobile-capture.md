@@ -62,9 +62,9 @@ The share sheet on iPhone and iPad as well as photos and PDFs on Android need a 
 
 ## Scan documents and Spotlight (iPhone and iPad)
 
-**Scan documents.** In a page, type `/` and choose **Scan document** (in the iPhone, iPad and Android apps). The camera finds the edges and straightens each page; take as many pages as you like. Flowplan recognises the text on the device (German, English, French) and adds one PDF at the end of the page – or of the record you are in. The PDF carries the text invisibly, so you can select and search it in any PDF viewer, and **Flowplan's search finds the scan by its text** right away. The link `flowplan://scan` (e.g. in a shortcut) opens the scanner with the choice of inbox, page or database. The PDF does not stay on the phone after saving.
+**Scan documents.** In a page, type `/` and choose **Scan document** (in the iPhone, iPad and Android apps). The camera finds the edges and straightens each page; take as many pages as you like. Flowplan recognises the text on the device (German, English, French) and adds one PDF at the end of the page – or of the record you are in. The PDF carries the text invisibly, so you can select and search it in any PDF viewer, and **Flowplan's search finds the scan by its text** right away. The link `flowplan://scan` (e.g. in a shortcut) opens the scanner with the choice of inbox, page or database. The PDF does not stay on the phone after saving. From the next app version, a scan that could not be saved waits under **Quick capture**.
 
-**On Android** Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF, just as on the iPhone. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, **Scan document** offers to add a PDF or photo as a file instead.
+**On Android** Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, **Scan document** offers to add a PDF or photo as a file instead.
 
 **Spotlight.** The app puts the titles of your most recently changed pages (up to 500, with where they are and a line of their content) and your open tasks – including database records assigned to you, those with a due date first – into the phone's search. A tap on a result opens it in Flowplan. Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days goes there; signing out or switching profiles empties it. The index stays on the phone.
 
@@ -89,7 +89,7 @@ In the app, **Voice note** (`/voice`) in a document records with the phone's mic
 - Where the device cannot (older Android versions, other languages), your instance's speech recognition turns it into text if it is set up ([Voice notes](/media-and-files#voice-notes-and-meetings)); otherwise the audio stays on its own.
 - **Then summarise with AI** puts a summary below the text when the [AI](/ai-writing#summaries) is available to you.
 
-This needs a Flowplan server 0.7.0 or newer. In the browser, `/voice` records as before.
+This needs a Flowplan server 0.7.0 or newer.
 
 ## On-device AI and Writing Tools (iPhone and iPad)
 

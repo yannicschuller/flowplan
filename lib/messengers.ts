@@ -76,6 +76,7 @@ import {
 import { filterAsync } from "./each-async";
 import { dutiesStopped, isLeader, leaderDuty, leaderTerm } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
+import { sendDue, wakeLanes, type LaneQueue } from "./queue-runs";
 
 export const MAX_ATTEMPTS = 6;
 export const DISABLE_AFTER = 3;
@@ -87,7 +88,6 @@ const DAY = 86_400_000;
 const runtime = globalThis as unknown as {
   flowplanMessengerHttp?: MessengerHttp;
   flowplanMessengerResolve?: (host: string) => Promise<string[]>;
-  flowplanMessengerRun?: Promise<void>;
   flowplanMessengerTimer?: ReturnType<typeof setInterval>;
   flowplanTelegramPoll?: Promise<void>;
   flowplanMessengerTests?: Map<string, number[]>;
@@ -638,23 +638,25 @@ async function sentLastMinute(targetId: string, now: number) {
   );
 }
 
-async function handle(job: Job, bot: Bot | null, services: Record<MessengerService, boolean>, now: number) {
+// Sends one message. Answers how long (ms) to leave the target alone when it
+// did not take it.
+async function handle(job: Job, bot: Bot | null, services: Record<MessengerService, boolean>, now: number): Promise<number | undefined> {
   const drop = async () => await run("DELETE FROM messenger_deliveries WHERE id=?", job.delivery_id);
-  if (!job.enabled || job.disabled_user || !services[job.service]) return await drop();
+  if (!job.enabled || job.disabled_user || !services[job.service]) return void (await drop());
   // Per target at most RATE_PER_MINUTE a minute: the rest waits, no attempt lost.
   if ((await sentLastMinute(job.id, now)) >= RATE_PER_MINUTE) {
     await run(`UPDATE messenger_deliveries SET available_at=?,attempts=${sql.greatest("0", "attempts-1")} WHERE id=?`, now + 30_000, job.delivery_id);
-    return;
+    return 30_000;
   }
   const locale = await userLocale(job.user_id);
   const { preview } = await personalSettings(job.user_id);
   let message: MessengerMessage;
   if (job.notification_id) {
     // Read in the app meanwhile, removed, or no longer accessible: not sent.
-    if (!job.n_exists || job.n_read_at) return await drop();
+    if (!job.n_exists || job.n_read_at) return void (await drop());
     const page = job.n_page_id ? (await one<Page>("SELECT * FROM pages WHERE id=?", job.n_page_id)) : undefined;
-    if (job.n_page_id && (!page || page.deleted_at || !(await pageRole({ id: job.user_id } as Identity, page)))) return await drop();
-    if (job.n_row_id && !(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", job.n_row_id, job.n_page_id))) return await drop();
+    if (job.n_page_id && (!page || page.deleted_at || !(await pageRole({ id: job.user_id } as Identity, page)))) return void (await drop());
+    if (job.n_row_id && !(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", job.n_row_id, job.n_page_id))) return void (await drop());
     message = await notificationMessage(
       { body: job.n_body, kind: job.n_kind, subtype: job.n_subtype, params: job.n_params, page_id: job.n_page_id, row_id: job.n_row_id, thread_id: job.n_thread_id, link: job.n_link },
       locale,
@@ -674,6 +676,14 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
     await run("UPDATE messenger_targets SET failures=0,last_ok_at=?,last_error=NULL WHERE id=?", Date.now(), job.id);
     return;
   }
+  await noteFailure(job, outcome);
+  // No answer, or not now: what else waits for this target would only get
+  // the same, one after another. Until this message is due again, so that
+  // they arrive in their order.
+  if (outcome.reason === "unreachable") return Math.min(SILENT_MS, backoff(job.attempts));
+  if (outcome.reason === "rate_limited") return (outcome.retryAfter ?? 60) * 1000;
+}
+async function noteFailure(job: Job, outcome: Extract<SendOutcome, { ok: false }>) {
   const code = failureCode(outcome);
   await run("UPDATE messenger_targets SET last_error=? WHERE id=?", code, job.id);
   switch (outcome.reason) {
@@ -702,43 +712,67 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
   await run("UPDATE messenger_deliveries SET available_at=?,last_error=? WHERE id=?", Date.now() + backoff(job.attempts), code, job.delivery_id);
 }
 
+// Messages of one target before others have their turn, and how long a server
+// that does not answer is left alone at most.
+const SHARE = 20;
+const SILENT_MS = 120_000;
+// Targets in parallel, each one's messages in order (lib/queue-runs.ts).
+const messengerQueue: LaneQueue = {
+  name: "messengers",
+  atOnce: 20,
+  due: async (now) =>
+    (
+      await all<{ id: string }>(
+        `SELECT d.target_id id FROM messenger_deliveries d JOIN messenger_targets t ON t.id=d.target_id JOIN users u ON u.id=t.user_id
+         WHERE d.delivered_at IS NULL AND d.attempts<? AND d.available_at<=? GROUP BY d.target_id ORDER BY MIN(d.id) LIMIT 200`,
+        MAX_ATTEMPTS,
+        now,
+      )
+    ).map((target) => target.id),
+  send: async (targetId, now) => {
+    const jobs = await all<Job>(
+      `SELECT t.*,d.id delivery_id,d.attempts,d.notification_id,d.title d_title,d.body d_body,d.url d_url,
+         n.body n_body,n.kind n_kind,n.subtype n_subtype,n.params n_params,n.page_id n_page_id,n.row_id n_row_id,n.thread_id n_thread_id,n.link n_link,n.read_at n_read_at,
+         CASE WHEN n.id IS NULL THEN 0 ELSE 1 END n_exists,u.disabled disabled_user
+       FROM messenger_deliveries d JOIN messenger_targets t ON t.id=d.target_id JOIN users u ON u.id=t.user_id
+       LEFT JOIN notifications n ON n.id=d.notification_id
+       WHERE d.target_id=? AND d.delivered_at IS NULL AND d.attempts<? AND d.available_at<=? ORDER BY d.id LIMIT ${SHARE}`,
+      targetId,
+      MAX_ATTEMPTS,
+      now,
+    );
+    if (!jobs.length) return;
+    const config = await messengerConfig();
+    for (const job of jobs) {
+      if (dutiesStopped()) return;
+      // Claimed first: another run must not send the same message.
+      if (
+        !(await run(
+          "UPDATE messenger_deliveries SET available_at=?,attempts=attempts+1 WHERE id=? AND available_at<=? AND delivered_at IS NULL",
+          Math.max(now, Date.now()) + 60_000,
+          job.delivery_id,
+          now,
+        )).changes
+      )
+        continue;
+      const fresh = await one<{ enabled: number; failures: number }>("SELECT enabled,failures FROM messenger_targets WHERE id=?", job.id);
+      if (!fresh) return;
+      const pause = await handle({ ...job, enabled: fresh.enabled, failures: fresh.failures }, config.bot, config.services, now);
+      if (pause) {
+        const at = Date.now();
+        await run("UPDATE messenger_deliveries SET available_at=? WHERE target_id=? AND delivered_at IS NULL AND attempts<? AND available_at<=?", at + pause, targetId, MAX_ATTEMPTS, at);
+        return pause;
+      }
+    }
+  },
+};
+const sweepMessengers = async (now: number) => await run("DELETE FROM messenger_deliveries WHERE created_at<?", now - 7 * DAY);
+// What is due at `now`, once (tests); the server works the queue off
+// through dispatchMessengers().
 export async function flushMessengerQueue(now = Date.now()) {
   if (await workersPaused()) return;
-  await run("DELETE FROM messenger_deliveries WHERE created_at<?", now - 7 * DAY);
-  const jobs = await all<Job>(
-    `SELECT t.*,d.id delivery_id,d.attempts,d.notification_id,d.title d_title,d.body d_body,d.url d_url,
-       n.body n_body,n.kind n_kind,n.subtype n_subtype,n.params n_params,n.page_id n_page_id,n.row_id n_row_id,n.thread_id n_thread_id,n.link n_link,n.read_at n_read_at,
-       CASE WHEN n.id IS NULL THEN 0 ELSE 1 END n_exists,u.disabled disabled_user
-     FROM messenger_deliveries d JOIN messenger_targets t ON t.id=d.target_id JOIN users u ON u.id=t.user_id
-     LEFT JOIN notifications n ON n.id=d.notification_id
-     WHERE d.delivered_at IS NULL AND d.attempts<? AND d.available_at<=? ORDER BY d.id LIMIT 100`,
-    MAX_ATTEMPTS,
-    now,
-  );
-  if (!jobs.length) return;
-  const config = await messengerConfig();
-  // Targets in parallel, each one's messages in order.
-  const byTarget = new Map<string, Job[]>();
-  for (const job of jobs) byTarget.set(job.id, [...(byTarget.get(job.id) || []), job]);
-  await Promise.all(
-    [...byTarget.values()].map(async (list) => {
-      for (const job of list) {
-        // Claimed first: another run must not send the same message.
-        if (
-          !(await run(
-            "UPDATE messenger_deliveries SET available_at=?,attempts=attempts+1 WHERE id=? AND available_at<=? AND delivered_at IS NULL",
-            now + 60_000,
-            job.delivery_id,
-            now,
-          )).changes
-        )
-          continue;
-        const fresh = await one<{ enabled: number; failures: number }>("SELECT enabled,failures FROM messenger_targets WHERE id=?", job.id);
-        if (!fresh) continue;
-        await handle({ ...job, enabled: fresh.enabled, failures: fresh.failures }, config.bot, config.services, now);
-      }
-    }),
-  );
+  await sweepMessengers(now);
+  await sendDue(messengerQueue, now);
 }
 
 /* ---------- Operations alerts for administrators ---------- */
@@ -774,7 +808,7 @@ export async function queueOpsAlert(title: (say: (de: string, en: string) => str
       queued++;
     }
   }
-  if (queued) void dispatchMessengers();
+  if (queued) dispatchMessengers();
   return queued;
 }
 
@@ -1106,22 +1140,22 @@ export async function removeMessengerBot(actor: Identity) {
 /* ---------- Worker ---------- */
 
 export function dispatchMessengers() {
-  runtime.flowplanMessengerRun ??= flushMessengerQueue()
-    .catch((error) => console.error("Chat-App-Versand fehlgeschlagen", error))
-    .finally(() => {
-      runtime.flowplanMessengerRun = undefined;
-    });
-  return runtime.flowplanMessengerRun;
+  wakeLanes(messengerQueue);
 }
 
 export function startMessengerWorker() {
   if (runtime.flowplanMessengerTimer) return;
-  runtime.flowplanMessengerTimer = setInterval(() => {
-    void dispatchMessengers();
+  runtime.flowplanMessengerTimer = setInterval(async () => {
+    dispatchMessengers();
     // A code may have been made by another process (several replicas):
     // the long poll runs on the leader only (pollTelegramLinks).
     ensureTelegramPolling();
+    try {
+      if (!(await workersPaused())) await sweepMessengers(Date.now());
+    } catch (error) {
+      console.error("Chat-App-Versand fehlgeschlagen", error);
+    }
   }, 15_000);
   runtime.flowplanMessengerTimer.unref?.();
-  void dispatchMessengers();
+  dispatchMessengers();
 }

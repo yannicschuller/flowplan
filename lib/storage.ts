@@ -27,7 +27,7 @@
 // come back when a request needs them (ensureLocal). Files not confirmed in
 // the bucket always stay. Whole-instance copies (backup, SFTP mirror, move)
 // read the evicted ones from the bucket without putting them back into the
-// cache (withUploadFile, openUploadStream). The SQLite database is never
+// cache (withUploadFile, openUpload). The SQLite database is never
 // part of this. S3_LOCAL_CACHE_MAX_AGE (#1896, e.g. "7d") removes what was
 // not used for that long as well, alone or together with the size limit.
 import { AwsClient } from "aws4fetch";
@@ -42,6 +42,7 @@ import { CONTENT_IN_USE, STORED_CONTENTS, all, one, run, sql } from "./db";
 import { currentKeyId, fileIsEncrypted, OVERHEAD, seal, sealer, unsealFile } from "./encryption";
 import { DELETED_UPLOADS, deletedName } from "./deleted-uploads";
 import { clusterMode } from "./cluster/config";
+import { readerThread } from "./db-driver/context";
 import { channelName, listen } from "./cluster/pg-session";
 import { onShutdownTask, SHUTDOWN_PHASE } from "./cluster/runtime";
 
@@ -141,8 +142,11 @@ const target = (config: StorageConfig) =>
 
 const state = globalThis as unknown as {
   flowplanStorage?: {
-    draining: boolean;
+    // The queue's loops running now, and the jobs under way by their key.
+    loops: number;
     again: boolean;
+    working: Map<string, Promise<void>>;
+    waitingLarge: number;
     timer?: ReturnType<typeof setInterval>;
     prune?: ReturnType<typeof setInterval>;
     pruneSoon?: ReturnType<typeof setTimeout>;
@@ -234,7 +238,7 @@ export async function setupStorage(d?: DatabaseSync) {
     await run("INSERT INTO storage_state(name,value) VALUES('target',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", target(config));
     rmSync(marker, { force: true });
   }
-  const current = (state.flowplanStorage = { draining: false, again: false } as NonNullable<typeof state.flowplanStorage>);
+  const current = (state.flowplanStorage = { loops: 0, again: false, working: new Map(), waitingLarge: 0 } as NonNullable<typeof state.flowplanStorage>);
   // Retries and files written outside a transaction; on PostgreSQL also
   // what a lost LISTEN connection missed (it used to poll every 0.5 s).
   current.timer = setInterval(kickStorage, 15_000);
@@ -253,6 +257,7 @@ export async function setupStorage(d?: DatabaseSync) {
       })
       .catch((error) => console.error("Dateispeicher: LISTEN fehlgeschlagen, nur die Abfrage alle 15 s", (error as Error).message));
   setImmediate(kickStorage);
+  setImmediate(() => void queueUnmirrored().catch((error) => console.error("Dateispeicher: fehlende Dateien nicht eingereiht", error)));
   // In cluster mode and with S3_LOCAL_CACHE(_MAX_AGE) the local folder is a cache of
   // the bucket: files come when a request needs them (ensureLocal), not all
   // at every start (that would refill what was evicted on purpose), and the
@@ -326,18 +331,22 @@ export function stopStorage() {
   state.flowplanStorage = undefined;
 }
 
+// Up to LOOPS loops each take one due job at a time until none is left: one
+// large file under way does not hold up the files that came after it. A loop
+// that found a job starts the next one, so one file needs one loop.
+const LOOPS = 8;
 export function kickStorage() {
   const s = state.flowplanStorage;
   if (!s) return;
-  if (s.draining) {
+  if (s.loops >= LOOPS) {
     s.again = true;
     return;
   }
-  s.draining = true;
-  void drain()
+  s.loops++;
+  void drain(s)
     .catch((error) => console.error("Dateispeicher: Abgleich fehlgeschlagen", error))
     .finally(() => {
-      s.draining = false;
+      s.loops--;
       if (s.again) {
         s.again = false;
         kickStorage();
@@ -345,96 +354,162 @@ export function kickStorage() {
     });
 }
 
+// From this many failures on a file that is missing here is given up (its
+// content is nowhere this instance can read it); one that is here never is.
 const MAX_ATTEMPTS = 12;
+// About a month, hourly at the end: for a deletion (a bucket that allows none
+// would keep every one of them for good), and in a cluster for a file that is
+// not here and was never confirmed in the bucket – another instance may have
+// it, and its tries count together with the ones here.
+const MONTH_ATTEMPTS = MAX_ATTEMPTS + 30 * 24;
 // How long a claimed job stays with its worker before another may take it
 // (the worker died): longer than an upload takes.
 const LEASE_MS = 10 * 60_000;
-// Takes up to 16 due jobs: their next_at moves past the lease, so another
+type StorageJob = { key: string; op: string; attempts: number };
+// Takes up to `limit` due jobs: their next_at moves past the lease, so another
 // worker (instance) does not take them; on PostgreSQL rows another worker
 // is claiming right now are skipped (FOR UPDATE SKIP LOCKED) rather than
 // waited for. A job is done when its row is deleted; a failure sets its
 // next attempt.
 export async function claimStorageJobs(now = Date.now(), limit = 16) {
-  return await all<{ key: string; op: string; attempts: number }>(
+  return await all<StorageJob>(
     `UPDATE storage_queue SET next_at=? WHERE key IN (SELECT key FROM storage_queue WHERE next_at<=? ORDER BY next_at,key LIMIT ${Math.max(1, Math.floor(limit))}${sql.skipLocked()}) RETURNING key,op,attempts`,
     now + LEASE_MS,
     now,
   );
 }
-async function drain() {
-  const s = state.flowplanStorage,
-    config = storageConfig();
-  if (!s || !config) return;
+type StorageState = NonNullable<typeof state.flowplanStorage>;
+// Large files wait for their turn (LARGE_PUTS) beside the loops, so many
+// small ones pass them; with more than this many waiting a loop waits too.
+const LARGE_WAITING = 32;
+async function drain(s: StorageState) {
   for (;;) {
-    if (state.flowplanStorage !== s) return;
-    const jobs = await claimStorageJobs();
-    if (!jobs.length) return;
-    await Promise.all(
-      jobs.map(async (job) => {
-        const finish = async () => await run("DELETE FROM storage_queue WHERE key=? AND op=? AND attempts=?", job.key, job.op, job.attempts);
-        try {
-          if (!validKey(job.key)) return await finish();
-          if (job.op === "put") {
-            // Cluster mode: stored through publishUpload(), so in the bucket
-            // already with the current key – nothing left to do.
-            if (clusterMode() && (await one<{ key_id: string }>("SELECT key_id FROM storage_sealed WHERE key=?", job.key))?.key_id === currentKeyId())
-              return await finish();
-            const path = localPath(job.key);
-            // Removed again before it was uploaded.
-            if (!existsSync(path)) {
-              if (!(await one(CONTENT_IN_USE, job.key, job.key, job.key)))
-                return await finish();
-              // Cluster mode: written on another instance, which uploads it
-              // (it hears the NOTIFY); back to the queue soon, as a retry.
-              throw new Error(clusterMode() ? "Datei liegt auf einer anderen Instanz." : "Lokale Datei fehlt noch.");
-            }
-            const keyId = currentKeyId();
-            // A large file takes a while: the lease is renewed part by part,
-            // so no other round takes the job meanwhile.
-            await putObject(config, job.key, path, async () => {
-              await run("UPDATE storage_queue SET next_at=? WHERE key=? AND op=? AND attempts=?", Date.now() + LEASE_MS, job.key, job.op, job.attempts);
-            });
-            await run("INSERT INTO storage_sealed(key,key_id) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET key_id=excluded.key_id", job.key, keyId);
-            // Now confirmed in the bucket: may leave the cache if it is full.
-            schedulePrune(30_000);
-          } else {
-            // Delayed deletion (lib/deleted-uploads.ts): the object moves to
-            // .deleted/uploads/ first, so the scheduled backups in the bucket
-            // that still refer to it keep their file; lib/scheduled-backup.ts
-            // removes it once no kept backup does. Without scheduled backups
-            // nothing would ever remove it: then it goes right away.
-            if (await scheduledBackupsOn()) {
-              const copy = await aws(config).fetch(objectUrl(config, deletedName(job.key, Date.now()), DELETED_UPLOADS), {
-                method: "PUT",
-                headers: { "x-amz-copy-source": copySource(config, job.key) },
-              });
-              // 404: never uploaded, nothing to keep.
-              if (!copy.ok && copy.status !== 404) throw new Error(`COPY ${copy.status}`);
-            }
-            const response = await aws(config).fetch(objectUrl(config, job.key), {
-              method: "DELETE",
-            });
-            if (!response.ok && response.status !== 404)
-              throw new Error(`DELETE ${response.status}`);
-            await run("DELETE FROM storage_sealed WHERE key=?", job.key);
-          }
-          await finish();
-        } catch (error) {
-          if (job.attempts + 1 >= MAX_ATTEMPTS) {
-            console.error(`Dateispeicher: ${job.op} ${job.key} aufgegeben`, error);
-            return await finish();
-          }
-          await run(
-            "UPDATE storage_queue SET attempts=attempts+1,next_at=? WHERE key=? AND op=? AND attempts=?",
-            Date.now() + Math.min(3_600_000, 5_000 * 2 ** job.attempts),
-            job.key,
-            job.op,
-            job.attempts,
-          );
-        }
-      }),
+    const config = storageConfig();
+    if (state.flowplanStorage !== s || !config) return;
+    const [job] = await claimStorageJobs(Date.now(), 1);
+    if (!job) return;
+    kickStorage();
+    // Another job of the same key under way (a file deleted while it goes
+    // up): one after the other, so the later one has the last word.
+    const before = s.working.get(job.key);
+    const work: Promise<void> = (before ? before.then(() => stillQueued(job)) : Promise.resolve(true))
+      .then((due) => (due ? mirrorJob(config, job) : undefined))
+      .finally(() => {
+        if (s.working.get(job.key) === work) s.working.delete(job.key);
+      });
+    s.working.set(job.key, work);
+    if ((before || isLargePut(job)) && s.waitingLarge < LARGE_WAITING) {
+      s.waitingLarge++;
+      void work
+        .catch((error) => console.error("Dateispeicher: Abgleich fehlgeschlagen", error))
+        .finally(() => {
+          s.waitingLarge--;
+          kickStorage();
+        });
+    } else await work;
+  }
+}
+// Whether a job that waited for another one of its key is still to do: that
+// one may have been the same job (its lease had run out while it waited for
+// a large file's turn) and is done then.
+const stillQueued = async (job: StorageJob) => !!(await one("SELECT 1 FROM storage_queue WHERE key=? AND op=? AND attempts=?", job.key, job.op, job.attempts));
+function isLargePut(job: StorageJob) {
+  if (job.op !== "put" || !validKey(job.key)) return false;
+  try {
+    return statSync(localPath(job.key)).size > SINGLE_PUT_BYTES;
+  } catch {
+    return false;
+  }
+}
+async function mirrorJob(config: StorageConfig, job: StorageJob) {
+  const finish = async () => await run("DELETE FROM storage_queue WHERE key=? AND op=? AND attempts=?", job.key, job.op, job.attempts);
+  let here = false;
+  try {
+    if (!validKey(job.key)) return void (await finish());
+    if (job.op === "put") {
+      // Cluster mode: stored through publishUpload(), so in the bucket
+      // already with the current key – nothing left to do.
+      if (clusterMode() && (await one<{ key_id: string }>("SELECT key_id FROM storage_sealed WHERE key=?", job.key))?.key_id === currentKeyId())
+        return void (await finish());
+      const path = localPath(job.key);
+      here = existsSync(path);
+      // Removed again before it was uploaded.
+      if (!here) {
+        if (!(await one(CONTENT_IN_USE, job.key, job.key, job.key)))
+          return void (await finish());
+        // Cluster mode: written on another instance, which uploads it
+        // (it hears the NOTIFY); back to the queue soon, as a retry.
+        throw new Error(clusterMode() ? "Datei liegt auf einer anderen Instanz." : "Lokale Datei fehlt noch.");
+      }
+      const keyId = currentKeyId();
+      // A large file takes a while: the lease is renewed part by part,
+      // so no other round takes the job meanwhile.
+      await putObject(config, job.key, path, async () => {
+        await run("UPDATE storage_queue SET next_at=? WHERE key=? AND op=? AND attempts=?", Date.now() + LEASE_MS, job.key, job.op, job.attempts);
+      });
+      await run("INSERT INTO storage_sealed(key,key_id) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET key_id=excluded.key_id", job.key, keyId);
+      // Now confirmed in the bucket: may leave the cache if it is full.
+      schedulePrune(30_000);
+    } else {
+      // Delayed deletion (lib/deleted-uploads.ts): the object moves to
+      // .deleted/uploads/ first, so the scheduled backups in the bucket
+      // that still refer to it keep their file; lib/scheduled-backup.ts
+      // removes it once no kept backup does. Without scheduled backups
+      // nothing would ever remove it: then it goes right away.
+      if (await scheduledBackupsOn()) {
+        const copy = await aws(config).fetch(objectUrl(config, deletedName(job.key, Date.now()), DELETED_UPLOADS), {
+          method: "PUT",
+          headers: { "x-amz-copy-source": copySource(config, job.key) },
+        });
+        // 404: never uploaded, nothing to keep.
+        if (!copy.ok && copy.status !== 404) throw new Error(`COPY ${copy.status}`);
+      }
+      const response = await aws(config).fetch(objectUrl(config, job.key), {
+        method: "DELETE",
+      });
+      if (!response.ok && response.status !== 404)
+        throw new Error(`DELETE ${response.status}`);
+      await run("DELETE FROM storage_sealed WHERE key=?", job.key);
+    }
+    await finish();
+  } catch (error) {
+    const month = job.op !== "put" || (!here && clusterMode() && !(await one("SELECT 1 FROM storage_sealed WHERE key=?", job.key)));
+    const limit = month ? MONTH_ATTEMPTS : here ? Infinity : MAX_ATTEMPTS;
+    if (job.attempts + 1 >= limit) {
+      console.error(`Dateispeicher: ${job.op} ${job.key} aufgegeben`, error);
+      return void (await finish());
+    }
+    await run(
+      "UPDATE storage_queue SET attempts=attempts+1,next_at=? WHERE key=? AND op=? AND attempts=?",
+      Date.now() + Math.min(3_600_000, 5_000 * 2 ** job.attempts),
+      job.key,
+      job.op,
+      job.attempts,
     );
   }
+}
+// Stored files that are neither confirmed in the bucket nor waiting for it
+// (a queue of earlier versions forgot them after an outage of some hours):
+// queued again at the start. Only those that are here – one missing here
+// comes back from the bucket (hydrate, ensureLocal), which a job in the
+// queue would hold up.
+export async function queueUnmirrored() {
+  const rows = await all<{ id: string }>(
+    `SELECT DISTINCT c.id FROM ${STORED_CONTENTS} c LEFT JOIN storage_sealed s ON s.key=c.id LEFT JOIN storage_queue q ON q.key=c.id WHERE s.key IS NULL AND q.key IS NULL`,
+  );
+  let queued = 0;
+  for (let i = 0; i < rows.length; i++) {
+    // Many of them: requests get a turn in between.
+    if (i && i % 1000 === 0) await new Promise((r) => setImmediate(r));
+    const key = String(rows[i].id);
+    if (!validKey(key) || !existsSync(localPath(key))) continue;
+    queued += Number((await run("INSERT INTO storage_queue(key,op) SELECT ?,'put' WHERE NOT EXISTS(SELECT 1 FROM storage_sealed WHERE key=?) ON CONFLICT(key) DO NOTHING", key, key)).changes);
+  }
+  if (queued) {
+    console.log(`Dateispeicher: ${queued} Dateien fehlten im Bucket und werden jetzt hochgeladen`);
+    kickStorage();
+  }
+  return queued;
 }
 
 // Makes sure a file exists locally, fetching it from the bucket if needed.
@@ -484,15 +559,16 @@ async function fetchLocal(config: StorageConfig, key: string, path: string) {
 // and sealed part by part: the memory stays at about one part whatever the
 // file's size (uploads of up to 10 GB), and S3's limit of 5 GB per PUT does
 // not apply. At most LARGE_PUTS large files go up at once, so a queue full
-// of them cannot add up either. Downloads are streamed to a file and
+// of them cannot add up either; a backup goes before the files that wait for
+// their turn. Downloads are streamed to a file and
 // decrypted from there (unsealFile), never held in memory.
 export const SINGLE_PUT_BYTES = 16 * 1024 * 1024;
 export const PART_BYTES = 16 * 1024 * 1024;
 const LARGE_PUTS = 2;
 const largeSlots = globalThis as unknown as { flowplanLargePuts?: { active: number; waiting: (() => void)[] } };
-async function withLargeSlot<T>(fn: () => Promise<T>): Promise<T> {
+async function withLargeSlot<T>(fn: () => Promise<T>, first: boolean): Promise<T> {
   const slots = (largeSlots.flowplanLargePuts ??= { active: 0, waiting: [] });
-  while (slots.active >= LARGE_PUTS) await new Promise<void>((r) => slots.waiting.push(r));
+  while (slots.active >= LARGE_PUTS) await new Promise<void>((r) => (first ? slots.waiting.unshift(r) : slots.waiting.push(r)));
   slots.active++;
   try {
     return await fn();
@@ -525,7 +601,11 @@ export async function putObject(
     if (!response.ok) throw new Error(`PUT ${response.status}`);
     return;
   }
+  // The lease goes on while the file waits for its turn too.
+  const waiting = progress && setInterval(() => void progress().catch(() => {}), LEASE_MS / 3);
+  waiting?.unref?.();
   await withLargeSlot(async () => {
+    clearInterval(waiting);
     const created = await aws(config).fetch(`${url}?uploads`, { method: "POST", headers });
     if (!created.ok) throw new Error(`POST uploads ${created.status}`);
     const uploadId = (await created.text()).match(/<UploadId>([^<]+)<\/UploadId>/)?.[1];
@@ -583,14 +663,15 @@ export async function putObject(
       await aws(config).fetch(`${url}?${query}`, { method: "DELETE" }).catch(() => {});
       throw error;
     }
-  });
+  }, !!options.folder);
 }
 
 // Writes a fetched object to `target`, decrypted: streamed to `raw` first
 // (or straight to `target` when it is plain). An object that went up
 // encrypted must still be: a plain one in its place was swapped in the
-// bucket. Nothing is left behind on a failure.
-async function settleDownload(key: string, response: Response, target: string, raw: string, checkSealed = !!state.flowplanStorage) {
+// bucket. Nothing is left behind on a failure. (A worker thread has no
+// `state`, but the same database to ask.)
+async function settleDownload(key: string, response: Response, target: string, raw: string, checkSealed = !!state.flowplanStorage || readerThread()) {
   try {
     await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream<Uint8Array>), createWriteStream(raw));
     const encrypted = fileIsEncrypted(raw);
@@ -633,7 +714,7 @@ export async function localUpload(id: string): Promise<string | null> {
 // backup, SFTP mirror, instance move): the uploads folder as it is – in
 // cache mode (cluster, S3_LOCAL_CACHE), where it holds only part of them,
 // also every file confirmed in the bucket. Nothing is fetched here: the copy
-// reads each with withUploadFile() or openUploadStream().
+// reads each with withUploadFile() or openUpload().
 export async function localUploadNames(): Promise<string[]> {
   let here: string[] = [];
   try {
@@ -868,9 +949,10 @@ export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes
   try {
     names = readdirSync(uploadsDir());
   } catch {}
-  // Temporary downloads left by a process that ended while reading.
+  // Temporary downloads left by a process or an export that ended while
+  // reading.
   for (const name of names)
-    if (/\.[0-9a-f]{12}\.read$/.test(name))
+    if (/\.[0-9a-f]{12}\.read$|\.\d+(\.[0-9a-f]{8})?\.part(\.raw)?$/.test(name))
       try {
         if (now - statSync(localPath(name)).mtimeMs > 3_600_000) rmSync(localPath(name), { force: true });
       } catch {}
@@ -1074,12 +1156,6 @@ export async function openUpload(key: string): Promise<{ fd: number; size: numbe
     rmSync(temporary, { force: true });
   }
 }
-// As a stream (the instance backup's ZIP reads its entries one by one).
-export async function openUploadStream(key: string, start = 0): Promise<Readable | null> {
-  const file = await openUpload(key);
-  return file ? createReadStream("", { fd: file.fd, start }) : null;
-}
-
 // Shutdown (lib/cluster/runtime.ts): the uploads under way finish, then the
 // due jobs of the queue this instance can do (its files) are drained – at
 // most until the deadline. What is left, another instance takes over.
@@ -1095,17 +1171,16 @@ export async function flushStorage(deadline: number) {
   const s = state.flowplanStorage;
   if (!s || !storageConfig() || Date.now() >= deadline) return;
   if (s.timer) clearInterval(s.timer);
-  // A drain under way first, then one more pass over what is due now.
+  // The jobs under way first, then one more pass over what is due now.
+  const settled = async () => {
+    while ((s.loops || s.working.size) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+  };
   for (let i = 0; i < 3 && Date.now() < deadline; i++) {
-    while (s.draining && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    await settled();
     const due = await one<{ n: number }>("SELECT COUNT(*) AS n FROM storage_queue WHERE next_at<=?", Date.now()).catch(() => null);
     if (!due || !Number(due.n)) return;
-    s.draining = true;
-    await wait(
-      drain()
-        .catch((error) => console.error("Dateispeicher: Abgleich beim Beenden fehlgeschlagen", error))
-        .finally(() => (s.draining = false)),
-    );
+    kickStorage();
+    await settled();
   }
 }
 

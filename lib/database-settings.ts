@@ -17,8 +17,11 @@ const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
 
 export async function databaseSettings(pageId: string): Promise<DatabaseSettings> {
   const raw = await batchFact(`settings:${pageId}`, () => one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId));
+  return parsedSettings(raw?.settings);
+}
+export function parsedSettings(stored: string | undefined): DatabaseSettings {
   try {
-    return settingsSchema.parse(JSON.parse(raw?.settings || "{}"));
+    return settingsSchema.parse(JSON.parse(stored || "{}"));
   } catch {
     return {};
   }

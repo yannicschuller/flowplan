@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { all, one, run, nowText, sql } from "./db";
+import { readerThread } from "./db-driver/context";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import type { Field, Identity, Page } from "./types";
-import { filterAsync } from "./each-async";
 export type RelationPair = {
   id: string;
   left_page: string;
@@ -198,25 +198,12 @@ export async function reconnectPairs(actor: Identity, pageId: string, input: unk
 }
 const ids = z.array(z.string().uuid()).max(500);
 export async function flushRelationChanges(actor?: Identity) {
-  // Removing/changing a relation property disconnects it, preserving the other property and values.
-  const pairs = await relationPairs();
-  const invalid = new Set(
-    (await filterAsync(pairs, async (pair) => {
-        const left = (await relationFields(pair.left_page)).find(
-            (f) => f.id === pair.left_field,
-          ),
-          right = (await relationFields(pair.right_page)).find(
-            (f) => f.id === pair.right_field,
-          );
-        return !(
-          left?.type === "relation" &&
-          left.relationPage === pair.right_page &&
-          right?.type === "relation" &&
-          right.relationPage === pair.left_page
-        );
-      }))
-      .map((p) => p.id),
-  );
+  // Every transaction of the instance comes here before its commit, and
+  // most changed neither a linked record nor the properties of a paired
+  // database (the triggers of relation_changes and relation_schema_changes
+  // note both): one look, and nothing of the pairs is read. A worker thread
+  // only reads: what it finds noted is for the next writer.
+  if (readerThread() || !(await one("SELECT 1 AS noted WHERE EXISTS(SELECT 1 FROM relation_changes) OR EXISTS(SELECT 1 FROM relation_schema_changes) OR EXISTS(SELECT 1 FROM relation_initializations)"))) return;
   const initializations = new Map(
     (await all<{ pair_id: string; reversed: number }>(
       "SELECT * FROM relation_initializations",
@@ -229,6 +216,38 @@ export async function flushRelationChanges(actor?: Identity) {
     new_cells: string | null;
     old_version: number | null;
   }>("SELECT * FROM relation_changes");
+  const schemas = (await all<{ page_id: string }>("SELECT page_id FROM relation_schema_changes")).map((s) => s.page_id);
+  // The pairs of these databases, with the properties of both sides.
+  const pages = JSON.stringify([...new Set([...schemas, ...changes.map((c) => c.page_id)])]);
+  const pairs = await all<RelationPair>(
+    `SELECT * FROM two_way_relations WHERE left_page IN ${sql.jsonValues()} OR right_page IN ${sql.jsonValues()} OR id IN (SELECT pair_id FROM relation_initializations)`,
+    pages,
+    pages,
+  );
+  const fieldsOf = new Map(
+    (pairs.length
+      ? await all<{ page_id: string; fields: string }>(
+          `SELECT page_id,fields FROM databases WHERE page_id IN ${sql.jsonValues()}`,
+          JSON.stringify([...new Set(pairs.flatMap((p) => [p.left_page, p.right_page]))]),
+        )
+      : []
+    ).map((d) => [d.page_id, JSON.parse(d.fields || "[]") as Field[]]),
+  );
+  // Removing/changing a relation property disconnects it, preserving the other property and values.
+  const invalid = new Set(
+    pairs
+      .filter((pair) => {
+        const left = fieldsOf.get(pair.left_page)?.find((f) => f.id === pair.left_field),
+          right = fieldsOf.get(pair.right_page)?.find((f) => f.id === pair.right_field);
+        return !(
+          left?.type === "relation" &&
+          left.relationPage === pair.right_page &&
+          right?.type === "relation" &&
+          right.relationPage === pair.left_page
+        );
+      })
+      .map((p) => p.id),
+  );
   const patches = new Map<
     string,
     { id: string; page_id: string; cells: Record<string, unknown> }
@@ -377,12 +396,12 @@ export async function flushRelationChanges(actor?: Identity) {
           throw new HttpError(400, "Maximal 500 Verknüpfungen pro Eintrag.");
       }
   }
-  // Nothing to write: no write either. (Every transaction comes here before
-  // its commit; toggling the control row each time would make all of them
-  // write the same row – on PostgreSQL a REPEATABLE READ snapshot
-  // (lib/db-snapshot.ts) then fails with a serialization error whenever
-  // another transaction committed meanwhile, and concurrent transactions
-  // queue on that row.)
+  if (schemas.length) await run(`DELETE FROM relation_schema_changes WHERE page_id IN ${sql.jsonValues()}`, JSON.stringify(schemas));
+  // Nothing to write: no write either. (Toggling the control row each time
+  // would make every transaction write the same row – on PostgreSQL a
+  // REPEATABLE READ snapshot (lib/db-snapshot.ts) then fails with a
+  // serialization error whenever another transaction committed meanwhile,
+  // and concurrent transactions queue on that row.)
   if (!patches.size && !changes.length && !invalid.size && !initializations.size) return;
   await run("UPDATE relation_sync_control SET syncing=1 WHERE id=1");
   try {

@@ -81,14 +81,14 @@ Im selben Dialog richtet **Zugang einrichten** eine Synchronisation für Apple K
 - **Zugangsdaten**: Du bekommst Server, Benutzername und ein Passwort, das nur einmal angezeigt wird.
 - **Apple**: **In Apple Kalender einrichten** (in der App, in Safari oder auf dem Mac) lädt ein Konfigurationsprofil mit dem Account – installieren unter Einstellungen → **Profil geladen**. Mehrere Kalender auf einmal: **Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**. Von Hand: Account hinzufügen → Andere → CalDAV-Account, Typ „Manuell“.
 - **Thunderbird und DAVx⁵**: Sie nehmen die Kalender-Adresse direkt.
-- **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, ein auf dem Mac eingerichteter Kalender läuft also weiter, wenn du das Profil auf dem iPhone installierst. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
+- **Mehrere Geräte**: Jedes Profil bekommt einen eigenen Zugang, der auf dem Mac läuft also weiter, wenn das iPhone dazukommt. **Zugang beenden** oder **Neues Passwort erzeugen** beendet alle Zugänge zu diesem Kalender, auch die der Profile.
 - **Rechte**: Es gelten deine Rechte – wer die Datenbank nur lesen darf, kann im Kalender nichts ändern. Workflow und Automationen gelten wie bei jeder Änderung.
 
-Google Kalender kennt keine CalDAV-Konten; dafür gibt es den Kalender-Sync unten.
+Für Google Kalender (ohne CalDAV-Konten) gibt es den Kalender-Sync unten.
 
 ### Kontakte als Adressbuch (CardDAV)
 
-Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen (Passwort nur einmal sichtbar) und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe [Als Adressbuch abonnieren](/contacts#als-adressbuch-abonnieren-carddav).
+Kontakte-Datenbanken lassen sich wie Kalender abonnieren – als Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵, nur lesend, mit denselben Zugängen und einem Konfigurationsprofil für iPhone, iPad und Mac. Siehe [Als Adressbuch abonnieren](/contacts#als-adressbuch-abonnieren-carddav).
 
 ### Mit Google Kalender oder Outlook synchronisieren
 
@@ -97,7 +97,7 @@ Mit dem **Kalender-Sync** hältst du eine Ansicht mit Datum und einen Kalender i
 ::: steps
 
 1. **Einstellungen → Kalender & Issues → Kalender verbinden** führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an.
-   Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. `caldav.icloud.com`, `caldav.fastmail.com`, `dav.mailbox.org` oder deine Nextcloud), Benutzername und ein **App-Passwort** (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan sucht deine Kalender selbst, bietet nur die an, in die es schreiben darf, und speichert das Passwort verschlüsselt. Serien kommen als einzelne Einträge je Termin im Zeitraum an; änderst oder löschst du einen davon, betrifft das nur diesen Termin der Serie, die Regel selbst änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.
+   Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. `caldav.icloud.com`, `caldav.fastmail.com`, `dav.mailbox.org` oder deine Nextcloud), Benutzername und ein **App-Passwort** (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan findet die Kalender, in die es schreiben darf, und speichert das Passwort verschlüsselt. Änderst oder löschst du einen Termin einer Serie, betrifft das nur ihn; die Regel änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.
 2. In der Datenbank **… → Verbindungen → Kalender-Sync** öffnen {since=0.18.0}, die Ansicht, das Konto und den Kalender wählen und **Verbinden**.
 
 :::
@@ -109,17 +109,18 @@ Was synchronisiert wird:
 - **Titel** ↔ Titel des Termins.
 - **Datum** ↔ Beginn und Ende: Datum ohne Uhrzeit wird ein ganztägiger Termin, Datum mit Uhrzeit ein Termin mit Uhrzeit. Die Ansicht bestimmt, welche Datumseigenschaften Beginn und Ende sind; die Zeitzone der Kalenderansicht gilt für Termine ohne eigene Zeitzone.
 - **Dokument des Eintrags** → Beschreibung, als reiner Text mit Link zurück zum Eintrag. Nur in diese Richtung: Eine im Kalender geänderte Beschreibung lässt das Dokument unberührt; nur ein neuer Termin bringt seine mit. {since=0.14.0}
-- **Neu, geändert, gelöscht** – in beide Richtungen. Im Kalender gelöschte Termine landen als Einträge im Papierkorb der Datenbank.
+- **Neu, geändert, gelöscht** – in beide Richtungen. Im Kalender gelöschte Termine landen im Papierkorb der Datenbank.
 
 Gut zu wissen:
 
 - Flowplan gleicht **alle zehn Minuten** ab und holt dabei nur Änderungen; **Jetzt synchronisieren** im Dialog sofort.
+- {since=0.18.0} Die erste Synchronisierung zeigt ihren Fortschritt und läuft bei geschlossenem Fenster weiter. Lehnt der Kalender einen Termin ab, gehen die anderen trotzdem hinüber.
 - {since=0.14.0} Gemischte Uhrzeiten gehen ganztägig hinaus; der Dialog zeigt jede Synchronisierung mit **Jetzt synchronisieren**, **Synchronisierung beenden** und **Hierher verschieben**.
-- **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Das Protokoll hält jeden Konflikt fest.
+- **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung; das Protokoll hält es fest.
 - **Rechte**: Nur Einträge, die du sehen und bearbeiten darfst, gehen in den Kalender und werden vom Kalender geändert. Workflow und Automationen gelten wie bei jeder Änderung.
-- **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine aus dem Kalender kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin in den Kalender.
-- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff kannst du zusätzlich in deinem Google- oder Microsoft-Konto widerrufen.
-- Die Administration muss die Anbieter einmal einrichten, siehe [Konfiguration](/configuration-integrations#kalender-sync).
+- **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin hinaus.
+- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff widerrufst du zusätzlich bei Google oder Microsoft.
+- Die Administration richtet die Anbieter einmal ein, siehe [Konfiguration](/configuration-integrations#kalender-sync).
 
 ## Sprints
 

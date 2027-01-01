@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-text-links-"));
-const { all, one, run, id } = await import("../lib/db");
+const { all, one, run, id, transaction } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
 const { textBacklinks } = await import("../lib/text-backlinks");
-const { drainTextLinks, linkTargets, markAllTextLinks } = await import("../lib/text-links");
+const { drainTextLinks, keepTextLinks, linkTargets, markAllTextLinks, refreshTextLinks } = await import("../lib/text-links");
 const { runDataSteps, TEXT_LINKS_STEP } = await import("../lib/data-steps");
 const { pageLocationHash } = await import("../lib/page-location");
 
@@ -128,4 +128,38 @@ test("the data step reads every source once", async () => {
   // Marking all again changes nothing.
   await markAllTextLinks();
   await same("marked again");
+});
+
+// An import of thousands of pages: the first page opened after it read them
+// all inside its request.
+test("a request reads what was just edited and leaves a large backlog to the background", async () => {
+  const marked = async () => Number((await one<{ n: number }>("SELECT count(*) n FROM text_link_dirty"))!.n);
+  await setHtml(overview, link(guide) + link(self));
+  await textBacklinks(owner, { id: self, workspace_id: wid });
+  assert.equal(await marked(), 0, "a few edits: all of them");
+
+  const imported = Array.from({ length: 1500 }, () => id());
+  const known = [guide, overview, archive, self];
+  await transaction(async () => {
+    for (const [i, pageId] of imported.entries()) {
+      await run("INSERT INTO pages(id,workspace_id,space_id,title,kind,position,created_by) VALUES(?,?,?,?,?,?,?)", pageId, wid, team, `Import ${i}`, "document", i, owner.id);
+      await run("INSERT INTO documents(page_id,html) VALUES(?,?)", pageId, link(known[i % 4]) + Array.from({ length: 20 }, (_, k) => link(imported[(i + k) % 1500])).join(""));
+    }
+  });
+  await refreshTextLinks();
+  const left = await marked();
+  assert.ok(left > 0 && left <= 1450, `${left} left`);
+  // Whoever starts the background while it runs joins it; others get their turn.
+  let turns = 0;
+  const turn = () => void (turns++, (next = setImmediate(turn)));
+  let next = setImmediate(turn);
+  await Promise.all([keepTextLinks(), keepTextLinks(), refreshTextLinks()]);
+  clearImmediate(next);
+  assert.ok(turns > 1);
+  assert.equal(await marked(), 0);
+  assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM text_links WHERE target=?", `p:${imported[7]}`))!.n), 20);
+  assert.deepEqual(
+    (await textBacklinks(owner, { id: self, workspace_id: wid }, undefined, 5000)).map((l) => l.id).sort(),
+    (await textBacklinks(owner, { id: self, workspace_id: wid }, undefined, 5000, { scan: true })).map((l) => l.id).sort(),
+  );
 });

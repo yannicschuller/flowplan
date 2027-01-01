@@ -10,12 +10,18 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, Row } from "../lib/types";
+import type { Field, Identity, Page, Row } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-related-view-"));
 const { id, run } = await import("../lib/db");
 const { bootstrap, command, pageData, rows } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { relatedData, relatedForView } = await import("../lib/related-data");
+const { readableRecords, relatedData, relatedForRows, relatedForView, RECORD_COLUMNS } = await import("../lib/related-data");
+const { queryDatabaseRows } = await import("../lib/database-query");
+const { eventDecor } = await import("../lib/calendar-event-context");
+const { handleMcpMessage } = await import("../lib/mcp");
+const { one } = await import("../lib/db");
+const { database: driver } = await import("../lib/db-driver");
+const { statementsOf } = await import("./helpers/statements");
 const { computedCells } = await import("../lib/database");
 
 const uid = id();
@@ -94,7 +100,7 @@ const cs = [await record(C, { name: "c1", y: 5, unused: "u", toD: ds }), await r
 const bs = [
   await record(B, { title: "b1", estimate: 2, x: 1, notes: "n1", done: true, toC: cs, toE: es }, { content: "<p>legacy text</p>", icon: "star" }),
   await record(B, { title: "b2", estimate: 5, x: 4, notes: "n2", done: false, toC: [cs[1]] }),
-  await record(B, { title: "b3", estimate: 1, x: 0, notes: "n3" }),
+  await record(B, { title: "third", estimate: 1, x: 0, notes: "n3" }),
 ];
 const as = [await record(A, { title: "a1", toB: [bs[0], bs[1]] }), await record(A, { title: "a2", toB: [bs[2]], self: [] })];
 await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "a2", toB: [bs[2]], self: [as[0]] }), as[1]);
@@ -133,6 +139,77 @@ test("the view computes the same values with the slim related data", async () =>
   assert.deepEqual(slim.relatedSchemas[B], full.relatedSchemas[B]);
 });
 
+// Statements that read all records of a database, and those of one database.
+const wholeReads = (statements: string[]) => statements.filter((q) => q.includes("FROM rows WHERE page_id=?") && !q.includes(" IN ") && !/count\(/i.test(q) && !/LIMIT|access<>/.test(q)).length;
+const noRules = { filters: [], sorts: [] };
+
+test("a query reads the records its answer links to, not every database relations reach", async () => {
+  const root = (await one<Page>("SELECT * FROM pages WHERE id=?", A))!;
+  const full = await relatedData(owner, root);
+  const expected = async (row: Row) => computedCells(row, fieldsA, full.related, full.relatedSchemas);
+  const own = await rows(A);
+  // One record of the database: only linked ones, by id.
+  const page = await statementsOf(() => queryDatabaseRows(owner, root, fieldsA, noRules, { limit: 1 }));
+  assert.equal(page.result.total, 2);
+  assert.deepEqual(page.result.rows[0].cells, await expected(own.find((r) => r.id === page.result.rows[0].id)!));
+  assert.equal(wholeReads(page.statements), 0);
+  // A filter on a rollup: every record compared, over B, C and D, and A's
+  // own for its relation to itself; E stays unread.
+  const filtered = await statementsOf(() =>
+    queryDatabaseRows(owner, root, fieldsA, { filters: [{ field: "bEstimate", op: "gt", value: "1" }], sorts: [{ field: "bDeep", direction: "desc" }] } as never),
+  );
+  assert.deepEqual(await Promise.all(filtered.result.rows.map(async (r) => r.cells)), await Promise.all(own.filter((r) => r.id === as[0]).map(expected)));
+  assert.equal(wholeReads(filtered.statements), 5, "A, and A, B, C, D for the computed values");
+  // Sorted by the names of linked records, found by the name of one (a
+  // word no id contains: the ids of linked records are searched too).
+  const sorted = await queryDatabaseRows(owner, root, fieldsA, { filters: [], sorts: [{ field: "toB", direction: "desc" }] } as never);
+  assert.deepEqual(sorted.rows.map((r) => r.id), [as[1], as[0]]);
+  assert.deepEqual((await queryDatabaseRows(owner, root, fieldsA, noRules, { query: "third" })).rows.map((r) => r.id), [as[1]]);
+});
+
+test("a single record over MCP reads the records it links to", async () => {
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", as[0], Buffer.from([0, 0]), "<p>Hallo</p>", "1");
+  const get = () =>
+    handleMcpMessage({ ...owner, apiScope: "read" } as Identity, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_record", arguments: { databaseId: A, recordId: as[0] } } }) as Promise<{
+      result: { content: { text: string }[] };
+    }>;
+  const { result, statements } = await statementsOf(get);
+  const record = JSON.parse(result.result.content[0].text) as { properties: Record<string, unknown> };
+  assert.deepEqual(
+    [record.properties.bEstimate, record.properties.bCalc, record.properties.bCount, record.properties.bDeep, record.properties.selfCount, record.properties.local],
+    [7, 15, 2, 13, 0, 8],
+  );
+  assert.equal(wholeReads(statements), 0);
+});
+
+test("related records are read without their text; every other column stays", async () => {
+  assert.deepEqual(RECORD_COLUMNS.split(",").sort(), (await driver().columns("rows")).filter((c) => c !== "content" && c !== "seq").sort());
+  const root = (await one<Page>("SELECT * FROM pages WHERE id=?", A))!;
+  const own = await rows(A);
+  for (const read of [relatedData, relatedForView, readableRecords, (user: Identity, page: Page) => relatedForRows(user, page, fieldsA, own)]) {
+    const { statements } = await statementsOf(async () => void (await read(owner, root)));
+    const records = statements.filter((q) => /FROM rows WHERE page_id=/.test(q));
+    assert.ok(records.length);
+    assert.deepEqual(records.filter((q) => /\*|content/.test(q)), []);
+  }
+});
+
+test("a calendar reads the databases its event texts name", async () => {
+  const root = (await one<Page>("SELECT * FROM pages WHERE id=?", A))!;
+  const own = await rows(A);
+  const text = async (description: string[]) => {
+    const { result, statements } = await statementsOf(async () => {
+      const decor = (await eventDecor(owner, root, fieldsA, { id: "v", name: "v", type: "calendar", ...noRules, eventText: { title: [], description, style: "brackets" } } as never, "UTC"))!;
+      return decor.lines(own.find((r) => r.id === as[0])!);
+    });
+    return { lines: result, reads: wholeReads(statements) };
+  };
+  assert.deepEqual(await text(["toB"]), { lines: ["toB: b1, b2"], reads: 1 });
+  assert.deepEqual(await text(["bEstimate", "bDeep"]), { lines: ["bEstimate: 7", "bDeep: 13"], reads: 3 });
+  // A formula may read any rollup, also the one over A's relation to itself.
+  assert.deepEqual(await text(["local"]), { lines: ["local: 8"], reads: 4 });
+});
+
 test("a formula with a computed prop() reads all properties; changes keep the values equal", async () => {
   const fieldsB = (JSON.parse((await (await import("../lib/db")).one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", B))!.fields) as Field[]).map((x) =>
     x.id === "calc" ? { ...x, formula: 'prop("not" + "es") + prop("x")' } : x,
@@ -156,7 +233,7 @@ test("a formula with a computed prop() reads all properties; changes keep the va
   // c1 has two subtasks, one of them done.
   const c3 = await record(C, { name: "c3", y: 1, parent: [cs[0]] });
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ name: "c2", y: 7, state: "Done", parent: [cs[0]], toD: [ds[0]] }), cs[1]);
-  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "b3", estimate: 1, x: 0, notes: "n3", toC: [cs[0], c3] }), bs[2]);
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "third", estimate: 1, x: 0, notes: "n3", toC: [cs[0], c3] }), bs[2]);
   const { full } = await compare("progress");
   const progressOf = computedCells(full.related[C].find((r) => r.id === cs[0])!, full.relatedSchemas[C], full.related, full.relatedSchemas).progress;
   assert.equal(progressOf, 0.5, "the fixture has progress to compare");

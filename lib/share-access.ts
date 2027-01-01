@@ -11,11 +11,14 @@
 //   limited per link and address.
 //
 // Route handlers and the public page run their work inside
-// withShareCookie(), which hands the request's cookie to the check.
+// withShareCookie(), which hands the request's cookie to the check. What it
+// reads to decide is remembered for this work (lib/read-memo.ts): a page
+// with many pictures asks for each of them.
 import { pruneLoginFailures, reserveAttempt } from "./local-auth";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { one } from "./db";
+import { withReadMemo } from "./read-memo";
 import { HttpError, appUrl } from "./auth";
 import { DUMMY_HASH, hashPasswordSync, verifyPassword } from "./local-auth";
 import { signValue, validSignature } from "./secret-box";
@@ -29,8 +32,8 @@ export const SHARE_PASSWORD_MIN = 6;
 type Protection = { password_hash: string | null; expires_at: number | null };
 const requestCookie = new AsyncLocalStorage<{ unlock?: string }>();
 
-export function withShareCookie<T>(unlock: string | undefined, fn: () => T): T {
-  return requestCookie.run({ unlock }, fn);
+export async function withShareCookie<T>(unlock: string | undefined, fn: () => T | Promise<T>): Promise<T> {
+  return await requestCookie.run({ unlock }, () => withReadMemo(fn));
 }
 export function shareCookieOf(headers: Headers) {
   for (const part of (headers.get("cookie") || "").split(";")) {
@@ -39,7 +42,7 @@ export function shareCookieOf(headers: Headers) {
   }
   return undefined;
 }
-export const withShareRequest = <T>(req: Request, fn: () => T): T => withShareCookie(shareCookieOf(req.headers), fn);
+export const withShareRequest = <T>(req: Request, fn: () => T | Promise<T>): Promise<T> => withShareCookie(shareCookieOf(req.headers), fn);
 
 // The protection of a link or a publication (null: no such link).
 export async function shareProtection(token: string): Promise<Protection | null> {

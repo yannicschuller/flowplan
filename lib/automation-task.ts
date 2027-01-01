@@ -233,10 +233,11 @@ async function intoDatabase(input: TaskRun, owner: Identity, action: TaskAction,
   return created.id;
 }
 
-// A scheduled rule whose task failed: the date counts as done (no retry
-// every five minutes), its creator finds the error in the inbox.
-export async function reportTaskFailure(page: Page, userId: string, error: unknown) {
+// A rule that failed in the background (overdue, scheduled): the date
+// counts as done (no retry every five minutes), the people responsible
+// find the error in the inbox.
+export async function reportTaskFailure(page: Page, userIds: string[], error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   console.error("Automation task failed", message);
-  await run("INSERT INTO notifications(id,user_id,body,page_id,row_id,kind) VALUES(?,?,?,?,?,'automation')", id(), userId, message.slice(0, 500), page.id, null);
+  for (const userId of userIds) await run("INSERT INTO notifications(id,user_id,body,page_id,row_id,kind) VALUES(?,?,?,?,?,'automation')", id(), userId, message.slice(0, 500), page.id, null);
 }

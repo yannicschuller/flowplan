@@ -32,6 +32,7 @@ import { numberPlaceholders, postgresDialect, sqliteOnly } from "./dialect";
 import { configureTypes } from "./pg-types.mjs";
 import type { Db, Param, TxOptions } from "./types";
 import { noteCommitted, noteRollback, noteTransaction, noteWriteOf } from "../db";
+import { forgetMemo } from "../read-memo";
 import { afterCommit } from "./sqlite";
 
 configureTypes(pg);
@@ -139,6 +140,8 @@ const SET_STATEMENT_TIMEOUT = /^\s*SET\s+LOCAL\s+statement_timeout\s*(?:=|TO)\s*
 type Prepared = { text: string; name?: string };
 const MAX_PREPARED = 2000;
 const SCHEMA_CHANGE = /^\s*(ALTER|DROP|CREATE)\s/i;
+// Waits for others and then holds a row or a key (lib/read-memo.ts forgetMemo()).
+const TAKES_LOCK = /\bFOR (NO KEY )?UPDATE\b|\bpg_advisory_xact_lock\b/i;
 type QueryConfig = { name?: string; text: string; values?: unknown[]; query_timeout?: number };
 // A transaction's scope as this driver uses it.
 // wrote: a statement of the transaction wrote (noteCommitted() after COMMIT).
@@ -297,6 +300,7 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
       // generation noted above and would keep them: noted again, as a
       // transaction's COMMIT is (noteCommitted()).
       if (writes && !scope) noteCommitted();
+      if (scope && TAKES_LOCK.test(sql)) forgetMemo();
     }
   }
   async function sendPrepared(s: ReturnType<typeof statement>, sql: string, params: Param[]) {
@@ -357,7 +361,10 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
       let committed = false;
       let failure: unknown;
       try {
-        if (txOptions.lock) await onTx(root, { text: "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", values: [txOptions.lock] }, "");
+        if (txOptions.lock) {
+          await onTx(root, { text: "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", values: [txOptions.lock] }, "");
+          forgetMemo();
+        }
         const result = await dbContext.als.run(root, fn);
         await dbContext.als.run(root, async () => dbContext.hooks.beforeCommit?.(txOptions.actor));
         await onTx(root, { text: "COMMIT" }, "COMMIT");
@@ -406,7 +413,10 @@ async function nested<T>(scope: TxScope, fn: () => Promise<T>, options: TxOption
   const name = `sp_${++scope.root.savepoints}`;
   await connection.query(`SAVEPOINT ${name}`);
   try {
-    if (options.lock) await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [options.lock]);
+    if (options.lock) {
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [options.lock]);
+      forgetMemo();
+    }
     const result = await dbContext.als.run({ ...scope, depth: scope.depth + 1 }, fn);
     await connection.query(`RELEASE SAVEPOINT ${name}`);
     return result;

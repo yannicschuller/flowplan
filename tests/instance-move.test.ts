@@ -239,6 +239,35 @@ test("the whole pull: snapshot without the move state, resumable, final sync fet
   }
 });
 
+test("a target that asks twice gets two whole copies, one after the other; the last one stays", async (t) => {
+  const before = process.env.FLOWPLAN_WORKERS;
+  process.env.FLOWPLAN_WORKERS = "2";
+  t.after(() => {
+    if (before === undefined) delete process.env.FLOWPLAN_WORKERS;
+    else process.env.FLOWPLAN_WORKERS = before;
+  });
+  for (let round = 0; round < 3; round++) {
+    const made = await Promise.all([move.createSnapshot(), move.createSnapshot()]);
+    assert.equal(move.snapshotPath(made[0].id), null);
+    const path = move.snapshotPath(made[1].id)!;
+    assert.equal(readFileSync(path).length, made[1].size);
+    const copy = new DatabaseSync(path, { readOnly: true });
+    assert.equal(copy.prepare("SELECT count(*) n FROM pages WHERE id=?").get(pageId)!.n, 1);
+    copy.close();
+  }
+});
+
+test("a token revoked while the database is copied leaves no copy behind", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { token } = await move.prepareMove(owner);
+  const asked = [call("GET", "manifest", token), call("GET", "manifest", token)];
+  // Both are past the token's check, one of them waits for the other.
+  await new Promise((r) => setTimeout(r, 50));
+  await move.revokeMove(owner);
+  for (const answer of await Promise.all(asked)) assert.notEqual(answer.status, 200);
+  assert.deepEqual(readdirSync(join(dir, "tmp")).filter((n) => n.startsWith("move-snapshot-")), []);
+});
+
 test("the configuration report holds names and keyed hashes – never a value", async () => {
   const secret = "s3cr3t-value-that-must-not-leak";
   const env = { APP_URL: "https://old.example.test", S3_SECRET_ACCESS_KEY: secret, S3_BUCKET: "bucket", S3_ENDPOINT: "https://fsn1.your-objectstorage.com", SMTP_PASSWORD: secret, OIDC_ISSUER: "https://id.example.test", OIDC_CLIENT_ID: "flowplan", SESSION_INGRESS_URL: "https://other", HOME: "/root" };

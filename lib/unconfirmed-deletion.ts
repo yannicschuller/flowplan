@@ -186,6 +186,7 @@ async function warningMail(c: Pick<Candidate, "id" | "name" | "email">, due: num
   const date = dateText(due, locale);
   const url = await issueKeepLink(c.id, due, now);
   return await queueLinkMail({
+    waiting: false,
     to: c.email,
     subject: reminder
       ? t(`Erinnerung: Bestätige deine Adresse, sonst wird dein Konto am ${date} gelöscht`, `Reminder: confirm your address, or your account will be deleted on ${date}`)

@@ -2348,11 +2348,47 @@ function migrate(d: DatabaseSync) {
   // the time zone a person's devices last reported, and sched_day_sent.
   // An older version would refuse and drop the new reminder.
   migrateAllDayReminders(d);
+  // What the sidebar shows of a page, without the time of its last change
+  // (lib/workspace-live.ts). After every column of pages is there. An older
+  // version ignores the name it moves, so no new number.
+  migrateTreeVersions(d);
+  // One run of a calendar sync at a time (lib/calendar-sync.ts): whose turn
+  // it is and until when. An older version ignores the columns, so no new
+  // number.
+  migrateCalendarSyncRuns(d);
+  // Paired databases whose properties changed (lib/relation-sync.ts):
+  // relation_schema_changes. An older version ignores the table and checks
+  // every pair before each commit, so no new number.
+  migrateRelationSchemaChanges(d);
+  // What the trash's lists need of a deleted record (lib/row-trash-head.ts):
+  // row_trash_heads. An older version ignores the table; a record it trashes
+  // gets its row from the retention worker, as those from before. No new
+  // number.
+  d.exec("CREATE TABLE IF NOT EXISTS row_trash_heads(id TEXT PRIMARY KEY REFERENCES row_trash(id) ON DELETE CASCADE,head TEXT NOT NULL)");
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
+}
+// calendar_sync_mappings.lease: until when the run `run_id` has the mapping
+// for itself (ms; 0: none runs). progress: how far that run is, as JSON
+// {"done","total"}; NULL: not known yet.
+function migrateCalendarSyncRuns(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(calendar_sync_mappings)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("lease")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN lease INTEGER NOT NULL DEFAULT 0");
+  if (!columns.includes("run_id")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN run_id TEXT");
+  if (!columns.includes("progress")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN progress TEXT");
+}
+// Noted by triggers, whoever writes: the properties of a database with a
+// two-way relation, and a new pair, whose sides are checked once.
+function migrateRelationSchemaChanges(d: DatabaseSync) {
+  const note = (page: string) => `INSERT INTO relation_schema_changes(page_id) VALUES(${page}) ON CONFLICT(page_id) DO NOTHING;`;
+  const paired = (page: string) => `EXISTS(SELECT 1 FROM relation_endpoints WHERE page_id=${page})`;
+  d.exec(`CREATE TABLE IF NOT EXISTS relation_schema_changes(page_id TEXT PRIMARY KEY);
+    CREATE TRIGGER IF NOT EXISTS relation_fields_update AFTER UPDATE OF fields ON databases WHEN OLD.fields!=NEW.fields AND ${paired("NEW.page_id")} BEGIN ${note("NEW.page_id")} END;
+    CREATE TRIGGER IF NOT EXISTS relation_fields_delete AFTER DELETE ON databases WHEN ${paired("OLD.page_id")} BEGIN ${note("OLD.page_id")} END;
+    CREATE TRIGGER IF NOT EXISTS relation_pair_insert AFTER INSERT ON two_way_relations BEGIN ${note("NEW.left_page")} END;`);
 }
 // `secret`: the link, sealed (whoever has it reads the calendar); `host` is
 // what the settings show of it.
@@ -2364,6 +2400,18 @@ function migrateIcalSubscriptions(d: DatabaseSync) {
 function migrateTabSets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS tab_sets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,layout TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS tab_sets_user ON tab_sets(user_id,workspace_id);`);
+}
+// "tree:<workspace>" (cache_versions, migrateCacheVersions()) moves with every
+// change of a page or space there, except when a page only got a new
+// updated_at: text being written moves "pages:<workspace>" alone. The trigger
+// names every other column of pages and is made anew when one was added.
+function migrateTreeVersions(d: DatabaseSync) {
+  const tree = `INSERT INTO cache_versions(name,version) SELECT 'tree:'||COALESCE(NEW.workspace_id,''),0 WHERE NOT EXISTS(SELECT 1 FROM cache_versions WHERE name='tree:'||COALESCE(NEW.workspace_id,'')); UPDATE cache_versions SET version=(random() % 9007199254740991) WHERE name='tree:'||COALESCE(NEW.workspace_id,'');`;
+  const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name).filter((name) => name !== "updated_at");
+  const pages = `CREATE TRIGGER cache_tree_pages AFTER UPDATE OF ${columns.join(",")} ON pages BEGIN ${tree} END`;
+  const made = (d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='cache_tree_pages'").get() as { sql: string } | undefined)?.sql;
+  if (made !== pages) d.exec(`DROP TRIGGER IF EXISTS cache_tree_pages; ${pages};`);
+  d.exec(`CREATE TRIGGER IF NOT EXISTS cache_tree_spaces AFTER UPDATE ON spaces BEGIN ${tree} END;`);
 }
 // Schema 227 (#1994, lib/scheduling/reminders.ts): the reminder of an all-day
 // meeting comes at a time of day where the person is. users.device_zone: the
@@ -5891,6 +5939,10 @@ export const isUnstorableText = (e: unknown) => {
   const code = (e as { code?: unknown } | null)?.code;
   return code === "22021" || code === "22P05";
 };
+// Refused only for the moment (PostgreSQL): somebody held the row for longer
+// than lock_timeout, or two transactions waited for each other. The same
+// work goes through a little later.
+export const isLockFailure = (e: unknown) => /^(55P03|40P01|40001)$/.test(String((e as { code?: unknown } | null)?.code || ""));
 const isUniqueViolation = (e: unknown) => {
   const error = e as { code?: string; message?: string } | null;
   return !!error && (error.code === "23505" || /UNIQUE constraint failed/.test(error.message || ""));

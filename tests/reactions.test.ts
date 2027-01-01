@@ -11,6 +11,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, pageData } = await import("../lib/api");
 const { htmlState, stateHtml } = await import("../lib/document-server");
 const { parseReactions, toggleReaction } = await import("../lib/block-reactions");
+const { statementsOf } = await import("./helpers/statement-log");
 
 const person = async (name: string) => {
   const uid = id();
@@ -62,4 +63,49 @@ test("block reactions live in the document and survive saving", () => {
   assert.deepEqual(parseReactions(stored), map);
   // Malformed values are dropped.
   assert.doesNotMatch(saved.split("<h2")[1], /data-reactions/);
+});
+
+test("the reactions of all comments of a page come with one query, each person's own marked", async () => {
+  const database = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tickets", kind: "database" })) as { id: string }).id;
+  const loaded = async (who: Identity) => {
+    const { value, statements } = await statementsOf(() => pageData(who, database));
+    return {
+      comments: (value as { comments: { id: string; reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }[] }).comments,
+      reads: statements.filter((s) => /comment_reactions/.test(s)).length,
+    };
+  };
+  const expected = new Map<string, unknown>();
+  const comment = async (reactions: [Identity, string][], rowId: string) => {
+    const commentId = id();
+    await run("INSERT INTO comments(id,page_id,row_id,author_id,body) VALUES(?,?,?,?,?)", commentId, database, rowId, anna.id, "Hallo");
+    for (const [i, [who, emoji]] of reactions.entries())
+      await run("INSERT INTO comment_reactions(comment_id,user_id,emoji,created_at) VALUES(?,?,?,?)", commentId, who.id, emoji, i);
+    expected.set(commentId, reactions.length);
+    return commentId;
+  };
+  const record = async (access = "inherit") => {
+    const rowId = id();
+    await run("INSERT INTO rows(id,page_id,cells,created_by,access) VALUES(?,?,?,?,?)", rowId, database, JSON.stringify({ title: "T" }), anna.id, access);
+    return rowId;
+  };
+  const both = await comment([[ben, "🎉"], [anna, "👍"], [ben, "👍"]], await record());
+  const none = await comment([], await record());
+  // A private record: its comments, and so their reactions, are not for Ben.
+  const secret = await comment([[anna, "👀"]], await record("private"));
+  const first = await loaded(anna);
+  const of = (from: typeof first, commentId: string) => from.comments.find((c) => c.id === commentId)?.reactions;
+  assert.deepEqual(of(first, both), [
+    { emoji: "🎉", count: 1, mine: false, names: ["Ben"] },
+    { emoji: "👍", count: 2, mine: true, names: ["Anna", "Ben"] },
+  ]);
+  assert.deepEqual(of(first, none), []);
+  assert.equal(of(first, secret)?.length, 1);
+  const reader = await loaded(ben);
+  assert.equal(of(reader, both)?.[0].mine, true);
+  assert.equal(of(reader, secret), undefined);
+  assert.doesNotMatch(JSON.stringify(reader.comments), /👀/);
+  for (let i = 0; i < 20; i++) await comment([[ben, "👍"]], await record());
+  const more = await loaded(anna);
+  assert.equal(more.comments.length, 23);
+  assert.deepEqual([first.reads, more.reads], [1, 1]);
 });

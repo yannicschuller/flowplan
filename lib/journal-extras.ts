@@ -474,13 +474,56 @@ export function plainText(html: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
+// The number of words of plainText(html), counted in one pass without
+// building it: the journal page counts those of every day.
+const ENTITIES = ["nbsp;", "amp;", "lt;", "gt;", "quot;", "#39;"];
+const SPACE = 1,
+  TAG = 2,
+  ENTITY = 3;
+// What the first 128 characters may start; 0: part of a word.
+const STARTS = Uint8Array.from({ length: 128 }, (_, code) => (code === 60 ? TAG : code === 38 ? ENTITY : code === 32 || (code >= 9 && code <= 13) ? SPACE : 0));
 export function words(html: string) {
-  const text = plainText(html);
-  return text ? text.split(" ").length : 0;
+  let count = 0,
+    inWord = false,
+    // The next ">", looked up once per tag (-1: no more, "<" is text).
+    close = 0;
+  for (let i = 0; i < html.length; ) {
+    const code = html.charCodeAt(i);
+    const start = code < 128 ? STARTS[code] : code === 160 || (code >= 0x1680 && /\s/.test(html[i])) ? SPACE : 0;
+    let gap = start === SPACE ? 1 : 0;
+    if (start === TAG) {
+      if (close !== -1 && close <= i) close = html.indexOf(">", i + 1);
+      if (close > i + 1) gap = close - i + 1;
+    } else if (start === ENTITY) {
+      const entity = ENTITIES.find((e) => html.startsWith(e, i + 1));
+      if (entity) gap = entity.length + 1;
+    }
+    if (gap) inWord = false;
+    else if (!inWord) {
+      count++;
+      inWord = true;
+    }
+    i += gap || 1;
+  }
+  return count;
+}
+// The first words of a day with its page links as a reader sees them
+// (`label`): only a beginning of the text long enough for them is labelled.
+const DAY_EXCERPT = 160;
+export async function dayExcerpt(html: string, label: (html: string) => Promise<string>) {
+  for (let length = 500; ; length *= 4) {
+    // Cut after a paragraph: never within a tag or a link.
+    const end = length < html.length ? html.indexOf("</p>", length) : -1;
+    const text = plainText(await label(end < 0 ? html : html.slice(0, end + 4)));
+    if (end < 0 || text.length > DAY_EXCERPT) return excerpt(text, DAY_EXCERPT);
+  }
 }
 // The days with what the journal page shows about them: trackers, place,
-// first photo, number of words.
-export async function journalDayDetails(user: Identity, journalId: string) {
+// first photo, number of words. `limit`: only the latest ones.
+export async function journalDayDetails(user: Identity, journalId: string, limit?: number) {
+  // One reader for all days: a page linked on many of them is asked for once.
+  const { memberLabels, withLinkLabels } = await import("./link-labels-server");
+  const read = memberLabels(user);
   return await mapAsync(await all<{
     id: string;
     title: string;
@@ -493,8 +536,9 @@ export async function journalDayDetails(user: Identity, journalId: string) {
   }>(
     `SELECT p.id,p.title,p.icon,p.journal_date,p.updated_at,d.html,e.data,e.place
      FROM pages p LEFT JOIN documents d ON d.page_id=p.id LEFT JOIN journal_entries e ON e.page_id=p.id
-     WHERE p.parent_id=? AND p.journal_date IS NOT NULL AND p.deleted_at IS NULL ORDER BY p.journal_date DESC`,
+     WHERE p.parent_id=? AND p.journal_date IS NOT NULL AND p.deleted_at IS NULL ORDER BY p.journal_date DESC${limit === undefined ? "" : " LIMIT ?"}`,
     journalId,
+    ...(limit === undefined ? [] : [limit]),
   ), async ({ html, data, place, ...day }) => {
     let values: Record<string, number | boolean> = {};
     try {
@@ -504,9 +548,9 @@ export async function journalDayDetails(user: Identity, journalId: string) {
       ...day,
       values,
       place: place || "",
-      image: html?.match(imagePattern)?.[1] || null,
+      image: (html?.includes("<img") && html.match(imagePattern)?.[1]) || null,
       words: words(html || ""),
-      excerpt: excerpt(plainText(await (await import("./link-labels-server")).labelsFor(user, html || "")), 160),
+      excerpt: await dayExcerpt(html || "", (part) => withLinkLabels(part, read)),
     };
   });
 }

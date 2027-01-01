@@ -248,3 +248,55 @@ test("push opens exact row threads and drops deleted or mismatched destinations"
     assert.fail("Missing or mismatched destinations must not be delivered");
   });
 });
+
+test("a round takes a call's ring first and says when more is due", async () => {
+  const { user, token } = await account("many-devices");
+  for (let i = 0; i < 60; i++) {
+    const { endpoint, keys } = subscription();
+    await run("INSERT INTO push_subscriptions(id,user_id,session_token,endpoint,p256dh,auth) VALUES(?,?,?,?,?,?)", id(), user.id, token, endpoint, keys.p256dh, keys.auth);
+  }
+  await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", id(), user.id, "News");
+  await run("INSERT INTO notifications(id,user_id,body,subtype) VALUES(?,?,?,'call_ring')", id(), user.id, "Ring");
+  const sent: { endpoint: string; call: boolean }[] = [];
+  const send = async (s: { endpoint: string }, payload: string) => void sent.push({ endpoint: s.endpoint, call: JSON.parse(payload).type === "call" });
+  assert.equal(await flushPushQueue(send), true);
+  assert.equal(sent.length, 50);
+  assert.ok(sent.every((s) => s.call), "nobody's phone rings only after the news reached everyone");
+  assert.equal(await flushPushQueue(send), true);
+  assert.equal(await flushPushQueue(send), false);
+  assert.equal(sent.length, 120);
+  assert.equal(new Set(sent.map((s) => `${s.endpoint} ${s.call}`)).size, 120, "each device gets each once");
+  await run("DELETE FROM push_subscriptions WHERE user_id=?", user.id);
+});
+
+test("one dispatch reaches every device; a notification stored during it goes out in the same run", async () => {
+  const { dispatchPush } = await import("../lib/push");
+  const { user, token } = await account("many-phones");
+  for (let i = 0; i < 130; i++)
+    await run("INSERT INTO push_subscriptions(id,user_id,session_token,endpoint,p256dh,auth) VALUES(?,?,?,?,'','')", id(), user.id, token, `expo:ExponentPushToken[${i}]`);
+  const sent: string[] = [];
+  const network = globalThis.fetch;
+  let late: Promise<unknown> | undefined;
+  globalThis.fetch = (async (url: string, init: { body: string }) => {
+    assert.match(String(url), /^https:\/\/exp\.host\//);
+    const message = JSON.parse(init.body) as { to: string; data: { notificationId: string } };
+    sent.push(`${message.to} ${message.data.notificationId}`);
+    if (sent.length === 1)
+      late = (async () => {
+        await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", "late", user.id, "Late");
+        void dispatchPush();
+      })();
+    await late;
+    return new Response(JSON.stringify({ data: { status: "ok" } }), { status: 200 });
+  }) as unknown as typeof fetch;
+  try {
+    await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", id(), user.id, "First");
+    await dispatchPush();
+  } finally {
+    globalThis.fetch = network;
+  }
+  assert.equal(sent.length, 260);
+  assert.equal(new Set(sent).size, 260);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id WHERE s.user_id=? AND d.delivered_at IS NULL", user.id))!.n), 0);
+  await run("DELETE FROM push_subscriptions WHERE user_id=?", user.id);
+});

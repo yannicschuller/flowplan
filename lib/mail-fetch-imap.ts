@@ -11,6 +11,7 @@ import type { MailClientPolicy } from "./mail-client-config";
 import { openMailServer, type MailServerConnection } from "./mail-relay";
 import { ImapClient, ImapError } from "./mail/imap";
 import type { ByteStream } from "./mail/transport";
+import { tlsIdentity } from "./tls-trust";
 
 export const IMAP_PORT = 993;
 export type MailSignIn = { host: string; user: string; password: string };
@@ -31,7 +32,7 @@ const COMMAND = 120_000;
 function secure(link: MailServerConnection): Promise<TLSSocket> {
   link.socket.on("error", () => {});
   return new Promise((done, failed) => {
-    const socket = connect({ socket: link.socket, host: link.host, servername: link.host, minVersion: "TLSv1.3", rejectUnauthorized: true, ...(link.ca ? { ca: link.ca } : {}) });
+    const socket = connect({ socket: link.socket, host: link.host, ...tlsIdentity(link.host, undefined), minVersion: "TLSv1.3", ...(link.ca ? { ca: link.ca } : {}) });
     const timer = setTimeout(() => socket.destroy(new Error("timeout")), HANDSHAKE);
     socket.once("secureConnect", () => {
       clearTimeout(timer);

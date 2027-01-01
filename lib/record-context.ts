@@ -14,6 +14,7 @@ import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { requireRow } from "./row-documents";
 import { boardBacklinks } from "./whiteboard-backlinks";
+import { offThread } from "./worker-pool";
 
 export const RECORD_CONTEXT_PARTS = ["backlinks", "unlinked", "related", "issue", "ticketThread", "whiteboards"] as const;
 export type RecordContextPart = (typeof RECORD_CONTEXT_PARTS)[number];
@@ -26,7 +27,7 @@ export async function recordContext(user: Identity, pageId: string, rowId: strin
       const page = await requirePage(user, pageId);
       await requireUnlocked(user, page);
       await requireRow(user, page.id, rowId);
-      return { mentions: await unlinkedMentions(user, page, rowId) };
+      return { mentions: await offThread("page.mentions", [user, page, rowId], () => unlinkedMentions(user, page, rowId), { ifFree: true }) };
     },
     related: async () => await relatedPages(user, pageId, rowId),
     issue: async () => await issueLinkOf(user, pageId, rowId),

@@ -13,6 +13,7 @@
 // when it dropped fail. A subscriber subscribes again after reconnecting.
 import net from "node:net";
 import tls from "node:tls";
+import { tlsIdentity } from "../tls-trust";
 
 export type RedisValue = string | number | null | RedisValue[];
 export class RedisError extends Error {}
@@ -145,7 +146,7 @@ export class RedisClient {
 
   private open() {
     const { host, port } = this.target;
-    const socket = this.target.tls ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+    const socket = this.target.tls ? tls.connect({ host, port, ...tlsIdentity(host, undefined) }) : net.connect({ host, port });
     this.socket = socket;
     socket.setNoDelay(true);
     socket.setKeepAlive(true, 30_000);

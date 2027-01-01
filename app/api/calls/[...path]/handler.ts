@@ -6,9 +6,11 @@
 //                                            are in now, on any device, with
 //                                            their titles (#1126)
 //   GET  /api/calls/stream?call=&client=     the call's events for one tab
-//                                            (server-sent events; keepalive
-//                                            and rights check every 15 s)
-//   POST /api/calls/join    { kind, id, client, device? }  start or join – with
+//                                            (server-sent events: "ready", the
+//                                            call now, then what changes;
+//                                            keepalive and rights check every
+//                                            15 s) – 409: not in it any more
+//   POST /api/calls/join    { kind, id, client, device?, call? }  start or join – with
 //                                            the ICE servers (STUN, TURN credentials).
 //                                            Already in the call on another
 //                                            device: device "ask" answers 409
@@ -17,7 +19,9 @@
 //                                            joins beside it (at most 3 devices,
 //                                            else 409 "too_many_devices"),
 //                                            "transfer" (and no device: older
-//                                            clients) moves the call here
+//                                            clients) moves the call here;
+//                                            `call`: only this running call (a
+//                                            tab that comes back), else 404
 //   POST /api/calls/leave   { call, client }
 //   POST /api/calls/signal  { call, client, kind, … } signalling, chat,
 //                                            reactions, pointer (lib/calls/signal.ts)
@@ -120,8 +124,7 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { one } from "@/lib/db";
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
-import { onShutdown } from "@/lib/cluster/runtime";
-import { watchCall } from "@/lib/calls/hub";
+import { eventStream } from "@/lib/event-stream";
 import { SDP_MAX } from "@/lib/calls/signal";
 import { noteCallFailure } from "@/lib/calls/failures";
 import {
@@ -129,6 +132,7 @@ import {
   CallJoinChoice,
   allowSpeaking,
   callState,
+  followCall,
   joinCall,
   keepalive,
   leaveCall,
@@ -237,46 +241,23 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       const session = app ? "" : hash((await cookies()).get(cookieName)?.value || "");
       // The session (a browser) or the call token (the app) still valid.
       const alive = async () => (app ? await callTokenAlive(app.token) : await sessionAlive(session));
-      const encoder = new TextEncoder();
-      let stop = () => {};
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-          const unwatch = watchCall(callId, user.id, clientId, send);
-          send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
-          // The instance stops: the browser reconnects to another one.
-          const forget = onShutdown(() => stop());
-          const ping = setInterval(async () => {
-            try {
-              if (!(await alive()) || !(await keepalive(user, callId, clientId))) {
-                send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
-                return stop();
-              }
-              send(": ping\n\n");
-            } catch {
-              stop();
+      return eventStream(req, ({ send, stop }) => {
+        const unwatch = followCall(callId, user.id, clientId, send);
+        const ping = setInterval(async () => {
+          try {
+            if (!(await alive()) || !(await keepalive(user, callId, clientId))) {
+              send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+              return stop();
             }
-          }, KEEPALIVE_MS);
-          stop = () => {
-            clearInterval(ping);
-            unwatch();
-            forget();
-            try {
-              controller.close();
-            } catch {}
-          };
-          req.signal.addEventListener("abort", () => stop());
-        },
-        cancel() {
-          stop();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
+            send(": ping\n\n");
+          } catch {
+            stop();
+          }
+        }, KEEPALIVE_MS);
+        return () => {
+          clearInterval(ping);
+          unwatch();
+        };
       });
     }
     throw new HttpError(404, "Nicht gefunden.");
@@ -331,9 +312,9 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       }
       case "join": {
         const b = z
-          .object({ kind: z.string(), id: z.string(), client: uuid, consent: z.boolean().optional(), webinar: z.boolean().optional(), device: z.enum(["ask", "add", "transfer"]).optional() })
+          .object({ kind: z.string(), id: z.string(), client: uuid, consent: z.boolean().optional(), webinar: z.boolean().optional(), device: z.enum(["ask", "add", "transfer"]).optional(), call: uuid.optional() })
           .parse(body);
-        const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, device: b.device, deviceId: app?.token.device_id ?? null });
+        const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, device: b.device, deviceId: app?.token.device_id ?? null, call: b.call });
         // The token now belongs to this call and this client only.
         if (app) await bindCallToken(app.token, joined.call.id, b.client);
         return NextResponse.json(joined, noStore);

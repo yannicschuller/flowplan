@@ -8,14 +8,16 @@ import { mapAsync } from "../lib/each-async";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-two-way-"),
 );
-const { id, run, all, one } = await import("../lib/db");
+const { id, run, all, one, transaction } = await import("../lib/db");
 const { command, database, rows, bootstrap, pageData } =
   await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { relationPairs, validateRelationGraph } =
+const { insertRelationPair, relationPairs, validateRelationGraph } =
   await import("../lib/relation-sync");
 const { exportArchive, importArchive, readZip, writeZip } =
   await import("../lib/archive");
+const { statementsOf } = await import("./helpers/statements");
+const readsPairs = (sql: string) => /two_way_relations|FROM databases/.test(sql);
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run(
@@ -131,6 +133,7 @@ async function fixture(self = false, extra = {}) {
 async function cleanQueue() {
   assert.equal((await all("SELECT * FROM relation_changes")).length, 0);
   assert.equal((await all("SELECT * FROM relation_initializations")).length, 0);
+  assert.equal((await all("SELECT * FROM relation_schema_changes")).length, 0);
   assert.equal((await one("SELECT syncing FROM relation_sync_control"))!.syncing, 0);
 }
 async function checkGraph(pages: string[]) {
@@ -538,4 +541,66 @@ test("mirrored links respect the record and property write rules of the other si
   const a4 = await mine("a4");
   await update(source, a4, { links: [b3] }, editor);
   assert.deepEqual((await cellsOf(b3))[inverse], [a4]);
+});
+
+test("a commit that changed no linked record reads none of the pairs, one that did only its own", async () => {
+  await fixture();
+  const { source, a, target, b, inverse } = await fixture();
+  const unrelated = await statementsOf(() => transaction(async () => void (await run("UPDATE users SET name='Owner' WHERE id=?", owner.id)), owner));
+  assert.ok(unrelated.statements.some((s) => s.includes("relation_schema_changes")), "the commit looks for changes");
+  assert.deepEqual(unrelated.statements.filter(readsPairs), []);
+  // One change of a linked record: one look at its pairs, however many there are.
+  const linked = await statementsOf(() => transaction(async () => void (await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "A", links: [] }), a)), owner));
+  assert.equal(linked.statements.filter((s) => s.includes("FROM two_way_relations")).length, 1);
+  assert.deepEqual((await record(target, b)).cells[inverse], []);
+  await checkGraph([source, target]);
+  await cleanQueue();
+});
+
+test("a property changed on either side by any write disconnects its pair, also outside a transaction", async () => {
+  const drop = async (pageId: string, fieldId: string) =>
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify((await database(pageId)).fields.filter((f) => f.id !== fieldId)), pageId);
+  const other = await fixture();
+  for (const side of ["source", "target"] as const) {
+    const { source, target, a, b, inverse } = await fixture();
+    await transaction(async () => await drop(side === "source" ? source : target, side === "source" ? "links" : inverse), owner);
+    assert.deepEqual(await relationPairs(source), []);
+    assert.deepEqual((await record(source, a)).cells.links, [b]);
+    await cleanQueue();
+  }
+  // Written without a transaction (a restart in between changes nothing):
+  // the next commit, whatever it is about, settles it.
+  const { source, target, a, b, inverse } = await fixture();
+  await drop(target, inverse);
+  assert.equal((await relationPairs(source)).length, 1);
+  await transaction(async () => void (await run("UPDATE users SET name='Owner' WHERE id=?", owner.id)), owner);
+  assert.deepEqual(await relationPairs(source), []);
+  assert.deepEqual((await record(source, a)).cells.links, [b]);
+  await cleanQueue();
+  // A pair whose property is not there goes as well; the others stay.
+  await transaction(async () => await insertRelationPair({ id: id(), left_page: source, left_field: "links", right_page: target, right_field: "missing" }), owner);
+  assert.deepEqual(await relationPairs(source), []);
+  assert.equal((await relationPairs(other.source)).length, 1);
+  // Renaming a property keeps the pair.
+  await transaction(async () => {
+    const fields = (await database(other.source)).fields.map((f) => (f.id === "links" ? { ...f, name: "Tasks" } : f));
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), other.source);
+  }, owner);
+  assert.equal((await relationPairs(other.source)).length, 1);
+  await cleanQueue();
+});
+
+test("a change that is rolled back leaves nothing noted", async () => {
+  const { source } = await fixture();
+  await assert.rejects(
+    () =>
+      transaction(async () => {
+        await run("UPDATE databases SET fields='[]' WHERE page_id=?", source);
+        assert.equal((await all("SELECT * FROM relation_schema_changes")).length, 1);
+        throw new Error("stop");
+      }, owner),
+    /stop/,
+  );
+  assert.equal((await relationPairs(source)).length, 1);
+  await cleanQueue();
 });

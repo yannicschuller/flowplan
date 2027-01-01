@@ -17,7 +17,8 @@
 // One child, one job at a time; a few more wait (TYPST_QUEUE), beyond that
 // the server is busy (503). Each person (the job's owner) has at most one
 // job running or waiting: a second one is refused (429), so one person
-// cannot fill the queue. A waiting job whose request ended leaves the queue.
+// cannot fill the queue. A waiting job whose request ended leaves the queue,
+// one that runs is ended with the child.
 import { fork, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,8 +119,8 @@ function residentBytes(pid: number | undefined): number | null {
     return null;
   }
 }
-// Ends the child now (a limit, the shutdown, tests).
-export function stopTypstChild(reason: TypstLimitError = new TypstLimitError("unavailable")) {
+// Ends the child now (a limit, a request that is gone, the shutdown, tests).
+export function stopTypstChild(reason: Error = new TypstLimitError("unavailable")) {
   const s = state();
   const child = s.child;
   s.child = null;
@@ -146,8 +147,7 @@ function waitTurn(s: State, signal?: AbortSignal) {
 
 export type TypstLimits = { timeoutMs?: number; memoryBytes?: number; owner?: string; signal?: AbortSignal };
 // Compiles `job.main` (with its files) to a PDF. `owner`: whose job (one
-// at a time each); `signal`: the request, a job still waiting is dropped
-// when it ends.
+// at a time each); `signal`: the request, the job is dropped when it ends.
 export async function compileTypst(job: TypstJob, limits: TypstLimits = {}): Promise<TypstResult> {
   const s = state();
   const owners = (s.owners ??= new Set());
@@ -165,7 +165,13 @@ export async function compileTypst(job: TypstJob, limits: TypstLimits = {}): Pro
       s.queue.shift()?.();
       throw signal.reason;
     }
-    return await run(s, job, limits);
+    const running = run(s, job, limits);
+    const mine = s.running;
+    const gone = () => {
+      if (mine && s.running === mine) stopTypstChild(signal!.reason);
+    };
+    signal?.addEventListener("abort", gone, { once: true });
+    return await running.finally(() => signal?.removeEventListener("abort", gone));
   } finally {
     if (owner) owners.delete(owner);
   }

@@ -24,13 +24,13 @@ import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-
 import { focusSoon } from "../focus-after";
 import { useT } from "../i18n";
 import { LoadFailed } from "../load-state";
-import { LOCALE_TAG, tr } from "@/lib/locale-tag";
-import { serverAsk } from "@/lib/server-fetch";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
 import type { JoinStart } from "../calls/call-session";
 import { useGuestCallShare } from "../calls/call-features";
 import { SIDE_DOCK_ROOT } from "../side-panel";
+import { ask, sentAway } from "./guest-answer";
 import { formatWhen } from "./meeting-format";
 import "@/app/scheduling.css";
 
@@ -42,9 +42,6 @@ type Landing = { kind?: "meeting" | "call"; title: string; start: number | null;
 type Me = { guest: string; key: string; name: string };
 // "ended": the link no longer counts – the call ended, the link was withdrawn.
 type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
-
-const ask = <T extends object>(url: string, body?: unknown) => serverAsk<T>(tr, url, body);
-const statusOf = (e: unknown) => (e as { status?: number }).status;
 
 // `footer`: the legal links under the card, away while the call runs.
 export function GuestMeeting({ token, footer }: { token: string; footer?: ReactNode }) {
@@ -105,10 +102,9 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
     } catch (e) {
       if (late()) return;
       // Only the server's own answer turns a guest away.
-      const status = statusOf(e);
-      setLost(status !== 403 && status !== 404);
-      if (status === 404) setState("ended");
-      else if (status === 403) setState("refused");
+      const away = sentAway(e);
+      setLost(!away);
+      if (away) setState(away);
     }
   }, [me, token]);
   useEffect(() => {
@@ -158,7 +154,7 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
     return (
       <main className="meet-public">
         <div className="meet-card meet-card-narrow">
-          {statusOf(failed ?? {}) === 404 ? (
+          {sentAway(failed) === "ended" ? (
             <div className="meet-state" data-tone="stop" role="alert">
               <XCircle size={36} aria-hidden />
               <h1>{t("Dieser Link gilt nicht mehr", "This link no longer works")}</h1>

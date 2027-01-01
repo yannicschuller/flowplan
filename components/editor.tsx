@@ -375,6 +375,7 @@ import { fileBlock } from "@/lib/file-blocks";
 import { useDatabaseEntries } from "./database-picker";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { LiveSource } from "./live-source";
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -2088,7 +2089,7 @@ function DocumentEditor({
     const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
     if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
     params.set("format", String(DOCUMENT_FORMAT));
-    const source = new EventSource(`/api/documents/live?${params}`);
+    const source = new LiveSource(`/api/documents/live?${params}`);
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
       let message: { type: string; update?: string; generation?: string; others?: boolean; peer?: LiveCursor["peer"] };

@@ -6,7 +6,7 @@
 // a tab fetch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { followWorkspace, noticesLive, onInstanceNotices, openLiveSource, MAX_RETRY_MS, RETRY_MS, retryDelay, type LiveEnv, type LiveEvent } from "../components/workspace-live";
+import { followWorkspace, noticesLive, onInstanceNotices, openLiveSource, FIRST_RETRY_MS, MAX_RETRY_MS, RETRY_MS, retryDelay, type LiveEnv, type LiveEvent } from "../components/workspace-live";
 import { startActivityPing, EVERY_MS, GATHER_MS, ROLE_WAIT_MS, SILENT_MS } from "../components/activity-share";
 import { createNoticeStore, FALLBACK_POLL_MS, MOVE_POLL_MS, READY_FRESH_MS, type NoticeEnv } from "../components/instance-notices";
 import type { NoticeSignal } from "../components/workspace-live";
@@ -20,6 +20,7 @@ function world() {
   const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
   const held = new Map<string, { queue: (() => void)[]; busy: boolean }>();
   const channels = new Map<string, Set<{ onmessage: ((e: { data: unknown }) => void) | null; closed: boolean }>>();
+  const random = { value: 0.5 };
   const env = (withLocks = true, scope?: object): LiveEnv => ({
     scope,
     source: (url) => {
@@ -35,6 +36,7 @@ function world() {
     clearTimeout: (t) => {
       (t as { cleared: boolean }).cleared = true;
     },
+    random: () => random.value,
     locks: withLocks
       ? {
           request(name, { signal }, fn) {
@@ -79,7 +81,7 @@ function world() {
         }
       : null,
   });
-  return { env, sources, timers };
+  return { env, sources, timers, random };
 }
 const send = (s: FakeSource, data: unknown) => s.onmessage?.({ data: JSON.stringify(data) });
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -159,17 +161,20 @@ test("an error answer, revoked: no signals, tried again later; reconnecting: not
   assert.deepEqual(r.states, [true, false]);
   assert.equal(w.timers.length, 0, "the browser retries itself");
   send(s, { type: "ready" });
-  // Given up (an error answer such as 401): a new stream after RETRY_MS.
+  // Given up (an error answer: the proxy's while the server restarts, or
+  // 401): a new stream shortly.
   s.readyState = 2;
   s.onerror?.();
   assert.deepEqual(r.states, [true, false, true, false]);
   assert.equal(w.timers.length, 1);
-  assert.equal(w.timers[0].ms, RETRY_MS);
+  assert.equal(w.timers[0].ms, FIRST_RETRY_MS);
   w.timers[0].fn();
   assert.equal(w.sources.length, 2);
+  send(w.sources[1], { type: "ready" });
   send(w.sources[1], { type: "revoked" });
   assert.equal(w.sources[1].closed, true);
   assert.equal(w.timers.length, 2, "revoked: tried again later as well");
+  assert.equal(w.timers[1].ms, RETRY_MS, "but not at once");
   // Unknown and broken messages are ignored; parts are filtered.
   w.timers[1].fn();
   const t = w.sources[2];
@@ -192,13 +197,32 @@ test("failures in a row wait longer and longer (up to 10 minutes); a ready start
     assert.equal(w.timers.at(-1)!.ms, retryDelay(i + 1));
     w.timers.at(-1)!.fn();
   }
-  // Signed in again: ready resets the delay.
+  // Signed in again: ready resets the delay. The first try after a stream
+  // that worked comes soon, one that fails too waits as before.
   send(w.sources.at(-1)!, { type: "ready" });
-  const s = w.sources.at(-1)!;
-  s.readyState = 2;
-  s.onerror?.();
-  assert.equal(w.timers.at(-1)!.ms, RETRY_MS);
+  for (const ms of [FIRST_RETRY_MS, RETRY_MS, 2 * RETRY_MS]) {
+    const s = w.sources.at(-1)!;
+    s.readyState = 2;
+    s.onerror?.();
+    assert.equal(w.timers.at(-1)!.ms, ms);
+    w.timers.at(-1)!.fn();
+  }
   stop();
+});
+
+test("after a restart every browser comes back at a moment of its own", () => {
+  const waits = [0, 0.25, 0.999].map((value) => {
+    const w = world();
+    w.random.value = value;
+    const stop = openLiveSource("w1", recorder().handlers, w.env(false));
+    const s = w.sources[0];
+    send(s, { type: "ready" });
+    s.readyState = 2;
+    s.onerror?.();
+    stop();
+    return w.timers[0].ms;
+  });
+  assert.deepEqual(waits, [3750, 4375, 6248]);
 });
 
 test("what a signal makes a tab fetch", () => {
