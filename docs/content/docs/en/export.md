@@ -26,6 +26,8 @@ Export pages, databases and whole spaces as Markdown, HTML, Word, PDF or e-book 
 
 The export respects read permissions and contains all records regardless of view filters. Formulas and Mermaid are kept as source. An account can run at most two exports or imports at a time, see [Import](/import-export-versions#import). {since=0.11.5}
 
+{since=0.18.0} A space, a page with its sub-pages, several records and the [workspace archive](/en/import-export-versions) are made in the background. The dialog shows which page the export has reached; **Cancel** ends it. If you close the dialog, the export goes on, and a message offers the file once it is ready. The finished file is yours alone; it is deleted a few minutes after the download, or after an hour if nobody fetches it. Scripts with an API token get the file directly as the answer, as before.
+
 **Captions in Markdown**: an image's [caption](/en/formatting#captions) becomes its title, a table's a line `Table: …` below it (as in Pandoc), a code block's `Listing: …`:
 
     ![Alt text](<assets/logo.png> "The Flowplan logo")

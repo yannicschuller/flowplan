@@ -48,23 +48,22 @@ type Shown = ToastInput & { id: number; tone: ToastTone };
 export const UNDO_MS = 6000;
 export const UNDO_COMBO = "Mod+Z";
 let current: Shown | null = null;
-// The message that stays, while another one covers it.
-let covered: Shown | null = null;
+// The messages that stay, while others cover them: the last one comes back first.
+let covered: Shown[] = [];
 let serial = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function showToast(input: ToastInput) {
-  covered = input.stays ? null : current?.stays ? current : covered;
+  if (current?.stays) covered = [...covered, current];
   current = { ...input, tone: input.tone || "info", id: ++serial };
   emit();
   return current.id;
 }
 export function dismissToast(id?: number) {
-  if (id !== undefined && covered?.id === id) covered = null;
+  covered = covered.filter((toast) => toast.id !== id);
   if (id !== undefined && current?.id !== id) return;
-  current = covered;
-  covered = null;
+  current = covered.pop() ?? null;
   emit();
 }
 // "… gelöscht · Rückgängig": undo() takes the change back.

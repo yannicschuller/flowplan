@@ -8,27 +8,18 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import { Article, Check, DownloadSimple, FileCsv, FileDoc, FilePdf, FileText, FileZip, Printer, QrCode } from "@phosphor-icons/react";
 import { useState } from "react";
-import { serverMessage } from "@/lib/server-message";
-import { flushOpenDocuments } from "@/lib/document-flush";
 import { exportName } from "@/lib/export-name";
 import { useT } from "./i18n";
-import { downloadBlob } from "./ui";
 import { printPage } from "./print-page";
 import { requestPrint } from "./print-dialog";
 import type { RecordMenuEntry } from "./record-menu";
-import { docxUrl, downloadExport, downloadPdf } from "./export-download";
+import { docxUrl, downloadExport, downloadPdf, prepareMarkdown } from "./export-download";
 
 export async function downloadMarkdown(pageId: string, title: string, format: "markdown" | "zip", rowId?: string) {
-  await flushOpenDocuments();
-  const response = await fetch("/api/markdown-export", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pageId, format, includeSubpages: false, ...(rowId ? { rowId } : {}) }),
-  });
-  if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || "Export failed.");
-  downloadBlob(`${exportName(title)}.${format === "zip" ? "zip" : "md"}`, await response.blob());
+  (await prepareMarkdown({ pageId, format, ...(rowId ? { rowId } : {}) }, title))();
 }
 
+type Busy = "markdown" | "zip" | "word";
 // The database toolbar: one "Export" menu instead of a lone CSV button.
 export function DatabaseExportMenu({
   pageId,
@@ -59,20 +50,22 @@ export function DatabaseExportMenu({
   onPdfTemplates?: () => void;
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Busy | null>(null);
   const [withContent, setWithContent] = useState(false);
-  const run = (format: "markdown" | "zip") => () => void downloadMarkdown(pageId, title, format).catch((e) => onError((e as Error).message));
-  // Word takes a moment for a large database: the entry says so meanwhile.
-  const word = () => {
-    setBusy(true);
-    void downloadExport(docxUrl(pageId), `${exportName(title)}.docx`)
+  // A large database takes a moment: the entry says so meanwhile, and is
+  // not started twice.
+  const during = (what: Busy, work: () => Promise<void>) => () => {
+    setBusy(what);
+    void work()
       .catch((e) => onError((e as Error).message))
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
   };
+  const run = (format: "markdown" | "zip") => during(format, () => downloadMarkdown(pageId, title, format));
+  const word = during("word", () => downloadExport(docxUrl(pageId), `${exportName(title)}.docx`));
   return (
     <Dropdown.Root>
       <Dropdown.Trigger asChild>
-        <button title={t("Exportieren", "Export")} aria-label={t("Exportieren", "Export")} aria-busy={busy || undefined}>
+        <button title={t("Exportieren", "Export")} aria-label={t("Exportieren", "Export")} aria-busy={!!busy || undefined}>
           <DownloadSimple size={17} />
         </button>
       </Dropdown.Trigger>
@@ -101,17 +94,17 @@ export function DatabaseExportMenu({
               </Dropdown.ItemIndicator>
             </Dropdown.CheckboxItem>
           )}
-          <Dropdown.Item className="dropdown-item" onSelect={run("zip")}>
+          <Dropdown.Item className="dropdown-item" disabled={!!busy} onSelect={run("zip")}>
             <FileZip />
-            {t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
+            {busy === "zip" ? t("Export wird erstellt …", "Creating export …") : t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
           </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={run("markdown")}>
+          <Dropdown.Item className="dropdown-item" disabled={!!busy} onSelect={run("markdown")}>
             <FileText />
-            Markdown (.md)
+            {busy === "markdown" ? t("Export wird erstellt …", "Creating export …") : "Markdown (.md)"}
           </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={word}>
+          <Dropdown.Item className="dropdown-item" disabled={!!busy} onSelect={word}>
             <FileDoc />
-            {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (.docx)", "As Word (.docx)")}
+            {busy === "word" ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (.docx)", "As Word (.docx)")}
           </Dropdown.Item>
           {onPdf && (
             <Dropdown.Item className="dropdown-item" onSelect={onPdf}>
@@ -152,21 +145,21 @@ export type RecordExports = {
 // The export entries of a record's menu (components/record-menu.tsx).
 export function useRecordExports(record: RecordExports | undefined) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
-  if (!record) return { items: [] as RecordMenuEntry[], busy };
+  const [busy, setBusy] = useState<Busy | null>(null);
+  if (!record) return { items: [] as RecordMenuEntry[], busy: false };
   const { pageId, rowId, title, printRoot, onError } = record;
-  const run = (format: "markdown" | "zip") => () =>
-    void downloadMarkdown(pageId, title, format, rowId).catch((e) => onError((e as Error).message));
-  const word = () => {
-    setBusy(true);
-    void downloadExport(docxUrl(pageId, rowId), `${exportName(title)}.docx`)
+  const during = (what: Busy, work: () => Promise<void>) => () => {
+    setBusy(what);
+    void work()
       .catch((e) => onError((e as Error).message))
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
   };
+  const run = (format: "markdown" | "zip") => during(format, () => downloadMarkdown(pageId, title, format, rowId));
+  const word = during("word", () => downloadExport(docxUrl(pageId, rowId), `${exportName(title)}.docx`));
   const items: RecordMenuEntry[] = [
-    { id: "markdown", icon: <FileText />, label: t("Als Markdown exportieren (.md)", "Export as Markdown (.md)"), run: run("markdown") },
-    { id: "zip", icon: <FileZip />, label: t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)"), run: run("zip") },
-    { id: "word", icon: <FileDoc />, label: busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (.docx)", "Export as Word (.docx)"), run: word, disabled: busy },
+    { id: "markdown", icon: <FileText />, label: busy === "markdown" ? t("Export wird erstellt …", "Creating export …") : t("Als Markdown exportieren (.md)", "Export as Markdown (.md)"), run: run("markdown"), disabled: !!busy },
+    { id: "zip", icon: <FileZip />, label: busy === "zip" ? t("Export wird erstellt …", "Creating export …") : t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)"), run: run("zip"), disabled: !!busy },
+    { id: "word", icon: <FileDoc />, label: busy === "word" ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (.docx)", "Export as Word (.docx)"), run: word, disabled: !!busy },
     ...(printRoot ? [{ id: "print", icon: <Printer />, label: t("Drucken / PDF", "Print / PDF"), run: () => requestPrint({ kind: "page", run: (options) => printPage(printRoot() || undefined, options) }) }] : []),
     // The record as a PDF file from the server (#1205).
     {
@@ -178,9 +171,9 @@ export function useRecordExports(record: RecordExports | undefined) {
           kind: "page",
           download: true,
           templates: { databaseId: pageId },
-          run: (options, templateId) => downloadPdf({ pageId, rowId }, options, `${exportName(title)}.pdf`, templateId),
+          run: (options, templateId, watch) => downloadPdf({ pageId, rowId }, options, `${exportName(title)}.pdf`, templateId, watch),
         }),
     },
   ];
-  return { items, busy };
+  return { items, busy: !!busy };
 }

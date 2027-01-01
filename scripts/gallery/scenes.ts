@@ -4369,6 +4369,39 @@ const pages: Scene[] = [
       } else if (ctx.phone) await openDrawer(page);
     },
   })),
+  // A long recording is being transcribed (the status is answered here, no
+  // transcription service): how long the recording is and since when.
+  {
+    id: "meeting-transcribing",
+    group: "Documents & editor",
+    title: "Meeting block: a 62 minute recording is being transcribed",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      const meetingId = "0d000000-0000-4000-8000-000000000838";
+      await page.route(`**/api/meetings/${meetingId}`, (route) =>
+        route.fulfill({
+          json: {
+            id: meetingId,
+            status: "transcribing",
+            error: null,
+            durationMs: 62 * 60_000,
+            sessions: [{ n: 1, offsetMs: 0, durationMs: 62 * 60_000, state: "uploaded", byName: "Mara Lindqvist" }],
+            progress: { share: null, elapsedMs: 4.5 * 60_000, audioMs: 62 * 60_000 },
+            audio: [],
+            audioUntil: null,
+            consentRequired: false,
+            transcription: true,
+          },
+        }),
+      );
+      await page.route("**/api/meetings/settings?*", (route) => route.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
+      const html =
+        `<div data-meeting="${meetingId}" data-meeting-title="Weekly product meeting" data-meeting-date="2026-10-15" data-meeting-attendees='[{"name":"Lena"},{"name":"Ben"}]' data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Weekly product meeting</p><div class="meeting-parts">` +
+        `<div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p>Release, tests</p></div><div data-meeting-part="transcript"></div></div></div><p></p>`;
+      await ctx.open(`#page=${await ctx.fixture({ title: "Weekly product meeting", html })}`);
+      await page.locator(".meeting-block").getByText("Transcribing a 62 min recording").waitFor();
+    },
+  },
   // A book and a shelf inside a page (#1980), the page itself marked.
   {
     id: "library-in-page",
@@ -4761,6 +4794,29 @@ const pages: Scene[] = [
       await verify.waitFor({ timeout: 30_000 });
       await verify.click();
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
+    },
+  },
+  // A scheduled backup's run going on: its step and how long it takes.
+  {
+    id: "admin-backup-running",
+    group: "Admin",
+    title: "Backups – a run going on",
+    covers: ["components/settings/admin/backup-run.tsx", "components/settings/admin/storage.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/backups?job=1", async (route) => {
+        const response = await route.fetch();
+        const now = await page.evaluate(() => Date.now());
+        await route.fulfill({ response, json: { ...(await response.json()), backup: { id: "run", startedAt: now - 252_000, step: "upload" } } });
+      });
+      await page.route(adminData, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const now = await page.evaluate(() => Date.now());
+        if (data.backup) data.backup.run = { id: "run", startedAt: now - 252_000, step: "upload" };
+        await route.fulfill({ response, json: data });
+      });
+      await ctx.open("#settings/instance/storage");
+      await page.getByRole("progressbar", { name: "Backup running" }).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -10327,6 +10383,20 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
     },
   },
+  // An archive being restored: the server's step with its bar and Cancel.
+  {
+    id: "archive-restore-running",
+    group: "Pages",
+    title: "Import & export: an archive being restored",
+    path: "#settings/data",
+    covers: ["components/restore-progress.tsx", "components/settings/user/data.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/backup?*", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await page.getByLabel("Choose ZIP archive").setInputFiles({ name: "flowplan-archive.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await button(page, "Cancel").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "workspace-switcher",
     group: "Dialogs",
@@ -10823,6 +10893,22 @@ const dialogScenes: Scene[] = [
       await openMore(page);
       await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // While the server makes the file: the page it is at, and Cancel.
+  {
+    id: "space-export-running",
+    group: "Dialogs",
+    title: "Export a space: page 120 of 300",
+    path: "#settings/data",
+    covers: ["components/export-run.tsx", "components/export-download.ts", "components/space-export.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/markdown-export?background=1", (route) => route.fulfill({ status: 202, json: { job: "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00" } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.36, step: { phase: "prepare", done: 120, total: 300 }, cancellable: true } }));
+      await button(page, "Export space …").click();
+      const space = dialog(page, "Export space");
+      await button(space, "Download").click();
+      await space.getByRole("progressbar").waitFor();
     },
   },
   {

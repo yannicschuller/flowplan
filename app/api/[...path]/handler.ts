@@ -91,7 +91,7 @@ import { createWebhook, listWebhooks, testWebhook, updateWebhook, webhookEvents 
 import { listSsoMappings, ssoSources } from "@/lib/sso-mappings";
 import { mailStatus, sendTestMail } from "@/lib/mail";
 import { mailFailures } from "@/lib/mail-failures";
-import { runScheduledBackup, scheduledBackupStatus } from "@/lib/scheduled-backup";
+import { runScheduledBackup, scheduledBackupRun, scheduledBackupStatus } from "@/lib/scheduled-backup";
 import { encryptExisting, encryptionOverview } from "@/lib/encryption-status";
 import { recordActivity, userActivity } from "@/lib/user-activity";
 import { pageShares } from "@/lib/page-share";
@@ -392,9 +392,16 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // progress, done with the preview or result, failed with the error as the
     // import would have answered it.
     if (path.length === 3 && path[0] === "import" && path[1] === "source" && path[2] === "job") {
-      const { jobOutcome } = await import("@/lib/background-jobs");
-      const outcome = await jobOutcome(user, z.uuid().parse(url.searchParams.get("id")));
-      if (!outcome) throw new HttpError(410, "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.");
+      const { jobOutcome, jobKindOf } = await import("@/lib/background-jobs");
+      const jobId = z.uuid().parse(url.searchParams.get("id"));
+      const outcome = await jobOutcome(user, jobId);
+      if (!outcome)
+        throw new HttpError(
+          410,
+          ((await jobKindOf(user, jobId)) ?? "import") === "import"
+            ? "Der Import wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut."
+            : "Der Vorgang wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte ihn erneut.",
+        );
       const headers = { "Cache-Control": "no-store" };
       if (outcome.status === "running") return NextResponse.json(outcome, { headers });
       if (outcome.status === "done") return NextResponse.json({ status: "done", result: outcome.value }, { headers });
@@ -2144,8 +2151,15 @@ async function handlePOST(
       return NextResponse.json(await trackJob(user, "git", "Git", () => runSpaceGitExport(user, z.uuid().parse(path[1]))));
     if (path.length === 2 && path[0] === "admin" && path[1] === "backup-run") {
       requireAdmin(user);
-      const backup = await runScheduledBackup();
-      return NextResponse.json({ ...backup, exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
+      const backUp = async () => ({ ...(await runScheduledBackup()), exports: await runMarkdownExports(Date.now(), { attempts: 1 }) });
+      // `background: true` (the web app): answers at once with a job whose
+      // state and result are at GET /api/import/source/job. Without it the
+      // answer is the result, as the apps and scripts expect.
+      const { background } = z.object({ background: z.boolean().optional() }).parse(await req.json().catch(() => ({})));
+      if (!background) return NextResponse.json(await backUp());
+      if (await scheduledBackupRun()) throw new HttpError(409, "Eine Sicherung läuft schon.");
+      const { launchJob } = await import("@/lib/background-jobs");
+      return NextResponse.json({ job: await launchJob(user, "export", "Flowplan", backUp, (task) => after(task)) }, { status: 202 });
     }
     // Saving or deleting an own whiteboard template.
     // Whiteboards switched off for the instance (#386): their templates,
@@ -2514,7 +2528,7 @@ async function handlePOST(
           return NextResponse.json({ ok: true });
         }
         // Cluster mode: the preview may have run on another instance.
-        if (earlier) file = { name, path: await upload.importUploadFile(user.id, earlier) };
+        if (earlier) file = { name, path: upload.requireImportSize(await upload.importUploadFile(user.id, earlier), limitMb) };
         else {
           // Rights before a large body is read.
           const { requireSpace } = await import("@/lib/importers/write");
@@ -2746,25 +2760,42 @@ async function handlePOST(
       // A file that came in parts (/api/uploads, purpose "import", #862)
       // is named by its upload id instead of being sent.
       const staged = form.file ? null : form.fields.get("upload");
+      const discard = () => {
+        form.discard();
+        if (staged) upload.discardImportUpload(user.id, staged);
+      };
+      let launched = false;
       try {
         const { workspaceId, spaceId } = target(form.fields);
         let file: { name: string; path: string };
         if (staged) {
           const { requireSpace } = await import("@/lib/importers/write");
           await requireSpace(user, workspaceId, spaceId);
-          file = { name: (form.fields.get("name") || "import.zip").slice(0, 300), path: await upload.importUploadFile(user.id, staged) };
+          file = { name: (form.fields.get("name") || "import.zip").slice(0, 300), path: upload.requireImportSize(await upload.importUploadFile(user.id, staged), limitMb) };
         } else {
           if (!form.file?.size) throw new HttpError(400, "Datei fehlt.");
           file = form.file;
         }
         await requirePlaintextSpace({ id: spaceId });
-        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
-        // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
-        await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
-        return NextResponse.json(result);
+        const work = async () => {
+          const result = await importZip(user, workspaceId, spaceId, { path: file.path });
+          // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
+          await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
+          return result;
+        };
+        // background=1 (the web app): as for /api/import/source above. The
+        // apps and scripts without it wait for the result.
+        if (form.fields.get("background") === "1") {
+          const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+          const running = await blockingJob(user, "import");
+          if (running) return importBusy(running);
+          const job = await launchJob(user, "import", file.name, () => work().finally(discard), (task) => after(task), { cancellable: true });
+          launched = true;
+          return NextResponse.json({ job }, { status: 202 });
+        }
+        return NextResponse.json(await trackJob(user, "import", file.name, work, "zip"));
       } finally {
-        form.discard();
-        if (staged) upload.discardImportUpload(user.id, staged);
+        if (!launched) discard();
       }
     }
     // A DOI as a citation: metadata via DOI content negotiation (cached),

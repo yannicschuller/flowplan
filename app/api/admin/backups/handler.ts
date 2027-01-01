@@ -2,7 +2,8 @@
 // (lib/backup-catalog.ts, #1390), admins in the browser only.
 // GET: every target with its newest copies, the check or restore going on
 // (or the last one), the staged restore and whether "Restart now" is
-// offered; `?job=1` only the job (what the page polls). POST { action }:
+// offered, and the scheduled backup's run going on; `?job=1` without the
+// targets (what the page polls). POST { action }:
 // verify { target, name }, restore { target, name, confirm } – both start in
 // the background and answer 202 at once (409 while one is going on) – and
 // restart (after a staged restore). Every step lands in the activity log.
@@ -13,6 +14,7 @@ import { requireAdmin } from "@/lib/permissions";
 import { allow } from "@/lib/action-limits";
 import { pendingRestore } from "@/lib/instance-backup";
 import { instanceSettings } from "@/lib/instance-settings";
+import { scheduledBackupRun } from "@/lib/scheduled-backup";
 import { backupJobStatus, listBackups, restartAvailable, restartForRestore, startBackupJob } from "@/lib/backup-catalog";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +36,7 @@ async function admin() {
   if (user.demo) throw new HttpError(403, "Im Demo-Modus nicht verfügbar.");
   return user;
 }
-const state = async () => ({ job: await backupJobStatus(), pending: pendingRestore(), restart: restartAvailable() });
+const state = async () => ({ job: await backupJobStatus(), pending: pendingRestore(), restart: restartAvailable(), backup: await scheduledBackupRun() });
 
 export async function GET(req: Request) {
   try {

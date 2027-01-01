@@ -26,7 +26,7 @@ import { runDueSpaceGitExports } from "./space-git-export";
 import { firstAccount } from "./local-auth";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
-import { acquireRun, isStale, type RunBase, RunBusyError } from "./run-lock";
+import { acquireRun, isStale, readRun, type RunBase, RunBusyError } from "./run-lock";
 
 const dataDir = () => resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
 const DAY_MS = 86400_000;
@@ -113,22 +113,30 @@ export function errorText(error: unknown): string {
   return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
 }
 
-// The run going on (lib/run-lock.ts).
+// The run going on (lib/run-lock.ts) and the step it is at: the copy of the
+// database, its way to the bucket or into the folder, old copies going, the
+// SFTP copy (which reports its own progress).
 const RUN = "scheduledBackupRun";
+export type BackupStep = "prepare" | "upload" | "cleanup" | "sftp";
+type Progress = { trigger: "backup"; step: BackupStep };
+export async function scheduledBackupRun(now = Date.now()): Promise<{ id: string; startedAt: number; step: BackupStep } | null> {
+  const state = await readRun<Progress>(RUN, now);
+  return state?.running ? { id: state.id, startedAt: state.startedAt, step: state.step ?? "prepare" } : null;
+}
 // `sftp`: the outcome of the same copy's SFTP transfer, null when there was
 // none (no target, or its own run was going on).
 export type BackupOutcome = BackupRun & { sftp: SftpRun | null };
 export async function runScheduledBackup(now = Date.now()): Promise<BackupOutcome> {
-  const lock = await acquireRun(RUN, { trigger: "backup" }, "Eine Sicherung läuft schon.");
+  const lock = await acquireRun<Progress>(RUN, { trigger: "backup", step: "prepare" }, "Eine Sicherung läuft schon.");
   let result: BackupOutcome | null = null;
   try {
-    result = await backupOnce(now);
+    result = await backupOnce(now, (step) => lock.update({ step }, true));
     return result;
   } finally {
     await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
   }
 }
-async function backupOnce(now: number): Promise<BackupOutcome> {
+async function backupOnce(now: number, at: (step: BackupStep) => void): Promise<BackupOutcome> {
   const started = Date.now();
   const keep = Math.max(1, (await instanceSettings()).backupKeep ?? 14);
   let name = backupName(now, false);
@@ -143,6 +151,7 @@ async function backupOnce(now: number): Promise<BackupOutcome> {
     made = await databaseCopy(now, copy);
     name = made.name;
     const { encrypted, bytes } = made;
+    at("upload");
     if (config) {
       // In parts from the file (#1054): a database of some gigabytes went
       // up read into memory whole before.
@@ -153,6 +162,7 @@ async function backupOnce(now: number): Promise<BackupOutcome> {
       }).catch((error) => {
         throw new Error(`Hochladen: ${(error as Error)?.message || error}`);
       });
+      at("cleanup");
       const prefix = config.prefix ? `${config.prefix}/` : "";
       const keys = (await listBucket(`${prefix}backups/`)).filter((k) => BACKUP_NAME.test(k));
       const old = beyondKeep(keys, keep);
@@ -180,7 +190,10 @@ async function backupOnce(now: number): Promise<BackupOutcome> {
     await remember(result);
     // The same copy also goes to the SFTP server when one is set up; its
     // outcome is recorded on its own (lib/sftp-backup.ts).
-    if (made && existsSync(copy) && await sftpBackupActive()) sftp = await sendToSftp(made, now);
+    if (made && existsSync(copy) && await sftpBackupActive()) {
+      at("sftp");
+      sftp = await sendToSftp(made, now);
+    }
   } finally {
     if (existsSync(copy)) rmSync(copy);
   }
@@ -202,6 +215,8 @@ export async function scheduledBackupStatus() {
     keep: settings.backupKeep ?? 14,
     target: storageConfig() ? ("s3" as const) : ("local" as const),
     last: await lastRun(),
+    // One going on right now, here or on another instance.
+    run: await scheduledBackupRun(),
     // The additional SFTP target (lib/sftp-backup.ts).
     sftp: await sftpBackupStatus(),
   };

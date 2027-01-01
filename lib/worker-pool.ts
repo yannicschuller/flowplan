@@ -33,6 +33,7 @@
 // any other error. On SIGTERM (lib/cluster/runtime.ts) waiting jobs are
 // refused with 503, running ones get until the shutdown deadline.
 import { SHARE_ENV, Worker, isMainThread, type WorkerOptions } from "node:worker_threads";
+import { AsyncResource } from "node:async_hooks";
 import { availableParallelism } from "node:os";
 import { performance } from "node:perf_hooks";
 import { z } from "zod";
@@ -124,7 +125,7 @@ export function transferables(value: unknown, into: ArrayBuffer[] = [], depth = 
 export type JobMessage = { id: number; name: WorkerJobName; args: unknown[]; locale: string };
 // `unkept`: databases whose record previews the job made without being able
 // to keep them (lib/record-previews.ts).
-export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[]; unkept?: string[] } | { id: number; error: SerializedError } | { ready: true };
+export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[]; unkept?: string[] } | { id: number; error: SerializedError } | { id: number; step: [done: number, total: number] } | { ready: true };
 
 type Job = {
   id: number;
@@ -143,6 +144,8 @@ type Job = {
   quiet?: boolean;
   // Whose job it is (#504): counted against MAX_PER_OWNER.
   owner?: string;
+  // How far an export is, for the background job it belongs to (lib/export-steps.ts).
+  step?: (done: number, total: number) => void;
 };
 type Slot = { worker: Worker; job: Job | null; ready: boolean; timer: ReturnType<typeof setTimeout> | null; idle: ReturnType<typeof setTimeout> | null };
 type Pool = {
@@ -188,6 +191,7 @@ function spawn(p: Pool): Slot | null {
     }
     const job = slot.job;
     if (!job || job.id !== message.id) return;
+    if ("step" in message) return job.step?.(...message.step);
     finish(p, slot);
     if ("error" in message && message.error.kind === "write") {
       // Some path of the job writes after all: done here, as before the
@@ -370,6 +374,8 @@ function poolJob<T>(
     here: here as () => Promise<unknown>,
     quiet: options.ifFree,
     owner: options.owner,
+    // In the caller's context, where its job is known.
+    step: CUT_WHEN_ABORTED.test(name) ? AsyncResource.bind((done: number, total: number) => void import("./export-steps").then((m) => m.exportStep(done, total)).catch(() => {})) : undefined,
   });
   if (options.ifFree) {
     const free = p.queue.length ? undefined : [...p.slots].find((slot) => slot.ready && !slot.job);

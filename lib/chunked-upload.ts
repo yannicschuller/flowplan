@@ -174,9 +174,12 @@ export const partBytes = (requested?: number | null) =>
 const field = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
 export type StartInput = { purpose: UploadPurpose; name: string; size: number; type: string; fields: Record<string, string>; partSize?: number | null };
 
+const restores = (upload: Pick<StartInput, "purpose" | "fields">) => upload.purpose === "import" && ["archive", "instance"].includes(upload.fields?.target);
+
 // A new upload, after the route checked the person's rights and limits
 // for the whole file. `maxBytes`: the largest file for this purpose,
-// `maxOpenBytes`: all unfinished uploads of the person together. `room`,
+// `maxOpenBytes`: all unfinished uploads of the person together (those of a
+// restore, which may be far larger, apart from the others). `room`,
 // asked under the lock with the bytes of the person's unfinished uploads
 // of purpose "upload": throws when the file and those would not fit into
 // what the person may still store.
@@ -200,7 +203,7 @@ export async function startUpload(
     const open = await openUploads(userId, now);
     if (open.length >= MAX_OPEN_UPLOADS)
       throw new HttpError(429, "Du hast schon drei unfertige Uploads. Warte, bis einer fertig ist, oder brich einen ab.");
-    if (open.reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
+    if (open.filter((u) => restores(u) === restores(input)).reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
       throw new HttpError(413, "Deine unfertigen Uploads sind zusammen zu groß. Warte, bis einer fertig ist, oder brich einen ab.");
     await limits.room?.(open.filter((u) => u.purpose === "upload").reduce((sum, u) => sum + u.size, 0));
     return await createUpload(userId, input, fields, now);

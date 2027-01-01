@@ -71,8 +71,9 @@ const whisperCalls: string[] = [];
 const whisperPrompts: string[] = [];
 const whisperLanguages: string[] = [];
 // Switches of single tests: the call track fails (`failOthers` times), the
-// "mixed" track has extra segments, live windows fail.
-const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false };
+// "mixed" track has extra segments, live windows fail; `asked` looks at the
+// meeting while the service works.
+const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false, asked: async () => {} };
 // What is said in the live test's recording (seconds of the track): the
 // fake hears the part of it that its window holds – from the window's
 // first cluster to about a second after its last one, cut off there.
@@ -98,7 +99,8 @@ function liveAnswer(file: Uint8Array) {
 const whisper = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
-  req.on("end", () => {
+  req.on("end", async () => {
+    await fakeWhisper.asked();
     const raw = Buffer.concat(chunks);
     const body = raw.toString("latin1");
     const name = /filename="([^"]+)"/.exec(body)?.[1] || "";
@@ -828,6 +830,43 @@ test("a failed track: the error for people, its cause for administrators, the fi
   // Only the call track again; the microphone's transcript was kept.
   assert.deepEqual(whisperCalls.slice(before).map((n) => n.replace(/^besprechung-\d+-/, "")), ["me.webm", "others.webm", "others.webm"]);
   assert.deepEqual(done.transcript.map((s) => `${s.speaker}@${s.start}`), ["Ada@2", "Andere@10", "Andere@40", "Ada@60"]);
+});
+
+test("while it is transcribed the status says since when and on how much audio, and the share of a recording sent in parts", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Fortschritt");
+  const seen: { share: number | null; elapsedMs: number; audioMs: number }[] = [];
+  fakeWhisper.asked = async () => void seen.push((await meetings.meetingStatus(ben, meetingId)).progress!);
+  const limit = process.env.WHISPER_UPLOAD_MAX_MB;
+  try {
+    await record(ada, pageId, meetingId, ["me", "others"], { durationMs: 62 * 60_000 });
+    // One request per track: no share, nothing made up.
+    assert.deepEqual(seen.map((p) => [p.share, p.audioMs]), [[null, 62 * 60_000], [null, 62 * 60_000]]);
+    assert.ok(seen.every((p) => p.elapsedMs >= 0 && p.elapsedMs < 60_000));
+    assert.equal((await meetings.meetingStatus(ada, meetingId)).progress, null);
+    assert.doesNotMatch((await one<{ sessions: string }>("SELECT sessions FROM meetings WHERE id=?", meetingId))!.sessions, /"work"/);
+
+    // 10 s of WAV: 320 KB in parts of about 88 KB.
+    seen.length = 0;
+    process.env.WHISPER_UPLOAD_MAX_MB = "0.15";
+    const wav = Buffer.alloc(44 + 320_000);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + 320_000, 4);
+    wav.write("WAVEfmt ", 8);
+    for (const [at, value] of [[16, 16], [24, 16_000], [28, 32_000]]) wav.writeUInt32LE(value, at);
+    for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) wav.writeUInt16LE(value, at);
+    wav.write("data", 36);
+    wav.writeUInt32LE(320_000, 40);
+    const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"], mime: "audio/wav" });
+    await meetings.storeMeetingChunk(ada, meetingId, { session: started.session, track: "mixed", index: 0 }, new Uint8Array(wav));
+    await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { mixed: 1 }, durationMs: 10_000, language: "de" });
+    await meetings.meetingJob(meetingId);
+    assert.ok(seen.length >= 3, String(seen.length));
+    assert.deepEqual(seen.map((p) => p.share), seen.map((_, i) => i / seen.length));
+  } finally {
+    fakeWhisper.asked = async () => {};
+    if (limit === undefined) delete process.env.WHISPER_UPLOAD_MAX_MB;
+    else process.env.WHISPER_UPLOAD_MAX_MB = limit;
+  }
 });
 
 test("the workspace glossary goes to the speech recognition; owners change it", async () => {

@@ -9097,7 +9097,7 @@ export default function WorkspaceApp({
                               download: true,
                               // The PDF templates (#1206) of the workspace, of a database also its own.
                               templates: kind === "database" ? { databaseId: id } : { workspaceId: workspace_id },
-                              run: (options, templateId) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId),
+                              run: (options, templateId, watch) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId, watch),
                             });
                           }}
                         >

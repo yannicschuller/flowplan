@@ -74,9 +74,11 @@ import {
   matchMembers,
   normalizeLevels,
   silentSourceOf,
+  transcribingText,
   transcriptEditableByDefault,
   withGlossaryEntry,
   type Levels,
+  type TranscriptionProgress,
 } from "@/lib/meeting-ui";
 import {
   clearTranscript,
@@ -135,6 +137,7 @@ type Status = {
   resultsReady?: boolean;
   consentRequired: boolean;
   transcription: boolean;
+  progress?: TranscriptionProgress | null;
   [key: string]: unknown;
 };
 type Settings = {
@@ -1014,6 +1017,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               <span className="meeting-timer" role="timer">{formatTimestamp(recording.elapsedMs / 1000)}</span>
               <span className="muted meeting-record-state">
                 {phaseText}
+                {recording.phase === "uploading" && recording.pending > 1 && ` · ${t(`noch ${recording.pending} Teile`, `${recording.pending} pieces left`)}`}
                 {offlineText}
                 {recording.limitMs && recording.limitMs < 2 * 60 * 60_000
                   ? ` · ${t(`höchstens ${Math.floor(recording.limitMs / 60_000)} Min.`, `at most ${Math.floor(recording.limitMs / 60_000)} min`)}`
@@ -1068,7 +1072,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           ) : calm.kind === "busy" ? (
             <span className="muted meeting-record-state">
               <span className="meeting-spinner" aria-hidden />
-              {busyText}
+              {status?.status === "transcribing" ? transcribingText(status.progress, t) : busyText}
             </span>
           ) : calm.kind === "failed" ? (
             <span className="meeting-status meeting-status-failed" role="alert">

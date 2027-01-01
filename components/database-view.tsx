@@ -5912,7 +5912,7 @@ function DatabaseViewBody({
                       kind: "book",
                       download: true,
                       templates: { workspaceId: page.workspace_id, databaseId: page.id },
-                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+                      run: (options, templateId, watch) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId, watch),
                     });
                   }
                 : undefined

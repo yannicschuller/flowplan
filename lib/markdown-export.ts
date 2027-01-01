@@ -66,6 +66,7 @@ import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { uploadSource } from "./storage";
 import { offThread, type PoolJobOptions } from "./worker-pool";
+import { exportStep } from "./export-steps";
 import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
 import { withLiveFileNames } from "./file-live-names-server";
@@ -852,7 +853,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (!patterns.has(journalId)) patterns.set(journalId, journalDayTitlePattern(journalId));
     return patterns.get(journalId)!;
   };
-  for (const page of selected) {
+  for (const [at, page] of selected.entries()) {
+    await exportStep(at + 1, selected.length);
     const path = paths.get(page.id)!,
       ctx = context(path, page);
     // Pages have frontmatter for their aliases, tags and properties (as

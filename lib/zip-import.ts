@@ -7,9 +7,9 @@ import { HttpError } from "./auth";
 import { requireMember, spaceRole } from "./permissions";
 import { LAZY_ZIP_TEXT, LAZY_ZIP_TOTAL, readZip, readZipFile } from "./archive";
 import { extractZipEntry, writeImportedFile, zipText, type ZipData } from "./zip-file";
-import { importRun } from "./importers/batches";
+import { BATCH_MS, importRun } from "./importers/batches";
 import { importScratchDir } from "./importers/upload";
-import { jobProgress } from "./background-jobs";
+import { jobProgress, jobStopPoint, jobWrites } from "./background-jobs";
 import { decodeName, nameKey } from "./zip-names";
 import { createPage } from "./seed";
 import { storedDocument } from "./document-server";
@@ -134,6 +134,7 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
       let part = 0;
       for (const inner of entries.values()) {
         if (Buffer.isBuffer(inner) || !inner.zip) continue;
+        await jobStopPoint();
         const path = resolve(scratch(), `part-${++part}.zip`);
         await extractZipEntry(inner.zip, path);
         const read = await readZipFile(path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text });
@@ -411,6 +412,20 @@ export async function importZip(
   }
 }
 
+// Reading the files holds the thread: between two of them, every BATCH_MS a
+// turn of the event loop for everybody else's requests, among them the one
+// that cancels this import (lib/background-jobs.ts).
+function readingTurns() {
+  let since = performance.now();
+  return async (share?: number) => {
+    if (performance.now() - since < BATCH_MS) return;
+    await new Promise((resolve) => setImmediate(resolve));
+    await jobStopPoint();
+    if (share !== undefined) await jobProgress(share);
+    since = performance.now();
+  };
+}
+
 type ZipResult = { rootIds: string[]; pages: number; folders?: number; databases: number; whiteboards: number; rows: number; files: number; report?: ReportSummary };
 async function importEntries(user: Identity, workspaceId: string, spaceId: string, entries: Map<string, ZipData>): Promise<ZipResult> {
   // An Obsidian vault (its settings folder): wikilinks, embeds, folder
@@ -430,7 +445,9 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const text = (path: string) => zipText(entries.get(path)!).replace(/^﻿/, "");
   // A drawing of Obsidian's Excalidraw plugin (#935) is a whiteboard.
   const isDrawing = (path: string) => /\.md$/i.test(path) && isExcalidrawMarkdown(path, text(path));
+  const turn = readingTurns();
   for (const path of entries.keys()) {
+    await turn();
     const kind = /\.md$/i.test(path)
       ? isDrawing(path)
         ? "whiteboard"
@@ -464,8 +481,11 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     if (!htmlPages.has(path)) htmlPages.set(path, notionHtmlPage(text(path)));
     return htmlPages.get(path)!;
   };
-  for (const node of nodes.values())
+  let readPages = 0;
+  for (const node of nodes.values()) {
+    await turn((0.1 * readPages++) / nodes.size);
     if (node.kind === "document" && isHtml(node.path)) node.title = (htmlPage(node.path).title || node.title).slice(0, 500);
+  }
   // The file of each document (record pages leave the list of nodes below).
   const documentPath = new Map([...nodes.values()].filter((node) => node.kind === "document").map((node) => [node.key, node.path]));
   const layout = flowplanLayout(entries, nodes, text);
@@ -528,6 +548,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   };
   const csvRows = (path: string) => (layout ? flowplanCsv(text(path)) : Papa.parse<string[]>(text(path), { skipEmptyLines: true }).data);
   for (const [database, keys] of rowPages) {
+    await turn();
     const path = nodes.get(database)?.path;
     if (!path || !keys.length) continue;
     const [header = [], ...records] = csvRows(path);
@@ -595,7 +616,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const boards = new Map<string, ImportedBoard>();
   const drawingProblems = new Map<string, DrawingProblem[]>();
   const drawingFile = zipDrawingFiles(entries);
-  for (const node of nodes.values())
+  for (const node of nodes.values()) {
+    await turn();
     if (node.kind === "whiteboard" && /\.md$/i.test(node.path)) {
       const read = excalidrawNoteBoard(text(node.path), drawingFile(node.path));
       if ("error" in read) {
@@ -621,7 +643,10 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           items: [{ id: "n", type: "sticky", x: 0, y: 0, w: 320, h: 160, text: `${posix.basename(node.path)}: ${error.message}`, fill: "#ffc9c9", fontSize: 14 }],
         });
       }
+  }
   const journals = new Set([...days.values()].filter((d) => !d.skip).map((d) => d.journal));
+  // From here on the import changes the space: no cancelling any more.
+  await jobWrites();
   // Written in short transactions (lib/importers/batches.ts): other
   // requests write in between; a failure deletes what was made so far.
   // Documents and records are converted outside of them.
@@ -771,7 +796,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const allRows: { rid: string; pid: string; title: string; cells: Record<string, unknown>; relations: { field: string; items: RelationItem[] }[] }[] = [];
     let converted = 0;
     for (const node of ordered) {
-      await jobProgress(0.3 + (0.5 * converted) / ordered.length, { phase: "write", done: converted++, total: ordered.length });
+      await jobProgress(0.3 + (0.5 * converted) / ordered.length, { phase: "prepare", done: converted++, total: ordered.length });
       const pid = pageIds.get(node.key)!;
       if (node.kind === "whiteboard") {
         await batches.step(async () => {

@@ -26,6 +26,8 @@ Seiten, Datenbanken und ganze Bereiche als Markdown, HTML, Word, PDF oder E-Book
 
 Der Export berücksichtigt Leserechte und enthält alle Einträge unabhängig von Ansichtsfiltern. Formeln und Mermaid bleiben als Quelltext erhalten. Je Konto laufen höchstens zwei Exporte oder Importe zugleich, siehe [Importieren](/import-export-versions#importieren). {since=0.11.5}
 
+{since=0.18.0} Ein Bereich, eine Seite mit Unterseiten, mehrere Einträge und das [Archiv des Arbeitsbereichs](/import-export-versions) entstehen im Hintergrund. Der Dialog zeigt, bei welcher Seite der Export ist; **Abbrechen** beendet ihn. Schließt du den Dialog, läuft der Export weiter, und eine Meldung bietet die Datei an, sobald sie fertig ist. Die fertige Datei gehört nur dir; einige Minuten nach dem Herunterladen wird sie gelöscht, ungenutzt nach einer Stunde. Skripte mit einem API-Token bekommen die Datei wie bisher direkt als Antwort.
+
 **Beschriftungen in Markdown**: Die [Beschriftung](/formatting#beschriftungen) eines Bildes wird zu seinem Titel, die einer Tabelle zu einer Zeile `Table: …` darunter (wie in Pandoc), die eines Codeblocks zu `Listing: …`:
 
     ![Alternativtext](<assets/logo.png> "Das Flowplan-Logo")

@@ -3,7 +3,7 @@ import { checkOrigin, HttpError } from "@/lib/auth";
 import { exportNativePdf, type NativePdfSelection } from "@/lib/export-native-pdf";
 import { exportTemplatePdf } from "@/lib/pdf-template-render";
 import { pdfSelectionChecks, pdfSelectionFields, pdfSelectionOf } from "@/lib/pdf-files";
-import { attachment, exportRoute, jsonBody, selection, uuid } from "@/lib/export-route";
+import { attachment, jsonBody, largeExportRoute, selection, uuid } from "@/lib/export-route";
 import { printOptionsFromQuery, printOptionsOf, type PrintOptions } from "@/lib/print-options";
 import type { Identity } from "@/lib/types";
 import type { PoolJobOptions } from "@/lib/worker-pool";
@@ -23,17 +23,17 @@ export const dynamic = "force-dynamic";
 // `template` (GET) / `templateId` (POST): a PDF template (#1206,
 // lib/pdf-template-render.ts) instead of the standard layout – for a page,
 // a record, chosen records or a view; the print options do not apply.
-async function pdf(user: Identity, chosen: NativePdfSelection, print: PrintOptions, job: PoolJobOptions, templateId?: string) {
+const pdf = (user: Identity, chosen: NativePdfSelection, print: PrintOptions, templateId?: string) => async (job: PoolJobOptions) => {
   const result = await trackJob(user, "export", "PDF", () => (templateId ? exportTemplatePdf(user, { ...chosen, templateId }, job) : exportNativePdf(user, chosen, print, job)));
   return attachment(result.bytes, result.name, "application/pdf", "pdf");
-}
+};
 
-export const GET = exportRoute(async (user, query, job) => {
+export const GET = largeExportRoute("PDF", async (user, query) => {
   const base = selection(query);
   const row = query.get("row"),
     view = query.get("view");
   if (row && view) throw new HttpError(400, "Entweder einen Eintrag oder eine Ansicht exportieren.");
-  return await pdf(
+  return pdf(
     user,
     {
       ...base,
@@ -41,7 +41,6 @@ export const GET = exportRoute(async (user, query, job) => {
       view: view ? { id: z.string().min(1).max(64).parse(view), query: (query.get("q") || "").slice(0, 200) } : undefined,
     },
     printOptionsFromQuery(query.get("print")),
-    job,
     query.get("template") ? uuid.parse(query.get("template")) : undefined,
   );
 });
@@ -49,14 +48,8 @@ export const GET = exportRoute(async (user, query, job) => {
 const body = pdfSelectionChecks(z.object(pdfSelectionFields).strict());
 const MAX_BODY = 64_000;
 
-export const POST = exportRoute(async (user, _query, job, req) => {
+export const POST = largeExportRoute("PDF", async (user, _query, req) => {
   await checkOrigin(req);
   const o = body.parse(await jsonBody(req, MAX_BODY));
-  return await pdf(
-    user,
-    pdfSelectionOf(o),
-    printOptionsOf(o.print),
-    job,
-    o.templateId,
-  );
+  return pdf(user, pdfSelectionOf(o), printOptionsOf(o.print), o.templateId);
 });

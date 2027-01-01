@@ -93,6 +93,8 @@ Back up `uploads/` and `web-push-keys.json` as well.
 
 **Settings → Instance → Storage & backup → Backup** shows an overview of the scheduled backup and lists the existing backups of each target with **Verify** and **Restore** – see [Restore from the list](/restore#restore-from-the-list). {since=0.16.0}
 
+**Back up now** keeps running without the open page; the card shows step and time. {since=0.18.0}
+
 With **PostgreSQL**, scheduled backups and **Back up now** become `pg_dump` archives (`flowplan-….dump`) and Litestream is not used; targets, encryption and retention stay the same. See [Backups with pg_dump](/postgresql#backups-with-pg-dump).
 
 The content archive under **Settings → Import & export → Export → Workspace as ZIP** backs up a workspace but does not replace an instance backup with accounts and permissions.
@@ -111,7 +113,7 @@ The scheduled backup can also go to a server of your own – a NAS, a backup ser
 
 The SFTP backup runs with every scheduled backup (daily or hourly; **Scheduled database backup** must be on); **Back up now** in the SFTP target transfers right away. The last transfer and the last error are shown below it and in the status line at the top.
 
-**Back up now** keeps running in the background even when you close the page; while it runs, the card shows the step, the progress (files and megabytes) and the time so far – after a reload or on another device too. Only one SFTP backup runs at a time: a scheduled one is skipped while another is running. **Space on the SFTP target** shows the free space when the server reports it (`statvfs@openssh.com`, e.g. OpenSSH or a Storage Box), otherwise only what the backups take in the folder. {since=0.14.1}
+**Back up now** keeps running in the background even when you close the page; the card shows the step, the progress (files and megabytes) and the time so far – on another device too. Only one SFTP backup runs at a time; a scheduled one is skipped meanwhile. **Space on the SFTP target** shows the free space when the server reports it (`statvfs@openssh.com`, e.g. OpenSSH or a Storage Box), otherwise only what the backups take in the folder. {since=0.14.1}
 
 **Set up a backup target …** on the card guides you through the same step by step while no target is set up – with a preset for the **Hetzner Storage Box**: the user (`u123456` or the sub-account `u123456-sub1`) gives server and port 23; for a sub-account, **SSH support** and **External reachability** must be on. Put the public key on the box with `install-ssh-key` or `ssh-copy-id -p 23 -s`. Then the host key, a test with the free space, the schedule and, if you like, the first backup right away. {since=0.14.1}
 
