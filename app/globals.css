@@ -6219,9 +6219,8 @@ button.check-display {
   animation: fade-in var(--motion-fast) var(--ease-standard);
 }
 /* A sheet dragged down (components/sheet-gesture.ts): the tint moves to a
-   layer of its own without a filter, which fades with the drag; the blurred
-   layer keeps its opacity, so the blur is not composited again on every
-   move (#777). */
+   layer of its own, which fades with the drag; the layer around it keeps its
+   opacity, so nothing it filters is composited again on every move (#777). */
 .modal-overlay[data-sheet-scrim] {
   background: transparent;
 }
