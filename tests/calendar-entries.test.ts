@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
-import { act, mount } from "./helpers/react-page";
+import { act, mount, pass } from "./helpers/react-page";
 import type { Field, Row, View } from "../lib/types";
 
 const { calendarDays, calendarRange, calendarRanges, rangeOnDay } = await import("../lib/database-calendar");
@@ -116,5 +116,27 @@ test("a week of timed entries reads each record's dates a few times, not once pe
   reads = 0;
   await draw({ onOpen() {} });
   assert.ok(reads <= rows.length, `${reads} reads of ${rows.length} records' dates in one render`);
+  await page.end();
+});
+
+test("records without a date are drawn a hundred at a time", async () => {
+  const rows = Array.from({ length: 230 }, (_, i) => row(`Ohne ${i}`, {}));
+  const page = mount();
+  await page.draw(
+    createElement(DatabaseCalendar as never, { rows, fields, view, version: 1, pageId: "p", editable: true, viewEditable: true, onOpen() {}, onCreate: async () => {}, onSchedule: async () => {}, onView: async () => {} } as never),
+  );
+  const drawn = () => page.host.querySelectorAll(".calendar-unscheduled").length;
+  const more = () => page.host.querySelector<HTMLButtonElement>(".undated > .more-rows");
+  assert.equal(drawn(), 100);
+  assert.match(more()!.textContent!, /100.*130/);
+  // The keyboard goes on with the first record that came.
+  more()!.focus();
+  await act(async () => more()!.click());
+  await pass(60);
+  assert.equal(drawn(), 200);
+  assert.equal(document.activeElement?.textContent, "Ohne 100");
+  await act(async () => more()!.click());
+  assert.equal(drawn(), 230);
+  assert.equal(more(), null);
   await page.end();
 });

@@ -74,6 +74,8 @@ import { announce } from "@/lib/announce";
 import { opensKeyboard } from "./dialog-focus";
 import { firstField, focusSoon } from "./focus-after";
 
+// Records without a date drawn at once; more follow with a button.
+const UNDATED_STEP = 100;
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
   row: Row;
@@ -754,7 +756,8 @@ export default function DatabaseCalendar({
     const month = dayText(date, LOCALE_TAG, { month: "long", year: "numeric" });
     announce(config.mode === "month" ? month : config.mode === "week" ? `${t("Kalenderwoche", "Calendar week")} ${weekOf(date)}, ${month}` : dayLabel(date));
   }
-  const undated = rows.filter((r) => !ranges.get(r.id));
+  const undated = useMemo(() => rows.filter((r) => !ranges.get(r.id)), [rows, ranges]);
+  const [undatedLimit, setUndatedLimit] = useState(UNDATED_STEP);
   const unscheduleTarget =
     chipDrag ??
     (drag?.operation === "move-time" && (drag.moved || drag.unschedule) && clearable(drag.row) ? { row: drag.row, over: !!drag.unschedule } : null);
@@ -1417,6 +1420,7 @@ export default function DatabaseCalendar({
                 </p>
               )}
               {undated
+                .slice(0, undatedLimit)
                 .map((r) => (
                   <div className="calendar-unscheduled" key={r.id}>
                     <button onClick={() => openRow(r.id)}>{title(r)}</button>
@@ -1432,6 +1436,20 @@ export default function DatabaseCalendar({
                     )}
                   </div>
                 ))}
+              {undated.length > undatedLimit && (
+                <button
+                  type="button"
+                  className="text-button more-rows"
+                  onClick={() => {
+                    // On with the first one that was not there before.
+                    const zone = unscheduleZone.current;
+                    setUndatedLimit(undatedLimit + UNDATED_STEP);
+                    focusSoon(() => zone?.querySelectorAll(".calendar-unscheduled")[undatedLimit]?.querySelector("button"));
+                  }}
+                >
+                  {t(`Weitere ${Math.min(undated.length - undatedLimit, UNDATED_STEP)} von ${undated.length - undatedLimit} anzeigen`, `Show ${Math.min(undated.length - undatedLimit, UNDATED_STEP)} more of ${undated.length - undatedLimit}`)}
+                </button>
+              )}
             </div>
           )}
         </>
