@@ -2,7 +2,7 @@
 // middle, over the screen one is on, instead of its database taking that
 // screen's place. Without React, for the Flowlets' plain DOM code;
 // components/record-over-host.tsx shows it.
-import type { RelatedTarget } from "./related-record";
+import type { RelatedTarget } from "./use-related-record";
 
 // Not "flowplan:record-over": that one is a record dragged over the sidebar
 // (components/pointer-drag.ts).

@@ -8364,7 +8364,7 @@ const databaseScenes: Scene[] = [
     id: "home-record-over",
     group: "Pages",
     title: "Start page: a record shown over it",
-    covers: ["components/record-over-host.tsx", "components/record-over.ts", "components/related-record.tsx"],
+    covers: ["components/record-over-host.tsx", "components/record-over.ts", "components/related-record.tsx", "components/use-related-record.ts"],
     steps: async (page, ctx) => {
       await withHomeLayout(ctx, [{ id: "records", kind: "database", size: "m", config: { pageId: ctx.ids.databaseId } }, { id: "notes", kind: "notes", size: "s", config: {} }], async () => {
         await ctx.open("#home");
