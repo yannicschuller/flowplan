@@ -63,6 +63,8 @@ const mayHaveExtras = (mail: ParsedMail) =>
   mail.headers.some((h) => h.key.toLowerCase() === "list-unsubscribe") || mail.attachments.some((a) => /^text\/calendar\b/i.test(a.mimeType) || /\.ics$/i.test(a.filename ?? ""));
 
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+// Fields one writes in.
+const WRITING = ':is(input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"])';
 const who = (a: { name?: string; address: string } | null | undefined) => (a ? (a.name ? `${a.name} <${a.address}>` : a.address) : "");
 
 function base64(bytes: Uint8Array) {
@@ -144,7 +146,8 @@ export function MailReader({
       .then((parsed) => {
         if (!live) return;
         setMail(parsed);
-        if (focusOnLoad) requestAnimationFrame(() => heading.current?.focus({ preventScroll: !embedded }));
+        // Not out of a field someone writes in meanwhile (the search, a new mail).
+        if (focusOnLoad) requestAnimationFrame(() => document.activeElement?.matches(WRITING) || heading.current?.focus({ preventScroll: !embedded }));
       })
       .catch((e) => live && setError(e));
     return () => {

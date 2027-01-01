@@ -106,6 +106,8 @@ test("a card's icon lines up with the title's first line and keeps a gap", async
 test("the links of a record stand beside the button that opens it, in every view", async ({ page }, info) => {
   test.setTimeout(120_000);
   const phone = info.project.name === "mobile";
+  // The table as cards, as a phone shows it (playwright.config.ts asks for the table).
+  await page.addInitScript(() => localStorage.removeItem("flowplan-phone-table"));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

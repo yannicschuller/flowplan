@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Bricht ein großer Import ab, siehst du jetzt, wie weit er kam. Bisher verschwand die Meldung mit dem Fortschrittsfenster. Mail: Lädt eine geöffnete Mail noch, während du schon im Suchfeld schreibst, bleibt der Cursor dort.",
+  "en": "When a large import breaks off, you now see how far it got. Before, the message went away with the progress window. Mail: if an opened mail is still loading while you already type in the search field, the cursor stays there.",
+  "fr": "Si une importation volumineuse s’interrompt, vous voyez maintenant jusqu’où elle est allée. Jusqu’ici, le message disparaissait avec la fenêtre de progression. E-mail : si un message ouvert se charge encore pendant que vous écrivez dans le champ de recherche, le curseur y reste.",
+  "zh": "大型导入中断时，现在会显示已完成到哪里。此前，提示消息会随进度窗口一起消失。邮件：打开的邮件仍在加载而你已在搜索框中输入时，光标会留在搜索框中。",
+  "issues": [
+    2081
+  ]
+}

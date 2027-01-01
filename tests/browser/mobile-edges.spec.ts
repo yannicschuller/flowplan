@@ -89,6 +89,8 @@ test("toast, save pill and focus bar keep above the tab bar and the home indicat
 
 // The message lay on the last entries of a menu or dialog, which stands at
 // the same edge (#2081).
+// As the toast finds it (components/toast.tsx).
+const SHEET = ".modal-sheet, .menu-sheet";
 test("a toast covers no entry of an open sheet: it stands above it, over a tall one at the top of the screen", async ({ page, context }, info) => {
   test.skip(info.project.name !== "mobile", "Sheets are a phone matter.");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -105,10 +107,10 @@ test("a toast covers no entry of an open sheet: it stands above it, over a tall 
   await copyLink();
   await expect.poll(async () => (await edges(page, ".toast")).bottom).toBeLessThan(100);
   await openPageMenu(page);
-  await expect(page.locator(".menu-sheet")).toBeVisible();
+  await expect(page.locator(SHEET)).toBeVisible();
   await expect
     .poll(async () => {
-      const [message, sheet] = [await edges(page, ".toast"), await edges(page, ".menu-sheet")];
+      const [message, sheet] = [await edges(page, ".toast"), await edges(page, SHEET)];
       return Math.round(message.bottom - sheet.height);
     })
     .toBe(8);
@@ -122,7 +124,7 @@ test("a toast covers no entry of an open sheet: it stands above it, over a tall 
   await page.setViewportSize({ width: 390, height: 400 });
   await copyLink();
   await openPageMenu(page);
-  await expect(page.locator(".menu-sheet")).toBeVisible();
+  await expect(page.locator(SHEET)).toBeVisible();
   await expect.poll(async () => Math.round((await edges(page, ".toast")).top)).toBe(8);
   const last = page.getByRole("menuitem").last();
   await last.scrollIntoViewIfNeeded();

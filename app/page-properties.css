@@ -1157,7 +1157,8 @@ button.page-tag:focus-visible,
    lines further apart, so no area covers the next. */
 @media (max-width: 767.98px), (pointer: coarse) {
   .search-tokens {
-    row-gap: 14px;
+    gap: 14px;
+    padding-block: 4px 12px;
   }
   .search-token-remove {
     width: var(--control-touch);
