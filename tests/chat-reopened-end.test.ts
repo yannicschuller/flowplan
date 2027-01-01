@@ -72,7 +72,15 @@ const channel = { get unread() { return unread; }, id: CHANNEL, kind: "channel",
 let newerTakes = 30;
 // Answers wait until the test lets them through.
 let held: PromiseWithResolvers<void> | null = null;
-globalThis.fetch = (async (url: string) => {
+// How far one has read, as it was sent, and whether the server takes it.
+const marks: number[] = [];
+let takesMarks = true;
+globalThis.fetch = (async (url: string, init?: RequestInit) => {
+  const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+  if (body.action === "chat.read") {
+    marks.push(body.seq);
+    return Response.json(takesMarks ? {} : { error: "x" }, { status: takesMarks ? 200 : 503 });
+  }
   const { pathname, searchParams: q } = new URL(url, "https://flowplan.test");
   // On its way: what is there meanwhile is drawn.
   await new Promise((done) => setTimeout(done, q.has("after") ? newerTakes : 30));
@@ -208,4 +216,25 @@ test("back in a conversation one just left: at its end at once, then at the \"Ne
   await fourth.until(253);
   assert.equal(Math.round(fourth.box.querySelector(".chat-new-line")!.getBoundingClientRect().top), 8);
   await fourth.leave();
+});
+
+test("a read mark the server did not take is sent again when the tab is shown", async (t) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  t.after(() => act(async () => root.unmount()));
+  const settle = (ms: number) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+  const shown = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  unread = 0;
+  marks.length = 0;
+  takesMarks = false;
+  await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: null, pane: false, onBack: null })));
+  for (const end = Date.now() + 10_000; !marks.length && Date.now() < end; ) await settle(50);
+  const newest = stored.length;
+  assert.deepEqual(marks, [newest]);
+  takesMarks = true;
+  await shown();
+  await settle(20);
+  await shown();
+  assert.deepEqual(marks, [newest, newest]);
 });

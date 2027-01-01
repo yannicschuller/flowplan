@@ -385,7 +385,11 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     if (seq === null || (conv.channel && conv.channel.unread === 0 && readSent.current > 0)) return;
     readSent.current = seq;
     patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0, readSeq: seq });
-    void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {});
+    void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {
+      // Not stored: the server's count holds again, and it is said once more.
+      readSent.current = 0;
+      patchConversation(ctx.workspaceId, channelId, { readSeq: 0 });
+    });
   }, [conv.fresh, conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
   useEffect(() => {
     const timer = window.setTimeout(markRead, 600);

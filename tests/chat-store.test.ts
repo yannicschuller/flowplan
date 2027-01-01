@@ -74,18 +74,28 @@ test("read on another device, a new conversation and one no longer there come wi
   assert.deepEqual(asked, ["d"]);
 });
 
-test("read here while the answer is on its way: it stays read", async () => {
-  Object.assign(stored[0], { lastSeq: 3, unread: 1 });
-  const held = Promise.withResolvers<void>();
-  gate = held.promise;
-  said(["a"]);
-  await settle(900);
-  patchConversation("w1", "a", { unread: 0, mentions: 0, readSeq: 3 });
-  Object.assign(stored[0], { readSeq: 3, unread: 0 });
-  gate = null;
-  held.resolve();
-  await settle();
-  assert.equal(conversationOf("w1", "a")?.unread, 0);
+test("read here while an answer is on its way: it stays read, unless the server never hears of it", async () => {
+  for (const ask of [() => said(["a"]), () => loadChatList("w1")]) {
+    const seq = ++stored[0].lastSeq;
+    stored[0].unread = 1;
+    const held = Promise.withResolvers<void>();
+    gate = held.promise;
+    void ask();
+    await settle(900);
+    patchConversation("w1", "a", { unread: 0, mentions: 0, readSeq: seq });
+    gate = null;
+    held.resolve();
+    await settle();
+    assert.equal(conversationOf("w1", "a")?.unread, 0);
+    Object.assign(stored[0], { readSeq: seq, unread: 0 });
+  }
+  const seq = ++stored[0].lastSeq;
+  stored[0].unread = 1;
+  patchConversation("w1", "a", { unread: 0, mentions: 0, readSeq: seq });
+  patchConversation("w1", "a", { readSeq: 0 });
+  await act(() => loadChatList("w1"));
+  assert.equal(conversationOf("w1", "a")?.unread, 1);
+  Object.assign(stored[0], { readSeq: seq, unread: 0 });
 });
 
 test("the whole list after a reconnect, when asked for, and when asking by id failed", async () => {

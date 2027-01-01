@@ -46,21 +46,16 @@ function load(workspaceId: string, asked: Asked, anew = false): Promise<void> {
     entry.again = both(entry.again, asked);
     return entry.loading;
   }
-  const known = entry.list;
-  const only = known && asked !== "all" && asked.size <= CHANNELS_ASKED && Date.now() - entry.full < FULL_EVERY_MS ? [...asked] : null;
+  const only = entry.list && asked !== "all" && asked.size <= CHANNELS_ASKED && Date.now() - entry.full < FULL_EVERY_MS ? [...asked] : null;
   entry.loading = (async () => {
     const url = `/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`;
     try {
-      if (only) {
-        const part = await api<ChatList & { order: ChannelPlace[] }>(`${url}&ids=${only.join(",")}`);
-        // entry.list, not `known`: changed here meanwhile (patchConversation).
-        const { list, also } = withConversations(entry.list ?? known!, part);
-        entry.list = list;
-        if (also.length) entry.again = both(entry.again, new Set(also));
-      } else {
-        entry.list = await api<ChatList>(url);
-        entry.full = Date.now();
-      }
+      const answer = await api<ChatList & { order?: ChannelPlace[] }>(only ? `${url}&ids=${only.join(",")}` : url);
+      // entry.list, not `known`: changed here meanwhile (patchConversation).
+      const { list, also } = withConversations(entry.list, answer);
+      entry.list = list;
+      if (also.length) entry.again = both(entry.again, new Set(also));
+      if (!only) entry.full = Date.now();
       entry.error = null;
     } catch (error) {
       entry.error = error;

@@ -234,10 +234,12 @@ const readHere = <C extends Listed>(had: C | undefined, now: C): C => (had && ha
 // The list with the conversations asked for by id (`part`) in their place,
 // without those the person no longer reads, and `also`: the ids of others
 // that changed meanwhile, or that are new here, still to be asked for.
-export function withConversations<C extends Listed, L extends { channels: C[]; direct: C[] }>(list: L, part: L & { order: ChannelPlace[] }): { list: L; also: string[] } {
-  const { order, ...rest } = part;
-  const fresh = new Map([...part.channels, ...part.direct].map((c) => [c.id, c]));
-  const known = new Map([...list.channels, ...list.direct].map((c) => [c.id, c]));
+// Without `order` it is the whole list.
+export function withConversations<C extends Listed, L extends { channels: C[]; direct: C[] }>(list: L | null, part: L & { order?: ChannelPlace[] }): { list: L; also: string[] } {
+  const all = [...part.channels, ...part.direct];
+  const { order = all.map((c): ChannelPlace => [c.id, c.lastSeq, c.readSeq]), ...rest } = part;
+  const fresh = new Map(all.map((c) => [c.id, c]));
+  const known = new Map([...(list?.channels ?? []), ...(list?.direct ?? [])].map((c) => [c.id, c]));
   const shown: C[] = [];
   const also: string[] = [];
   for (const [id, lastSeq, readSeq] of order) {
@@ -247,7 +249,7 @@ export function withConversations<C extends Listed, L extends { channels: C[]; d
     if (c) shown.push(c);
     if (!c || (now ? !!had && had.readSeq > c.readSeq : c.lastSeq !== lastSeq || c.readSeq !== readSeq)) also.push(id);
   }
-  return { list: { ...list, ...rest, channels: shown.filter((c) => c.kind !== "direct"), direct: shown.filter((c) => c.kind === "direct") }, also };
+  return { list: { ...list!, ...rest, channels: shown.filter((c) => c.kind !== "direct"), direct: shown.filter((c) => c.kind === "direct") }, also };
 }
 export const NOTIFY_LEVELS: readonly NotifyLevel[] = ["all", "mentions", "muted"];
 
