@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Tastatur: In den Leisten von Seiten, Dateien und Office-Editor wechseln die Pfeiltasten zwischen den Knöpfen. Escape schließt erst das Untermenü, dann das Menü. Die Karte einer erwähnten Person öffnet sich auch mit Enter oder Tippen, und breite Tabellen lassen sich beim Lesen scrollen.",
+  "en": "Keyboard: in the bars of pages, files and the office editor, the arrow keys move between the buttons. Escape closes the sub-menu first, then the menu. The card of a mentioned person also opens with Enter or a tap, and wide tables can be scrolled while reading.",
+  "fr": "Clavier : dans les barres des pages, des fichiers et de l’éditeur bureautique, les flèches passent d’un bouton à l’autre. Échap ferme d’abord le sous-menu, puis le menu. La carte d’une personne mentionnée s’ouvre aussi avec Entrée ou en touchant, et les tableaux larges défilent à la lecture.",
+  "zh": "键盘：在页面、文件和 Office 编辑器的工具栏中，可用方向键在按钮之间移动。Esc 先关闭子菜单，再关闭菜单。被提及人员的名片也可以用回车键或点按打开，阅读时可以滚动较宽的表格。",
+  "issues": [
+    2081
+  ]
+}
