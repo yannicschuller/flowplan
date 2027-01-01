@@ -61,6 +61,8 @@ import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
 import { Meeting, MeetingCite, MeetingTranscript } from "@/lib/meeting-schema";
 import { BROWSER_CAPTURE_HINT, MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, citeAria, citeLabel, meetingSegmentIndex, type CitedSegment, type MeetingLanguage, type MeetingPreset, type MeetingTrack } from "@/lib/meeting-core";
+import { isCancelled } from "@/lib/progress-fetch";
+import { UploadBar } from "./upload-bar";
 import { MeetingRecorder, activeRecorder, getJson, postJson, systemAudioSupport, uploadMeetingFiles, type RecorderState } from "@/lib/meeting-recorder";
 import {
   calmState,
@@ -239,6 +241,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [silent, setSilent] = useState<MeetingTrack | null>(null);
   const [notice, setNotice] = useState("");
   const [upload, setUpload] = useState<number | null>(null);
+  const uploading = useRef<AbortController | null>(null);
   const [hover, setHover] = useState<{ text: string; label: string; x: number; y: number } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ text: string; sids: string[] } | null>(null);
@@ -550,15 +553,17 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     setConsentOpen(false);
     // Two files: the first is the microphone, the second the call.
     const chosen: Partial<Record<MeetingTrack, File>> = picked.length === 2 ? { me: picked[0], others: picked[1] } : { mixed: picked[0] };
+    const control = new AbortController();
+    uploading.current = control;
     setUpload(0);
     try {
-      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, setUpload);
-      await load();
+      await uploadMeetingFiles({ meetingId, pageId: context.pageId, rowId: context.rowId, consent, language: spoken, files: chosen }, { signal: control.signal, onProgress: setUpload });
     } catch (error) {
-      handle(error);
-    } finally {
-      setUpload(null);
+      if (!isCancelled(error)) handle(error);
     }
+    // Also after a cancel: the block is as it was before.
+    await load();
+    setUpload(null);
   };
   const playConsent = () => {
     if (typeof speechSynthesis === "undefined") return;
@@ -1050,7 +1055,14 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               </span>
             </>
           ) : upload !== null ? (
-            <span className="muted meeting-record-state">{t(`Wird hochgeladen … ${Math.round(upload * 100)} %`, `Uploading … ${Math.round(upload * 100)} %`)}</span>
+            <span className="muted meeting-record-state">
+              <UploadBar share={upload} label={t("Aufnahme hochladen", "Upload recording")} text={`${Math.round(upload * 100)} %`} />
+              {t(`Wird hochgeladen … ${Math.round(upload * 100)} %`, `Uploading … ${Math.round(upload * 100)} %`)}
+              {/* Everything is there: what follows is the transcription. */}
+              <button type="button" className="text-button" disabled={upload >= 1} onClick={() => uploading.current?.abort()}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+            </span>
           ) : calm.kind === "busy" ? (
             <span className="muted meeting-record-state">
               <span className="meeting-spinner" aria-hidden />

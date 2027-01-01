@@ -243,6 +243,8 @@ export type MeetingSession = {
   device?: MeetingTrack[];
   // The longest this recording may be for the person who records (#817).
   limitMs?: number;
+  // While recording: how the meeting stood before, for one given up.
+  before?: { status: string; error: string | null; detail: string | null };
   // Transcribed again from the kept audio (retranscribe); corrected
   // passages stay unless `keepEdited` is false.
   source?: "kept";
@@ -544,6 +546,7 @@ export async function startMeetingSession(user: Identity, input: unknown, kind: 
     const n = sessions.reduce((max, s) => Math.max(max, s.n), 0) + 1;
     const live = !!b.live && kind === "audio" && !!limits?.live;
     const limitMs = limits ? limits.recordingMaxMinutes * 60_000 : undefined;
+    const open = sessionsOf(row).find((s) => s.state === "recording");
     const session: MeetingSession = {
       n,
       offsetMs,
@@ -559,6 +562,7 @@ export async function startMeetingSession(user: Identity, input: unknown, kind: 
       ...(live ? { live: true } : {}),
       ...(b.device?.length && b.tracks.includes("me") ? { device: b.device } : {}),
       ...(limitMs !== undefined ? { limitMs } : {}),
+      before: open ? open.before : { status: row.status, error: row.error, detail: row.error_detail },
     };
     sessions.push(session);
     await run(
@@ -688,6 +692,7 @@ export async function finishMeetingSession(user: Identity, meetingId: string, in
     own.parts = Object.fromEntries(own.tracks.map((t) => [t, b.parts[t]!]));
     own.durationMs = Math.round(Math.min(b.durationMs, MEETING_MAX_SECONDS * 1000 - own.offsetMs));
     own.state = "uploaded";
+    delete own.before;
     await closeStaged("meetings", row.id, `${session.n}/`);
     await run(
       "UPDATE meetings SET sessions=?,duration_ms=?,status='transcribing',error=NULL,error_detail=NULL,updated_at=? WHERE id=?",
@@ -698,6 +703,27 @@ export async function finishMeetingSession(user: Identity, meetingId: string, in
     );
   }, user);
   launchProcessing(user, row.id, b.language || languageOfLocale());
+  return await meetingStatus(user, row.id);
+}
+// An upload that was cancelled or failed for good: its session and its pieces
+// go, and the meeting is as it was before. A finished one stays.
+export async function giveUpMeetingSession(user: Identity, meetingId: string, input: unknown) {
+  const n = z.object({ session: z.number().int().min(1) }).parse(input).session;
+  await requireMeetingCaller(user);
+  const { row } = await meetingFor(user, meetingId, true);
+  ownSession(row, user, n);
+  await transaction(async () => {
+    await lockFor(`meeting:${row.id}`);
+    const sessions = sessionsOf((await meetingRow(row.id))!);
+    const own = sessions.find((s) => s.n === n && s.by === user.id);
+    if (own?.state !== "recording") return;
+    const left = sessions.filter((s) => s !== own);
+    const before = own.before ?? { status: left.length ? "done" : "new", error: null, detail: null };
+    await releaseStaged("meetings", row.id, `${n}/`);
+    await run("UPDATE meetings SET sessions=?,status=?,error=?,error_detail=?,updated_at=? WHERE id=?", JSON.stringify(left), before.status, before.error, before.detail, Date.now(), row.id);
+  }, user);
+  const now = sessionsOf((await meetingRow(row.id))!);
+  if (!now.some((s) => s.n === n)) await staged().remove(stagingDir(row.id, n));
   return await meetingStatus(user, row.id);
 }
 // Processing again after an error (staged audio is kept until it worked).

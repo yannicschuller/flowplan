@@ -557,6 +557,36 @@ test("rights: viewers read but do not record, outsiders see nothing, a copied bl
   await assert.rejects(() => meetings.startMeetingSession(ada, { meetingId: id(), pageId, tracks: ["me"] }), /nicht gefunden/);
 });
 
+test("an upload given up: the meeting is as before, its pieces are gone", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Abgebrochen");
+  const staged = async () => (await all("SELECT part FROM staged_uploads WHERE upload_id=?", meetingId)).length;
+  const begin = async () => {
+    const { session } = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["mixed"] });
+    await meetings.storeMeetingChunk(ada, meetingId, { session, track: "mixed", index: 0 }, new Uint8Array([1, 2, 3]));
+    return session;
+  };
+  const session = await begin();
+  assert.equal(await staged(), 1);
+  // Only the person who sends it, and only what is open.
+  await assert.rejects(() => meetings.giveUpMeetingSession(ben, meetingId, { session }), /Berechtigung/);
+  await assert.rejects(() => meetings.giveUpMeetingSession(ada, meetingId, { session: 9 }), /nicht gefunden/);
+  const status = await meetings.giveUpMeetingSession(ada, meetingId, { session });
+  assert.deepEqual([status.status, status.sessions, await staged()], ["new", [], 0]);
+  await assert.rejects(() => meetings.storeMeetingChunk(ada, meetingId, { session, track: "mixed", index: 1 }, new Uint8Array([1])), /nicht gefunden/);
+  // After an earlier recording: that one and its error stay, also when the
+  // start was sent twice.
+  await run("UPDATE meetings SET status='failed',error='Der Dienst antwortet nicht.' WHERE id=?", meetingId);
+  await begin();
+  const again = await begin();
+  const back = await meetings.giveUpMeetingSession(ada, meetingId, { session: again });
+  assert.deepEqual([back.status, back.error, await staged()], ["failed", "Der Dienst antwortet nicht.", 0]);
+  // One that arrived in full stays.
+  await run("UPDATE meetings SET status='new',error=NULL WHERE id=?", meetingId);
+  const { session: whole } = await record(ada, pageId, meetingId, ["mixed"]);
+  const kept = await meetings.giveUpMeetingSession(ada, meetingId, { session: whole });
+  assert.deepEqual([kept.status, kept.sessions.map((s) => s.state)], ["done", ["done"]]);
+});
+
 test("storage quota: pieces beyond the workspace quota are refused", async () => {
   const { pageId, meetingId } = await pageWithMeeting("Quota");
   const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["me"] });
