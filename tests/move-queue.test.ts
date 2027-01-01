@@ -67,11 +67,11 @@ async function database(names: string, view: Partial<View>) {
     // The names in the table.
     order: () => [...page.host.querySelectorAll<HTMLElement>("tr[data-row-id]")].map((el) => nameOf(el.dataset.rowId)).join(""),
     // The server took the oldest move: the records as it has them now.
-    async take() {
+    async take(stored: (view: View) => View = (view) => view) {
       const body = sent[sent.length - answers.length];
       const now = page.now();
       const next = applyRowMove({ page: { id: DATABASE_ID }, database: { fields, views: now.views }, rows: now.rows } as never, body as never) as unknown as { database: { views: View[] }; rows: Row[] };
-      await page.draw({ views: next.database.views, version: now.version + 1, rows: next.rows.map((r) => (r.id === body.rowId && body.group ? { ...r, version: r.version + 1 } : r)) });
+      await page.draw({ views: next.database.views.map(stored), version: now.version + 1, rows: next.rows.map((r) => (r.id === body.rowId && body.group ? { ...r, version: r.version + 1 } : r)) });
       await act(async () => answers.shift()!.resolve({ ok: true, version: now.version + 1, rowVersion: page.now().rows.find((r) => r.id === body.rowId)!.version }));
       await pass();
     },
@@ -197,6 +197,32 @@ test("a setting of the view changed right after a move is saved after it", async
   const [view] = page.sent[1].views as View[];
   assert.deepEqual(view.groupSettings?.order?.slice(0, 2), ['"Aktiv"', '"Offen"']);
   assert.deepEqual(view.groupRowOrder?.['"Aktiv"'], [page.id("A")], "with the card where it went");
+  await page.end();
+});
+
+test("a setting changed right after a move leaves the order the server saved", async () => {
+  // A record this person does not see has its place in it too.
+  const hidden = "00000000-0000-4000-8000-00000000aaaa";
+  const page = await database("AB", board);
+  await page.across("A");
+  await act(async () => page.host.querySelector<HTMLElement>(".board-column .group-move button:last-child")!.click());
+  await page.take((view) => ({ ...view, rowOrder: [hidden, ...view.rowOrder!], groupRowOrder: { ...view.groupRowOrder, '"Aktiv"': [hidden, page.id("A")] } }));
+  const [view] = page.sent[1].views as View[];
+  assert.deepEqual(view.rowOrder, [hidden, page.id("B"), page.id("A")]);
+  assert.deepEqual(view.groupRowOrder?.['"Aktiv"'], [hidden, page.id("A")]);
+  await page.end();
+});
+
+test("a setting changed while a move is refused does not save its order", async () => {
+  const page = await database("AB", board);
+  await page.across("A");
+  await act(async () => page.host.querySelector<HTMLElement>(".board-column .group-move button:last-child")!.click());
+  await page.refuse(new ApiError("Abgelehnt", 403));
+  await until(() => assert.equal(page.sent.length, 2));
+  assert.deepEqual([page.sent[1].action, page.sent[1].version], ["database.update", 1]);
+  const [view] = page.sent[1].views as View[];
+  assert.deepEqual(view.groupSettings?.order?.slice(0, 2), ['"Aktiv"', '"Offen"']);
+  assert.deepEqual([view.rowOrder, view.groupRowOrder], [undefined, undefined]);
   await page.end();
 });
 

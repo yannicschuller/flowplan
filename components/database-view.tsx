@@ -2997,8 +2997,8 @@ function DatabaseViewBody({
     extra?: Record<string, unknown>,
   ) {
     setSchemaBusy(true);
-    // The order of records moved just before is in these views: saved first.
-    if (moves.pending()) version = await moves.saved(version);
+    // Records moved just before: their order is saved first.
+    if (moves.pending()) ({ version, views: nextViews } = await moves.saved(version, nextViews, data.database.views));
     // Sent: the views shown carry it at once (lib/optimistic-commands.ts),
     // the server counts one version on when it takes it (a relation may
     // change more); a refused change leaves the version to the data.
