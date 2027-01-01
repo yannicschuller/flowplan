@@ -234,11 +234,11 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   await expect(row).toHaveCount(0);
   expect((await screen.get("/api/display/state", { headers })).status()).toBe(401);
 
-  // With nothing left the group is gone; a code from a screen says why.
+  // With nothing left the group is gone; a code from a screen says why, also
+  // with these settings open already.
   await page.reload();
   await expect(page.locator("#offline")).toBeVisible({ timeout: 30_000 });
   await expect(group).toHaveCount(0);
-  await page.goto("/#home");
   await page.goto(`/#settings/displays/pair/${pairing.code}`);
   await expect(group).toContainText("Du kannst hier kein Display koppeln");
   await screen.dispose();
