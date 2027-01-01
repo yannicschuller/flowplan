@@ -10,10 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-live-"));
-const { id, run } = await import("../lib/db");
+const { id, one, run, tableColumns } = await import("../lib/db");
 const { bootstrap, command } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { watchWorkspace, tick, pagesChanged } = await import("../lib/workspace-live");
+const { watchWorkspace, tick, pagesChanged, EDITS_GAP_MS } = await import("../lib/workspace-live");
 const { documentChanged } = await import("../lib/document-live");
 const { database } = await import("../lib/db-driver");
 
@@ -136,6 +136,62 @@ test("the tree: a new page, a rename, a permission", async () => {
   await run("DELETE FROM grants WHERE resource_id=? AND user_id=?", secret, member.id);
   await settle(each(heard(memberTab, "tree"), heard(otherTab, "tree")));
   for (const t of [ownerTab, memberTab, otherTab]) t.take();
+});
+
+test("the tree: text being written says so at once, then every half a minute; a rename in between at once", async (t) => {
+  await drain();
+  const page = await create({ title: "Wird geschrieben" });
+  await drain();
+  const skip = (ms: number) => t.mock.timers.setTime(Date.now() + ms);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const rounds = async () => {
+    for (let ran = 0; ran < 3; ) {
+      await new Promise((r) => setTimeout(r, 5));
+      if (await tick()) ran++;
+    }
+  };
+  // One change of the time of the last edit alone, as every save makes it.
+  let second = 0;
+  const edit = async () => {
+    await run("UPDATE pages SET updated_at=? WHERE id=?", `2031-01-01 00:00:${String(second++).padStart(2, "0")}`, page);
+    await rounds();
+    return parts(memberTab.take());
+  };
+  // The new page above was heard of: the gap counts from there.
+  assert.deepEqual(await edit(), [], "not heard at once: the tabs just loaded the tree");
+  skip(EDITS_GAP_MS);
+  await rounds();
+  assert.deepEqual(parts(memberTab.take()), ["tree"], "heard once the gap is over, without another change");
+  assert.deepEqual(await edit(), []);
+  skip(EDITS_GAP_MS - 5_000);
+  assert.deepEqual(await edit(), []);
+  // A rename does not wait, and what was edited before is told with it.
+  await run("UPDATE pages SET title=? WHERE id=?", "Fertig", page);
+  await rounds();
+  assert.deepEqual(parts(memberTab.take()), ["tree"]);
+  skip(EDITS_GAP_MS);
+  await rounds();
+  assert.deepEqual(parts(memberTab.take()), [], "nothing left to tell");
+  // After a quiet time the first edit is heard at once; of another instance too.
+  assert.deepEqual(await edit(), ["tree"]);
+  skip(EDITS_GAP_MS);
+  await rounds();
+  const bus = (globalThis as unknown as { flowplanBus?: { handlers: Map<string, Set<(p: unknown, o: string) => void>> } }).flowplanBus;
+  for (const handler of bus!.handlers.get("workspace")!) handler({ trees: [], edits: [wid], people: [], pages: [] }, "other-instance");
+  await rounds();
+  assert.deepEqual(parts(memberTab.take()), ["tree"]);
+  assert.deepEqual(otherTab.take(), [], "not another workspace's tabs");
+  ownerTab.take();
+});
+
+test("every column of a page but the time of its last change moves the tree", async () => {
+  const page = await create({ title: "Spalten" });
+  const version = async () => (await one<{ version: number }>("SELECT version FROM cache_versions WHERE name=?", `tree:${wid}`))?.version;
+  for (const column of await tableColumns("pages")) {
+    const before = await version();
+    await run(`UPDATE pages SET ${column}=${column} WHERE id=?`, page);
+    assert.equal((await version()) !== before, column !== "updated_at", column);
+  }
 });
 
 test("the tree: a space moved, renamed or given another icon (schema 118)", async () => {

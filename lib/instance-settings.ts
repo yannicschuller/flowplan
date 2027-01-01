@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { all, run } from "./db";
 import { HttpError } from "./auth";
+import { memoized } from "./read-memo";
 import { updateNotesLevelSchema } from "./update-notes-pref";
 import { settingsLevelSchema } from "./settings-level";
 import { hiddenModulesOf } from "./feature-modules";
@@ -356,17 +357,26 @@ const defaults: InstanceSettings = {
   callRecordingDays: 30,
   callTranscription: null,
 };
-// Read on every use: route handlers and pages run as separate module
-// instances, so an in-memory cache would go stale.
+// Read again for every request: route handlers and pages run as separate
+// module instances, so an in-memory cache would go stale. Within a request
+// or command once until the next write (lib/read-memo.ts); shared there, so
+// callers do not change the object.
 export async function instanceSettings(): Promise<InstanceSettings> {
-  let stored: Record<string, unknown> = {};
   try {
-    stored = Object.fromEntries(
-      (await all<{ key: string; value: string }>(
-        "SELECT key,value FROM instance_settings",
-      )).map((row) => [row.key, JSON.parse(row.value)]),
+    return await memoized("instance-settings", async () =>
+      parsedSettings(
+        Object.fromEntries(
+          (await all<{ key: string; value: string }>(
+            "SELECT key,value FROM instance_settings",
+          )).map((row) => [row.key, JSON.parse(row.value)]),
+        ),
+      ),
     );
-  } catch {}
+  } catch {
+    return parsedSettings({});
+  }
+}
+function parsedSettings(stored: Record<string, unknown>): InstanceSettings {
   const parsed = instanceSettingsSchema.safeParse({ ...defaults, ...stored });
   return parsed.success ? parsed.data : defaults;
 }
