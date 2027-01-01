@@ -73,9 +73,9 @@ test("a bulk edit and a cleared date are put back on the current version", () =>
   // After the change and its reload: version 2, or 3 after an automation.
   const after = state([row("r1", { title: "Eins", status: "Erledigt", done: "x" }, 3), row("r2", { title: "Zwei", status: "Erledigt" }, 2)]);
   assert.deepEqual(bulk.commands(after), [
-    { action: "row.update", pageId: "db", rowId: "r1", version: 3, cells: { status: "Offen" } },
-    { action: "row.update", pageId: "db", rowId: "r2", version: 2, cells: { status: "" } },
-    { action: "row.update", pageId: "db", rowId: "r3", version: 8, cells: { status: "Offen" } },
+    { action: "row.update", pageId: "db", rowId: "r1", version: 3, base: { status: "Erledigt" }, cells: { status: "Offen" } },
+    { action: "row.update", pageId: "db", rowId: "r2", version: 2, base: { status: "Erledigt" }, cells: { status: "" } },
+    { action: "row.update", pageId: "db", rowId: "r3", version: 8, base: { status: "Erledigt" }, cells: { status: "Offen" } },
   ]);
   // Someone else changed the value since: the version right after the
   // change makes the server refuse instead of overwriting.

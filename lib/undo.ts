@@ -173,6 +173,9 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
               pageId,
               rowId,
               version: versionAfter(now, pageId, rowId, previous.version, b.cells as Record<string, unknown>),
+              // A record not loaded here whose other values changed since
+              // (lib/row-patch.ts).
+              base: b.cells,
               cells: previous.cells,
             })),
         };

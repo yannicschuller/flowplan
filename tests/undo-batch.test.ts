@@ -68,6 +68,9 @@ test("a bulk change comes back with its old values, also where there were none a
   // Changed by somebody else since: stays as it is now.
   const third = (await rowsOf(db)).find((r) => r.id === ids[2])!;
   await command(anna, { action: "row.update", pageId: db, rowId: third.id, version: third.version, cells: { state: "" } });
+  // Another property of a record not loaded: no conflict.
+  const fourth = (await rowsOf(db)).find((r) => r.id === ids[3])!;
+  await command(anna, { action: "row.update", pageId: db, rowId: fourth.id, version: fourth.version, cells: { title: "Neuer Name" } });
   const steps = plan.commands({ boot: {} as Bootstrap, data: null });
   assert.equal(steps.length, 4);
   const answer = await undo(ben, steps);
@@ -76,7 +79,7 @@ test("a bulk change comes back with its old values, also where there were none a
   assert.match(answer.reason!, /wurde geändert/);
   for (const r of await rowsOf(db)) {
     const old = before.find((o) => o.id === r.id)!;
-    assert.equal(r.cells.title, old.cells.title);
+    assert.equal(r.cells.title, r.id === fourth.id ? "Neuer Name" : old.cells.title);
     if (r.id === third.id) assert.deepEqual([r.cells.state, r.cells.done], ["", true]);
     else assert.deepEqual([r.cells.state || "", r.cells.done ?? false, r.cells.tags ?? []], [old.cells.state || "", false, []]);
   }
