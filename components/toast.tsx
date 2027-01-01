@@ -20,9 +20,11 @@ import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, Check, CircleNotch, Copy, Info, WarningCircle, X } from "@phosphor-icons/react";
 import { CopyByHand } from "./clipboard-fallback";
 import { useT } from "./i18n";
+import { safeInsets } from "./safe-area";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { eventMatches } from "@/lib/keymap";
 import { tr } from "@/lib/locale-tag";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { isUndoSink } from "@/lib/system-undo";
 
 // "note": something to know that is no success (no tick). "busy": something
@@ -102,6 +104,14 @@ const typingIn = (el: Element | null) =>
 // goes below it there (app/globals.css). "Undo" stays beside its message.
 const stacks = (toast: Shown) => !!toast.action && toast.action.label.length > 12 && toast.text.length > 24;
 
+// On phones the dialog or menu on top is a sheet at the screen's bottom edge
+// (app/mobile-ux.css). One that is closing counts no more.
+const openSheet = () =>
+  window.matchMedia(SHEET_MEDIA).matches
+    ? [...document.querySelectorAll<HTMLElement>(".modal-sheet, .menu-sheet")].filter((sheet) => sheet.offsetHeight && sheet.dataset.state !== "closed").pop()
+    : undefined;
+const GAP = 8;
+
 export function Toaster() {
   const t = useT();
   const keyHints = useKeyboardHints();
@@ -118,7 +128,9 @@ export function Toaster() {
     return () => document.removeEventListener("fullscreenchange", place);
   }, []);
   // Over a chat the toast stands above the message field, not on it: the
-  // field grows with its text and moves with the keyboard.
+  // field grows with its text and moves with the keyboard. The same over a
+  // sheet, whose last entries it would cover: above the sheet, or at the top
+  // of the screen where a tall one leaves no room.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -129,17 +141,35 @@ export function Toaster() {
       let lift = 0;
       for (const field of document.querySelectorAll("[data-toast-above]")) {
         const box = field.getBoundingClientRect();
-        if (box.height && box.left < own.right && box.right > own.left && box.top < base && box.bottom > base - el.offsetHeight) lift = Math.max(lift, base - box.top + 8);
+        if (box.height && box.left < own.right && box.right > own.left && box.top < base && box.bottom > base - el.offsetHeight) lift = Math.max(lift, base - box.top + GAP);
+      }
+      const sheet = openSheet();
+      if (sheet) {
+        // Where it comes to rest while it still rises (offsetTop knows no
+        // `translate`, which holds it above the keyboard).
+        const top = docked ? sheet.getBoundingClientRect().top : sheet.offsetTop;
+        const highest = (window.visualViewport?.offsetTop ?? 0) + safeInsets().top + GAP;
+        lift = Math.max(lift, Math.min(base - top + GAP, base - el.offsetHeight - highest));
+        if (!sheets.has(sheet)) {
+          sheets.add(sheet);
+          watch?.observe(sheet);
+          layers.observe(sheet, { attributes: true, attributeFilter: ["data-state"] });
+        }
       }
       el.style.setProperty("--toast-lift", `${Math.round(lift)}px`);
     };
-    place();
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    // Sheets open, close and change their height while the toast stands.
+    const sheets = new Set<HTMLElement>();
+    const layers = new MutationObserver(place);
+    layers.observe(document.body, { childList: true });
+    place();
     document.querySelectorAll("[data-toast-above]").forEach((field) => watch?.observe(field));
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
     return () => {
       watch?.disconnect();
+      layers.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);
     };
