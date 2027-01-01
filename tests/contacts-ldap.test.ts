@@ -56,7 +56,7 @@ const { id, run, one, all } = await import("../lib/db");
 const { command, bootstrap, pageData, database } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const ldapContacts = await import("../lib/contacts-ldap");
-const { browseUnits, listPeople, importContacts, syncContactsNow, syncContactsSource, saveContactsLdapSettings, contactsLdapStatus, contactsSourceStatus, unsubscribeUnit } = ldapContacts;
+const { browseUnits, listPeople, importContacts, syncContactsNow, syncContactsSource, saveContactsLdapSettings, contactsLdapStatus, contactsSourceStatus, unsubscribeUnit, testContactsLdap } = ldapContacts;
 
 async function user(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
@@ -281,6 +281,17 @@ test("administration: base DN and filter, recorded as security events; switched 
   assert.equal((await contactsLdapStatus()).available, false);
   await assert.rejects(browseUnits(owner, pageId), /kein LDAP-Verzeichnis/);
   await saveContactsLdapSettings(admin, { enabled: true, filter: "" });
+});
+
+test("the connection test takes what the form holds, not what is stored", async () => {
+  assert.equal((await testContactsLdap()).ok, true);
+  assert.equal((await testContactsLdap({ baseDn: `ou=sales,${PEOPLE}` })).ok, true);
+  assert.equal((await testContactsLdap({ baseDn: `ou=nowhere,${BASE}` })).ok, false);
+  await assert.rejects(testContactsLdap({ baseDn: "nonsense" }), /Basis-DN/);
+  await assert.rejects(testContactsLdap({ filter: "(objectClass=person" }), /Filter/);
+  // An empty field stands for the environment's value, and nothing is stored.
+  assert.equal((await testContactsLdap({ baseDn: "" })).ok, true);
+  assert.equal((await contactsLdapStatus()).baseDnSource, "env");
 });
 
 /* ---------- Who may reach the directory ---------- */

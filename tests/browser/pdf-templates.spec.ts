@@ -58,6 +58,24 @@ test("a database's PDF template: edit with preview and errors, then download a P
   }
   await editor.getByRole("button", { name: "Speichern" }).click();
   await expect(editor.locator(".pdf-template-list")).toContainText("Servicebericht");
+  // Changes that are not saved go only after a question: with Escape,
+  // "Schließen" and another template; an untouched new one goes without.
+  const question = page.getByRole("alertdialog", { name: /^Verwerfen\?/ });
+  const list = editor.locator(".pdf-template-list");
+  await list.getByRole("button", { name: "Neue Vorlage" }).click();
+  await expect(editor.getByLabel("Name")).toHaveValue("Neue Vorlage");
+  await list.getByRole("button", { name: "Servicebericht" }).click();
+  await expect(editor.getByLabel("Name")).toHaveValue("Servicebericht");
+  await editor.getByLabel("Name").fill("Entwurf");
+  for (const leave of [() => page.keyboard.press("Escape"), () => editor.locator(".modal-actions").getByRole("button", { name: "Schließen" }).click(), () => list.getByRole("button", { name: "Neue Vorlage" }).click()]) {
+    await leave();
+    await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(editor.getByLabel("Name")).toHaveValue("Entwurf");
+  }
+  await list.getByRole("button", { name: "Servicebericht" }).click();
+  await question.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(editor.getByLabel("Name")).toHaveValue("Servicebericht");
   await editor.locator(".modal-actions").getByRole("button", { name: "Schließen" }).click();
 
   // The dialog offers it as the database's default.

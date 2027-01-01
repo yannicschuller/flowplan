@@ -73,7 +73,7 @@ Below each hit you see its way: shelf › book › chapter. For titles, whole an
 
 You find only what you would find anyway: the library uses the search index and the same permission checks as the normal search.
 
-## Book or shelf in a page {since=0.17.2}
+## Book or shelf in a page {since=0.18.0}
 
 `/shelf` or `/book` inserts the block **Book or shelf** into a page: the library's navigation inside the text, for example at the top of every page of a chapter or on a start page. The gear at the top right of the block opens two settings:
 

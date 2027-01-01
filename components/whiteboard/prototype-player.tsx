@@ -13,6 +13,7 @@ import { linkTarget } from "@/lib/whiteboard-diagram-model";
 import { followLink, frameContents, hotspots, prototypeFrames } from "@/lib/whiteboard-prototype";
 import { WhiteboardDefs, WhiteboardShape, type PageRef } from "./render";
 import { useBoardColors } from "./board-colors";
+import { useDialogFocus } from "../dialog-focus";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export function PrototypePlayer({
@@ -39,9 +40,7 @@ export function PrototypePlayer({
   const map = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const content = useMemo(() => (current ? frameContents(current, items).sort((a, b) => (a.z || 0) - (b.z || 0)) : []), [current, items]);
   const spots = useMemo(() => (current ? hotspots(current, items) : []), [current, items]);
-  useEffect(() => {
-    root.current?.focus();
-  }, []);
+  useDialogFocus(root);
   useEffect(() => {
     if (!hint) return;
     const timer = setTimeout(() => setHint(false), 1400);

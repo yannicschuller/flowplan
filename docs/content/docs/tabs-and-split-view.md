@@ -23,7 +23,7 @@ Am Computer und Tablet öffnest du Seiten in **Tabs** – wie in einem Code-Edit
 - **Browser-Tab** {since=0.14.2}: Der Tab im Browser (und das Fenster der Desktop-App) trägt, was offen ist – den Titel der Seite oder des Eintrags, sonst den Namen der Ansicht –, dahinter den Arbeitsbereich oder „Flowplan“, wenn du nur einen hast. In [verschlüsselten Bereichen](/encrypted-spaces) steht dort nur der Name des Bereichs, weil Browser Tab-Titel in ihrem Verlauf speichern.
 - Auf dem Smartphone gibt es keine Tabs – dort bleibt alles wie gewohnt.
 
-### Tab-Sets {since=0.17.2}
+### Tab-Sets {since=0.18.0}
 
 Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen **Tab-Sets**, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine [Tab-Gruppe](#tabs): Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.
 

@@ -1174,6 +1174,7 @@ export function InkLayer({
           editor={editor}
           page={page}
           size={size}
+          scale={scale}
           box={selectionBox}
           items={shown.filter((i) => selected.ids.includes(i.id))}
           onConvert={onConvert}

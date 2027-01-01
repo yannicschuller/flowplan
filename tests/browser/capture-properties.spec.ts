@@ -53,6 +53,10 @@ test("quick capture: properties of the new record", async ({ page }) => {
   const home = await add("Wohnort");
   const search = home.getByRole("combobox", { name: "Wohnort" });
   await expect(search).toBeFocused();
+  // Escape empties the search and keeps the capture.
+  await search.fill("xy");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
   await search.fill("tur");
   await expect(home.getByRole("option", { name: "Turm" })).toBeVisible();
   // Enter takes the record, it does not save the capture.

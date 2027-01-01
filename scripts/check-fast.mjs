@@ -18,6 +18,7 @@
 //                      commits them, this shows it before the push
 //   docs-content       the documentation in docs/: links, anchors, markers,
 //                      screenshots, reference data, word limits
+//   lint-hooks         no new warning of React's rules for hooks (npm run lint)
 //   help-docs --check  lib/ai/help-docs.json matches docs/content/docs
 //   i18n --check       what the catalogues still miss (a report, never fails)
 import { spawnSync } from "node:child_process";
@@ -35,6 +36,7 @@ const TESTS = [
   "i18n-literals",
   "workflows-docs",
   "docs-content",
+  "lint-hooks",
 ].map((name) => `tests/${name}.test.ts`);
 
 const started = Date.now();

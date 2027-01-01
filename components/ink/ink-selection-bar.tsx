@@ -47,6 +47,7 @@ export function InkSelectionBar({
   editor,
   page,
   size,
+  scale,
   box,
   items,
   onConvert,
@@ -60,6 +61,8 @@ export function InkSelectionBar({
   editor: InkEditor;
   page: string;
   size: PageSize;
+  // CSS pixels per page unit: a new one (zoom, a resized window) places the bar anew.
+  scale: number;
   box: Box;
   items: InkItem[];
   // The device's recognition (lib/ink/recognition.ts), used when the
@@ -132,7 +135,7 @@ export function InkSelectionBar({
     const above = box.y * k - 44 - height;
     const top = above >= 4 ? above : (box.y + box.h) * k + 14;
     setPlace((now) => (now && Math.abs(now.left - left) < 0.5 && Math.abs(now.top - top) < 0.5 ? now : { left, top }));
-  }, [box.x, box.y, box.h, size.width, items.length, !!look]);
+  }, [box.x, box.y, box.h, size.width, scale, items.length, !!look]);
 
   const button = (label: string, icon: React.ReactNode, onClick: () => void, shortcut = "", extra: Partial<React.ButtonHTMLAttributes<HTMLButtonElement>> = {}) => (
     <button type="button" aria-label={label} title={label + (shortcut ? keyHints.suffix(shortcut) : "")} onClick={onClick} {...extra}>

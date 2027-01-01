@@ -58,8 +58,25 @@ test("admins download an instance backup and stage or cancel a restore", async (
     const file = (await download.path())!;
     // The restore is in the tab "Umzug & Wiederherstellen".
     await admin.getByRole("tab", { name: "Umzug & Wiederherstellen" }).click();
+    // The typed word comes before the upload: "Abbrechen" sends nothing.
+    const uploads: string[] = [];
+    admin.on("request", (r) => {
+      if (r.method() === "POST" && r.url().includes("/api/admin/instance-backup")) uploads.push(r.url());
+    });
     await section.getByLabel("Instanzsicherung hochladen").setInputFiles(file);
+    const ask = admin.getByRole("dialog", { name: "Sicherung wiederherstellen?" });
+    await expect(ask).toContainText("ersetzt auch die Dateien");
+    await expect(ask.getByRole("button", { name: "Wiederherstellen" })).toBeDisabled();
+    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(ask).toHaveCount(0);
+    expect(uploads).toEqual([]);
+    await section.getByLabel("Instanzsicherung hochladen").setInputFiles(file);
+    // The instance's name when it has one.
+    const [, name, word] = /: (.+)$|^Zur Bestätigung (\S+) eingeben$/.exec((await ask.locator("label").innerText()).trim())!;
+    await ask.getByRole("textbox").fill(name ?? word);
+    await ask.getByRole("button", { name: "Wiederherstellen" }).click();
     await expect(section).toContainText("Bereit zur Übernahme beim Neustart");
+    await expect(ask).toHaveCount(0);
     await expect(section.getByRole("status")).toContainText("Sicherung vom");
     await section
       .getByRole("button", { name: "Wiederherstellung abbrechen" })

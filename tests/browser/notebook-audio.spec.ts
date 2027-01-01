@@ -102,3 +102,28 @@ test("record while writing, upload, play back in step, jump to a stroke", async 
   await page.mouse.click(now.x + 235, now.y + 160);
   await expect.poll(() => page.evaluate(() => (document.querySelector(".notebook-audio-player audio") as HTMLAudioElement).currentTime)).toBeGreaterThan(0.4);
 });
+
+test("a recording that could not be uploaded is discarded only after a question", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same bar on phones.");
+  const { create } = await setup(page);
+  const id = await create(`Vorlesung ${Date.now()}`, "notebook");
+  await openNotebook(page, id);
+  // Refused for good: the recording stays on this device.
+  await page.route(
+    (url) => url.pathname === `/api/pages/${id}/recordings`,
+    (route) => (route.request().method() === "POST" ? route.fulfill({ status: 413, json: { error: "Kein Platz" } }) : route.fallback()),
+  );
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Aufnahmen" }).click();
+  await page.getByRole("menuitem", { name: "Aufnahme starten" }).click();
+  await expect(page.getByRole("region", { name: "Aufnahme" }).getByRole("button", { name: "Aufnahme pausieren" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.getByRole("region", { name: "Aufnahme" }).getByRole("button", { name: "Beenden" }).click();
+  const discard = page.locator(".notebook-audio-bar").getByRole("button", { name: "Verwerfen" });
+  const question = page.getByRole("alertdialog", { name: /^Aufnahme „.+“ \(.+\) verwerfen\?/ });
+  await discard.click({ timeout: 20_000 });
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(discard).toBeVisible();
+  await discard.click();
+  await question.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(discard).toHaveCount(0);
+});

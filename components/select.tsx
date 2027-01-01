@@ -116,6 +116,13 @@ export function listPlacement(el: HTMLElement): ListPlacement {
     scroll: scrollSnapshot(el),
   };
 }
+// A choice that a question refused goes back at once, not only after GRACE
+// below. The event does not bubble: the shown label follows it (#745), the
+// owner's onChange hears nothing.
+export function putBack(select: HTMLSelectElement, value: string) {
+  select.value = value;
+  select.dispatchEvent(new Event("change"));
+}
 // Drop-in replacement for <select> with a styled list. The native element
 // stays in place (invisible) as the form control: it keeps the value,
 // labels, forms and keyboard focus; the list only sets its value and fires
@@ -183,9 +190,14 @@ export function Select({
     },
     [syncLabel],
   );
-  // After every render – except while a choice is being made.
+  // After every render – except while a choice is being made. A new value is
+  // shown even then: saved after a question that was read for longer than
+  // GRACE, it finds the old one back in place and the focus here again.
+  const given = useRef(value);
   useLayoutEffect(() => {
-    if (native.current && document.activeElement !== native.current) apply();
+    const changed = given.current !== value;
+    given.current = value;
+    if (changed || document.activeElement !== native.current) apply();
   });
   const graceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(graceTimer.current), []);

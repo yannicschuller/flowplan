@@ -1,9 +1,14 @@
 // Scripts of the CI workflows that decide something: which gallery scenes a
 // pull request's screenshots show (scripts/gallery/pr-scenes.ts) and how the
-// nightly flake report counts (scripts/flake-report.mjs).
+// nightly flake report counts (scripts/flake-report.mjs); and how
+// screenshots of several pull requests get onto one branch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { FALLBACK, MAX, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor } from "../scripts/gallery/pr-scenes";
 import { SCENES } from "../scripts/gallery/scenes";
 import { SETTINGS_SECTIONS } from "../lib/settings-sections";
@@ -155,4 +160,39 @@ test("infrastructure retry: only GitHub's failures, only the first attempt", asy
   assert.equal(decide({ ...run, conclusion: "success" }, [never]).retry, false);
   assert.equal(decide({ ...run, conclusion: "cancelled" }, [ours, cancelled]).retry, false, "siblings cancelled by a real failure (fail-fast)");
   assert.equal(decide(run, [ours, lost], { 2: ["The runner has received a shutdown signal."] }).retry, true, "a lost runner next to a real failure: retried");
+});
+
+// The step of pr-screenshots.yml that puts the pictures on their branch, run
+// as it is against a local repository. Several pull requests run it at once.
+test("PR screenshots: pictures of several pull requests at once are all kept", async () => {
+  const source = readFileSync(".github/workflows/pr-screenshots.yml", "utf8");
+  const step = source.slice(source.indexOf("- name: Images onto the branch pr-screenshots"), source.indexOf("- name: Comment\n"));
+  const script = step.slice(step.indexOf("run: |\n") + 7).replace(/^ {10}/gm, "");
+  const dir = mkdtempSync(join(tmpdir(), "flowplan-pr-screenshots-"));
+  const origin = join(dir, "origin.git");
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  git("init", "-q", "--bare", origin);
+  // gh says which pull requests are open; slow, so that all start from the same state.
+  mkdirSync(join(dir, "bin"));
+  writeFileSync(join(dir, "bin", "gh"), '#!/bin/sh\nsleep 0.5\ncase "$2" in */pulls/9) echo closed ;; *) echo open ;; esac\n');
+  chmodSync(join(dir, "bin", "gh"), 0o755);
+  const run = async (pr: number, sha: string) => {
+    const temp = join(dir, `${pr}-${sha}`);
+    mkdirSync(join(temp, "shots"), { recursive: true });
+    writeFileSync(join(temp, "shots", "home--desktop-light.png"), `${pr} ${sha}`);
+    writeFileSync(join(temp, "shots", "other.txt"), "not a picture");
+    await promisify(execFile)("bash", ["-e", "-c", script], {
+      env: {
+        ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output"), GITHUB_REPOSITORY: "o/r", GH_TOKEN: "t", PR: String(pr), SHA: sha,
+        GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${origin}.insteadOf`, GIT_CONFIG_VALUE_0: "https://x-access-token:t@github.com/o/r.git",
+      },
+    });
+    assert.equal(readFileSync(join(temp, "output"), "utf8"), "count=1\n");
+  };
+  await run(9, "aaa");
+  await run(1, "aaa");
+  await Promise.all([run(1, "bbb"), run(2, "aaa"), run(3, "aaa")]);
+  const files = git("-C", origin, "ls-tree", "-r", "--name-only", "pr-screenshots").split("\n");
+  assert.deepEqual(files, ["1/bbb/home--desktop-light.png", "2/aaa/home--desktop-light.png", "3/aaa/home--desktop-light.png"], "the newest commit of each open one, the closed one gone");
+  assert.equal(git("-C", origin, "rev-list", "--count", "pr-screenshots"), "1", "no history of old pictures");
 });

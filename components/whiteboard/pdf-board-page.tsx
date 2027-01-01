@@ -19,6 +19,7 @@
 // (`hideInk`, the button in its bar). Saving ink in the viewer shows the
 // new ink here at once (PDF_INK_EVENT).
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { loadPdf, PDF_INK_EVENT, renderPage, type PdfDocument } from "../pdf-viewer";
@@ -215,6 +216,7 @@ function useNearScreen(el: React.RefObject<Element | null>) {
 export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem; src: string; interactive: boolean }) {
   const t = useT();
   const board = useBoard();
+  const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [count, setCount] = useState(pageCounts.get(src) || 0);
   const [failed, setFailed] = useState(false);
@@ -227,7 +229,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const pages = shownPages(item, count);
   const at = pages.indexOf(page);
   const zoom = useSettled(board?.zoom ?? 1);
-  const near = useNearScreen(canvas);
+  const near = useNearScreen(root);
   const showInk = !item.hideInk;
   // What is drawn now (to know whether a sharper drawing is needed).
   const shown = useRef<{ key: string; width: number } | null>(null);
@@ -272,15 +274,24 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
           const exact = pdfRenderWidth({ box, pageAspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
           if (shown.current?.key === key && shown.current.width === exact) return;
           const picture = await drawn(doc, src, number, exact, items, `${inkKey}`);
+          if (!alive) return;
+          // Failed before (a dropped connection): the canvas comes back for this drawing.
+          if (!canvas.current) flushSync(() => setFailed(false));
           const el = canvas.current;
-          if (!alive || !el) return;
+          if (!el) return;
           el.width = picture.width;
           el.height = picture.height;
           el.getContext("2d")?.drawImage(picture, 0, 0);
           el.dataset.drawn = String(exact);
           shown.current = { key, width: exact };
         })
-        .catch(() => alive && setFailed(true));
+        .catch(() => {
+          if (!alive) return;
+          // The message takes the canvas and its drawing away; the next page,
+          // zoom step or version tries again.
+          shown.current = null;
+          setFailed(true);
+        });
     }, 60);
     return () => {
       alive = false;
@@ -293,7 +304,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const label = count > 0 && pages.length < count ? `${page} · ${at + 1}/${pages.length}` : `${page}/${count}`;
   const editable = !!board?.editable && interactive;
   return (
-    <div className="wb-pdf">
+    <div className="wb-pdf" ref={root}>
       <div className="wb-embed-bar">
         <FilePdf size={14} />
         <span title={item.text || "PDF"}>{item.text || "PDF"}</span>

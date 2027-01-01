@@ -26,6 +26,20 @@ export function composeBody(kind: "new" | "reply" | "forward", account: Signatur
   return `${start}\n\n${sig ? `${sig}\n\n` : ""}${quoted}\n`;
 }
 
+// One's own text and what stands below it: the signature, a quote with its
+// "… wrote:" line or a forwarded mail.
+const BELOW = /^(?:-- ?$|-{8} .+ -{8}$|>|.*[:：][ \t]*\n>)/m;
+export function ownText(body: string): { own: string; rest: string } {
+  const at = body.search(BELOW);
+  const own = (at < 0 ? body : body.slice(0, at)).trimEnd();
+  return { own, rest: body.slice(own.length) };
+}
+// The body with another own text; signature and quote stay as they are.
+export function withOwnText(body: string, text: string): string {
+  const { rest } = ownText(body);
+  return `${text}${rest && !rest.startsWith("\n") ? "\n\n" : ""}${rest}`;
+}
+
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 // Plain text as simple HTML: lines kept, ">" quotes as blockquotes.

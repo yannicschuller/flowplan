@@ -73,7 +73,7 @@ Unter jedem Treffer steht sein Weg: Regal › Buch › Kapitel. Bei Titeln komme
 
 Du findest nur, was du auch sonst finden würdest: Die Bibliothek nutzt den Suchindex und dieselben Rechteprüfungen wie die normale Suche.
 
-## Buch oder Regal in einer Seite {since=0.17.2}
+## Buch oder Regal in einer Seite {since=0.18.0}
 
 Mit `/regal` oder `/buch` fügst du in eine Seite den Block **Buch oder Regal** ein: die Navigation der Bibliothek mitten im Text, zum Beispiel oben auf jeder Seite eines Kapitels oder auf einer Startseite. Das Zahnrad oben rechts im Block öffnet zwei Einstellungen:
 
