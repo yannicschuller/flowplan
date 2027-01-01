@@ -588,6 +588,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
       present(false);
       return;
     }
+    // Menus are drawn beside the editor, but their keys come by here as well.
+    if (!root.current?.contains(target)) return;
     if (key === "pagedown" || key === "pageup" || (nudge && !picked.length && !mod)) {
       const next = deck.slides[deck.slides.indexOf(slide) + (key === "pagedown" || key === "arrowdown" || key === "arrowright" ? 1 : -1)];
       done();

@@ -11668,6 +11668,27 @@ const dialogScenes: Scene[] = [
       await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
     },
   },
+  // On a phone the same message keeps off the entries of an open sheet.
+  {
+    id: "toast-over-sheet",
+    group: "Dialogs",
+    title: "Toast: above the open menu on a phone",
+    covers: ["components/toast.tsx"],
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/command",
+        async (route) => {
+          if (route.request().postDataJSON()?.action !== "page.duplicate") return await route.fallback();
+        },
+      );
+      await editorWith(page, ctx, RICH_HTML, "Team handbook");
+      await pageAction(page, "Duplicate");
+      await page.getByRole("status").filter({ hasText: "Duplicating …" }).waitFor();
+      await button(page, "Page actions").click();
+      await menu(page).first().waitFor();
+    },
+  },
   // A record restored meanwhile: the others come back, the toast names why
   // one did not.
   {
@@ -12030,7 +12051,7 @@ const dialogScenes: Scene[] = [
     id: "subspace-overview",
     group: "Pages",
     title: "Overview of a sub-space with separate access",
-    covers: ["components/subspace-overview.tsx"],
+    covers: ["components/subspace-overview.tsx", "app/subspaces.css"],
     steps: async (page, ctx) => {
       const { workspaceId, spaceId } = ctx.ids;
       const id = (await ctx.command({ action: "space.create", workspaceId, name: `Purchasing ${ctx.variant.id}`, parentId: spaceId, private: true })).id as string;

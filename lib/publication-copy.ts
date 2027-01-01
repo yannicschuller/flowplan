@@ -6,7 +6,7 @@ import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { quotaCheckpoint } from "./instance-ops";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { all, id, one, onTransactionRollback, run } from "./db";
+import { all, id, one, onTransactionRollback, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requireMember, spaceRole } from "./permissions";
 import { publicFile, publicTree } from "./publication";
@@ -30,6 +30,8 @@ import { copyNotebook, notebookSheets, writeSheetMeta } from "./notebook";
 import { exportedFiles } from "./folder-export";
 import * as Y from "yjs";
 import { publicLabels, withLinkLabels } from "./link-labels-server";
+import { trashPageTree } from "./page-trash";
+import { purgeTrashedPage } from "./trash";
 
 // What a copy of a publication can hold (#1414): documents and databases,
 // whiteboards as their visitors see them, notebooks with their sheets, paper
@@ -402,7 +404,26 @@ export async function copyPublication(user: Identity, input: unknown) {
   return {
     id: pageIds.get(root.id) ?? pageIds.get(copied[0].id)!,
     pages: copied.length,
+    // The copies nothing else of the copy is above (a space has several).
+    tops: copied.filter((p) => !copiedParent(p)).map((p) => pageIds.get(p.id)!),
     // Left out (#1414): shown to the visitor after copying.
     skipped: skipped.map(({ title, kind }) => ({ title, kind })),
   };
+}
+
+// "Cancel" ends the request (components/publication-copy.tsx), but a copy is
+// made in one go and hears of it only afterwards: then it goes again, for
+// good.
+export async function undoneIfLeft(user: Identity, result: unknown, signal: AbortSignal) {
+  // The end of a connection is heard in a turn of the event loop.
+  await new Promise((done) => setTimeout(done, 5));
+  if (!signal.aborted) return;
+  const { tops } = result as Awaited<ReturnType<typeof copyPublication>>;
+  await transaction(async () => {
+    for (const pageId of tops) {
+      await trashPageTree(user, pageId);
+      await purgeTrashedPage(user, { pageId });
+    }
+  }, user);
+  throw new HttpError(499, "Abgebrochen.");
 }

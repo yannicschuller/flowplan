@@ -82,6 +82,7 @@ export function PdfTemplateEditor({
 }) {
   const t = useT();
   const sourceId = useId();
+  const formId = useId();
   const [templates, setTemplates] = useState<PdfTemplateItem[]>([]);
   const [starter, setStarter] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -294,6 +295,39 @@ export function PdfTemplateEditor({
       dirty={changed}
       title={t("PDF-Vorlagen", "PDF templates")}
       className="pdf-template-editor"
+      // In view beside a long template and over the preview as well.
+      footer={
+        <>
+          {draft?.id && editable && (
+            <button
+              type="button"
+              className="button danger"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              <Trash size={15} aria-hidden /> {t("Löschen", "Delete")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => void leave(onClose)}
+          >
+            {t("Schließen", "Close")}
+          </button>
+          {editable && (
+            <button
+              form={formId}
+              className="button primary"
+              disabled={
+                busy || !draft?.name.trim() || (!changed && !!draft.id)
+              }
+            >
+              <FloppyDisk size={15} aria-hidden /> {t("Speichern", "Save")}
+            </button>
+          )}
+        </>
+      }
     >
       <div
         className="segmented pdf-template-panes"
@@ -371,6 +405,7 @@ export function PdfTemplateEditor({
         </nav>
         {draft && (
           <form
+            id={formId}
             className="pdf-template-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -493,35 +528,6 @@ export function PdfTemplateEditor({
                 "The template gets the data as data (from /data.json): data.page or data.records with every property the exporting person may read. Helpers: flowplan-style, content(), properties(), records-table(), value(), logo().",
               )}
             </p>
-            <div className="modal-actions">
-              {draft.id && editable && (
-                <button
-                  type="button"
-                  className="button danger"
-                  disabled={busy}
-                  onClick={() => void remove()}
-                >
-                  <Trash size={15} aria-hidden /> {t("Löschen", "Delete")}
-                </button>
-              )}
-              <button
-                type="button"
-                className="button"
-                onClick={() => void leave(onClose)}
-              >
-                {t("Schließen", "Close")}
-              </button>
-              {editable && (
-                <button
-                  className="button primary"
-                  disabled={
-                    busy || !draft.name.trim() || (!changed && !!draft.id)
-                  }
-                >
-                  <FloppyDisk size={15} aria-hidden /> {t("Speichern", "Save")}
-                </button>
-              )}
-            </div>
           </form>
         )}
         <section

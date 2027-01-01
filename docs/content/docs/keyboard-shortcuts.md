@@ -34,7 +34,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Eingehenden [Anruf](/calls#anrufe-im-chat) annehmen / ablehnen, auch beim Schreiben {since=0.18.0} |
 | – | Helles oder dunkles Design (nur mit eigenem Kürzel) |
-| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen |
+| <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen; aus einem Untermenü zuerst zurück zu seinem Eintrag {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor: die letzte Eingabe) |
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).

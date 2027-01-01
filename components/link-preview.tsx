@@ -18,6 +18,7 @@ import type { ContactCardData } from "@/lib/contacts-io";
 import { ContactAvatar } from "./contacts";
 import type { IssuePreviewResult } from "@/lib/issue-preview";
 import { enableIssueLinks, isIssueLink, issuePreviewOf, IssueCardBody, loadIssuePreview } from "./issue-links-store";
+import { setMentionPeople } from "./person-mentions";
 
 type Preview = {
   id: string;
@@ -33,7 +34,8 @@ type Card =
   | { kind: "page"; rect: DOMRect; preview: Preview | null; error?: string }
   // A link to a record of a contacts database (issue #64).
   | { kind: "contact"; rect: DOMRect; contact: ContactCardData }
-  | { kind: "person"; rect: DOMRect; name: string; email: string }
+  // `focus`: opened with the keyboard, which goes into it.
+  | { kind: "person"; rect: DOMRect; name: string; email: string; focus: boolean }
   // A link to an issue, pull request or merge request (#654).
   | { kind: "issue"; rect: DOMRect; result: IssuePreviewResult | null };
 
@@ -73,6 +75,13 @@ export function openReference(href: string, event?: MouseEvent) {
   }
   window.open(href, "_blank", "noopener,noreferrer");
 }
+// A mentioned person; in a comment only where it is read.
+const PERSON = 'span[data-mention], span[data-comment-mention][role="button"]';
+// The focus in a card goes back to its link or mention; in a text being
+// written that is the text.
+function leave(card: Element | null, link: Element | null) {
+  if (card?.contains(document.activeElement)) (link?.closest<HTMLElement>('[contenteditable="true"]') ?? (link as HTMLElement | null))?.focus({ preventScroll: true });
+}
 // Hover cards for page links and person mentions in documents, comments and
 // database cells. Previews are fetched once per page and respect permissions.
 export function LinkPreview({
@@ -97,12 +106,22 @@ export function LinkPreview({
   // and kept its link as the current one, so hovering it showed nothing.
   const membersRef = useRef(members);
   membersRef.current = members;
+  useLayoutEffect(() => setMentionPeople(members.map((m) => m.id)), [members]);
   useEffect(() => {
     const clear = () => {
       if (timer.current) clearTimeout(timer.current);
+      const link = current.current;
       current.current = null;
       dismissed.current = null;
+      leave(contactCard.current, link);
       setCard(null);
+    };
+    // False: nobody of this workspace.
+    const showPerson = (target: Element, focus: boolean) => {
+      const id = target.getAttribute("data-mention") || target.getAttribute("data-comment-mention");
+      const member = membersRef.current.find((m) => m.id === id);
+      if (member) setCard({ kind: "person", rect: target.getBoundingClientRect(), name: member.name, email: member.email, focus });
+      return !!member;
     };
     const show = (target: Element) => {
       if (current.current === target || dismissed.current === target) return;
@@ -111,19 +130,8 @@ export function LinkPreview({
       timer.current = setTimeout(async () => {
         // The link may be gone meanwhile (the page changed under it).
         if (!target.isConnected) return clear();
+        if (target.matches(PERSON)) return void showPerson(target, false);
         const rect = target.getBoundingClientRect();
-        const person = target.getAttribute("data-mention");
-        if (person) {
-          const member = membersRef.current.find((m) => m.id === person);
-          if (member)
-            setCard({
-              kind: "person",
-              rect,
-              name: member.name,
-              email: member.email,
-            });
-          return;
-        }
         // Pins on whiteboards (#1071) name their page or record in
         // data-page-preview: the same card as a link to it.
         const href = target.getAttribute("href") || target.getAttribute("data-page-preview") || "";
@@ -191,7 +199,7 @@ export function LinkPreview({
     };
     // Page links, mentions, links to issues (#654) and pins on whiteboards (#1071).
     const previewTarget = (element: Element | null) => {
-      const target = element?.closest?.('a[href*="#page="], span[data-mention], a[href^="https://"], [data-page-preview^="#page="]') ?? null;
+      const target = element?.closest?.(`a[href*="#page="], ${PERSON}, a[href^="https://"], [data-page-preview^="#page="]`) ?? null;
       // The open page's own name in the path: its card would only cover the page.
       if (target?.matches('a[aria-current="page"]')) return null;
       if (target?.matches("a[href]") && elsewhere(target.getAttribute("href") || "") && !isIssueLink(target)) return null;
@@ -207,8 +215,9 @@ export function LinkPreview({
       const related = (event as MouseEvent).relatedTarget as Element | null;
       if (related && (current.current ?? dismissed.current)?.contains(related))
         return;
-      // A contact card can be entered (its links are clickable).
-      if (related?.closest?.(".link-preview.contact-preview")) return;
+      // A contact card can be entered (its links are clickable), a person's
+      // with the keyboard.
+      if (related && contactCard.current?.contains(related)) return;
       if (previewTarget(event.target as Element | null) || contactCard.current?.contains(event.target as Node)) clear();
     };
     // Links and mentions inside editable text do not react to clicks by
@@ -218,7 +227,7 @@ export function LinkPreview({
       if (event.button !== 0 || event.defaultPrevented) return;
       if (revealSpoiler(event)) return;
       const target = (event.target as Element | null)?.closest?.(
-        "a[href], span[data-mention]",
+        `a[href], ${PERSON}`,
       );
       if (!target || target.closest(".sidebar, .link-preview")) return;
       // "Edit" below a file's card (#1664, office-edit-link.tsx) is a control,
@@ -229,7 +238,7 @@ export function LinkPreview({
       // Opening a page removes the link before the pointer can leave it, so
       // no mouseout would ever close the card.
       if (target.matches('a[href*="#page="]') || isIssueLink(target)) clear();
-      if (target.matches("span[data-mention]")) {
+      if (target.matches(PERSON)) {
         if (timer.current) clearTimeout(timer.current);
         current.current = null;
         dismissed.current = null;
@@ -282,6 +291,22 @@ export function LinkPreview({
       event.preventDefault();
       openReference(target.getAttribute("href") || "", event);
     };
+    // Enter and Space on a mentioned person (a button where one reads,
+    // components/person-mentions.ts). In a text being written Enter does it
+    // while the arrow keys have the mention selected, as with a date.
+    const press = (event: KeyboardEvent) => {
+      if ((event.key !== "Enter" && event.key !== " ") || event.isComposing || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+      const at = event.target as HTMLElement | null;
+      const selected = event.key === "Enter" && at?.isContentEditable ? at.querySelector("span[data-mention].ProseMirror-selectednode") : null;
+      const target = at?.matches?.(`:is(${PERSON})[role="button"]`) ? at : selected;
+      if (!target || !showPerson(target, true)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (timer.current) clearTimeout(timer.current);
+      current.current = target;
+      dismissed.current = null;
+    };
+    document.addEventListener("keydown", press, true);
     document.addEventListener("click", click, true);
     document.addEventListener("mouseover", over);
     document.addEventListener("focusin", over);
@@ -291,6 +316,7 @@ export function LinkPreview({
     window.addEventListener("hashchange", clear);
     return () => {
       window.removeEventListener("hashchange", clear);
+      document.removeEventListener("keydown", press, true);
       document.removeEventListener("click", click, true);
       document.removeEventListener("mouseover", over);
       document.removeEventListener("focusin", over);
@@ -303,16 +329,17 @@ export function LinkPreview({
   }, []);
   // Escape closes the card (also one the pointer brought) and nothing below
   // it. Tab goes from the link into a contact's card and out again behind the
-  // link: the card stands elsewhere in the page.
+  // link: the card stands elsewhere in the page. So it does out of a
+  // person's, which has nothing to go to.
   useEffect(() => {
     if (!card) return;
+    if (card.kind === "person" && card.focus) contactCard.current?.focus({ preventScroll: true });
     const close = () => {
-      const link = current.current as HTMLElement | null;
-      const inside = contactCard.current?.contains(document.activeElement);
+      const link = current.current;
       dismissed.current = link;
       current.current = null;
+      leave(contactCard.current, link);
       setCard(null);
-      if (inside) link?.focus({ preventScroll: true });
     };
     const untake = takeEscape(close);
     const tab = (event: KeyboardEvent) => {
@@ -320,7 +347,12 @@ export function LinkPreview({
       if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || !box) return;
       const links = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const at = links.indexOf(document.activeElement as HTMLElement);
-      if (at < 0) {
+      if (document.activeElement === box) {
+        // In a text being written Tab would indent.
+        if (event.shiftKey || current.current?.closest('[contenteditable="true"]')) event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      } else if (at < 0) {
         if (event.shiftKey || !links.length || document.activeElement !== current.current) return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -383,14 +415,19 @@ export function LinkPreview({
     );
     return host === document.body ? box : createPortal(box, host);
   }
+  if (card.kind === "person") {
+    const host = layerHost(current.current);
+    const box = (
+      <div ref={contactCard} className="link-preview" role="dialog" aria-label={card.name} tabIndex={-1} style={{ top, left }}>
+        <strong>{card.name}</strong>
+        <small>{card.email}</small>
+      </div>
+    );
+    return host === document.body ? box : createPortal(box, host);
+  }
   return (
     <div className="link-preview" role="tooltip" style={{ top, left }}>
-      {card.kind === "person" ? (
-        <>
-          <strong>{card.name}</strong>
-          <small>{card.email}</small>
-        </>
-      ) : card.preview ? (
+      {card.preview ? (
         <>
           <strong>
             {/* The page's own icon, as it is now (#96). */}

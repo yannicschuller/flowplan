@@ -668,6 +668,85 @@ test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch 
   await command(page, { action: "page.delete", pageId: id });
 });
 
+// #2081: links in lists – a sub-space's pages, sub-pages, a day's appointments.
+test("the lists of sub-spaces and sub-pages and a journal day's bar reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(150_000);
+  await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const workspaceId = boot.workspace.id as string;
+  const spaceId = boot.spaces[0].id as string;
+  const found: string[] = [];
+
+  // A sub-space with pages (one title shorter than a finger is wide), one of
+  // them pinned, and a sub-space of its own.
+  const { id: handbook } = await command(page, { action: "space.create", workspaceId, name: "Handbuch", parentId: spaceId });
+  const { id: inner } = await command(page, { action: "space.create", workspaceId, name: "Technik", parentId: handbook });
+  const ids: string[] = [];
+  for (const title of ["IT", "Urlaub", "Onboarding"]) ids.push((await command(page, { action: "page.create", workspaceId, spaceId: handbook, kind: "document", title })).id);
+  for (const title of ["VPN", "Drucker einrichten"]) await command(page, { action: "page.create", workspaceId, spaceId: inner, kind: "document", title });
+  await command(page, { action: "space.overview", workspaceId, spaceId: handbook, pinned: [ids[2]] });
+  await page.goto(`/#space/${handbook}`);
+  await expect(page.locator(".subspace-page-list .subspace-link")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator(".subspace-card .subspace-link")).toHaveCount(2);
+  await expect(page.locator(".subspace-recent .subspace-link").first()).toBeVisible();
+  for (const scope of [".subspace-pinned", ".subspace-wiki"]) found.push(...report("sub-space", await smallTargets(page, scope)));
+  await page.getByRole("button", { name: "Liste", exact: true }).tap();
+  await expect(page.locator(".subspace-table .subspace-link")).toHaveCount(4);
+  found.push(...report("sub-space as a list", await smallTargets(page, ".subspace-table")));
+
+  // Sub-pages of a page and of a record.
+  await command(page, { action: "page.create", workspaceId, spaceId: handbook, parentId: ids[0], kind: "document", title: "Zugänge" });
+  await page.goto(`/#page=${ids[0]}`);
+  await expect(page.locator(".subpages").getByRole("button", { name: "Zugänge" })).toBeVisible({ timeout: 30_000 });
+  found.push(...report("sub-pages", await smallTargets(page, ".subpages")));
+  const db = await command(page, { action: "page.create", workspaceId, spaceId, kind: "database", databaseKind: "empty", title: "Projekte" });
+  const row = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Relaunch" } });
+  await command(page, { action: "page.create", workspaceId, spaceId, parentId: db.id, parentRowId: row.id, kind: "document", title: "Besprechung" });
+  await page.goto(`/#page=${db.id}&row=${row.id}`);
+  await expect(page.locator(".record-subpages .record-subpage")).toHaveCount(1, { timeout: 30_000 });
+  found.push(...report("sub-pages of a record", await smallTargets(page, ".record-subpages")));
+
+  // A journal day with trackers, a place on the map and two appointments.
+  const journal = await command(page, { action: "page.create", workspaceId, spaceId, kind: "journal", title: "Tagebuch" });
+  await command(page, {
+    action: "journal.settings",
+    pageId: journal.id,
+    trackers: [
+      { id: "mood", name: "Stimmung", kind: "mood" },
+      { id: "sport", name: "Sport", kind: "check" },
+    ],
+  });
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const { dayId } = await command(page, { action: "journal.roll", workspaceId, pageId: journal.id, date: today, write: true });
+  await command(page, { action: "journal.entry", pageId: dayId, entry: { place: "Hamburg", lat: 53.55, lon: 9.99 } });
+  const calendar = await command(page, { action: "page.create", workspaceId, spaceId, kind: "database", title: "Termine" });
+  await command(page, {
+    action: "database.update",
+    pageId: calendar.id,
+    version: (await (await page.request.get(`/api/pages/${calendar.id}`)).json()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "start", name: "Datum", type: "date" },
+    ],
+    views: [{ id: "calendar", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start" }],
+  });
+  for (const title of ["Zahnarzt", "Designsystem dokumentieren und abstimmen"]) await command(page, { action: "row.create", pageId: calendar.id, cells: { title, start: today } });
+  await page.goto(`/#page=${dayId}`);
+  const bar = page.locator(".journal-daybar");
+  const events = bar.locator(".journal-daybar-events li > a:not(.meeting-note-link)");
+  await expect(events).toHaveCount(2, { timeout: 30_000 });
+  await expect(bar.getByRole("link", { name: "Karte" })).toBeVisible();
+  found.push(...report("day bar", await smallTargets(page, ".journal-daybar")));
+  // (Links without a class in a list count as running text above.)
+  for (const link of await events.all()) {
+    const { width, height } = await link.evaluate(reachOf);
+    expect(Math.min(width, height), `${await link.textContent()}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
+  expect(found, found.join("\n")).toEqual([]);
+});
+
 test("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
   test.setTimeout(180_000);

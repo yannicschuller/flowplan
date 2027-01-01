@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { movesWithArrows } from "./bar-keys";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
@@ -107,6 +108,7 @@ test("files are deleted into the trash, unused ones marked, and restored (#164)"
   await grid.getByRole("checkbox", { name: `weg-${tag}.png auswählen` }).check();
   const selection = library.getByRole("toolbar", { name: "Dateiauswahl" });
   await expect(selection).toContainText("1 ausgewählt");
+  await movesWithArrows(selection, "Alle auswählen", "In den Papierkorb");
   await page.screenshot({ path: `test-results/media-library-verification/delete-${testInfo.project.name}.png` });
   // Picked files go at once and are offered back.
   await selection.getByRole("button", { name: "In den Papierkorb" }).click();

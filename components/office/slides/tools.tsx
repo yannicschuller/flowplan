@@ -51,11 +51,13 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { colorName } from "@/lib/color-names";
+import { menuGridKeys } from "../../menu-keys";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { fadeAtEnd } from "../../scroll-fade";
 import { ToolbarDropdown } from "../../format-menus";
 import { Select } from "../../select";
+import { useToolbarKeys } from "../../toolbar-keys";
 import { Button, IconButton } from "../../ui-kit";
 import type { Align, DeckTheme, Layout, Line, RunStyle } from "./model";
 import { TRANSITIONS, type Transition } from "./transition";
@@ -122,11 +124,11 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
     <Menu label={label} icon={<span className="os-colour-icon" ref={css({ "--os-ink": value && /^(#|rgb)/.test(value) ? value : "transparent" })}>{icon}</span>} onClosed={onClosed}>
       {none && <Item onSelect={() => onPick(null)}>{none}</Item>}
       <Dropdown.Label className="menu-label">{t("Farben der Präsentation", "Colours of the presentation")}</Dropdown.Label>
-      <div className="os-swatches">
+      <div className="os-swatches" onKeyDownCapture={menuGridKeys}>
         {tints.flatMap((tint) => theme.colours.map((c, i) => swatch(tint ? mix(c, tint > 0 ? 255 : 0, Math.abs(tint)) : c, tint ? `${names[i]}, ${tint > 0 ? t(`${tint * 100} % heller`, `${tint * 100}% lighter`) : t(`${-tint * 100} % dunkler`, `${-tint * 100}% darker`)}` : names[i])))}
       </div>
       <Dropdown.Label className="menu-label">{t("Standardfarben", "Standard colours")}</Dropdown.Label>
-      <div className="os-swatches">{STANDARD.map((c) => swatch(c, colorName(c, t)))}</div>
+      <div className="os-swatches" onKeyDownCapture={menuGridKeys}>{STANDARD.map((c) => swatch(c, colorName(c, t)))}</div>
       <Dropdown.Item
         className="dropdown-item"
         onSelect={(event) => {
@@ -154,7 +156,7 @@ function TableGrid({ onPick }: { onPick: (rows: number, cols: number) => void })
   const t = useT();
   const [to, setTo] = useState([0, 0]);
   return (
-    <div className="os-grid">
+    <div className="os-grid" onKeyDownCapture={menuGridKeys}>
       {Array.from({ length: 30 }, (_, i) => [Math.floor(i / 6) + 1, (i % 6) + 1]).map(([r, c]) => (
         <Dropdown.Item key={`${r}.${c}`} className="os-grid-cell" data-in={(r <= to[0] && c <= to[1]) || undefined} aria-label={t(`${r} Zeilen, ${c} Spalten`, `${r} rows, ${c} columns`)} title={`${r} × ${c}`} onFocus={() => setTo([r, c])} onSelect={() => onPick(r, c)} />
       ))}
@@ -173,6 +175,7 @@ export type Insert = {
 export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, onZoom, onPresent, onPresenter, readOnly, back }: { insert: Insert; layouts: Layout[]; frame: Omit<Frame, "number">; undo: (() => void) | null; redo: (() => void) | null; zoom: number | "fit"; percent: number; onZoom: (zoom: number | "fit") => void; onPresent: () => void; onPresenter: (() => void) | null; readOnly: boolean; back: () => void }) {
   const t = useT();
   const nameOf = useLayoutName();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const preview = useMemo(() => ({ ...frame, mode: "edit" as const }), [frame]);
   const files = useRef<HTMLInputElement>(null);
   const order = [...layouts].sort((a, b) => (FIRST.indexOf(a.type) + 1 || 99) - (FIRST.indexOf(b.type) + 1 || 99));
@@ -195,7 +198,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
     wedgeRoundRectCallout: t("Sprechblase", "Speech bubble"),
   };
   return (
-    <div className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
+    <div ref={toolbarKeys} className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
       {!readOnly && (
         <div className="os-bar-scroll" ref={fadeAtEnd}>
           <IconButton label={t("Rückgängig", "Undo")} icon={<ArrowArcLeft />} disabled={!undo} onClick={() => undo?.()} {...keep} />
@@ -203,7 +206,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
           <span className="os-gap" />
           <Menu label={t("Neue Folie", "New slide")} text={t("Folie", "Slide")} icon={<Plus aria-hidden />} wide onClosed={back}>
             <Dropdown.Label className="menu-label">{t("Layout wählen", "Choose a layout")}</Dropdown.Label>
-            <div className="os-layouts">
+            <div className="os-layouts" onKeyDownCapture={menuGridKeys}>
               {order.map((layout) => (
                 <Dropdown.Item key={layout.id} className="os-layout" onSelect={() => insert.slide(layout)}>
                   <Miniature slide={{ id: layout.id, layout: layout.id, notes: "", els: layout.places }} layout={layout} frame={preview} width={128} />
@@ -231,7 +234,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
             }}
           />
           <Menu label={t("Form", "Shape")} text={t("Form", "Shape")} icon={<Shapes aria-hidden />} className="os-insert" onClosed={back}>
-            <div className="os-shapes">
+            <div className="os-shapes" onKeyDownCapture={menuGridKeys}>
               {SHAPES.map((prst) => (
                 <Dropdown.Item key={prst} className="os-shape" aria-label={shapeNames[prst]} title={shapeNames[prst]} onSelect={() => insert.shape(prst)}>
                   <svg viewBox="-2 -2 32 32" aria-hidden>
@@ -303,9 +306,10 @@ const SIZES = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 72
 
 export function FormatBar({ format, slide, theme, fonts }: { format: Format | null; slide: SlideTools; theme: DeckTheme; fonts: string[] }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   if (!format)
     return (
-      <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Folie", "Slide")}>
+      <div ref={toolbarKeys} className="os-bar os-bar-format" role="toolbar" aria-label={t("Folie", "Slide")}>
         <div className="os-bar-scroll" ref={fadeAtEnd}>
           <ColourMenu label={t("Hintergrund der Folie", "Slide background")} icon={<PaintRoller aria-hidden />} value={slide.background} theme={theme} none={t("Vom Layout", "From the layout")} onPick={slide.setBackground} />
           <Menu label={t("Übergang zu dieser Folie", "Transition to this slide")} text={t("Übergang", "Transition")} icon={<Slideshow aria-hidden />}>
@@ -341,7 +345,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
   const aligned = { l: <TextAlignLeft />, ctr: <TextAlignCenter />, r: <TextAlignRight />, just: <TextAlignJustify /> };
   const size = run.s && Math.round(run.s * 10) / 10;
   return (
-    <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
+    <div ref={toolbarKeys} className="os-bar os-bar-format" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
       <div className="os-bar-scroll" ref={fadeAtEnd}>
         {text && (
           <>
@@ -399,14 +403,14 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
               <>
                 <Dropdown.Separator className="dropdown-separator" />
                 <Dropdown.Label className="menu-label">{t("Stärke", "Width||line")}</Dropdown.Label>
-                <div className="os-widths">
+                <div className="os-widths" onKeyDownCapture={menuGridKeys}>
                   {[1, 2, 3, 4.5, 6].map((pt) => (
                     <Dropdown.Item key={pt} className="dropdown-item" role="menuitemradio" aria-checked={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3} data-on={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3 || undefined} onSelect={() => line.set({ ...line.value!, w: pt * 2 })}>
                       {pt} pt
                     </Dropdown.Item>
                   ))}
                 </div>
-                <div className="os-widths">
+                <div className="os-widths" onKeyDownCapture={menuGridKeys}>
                   {([["", t("Durchgezogen", "Solid")], ["dash", t("Gestrichelt", "Dashed")], ["sysDot", t("Gepunktet", "Dotted")]] as const).map(([d, name]) => (
                     <Dropdown.Item key={d} className="dropdown-item" role="menuitemradio" aria-checked={(line.value?.d ?? "") === d} data-on={(line.value?.d ?? "") === d || undefined} onSelect={() => { const { d: _d, ...rest } = line.value!; line.set(d ? { ...rest, d } : rest); }}>
                       {name}

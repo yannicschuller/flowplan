@@ -1209,7 +1209,19 @@ export function PhoneRecordMenu({ title, quick, actions }: { title: string; quic
         <DotsThree size={22} weight="bold" />
       </button>
       {open && (
-        <Modal sheet open title={more ? t("Mehr", "More") : title} onClose={close} className="phone-action-sheet">
+        <Modal
+          sheet
+          open
+          title={more ? t("Mehr", "More") : title}
+          onClose={close}
+          // Escape as well.
+          onEscapeKeyDown={(event) => {
+            if (!more) return;
+            event.preventDefault();
+            setMore(false);
+          }}
+          className="phone-action-sheet"
+        >
           {more ? (
             <>
               {level(false, <CaretLeft />, t("Zurück", "Back"))}

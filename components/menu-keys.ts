@@ -7,7 +7,7 @@
 // closes it and goes on from there.
 // Keys it handles don't reach the shortcuts around it (the whiteboard's).
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import { nextMenuIndex, type MenuOrientation } from "@/lib/menu-keys";
+import { columnsFromTops, nextGridIndex, nextMenuIndex, type MenuOrientation } from "@/lib/menu-keys";
 import { useBackLayer } from "./use-back-layer";
 
 const ITEMS = "[role^='menuitem']:not([aria-disabled='true']):not(:disabled)";
@@ -21,6 +21,27 @@ export function focusMenu(menu: Element | null) {
   if (!menu) return;
   const items = menuItems(menu);
   (items.find((i) => i.getAttribute("aria-checked") === "true") ?? items[0])?.focus({ preventScroll: true });
+}
+
+// A grid of entries (colours, shapes, a table's size) in one of the library's
+// menus, which knows only Up and Down from one entry to the next: Left and
+// Right step, Up and Down go a row, and out of the grid to the entry above or
+// below it. On the grid, before the entries hear the key:
+// onKeyDownCapture={menuGridKeys}.
+export function menuGridKeys(event: KeyboardEvent<HTMLElement>) {
+  if (!event.key.startsWith("Arrow") || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const grid = event.currentTarget;
+  const items = menuItems(grid),
+    at = items.indexOf(event.target as HTMLElement);
+  if (at < 0) return;
+  const next = nextGridIndex(event.key, at, items.length, columnsFromTops(items.map((item) => item.offsetTop)))!;
+  event.preventDefault();
+  let to: HTMLElement | undefined = items[next];
+  if (next === at && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    const all = menuItems(grid.closest("[role='menu']") ?? grid);
+    to = event.key === "ArrowUp" ? all[all.indexOf(items[0]) - 1] : all[all.indexOf(items[items.length - 1]) + 1];
+  }
+  to?.focus();
 }
 
 export function useMenuKeys<T extends HTMLElement = HTMLElement>({

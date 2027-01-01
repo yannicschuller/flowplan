@@ -26,6 +26,7 @@ import { safeCollisionPadding } from "./safe-area";
 import { Modal } from "./ui";
 import { addBackCloser } from "@/lib/app-back";
 import { nextMenuIndex } from "@/lib/menu-keys";
+import { wholeMenu } from "@/lib/menu-sheet";
 
 // Set inside the sheet: closes it after an entry was chosen.
 const SheetMenu = createContext<(() => void) | null>(null);
@@ -43,7 +44,13 @@ function useLevels(sheet: boolean) {
   // Back leaves the level first, then closes the sheet.
   useEffect(() => (level === null ? undefined : addBackCloser(() => open(null))), [level]);
   const value = useMemo(() => (sheet ? { level, open } : null), [sheet, level]);
-  return { level: sheet ? level : null, open, value };
+  // So does Escape, but not the sheet's own close button.
+  const escape = (event: Event) => {
+    if (!sheet || level === null || wholeMenu.has(event)) return;
+    event.preventDefault();
+    open(null);
+  };
+  return { level: sheet ? level : null, open, value, escape };
 }
 
 // The content of a menu opened by a right click or a long press (the page
@@ -51,7 +58,7 @@ function useLevels(sheet: boolean) {
 export function Content({ sheet, onClose, children, ...props }: { sheet: boolean; onClose?: () => void } & Omit<ComponentPropsWithoutRef<typeof MenuContent>, "sheetTitle">) {
   const levels = useLevels(sheet);
   return (
-    <MenuContent {...props} sheetTitle={levels.level ?? undefined}>
+    <MenuContent {...props} sheetTitle={levels.level ?? undefined} onEscapeKeyDown={levels.escape}>
       <CloseMenu.Provider value={onClose}>
         <Levels.Provider value={levels.value}>{children}</Levels.Provider>
       </CloseMenu.Provider>
@@ -110,6 +117,7 @@ export function Root({
         title={levels.level ?? label}
         className="page-menu-sheet"
         onClose={close}
+        onEscapeKeyDown={levels.escape}
         onCloseAutoFocus={(event) => {
           // A chosen entry may open a dialog of its own, which keeps the
           // focus; otherwise it returns to "⋯" (also after a tap, which on

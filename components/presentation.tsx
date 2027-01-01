@@ -18,6 +18,7 @@ import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
 import { useDialogFocus } from "./dialog-focus";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { scrollsTable } from "@/lib/wide-tables";
 
 export type Slide = { html: string; notes: string };
 export type Deck = { title: string; slides: Slide[] };
@@ -156,7 +157,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         closeRef.current();
         return;
       }
-      if (!(e.key in step)) return;
+      if (!(e.key in step) || scrollsTable(e)) return;
       // Buttons of the controls keep Enter and Space.
       if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
       e.preventDefault();

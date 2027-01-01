@@ -59,7 +59,12 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
     );
   }
   const title = t("In meinen Arbeitsbereich kopieren", "Copy to my workspace");
+  // The copy being made: closed, it ends, and nothing of it stays
+  // (undoneIfLeft(), lib/publication-copy.ts).
+  const copying = useRef<AbortController | null>(null);
   const close = () => {
+    copying.current?.abort();
+    setBusy(false);
     setOpen(false);
     setDone(null);
     setError("");
@@ -111,13 +116,20 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
               e.preventDefault();
               setBusy(true);
               setError("");
+              const { signal } = (copying.current = new AbortController());
               try {
-                const result = await api<{ id: string; skipped?: { title: string; kind: string }[] }>("/api/command", {
-                  action: "publication.copy",
-                  token,
-                  workspaceId: workspace,
-                  spaceId: space,
-                });
+                const result = await api<{ id: string; skipped?: { title: string; kind: string }[] }>(
+                  "/api/command",
+                  {
+                    action: "publication.copy",
+                    token,
+                    workspaceId: workspace,
+                    spaceId: space,
+                  },
+                  {},
+                  signal,
+                );
+                if (signal.aborted) return;
                 if (result.skipped?.length) {
                   setDone({ id: result.id, skipped: result.skipped });
                   setBusy(false);
@@ -125,6 +137,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
                 }
                 location.href = `/#page=${result.id}`;
               } catch (err) {
+                if (signal.aborted) return;
                 setError((err as Error).message);
                 setBusy(false);
               }

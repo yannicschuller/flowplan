@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { parseNotify } from "@/lib/notify-text";
 import { renderMathInto } from "@/lib/math-render-lazy";
+import { usePersonButton } from "./person-mentions";
 
 function Formula({ expression }: { expression: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -33,6 +34,7 @@ function lines(text: string, key: string): ReactNode {
 
 export function NotificationText({ value, members }: { value: string; members: { id: string; name: string }[] }) {
   const runs = parseNotify(value);
+  const personButton = usePersonButton();
   const names = new Map(members.map((m) => [m.id.toLowerCase(), m.name]));
   const out: ReactNode[] = [];
   for (let i = 0; i < runs.length; ) {
@@ -46,7 +48,7 @@ export function NotificationText({ value, members }: { value: string; members: {
       if (run.math) node = <Formula expression={run.text} />;
       else if (run.mention && names.has(run.mention))
         node = (
-          <span className="mention" data-mention={run.mention}>
+          <span className="mention" data-mention={run.mention} {...(href ? null : personButton(run.mention))}>
             @{names.get(run.mention)}
           </span>
         );

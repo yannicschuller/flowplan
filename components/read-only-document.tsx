@@ -15,11 +15,13 @@ import { citedWorks, parseItemAttribute, referenceText } from "@/lib/citations";
 import { tr } from "@/lib/locale-tag";
 import { emptyBibliography, renderReferences } from "./references-list";
 import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
+import { wideTables } from "@/lib/wide-tables";
 import { applyHeadingLevels } from "@/lib/heading-levels-shown";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, decorateTabIcons, setLinkTargetPages } from "./page-link-icons-store";
 import { markVocabulary } from "./vocabulary-store";
+import { markPeople } from "./person-mentions";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
 import { decorateExpandImages } from "@/lib/expand-items";
@@ -78,6 +80,7 @@ export function ReadOnlyDocument({
     // Right-to-left blocks and footnotes (numbers, list at the end).
     finishDocumentHtml(root, { captionNumbers });
     wrapTables(root);
+    const tables = wideTables(root);
     applyHeadingLevels(root);
     // Page links: the target's own icon in front (#96).
     if (linkPages) setLinkTargetPages(linkPages, "share");
@@ -85,6 +88,8 @@ export function ReadOnlyDocument({
     const undecorateTabs = decorateTabIcons(root);
     // Issue links (#654): their state once the app knows it (never on share links).
     const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
+    // Mentioned people open their card, in the app only.
+    if (!shareToken) markPeople(root);
     // Vocabulary terms (#1799): in the app only, never on share links.
     const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, textPage ?? pageId, rowId);
     const diagrams = Array.from(
@@ -319,6 +324,7 @@ export function ReadOnlyDocument({
     );
     return () => {
       letGoPictures();
+      tables.stop();
       undecorate();
       undecorateTabs();
       unmountRecordValues();

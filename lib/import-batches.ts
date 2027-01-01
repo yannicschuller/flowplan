@@ -158,6 +158,8 @@ export async function importInBatches({
         ...(first && newFields?.length ? { newFields: [...newFields] } : {}),
       });
     } catch (e) {
+      // Cancelled while a batch without an answer waited for its next try.
+      if (signal?.aborted) return { ...outcome, cancelled: true };
       return { ...outcome, failed: { from: from + 1, to, message: (e as Error)?.message || String(e) } };
     }
     const added = typeof answer?.imported === "number" ? answer.imported : to - from;

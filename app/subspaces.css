@@ -553,6 +553,35 @@
   color: var(--secondary);
 }
 
+/* For a finger: 44 px for a page in each of the lists and its pin. */
+@media (pointer: coarse) {
+  .subspace-link,
+  .subspace-sort {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .subspace-pin,
+  .subspace-pinned .icon-button,
+  .subspace-table .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  /* The rows of the table are as high as before. */
+  .subspace-table :is(th, td) {
+    padding-block: 0;
+  }
+  /* A sub-space's name: its area is the card's edge above it and the gap to
+     its pages below (14 and 8 px). */
+  .subspace-card-head {
+    position: relative;
+    min-height: calc(var(--control-touch) - 22px);
+  }
+  .subspace-card-head::after {
+    content: "";
+    position: absolute;
+    inset: -14px -16px -8px;
+  }
+}
 @media (max-width: 760px) {
   .subspace-overview {
     padding: 24px 16px 48px;

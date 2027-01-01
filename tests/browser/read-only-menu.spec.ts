@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 // The menu of a read-only page (#1934): what it keeps from working is
 // disabled and says so, in the page and in the page tree; the switch for it
 // stays, and with it off everything works again.
@@ -42,8 +42,7 @@ test("a read-only page greys out what does not work until it is switched off", a
   await expect(lock).toHaveAttribute("aria-checked", "true");
   await lock.click();
   await expect(lock).toHaveAttribute("aria-checked", "false");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await leaveMenuLevel(page);
   await expect(page.locator(".locked-notice")).toHaveCount(0);
   await open();
   await expect(page.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeEnabled();
@@ -73,8 +72,7 @@ test("a switch in the page tree's menu shows the new state and keeps the menu op
     await lock.click();
     await expect(lock).toHaveAttribute("aria-checked", on);
   }
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await leaveMenuLevel(page);
 });
 
 // Whoever only reads a page is offered nothing that changes it, in the page's
@@ -100,7 +98,8 @@ test("a page one may only read offers no action that would be refused", async ({
     await expect(link.or(more).first()).toBeVisible();
     await expect(page.getByRole("menuitem", { name: changes })).toHaveCount(0);
     let kept = await link.isVisible();
-    if (await more.isVisible()) {
+    const level = await more.isVisible();
+    if (level) {
       await menuLevel(page);
       await expect(page.getByRole("menuitem", { name: /^(Zurück|QR-Code|In neuem .*Tab öffnen)$/ }).first()).toBeVisible();
       await expect(page.getByRole("menuitem", { name: changes })).toHaveCount(0);
@@ -108,11 +107,13 @@ test("a page one may only read offers no action that would be refused", async ({
     }
     expect(kept).toBe(true);
     await expect(page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt" })).toHaveCount(0);
+    return level;
   };
   await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
-  await nothingChanges();
+  const level = await nothingChanges();
   if (info.project.name !== "desktop") return;
-  await page.keyboard.press("Escape");
+  if (level) await leaveMenuLevel(page);
+  else await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await page.locator(`aside.sidebar [data-tree-id="${id}"]`).click({ button: "right" });
   await nothingChanges();

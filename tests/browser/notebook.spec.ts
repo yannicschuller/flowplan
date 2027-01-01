@@ -545,6 +545,11 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   await expect(level.getByRole("menuitem", { name: "Papier ändern …" })).toBeVisible();
   await level.getByRole("menuitem", { name: "Zurück", exact: true }).tap();
   await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeVisible();
+  // Escape (a keyboard at the phone, Android's back) goes the same way first.
+  await menu.getByRole("menuitem", { name: "Mehr …" }).tap();
+  await expect(level).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeFocused();
   await beside();
   await expect(menu).toHaveCount(0);
   await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();

@@ -48,9 +48,11 @@ import { colorName } from "@/lib/color-names";
 import { useMedia } from "../../use-media";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuShortcut } from "../../context-menu";
+import { menuGridKeys } from "../../menu-keys";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { fadeAtEnd } from "../../scroll-fade";
+import { useToolbarKeys } from "../../toolbar-keys";
 import { showNotice } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
@@ -156,13 +158,13 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
       <Item icon={<Eraser />} onSelect={() => onPick("")}>
         {none}
       </Item>
-      <div className="sheet-swatches" role="group" aria-label={t("Farben", "Colours")}>
+      <div className="sheet-swatches" onKeyDownCapture={menuGridKeys} role="group" aria-label={t("Farben", "Colours")}>
         {COLOURS.flat().map((colour) => one(colour, colorName(colour, t)))}
       </div>
       {recent.length > 0 && (
         <>
           <Label>{t("Zuletzt verwendet", "Recently used")}</Label>
-          <div className="sheet-swatches" role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
+          <div className="sheet-swatches" onKeyDownCapture={menuGridKeys} role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
             {recent.map((colour) => one(colour, colour))}
           </div>
         </>
@@ -202,6 +204,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     language = view.language,
     hex = (colour: Parameters<typeof view.live.resolveColor>[0]) => (colour ? view.live.resolveColor(colour) : "");
   const [line, setLine] = useState<{ style: string; colour: string }>({ style: "thin", colour: "#000000" });
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // By touch these two stand outside what scrolls sideways, always in view.
   const pinned = useMedia("(pointer: coarse)");
   const stay = (event: { preventDefault: () => void }) => event.preventDefault();
@@ -293,7 +296,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     />
   );
   return (
-    <div className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
+    <div ref={toolbarKeys} className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
       <div className="sheet-tools-scroll" ref={fadeAtEnd}>
       {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: "Mod+Z" })}
       {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: "Mod+Y" })}
@@ -344,7 +347,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
         <Colours t={t} value={hex(look.fill.color)} none={t("Keine Füllung", "No fill")} onPick={(colour) => view.style("fill.color", colour)} />
       </Menu>
       <Menu grid={grid} label={t("Rahmen", "Borders")} trigger={opener(t("Rahmen", "Borders"), <Lines of="All" />)}>
-        <div className="sheet-borders" role="group" aria-label={t("Rahmen", "Borders")}>
+        <div className="sheet-borders" onKeyDownCapture={menuGridKeys} role="group" aria-label={t("Rahmen", "Borders")}>
           {(
             [
               ["All", t("Alle Linien", "All lines")],
@@ -378,7 +381,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           </Item>
         ))}
         <Label>{t("Farbe", "Colour")}</Label>
-        <div className="sheet-swatches" role="group" aria-label={t("Farbe", "Colour")}>
+        <div className="sheet-swatches" onKeyDownCapture={menuGridKeys} role="group" aria-label={t("Farbe", "Colour")}>
           {[...COLOURS[0].slice(0, 6), ...COLOURS[1].slice(1, 9).filter((_, i) => i % 2 === 0)].map((colour) => (
             <Dropdown.Item
               key={colour}

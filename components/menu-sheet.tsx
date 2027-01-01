@@ -10,11 +10,12 @@
 // keys stay Radix's. The sheet is a dialog with the menu in it: a title and
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
+import { wholeMenu } from "@/lib/menu-sheet";
 
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
 // once the screen is a phone's: desktop pages keep them out of their
@@ -109,9 +110,24 @@ type SubContentProps = ComponentPropsWithoutRef<typeof Dropdown.SubContent> & Ex
 
 /** Radix's DropdownMenu.SubContent. A submenu stays Radix's popover beside
  *  its entry on phones too, over the menu's sheet: a second sheet on top
- *  broke Radix's pointer grace between the entry and its submenu. */
-export const MenuSubContent = forwardRef<HTMLDivElement, SubContentProps>(function MenuSubContent({ sheetTitle: _title, head: _head, ...props }, ref) {
+ *  broke Radix's pointer grace between the entry and its submenu.
+ *  Escape closes it alone and goes back to its entry, as in our own menus;
+ *  Radix would close the whole menu. */
+export function MenuSubContent({ sheetTitle: _title, head: _head, onEscapeKeyDown, ...props }: SubContentProps) {
   void _title;
   void _head;
-  return <Dropdown.SubContent {...props} ref={ref} />;
-});
+  const level = useRef<HTMLDivElement>(null);
+  return (
+    <Dropdown.SubContent
+      {...props}
+      ref={level}
+      onEscapeKeyDown={(event) => {
+        onEscapeKeyDown?.(event);
+        if (event.defaultPrevented || wholeMenu.has(event)) return;
+        event.preventDefault();
+        // What Left does, Radix's own way of closing one level.
+        level.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", code: "ArrowLeft", bubbles: true, cancelable: true }));
+      }}
+    />
+  );
+}

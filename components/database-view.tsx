@@ -44,6 +44,7 @@ import { fieldWritable, recordWritable, scheduleWritable, selectionWritable } fr
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
+import { sendOnce } from "@/lib/upload-retry";
 import { useClockVersion } from "@/lib/use-clock";
 import { rowsSummary } from "./rows-summary";
 import { useKeptView } from "./kept-view";
@@ -2571,7 +2572,8 @@ function DatabaseViewBody({
       onProgress: progress,
       signal,
       send: async (batch) =>
-        (await rowChange(
+        (await sendOnce(
+          `rows.import:${page.id}`,
           {
             action: "rows.import",
             ...batch,
@@ -2581,7 +2583,8 @@ function DatabaseViewBody({
             ...(relationMatch ? { relationMatch } : {}),
             ...(skip ? { skipUnreadable: true } : {}),
           },
-          (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
+          (body) => rowChange(body, (sent) => mutate(sent, { refresh: false })),
+          { signal },
         )) as BatchAnswer,
     });
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);

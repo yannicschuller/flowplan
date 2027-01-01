@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Books, BookOpen } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { counted } from "@/lib/counted";
+import { postOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { requireConnection } from "./ui";
 import { warningText } from "./import-client";
@@ -60,11 +61,11 @@ export function ImportBookStack({
   const [loading, setLoading] = useState(false);
   const post = async (body: Record<string, unknown>) => {
     requireConnection();
-    const response = await fetch("/api/import/bookstack", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId, spaceId, url, tokenId, tokenSecret, ...body }),
-    });
+    const content = JSON.stringify({ workspaceId, spaceId, url, tokenId, tokenSecret, ...body });
+    // An import starts once, even if its answer was lost.
+    const response = await (body.action === "import"
+      ? postOnce("/api/import/bookstack", content)
+      : fetch("/api/import/bookstack", { method: "POST", headers: { "Content-Type": "application/json" }, body: content }));
     const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string } & Partial<Listing>) | null;
     if (!response.ok) throw new Error(serverMessage(data?.error) || String(response.status));
     return data || {};

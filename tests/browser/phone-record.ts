@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // On a phone a record always fills the screen, with its actions in one sheet
 // behind "Weitere Aktionen"; on a computer it is a dialog or a page of its
@@ -37,8 +37,9 @@ export async function recordMenuItem(page: Page, record: Locator, name: string |
   const entry = sheet ? sheet.getByRole("button", { name, exact: true }) : page.getByRole("menuitem", { name, exact: true }).or(page.getByRole("menuitemcheckbox", { name, exact: true }));
   // The first level is there at once, "Mehr" with it.
   await (sheet ? sheet.getByRole("button", { name: "Mehr …", exact: true }) : page.getByRole("menuitem", { name: "Mehr", exact: true })).waitFor();
-  if (!(await entry.count())) await recordMore(page);
+  const more = !(await entry.count());
+  if (more) await recordMore(page);
   await entry.click();
   // A switch leaves the menu open (#2101).
-  if (!sheet && name === "Volle Breite") await page.keyboard.press("Escape");
+  if (!sheet && name === "Volle Breite") await (more ? leaveMenuLevel(page) : page.keyboard.press("Escape"));
 }

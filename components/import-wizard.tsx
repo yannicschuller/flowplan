@@ -87,6 +87,7 @@ import {
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
+import { postOnce, sendOnce } from "@/lib/upload-retry";
 import { useT } from "./i18n";
 import { cancelImport, ImportBusy, ImportCancelled, importEnded, importErrorText, importFailed, importGoesOn, importLimitLine, importTooLargeText, refusal, sendImport, startZipImport, waitForJob, warningText, zipOutcome, type ImportLimit, type JobState, type RunningJob } from "./import-client";
 import { ImportRunning, ProgressLine, type Progress } from "./import-running";
@@ -407,11 +408,11 @@ export function ImportWizard({
   const post = async (path: "notion" | "bookstack", body: Record<string, unknown>) => {
     if (needsConnection()) throw new Error(t("Keine Verbindung zum Server.", "No connection to the server."));
     const payload = path === "notion" ? { token } : bookstack;
-    const response = await fetch(`/api/import/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body }),
-    });
+    const content = JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body });
+    // An import starts once, even if its answer was lost.
+    const response = await (body.action === "import"
+      ? postOnce(`/api/import/${path}`, content)
+      : fetch(`/api/import/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: content }));
     const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string; items?: NotionItem[] } & Partial<Listing>) | null;
     if (!response.ok) {
       const refused = refusal(response.status, data);
@@ -542,7 +543,8 @@ export function ImportWizard({
             continue;
           }
           try {
-            const created = (await mutate({ action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) })) as { id?: string } | null;
+            const command = { action: "page.import", workspaceId: workspace.id, spaceId: space, title: pageTitle(file.name), content: await file.text(), format: pageFormat(file.name) };
+            const created = (await sendOnce(`page.import:${file.name}`, command, mutate)) as { id?: string } | null;
             if (created?.id) made.push(created.id);
           } catch (error) {
             errors.push(`${file.name}: ${(error as Error).message}`);
@@ -579,7 +581,7 @@ export function ImportWizard({
         if (parent) body.set("parentId", parent);
         if (sheets) body.set("sheet", String(sheet));
         body.set("file", file);
-        const response = await fetch("/api/import/sheet-database", { method: "POST", body });
+        const response = await postOnce("/api/import/sheet-database", body);
         const answer = (await response.json().catch(() => ({}))) as { error?: string; id?: string; rows?: number; fields?: number; truncated?: boolean; sheets?: string[] };
         if (!response.ok) throw new Error(serverMessage(answer.error) || t("Import fehlgeschlagen.", "Import failed."));
         if (answer.sheets) {
@@ -599,7 +601,7 @@ export function ImportWizard({
         body.set("workspaceId", workspace.id);
         body.set("spaceId", space);
         body.set("file", files[0]);
-        const response = await fetch("/api/import/tracker", { method: "POST", body });
+        const response = await postOnce("/api/import/tracker", body);
         const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
         if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
         return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };

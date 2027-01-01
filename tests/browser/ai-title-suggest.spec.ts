@@ -3,7 +3,7 @@ import { recordMore } from "./phone-record";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -164,7 +164,7 @@ test("the chip is dismissed per page and stays hidden after a reload", async ({ 
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
     await menuLevel(page);
     await expect(page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await leaveMenuLevel(page);
     expect(sent).toEqual([]);
     expect(mock.prompts).toHaveLength(0);
     expect(await titleOf(page, pageId)).toBe("IMG_1234");

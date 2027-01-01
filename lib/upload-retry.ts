@@ -2,7 +2,7 @@
 // (uploads: lib/upload-progress.ts, lib/chunked-upload-client.ts). Only for
 // requests the server applies once however often they come: with an
 // Idempotency-Key, or the end of an upload in parts.
-import { IDEMPOTENCY_CODES } from "./idempotency-key";
+import { IDEMPOTENCY_CODES, draftKey, draftSent, idempotencyHeaders, keyed } from "./idempotency-key";
 
 export const RETRIES = 4;
 // 1, 2, 4 and 8 seconds.
@@ -71,17 +71,50 @@ export async function sendAgain(
   }
 }
 
-// The same for work that fails by itself: once more after a lost connection.
-// `work` must be repeatable (a read, a command whose body keeps its key).
-export async function repeated<T>(work: () => Promise<T>, { signal, wait = waitFor }: { signal?: AbortSignal; wait?: (ms: number) => Promise<void> } = {}): Promise<T> {
+// The same for work that fails by itself: once more after a lost connection
+// (`again` says which errors that are). `work` must be repeatable (a read, a
+// command whose body keeps its key).
+const noConnection = (error: unknown) => error instanceof TypeError;
+export async function repeated<T>(
+  work: () => Promise<T>,
+  { signal, wait = waitFor, again = noConnection }: { signal?: AbortSignal; wait?: (ms: number) => Promise<void>; again?: (error: unknown) => boolean } = {},
+): Promise<T> {
   for (let failures = 1; ; failures++) {
     try {
       return await work();
     } catch (error) {
-      if (!(error instanceof TypeError) || failures > RETRIES) throw error;
+      if (!again(error) || failures > RETRIES) throw error;
     }
     signal?.throwIfAborted();
     await wait(retryPause(failures));
     signal?.throwIfAborted();
   }
+}
+
+// Parts of an import that the page sends itself (#2081). Whether one came in
+// is not known once its answer is lost: it is sent again under the same key,
+// here and when the person starts the same one again in this tab, so the
+// server adds it once. `scope` names what is imported, the key belongs to
+// the content; only an answer forgets it.
+//
+// A command (components/ui.tsx api() throws): no answer, a gateway's error
+// page, or the server still at work on the first try.
+const unanswered = (error: unknown) => {
+  const e = error as { transient?: boolean; data?: { code?: string } | null } | null;
+  return noConnection(error) || !!e?.transient || e?.data?.code === IDEMPOTENCY_CODES.processing;
+};
+export async function sendOnce<B extends object, T>(scope: string, body: B, send: (body: B) => Promise<T>, { signal, wait }: { signal?: AbortSignal; wait?: (ms: number) => Promise<void> } = {}): Promise<T> {
+  keyed(body, draftKey(scope, JSON.stringify(body)));
+  const result = await repeated(() => send(body), { signal, again: unanswered, wait: wait ?? ((ms) => online(signal).then(() => pause(ms, signal))) });
+  draftSent(scope);
+  return result;
+}
+// A request with a form or JSON (`post` is fetch).
+const gatewayError = (status: number) => status === 502 || status === 503 || status === 504;
+export async function postOnce(url: string, body: FormData | string, { post = fetch, wait }: { post?: typeof fetch; wait?: (ms: number) => Promise<void> } = {}): Promise<Response> {
+  const content = typeof body === "string" ? body : JSON.stringify([...body].map(([name, value]) => [name, typeof value === "string" ? value : [value.name, value.size, value.lastModified]]));
+  const headers = { ...idempotencyHeaders(draftKey(url, content)), ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) };
+  const response = await sendAgain(() => post(url, { method: "POST", headers, body }), { again: gatewayError, wait });
+  if (response.ok) draftSent(url);
+  return response;
 }

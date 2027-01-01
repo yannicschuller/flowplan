@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // Public forms with the keyboard (#712, #716): the file picker opens from a
 // real button and announces the chosen files; a failed send marks the
@@ -119,4 +120,22 @@ test("public survey: the title takes the focus after the welcome, a failed send 
   expect(await invalid.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await visitor.close();
   expect(errors).toEqual([]);
+});
+
+// The button goes with the thank-you screen (#2081).
+test("in the app: “Weitere Antwort” goes into the first field of the new answer", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keyboard only.");
+  const { command, boot } = await setup(page);
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Noch eine ${Date.now()}`, kind: "database" });
+  await command({ action: "form.update", pageId: db.id, enabled: true, internal: true, anonymous: false });
+  await page.goto(`/#page=${db.id}`);
+  await openView(page, "Formular");
+  const form = page.locator(".form-preview .form-flow");
+  const name = form.getByRole("textbox").first();
+  await name.fill("Kim");
+  await form.getByRole("button", { name: "Antwort senden" }).click();
+  await expect(page.getByRole("heading", { name: "Vielen Dank!" })).toBeFocused();
+  await page.getByRole("button", { name: "Weitere Antwort", exact: true }).press("Enter");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("");
 });

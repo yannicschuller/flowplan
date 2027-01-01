@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
 
 test("follow a page, see changes since the last visit and recently viewed pages", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
@@ -42,7 +42,7 @@ test("follow a page, see changes since the last visit and recently viewed pages"
     await expect(follow).toHaveAttribute("aria-checked", "false");
     await follow.click();
     await expect(follow).toHaveAttribute("aria-checked", "true");
-    await page.keyboard.press("Escape");
+    await leaveMenuLevel(page);
   } else {
     const follow = page.getByRole("button", { name: "Nicht mehr folgen" });
     await follow.click();

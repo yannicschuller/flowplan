@@ -58,6 +58,15 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     const oMessage = o.page.locator("[data-chat-message]").filter({ hasText: "schau mal" });
     await expect(oMessage).toBeVisible();
     await expect(oMessage.locator(".chat-mention")).toHaveText("@Ben Bauer");
+    // The mentioned person's card with the keyboard, and back (#2081).
+    const mention = oMessage.getByRole("button", { name: "@Ben Bauer", exact: true });
+    await mention.press("Enter");
+    const card = o.page.getByRole("dialog", { name: "Ben Bauer", exact: true });
+    await expect(card).toBeFocused();
+    await expect(card).toContainText(`${benUser.uid}@example.test`);
+    await o.page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(mention).toBeFocused();
     await expect(oMessage.locator("strong", { hasText: "hier" })).toBeVisible();
 
     // Ben: the mention as a badge, read once opened.

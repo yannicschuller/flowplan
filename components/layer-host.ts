@@ -32,10 +32,18 @@ export function openModal(): HTMLElement | null {
 // menu still takes it.
 const layerEscapes = new WeakSet<Event>();
 export function keepDialogForLayer(dialog: Element | null, event: KeyboardEvent) {
-  const layer = (event.target as Element | null)?.closest?.("[data-layer]");
+  const layer = pressedIn(event)?.closest?.("[data-layer]");
   if (!dialog || !layer || !dialog.contains(layer)) return;
   event.preventDefault();
   layerEscapes.add(event);
+}
+// In a text the key's target is the whole text: where the caret is counts, a
+// block of it may cover the dialog (a meeting as a full page).
+function pressedIn(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  const caret = target?.isContentEditable ? target.ownerDocument.getSelection()?.anchorNode : null;
+  if (!caret || !target!.contains(caret)) return target;
+  return caret.nodeType === 1 ? (caret as Element) : caret.parentElement;
 }
 // Whether Escape was left to the menu (it is defaultPrevented all the same).
 export function escapeForLayer(event: Event) {
