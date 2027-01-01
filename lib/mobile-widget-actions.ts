@@ -45,7 +45,6 @@ import { actionSchemas, widgetActions } from "./mobile-widget-schema";
 import { markLiveActivity } from "./live-activity-queue";
 import { publishUpload } from "./storage";
 
-export { actionSchemas, widgetActions, type WidgetAction } from "./mobile-widget-schema";
 const url = (pageId: string, rowId?: string | null) => `/#page=${pageId}${rowId ? `&row=${rowId}` : ""}`;
 const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
 const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];

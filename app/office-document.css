@@ -2,7 +2,6 @@
    pages are the library's and keep their paper white, also in the dark look;
    everything around them follows Flowplan's tokens. */
 .office-doc {
-  --doc-paper: #fff;
   --doc-desk: var(--surface);
   display: flex;
   flex: 1;

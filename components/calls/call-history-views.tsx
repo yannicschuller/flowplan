@@ -124,7 +124,7 @@ export function CallLog({ workspaceId, channelId, onOpen }: { workspaceId: strin
     };
   }, [workspaceId, channelId]);
   if (error) return <p className="call-hint warn">{error}</p>;
-  if (!entries) return <p className="call-hint subtle">{t("Lädt …", "Loading …")}</p>;
+  if (!entries) return <p className="call-hint subtle">{t("Wird geladen …", "Loading …")}</p>;
   if (!entries.length) return <p className="call-hint subtle">{t("Noch keine Anrufe.", "No calls yet.")}</p>;
   return (
     <ul className="call-log" aria-label={t("Anrufliste", "Call log")}>

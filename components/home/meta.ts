@@ -151,7 +151,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   instance: {
     icon: HardDrives,
     name: { de: "Instanz-Status", en: "Instance status" },
-    description: { de: "Backups, Fehlerquote, Hintergrunddienste und Speicher – für die Administration.", en: "Backups, error rate, background workers and storage – for administrators." },
+    description: { de: "Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – für die Administration.", en: "Backups, error rate, background workers and storage – for administrators." },
     group: "tools",
     adminOnly: true,
   },

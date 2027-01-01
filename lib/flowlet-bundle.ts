@@ -8,22 +8,13 @@
 // by the version's hash and served from memory (lib/flowlets.ts).
 import { HttpError } from "./auth";
 import { MANIFEST_FILE } from "./plugin-protocol";
-import { flowletManifestSchema, type FlowletManifest } from "./flowlet-manifest";
+import type { FlowletManifest } from "./flowlet-manifest";
 import { BUNDLE_LIMITS, bundleHash, checkBundle } from "./flowlet-rules";
 
 // The rules themselves, shared with the CLI.
 export * from "./flowlet-rules";
 
 export type Bundle = { manifest: FlowletManifest; files: Map<string, Buffer>; hash: string; size: number };
-
-export function parseFlowletManifest(json: unknown): FlowletManifest {
-  const parsed = flowletManifestSchema.safeParse(json);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new HttpError(400, `Das Manifest ist ungültig: ${[...(issue?.path || [])].join(".") || "manifest"}`);
-  }
-  return parsed.data;
-}
 
 export async function readBundle(zip: Buffer): Promise<Bundle> {
   if (zip.length > BUNDLE_LIMITS.zipBytes) throw new HttpError(413, "Das Flowlet-Paket darf höchstens 5 MB groß sein.");

@@ -550,7 +550,7 @@ function ShareForm({ session, run }: { session: CallSession; run: (path: string,
       <label className="call-device">
         <span>{t("Seite", "Page")}</span>
         <Select value={page} onChange={(e) => setPage(e.target.value)} disabled={!pages?.length}>
-          {!pages?.length && <option value="">{pages ? t("Keine Seite gefunden", "No page found") : t("Lädt …", "Loading …")}</option>}
+          {!pages?.length && <option value="">{pages ? t("Keine Seite gefunden", "No page found") : t("Wird geladen …", "Loading …")}</option>}
           {pages?.map((p) => (
             <option key={p.id} value={p.id}>
               {(p.title || t("Ohne Titel", "Untitled")) + (p.current ? t(" (geöffnet)", " (open)") : "")}

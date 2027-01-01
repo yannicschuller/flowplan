@@ -888,7 +888,7 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
           </p>
         )}
         {!plan ? (
-          !error && <p className="muted">{t("Lädt …", "Loading …")}</p>
+          !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : (
           <ul>
             <li>
@@ -2122,7 +2122,7 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
               </div>
             </div>
             {!preview ? (
-              <p className="muted">{t("Lädt …", "Loading …")}</p>
+              <p className="muted">{t("Wird geladen …", "Loading …")}</p>
             ) : (
               <>
                 <p>{t(`Zu ${target!.name} wechselt:`, `Moving to ${target!.name}:`)}</p>

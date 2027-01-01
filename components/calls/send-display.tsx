@@ -65,7 +65,7 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
         </p>
       )}
       {!list ? (
-        <p role="status">{t("Lädt …", "Loading …")}</p>
+        <p role="status">{t("Wird geladen …", "Loading …")}</p>
       ) : (
         <>
           {list.sent.length > 0 && (

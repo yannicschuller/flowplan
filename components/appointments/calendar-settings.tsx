@@ -130,7 +130,7 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
               );
             })}
           </ul>
-          {!lists[a.id] && readable.split(" ").includes(a.id) && <p className="setting-note">{t("Lädt …", "Loading …")}</p>}
+          {!lists[a.id] && readable.split(" ").includes(a.id) && <p className="setting-note">{t("Wird geladen …", "Loading …")}</p>}
           {lists[a.id]?.error && (
             <p className="booking-error" role="alert">
               {lists[a.id].error}

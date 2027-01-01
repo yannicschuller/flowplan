@@ -122,8 +122,6 @@ export async function ocrImage(image: Buffer) {
     }
   }
 }
-// Whether a Tesseract worker runs in this process (tests).
-export const ocrWorkerRunning = () => !!runtime.flowplanOcr;
 async function stopOcrWorker() {
   if (runtime.flowplanOcrIdle) clearTimeout(runtime.flowplanOcrIdle);
   const current = runtime.flowplanOcr;

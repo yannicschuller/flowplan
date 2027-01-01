@@ -1,5 +1,5 @@
 "use client";
-// "Backup-Ziel einrichten": the SFTP target of the scheduled backup
+// "Sicherungsziel einrichten": the SFTP target of the scheduled backup
 // (lib/sftp-backup.ts) step by step, on the step dialog
 // (components/step-dialog.tsx), opened from Administration → Speicher &
 // Sicherung → SFTP-Ziel while none is set up. The form there stays for
@@ -250,7 +250,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
           return;
         }
       } else {
-        showToast({ text: t("Das Backup-Ziel ist eingerichtet.", "The backup target is set up.") });
+        showToast({ text: t("Das Sicherungsziel ist eingerichtet.", "The backup target is set up.") });
         onClose();
       }
     } finally {
@@ -302,7 +302,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   ];
   return (
     <StepDialog
-      title={t("Backup-Ziel einrichten", "Set up a backup target")}
+      title={t("Sicherungsziel einrichten", "Set up a backup target")}
       className="setup-wizard backup-wizard"
       steps={steps}
       step={step}
@@ -799,7 +799,7 @@ function RunningView({ initial, onDone }: { initial: SftpState; onDone: () => vo
   const last = state.status.last;
   return (
     <div className="setup-done">
-      <SetupNote tone="ok" title={t("Das Backup-Ziel ist eingerichtet.", "The backup target is set up.")}>
+      <SetupNote tone="ok" title={t("Das Sicherungsziel ist eingerichtet.", "The backup target is set up.")}>
         <p>{t("Die erste Sicherung läuft im Hintergrund – du kannst den Dialog schließen.", "The first backup runs in the background – you can close the dialog.")}</p>
       </SetupNote>
       {running && state.status.run ? (

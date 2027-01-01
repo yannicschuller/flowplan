@@ -53,7 +53,6 @@ import type { Identity } from "./types";
 const DAY = 86_400_000;
 export const UNCONFIRMED_NOTICE_DAYS = 14;
 export const UNCONFIRMED_REMINDER_DAYS = 3;
-export const UNCONFIRMED_AUTO_MIN_DAYS = 7;
 const KEEP_KIND = "verify-keep";
 const MAX_ACCOUNTS = 5000;
 

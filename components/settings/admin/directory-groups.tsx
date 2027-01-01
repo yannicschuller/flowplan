@@ -92,7 +92,7 @@ export function PersonDirectoryGroups({ user }: { user: Pick<User, "id" | "name"
         {view && <strong>{view.groups.length}</strong>}
       </h3>
       {!view ? (
-        <p className="ux-more-note muted">{t("Lädt …", "Loading …")}</p>
+        <p className="ux-more-note muted">{t("Wird geladen …", "Loading …")}</p>
       ) : view.groups.length === 0 ? (
         <p className="ux-more-note muted">{t("In keiner Verzeichnisgruppe (SCIM, LDAP, SSO).", "In no directory group (SCIM, LDAP, SSO).")}</p>
       ) : (
@@ -224,7 +224,7 @@ export function DirectoryMembersDialog({ name, onClose }: { name: string; onClos
           : t("Mitglieder aus LDAP oder der SSO-Anmeldung ändern sich dort; von Hand hinzugefügte gelten zusätzlich und überstehen Abgleich und Anmeldung.", "Members from LDAP or the SSO sign-in change there; members added by hand apply in addition and survive syncs and sign-ins.")}
       </p>
       {!info ? (
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : info.members.length === 0 ? (
         <p className="muted">{t("Noch keine Mitglieder.", "No members yet.")}</p>
       ) : (

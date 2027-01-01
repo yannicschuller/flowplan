@@ -346,7 +346,3 @@ export async function decryptCached(cacheKey: CryptoKey, data: Uint8Array, conte
     throw new DecryptError();
   }
 }
-
-// The size the server counts for a body (lib/mail-vault-server.ts): the
-// JSON text of its fields.
-export const vaultBodyBytes = (body: VaultBody) => utf8(JSON.stringify(body)).length;

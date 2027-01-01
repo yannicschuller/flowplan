@@ -261,7 +261,6 @@ export function githubIssue(r: PublicErrorReport): GithubIssue {
     else return { url: issueAddress(title.slice(0, 60), { ...fields, what: fields.what.slice(-300) }), title: title.slice(0, 60), fields: { ...fields, what: fields.what.slice(-300) } };
   }
 }
-export const githubIssueUrl = (r: PublicErrorReport) => githubIssue(r).url;
 // GitHub's issue search for the signature: was it reported already?
 export const githubSearchUrl = (signature: string) => `https://github.com/${ISSUE_REPOSITORY}/issues?q=${encodeURIComponent(`"${signature}"`)}`;
 // The public report as plain text ("Bericht kopieren").

@@ -213,11 +213,3 @@ export async function dropReviews(ids: string[]) {
   });
   changed();
 }
-// Everything of this device (offline use switched off, signed out).
-export async function clearPendingReviews() {
-  try {
-    const db = await database();
-    await done(db.transaction(STORE, "readwrite").objectStore(STORE).clear());
-    changed();
-  } catch {}
-}

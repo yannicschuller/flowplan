@@ -70,9 +70,6 @@ export const STANDBY_AFTER_MS = DAY_MS;
 const MAX_RANGE_DAYS = 800;
 export const DEVICE_PLATFORMS = ["ios", "android", "macos"] as const;
 
-// The fixed property ids of a device calendar database; these are the
-// properties the device keeps.
-export { DEVICE_FIELDS, DEVICE_FIELD_IDS } from "./device-calendar-records";
 export function deviceCalendarSetup(): { fields: Field[]; views: View[] } {
   const F = DEVICE_FIELDS;
   return {

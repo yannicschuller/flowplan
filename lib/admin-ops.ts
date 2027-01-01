@@ -400,7 +400,7 @@ export async function activeAlerts(
 
 const alertTitle = (event: AlertEvent | "test") =>
   ({
-    backup_failed: ct("Backup fehlgeschlagen", "Backup failed"),
+    backup_failed: ct("Sicherung fehlgeschlagen", "Backup failed"),
     storage_high: ct("Speicher > 90 %", "Storage > 90 %"),
     worker_error: ct("Worker-Fehler", "Worker error"),
     login_failures: ct("Viele fehlgeschlagene Anmeldungen", "Many failed sign-ins"),
@@ -438,7 +438,7 @@ async function deliver(config: { url: string; plainSecret: string; instance?: st
 // The title of an alert in a given language (chat apps of administrators).
 const alertTitleIn = (event: AlertEvent) => (say: (de: string, en: string) => string) =>
   ({
-    backup_failed: say("Backup fehlgeschlagen", "Backup failed"),
+    backup_failed: say("Sicherung fehlgeschlagen", "Backup failed"),
     storage_high: say("Speicher > 90 %", "Storage > 90 %"),
     worker_error: say("Worker-Fehler", "Worker error"),
     login_failures: say("Viele fehlgeschlagene Anmeldungen", "Many failed sign-ins"),

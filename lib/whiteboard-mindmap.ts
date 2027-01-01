@@ -18,7 +18,7 @@ import { NEW_TEXT_FIT } from "./whiteboard-text-fit";
 import { isMindLine, isMindTopic, MIND_LAYOUTS, MIND_LINE_PREFIX, mindIndent } from "./whiteboard-mind-kind";
 
 // What an item is and how deep text indents: lib/whiteboard-mind-kind.ts.
-export { isMindLine, isMindRoot, isMindTopic, MIND_LAYOUTS, MIND_LINE_PREFIX, MIND_TEXT_DEPTH, mindIndent } from "./whiteboard-mind-kind";
+export { isMindLine, isMindRoot, isMindTopic, MIND_LINE_PREFIX, MIND_TEXT_DEPTH } from "./whiteboard-mind-kind";
 
 export type Side = "left" | "right";
 // Folding as one viewer sees it: topic id → folded. People who may not edit

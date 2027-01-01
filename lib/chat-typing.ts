@@ -3,7 +3,7 @@
 //
 // The workspace's live channel only goes from the server to the tab, so the
 // writing tab says it with a command: chat.typing {channelId, threadId?, on}
-// – at most every TYPING_EVERY_MS while the person types, and once with
+// – at most every three seconds while the person types, and once with
 // on:false when they send, clear the field or leave it
 // (lib/chat-typing-client.ts). The server keeps it in memory only (never in
 // the database), for TYPING_TTL_MS after the last word, and passes it on over
@@ -25,8 +25,6 @@ import { onRemoteTyping, typingChanged, type TypingSignal } from "./workspace-li
 import type { Identity } from "./types";
 
 export const TYPING_TTL_MS = 6_000;
-// How often a writing tab says it again (lib/chat-typing-client.ts).
-export const TYPING_EVERY_MS = 3_000;
 export const TYPING_PER_MINUTE = 40;
 // The same person and place again within this: kept, not passed on again.
 const QUIET_MS = 1_500;

@@ -57,7 +57,6 @@ export const workflowGraphSchema = z.object({
 export type WorkflowNode = z.infer<typeof workflowNodeSchema>;
 export type WorkflowEdge = z.infer<typeof workflowEdgeSchema>;
 export type WorkflowGraph = z.infer<typeof workflowGraphSchema>;
-export type WorkflowSettings = z.infer<typeof workflowSettingsSchema>;
 
 export const emptyGraph = (timeZone = "UTC"): WorkflowGraph => ({
   format: GRAPH_FORMAT,

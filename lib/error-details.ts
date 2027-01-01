@@ -62,8 +62,8 @@ const MAX_PENDING = 1000;
 // Rows of upstream failures at most (the least recent go first).
 const MAX_UPSTREAM = 200;
 
-export type { ErrorKind, StackFrame, ErrorOccurrence, ErrorGroupView, UpstreamFailureView } from "./error-report";
-export { frameText, issueReport, publicReport } from "./error-report";
+export type { ErrorKind, StackFrame, ErrorOccurrence, ErrorGroupView } from "./error-report";
+export { frameText, issueReport } from "./error-report";
 type Pending = {
   at: number;
   kind: ErrorKind;

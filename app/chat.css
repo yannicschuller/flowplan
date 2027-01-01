@@ -73,7 +73,6 @@
 .chat-nav-group > .chat-nav-heading {
   margin: 12px 18px 2px;
 }
-.chat-nav-empty,
 .chat-nav-more {
   display: block;
   margin: 2px 22px;
@@ -829,11 +828,6 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
 }
 .chat-check small {
   display: block;
-}
-.chat-picker-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
 }
 /* ---- A conversation's settings (channel-settings.tsx, schema 185) ----
    The dialog's layout is shared (components/settings-dialog.tsx,

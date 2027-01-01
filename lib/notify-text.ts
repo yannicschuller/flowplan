@@ -22,7 +22,7 @@
 // text.tsx, never as HTML); e-mails get escaped HTML (notifyHtml); push,
 // chat apps, widgets and the API read the plain text (notifyPlain), stored
 // as the notification's body as before.
-import { escapeInline, isAtom, mergeRuns, parseInline, safeHref, serializeInline, slotMarker, type InlineOptions, type InlineRun } from "./inline-markdown";
+import { escapeInline, mergeRuns, parseInline, safeHref, serializeInline, slotMarker, type InlineOptions, type InlineRun } from "./inline-markdown";
 
 export const NOTIFY_TEXT: InlineOptions = { spans: true, mentions: true, math: true };
 const WITH_SLOTS: InlineOptions = { ...NOTIFY_TEXT, slots: true };
@@ -262,8 +262,6 @@ export function notifyHtml(markup: string, linkStyle = ""): string {
   }
   return out;
 }
-
-export { isAtom };
 
 // The messages of a workflow's "Notify a person" steps, cleaned for
 // storing (activating, a draft from the API, the AI's workflows).

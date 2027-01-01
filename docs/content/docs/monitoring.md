@@ -97,7 +97,7 @@ Unter **Einstellungen → Instanz → Überwachung → Betrieb → Warnungen per
 
 | Ereignis | Wann |
 | --- | --- |
-| Backup fehlgeschlagen | Die letzte geplante Sicherung endete mit einem Fehler. |
+| Sicherung fehlgeschlagen | Die letzte geplante Sicherung endete mit einem Fehler. |
 | Speicher > 90 % | Ein Arbeitsbereich mit Kontingent ist zu mehr als 90 % belegt. |
 | Worker-Fehler | Ein eingerichteter Hintergrunddienst meldete in den letzten 24 Stunden einen Fehler. |
 | Viele fehlgeschlagene Anmeldungen | 50 oder mehr fehlgeschlagene Anmeldungen in einer Stunde. |

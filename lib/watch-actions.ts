@@ -32,7 +32,6 @@ import type { WatchCaller } from "./watch-tokens";
 import type { Identity } from "./types";
 
 export const MAX_WATCH_ACTIONS = 25;
-export const ACTION_LOG_DAYS = 7;
 // A reservation left behind by a request that never finished (its process
 // ended) is taken over after this long.
 const STALE_RESERVATION_MS = 2 * 60_000;

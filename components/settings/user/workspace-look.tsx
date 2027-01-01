@@ -431,7 +431,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
           <>
             <input ref={input} type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             <button type="button" className="button compact" disabled={busy} onClick={() => input.current?.click()}>
-              <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Schrift hochladen", "Upload font")}
+              <UploadSimple aria-hidden /> {busy ? t("Wird hochgeladen …", "Uploading …") : t("Schrift hochladen", "Upload font")}
             </button>
           </>
         )

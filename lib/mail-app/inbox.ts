@@ -67,7 +67,6 @@ export const folderWithUse = (folders: FolderEntry[], use: SpecialUse) => folder
 const hasFlag = (flags: string[], flag: string) => flags.some((f) => f.toLowerCase() === flag.toLowerCase());
 export const isUnread = (e: Pick<CachedEnvelope, "flags">) => !hasFlag(e.flags, "\\Seen");
 export const isFlagged = (e: Pick<CachedEnvelope, "flags">) => hasFlag(e.flags, "\\Flagged");
-export const isAnswered = (e: Pick<CachedEnvelope, "flags">) => hasFlag(e.flags, "\\Answered");
 export const isDraft = (e: Pick<CachedEnvelope, "flags">) => hasFlag(e.flags, "\\Draft");
 
 // Flags after adding or removing one.

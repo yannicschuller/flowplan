@@ -64,7 +64,7 @@ export function BookingManage({ token }: { token: string }) {
     return (
       <>
         <h1>{t("Dein Termin", "Your appointment")}</h1>
-        <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+        <p role={error ? "alert" : "status"}>{error ?? t("Wird geladen …", "Loading …")}</p>
       </>
     );
   const minutes = Math.round((b.end - b.start) / 60_000);

@@ -196,7 +196,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
     : progress
       ? {
           connect: t("Verbindet …", "Connecting …"),
-          download: t("Lädt die Sicherung …", "Downloading the backup …"),
+          download: t("Lädt die Sicherung herunter …", "Downloading the backup …"),
           check: t("Wird geprüft …", "Checking …"),
           files: t(`Dateien ${progress.filesDone} / ${progress.filesTotal}`, `Files ${progress.filesDone} / ${progress.filesTotal}`),
           apply: t("Wird übernommen …", "Applying …"),

@@ -80,6 +80,8 @@ follows them; existing interface is changed only where he picked it.
 
 - One word per thing in every place (record, page, property, view). Whatever goes to the trash says
   "Move to trash".
+  In German a place still loading says "Wird geladen …", a backup is a "Sicherung" (English stays
+  "backup"), a template of a record an "Eintragsvorlage" (2027-01-01).
 - The same object has the same menu in the same order everywhere, and opens the same way.
 - Only one floating menu is open at a time. After creating something, the caret is where one
   writes next.

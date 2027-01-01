@@ -155,7 +155,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   };
   const subtitle =
     items === null
-      ? t("Lädt …", "Loading …")
+      ? t("Wird geladen …", "Loading …")
       : upcoming.length
         ? upcoming.length === 1
           ? t(`1 Termin in den nächsten ${WEEKS} Wochen`, `1 meeting in the next ${WEEKS} weeks`)
@@ -250,7 +250,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           )}
         </div>
       )}
-      {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
+      {items === null && <p className="loading-content">{t("Wird geladen …", "Loading …")}</p>}
       {roomsOpen && <RoomsDay workspaceId={ctx.workspaceId} onClose={() => setRoomsOpen(false)} />}
       {creating && (
         <MeetingWizard
@@ -351,7 +351,7 @@ function MeetingDetailView({
           void load();
         }}
       >
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       </LoadState>
     );
   const when = m.next ?? m.startsAt;

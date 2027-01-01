@@ -353,7 +353,7 @@ export function MeetingsLoading() {
       <header className="utility-title">
         <CalendarCheck size={30} aria-hidden />
         <h1>{t("Meetings", "Meetings")}</h1>
-        <p>{t("Lädt …", "Loading …")}</p>
+        <p>{t("Wird geladen …", "Loading …")}</p>
       </header>
       <div className="meetings-body">
         <ListSkeleton rows={4} />

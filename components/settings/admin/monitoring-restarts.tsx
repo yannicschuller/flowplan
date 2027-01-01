@@ -93,7 +93,7 @@ export function RestartsCard() {
       </header>
       <div className="mon-card-body">
         {!data ? (
-          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Lädt …", "Loading …")}</p>
+          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : !data.counts.all ? (
           <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Neustarts in den letzten 30 Tagen.", "No restarts in the last 30 days.")}>
             {t("Startet Flowplan neu, steht hier, wann und warum.", "When Flowplan restarts, this shows when and why.")}
@@ -185,7 +185,7 @@ function Restart({ r, t }: { r: RestartRow; t: T }) {
           {failed ? (
             <p className="muted">{failed}</p>
           ) : !detail ? (
-            <p className="muted">{t("Lädt …", "Loading …")}</p>
+            <p className="muted">{t("Wird geladen …", "Loading …")}</p>
           ) : (
             <>
               {r.reason === "oom" && (

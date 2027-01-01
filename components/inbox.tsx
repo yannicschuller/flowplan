@@ -534,7 +534,7 @@ export function Inbox(props: InboxProps) {
       {more && !!items.length && (
         <div className="inbox-load">
           <button type="button" className="button" onClick={() => void loadMore()} disabled={loading} aria-busy={loading}>
-            {loading ? t("Lädt …", "Loading …") : t("Ältere laden", "Load older")}
+            {loading ? t("Wird geladen …", "Loading …") : t("Ältere laden", "Load older")}
           </button>
           {error && <p className="muted" role="status">{t("Konnte nicht geladen werden. Bitte noch einmal versuchen.", "Could not load. Please try again.")}</p>}
         </div>

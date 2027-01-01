@@ -43,7 +43,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
     return (
       <>
         {back}
-        <p className="setting-note">{t("Lädt …", "Loading …")}</p>
+        <p className="setting-note">{t("Wird geladen …", "Loading …")}</p>
       </>
     );
   const open = data.types.find((x) => x.id === editing?.id) ?? null;

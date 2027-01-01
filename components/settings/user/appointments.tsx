@@ -52,7 +52,7 @@ function OwnPage() {
   useEffect(() => {
     void load();
   }, [load]);
-  if (!data) return <p className="setting-note">{t("Lädt …", "Loading …")}</p>;
+  if (!data) return <p className="setting-note">{t("Wird geladen …", "Loading …")}</p>;
   if (team) return <TeamPage key={team} id={team} me={boot.user.id} workspaceId={workspaceId} onBack={() => { setTeam(null); void load(); }} onError={onError} />;
   // A question to this person comes first.
   const teams = <TeamList data={data} workspaceId={workspaceId} onOpen={setTeam} onChanged={load} />;

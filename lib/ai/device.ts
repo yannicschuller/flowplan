@@ -39,7 +39,6 @@ export type DeviceAiBridge = {
   cancel(id: string): void;
 };
 
-export { DEVICE_AI_FEATURES } from "./features";
 const CODES: DeviceAiCode[] = ["unavailable", "context-too-long", "guardrail", "cancelled", "busy", "error"];
 const REASONS: DeviceUnavailableReason[] = ["unsupported-os", "device-not-eligible", "apple-intelligence-off", "model-not-ready", "unsupported-language", "error"];
 

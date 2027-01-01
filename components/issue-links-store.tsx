@@ -28,13 +28,10 @@ const asking = new Map<string, Promise<IssuePreviewResult | null>>();
 const waiting = new Map<string, ((result: IssuePreviewResult | null) => void)[]>();
 let enabled = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let version = 0;
 const listeners = new Set<() => void>();
 const notify = () => {
-  version++;
   listeners.forEach((listener) => listener());
 };
-export const issueLinksVersion = () => version;
 export function subscribeIssueLinks(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -86,11 +83,6 @@ function ask(url: string): Promise<IssuePreviewResult | null> {
 // What is known about a link (undefined: not yet), without asking.
 export function issuePreviewOf(href: string | null | undefined): IssuePreviewResult | undefined {
   return href ? known.get(href)?.result : undefined;
-}
-// The link's state once known – the icon at the link.
-export function issueStateOf(href: string | null | undefined): IssueState | null {
-  const result = issuePreviewOf(href);
-  return result && "state" in result ? result.state : null;
 }
 // The preview for the hover card: known (and fresh) or asked for now.
 export async function loadIssuePreview(href: string): Promise<IssuePreviewResult | null> {

@@ -135,7 +135,7 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
       </header>
       <div className="mon-card-body">
         {!data ? (
-          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Lädt …", "Loading …")}</p>
+          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : !data.groups.length ? (
           <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Fehler in den letzten 14 Tagen.", "No errors in the last 14 days.")}>
             {t("Sobald der Server mit 500–599 antwortet, steht hier, wo es passiert ist.", "As soon as the server answers with 500–599, this shows where it happened.")}
@@ -444,7 +444,7 @@ export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refr
       </header>
       <div className="mon-card-body">
         {!data ? (
-          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Lädt …", "Loading …")}</p>
+          failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Wird geladen …", "Loading …")}</p>
         ) : !data.items.length ? (
           <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Fehler bei Fremddiensten in den letzten 14 Tagen.", "No errors from external services in the last 14 days.")} />
         ) : (

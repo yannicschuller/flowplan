@@ -69,7 +69,7 @@ test("version history marks manual versions and shows word-level changes since a
   // A single paragraph comes back; the editor gets it live.
   await diff.getByRole("button", { name: "Wiederherstellen" }).click();
   await expect.poll(html, { timeout: 15000 }).toContain("Der Hund bellt laut");
-  await expect(changes.getByText(/1 Absatz\/Absätze wiederhergestellt/)).toBeVisible();
+  await expect(changes.getByText(/1 Absatz wiederhergestellt/)).toBeVisible();
   await changes.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(editor).toContainText("Der Hund bellt laut");

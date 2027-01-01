@@ -232,10 +232,6 @@
     "Backup",
     "Sicherung"
   ],
-  "Backup failed": [
-    "Backup fehlgeschlagen",
-    "Sicherung fehlgeschlagen"
-  ],
   "before": [
     "vor",
     "vor dem"
@@ -543,10 +539,6 @@
     "Als SVG herunterladen",
     "SVG herunterladen"
   ],
-  "Downloading the backup …": [
-    "Lädt die Sicherung herunter …",
-    "Lädt die Sicherung …"
-  ],
   "Dropdown": [
     "Auswahlliste",
     "Dropdown"
@@ -808,7 +800,6 @@
   ],
   "Loading …": [
     "Laden …",
-    "Lädt …",
     "Wird geladen …"
   ],
   "Loading mail …": [
@@ -1249,10 +1240,6 @@
   "Record permissions": [
     "Eintragsrechte",
     "Rechte des Eintrags"
-  ],
-  "Record template not found.": [
-    "Datensatzvorlage nicht gefunden.",
-    "Eintragsvorlage nicht gefunden."
   ],
   "Record too large.": [
     "Datensatz zu groß.",
@@ -1704,10 +1691,6 @@
   "Upload failed. Try again.": [
     "Hochladen fehlgeschlagen. Versuche es noch einmal.",
     "Upload fehlgeschlagen. Versuche es noch einmal."
-  ],
-  "Uploading …": [
-    "Lädt hoch …",
-    "Wird hochgeladen …"
   ],
   "Uploading … {0} %": [
     "Hochladen … {0} %",

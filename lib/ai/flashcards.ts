@@ -41,7 +41,7 @@ import { markdownToHtml } from "../markdown-import";
 import { typeOfOption, type CardType, type StudySettings } from "../study-schema";
 import { estimateTokens } from "../metrics";
 import type { Field, Identity, Page } from "../types";
-import { AI_BLOCKED_MESSAGE, aiMayRead, requireAiRead } from "./access";
+import { aiMayRead, requireAiRead } from "./access";
 import { aiPageMarkdown } from "./content";
 import { aiJson } from "./json";
 import { chunkText, fence, guessLanguage, type TextLanguage } from "./prompts";
@@ -75,7 +75,7 @@ export const FLASHCARD_LIMITS = {
   focus: 500,
 } as const;
 
-export { AI_CARD_TYPES, type AiCardType, type CardSuggestion, type ProposeCardsResult } from "./flashcards-shared";
+export type { AiCardType, CardSuggestion, ProposeCardsResult } from "./flashcards-shared";
 
 const uuid = z.uuid();
 const sourceSchema = z.discriminatedUnion("kind", [
@@ -440,6 +440,3 @@ export async function addFlashcards(user: Identity, raw: unknown) {
   await audit(user.id, "ai.cards", deck.page.id, String(rows.length));
   return { deckId: deck.page.id, title: deck.page.title, added: rows.length };
 }
-
-// Why a source may not reach the AI (for the dialog's hint).
-export { AI_BLOCKED_MESSAGE };

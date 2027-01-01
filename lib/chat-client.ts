@@ -5,7 +5,7 @@
 // and pages show as "@Name" and "#Title" while typing, and go to the server
 // as the tokens <@id>, <!channel> and <#page:id>). Pure: no browser or Node
 // APIs, so tests/chat-client.test.ts runs it as it is.
-import type { ChannelSummary, ChatMessageView, NotifyLevel } from "./chat";
+import type { ChannelSummary, ChatMessageView } from "./chat";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -203,7 +203,6 @@ export function chatBadgeTotal(list: readonly (Pick<ChannelSummary, "kind" | "un
   }
   return { count, dot };
 }
-export const NOTIFY_LEVELS: readonly NotifyLevel[] = ["all", "mentions", "muted"];
 
 // ---- References in the text ----
 

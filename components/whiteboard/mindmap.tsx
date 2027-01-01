@@ -1569,5 +1569,3 @@ function Control({
     </g>
   );
 }
-
-export type MindMapUi = ReturnType<typeof useMindMap>;

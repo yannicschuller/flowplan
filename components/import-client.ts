@@ -13,7 +13,7 @@ import { uploading } from "./import-state";
 import { needsParts } from "@/lib/upload-progress";
 import { explainFailure } from "@/lib/unreadable-file";
 
-export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/lib/import-limit";
+export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, type ImportLimit } from "@/lib/import-limit";
 // Refused because another import of the person still runs (#1819): the
 // assistant shows that one (components/import-running.tsx).
 export type RunningJob = { job: string; label: string };

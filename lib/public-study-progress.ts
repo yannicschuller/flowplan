@@ -17,7 +17,7 @@ import { DEFAULT_DAY_START, studyClock, studyDay } from "./study-day";
 import type { StudySettings } from "./study-schema";
 import { progressKey } from "./public-study-key";
 
-export { hasProgress, progressKey } from "./public-study-key";
+export { progressKey } from "./public-study-key";
 // The ratings of one day kept per deck at most (more is not studied in a day).
 export const MAX_DAY_REVIEWS = 5000;
 

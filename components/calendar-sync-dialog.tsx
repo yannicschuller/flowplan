@@ -99,7 +99,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       setBusy(false);
     }
   };
-  if (!status) return <p className="muted">{message || t("Lädt …", "Loading …")}</p>;
+  if (!status) return <p className="muted">{message || t("Wird geladen …", "Loading …")}</p>;
   const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });
   const viewName = (id: string) => views.find((v) => v.id === id)?.name || id;
   // Picking a view shows the calendar it is synced with.

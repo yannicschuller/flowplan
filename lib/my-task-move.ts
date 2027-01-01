@@ -103,7 +103,6 @@ export const taskMoveUndoInput = z.object({
     z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid }),
   ]),
 });
-export type TaskMoveUndo = z.infer<typeof taskMoveUndoInput>;
 
 const refusedTarget = () => new HttpError(400, "Dorthin lässt sich die Aufgabe nicht verschieben.");
 const encryptedRefused = () =>

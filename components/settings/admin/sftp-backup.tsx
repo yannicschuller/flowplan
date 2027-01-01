@@ -81,7 +81,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const [test, setTest] = useState<SftpTest | null>(null);
   const [note, setNote] = useState("");
   const saving = useConfirm();
-  // "Backup-Ziel einrichten …" (components/backup-target-wizard.tsx).
+  // "Sicherungsziel einrichten …" (components/backup-target-wizard.tsx).
   const [wizard, setWizard] = useState(false);
   const load = useCallback(async () => {
     try {
@@ -216,7 +216,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       actions={
         !saved ? (
           <button type="button" className="button primary" onClick={() => setWizard(true)}>
-            <MagicWand size={16} aria-hidden /> {t("Backup-Ziel einrichten …", "Set up a backup target …")}
+            <MagicWand size={16} aria-hidden /> {t("Sicherungsziel einrichten …", "Set up a backup target …")}
           </button>
         ) : saved ? (
           // The transfer runs on in the background; the row below follows it.

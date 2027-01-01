@@ -44,7 +44,7 @@ export function AlertsForm({
   const unsaved = kept(url) !== kept(alerts.url) || events.length !== alerts.events.length || events.some((e) => !alerts.events.includes(e));
   const saveFirst = unsaved ? t("Zuerst speichern.", "Save first.") : undefined;
   const labels: [AlertEvent, string][] = [
-    ["backup_failed", t("Backup fehlgeschlagen", "Backup failed")],
+    ["backup_failed", t("Sicherung fehlgeschlagen", "Backup failed")],
     ["storage_high", t("Speicher > 90 % des Kontingents", "Storage > 90 % of the quota")],
     ["worker_error", t("Worker-Fehler", "Worker error")],
     ["login_failures", t("Viele fehlgeschlagene Anmeldungen (50 in einer Stunde)", "Many failed sign-ins (50 in one hour)")],

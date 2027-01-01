@@ -20,7 +20,6 @@ import { conditionReady, usesMovingDate } from "./database-filters";
 import { movingDateText } from "./moving-dates";
 import { isEmptyValue } from "./empty-value";
 import { isTagField } from "./page-properties";
-import { isMultiPerson } from "./person-values";
 import { doneRule, type DatabaseSettings } from "./database-settings-schema";
 import type { Field, FilterGroup, FilterNode, Row, View } from "./types";
 
@@ -383,9 +382,6 @@ export function filterSentence(
   const shown = c.op === "between" && c.to ? t(`${person(c.value)} und ${person(c.to)}`, `${person(c.value)} and ${person(c.to)}`) : values.join(", ");
   return (shown ? `${name} ${words} ${shown}` : `${name} ${words} …`).slice(0, 120);
 }
-
-/** Whether a person property takes several people (the bulk bar's picker). */
-export const takesSeveralPeople = (field: Field) => isMultiPerson(field);
 
 // ---- The date sheet of the full-screen record and quick add ----
 // Quick choices as chips, a month to tap a day in, the time of day as two

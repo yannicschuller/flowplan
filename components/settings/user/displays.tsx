@@ -74,7 +74,7 @@ function Displays() {
       >
         {!view ? (
           <p className="setting-note" role="status">
-            {error || t("Lädt …", "Loading …")}
+            {error || t("Wird geladen …", "Loading …")}
           </p>
         ) : (
           <>

@@ -160,12 +160,6 @@ export async function downloadSpeech(language: string, bridge: SpeechBridge | nu
     await checkSpeech(true, bridge);
   }
 }
-// For the tests.
-export function resetSpeech() {
-  state = NOTHING;
-  watched = null;
-  asked++;
-}
 
 // ---- Listening ----
 

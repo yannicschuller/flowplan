@@ -251,7 +251,7 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
         >
           <input aria-label={t("Modellname", "Model name")} placeholder="llama3.1:8b" value={name} maxLength={200} disabled={busy} onChange={(e) => setName(e.target.value)} />
           <button className="button compact" disabled={busy || !name.trim()}>
-            {busy ? t("Lädt herunter …", "Downloading …") : t("Modell herunterladen", "Download model")}
+            {busy ? t("Wird heruntergeladen …", "Downloading …") : t("Modell herunterladen", "Download model")}
           </button>
         </form>
         {progress && (

@@ -79,7 +79,7 @@ Den S3-Dienst so starten, dass er auf allen Schnittstellen lauscht (`-ip.bind=0.
 1. **Instanzsicherung in Flowplan** (empfohlen): **Einstellungen → Instanz → Speicher & Sicherung → Gesamte Instanz → Herunterladen** lädt Datenbank und Dateien konsistent im laufenden Betrieb herunter.
 2. **S3 mit Litestream**: laufende Sicherung; ein früherer Zeitpunkt lässt sich wiederherstellen (unten).
 3. **Geplante Sicherung**: täglich oder stündlich eine konsistente Kopie der Datenbank, mit S3 in den Bucket unter `backups/`, sonst in den Datenordner – mit Schlüssel verschlüsselt ([Verschlüsselung](/storage-encryption#verschluesselung)). Zusätzlich auf einen eigenen Server per [SFTP](#sicherung-per-sftp), auf Wunsch mit allen Dateien, oder über eine [SMB- oder NFS-Freigabe](#smb-oder-nfs-freigabe). Vor dem ersten Konto entsteht keine geplante Sicherung (Demo-Konten und das Entwicklungskonto zählen nicht) – so legt eine neue Instanz keine leere Kopie neben die Sicherungen einer alten. Die Kopie entsteht zuerst in `tmp/` im Datenordner und startet nur, wenn dort genug Platz frei ist. Wird Flowplan mitten in einer Sicherung beendet (etwa bei zu wenig Arbeitsspeicher), räumt die nächste Sicherung die liegengebliebene Kopie weg; der abgebrochene Lauf zählt als fehlgeschlagen und der nächste Versuch folgt nach einer Stunde. {since=0.14.2}
-4. **Volume-Backup** des Hosts oder in Coolify. Für eine konsistente Kopie den Container vorher stoppen.
+4. **Sicherung des Volumes** beim Host oder in Coolify. Für eine konsistente Kopie den Container vorher stoppen.
 5. **Von Hand** im laufenden Betrieb:
 
 ```bash
@@ -110,7 +110,7 @@ Die SFTP-Sicherung läuft mit jeder geplanten Sicherung (täglich oder stündlic
 
 **Jetzt sichern** läuft im Hintergrund weiter, auch wenn du die Seite schließt; solange es läuft, zeigt die Karte Schritt, Fortschritt (Dateien und Megabytes) und Dauer – auch nach dem Neuladen oder auf einem anderen Gerät. Es läuft immer nur eine SFTP-Sicherung zugleich: Eine geplante wird ausgelassen, solange eine andere läuft. **Platz auf dem SFTP-Ziel** zeigt den freien Platz, wenn der Server ihn nennt (`statvfs@openssh.com`, etwa OpenSSH oder eine Storage Box), sonst nur, was die Sicherungen im Ordner belegen. {since=0.14.1}
 
-**Backup-Ziel einrichten …** auf der Karte führt Schritt für Schritt durch dasselbe, solange noch kein Ziel eingerichtet ist – mit Vorlage für die **Hetzner Storage Box**: Aus dem Benutzer (`u123456` oder Unterkonto `u123456-sub1`) ergeben sich Server und Port 23; beim Unterkonto müssen **SSH-Support** und **Externe Erreichbarkeit** an sein. Den öffentlichen Schlüssel bringst du mit `install-ssh-key` oder `ssh-copy-id -p 23 -s` auf die Box. Danach Hostschlüssel, Test mit freiem Platz, Zeitplan und auf Wunsch gleich die erste Sicherung. {since=0.14.1}
+**Sicherungsziel einrichten …** auf der Karte führt Schritt für Schritt durch dasselbe, solange noch kein Ziel eingerichtet ist – mit Vorlage für die **Hetzner Storage Box**: Aus dem Benutzer (`u123456` oder Unterkonto `u123456-sub1`) ergeben sich Server und Port 23; beim Unterkonto müssen **SSH-Support** und **Externe Erreichbarkeit** an sein. Den öffentlichen Schlüssel bringst du mit `install-ssh-key` oder `ssh-copy-id -p 23 -s` auf die Box. Danach Hostschlüssel, Test mit freiem Platz, Zeitplan und auf Wunsch gleich die erste Sicherung. {since=0.14.1}
 
 Auf dem Server reicht ein eingeschränkter Zugang, etwa mit OpenSSH:
 

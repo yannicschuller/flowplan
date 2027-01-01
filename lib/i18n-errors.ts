@@ -1826,7 +1826,6 @@ const exact: Record<string, string> = {
   "Datensatz nicht gefunden.": "Record not found.",
   "Datensatz fehlt.": "Record missing.",
   "Datensatz zu groß.": "Record too large.",
-  "Datensatzvorlage nicht gefunden.": "Record template not found.",
   "Der Eintrag hat schon Inhalt. Wähle „Unten anhängen“, um die Vorlage darunter einzufügen.": "The record already has content. Choose “Append below” to insert the template underneath.",
   "Seite ist schreibgeschützt.": "Page is read-only.",
   "Datenbank fehlt.": "Database missing.",

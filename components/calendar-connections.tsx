@@ -25,7 +25,6 @@ import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyn
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-export { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
 import { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
 
 // A docs page in the reader's language (docs.flowplan.org), with the

@@ -180,7 +180,7 @@ export function RecordActivity({
             </button>
           )}
           {failed && <p className="muted">{t("Die Aktivität ließ sich nicht laden.", "The activity could not be loaded.")}</p>}
-          {entries === null && !failed && <p className="muted">{t("Lädt …", "Loading …")}</p>}
+          {entries === null && !failed && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
           {mode === "history" ? (
             <RecordHistory pageId={pageId} rowId={rowId} refreshKey={refreshKey} base={items} loaded={entries !== null} addresses={addresses} editable={editable} />
           ) : (

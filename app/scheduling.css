@@ -505,13 +505,6 @@
   align-items: flex-start;
   gap: 8px;
 }
-.mp-line-toggle .mp-line-body {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-}
 .mp-toggle-text {
   display: flex;
   flex-direction: column;
@@ -573,14 +566,6 @@
 }
 .mp-field > span:first-child {
   font-weight: 500;
-}
-.mp-check {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-weight: 400;
 }
 .mp-proposals {
   display: flex;

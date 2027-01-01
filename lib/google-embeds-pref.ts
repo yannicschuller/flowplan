@@ -7,7 +7,6 @@ import { z } from "zod";
 // contacts Google. Stored per person on the server (users.google_embeds:
 // NULL = the default, 0 = off, 1 = on), so the choice follows the person to
 // every device. Published pages, exports and print never load on their own.
-export const DEFAULT_GOOGLE_EMBEDS_AUTO = false;
 export const googleEmbedsAutoSchema = z.boolean();
 
 // What a stored value means: only an explicit "on" loads right away.

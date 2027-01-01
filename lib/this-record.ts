@@ -17,14 +17,6 @@ export type ThisRecord = { database: string; row: string };
 
 // Conditions that keep a record when its relation holds the value.
 const POSITIVE = new Set<Filter["op"]>(["eq", "any_of", "all_of"]);
-// Conditions that can take the token as their value.
-export const THIS_RECORD_OPERATORS = new Set<Filter["op"]>([
-  "eq",
-  "neq",
-  "any_of",
-  "none_of",
-  "all_of",
-]);
 
 // The property can be filtered by "this record": a relation to the
 // database the record belongs to.

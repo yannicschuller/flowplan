@@ -476,7 +476,7 @@ function UnitNode({
       {open && (
         <ul role="group">
           {error && <li className="error small">{error}</li>}
-          {!children && !error && <li className="muted small">{t("Lädt …", "Loading …")}</li>}
+          {!children && !error && <li className="muted small">{t("Wird geladen …", "Loading …")}</li>}
           {children?.map((child) => (
             <UnitNode key={child.dn} unit={child} pageId={pageId} depth={depth + 1} chosen={chosen} subscribed={subscribed} onChoose={onChoose} />
           ))}
@@ -668,7 +668,7 @@ function LdapImportDialog({
               {t("Alle auswählen", "Select all")}
             </label>
           )}
-          {!people && !error && <p className="muted small">{t("Lädt …", "Loading …")}</p>}
+          {!people && !error && <p className="muted small">{t("Wird geladen …", "Loading …")}</p>}
           {people && !people.length && <p className="muted small">{t("Keine Personen in dieser OU.", "No people in this OU.")}</p>}
           <ul className="ldap-person-list">
             {people?.map((p) => (

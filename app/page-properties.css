@@ -1154,16 +1154,6 @@ button.page-tag:focus-visible,
 }
 
 /* ---- Database properties with the workspace's tags as options (#79) ---- */
-/* Cells and board columns: the chip in the tag's colour (the defaults have
-   no weight, so page-tag-<colour> sets the colour). */
-:where(.tag-from-tags) {
-  --tag-bg: var(--chip-gray-bg);
-  --tag-fg: var(--chip-gray-fg);
-}
-.tag.tag-from-tags {
-  background: var(--tag-bg);
-  color: var(--tag-fg);
-}
 .tag-cell-input {
   display: inline-flex;
   flex-wrap: wrap;

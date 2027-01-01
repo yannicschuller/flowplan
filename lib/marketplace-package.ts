@@ -123,7 +123,6 @@ export const packageMetaSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(PACKAGE_LIMITS.tag)).max(PACKAGE_LIMITS.tags).default([]),
   language: z.enum(MARKETPLACE_LANGUAGES).default("de"),
 });
-export type PackageMeta = z.infer<typeof packageMetaSchema>;
 
 const FLOWLET_PATH = "payload/flowlet.zip";
 const fail = (message: string, status = 400) => new HttpError(status, message);
@@ -682,7 +681,6 @@ export const importTargetSchema = z.object({
   parentId: z.uuid().nullish(),
   private: z.boolean().default(false),
 });
-export type ImportTarget = z.infer<typeof importTargetSchema>;
 
 // Through the kind's own import, which checks the permissions: templates
 // and whiteboard templates editors, a workflow (a paused draft, never

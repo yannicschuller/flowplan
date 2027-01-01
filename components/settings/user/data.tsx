@@ -274,7 +274,7 @@ export default function DataSection() {
                 }}
               />
               <FileButton
-                label={t("JSON-Backup auswählen", "Choose JSON backup")}
+                label={t("JSON-Sicherung auswählen", "Choose JSON backup")}
                 disabled={!canWrite}
                 accept=".json"
                 onFiles={async ([file], input) => {
@@ -282,7 +282,7 @@ export default function DataSection() {
                   report("restore", null);
                   try {
                     const imported = (await mutate({ action: "workspace.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, backup: JSON.parse(await file.text()) })) as { omittedSettings?: { linkRules?: number; fonts?: number; theme?: number } } | undefined;
-                    report("restore", { tone: "ok", text: t("Backup importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
+                    report("restore", { tone: "ok", text: t("Sicherung importiert.", "Backup imported.") + omittedNote(imported?.omittedSettings) });
                   } catch (e) {
                     fail("restore")(e);
                   }

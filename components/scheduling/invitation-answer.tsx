@@ -64,7 +64,7 @@ export function InvitationAnswer({ token, footer }: { token: string; footer?: Re
         {!inv ? (
           <>
             <h1>{t("Einladung", "Invitation")}</h1>
-            <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+            <p role={error ? "alert" : "status"}>{error ?? t("Wird geladen …", "Loading …")}</p>
           </>
         ) : (
           <>

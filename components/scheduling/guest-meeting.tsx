@@ -145,7 +145,7 @@ export function GuestMeeting({ token, footer }: { token: string; footer?: ReactN
             </div>
           ) : (
             <p className="meet-loading" role="status">
-              {t("Lädt …", "Loading …")}
+              {t("Wird geladen …", "Loading …")}
             </p>
           )}
         </div>

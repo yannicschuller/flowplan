@@ -44,7 +44,7 @@ export const HTML_PREVIEW_SCRIPTS_SANDBOX = "allow-scripts";
 export function htmlPreviewScriptsAllowed(raw = process.env.FLOWPLAN_HTML_PREVIEW_SCRIPTS) {
   return !/^(0|false|off|no)$/i.test((raw ?? "").trim());
 }
-export const HTML_PREVIEW_SCRIPTS_HEADER = "X-Flowplan-Preview-Scripts";
+const HTML_PREVIEW_SCRIPTS_HEADER = "X-Flowplan-Preview-Scripts";
 // "Bei dieser Datei immer zulassen" (#425, lib/html-scripts-trust.ts): only
 // the signed-in route (app/api/files/[id]/html) tells, on HEAD and only
 // while scripts are allowed, whether the person remembered this file with

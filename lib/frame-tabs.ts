@@ -606,7 +606,7 @@ export function moveGroup(layout: Layout, frame: number, groupId: string, delta:
 
 // The storage keys and forgetting them live in lib/tab-store.ts (no imports:
 // the error screen loads it on every page, the sign-in page too).
-export { TABS_STORE_PREFIX, forgetTabLayouts, tabsStoreKey } from "./tab-store";
+export { forgetTabLayouts, tabsStoreKey } from "./tab-store";
 
 // `pinned` and the groups (#444) are only written when set: layouts from
 // before stay valid and older versions of the app read the new ones

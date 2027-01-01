@@ -82,6 +82,5 @@ test("buttons have the small corner radius, the large ones before signing in inc
         .map((selector) => `${file}: ${selector} ${radius}`);
     }),
   );
-  // The foot of the phone's sheets is the last one left.
-  assert.deepEqual(other, ["app/database-phone.css: .phone-sheet-footer .button var(--radius-lg)"]);
+  assert.deepEqual(other, []);
 });

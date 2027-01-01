@@ -84,7 +84,7 @@ export function RoomPicker({
           onChange(room ? { id: room.id, name: room.name, show: value?.show ?? false, notes: value?.notes ?? false, partly: room.taken > 0 && !full(room) } : null);
         }}
       >
-        <option value="">{rooms ? t("Kein Raum", "No room") : t("Lädt …", "Loading …")}</option>
+        <option value="">{rooms ? t("Kein Raum", "No room") : t("Wird geladen …", "Loading …")}</option>
         {value && rooms && !chosen && <option value={value.id}>{value.name}</option>}
         {rooms?.map((r) => (
           <option key={r.id} value={r.id} disabled={full(r) && r.id !== value?.id}>

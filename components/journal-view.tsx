@@ -28,7 +28,7 @@ import {
 import { deviceOffline, isTransient } from "./ui";
 import { localDay } from "./journal-day";
 
-export { localDay, localZone } from "./journal-day";
+export { localDay } from "./journal-day";
 
 export type JournalDay = {
   id: string;

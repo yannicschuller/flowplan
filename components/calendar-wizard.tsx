@@ -508,7 +508,7 @@ function KindStep({
             );
           })}
         </div>
-        {loading && <p className="wizard-hint">{t("Lädt die Konten …", "Loading the accounts …")}</p>}
+        {loading && <p className="wizard-hint">{t("Konten werden geladen …", "Loading the accounts …")}</p>}
       </fieldset>
       {draft.kind === "ics" && !tiles[0]?.disabled && (
         <div className="cw-quick">
@@ -713,7 +713,7 @@ function SyncStep({ draft, change, calendars, status }: StepProps & { calendars:
           disabled={!calendars?.length}
           onChange={(e) => change({ calendarId: e.target.value, calendarName: calendars?.find((c) => c.id === e.target.value)?.name ?? "" })}
         >
-          {!calendars && <option value="">{t("Lädt …", "Loading …")}</option>}
+          {!calendars && <option value="">{t("Wird geladen …", "Loading …")}</option>}
           {(calendars ?? []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -846,7 +846,7 @@ function PlaceStep({ draft, change, journals, databases, spaces, icalColor, cale
         <label className="cw-field">
           {t("Ansicht", "View")}
           <Select aria-label={t("Ansicht", "View")} value={draft.viewId} disabled={!dated.length} onChange={(e) => change({ viewId: e.target.value })}>
-            {!views && <option value="">{t("Lädt …", "Loading …")}</option>}
+            {!views && <option value="">{t("Wird geladen …", "Loading …")}</option>}
             {dated.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
