@@ -12755,11 +12755,22 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-top: 12px;
 }
 /* The live editing state below the editor (#758), as quiet as the
-   permission line. */
+   permission line. It keeps the room of its longest text: on a phone that is
+   a line more than "saving …", and the buttons below moved away under the
+   finger when the content was saved. */
 .shared-live-status {
+  display: grid;
   margin: 8px 0 0;
   color: var(--secondary);
   font-size: var(--text-md);
+}
+.shared-live-status > span,
+.shared-live-status::after {
+  grid-area: 1 / 1;
+}
+.shared-live-status::after {
+  content: attr(data-room);
+  visibility: hidden;
 }
 .shared-rich-editor {
   border: 1px solid var(--border);
