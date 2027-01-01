@@ -124,7 +124,7 @@ test("a part that failed offline comes once the connection is back, also when th
   const win = new Window({ url: "https://flowplan.test/" });
   let online = false;
   Object.defineProperty(globalThis, "navigator", { value: { get onLine() { return online; }, userAgent: "" }, configurable: true });
-  Object.assign(globalThis, { window: win, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, { window: win, EventTarget: win.EventTarget, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
   const { act, createElement, lazy, Suspense } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { loadView } = await import("../components/load-view");

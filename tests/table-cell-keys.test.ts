@@ -5,7 +5,7 @@ import { Window } from "happy-dom";
 import { columnOf, focusCell, focusHeading, moveInRow } from "../components/table-cell-keys";
 
 const win = new Window();
-Object.assign(globalThis, { window: win, document: win.document, getComputedStyle: win.getComputedStyle.bind(win) });
+Object.assign(globalThis, { window: win, EventTarget: win.EventTarget, document: win.document, getComputedStyle: win.getComputedStyle.bind(win) });
 
 function table(dir = "ltr") {
   win.document.body.innerHTML = `<div id="scroll"><table style="direction: ${dir}">

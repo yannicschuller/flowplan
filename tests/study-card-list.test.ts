@@ -15,7 +15,7 @@ const win = new Window({ url: "https://flowplan.test/" });
 const g = globalThis as Record<string, unknown>;
 for (const key of ["document", "location", "history", "localStorage", "sessionStorage", "HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "MutationObserver", "ResizeObserver", "getComputedStyle", "matchMedia", "requestAnimationFrame", "cancelAnimationFrame"])
   g[key] = (win as unknown as Record<string, unknown>)[key];
-Object.assign(g, { window: win, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(g, { window: win, EventTarget: win.EventTarget, IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgent: "", platform: "" }, configurable: true });
 
 const server = {

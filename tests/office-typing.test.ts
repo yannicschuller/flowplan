@@ -7,7 +7,7 @@ import { Window } from "happy-dom";
 const win = new Window({ url: "https://flowplan.test/" });
 let fine = true;
 Object.assign(win, { matchMedia: () => ({ get matches() { return fine; } }) });
-Object.assign(globalThis, { window: win, document: win.document, HTMLTextAreaElement: win.HTMLTextAreaElement, KeyboardEvent: win.KeyboardEvent, InputEvent: win.InputEvent });
+Object.assign(globalThis, { window: win, EventTarget: win.EventTarget, document: win.document, HTMLTextAreaElement: win.HTMLTextAreaElement, KeyboardEvent: win.KeyboardEvent, InputEvent: win.InputEvent });
 const { catchTyping } = await import("../components/office/sheet/typing");
 const { sameSelection } = await import("../components/office/document/view");
 const { replaced } = await import("../components/office/document/replaced");

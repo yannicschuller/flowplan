@@ -20,6 +20,7 @@ const watching = new Set<() => void>();
 export const resized = () => act(async () => watching.forEach((told) => told()));
 Object.assign(g, {
   window: win,
+  EventTarget: win.EventTarget,
   getComputedStyle: win.getComputedStyle.bind(win),
   matchMedia: win.matchMedia.bind(win),
   requestAnimationFrame: (fn: (time: number) => void) => setTimeout(() => fn(performance.now()), 0),

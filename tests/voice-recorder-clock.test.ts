@@ -18,7 +18,7 @@ const win = new Window({ url: "https://flowplan.test/" });
 Object.defineProperty(win, "isSecureContext", { value: true });
 const NAMES = ["localStorage", "sessionStorage", "HTMLElement", "HTMLInputElement", "SVGElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "FocusEvent", "MutationObserver", "DOMRect"] as const;
 Object.assign(globalThis, {
-  window: win,
+  window: win, EventTarget: win.EventTarget,
   document: win.document,
   location: win.location,
   ...Object.fromEntries(NAMES.map((name) => [name, win[name]])),

@@ -20,7 +20,7 @@ registerHooks({
 const win = new Window({ url: "https://flowplan.test/" });
 const g = globalThis as Record<string, unknown>;
 for (const key of ["document", "location", "history", "localStorage", "sessionStorage", "HTMLElement", "Element", "Node", "Event", "CustomEvent", "MutationObserver", "NodeFilter", "getComputedStyle"]) g[key] = (win as unknown as Record<string, unknown>)[key];
-Object.assign(g, { window: win, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(g, { window: win, EventTarget: win.EventTarget, IS_REACT_ACT_ENVIRONMENT: true });
 Object.assign(win, { setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimeout: (id: NodeJS.Timeout) => clearTimeout(id) });
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgent: "" }, configurable: true });
 

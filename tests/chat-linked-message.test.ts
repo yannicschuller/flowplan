@@ -8,7 +8,7 @@ import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
 Object.assign(globalThis, {
-  window: win, document: win.document, location: win.location, localStorage: win.localStorage, sessionStorage: win.sessionStorage,
+  window: win, EventTarget: win.EventTarget, document: win.document, location: win.location, localStorage: win.localStorage, sessionStorage: win.sessionStorage,
   HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, CustomEvent: win.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true,
 });
 const { act, createElement } = await import("react");

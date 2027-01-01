@@ -126,6 +126,7 @@ test("a card moved to another column, a removed property, a resolved comment", (
 const win = new Window();
 Object.assign(globalThis, {
   window: win,
+  EventTarget: win.EventTarget,
   document: win.document,
   HTMLElement: win.HTMLElement,
   Element: win.Element,
