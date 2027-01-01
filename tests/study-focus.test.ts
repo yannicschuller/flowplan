@@ -34,10 +34,11 @@ const request = <T,>(result: T) => {
 type Call = { body: { action: string; id: string; rowId: string; rating: number; reviewId?: string; reviewedAt?: number }; answer: (status: number, value?: Record<string, unknown>) => Promise<void> };
 const calls: Call[] = [];
 let batch: unknown;
+let flush: Promise<Response> | null = null;
 globalThis.fetch = ((url: string, init?: RequestInit) => {
   if (!init?.body) return Promise.resolve(Response.json(String(url).includes("/study?") ? batch : {}));
   // What waits on the device is offered again with the next load: not taken either.
-  if (String(init.body).includes('"study.reviews"')) return Promise.resolve(Response.json({ error: "Nein" }, { status: 503 }));
+  if (String(init.body).includes('"study.reviews"')) return flush ?? Promise.resolve(Response.json({ error: "Nein" }, { status: 503 }));
   return new Promise<Response>((done) =>
     calls.push({
       body: JSON.parse(String(init.body)),
@@ -50,6 +51,7 @@ globalThis.fetch = ((url: string, init?: RequestInit) => {
 }) as typeof fetch;
 
 const { StudyFocus } = await import("../components/study/focus");
+const { flushStudyReviews } = await import("../components/study/offline");
 
 const deck = (n: number) => ({
   configured: true, blocked: null, pageId: "p", title: "Stapel", userId: "u", zone: "UTC", dayStart: 4, day: "2026-10-15", dayEnd: Date.now() + 86_400_000, now: Date.now(),
@@ -93,13 +95,43 @@ for (const status of [500, 503, 429])
     await calls[0].answer(status, { error: "Nein" });
     assert.deepEqual(view.waiting(), [calls[0].body.id]);
     assert.equal(view.question(), "Frage 2");
-    // Undone there: the server never had it.
+    // Undone there; the server never had it.
     await view.press("z");
     await pass(60);
     assert.deepEqual(view.waiting(), []);
-    assert.equal(calls.filter((c) => c.body.action === "study.undo").length, 0);
+    assert.equal(calls[1].body.reviewId, calls[0].body.id);
+    await calls[1].answer(404, { error: "Wertung nicht gefunden." });
     assert.equal(view.question(), "Frage 1");
+    assert.ok(!view.error());
   });
+
+test("undo of a rating on the device that the server took all the same undoes it there too", async (t) => {
+  const view = await open(t);
+  await view.rate();
+  // Only the answer was lost.
+  await calls[0].answer(503, { error: "Nein" });
+  await view.press("z");
+  await pass(60);
+  await calls[1].answer(200, { ...deck(4), card: { ...deck(1).cards[0], front: { text: "Frage 1 wieder" } } });
+  assert.equal(view.question(), "Frage 1 wieder");
+  // The next one is just being sent from the device.
+  await view.rate();
+  await calls[2].answer(503, { error: "Nein" });
+  let arrive: (answer: Response) => void = () => {};
+  flush = new Promise((done) => (arrive = done));
+  t.after(() => void (flush = null));
+  const sent = flushStudyReviews("u");
+  await pass(60);
+  await view.press("z");
+  await pass(60);
+  assert.equal(calls.length, 3, "not before it is known where the rating is");
+  arrive(Response.json({ results: [{ id: calls[2].body.id, status: "ok" }] }));
+  await sent;
+  await pass(60);
+  assert.equal(calls[3].body.reviewId, calls[2].body.id);
+  await calls[3].answer(200, { ...deck(4), card: deck(1).cards[0] });
+  assert.equal(view.question(), "Frage 1");
+});
 
 test("a rating refused for good says why and does not wait on the device", async (t) => {
   const view = await open(t);

@@ -11,7 +11,8 @@
 //   its copy. Ratings still on their way when the page goes away are left
 //   there as well; sent a second time they are known by their id.
 // - Undo asks the server (study.undo), which replays the card's log; a
-//   rating still waiting on the device is simply taken back there.
+//   rating still waiting on the device is taken back there, and on the server
+//   as well: it may have it, with only the answer lost.
 // - The answer time is only kept in the person's own log.
 // - Card actions (#811) go to the server (study.card, study.card.undo);
 //   without a connection they are off (the menu says so). Editing ends the
@@ -19,7 +20,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { ApiError, api, deviceOffline } from "../ui";
-import { NotOffline, refreshStoredDeck, studyLoad, studyRateOffline, useStudyPending } from "./offline";
+import { NotOffline, refreshStoredDeck, studyLoad, studyRateOffline, studyReviewsSettled, useStudyPending } from "./offline";
 import { dropReviews, pendingReviews } from "@/lib/study-offline";
 import { StudyPendingNote } from "./pending";
 import type { Memory } from "@/lib/fsrs";
@@ -130,13 +131,17 @@ export function StudyFocus({
       },
       undo: async (last) => {
         const userId = userRef.current;
+        const onServer = async (signal?: AbortSignal) => {
+          const answer = await api<Ready & { card: StudyCard | null }>("/api/command", { action: "study.undo", pageId, reviewId: last.reviewId, zone, ...view }, {}, signal);
+          return { deck: answer, card: answer.card };
+        };
+        if (last.offline) await studyReviewsSettled();
         const waiting = last.offline && userId && (await pendingReviews(userId, pageId)).some((r) => r.id === last.reviewId);
-        if (waiting) {
-          await dropReviews([last.reviewId]);
-          return { deck: offlineRef.current ? await local() : null, card: null };
-        }
-        const answer = await api<Ready & { card: StudyCard | null }>("/api/command", { action: "study.undo", pageId, reviewId: last.reviewId, zone, ...view });
-        return { deck: answer, card: answer.card };
+        if (!waiting) return await onServer();
+        await dropReviews([last.reviewId]);
+        // "Not found" is the rule here, and without an answer it stays so.
+        const undone = deviceOffline() ? null : await onServer(AbortSignal.timeout(5000)).catch(() => null);
+        return undone ?? { deck: offlineRef.current ? await local() : null, card: null };
       },
       more: async () => {
         await api("/api/command", { action: "study.prefs", pageId, zone, more: { new: 10 } });
