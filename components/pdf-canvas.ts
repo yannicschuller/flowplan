@@ -6,6 +6,7 @@
 // long file holds a handful of canvases. Only the canvas goes: the place of
 // the page and the ink over it stay as they are.
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { PDFPageProxy } from "pdfjs-dist";
 import { scrollParent } from "./block-autoscroll";
 import { loadPdf, renderPage, stopDrawing, type PdfDocument } from "./pdf-viewer";
 
@@ -60,7 +61,10 @@ export function usePageCanvas(
   canvas: RefObject<HTMLCanvasElement | null>,
   { source, page, width, near, atOnce = false, onFail }: { source: string | PdfDocument; page: number; width: number; near: boolean; atOnce?: boolean; onFail?: () => void },
 ) {
-  const shown = useRef<{ doc: PdfDocument; page: number } | null>(null);
+  const shown = useRef<number | null>(null);
+  // The page pdf.js keeps pictures and drawing steps of, also when its
+  // drawing was stopped.
+  const held = useRef<PDFPageProxy | null>(null);
   const failed = useRef(onFail);
   failed.current = onFail;
   const waits = useRef(!atOnce);
@@ -75,20 +79,25 @@ export function usePageCanvas(
       try {
         const doc = typeof source === "string" ? await loadPdf(source) : source;
         if (!alive) return;
+        const opened = await doc.getPage(page);
+        // Scrolled past while it was fetched: stopDrawing had nothing to stop yet.
+        if (!alive) return;
+        if (held.current !== opened) held.current?.cleanup();
+        held.current = opened;
         await renderPage(doc, page, aside, width);
         const el = canvas.current;
         if (!alive || !el || !aside.width) return;
         el.width = aside.width;
         el.height = aside.height;
         el.getContext("2d")?.drawImage(aside, 0, 0);
-        shown.current = { doc, page };
+        shown.current = page;
       } catch {
         if (alive) failed.current?.();
       } finally {
         aside.width = aside.height = 0;
       }
     };
-    const timer = setTimeout(draw, shown.current?.page === page ? RESIZE_MS : waits.current && !shown.current ? PASSING_MS : 0);
+    const timer = setTimeout(draw, shown.current === page ? RESIZE_MS : waits.current && shown.current === null ? PASSING_MS : 0);
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -102,9 +111,9 @@ export function usePageCanvas(
     if (!near) return;
     return () => {
       if (el) el.width = el.height = 0;
-      const last = shown.current;
       shown.current = null;
-      if (last) void last.doc.getPage(last.page).then((p) => p.cleanup(), () => {});
+      held.current?.cleanup();
+      held.current = null;
     };
   }, [canvas, near]);
 }

@@ -33,6 +33,7 @@ class Observer {
 const { createElement: h } = await import("react");
 const { ViewerPage } = await import("../components/pdf-annotations");
 const { PdfBackground } = await import("../components/notebook/paper");
+const { PublicNotebook } = await import("../components/notebook/public-notebook");
 const { primePdf } = await import("../components/pdf-viewer");
 const { useInkEditor } = await import("../components/ink/use-ink-editor");
 const { emptyInk, parseInk } = await import("../lib/ink/model");
@@ -43,9 +44,10 @@ function fakePdf(pages: number) {
   const cleaned: number[] = [];
   let cancelled = 0;
   let hold: Promise<void> | null = null;
+  let fetching: Promise<void> | null = null;
   const doc = {
     numPages: pages,
-    getPage: async (number: number) => ({
+    getPage: async (number: number) => (await fetching, {
       getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
       getTextContent: async () => ({ items: [{ str: `Text ${number}` }] }),
       render: ({ canvas }: { canvas: HTMLCanvasElement }) => {
@@ -57,7 +59,7 @@ function fakePdf(pages: number) {
       cleanup: () => cleaned.push(number),
     }),
   };
-  return { doc: doc as unknown as PdfDocument, drawn, cleaned, cancelled: () => cancelled, hold: (until: Promise<void> | null) => (hold = until) };
+  return { doc: doc as unknown as PdfDocument, drawn, cleaned, cancelled: () => cancelled, hold: (until: Promise<void> | null) => (hold = until), fetching: (until: Promise<void> | null) => (fetching = until) };
 }
 // The pages as the viewer shows them, with the PDF's ink.
 function Pages({ doc, width, stored = emptyInk() }: { doc: PdfDocument; width: number; stored?: InkDoc }) {
@@ -100,7 +102,7 @@ test("scrolling through a long file keeps only the pages that are near", async (
 });
 
 test("a page only scrolled past is not drawn, one being drawn is stopped", async () => {
-  const { doc, drawn, cancelled, hold } = fakePdf(9);
+  const { doc, drawn, cleaned, cancelled, hold, fetching } = fakePdf(9);
   const { host, draw, end } = mount();
   await draw(pages(doc, 800));
   await until(() => assert.equal(drawn.length, 2));
@@ -113,6 +115,17 @@ test("a page only scrolled past is not drawn, one being drawn is stopped", async
   await until(() => assert.ok(drawn.some((d) => d.page === 8)));
   await Observer.see(canvasOf(host, 8), false);
   assert.equal(cancelled(), 1);
+  assert.ok(cleaned.includes(8), "what pdf.js kept of a stopped page goes as well");
+  // Gone again while pdf.js still fetches it.
+  hold(null);
+  let fetched = () => {};
+  fetching(new Promise((resolve) => (fetched = resolve)));
+  await Observer.see(canvasOf(host, 9), true);
+  await pass(120);
+  await Observer.see(canvasOf(host, 9), false);
+  await act(async () => fetched());
+  await pass(20);
+  assert.equal(drawn.some((d) => d.page === 9), false);
   await end();
 });
 
@@ -147,6 +160,25 @@ test("the sheets of a PDF notebook are given back as well, the first one stays f
   assert.equal(canvases[1].width, 0);
   assert.match(host.textContent || "", /Text 2/);
   await end();
+});
+
+test("a short shared notebook keeps what was seen for the browser's print, a long one does not", async (t) => {
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 700 });
+  t.after(() => Reflect.deleteProperty(HTMLElement.prototype, "clientWidth"));
+  for (const [count, kept] of [[3, true], [11, false]] as const) {
+    const src = `/api/files/6f1c0d5e-0000-4000-8000-0000000001${count + 10}`;
+    primePdf(src, fakePdf(count).doc);
+    const { host, draw, end } = mount();
+    await draw(h(PublicNotebook, { label: "Notebook", sheets: Array.from({ length: count }, (_, i) => ({ id: `s${i}`, label: `Sheet ${i + 1}`, width: 595, height: 842, background: { src, page: i + 1 } })) }));
+    const canvases = [...host.querySelectorAll<HTMLCanvasElement>("canvas.notebook-pdf")];
+    assert.equal(canvases.length, count);
+    await Observer.see(canvases[0], true);
+    await until(() => assert.equal(canvases[0].width, 700));
+    await Observer.see(canvases[0], false);
+    assert.equal(canvases[0].width, kept ? 700 : 0);
+    assert.notEqual(canvases[1].width, 700, "not before it was near");
+    await end();
+  }
 });
 
 test("the margin counts from what scrolls the pages, also when it only begins to scroll later", async () => {
