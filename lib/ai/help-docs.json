@@ -16666,7 +16666,7 @@
     "– Neue Bereiche kommen ans Ende, ein duplizierter Bereich direkt hinter sein Original.",
     "– Ein Bereich aus dem Papierkorb kehrt an seinen alten Platz zurück.",
     "– Ein Restore-Archiv nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende.",
-    "– Bereiche, die du nicht siehst (private Bereiche anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht."
+    "– Bereiche, die du nicht siehst (private anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz und bleiben verborgen."
    ]
   },
   {
@@ -16675,9 +16675,9 @@
    "heading": "Seitenleiste ein- und ausklappen",
    "anchor": "seitenleiste-ein-und-ausklappen",
    "paragraphs": [
-    "Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei Favoriten und Sammlungen; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch Favoriten und Sammlungen zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}",
+    "Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei Favoriten und Sammlungen; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Auf Handy und Tablet zählt auch das Symbol zum Pfeil, der Titel öffnet die Seite. {since=0.18.0} Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch Favoriten und Sammlungen zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil daneben zu einer Symbolzeile zusammen. {since=0.11.4}",
     "Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.",
-    "– Geöffnete Seite: Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).",
+    "– Geöffnete Seite: Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch: Nach dem Neuladen ist offen, was du selbst aufgeklappt hast, und der Weg zur geöffneten Seite.",
     "– Alle aufklappen / Alle zuklappen: im Menü … eines Bereichs unter Mehr, für alle Seiten des Bereichs.",
     "– Beim Filtern des Seitenbaums ist alles mit Treffern offen.",
     "– Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus."
@@ -39735,14 +39735,14 @@
    "anchor": "order-of-spaces",
    "paragraphs": [
     "Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:",
-    "– Drag: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.",
+    "– Drag: grab a space by its header and drop it above or below another. A blue line shows where it lands.",
     "– Keyboard and phone: Move up or Move down in the space's menu. Screen readers announce the new position.",
     "– Settings → Spaces lists the spaces in the same order, with arrows to move them.",
     "Other members see it within a few seconds. The same order applies wherever you choose a space.",
     "– New spaces go to the end, a duplicated space right after its original.",
     "– A space restored from the trash returns to its old place.",
     "– A restore archive keeps the order of its spaces; on import they go to the end.",
-    "– Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere."
+    "– Spaces you cannot see (private ones of others, encrypted ones without the key) keep their place and stay hidden."
    ]
   },
   {
@@ -39751,9 +39751,9 @@
    "heading": "Collapse and expand the sidebar",
    "anchor": "collapse-and-expand-the-sidebar",
    "paragraphs": [
-    "A click on a space's name collapses its pages or expands them again, and the same works for Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone Favourites and Collections start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}",
+    "A click on a space's name collapses or expands its pages, as with Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. On phones and tablets the icon counts as the arrow too, the title opens the page. {since=0.18.0} Pages with sub-pages start collapsed. On a phone Favourites and Collections do too. {since=0.12.1} The small arrow beside the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons. {since=0.11.4}",
     "Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
-    "– Open page: opening a page expands its space and the pages above it so it is visible; nothing else collapses. This only lasts for the visit; after a reload, only what you expanded yourself stays open (plus the way to the page that is open).",
+    "– Open page: opening a page expands its space and the pages above it so it is visible; nothing else collapses. This lasts for the visit: after a reload, what you expanded yourself is open, and the way to the open page.",
     "– Expand all / Collapse all: in a space's … menu under More, for all pages of the space.",
     "– While filtering the page tree, everything with matches is open.",
     "– Deleted pages and spaces drop out of what is remembered."

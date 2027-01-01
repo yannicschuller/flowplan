@@ -123,15 +123,15 @@ Andere Mitglieder sehen sie nach wenigen Sekunden. Beim Verschieben oder Teilen 
 - Neue Bereiche kommen ans Ende, ein **duplizierter** Bereich direkt hinter sein Original.
 - Ein Bereich aus dem **Papierkorb** kehrt an seinen alten Platz zurück.
 - Ein **Restore-Archiv** nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende.
-- Bereiche, die du nicht siehst (private Bereiche anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz. Ihre Namen erscheinen nirgends; die Sichtbarkeit ändert sich durchs Umsortieren nicht.
+- Bereiche, die du nicht siehst (private anderer, verschlüsselte ohne Schlüssel), behalten ihren Platz und bleiben verborgen.
 
 ### Seitenleiste ein- und ausklappen
 
-Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}
+Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Auf Handy und Tablet zählt auch das Symbol zum Pfeil, der Titel öffnet die Seite. {since=0.18.0} Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil daneben zu einer Symbolzeile zusammen. {since=0.11.4}
 
 Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
-- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).
+- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Das gilt nur für den Besuch: Nach dem Neuladen ist offen, was du selbst aufgeklappt hast, und der Weg zur geöffneten Seite.
 - **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs unter **Mehr**, für alle Seiten des Bereichs.
 - Beim Filtern des Seitenbaums ist alles mit Treffern offen.
 - Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus.

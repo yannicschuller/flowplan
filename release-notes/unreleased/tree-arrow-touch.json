@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Auf Handy und Tablet lassen sich Seiten in der Seitenleiste leichter aufklappen: Auch ein Tipp auf das Symbol einer Seite mit Unterseiten klappt sie auf, der Titel öffnet sie",
+  "en": "On phones and tablets, pages in the sidebar are easier to expand: a tap on the icon of a page with sub-pages expands it too, the title opens it",
+  "fr": "Sur téléphone et tablette, les pages de la barre latérale se déplient plus facilement : toucher l’icône d’une page avec sous-pages la déplie aussi, le titre l’ouvre",
+  "zh": "在手机和平板上，侧边栏中的页面更容易展开：点按带有子页面的页面图标也会展开，点按标题则打开页面",
+  "issues": [
+    2095
+  ]
+}
