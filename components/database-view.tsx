@@ -10,6 +10,7 @@ import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
+import { useMoveQueue, type WaitingMove } from "./move-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { changedMeanwhile, patchBase, sameCell } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -694,7 +695,7 @@ export default function DatabaseView(props: DatabaseViewProps) {
 }
 type DatabaseViewProps = Parameters<typeof DatabaseViewBody>[0];
 function DatabaseViewBody({
-  data,
+  data: loaded,
   page,
   userId,
   onRefresh,
@@ -781,6 +782,8 @@ function DatabaseViewBody({
   onError: (s: string) => void;
 }) {
   const t = useT();
+  // With the moves on their way to the server (components/move-queue.ts).
+  const { data, queue: moves } = useMoveQueue<DatabaseData, RowMove & { clearSorts?: boolean }>(loaded, page);
   const tagOptions = useTagOptions();
   const keyHints = useKeyboardHints();
   const stickyHead = useStickyTableHead();
@@ -877,14 +880,14 @@ function DatabaseViewBody({
   const startDrag = usePointerDrag();
   const cardDrag = useRef<BoardCardDrag | null>(null),
     // A dropped card waits in its gap until the re-render with the move.
-    cardLanding = useRef<{ drag: BoardCardDrag; rows: unknown } | null>(null);
+    cardLanding = useRef<{ drag: BoardCardDrag; data: unknown } | null>(null);
   // The group headers and cells a record can be dropped on (after their
   // last record), filled while rendering.
   const rowZones = useRef(new Map<string, DatabaseGroup>());
   rowZones.current = new Map();
   // Whether a save is running, as of now: a drag is refused when it starts
   // (after the threshold), not when the button went down.
-  const busyNow = useRef({ order: false, schema: false });
+  const busyNow = useRef({ schema: false });
   // What is being dragged over the view's background (#905).
   const [backgroundDrop, setBackgroundDrop] = useState<"page" | "files" | null>(null);
   // Records, cells, texts and dialogs keep their own drops.
@@ -2879,6 +2882,11 @@ function DatabaseViewBody({
   // than it began (its own previous move may have been saved meanwhile).
   const versionNow = useRef(data.database.version);
   versionNow.current = data.database.version;
+  // A move that waited for others is sent by the newest drawing's `mutate`.
+  const mutateNow = useRef(mutate);
+  mutateNow.current = mutate;
+  const lifted = useRef(false);
+  lifted.current = !!keyLift;
   // The database's version once this person's last change of the schema
   // is saved (see updateSchema).
   const expectedVersion = useRef(0);
@@ -2989,6 +2997,8 @@ function DatabaseViewBody({
     extra?: Record<string, unknown>,
   ) {
     setSchemaBusy(true);
+    // The order of records moved just before is in these views: saved first.
+    if (moves.pending()) version = await moves.saved(version);
     // Sent: the views shown carry it at once (lib/optimistic-commands.ts),
     // the server counts one version on when it takes it (a relation may
     // change more); a refused change leaves the version to the data.
@@ -3091,32 +3101,39 @@ function DatabaseViewBody({
   // behind a proxy, #445), it goes once more with the current ones. The
   // server still refuses it when the record left its group or the target
   // moved meanwhile, so nobody's concurrent change is overwritten.
-  async function sendMove(b: Record<string, unknown> & RowMove) {
-    const send = (body: Record<string, unknown>) =>
-      rowChange(body, (sent) => mutate({ pageId: page.id, ...sent }));
+  // It waits for the moves before it (components/move-queue.ts) as part of the
+  // record's own changes (rowChange): a later one of the same record follows.
+  async function sendMove(waiting: WaitingMove<RowMove & { clearSorts?: boolean }>) {
+    const shownNow = () => ({ version: versionNow.current, row: rowsNow.current.find((r) => r.id === waiting.move.rowId)?.version });
     try {
-      return await send(b);
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 409 || b.clearSorts || !(await caughtUp(b))) {
-        onError((e as Error).message);
-        return null;
-      }
-    }
-    try {
-      const row = rowsNow.current.find((r) => r.id === b.rowId);
-      if (!row) return null;
-      return await send({ ...b, version: versionNow.current, rowVersion: row.version });
+      return await rowChange({ action: "row.move", ...waiting.move }, async (sent) => {
+        if (!(await waiting.turn())) return null;
+        const seen = shownNow();
+        const b = { ...sent, ...waiting.move, rowVersion: Number(sent.rowVersion) };
+        if (!b.clearSorts || waiting.second) b.version = moves.follow(versionNow.current);
+        try {
+          return moves.answered(b.version, await mutateNow.current(b));
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 409 || b.clearSorts) throw e;
+          moves.refused();
+          if (!(await caughtUp(b, seen))) throw e;
+        }
+        const now = shownNow();
+        const again = { ...b, version: now.version, rowVersion: now.row ?? b.rowVersion };
+        return moves.answered(again.version, await mutateNow.current(again));
+      });
     } catch (e) {
       onError((e as Error).message);
       return null;
     }
   }
   // Reloads the data; true once it shows a newer version of the database
-  // or of the record than the move was sent with.
-  async function caughtUp(b: RowMove) {
-    const newer = () =>
-      versionNow.current !== b.version ||
-      (rowsNow.current.find((r) => r.id === b.rowId)?.version ?? b.rowVersion) !== b.rowVersion;
+  // or of the record than the move was sent with (`seen`: shown by then).
+  async function caughtUp(b: RowMove, seen: { version: number; row?: number }) {
+    const newer = () => {
+      const now = rowsNow.current.find((r) => r.id === b.rowId)?.version ?? b.rowVersion;
+      return (versionNow.current !== b.version && versionNow.current !== seen.version) || (now !== b.rowVersion && now !== seen.row);
+    };
     try {
       await onRefresh();
     } catch {
@@ -3127,7 +3144,9 @@ function DatabaseViewBody({
     return newer() && rowsNow.current.some((r) => r.id === b.rowId);
   }
   async function submitMove(move: RowMove, clearSorts = false) {
-    if (orderPending.current) return;
+    // From a dialog, which stays open until its move is saved.
+    const asked = clearSorts || !!moveDialog;
+    if (asked && orderPending.current) return;
     lastMove.current = Date.now();
     lastMovedId.current = move.rowId;
     if (view.sorts.length && !clearSorts) {
@@ -3135,19 +3154,25 @@ function DatabaseViewBody({
       setSortMove(move);
       return;
     }
-    orderPending.current = true;
-    setOrderBusy(true);
+    if (asked) {
+      orderPending.current = true;
+      setOrderBusy(true);
+    }
     setDropHint(null);
     try {
-      const result = await sendMove({ action: "row.move", ...move, clearSorts });
-      if (result) {
+      const result = await moves.add({ ...move, clearSorts }, sendMove);
+      if (!result) return;
+      if (asked) {
         setMoveDialog(null);
         setSortMove(null);
-        setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
       }
+      // Not over what is said about the record being moved by then.
+      if (!lifted.current && !moves.pending()) setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
     } finally {
-      orderPending.current = false;
-      setOrderBusy(false);
+      if (asked) {
+        orderPending.current = false;
+        setOrderBusy(false);
+      }
     }
   }
   function moveTo(
@@ -3245,7 +3270,7 @@ function DatabaseViewBody({
     const near = nearestIndex([...measured.values()], point.x, point.y, 24);
     return near >= 0 ? at(items[near]) : null;
   }
-  busyNow.current = { order: orderBusy, schema: schemaBusy };
+  busyNow.current = { schema: schemaBusy };
   const pageAt = (point: DragPoint) =>
     point.target?.closest<HTMLElement>("[data-record-drop-page]")?.dataset.recordDropPage ?? null;
   function dropOnPage(row: Row, targetPageId: string, copy: boolean) {
@@ -3291,7 +3316,6 @@ function DatabaseViewBody({
       decorate: (face) => addTimerCopy(item, face),
       source: item,
       onStart: () => {
-        if (busyNow.current.order) return false;
         setKeyLift(null);
         rowDragging.current = true;
         holdRow(row.id);
@@ -3364,7 +3388,7 @@ function DatabaseViewBody({
     // drag left them on screen.
     let seeds: Map<string, { left: number; top: number }> | undefined;
     const landing = cardLanding.current;
-    if (landing && landing.rows !== data.rows) {
+    if (landing && landing.data !== data) {
       cardLanding.current = null;
       seeds = landing.drag.settle();
     }
@@ -3450,8 +3474,8 @@ function DatabaseViewBody({
     keyLift,
     selection.size > 0,
   ]);
-  const latestRows = useRef(data.rows);
-  latestRows.current = data.rows;
+  const latestData = useRef(data);
+  latestData.current = data;
   // A card on a plain board: the board opens a gap where it would land
   // (board-card-drag.ts). With the mouse on the card, by touch on its handle
   // once held (a swipe over the handle scrolls the board, #166).
@@ -3475,7 +3499,8 @@ function DatabaseViewBody({
       touch: "hold",
       source: null,
       onStart: () => {
-        if (busyNow.current.order || cardDrag.current) return false;
+        // A card dropped a moment ago first takes its place.
+        if (cardDrag.current || cardLanding.current) return false;
         setKeyLift(null);
         drag = startBoardCardDrag({
           board,
@@ -3539,7 +3564,7 @@ function DatabaseViewBody({
         }
         dropCommitted();
         const landed = drag;
-        cardLanding.current = { drag: landed, rows: latestRows.current };
+        cardLanding.current = { drag: landed, data: latestData.current };
         void submitMove({
           viewId: view.id,
           version: versionNow.current,
@@ -3599,7 +3624,7 @@ function DatabaseViewBody({
     const title = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
     const lift = keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? keyLift : null;
     if (!lift) {
-      if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable || orderBusy) return false;
+      if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable) return false;
       e.preventDefault();
       e.stopPropagation();
       const { lists, across } = liftLists(row, groupKey);
@@ -3648,18 +3673,25 @@ function DatabaseViewBody({
       return true;
     }
     const slot = liftSlot(lift);
-    void commitRowDrop(row, groupKey, {
-      targetId: slot.targetId,
-      placement: slot.placement,
-      groupKey: slot.list.key,
-    })?.then(() => backToHandle(row.id, slot.list.key));
+    backToHandle(
+      row.id,
+      slot.list.key,
+      commitRowDrop(row, groupKey, {
+        targetId: slot.targetId,
+        placement: slot.placement,
+        groupKey: slot.list.key,
+      }),
+    );
     return true;
   }
-  // The handle was disabled while saving, and the row may stand elsewhere:
-  // the focus comes back to it, in sight – not from a question asked instead.
-  function backToHandle(id: string, groupKey?: string) {
+  // The row stands elsewhere, and once more when its move is refused: the
+  // focus comes back to its handle, in sight – not from a question asked
+  // instead, nor from another record's handle.
+  function backToHandle(id: string, groupKey?: string, moved?: Promise<unknown>) {
+    void moved?.then(() => backToHandle(id, groupKey));
     setTimeout(() => {
-      if (!document.activeElement?.matches(".row-order-handle") && !lostFor()) return;
+      const held = document.activeElement?.matches(".row-order-handle") && document.activeElement.closest<HTMLElement>("[data-row-id]")?.dataset.rowId === id;
+      if (!held && !lostFor()) return;
       revealRow(boardRef.current, id);
       const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`) ?? [])];
       const handle = (rows.find((el) => el.dataset.rowGroup === groupKey) ?? rows[0])?.querySelector<HTMLElement>(".row-order-handle");
@@ -3682,7 +3714,6 @@ function DatabaseViewBody({
         title={t("Ziehen (auf Touchscreens kurz halten) oder Position wählen · Leertaste hebt an, Pfeiltasten verschieben · Alt + Pfeil hoch/runter", "Drag (on touch screens hold briefly) or choose a position · Space lifts, arrow keys move · Alt + arrow up/down")}
         aria-keyshortcuts="Space Alt+ArrowUp Alt+ArrowDown"
         aria-pressed={keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? true : undefined}
-        disabled={orderBusy}
         // Held to lift it: the drawer's edge swipe leaves it alone.
         data-no-edge-swipe=""
         onPointerDown={(e) => {
@@ -3711,12 +3742,12 @@ function DatabaseViewBody({
             e.stopPropagation();
             const target = siblings[index + (e.key === "ArrowUp" ? -1 : 1)];
             if (target)
-              void moveTo(
+              backToHandle(row.id, groupKey, moveTo(
                 row,
                 target.id,
                 e.key === "ArrowUp" ? "before" : "after",
                 groupKey,
-              ).then(() => backToHandle(row.id, groupKey));
+              ));
           }
         }}
       >
