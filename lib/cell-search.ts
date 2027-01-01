@@ -40,6 +40,7 @@
 // worker builds those of large databases ahead, keepCellSearch()).
 import { all, inTransaction, one, run, sql, transaction } from "./db";
 import { cellLabels, computedCells, type QueryLabels } from "./database";
+import { namedTitle } from "./cell-label";
 import { cellText } from "./cell-text";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { formulaReferences, hasClockFormulas } from "./formula";
@@ -407,8 +408,7 @@ export async function searchCells(
 function labelNames(field: Field, labels: QueryLabels, related: Related): string[] | null {
   if (field.type === "relation") {
     const page = field.relationPage || "";
-    const key = related.relatedSchemas[page]?.[0]?.id || "title";
-    return (related.related[page] || []).map((r) => toPlain(cellText(r.cells[key])));
+    return (related.related[page] || []).map((r) => toPlain(namedTitle(r.cells, related.relatedSchemas[page], { members: labels.members, related: related.related, schemas: related.relatedSchemas })));
   }
   if ((field.type === "person" || field.type === "created_by" || field.type === "updated_by") && labels.members) return labels.members.map((m) => m.name);
   if (field.type === "sprint" && labels.sprints) return labels.sprints.map((s) => s.name);

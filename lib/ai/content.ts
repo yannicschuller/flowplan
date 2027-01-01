@@ -8,6 +8,7 @@ import { all, one } from "../db";
 import { exportMarkdown, computedTypes } from "../markdown-export";
 import { database, rows as databaseRows } from "../api";
 import { visibleRows } from "../row-access";
+import { recordTitle } from "../record-title";
 import { cellText } from "../cell-text";
 import { markdownSymbol } from "../task-status";
 import type { Field, Identity, Page, Row } from "../types";
@@ -112,7 +113,7 @@ export async function aiDatabaseText(
   // Titles of related records – only those the AI may read as well.
   const references: { pageId: string; rowId: string }[] = [];
   for (const row of readable.slice(0, limits.maxRecords))
-    for (const field of shown)
+    for (const field of fields)
       if (field.type === "relation" && field.relationPage)
         for (const id of [row.cells[field.id]].flat())
           if (typeof id === "string" && id) references.push({ pageId: field.relationPage, rowId: id });
@@ -122,8 +123,7 @@ export async function aiDatabaseText(
     const target = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", ref.rowId, ref.pageId);
     const targetFields = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", ref.pageId);
     if (!target || !targetFields) continue;
-    const first = (JSON.parse(targetFields.fields) as Field[])[0];
-    relatedTitles.set(ref.rowId, cellText(JSON.parse(target.cells)[first?.id || "title"]) || "–");
+    relatedTitles.set(ref.rowId, (await recordTitle(JSON.parse(targetFields.fields) as Field[], JSON.parse(target.cells), undefined, { names: members })) || "–");
   }
   const value = (row: Row, field: Field) => {
     const raw = row.cells[field.id];
@@ -146,7 +146,8 @@ export async function aiDatabaseText(
   const parts: string[] = [];
   let size = 0;
   for (const row of readable.slice(0, limits.maxRecords)) {
-    const lines = [`### ${cellText(row.cells[titleField?.id || "title"]).replace(/\s+/g, " ").trim() || "–"}`];
+    const title = titleField?.type === "person" || titleField?.type === "relation" ? value(row, titleField) : cellText(row.cells[titleField?.id || "title"]);
+    const lines = [`### ${title.replace(/\s+/g, " ").trim() || "–"}`];
     for (const field of shown) {
       const text = value(row, field);
       if (text) lines.push(`- ${field.name}: ${text}`);

@@ -1,7 +1,7 @@
 "use client";
 // Where the focus goes after an action that disables, replaces or removes the
 // control it was done with. (Around a dialog: components/dialog-focus.ts.)
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { announce } from "@/lib/announce";
 import { FOCUSABLE, opensKeyboard, usable } from "./dialog-focus";
 import { useT } from "./i18n";
@@ -29,6 +29,14 @@ export function focusSoon(find: () => Element | null | undefined, from = documen
     } else if (left-- > 0) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
+}
+
+// A card whose title is its button (.card-opener): a click on the rest of it
+// opens it too, and the button has the focus – closing the record gives it
+// back there, as when the whole card was the button.
+export function focusOpener(e: ReactMouseEvent<HTMLElement>) {
+  const opener = e.currentTarget.querySelector<HTMLElement>(".card-opener");
+  if (opener && !opener.contains(e.target as Node)) opener.focus({ preventScroll: true });
 }
 
 // After moving an entry with its "up" and "down" buttons (next to each

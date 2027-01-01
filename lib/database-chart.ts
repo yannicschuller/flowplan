@@ -370,11 +370,7 @@ function chartGroups(
       if (!groups.has(key)) {
         let label = empty ? t("Ohne Wert", "No value") : cellText(value);
         if (!empty && field?.type === "relation")
-          label =
-            cellText(
-              related[field.relationPage || ""]?.find((r) => r.id === value)
-                ?.cells.title,
-            ) || t("Nicht verfügbar", "Not available");
+          label = cellLabel(field, [value], { ...names, related, members, t });
         if (
           !empty &&
           field &&

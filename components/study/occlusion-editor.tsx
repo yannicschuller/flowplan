@@ -24,9 +24,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowArcLeft, ArrowArcRight, Circle, Cursor, ExcludeSquare, Eye, Info, Plus, Polygon, Square, Trash, UniteSquare } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { choiceKeys, tabStop } from "../choice-keys";
+import { choiceKeys } from "../choice-keys";
 import { Modal } from "../ui";
 import { useChanged } from "../use-changed";
+import { useToolbarKeys } from "../toolbar-keys";
 import { MaskShape, OcclusionImage, OcclusionTextShape } from "./occlusion-image";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
@@ -95,6 +96,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     [status, setStatus] = useState("");
   const changed = useChanged({ masks, mode, texts, altText }) || !!polygon;
   const svg = useRef<SVGSVGElement>(null);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const drag = useRef<Drag | null>(null);
   // Let go right after a move, the last drawing does not have it yet.
   const draftNow = useRef<Draft | null>(null);
@@ -386,15 +388,16 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
           pointerAt.current = Date.now();
         }}
       >
-        <div className="annotator-tools occlusion-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
+        <div ref={toolbarKeys} className="annotator-tools occlusion-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
+          {/* Left and Right belong to the bar (it is one Tab stop), Up and Down
+              choose a tool; the masks move with the arrows on the picture. */}
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} onKeyDown={choiceKeys}>
-            {tools.map(([id, label, icon], i) => (
+            {tools.map(([id, label, icon]) => (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={tool === id}
-                tabIndex={tabStop(i, tools.findIndex(([x]) => x === tool))}
                 aria-label={label}
                 title={label}
                 className={tool === id ? "active" : ""}

@@ -83,8 +83,8 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
   const bound = useBoundRecords(board && source ? source.pageId : undefined);
   const live = useMemo(() => {
     if (!stored || !source || !bound.data) return null;
-    return boundTimeline(source, bound.data.fields, bound.data.rows, t("Ohne", "None"));
-  }, [stored, source, bound.data, t]);
+    return boundTimeline(source, bound.data.fields, bound.data.rows, t("Ohne", "None"), board?.members);
+  }, [stored, source, bound.data, board?.members, t]);
   const data: TimelineData | null = !stored ? null : !source ? stored : { ...stored, lanes: live?.valid ? live.lanes : [], bars: live?.valid ? live.bars : [] };
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);

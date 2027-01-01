@@ -10,6 +10,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import type { RecordSubPagesPlace } from "@/lib/record-layout";
 import type { Field, Page, Row } from "@/lib/types";
 import { listedSubPages } from "@/lib/linked-pages";
+import type { CellLabelContext } from "@/lib/cell-label";
 import { linkedSubPageGroups } from "@/lib/linked-sub-pages";
 import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { useT } from "./i18n";
@@ -31,7 +32,7 @@ export function RecordSubPages({
   rowId: string;
   pages: Page[];
   // For the records of its relations that show here too (#2013).
-  linkedOf: { fields: Field[]; cells: Row["cells"]; related: Record<string, Row[]>; onOpen: ComponentProps<typeof LinkedSubPages>["onOpen"] };
+  linkedOf: { fields: Field[]; cells: Row["cells"]; names: CellLabelContext; related: Record<string, Row[]>; onOpen: ComponentProps<typeof LinkedSubPages>["onOpen"] };
   editable: boolean;
   mutate: (b: Record<string, unknown>) => Promise<unknown>;
   onError: (message: string) => void;
@@ -49,7 +50,7 @@ export function RecordSubPages({
     .filter((p) => p.parent_id === database.id && p.parent_row_id === rowId && !p.deleted_at)
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   const children = listedSubPages(all, pref, { ids: linked.ids, all: false });
-  const groups = linkedSubPageGroups(linkedOf.fields, linkedOf.cells, linkedOf.related, pref, linked);
+  const groups = linkedSubPageGroups(linkedOf.fields, linkedOf.cells, linkedOf.related, pref, linked, linkedOf.names);
   const changed = () => window.dispatchEvent(new Event("flowplan:pages-changed"));
   // The same "New page" dialog as below a page: every page type and the templates.
   const add = () => subPageCreator()?.ask(database.id, rowId, database.space_id);

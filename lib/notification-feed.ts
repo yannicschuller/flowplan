@@ -12,8 +12,8 @@
 // (lib/notification-kinds.ts: "assignment", "task_due", "chat_mention" …)
 // and the `actions` the desktop app may offer as buttons (0.14.3,
 // POST /api/notifications/action).
+import { recordTitle } from "./record-title";
 import { all, one } from "./db";
-import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
 import { notificationBody } from "./notification-body";
 import { userClockHours } from "./user-clock";
@@ -92,7 +92,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
       if (page && n.row_id && !hidden && !secret) {
         const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
         const cells = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", n.row_id, page.id);
-        if (cells) detail = cellText((JSON.parse(cells.cells) as Record<string, unknown>)[fields[0]?.id || "title"]).trim();
+        if (cells) detail = (await recordTitle(fields, JSON.parse(cells.cells), undefined, { reader: user })).trim();
       }
       // Buttons only on what can be read: nothing but "read" on a page or
       // record gone or hidden, or behind a journal PIN.

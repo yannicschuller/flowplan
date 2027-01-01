@@ -3,7 +3,7 @@
 // of the open page, used as layers by components/workspace-app.tsx (see
 // lib/optimistic.ts). Only commands whose result is known in advance get
 // one; everything else waits for the server as before.
-import { cellText } from "./cell-text";
+import { namedTitle } from "./cell-label";
 import { withDefaults } from "./field-defaults";
 import { databaseGroups, groupCellValue, groupingField, subgroupingField } from "./database-groups";
 import { orderedGroupRows, orderedRowIds } from "./row-order";
@@ -225,13 +225,12 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       const rowId = str(b.rowId);
       if (!pageId || !rowId) return null;
       const row = ctx.data?.page.id === pageId ? ctx.data.rows?.find((r) => r.id === rowId) : undefined;
-      const titleField = ctx.data?.database?.fields[0]?.id || "title";
       return {
         boot: (boot) => {
           const list = (boot.favoriteRows || []).filter((f) => f.rowId !== rowId);
           return {
             ...boot,
-            favoriteRows: b.value ? [...list, { pageId, rowId, title: cellText(row?.cells[titleField]), icon: row?.icon || "" }] : list,
+            favoriteRows: b.value ? [...list, { pageId, rowId, title: namedTitle(row?.cells ?? {}, ctx.data?.database?.fields, { members: boot.members }), icon: row?.icon || "" }] : list,
           };
         },
       };

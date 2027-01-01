@@ -272,12 +272,14 @@ export default function DatabaseTimeline({
           "Dragging a bar back into the title column unschedules it; so do the context menu and the period dialog.",
         )
       : "",
-    keyHints.visible
+    keyHints.keys("T")
       ? t(
           `${keyHints.mac ? "⌘" : "Ctrl"} + Mausrad oder zwei Finger zoomen; ${keyHints.keys("T")} springt zu heute, ${keyHints.keys("F")} passt ein.`,
           `${keyHints.mac ? "⌘" : "Ctrl"} + mouse wheel or two fingers zoom; ${keyHints.keys("T")} jumps to today, ${keyHints.keys("F")} fits.`,
         )
-      : t("Zwei Finger zoomen.", "Two fingers zoom."),
+      : keyHints.visible
+        ? t(`${keyHints.mac ? "⌘" : "Ctrl"} + Mausrad oder zwei Finger zoomen.`, `${keyHints.mac ? "⌘" : "Ctrl"} + mouse wheel or two fingers zoom.`)
+        : t("Zwei Finger zoomen.", "Two fingers zoom."),
     t("Vorhandene Uhrzeiten bleiben erhalten.", "Existing times are kept."),
   ]
     .filter(Boolean)

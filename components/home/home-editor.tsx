@@ -39,6 +39,7 @@ import { useCaptureTargets } from "../capture-target";
 import { imageFileId } from "@/lib/page-appearance";
 import { reveal } from "@/lib/motion";
 import type { Page, Space, Workspace } from "@/lib/types";
+import { addChoice } from "@/lib/home-choice";
 import type { HomeState } from "@/lib/home-layout";
 import { ownSettingSave } from "@/lib/own-setting-saves";
 import {
@@ -1091,8 +1092,11 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
   const chosen = (config.sources || []) as { pageId: string; viewId?: string }[];
   const same = (s: { pageId: string; viewId?: string }, c: { pageId: string; viewId?: string }) => s.pageId === c.pageId && (s.viewId || "") === (c.viewId || "");
   const has = (c: { pageId: string; viewId?: string }) => chosen.some((s) => same(s, c));
-  // At most ten views of databases; iCal calendars (#1924) beside them.
-  const views = chosen.filter((s) => !value?.calendars.some((c) => c.kind === "ical" && same(s, c))).length;
+  // Only what is offered counts (lib/home-choice.ts). At most ten views of
+  // databases; iCal calendars (#1924) beside them.
+  const shown = value?.calendars.filter(has) ?? [];
+  const views = shown.filter((c) => c.kind !== "ical").length;
+  const offered = (s: { pageId: string; viewId?: string }) => shown.some((c) => same(s, c));
   const limited = !!value && (value.calendars.length > CALENDARS_MAX || value.calendars.filter((c) => c.kind !== "ical").length > CALENDAR_VIEWS_MAX);
   return (
     <>
@@ -1116,8 +1120,8 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
             key={`${cal.pageId}:${cal.viewId || ""}`}
             label={cal.kind === "ical" ? cal.database : `${cal.synced || cal.database} · ${cal.name}`}
             checked={has(cal)}
-            disabled={!has(cal) && (chosen.length >= CALENDARS_MAX || (cal.kind !== "ical" && views >= CALENDAR_VIEWS_MAX))}
-            onChange={(on) => set({ sources: on ? [...chosen, { pageId: cal.pageId, ...(cal.viewId ? { viewId: cal.viewId } : {}) }] : chosen.filter((s) => !same(s, cal)) })}
+            disabled={!has(cal) && (shown.length >= CALENDARS_MAX || (cal.kind !== "ical" && views >= CALENDAR_VIEWS_MAX))}
+            onChange={(on) => set({ sources: on ? addChoice(chosen, { pageId: cal.pageId, ...(cal.viewId ? { viewId: cal.viewId } : {}) }, offered, CALENDARS_MAX) : chosen.filter((s) => !same(s, cal)) })}
           />
         ))}
       </fieldset>
@@ -1172,6 +1176,7 @@ function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; va
   const t = useT();
   const { value: options, error, retry } = useOptions<{ decks: { id: string; name: string }[] }>(workspaceId, "study");
   const decks = options?.decks || [];
+  const shown = decks.filter((d) => value.includes(d.id)).map((d) => d.id);
   return (
     <fieldset className="home-choice">
       <legend>{t("Stapel", "Decks")}</legend>
@@ -1184,8 +1189,8 @@ function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; va
           <input
             type="checkbox"
             checked={value.includes(d.id)}
-            disabled={!value.includes(d.id) && value.length >= DECKS_MAX}
-            onChange={(e) => onChange(e.target.checked ? [...value, d.id] : value.filter((id) => id !== d.id))}
+            disabled={!value.includes(d.id) && shown.length >= DECKS_MAX}
+            onChange={(e) => onChange(e.target.checked ? addChoice(value, d.id, (id) => shown.includes(id), DECKS_MAX) : value.filter((id) => id !== d.id))}
           />
           {d.name || t("Ohne Titel", "Untitled")}
         </label>

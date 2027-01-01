@@ -186,6 +186,50 @@ test("start page: widgets offer another try, and a full choice cannot be added t
   await command({ action: "home.reset", workspaceId: boot.workspace.id, scope: "personal" });
 });
 
+// #2081: the limits counted calendars and decks that were deleted since, and
+// nothing could be chosen any more.
+test("start page: calendars and decks that are gone take no place in a widget's choice", async ({ page }) => {
+  const { boot, command } = await workspace(page);
+  const workspaceId = boot.workspace.id;
+  for (let i = 0; i < 2; i++) await command({ action: "home.reset", workspaceId, scope: "personal" });
+  const gone = (n: number) => Array.from({ length: n }, () => crypto.randomUUID());
+  const [calendar, deck] = gone(2);
+  const sources = gone(30).map((pageId) => ({ pageId, viewId: "cal" }));
+  const pageIds = gone(20);
+  await command({
+    action: "home.save",
+    workspaceId,
+    scope: "personal",
+    layout: { version: 1, widgets: [{ id: "agenda", kind: "calendar", size: "m", config: { sources } }, { id: "cards", kind: "study", size: "m", config: { pageIds } }], appearance: {} },
+  });
+  await page.route(/\/api\/home\/options\?.*kind=calendar/, (route) => route.fulfill({ json: { calendars: [{ pageId: calendar, viewId: "cal", name: "Monat", database: "Redaktion", synced: null }] } }));
+  await page.route(/\/api\/home\/options\?.*kind=study/, (route) => route.fulfill({ json: { decks: [{ id: deck, name: "Vokabeln" }] } }));
+  await page.goto("/#home");
+  await page.getByRole("button", { name: "Anpassen" }).click();
+  const choose = async (widget: string, name: string) => {
+    await page.locator(`[data-widget-id="${widget}"]`).getByRole("button", { name: /einstellen$/ }).click();
+    const settings = page.getByRole("dialog", { name: /einstellen$/ });
+    const box = settings.getByRole("checkbox", { name, exact: true });
+    await expect(box).toBeEnabled();
+    await box.check();
+    await expect(box).toBeChecked();
+    await settings.getByRole("button", { name: "Übernehmen" }).click();
+    await expect(settings).toHaveCount(0);
+  };
+  await choose("agenda", "Redaktion · Monat");
+  await choose("cards", "Vokabeln");
+  await page.getByRole("toolbar", { name: "Startseite anpassen" }).getByRole("button", { name: "Fertig" }).click();
+  // Saved within what a widget takes: only the oldest made room.
+  await expect
+    .poll(async () => {
+      const { widgets } = (await (await page.request.get("/api/bootstrap")).json()).home.layout as { widgets: { id: string; config: { sources?: { pageId: string }[]; pageIds?: string[] } }[] };
+      const config = (id: string) => widgets.find((w) => w.id === id)?.config;
+      return [config("agenda")?.sources?.map((s) => s.pageId), config("cards")?.pageIds];
+    })
+    .toEqual([[...sources.slice(1).map((s) => s.pageId), calendar], [...pageIds.slice(1), deck]]);
+  for (let i = 0; i < 2; i++) await command({ action: "home.reset", workspaceId, scope: "personal" });
+});
+
 test("a calendar's subscription that cannot be loaded offers no new link", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 1440) <= 767, "Desktop toolbar.");
   const { boot, command } = await workspace(page);

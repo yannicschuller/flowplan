@@ -279,7 +279,7 @@ async function normalizeItem(user: Identity, raw: unknown, ctx: { allowed: Set<R
       try {
         const page = await databaseTarget(user, ctx.workspaceId, db.id);
         const { cells, fields } = await cellPatch(user, page, r.cells);
-        return { type, text: recordTitle(fields, cells).slice(0, RESULT_LIMITS.text) || db.title, databaseId: db.id, cells, source } satisfies Omit<ResultItem, "id">;
+        return { type, text: (await recordTitle(fields, cells)).slice(0, RESULT_LIMITS.text) || db.title, databaseId: db.id, cells, source } satisfies Omit<ResultItem, "id">;
       } catch (error) {
         return { type, text: db.title, databaseId: db.id, cells: {}, source, problem: error instanceof HttpError ? error.message : "Die Aktion ist nicht möglich." } satisfies Omit<ResultItem, "id">;
       }

@@ -2,8 +2,7 @@
 // display's language, zone and clock (docs/specs/displays.md §6).
 import { createHash } from "node:crypto";
 import { translate, localeTag } from "../../i18n";
-import { cellLabel, numberField } from "../../cell-label";
-import { cellText } from "../../cell-text";
+import { cellLabel, namedTitle, numberField } from "../../cell-label";
 import { clockText } from "../../clock-date";
 import { BLOCK_COLOR_NAMES } from "../../block-colors";
 import { highlightColorList, textColorList } from "../../text-colors";
@@ -135,8 +134,8 @@ export const people = (value: unknown, members: Map<string, string>) =>
     const name = members.get(id);
     return name ? [name] : [];
   });
-export const recordTitle = (fields: Field[], row: Pick<Row, "cells">, f: Format) =>
-  line(cellText(row.cells[fields[0]?.id || "title"])) || translate(f.lang)("Ohne Titel", "Untitled");
+export const recordTitle = (fields: Field[], row: Pick<Row, "cells">, f: Format & Partial<Pick<CellContext, "members" | "related" | "schemas">>) =>
+  line(namedTitle(row.cells, fields, { members: [...(f.members ?? [])].map(([id, name]) => ({ id, name })), related: f.related, schemas: f.schemas, t: translate(f.lang) })) || translate(f.lang)("Ohne Titel", "Untitled");
 export const millis = (stored: unknown) => {
   const at = Date.parse(String(sqlTimestampToIso(stored) ?? ""));
   return Number.isFinite(at) ? at : 0;

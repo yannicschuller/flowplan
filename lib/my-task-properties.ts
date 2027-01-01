@@ -18,6 +18,7 @@
 // not behind a journal PIN still to be entered, with its title readable;
 // related records they may not see are left out, not named.
 import { z } from "zod";
+import { recordTitle } from "./record-title";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
@@ -278,7 +279,7 @@ export async function resolveValues(
         let text = "";
         if (title && !hidden.has(title.id))
           try {
-            text = cellText((JSON.parse(r.cells) as Record<string, unknown>)[title.id]);
+            text = await recordTitle(fields, JSON.parse(r.cells), undefined, { reader: user });
           } catch {}
         titles.set(`${pageId}:${r.id}`, { title: text.slice(0, 200), icon: r.icon || "" });
       }

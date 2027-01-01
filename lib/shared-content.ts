@@ -30,6 +30,9 @@ import type { Field, Row } from "./types";
 import { formulaReferences } from "./formula";
 import { publicHiddenFieldIds, readRestricted, stripCells, writeRestricted } from "./field-access";
 import { cellText } from "./cell-text";
+import { LOCALE_TAG, tr } from "./locale-tag";
+import { publicText, type PublicReader } from "./public-value";
+import { titleMode } from "./title-input";
 import {
   fileIdOf,
   fileRefSchema,
@@ -91,6 +94,17 @@ export const publicFieldsOf = (fields: Field[]) => {
   const ids = publicFieldIds(fields);
   return (field: Field) => ids.has(field.id);
 };
+// What a record is called for these readers: its title as the app writes it,
+// "" where that property is none they may read – people and linked records
+// are no names here, and never their ids (#2081).
+export function publicTitles(fields: Field[], reader: PublicReader) {
+  const title = fields[0];
+  const readable = !!title && publicFieldIds(fields).has(title.id);
+  return (cells: Record<string, unknown>): string => {
+    if (!readable) return "";
+    return titleMode(title) === "text" ? cellText(cells[title.id]) : publicText(title, cells[title.id], { ...reader, fields });
+  };
+}
 // Properties a share link shows and, with edit rights, changes: the public
 // ones plus relations into databases of the same share and files.
 export function guestFields(fields: Field[], pages: { id: string }[]) {
@@ -230,15 +244,14 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
               ?.fields || "[]",
           ),
         ) as Field[];
+        const titleOf = publicTitles(target, { t: tr, tag: LOCALE_TAG });
         related[f.relationPage] = (await all<{ id: string; cells: string }>(
           "SELECT id,cells FROM rows WHERE page_id=? AND access!='private' ORDER BY position LIMIT 500",
           f.relationPage,
         )).map((r) => ({
           id: r.id,
           cells: {
-            title:
-              cellText(JSON.parse(r.cells)[target[0]?.id || "title"]) ||
-              "Ohne Titel",
+            title: titleOf(JSON.parse(r.cells)) || "Ohne Titel",
           },
         }));
       }

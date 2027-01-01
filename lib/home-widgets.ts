@@ -243,12 +243,21 @@ async function agendaItems(ctx: Context, scope: Scope, config: WidgetConfig<"cal
   return { items, calendars: sources.length + links.length, ...(stale.length ? { stale } : {}), ...(external.calendars.some((c) => c.state === "pending") ? { pending: true } : {}) };
 }
 
+// A chosen calendar whose view was deleted, or that the person cannot read
+// (right now), takes none of the ten places (#2081).
+async function hasView(user: Identity, source: { pageId: string; viewId?: string }) {
+  const access = await pageAccess(user, source.pageId);
+  if (!access || access.locked || access.encrypted) return false;
+  const views = (await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", source.pageId))?.views;
+  return !!views && (!source.viewId || (JSON.parse(views) as { id: string }[]).some((v) => v.id === source.viewId));
+}
+
 const calendar: Builder<"calendar"> = async (context, scope, config) => {
   // The iCal calendars among the chosen ones (nothing chosen: all).
   const chosen = new Set(config.sources.map((s) => s.pageId));
   const links = (await icalSources(context.user, scope.workspaceId)).filter((s) => !chosen.size || chosen.has(s.id));
   const link = new Set(links.map((s) => s.id));
-  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), async (s) => !link.has(s.pageId) && (await scope.inside(s.pageId))))
+  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), async (s) => !link.has(s.pageId) && (await scope.inside(s.pageId)) && (!chosen.size || (await hasView(context.user, s)))))
     .slice(0, 10)
     .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
   // Entries of a device calendar in its colour (#1737).

@@ -17,6 +17,7 @@
 // Tables: collections (the queries; deleted_at while in the trash, for
 // "Rückgängig", purged after COLLECTION_TRASH_DAYS) and collection_order (each
 // person's order in the sidebar).
+import { recordTitle } from "./record-title";
 import { tagIdsWithinName } from "./tag-paths";
 import { z } from "zod";
 import { HttpError } from "./auth";
@@ -452,6 +453,8 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   }
   // Records of the databases the person may read.
   if (wantType("record")) {
+    // The people who are some record's title, read once each.
+    const names = new Map<string, string>();
     for (const p of readable) {
       if (p.kind !== "database") continue;
       const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", p.id);
@@ -460,7 +463,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       const role = roles.get(p.id)!;
       const hidden = await hiddenFieldsFor(user, p, fields, role);
       const shown = hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields;
-      const titleField = fields[0] && !hidden.has(fields[0].id) ? fields[0].id : null;
+      const titleField = fields[0] && !hidden.has(fields[0].id) ? fields[0] : null;
       const tagFields = shown.filter(isTagField);
       const resolve = await rowRoleResolver(user, p, role);
       for (const row of await all<{ id: string; cells: string; access: string; created_by: string | null; updated_by: string | null; created_at: string; updated_at: string; icon: string | null }>(
@@ -483,7 +486,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
           pageId: p.id,
           rowId: row.id,
           type: "record",
-          title: titleField ? cellText(cells[titleField]) : "",
+          title: titleField ? await recordTitle(fields, cells, undefined, { reader: user, names }) : "",
           icon: row.icon || "",
           spaceId: p.space_id,
           database: p.title,
@@ -659,7 +662,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     // What a database's properties need to be worked out and named: read once,
     // and other databases only for a relation, rollup, formula or progress.
     const wantedNames = new Set(options.values.slice(0, 20).map(foldName));
-    const sources = new Map<string, Promise<{ related: Record<string, RecordRow[]>; schemas: Record<string, Field[]>; names: Record<string, { id: string; cells: Record<string, unknown> }[]>; sprints: { id: string; name: string }[] }>>();
+    const sources = new Map<string, Promise<{ related: Record<string, RecordRow[]>; schemas: Record<string, Field[]>; sprints: { id: string; name: string }[] }>>();
     const sourceOf = (item: Item) => {
       if (!sources.has(item.pageId))
         sources.set(
@@ -671,7 +674,6 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
             return {
               related,
               schemas,
-              names: Object.fromEntries(Object.entries(related).map(([pid, list]) => [pid, list.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[schemas[pid]?.[0]?.id || "title"]) } }))])),
               sprints: wanted.some((f) => f.type === "sprint") ? ((await databaseSettings(item.pageId)).sprints ?? []) : [],
             };
           })(),
@@ -704,7 +706,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
           const worked = ["rollup", "formula", "progress"].includes(type)
             ? computedCells({ id: item.rowId, page_id: item.pageId, cells: Object.fromEntries(item.fields!.map((f) => [f.id, item.cells![f.id]])), created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy } as unknown as RecordRow, item.fields!, source.related, source.schemas, undefined, new Set([field.id]))[field.id]
             : value;
-          read[wanted] = shownText(field, worked, { fields: item.fields, related: source.names, schemas: source.schemas, sprints: source.sprints });
+          read[wanted] = shownText(field, worked, { fields: item.fields, related: source.related, schemas: source.schemas, sprints: source.sprints });
           // Ids sort by the names they stand for.
           out[wanted] = listsNames(field) || field.type === "checklist" ? read[wanted] : text(type, worked);
           continue;

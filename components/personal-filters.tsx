@@ -65,7 +65,7 @@ export function PersonalFilterBar({
   const saved = filterChipLabel(view, t);
   const savedCount = filterCount(effectiveFilterGroup(view));
   const filterable = fields.filter((f) => operatorsFor(f).length > 0);
-  const records = { fields, related, schemas: relatedSchemas };
+  const records = { fields, related, schemas: relatedSchemas, members };
   const add = (field: Field) => {
     if (!personal || !onChange) return;
     const op = conditionOperators(field, records)[0];

@@ -5287,6 +5287,35 @@ button.check-display {
   height: 28px;
   margin: 0 auto 2px;
 }
+/* By touch the number has the top of its day to itself, as wide as the day;
+   the entries start below it (#2081). */
+@media (pointer: coarse) {
+  .calendar-grid .calendar-day {
+    position: relative;
+  }
+  .calendar-grid.compact .calendar-day > button:first-child {
+    margin-block: 6px 8px;
+  }
+  .calendar-grid.compact .calendar-day > button:first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--control-touch);
+  }
+  /* Wider days (a tablet) keep their look: the number's area goes into the
+     room around it, below the entries. */
+  .calendar-grid:not(.compact) .calendar-day > button:first-child {
+    position: relative;
+  }
+  .calendar-grid:not(.compact) .calendar-day > button:first-child::after {
+    content: "";
+    position: absolute;
+    inset: -5px -13px -13px -5px;
+  }
+  .calendar-grid:not(.compact) .calendar-chip {
+    position: relative;
+  }
+}
 .calendar-grid.compact .calendar-day.selected {
   background: var(--blue-light);
 }
@@ -13344,23 +13373,29 @@ tr.order-drop-after > td {
   align-items: center;
   border-bottom: 1px solid var(--border);
 }
-.record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-item > .record-list-main {
   flex: 1;
   min-width: 0;
   text-align: left;
   padding: 12px;
   gap: 12px;
+  border-radius: var(--radius-sm);
+}
+@media (hover: hover) {
+  .record-list-item > .record-list-main:hover {
+    background: var(--hover);
+  }
 }
 /* As many properties as fit into the line (#1825): what does not fit wraps
    to lines below, which are cut off, so none shows half. The title keeps
    what it needs up to 60 %. */
-.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-item > .record-list-main,
 .public-list .record-list-item {
   display: grid;
   grid-template-columns: fit-content(60%) minmax(0, 1fr);
   align-items: center;
 }
-.record-list-item > button:has(> .record-list-properties:empty),
+.record-list-item > .record-list-main:where(:has(> .record-list-properties:empty)),
 .public-list .record-list-item:has(> .record-list-properties:empty) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -13386,11 +13421,11 @@ tr.order-drop-after > td {
   display: none;
 }
 /* Properties placed before the title (#2074). */
-.record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+.record-list-item > .record-list-main:where(:has(> .record-list-before)) {
   grid-template-columns: fit-content(35%) fit-content(45%) minmax(0, 1fr);
 }
 @media (min-width: 601px) {
-  .record-list-item > button:has(> .record-list-before):has(> .record-list-properties:empty) {
+  .record-list-item > .record-list-main:where(:has(> .record-list-before):has(> .record-list-properties:empty)) {
     grid-template-columns: fit-content(40%) minmax(0, 1fr);
   }
 }
@@ -13445,10 +13480,10 @@ tr.order-drop-after > td {
 .record-list {
   position: relative;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-sized .record-list-item > .record-list-main {
   grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer):where(:has(> .record-list-before)) {
+.record-list-sized .record-list-item > .record-list-main:where(:has(> .record-list-before)) {
   grid-template-columns: fit-content(35%) minmax(0, var(--list-title-width)) minmax(0, 1fr);
 }
 .record-list-sized .record-list-item .record-list-properties {
@@ -13498,7 +13533,7 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-main,
   .public-list .record-list-item {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -13531,7 +13566,7 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-main,
   .public-list .record-list-item {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -13574,6 +13609,10 @@ tr.order-drop-after > td {
 
 .advanced-filter-editor {
   min-width: 0;
+}
+.filter-editor-actions > [role="alert"] {
+  flex: 1 0 100%;
+  margin: 0;
 }
 .advanced-filter-group {
   border: 1px solid var(--border);
@@ -18232,6 +18271,7 @@ tr.row-sliding > td {
   --motion-move: 0;
 }
 button,
+.opener-area,
 .dropdown-item,
 .chip,
 .tag,
@@ -22978,6 +23018,60 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 }
 .record-card .card-properties:empty {
   display: none;
+}
+/* The title is the button that opens the record (#2081): it lies over the
+   whole card, and the links of the properties lie over it. The card itself
+   looks and answers like the button it was. */
+.opener-area {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.card-opener {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  /* At least 24 px to hit, in the room of the text. */
+  margin-block: -3px;
+  padding: 3px 0;
+  text-align: inherit;
+}
+@media (hover: hover) {
+  .card-opener:hover {
+    background: none;
+  }
+}
+.card-opener::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+.card-opener:focus-visible {
+  outline: none;
+}
+.card-opener:focus-visible::after {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+:is(.card-properties, .record-list-properties, .phone-card-chips, .checklist-meta) a {
+  position: relative;
+}
+@media (hover: hover) {
+  /* Under a mouse all of the properties, for their tooltips. */
+  .opener-area > :is(.card-properties, .record-list-properties, .checklist-meta) {
+    position: relative;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .card-opener:active:not(:disabled) {
+    scale: none;
+  }
+  .opener-area:active {
+    scale: 0.98;
+  }
 }
 .card-row {
   display: flex;
@@ -40338,8 +40432,42 @@ td.ai-filled {
   }
 }
 .toolbar-chip-icon {
+  flex: none;
   width: var(--control-sm);
   padding: 0;
+}
+.toolbar-chip-pair {
+  display: inline-flex;
+  gap: inherit;
+  min-width: 0;
+}
+/* A database in a page's text: where the row is short, the chips that set
+   nothing give way, down to their icon and a few letters, before one of them
+   goes to a second line (#2081). Each asks for a little room and grows up to
+   its words; what sorts, filters or groups the view keeps them. */
+@media (min-width: 768px) {
+  .document-editor .toolbar-left.toolbar-chips {
+    flex: 1 1 auto;
+  }
+  .document-editor .toolbar-chips :is(.chip-popover-anchor, .toolbar-chip-pair) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: max-content;
+  }
+  .document-editor .toolbar-chips > .chip-popover-anchor:not(:has(> .active)) {
+    flex-basis: 84px;
+  }
+  .document-editor .toolbar-chips > .toolbar-chip-pair:not(:has(.active)) {
+    flex-basis: 120px;
+  }
+  .document-editor .toolbar-chips .chip-popover-anchor > .toolbar-chip {
+    min-width: 0;
+  }
+  /* Beside the tabs the search alone: they scroll sideways before it goes
+     below them. */
+  .document-editor .database-tab-row:not(:has(.toolbar-right, .toolbar-chip-search)) > .scroll-fade {
+    flex-basis: 96px;
+  }
 }
 /* Symbols as in the ui-kit (#1354): 14 px beside a chip's label, 16 px in
    a symbol-only chip or tool. Phones keep the sizes of their markup. */
@@ -53504,6 +53632,33 @@ body:has(.board-full) .upload-panels {
 }
 .my-task-prop .tag {
   font-size: var(--text-xs);
+}
+/* A related record: 24 px to hit, the line as high as its text; by touch as
+   large as a finger, into the room around the line (#2081). */
+.my-task-props,
+.my-task-props .relation-links {
+  row-gap: 6px;
+}
+.my-task-props .relation-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-block: -3px;
+}
+@media (max-width: 767.98px), (pointer: coarse) {
+  .my-task-props,
+  .my-task-props .relation-links {
+    row-gap: 14px;
+  }
+  .my-task-props {
+    padding-top: 3px;
+  }
+  .my-task-props .relation-links a {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    margin-block: -7px;
+  }
 }
 .my-task-prop-text {
   display: block;

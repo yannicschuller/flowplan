@@ -19,7 +19,7 @@ import { markdownToHtmlAsync } from "./markdown-import";
 import { enforceQuota } from "./instance-ops";
 import { stripLocation } from "./upload-safety";
 import { enforceUserStorage } from "./user-limits";
-import { cellText } from "./cell-text";
+import { namedTitle } from "./cell-label";
 import { autoDatabaseSnapshot } from "./database-operations";
 import { rowCreated } from "./automations";
 import { assertRowAccess } from "./row-access";
@@ -225,7 +225,7 @@ export async function importMarkdownRecords(
         if (targetPage && await pageRole(user, targetPage)) {
           const targetFields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target))?.fields || "[]") as Field[];
           for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", target)) {
-            const name = lower(cellText((JSON.parse(row.cells) as Record<string, unknown>)[targetFields[0]?.id || "title"]));
+            const name = lower(namedTitle(JSON.parse(row.cells), targetFields, { members }));
             if (name && !map.has(name)) map.set(name, row.id);
           }
         }
@@ -343,7 +343,9 @@ export async function importMarkdownRecords(
     const start = Date.now();
     const created: string[] = [];
     const rows = await mapAsync(parsed, async (file) => {
-      const cells: Record<string, unknown> = { [titleField?.id || "title"]: file.title };
+      // A title that is a person or a linked record: by its name, as exported.
+      const named = titleField && ["person", "relation"].includes(titleField.type) ? await cellOf(titleField, titleField.name, file.title) : undefined;
+      const cells: Record<string, unknown> = { [titleField?.id || "title"]: !named || (Array.isArray(named) && !named.length) ? file.title : named };
       const unread: string[] = [];
       for (const [key, value] of file.values) {
         const field = fieldFor(key);

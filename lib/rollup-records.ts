@@ -3,13 +3,12 @@
 // records that appear in it. Conditions typed as text before stay as they
 // are. Everything here reads the records and properties the server sent this
 // person (lib/related-data.ts), never more.
-import { cellText } from "./cell-text";
-import { listedDatabase } from "./cell-label";
+import { linkedTitle, listedDatabase, type CellLabelContext } from "./cell-label";
 import { operatorsFor } from "./database-filters";
 import { THIS_RECORD } from "./this-record";
 import type { Field, Filter, Row } from "./types";
 
-type Context = { fields: Field[]; related?: Record<string, Row[]>; schemas?: Record<string, Field[]> };
+type Context = { fields: Field[]; related?: Record<string, Row[]>; schemas?: Record<string, Field[]>; members?: CellLabelContext["members"] };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -50,8 +49,6 @@ export function rollupChoices(field: Field, node: Pick<Filter, "value" | "values
   return records.filter((r) => listed.has(r.id));
 }
 
-export const recordTitle = (row: Row, databaseId: string, schemas?: Record<string, Field[]>) => cellText(row.cells[schemas?.[databaseId]?.[0]?.id ?? "title"]);
-
 /** The names of the records a condition holds by id, for its words (lib/database-phone.ts). */
 export function recordNames(fieldId: string, ctx: Context, t: (de: string, en: string) => string): (value: string) => string | undefined {
   const field = ctx.fields.find((f) => f.id === fieldId);
@@ -61,6 +58,6 @@ export function recordNames(fieldId: string, ctx: Context, t: (de: string, en: s
     if (value === THIS_RECORD) return t("Dieser Eintrag", "This record");
     if (!UUID.test(value)) return undefined;
     const row = ctx.related?.[databaseId]?.find((r) => r.id === value);
-    return row ? recordTitle(row, databaseId, ctx.schemas) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
+    return row ? linkedTitle(row, databaseId, ctx) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
   };
 }

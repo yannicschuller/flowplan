@@ -228,6 +228,8 @@ import { useBoardExtras } from "./board-extras";
 import { useBoardMention } from "./board-mention";
 import { BoardCommentHover, BoardCommentPopover, useCommentFileCleanup } from "./board-comment";
 import type { CommentNode } from "@/lib/comment-content";
+import type { Field } from "@/lib/types";
+import { linkedTitle } from "@/lib/cell-label";
 import { colorName } from "@/lib/color-names";
 import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "@/lib/whiteboard-comments";
 import { presentationSlides } from "@/lib/whiteboard-frames";
@@ -3906,6 +3908,7 @@ export default function Whiteboard({
   useEffect(() => () => setActiveFlowlet(null), []);
   const boardApi: BoardApi = {
     pageId,
+    members: guest ? NO_MEMBERS : members,
     editable,
     guest: !!guest,
     zoom: view.zoom,
@@ -4668,7 +4671,7 @@ export default function Whiteboard({
   type PanelItem = BoardAction & { shortcut?: string; tool?: Tool };
   const toolItem = (key: Tool): PanelItem => {
     const [, label, icon, shortcut] = toolBy(key);
-    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut, active: tool === key, pressed: tool === key, run: () => pickTool(key) };
+    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut: keyHints.keys(shortcut), active: tool === key, pressed: tool === key, run: () => pickTool(key) };
   };
   const action = (key: string, label: string, title: string, icon: React.ReactNode, run: () => void, active?: boolean): PanelItem => ({ key, label, title, icon, run, active });
   // One definition for the "+" panel next to the rail and the sheet behind
@@ -6462,12 +6465,12 @@ export default function Whiteboard({
                   setCardDb({ id: p.id, title: p.title, rows: null });
                   setCardQuery("");
                   try {
-                    const data = await api<{ database: { fields: { id: string }[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
-                    const titleField = data.database.fields[0]?.id || "";
+                    const data = await api<{ database: { fields: Field[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
+                    const names = { schemas: { [p.id]: data.database.fields }, members, t };
                     setCardDb({
                       id: p.id,
                       title: p.title,
-                      rows: data.rows.map((r) => ({ id: r.id, title: String(r.cells[titleField] ?? "") })),
+                      rows: data.rows.map((r) => ({ id: r.id, title: linkedTitle(r, p.id, names) })),
                     });
                   } catch (e) {
                     onError((e as Error).message);

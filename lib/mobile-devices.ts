@@ -29,9 +29,9 @@
 //   message, lib/widget-push.ts); the app only switches them on.
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { recordTitle } from "./record-title";
 import { all, id, lockFor, one, run, transaction } from "./db";
 import { adminGroup, HttpError, refuseReadToken, touchSession } from "./auth";
-import { cellText } from "./cell-text";
 import { openTasksEverywhere } from "./doc-tasks";
 import { sortTasks } from "./task-order";
 import { pageLocationHash } from "./page-location";
@@ -631,7 +631,7 @@ async function runningTimer(user: Identity) {
   const cells = JSON.parse(row.cells) as Record<string, unknown>;
   return {
     start: entry.start,
-    title: (fields[0] && cellText(cells[fields[0].id]).slice(0, 120)) || "",
+    title: (await recordTitle(fields, cells, undefined, { reader: user })).slice(0, 120),
     database: (page.title || "").slice(0, 120),
     url: `/${pageLocationHash({ pageId: page.id, rowId: entry.row_id })}`,
   };

@@ -13,6 +13,7 @@ import { pageRole } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { hiddenRowIds } from "./row-access";
 import { visibleFields } from "./field-access";
+import { recordTitle } from "./record-title";
 import { cellText } from "./cell-text";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { databaseSettings } from "./database-settings";
@@ -56,7 +57,7 @@ export async function whiteboardRowCards(user: Identity, refs: { pageId: string;
     const row = await one<{ cells: string; icon: string | null }>("SELECT cells,icon FROM rows WHERE id=? AND page_id=?", ref.rowId, ref.pageId);
     if (!row) continue;
     const cells = JSON.parse(row.cells) as Record<string, unknown>;
-    const [titleField, ...rest] = db.fields;
+    const rest = db.fields.slice(1);
     const props: RowCardProp[] = [];
     for (const field of rest) {
       if (props.length >= 3 || !shown.includes(field.type)) continue;
@@ -81,7 +82,7 @@ export async function whiteboardRowCards(user: Identity, refs: { pageId: string;
     }
     const color = db.colorField ? mentionColorOf(db.colorField, cells[db.colorField.id]) : undefined;
     out[ref.rowId] = {
-      title: cellText(cells[titleField?.id || ""]),
+      title: await recordTitle(db.fields, cells, undefined, { reader: user, names }),
       database: db.page.title,
       props,
       ...(row.icon && hasOwnIcon(row.icon) ? { icon: row.icon } : {}),

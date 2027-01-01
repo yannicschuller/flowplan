@@ -205,3 +205,41 @@ test("tables and boards nest a third group level and filters match several value
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
 });
+
+test("the filter editor's buttons, and why it did not save, stay in view above a long filter (#2081)", async ({ page }, testInfo) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const { id: pageId } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Langer Filter ${testInfo.project.name} ${Date.now()}`, kind: "database" });
+  const { database } = await (await page.request.get(`/api/pages/${pageId}`)).json();
+  // One group in the other, as the phone's own filter sheet cannot show them.
+  const rules = Array.from({ length: 12 }, (_, i) => ({ kind: "condition", field: "title", op: "contains", value: `Wort ${i}` }));
+  await command({
+    action: "database.update",
+    pageId,
+    version: database.version,
+    fields: [{ id: "title", name: "Name", type: "text" }],
+    views: [{ id: "table", name: "Tabelle", type: "table", sorts: [], filters: [], filterGroup: { kind: "group", join: "or", rules: [...rules, { kind: "group", join: "and", rules: rules.slice(0, 2) }] } }],
+  });
+  await command({ action: "row.create", pageId, cells: { title: "Wort 1" } });
+  await page.goto(`/#page=${pageId}`);
+  await openAdvancedFilter(page);
+  const filter = page.getByRole("dialog", { name: "Filter bearbeiten", exact: true });
+  const apply = filter.getByRole("button", { name: "Anwenden", exact: true });
+  // At the top of a filter longer than the window.
+  await expect(filter.getByLabel("Filterwert", { exact: true }).last()).not.toBeInViewport();
+  for (const name of ["Alle Filter entfernen", "Abbrechen", "Anwenden"]) await expect(filter.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  // A change that is not saved says so beside the buttons.
+  await page.route("**/api/command", (route) => (route.request().postDataJSON()?.action === "database.update" ? route.fulfill({ status: 400, json: { error: "Ungültige Eingabe." } }) : route.fallback()));
+  await filter.getByLabel("Filterwert", { exact: true }).first().fill("Anderes");
+  await apply.click();
+  await expect(filter.getByText("Filter wurden nicht gespeichert. Dein Entwurf bleibt erhalten.")).toBeInViewport({ ratio: 1 });
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await page.unroute("**/api/command");
+  await command({ action: "page.delete", pageId });
+});

@@ -8,7 +8,7 @@ import { api } from "../ui";
 import type { Field } from "@/lib/types";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 
-export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; title: string }[]; views: { id: string; name: string }[] };
+export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; cells: Record<string, unknown> }[]; views: { id: string; name: string }[] };
 // What was read last shows at once; it is read again whenever an editor
 // opens and when the database changes meanwhile (#1827).
 const known = new Map<string, DatabaseInfo>();
@@ -24,11 +24,12 @@ function read(pageId: string, again = false) {
     .then((d) => {
       if (reading.get(pageId) !== own) return reading.get(pageId);
       if (!d.database) return void known.delete(pageId);
+      // Of a record only its title is kept: the picker names it.
       const title = d.database.fields[0]?.id || "title";
       known.set(pageId, {
         fields: d.database.fields,
         templates: (d.rowTemplates || []).map((x) => ({ id: x.id, name: x.name })),
-        rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, title: String(r.cells[title] ?? "") })),
+        rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, cells: { [title]: r.cells[title] } })),
         views: (d.database.views || []).map((v) => ({ id: v.id, name: v.name })),
       });
     })

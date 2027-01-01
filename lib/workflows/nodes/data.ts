@@ -7,6 +7,7 @@ import { relatedForRows } from "../../related-data";
 import { hiddenFieldsFor } from "../../field-access";
 import { rowRole } from "../../row-access";
 import { cellText } from "../../cell-text";
+import { recordTitle } from "../../record-title";
 import { recordUrl } from "../../notification-events";
 import { plainText } from "../placeholders";
 import type { Field, Identity, Page, Row } from "../../types";
@@ -105,7 +106,8 @@ export async function recordValue(who: Identity | null, rowId: string, override?
   return {
     id: row.id,
     url: recordUrl(db.id, row.id),
-    title: cellText(cells[fields[0]?.id || "title"]).trim(),
+    // People and linked records by name, a date or number as stored (to calculate with).
+    title: (fields[0]?.type === "person" || fields[0]?.type === "relation" ? await recordTitle(fields, cells, undefined, { reader: who }) : cellText(cells[fields[0]?.id || "title"])).trim(),
     number: raw.number ?? null,
     database: pageRef(db),
     fields: shown,

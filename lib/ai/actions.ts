@@ -443,7 +443,7 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
     case "create_record": {
       const page = await databaseTarget(user, workspaceId, action.databaseId);
       const { cells, fields } = await cellPatch(user, page, action.cells);
-      return { action: { ...action, cells }, view: { target: page.title, title: recordTitle(fields, cells), cells: await display(fields, cells) } };
+      return { action: { ...action, cells }, view: { target: page.title, title: await recordTitle(fields, cells), cells: await display(fields, cells) } };
     }
     case "update_record": {
       const page = await databaseTarget(user, workspaceId, action.databaseId);
@@ -452,7 +452,7 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
       const { cells, fields } = await cellPatch(user, page, action.cells);
       return {
         action: { ...action, cells },
-        view: { target: `${page.title} / ${recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, cells) },
+        view: { target: `${page.title} / ${await recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, cells) },
       };
     }
     case "create_database": {

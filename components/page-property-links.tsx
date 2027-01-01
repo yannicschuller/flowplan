@@ -15,7 +15,7 @@ import { useRelatedRecord } from "./use-related-record";
 import { RollupValue } from "./rollup-value";
 import { Select } from "./select";
 import { Modal, PageIcon, api } from "./ui";
-import { cellText } from "@/lib/cell-text";
+import { linkedTitle } from "@/lib/cell-label";
 import { pageLocationHash } from "@/lib/page-location";
 import { contextOf, type LinkConfig, type PageMeta, type PagePropertyDef } from "@/lib/page-properties";
 import { plainClick } from "@/lib/related-record";
@@ -98,7 +98,7 @@ export function LinkedValue({
             }}
           >
             {record.icon && <PageIcon name={record.icon} size={14} className="relation-icon" />}
-            {cellText(record.cells.title) || t("Ohne Titel", "Untitled")}
+            {linkedTitle(record, database, { related: meta.related, schemas: meta.relatedSchemas, members }) || t("Ohne Titel", "Untitled")}
           </a>
         ) : (
           <span key={rid} className="relation-chip muted">

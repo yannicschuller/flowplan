@@ -8,6 +8,7 @@ import { useLocale } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
+import { linkedTitle } from "@/lib/cell-label";
 import { isTrigger } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
 import { displayContext, nodeSummary, portLabel, typeName, type Issue, type Person, type Workspace, useStableT } from "./model";
@@ -356,7 +357,7 @@ export function TestDialog({
                 </label>
                 <Select id={ids.target} value={target} onChange={(e) => setTarget(e.target.value)}>
                   <option value="">{t("Eintrag wählen …", "Choose a record …")}</option>
-                  {(databases.get(db)?.rows || []).map((r) => <option key={r.id} value={r.id}>{r.title || t("Ohne Titel", "Untitled")}</option>)}
+                  {(databases.get(db)?.rows || []).map((r) => <option key={r.id} value={r.id}>{linkedTitle(r, db, { schemas: { [db]: databases.get(db)!.fields }, members: ws.members, t }) || t("Ohne Titel", "Untitled")}</option>)}
                 </Select>
               </div>
             )}

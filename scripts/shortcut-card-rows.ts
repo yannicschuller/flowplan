@@ -53,7 +53,8 @@ export function shortcutCardRows(t: T): ShortcutCardRow[] {
 // The file scripts/shortcut-cards.mjs writes.
 export function shortcutCardsModule() {
   const de = shortcutCardRows((d) => d),
-    en = shortcutCardRows((_d, e) => e);
+    // Without the translators' context ("Space||key").
+    en = shortcutCardRows((_d, e) => e.split("||")[0]);
   return `// Written by scripts/shortcut-cards.mjs (npm run shortcut-cards) from the
 // keymap (scripts/shortcut-card-rows.ts) – do not edit by hand. The records of
 // the template "Flowplan-Tastenkürzel" (lib/template-rows.ts).

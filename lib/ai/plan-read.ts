@@ -292,7 +292,7 @@ async function readDatabase(ctx: ReadContext, handle?: string) {
   let shown = 0;
   for (const row of readable) {
     const cells = storedCells(row.cells);
-    const title = recordTitle(fields, cells);
+    const title = await recordTitle(fields, cells);
     const values = (await recordLines(fields, cells, { ...row, number: row.number ?? null }, names)).map((v) => v.replace(/\s+/g, " ").slice(0, 200));
     const relations: string[] = [];
     for (const f of fields.filter((f) => f.type === "relation" && Array.isArray(cells[f.id]))) relations.push(`${f.name}: ${(cells[f.id] as unknown[]).length} linked`);

@@ -47,10 +47,7 @@ export function databaseGroups(
           ? t("Wert fehlt (Pflichtfeld)", "Value missing (required)")
           : t("Ohne Gruppe", "No group")
         : field?.type === "relation"
-          ? cellText(
-              related[field.relationPage || ""]?.find((r) => r.id === value)
-                ?.cells.title,
-            ) || t("Nicht verfügbar", "Not available")
+          ? cellLabel(field, [value], { ...names, related, members, t })
           : field && ["person", "created_by", "updated_by"].includes(field.type)
             ? members.find((m) => m.id === value)?.name || t("Unbekannte Person", "Unknown person")
             : field?.type === "checkbox"

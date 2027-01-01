@@ -242,7 +242,7 @@ export function DatabaseSprints({
             {person && <span className="muted sprint-row-person">{personIds(r.cells[person.id]).map((id) => members.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>}
             {pointsField && <span className="sprint-row-points">{pts(r) || "–"}</span>}
             {movable(r) && (
-              <Select aria-label={t(`Verschieben nach: ${cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`, `Move to: ${cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`)} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => void move(r, e.target.value)}>
+              <Select aria-label={t(`Verschieben nach: ${nameOf(r)}`, `Move to: ${nameOf(r)}`)} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => void move(r, e.target.value)}>
                 <option value="">{t("Backlog", "Backlog")}</option>
                 {open.map((s) => (
                   <option key={s.id} value={s.id}>

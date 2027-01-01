@@ -18,6 +18,8 @@
 // are set to NULL as soon as the report is closed. Closed reports are
 // deleted after REPORT_KEEP_DAYS; open ones stay until decided.
 import { z } from "zod";
+import { recordTitle as titleText } from "./record-title";
+import type { Field } from "./types";
 import { all, audit, id, one, run } from "./db";
 import { hash, HttpError } from "./auth";
 import { publicBase } from "./public-pages";
@@ -27,7 +29,6 @@ import { instanceSettings } from "./instance-settings";
 import { contentLocale } from "./content-locale";
 import { isLocale, translate, type Locale } from "./i18n";
 import { ensureCatalog } from "./i18n-catalogs-server";
-import { cellText } from "./cell-text";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { anonymousReason, isReportReason, REPORT_DECISIONS, REPORT_LIMITS, REPORT_REASON_TEXTS, REPORT_REASONS, type ReportDecision, type ReportReason, type ReportTarget } from "./content-report-reasons";
 import { requireAdmin } from "./permissions";
@@ -104,9 +105,9 @@ async function recordTitle(rowId: string) {
   const row = await one<{ cells: string; fields: string }>("SELECT r.cells,d.fields FROM rows r JOIN databases d ON d.page_id=r.page_id WHERE r.id=?", rowId);
   if (!row) return "";
   try {
-    const fields = JSON.parse(row.fields) as { id: string }[];
+    const fields = JSON.parse(row.fields) as Field[];
     const cells = JSON.parse(row.cells) as Record<string, unknown>;
-    return cellText(cells[fields[0]?.id || "title"] as never).trim();
+    return (await titleText(fields, cells)).trim();
   } catch {
     return "";
   }

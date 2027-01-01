@@ -158,7 +158,7 @@ export async function recordName(reader: Reader, page: Page, rowId: string): Pro
   const row = await one<{ id: string; access: string; created_by: string | null; cells: string }>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!row || row.access === "private" || !(await rowRole(reader.user, page, row))) return null;
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
-  return recordTitle(parse<Field[]>(raw?.fields, []), { cells: parse(row.cells, {}) }, reader.ctx);
+  return recordTitle(parse<Field[]>(raw?.fields, []), { cells: parse(row.cells, {}) }, { ...reader.ctx, members: await reader.members() });
 }
 
 // ---- Table ----

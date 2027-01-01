@@ -12,6 +12,7 @@
 import { all, one } from "./db";
 import { unwritableFieldIds, visibleFields } from "./field-access";
 import { readableRecords, schemaReader } from "./related-data";
+import { recordTitle } from "./record-title";
 import { cellText } from "./cell-text";
 import {
   MAX_ATTENDEES,
@@ -83,13 +84,14 @@ export async function eventExtras(user: Identity, page: Page, fields: Field[], v
   let contacts = new Map<string, Guest[]>();
   if (sources.some((f) => f.type === "relation")) {
     const schemaOf = schemaReader(user, page);
+    const names = new Map<string, string>();
     for (const target of new Set(sources.flatMap((f) => (f.type === "relation" && f.relationPage ? [f.relationPage] : [])))) {
       const there = await schemaOf(target);
       const schema = there?.fields || [];
       const mail = schema.find((f) => f.type === "email");
       if (!there || !mail) continue;
       for (const r of await readableRecords(user, there.page)) {
-        const name = nameText(cellText(r.cells[schema[0]?.id || "title"]));
+        const name = nameText(await recordTitle(schema, r.cells, undefined, { reader: user, names }));
         contacts.set(
           r.id,
           emailTokens(r.cells[mail.id]).flatMap((token) => {

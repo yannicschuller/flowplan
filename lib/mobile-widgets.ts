@@ -821,7 +821,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       const shown = await visibleFields(user, access.page, fields);
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", f.row_id, access.page.id);
       if (!row) continue;
-      const title = fields[0] && shown.includes(fields[0]) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[fields[0].id])) : "";
+      const title = fields[0] && shown.includes(fields[0]) ? clip(await recordTitle(fields, parse<Record<string, unknown>>(row.cells, {}), undefined, { reader: user })) : "";
       items.push({ id: f.row_id, kind: "record", title: title || untitled(), detail: clip(access.page.title || untitled(), DETAIL), url: url(access.page.id, f.row_id) });
       if (items.length >= MAX_ITEMS * 2) break;
     }
@@ -1088,7 +1088,7 @@ async function timerView(user: Identity, pageId: string, rowId: string, fieldId:
   if (!shown.some((f) => f.id === fieldId && f.type === "time")) return null;
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, pageId);
   if (!row) return null;
-  const title = fields[0] && shown.includes(fields[0]) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[fields[0].id])) : "";
+  const title = fields[0] && shown.includes(fields[0]) ? clip(await recordTitle(fields, parse<Record<string, unknown>>(row.cells, {}), undefined, { reader: user })) : "";
   return { title: title || untitled(), database: clip(access.page.title || untitled(), 40), url: url(pageId, rowId), canWrite: rank[access.role] >= 2 };
 }
 export async function runningTimer(user: Identity) {

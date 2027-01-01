@@ -5,7 +5,9 @@
 // connectors in a frame named after the start record. The frame remembers
 // the choice: "Aktualisieren" adds what is new, "Neu anordnen" lays the
 // whole graph out again. The walk and layout are lib/whiteboard-relation-graph.ts.
+import { linkedTitle } from "@/lib/cell-label";
 import { counted } from "@/lib/counted";
+import type { Field } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowsClockwise, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -177,9 +179,9 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
     setDatabase({ id: p.id, title: p.title, rows: null });
     setQuery("");
     try {
-      const data = await api<{ database: { fields: { id: string }[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
-      const titleField = data.database.fields[0]?.id || "";
-      setDatabase({ id: p.id, title: p.title, rows: data.rows.map((r) => ({ id: r.id, title: String(r.cells[titleField] ?? "") })) });
+      const data = await api<{ database: { fields: Field[] }; rows: { id: string; cells: Record<string, unknown> }[] }>(`/api/pages/${p.id}`);
+      const names = { schemas: { [p.id]: data.database.fields }, members: board.members, t };
+      setDatabase({ id: p.id, title: p.title, rows: data.rows.map((r) => ({ id: r.id, title: linkedTitle(r, p.id, names) })) });
     } catch (e) {
       setError((e as Error).message);
       setDatabase(null);

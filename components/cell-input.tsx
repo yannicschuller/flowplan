@@ -25,6 +25,7 @@ import {
 import type { Field, Row, User } from "@/lib/types";
 import { useSprints } from "./sprint-context";
 import { aliasList } from "@/lib/aliases";
+import { linkedTitle } from "@/lib/cell-label";
 import { isLinkField } from "@/lib/cell-links";
 import { LinkInput } from "./link-cell";
 import { TagCellInput } from "./tag-cell-input";
@@ -160,6 +161,7 @@ function CellInputBody({
   value,
   members,
   related,
+  schemas,
   disabled,
   onChange,
   onTyping,
@@ -220,6 +222,9 @@ function CellInputBody({
   value: unknown;
   members: User[];
   related: Record<string, Row[]>;
+  // The properties of the related databases: what their records are called
+  // where the title is a person or a date.
+  schemas?: Record<string, Field[]>;
   disabled?: boolean;
   onChange: (v: unknown) => void | Promise<unknown>;
   onTyping: (from: { value: unknown } | null) => void;
@@ -365,6 +370,7 @@ function CellInputBody({
         key={f.id}
         name={f.name}
         rows={related[f.relationPage || ""]}
+        titleOf={(r) => linkedTitle(r, f.relationPage, { members, related, schemas, t })}
         value={Array.isArray(value) ? (value as string[]) : []}
         disabled={disabled}
         single={!!f.parent}
@@ -613,6 +619,7 @@ function CellInputBody({
 function RelationPicker({
   name,
   rows: given,
+  titleOf,
   value,
   disabled,
   single = false,
@@ -624,6 +631,7 @@ function RelationPicker({
 }: {
   name: string;
   rows?: Row[];
+  titleOf: (row: Pick<Row, "cells">) => string;
   value: string[];
   disabled?: boolean;
   // One record only (parent record of subtasks).
@@ -689,7 +697,7 @@ function RelationPicker({
   const found = searchRelation(
     rows || [],
     query,
-    (r) => cellText(r.cells.title),
+    titleOf,
     filter.within && { within: filter.within, keep: new Set([...kept, ...selection]) },
   );
   const filtered = filter.opening ? [] : found.matches;
@@ -743,7 +751,7 @@ function RelationPicker({
       />
       {/* The record's own icon, as in the relation cell (#190). */}
       {r.icon && <PageIcon name={r.icon} size={15} className="relation-icon" />}
-      {cellText(r.cells.title) || t("Ohne Titel", "Untitled")}
+      {titleOf(r) || t("Ohne Titel", "Untitled")}
     </label>
   );
   // ↓ and ↑ move through the search, the records and "+ Create", Enter in the
@@ -813,7 +821,7 @@ function RelationPicker({
         {filtered.slice(0, limit).map(option)}
         {filter.opening ? null : found.hidden ? (
           <p className="muted" role="status">
-            {t(`„${cellText(found.hidden.cells.title)}“ gibt es schon, passt aber nicht zum Filter.`, `“${cellText(found.hidden.cells.title)}” already exists but does not match the filter.`)}
+            {t(`„${titleOf(found.hidden)}“ gibt es schon, passt aber nicht zum Filter.`, `“${titleOf(found.hidden)}” already exists but does not match the filter.`)}
           </p>
         ) : (
           rows && !filtered.length && <p className="muted">{t("Keine passenden Einträge.", "No matching records.")}</p>

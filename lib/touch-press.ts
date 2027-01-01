@@ -13,9 +13,10 @@
 //   animate: in WebKit an animated opacity gave the row a layer of its own
 //   and the sidebar's rows shifted a little under a tap (#801).
 
-/** What a finger can press. */
+/** What a finger can press. A record's card or line answers as a whole, not
+ *  only the title in it that is its button (#2081). */
 export const PRESSABLE =
-  'button, .dropdown-item, a[href], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"]';
+  '.opener-area, button:not(.card-opener), .dropdown-item, a[href], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"]';
 
 /** Rows by their class or role: always dimmed, whatever their width. */
 export const ROW =

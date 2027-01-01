@@ -2,6 +2,7 @@
 // embedded boards and databases) as a graph, and documents that name a page
 // or record without linking it ("unlinked mentions"), which can be turned
 // into a link with one click.
+import { recordTitle as titleText } from "./record-title";
 import { discoveryFilter } from "./discovery-lists-server";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -15,7 +16,6 @@ import { requireRow } from "./row-documents";
 import { hiddenFieldsFor } from "./field-access";
 import { visibleSpaces } from "./space-order";
 import { spaceDescendants } from "./subspace-tree";
-import { cellText } from "./cell-text";
 import { shownPageIcon } from "./page-link-icons";
 import { HttpError } from "./auth";
 import { aliasIndex, MIN_ALIAS_MENTION, pageAliases, recordAliases } from "./aliases";
@@ -337,11 +337,11 @@ const storedFields = async (pageId: string) =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
 async function recordTitles(ids: string[], records: ReadonlyMap<string, { page_id: string }>) {
   const titles = new Map<string, string>();
-  const first = new Map<string, string>();
+  const fields = new Map<string, Field[]>();
   for (const row of ids.length ? await all<{ id: string; cells: string }>(`SELECT id,cells FROM rows WHERE id IN ${sql.jsonValues()}`, JSON.stringify(ids)) : []) {
     const database = records.get(row.id)!.page_id;
-    if (!first.has(database)) first.set(database, (await storedFields(database))[0]?.id || "title");
-    titles.set(row.id, cellText((JSON.parse(row.cells) as Record<string, unknown>)[first.get(database)!]));
+    if (!fields.has(database)) fields.set(database, await storedFields(database));
+    titles.set(row.id, await titleText(fields.get(database)!, JSON.parse(row.cells)));
   }
   return titles;
 }
@@ -359,7 +359,7 @@ async function recordInfo(page: Page, rowId: string) {
   if (!row) return { title: "", aliases: [] as string[] };
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
   const cells = JSON.parse(row.cells) as Record<string, unknown>;
-  return { title: cellText(cells[fields[0]?.id || "title"]), aliases: recordAliases(fields, cells) };
+  return { title: await titleText(fields, cells), aliases: recordAliases(fields, cells) };
 }
 const recordTitle = async (page: Page, rowId: string) => (await recordInfo(page, rowId)).title;
 // The names an item is mentioned by: its title (found anywhere in a word,

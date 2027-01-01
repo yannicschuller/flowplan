@@ -25,7 +25,7 @@ import { database, rows } from "./api";
 import { relatedData } from "./related-data";
 import { computedCells } from "./database";
 import { cellText } from "./cell-text";
-import { rollupNames } from "./cell-label";
+import { namedTitle, rollupNames } from "./cell-label";
 import { formulaHref } from "./cell-links";
 import { sqlTimestampToIso } from "./date-values";
 // Created and edited time (SQLite text, UTC) export as ISO 8601 instants.
@@ -319,6 +319,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       workspaceId,
     )).map((member) => [member.id, member.name]),
   );
+  const people = [...members].map(([id, name]) => ({ id, name }));
   // For the AI and the emergency access no values from other databases:
   // only the database's own records (subtask progress), never another
   // database's – it may lie outside the scope (see `options`).
@@ -350,6 +351,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         },
       ]),
   );
+  // People and linked records by name; of other databases only what the
+  // export may hold (relatedFor).
+  type Linked = { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> };
+  const titleOf = (cells: Record<string, unknown>, fields: readonly Field[] | undefined, data?: Linked) =>
+    namedTitle(cells, fields, { members: people, related: data?.related, schemas: data?.relatedSchemas, t: ct }) || recordWord();
   if (options.rowId && !dbs.get(root!.id)?.rows.length) throw new HttpError(404, "Eintrag fehlt.");
   let rowCount = 0;
   const rowPaths = new Map<string, string>();
@@ -362,7 +368,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         );
       rowPaths.set(
         row.id,
-        options.rowId ? "index.md" : `${prefix(pageId)}records/${pageId}/${exportName(cellText(row.cells[data.schema.fields[0].id]) || recordWord())}-${row.id}.md`,
+        options.rowId ? "index.md" : `${prefix(pageId)}records/${pageId}/${exportName(titleOf(row.cells, data.schema.fields, data))}-${row.id}.md`,
       );
     }
   const relative = (from: string, to: string) =>
@@ -593,7 +599,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
           if (!row) return null;
           const fields = (await database(db.id)).fields;
-          return { title: cellText(row.cells[fields[0]?.id || "title"]) || recordWord(), database: db.title, icon: row.icon };
+          return { title: titleOf(row.cells, fields), database: db.title, icon: row.icon };
         },
         label: ct,
       },
@@ -661,10 +667,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       const parts = values
         .map((id) => available.find((row) => row.id === String(id)))
         .filter((row): row is Row => !!row);
-      const names = parts.map(
-        (row) =>
-          cellText(row.cells[targetFields?.[0]?.id || "title"]) || recordWord(),
-      );
+      const names = parts.map((row) => titleOf(row.cells, targetFields, data));
       return {
         plain: names.join(", "),
         md: parts
@@ -711,7 +714,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       // "|" would end the table cell; one that is escaped already stays.
       return { plain: toPlain(md), md: md.replace(/\\[^]|\|/g, (m) => (m === "|" ? "\\|" : m)), numeric: false };
     }
-    const names = rollupNames(field, value, { fields: data.schema.fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
+    const names = rollupNames(field, value, { fields: data.schema.fields, related: data.related, schemas: data.relatedSchemas, members: people, t: ct });
     const plain =
       names !== null
         ? names
@@ -810,7 +813,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     data: NonNullable<Awaited<ReturnType<typeof dbs.get>>>,
     from: string,
   ): Promise<Frontmatter> {
-    const result: Frontmatter = { title: cellText(computed[fields[0].id]) || recordWord() };
+    const result: Frontmatter = { title: titleOf(computed, fields, data) };
     const flowplan: Frontmatter = { id: row.id };
     for (const field of fields.slice(1)) {
       const value = computed[field.id];
@@ -830,13 +833,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       else if (field.type === "checklist")
         out = (list as { text?: string; done?: boolean }[]).map((item) => `[${item?.done ? "x" : " "}] ${item?.text || ""}`);
       else if (field.type === "relation") {
-        const available = data.related[field.relationPage || ""],
-          titleField = data.relatedSchemas[field.relationPage || ""]?.[0]?.id || "title";
+        const available = data.related[field.relationPage || ""];
         if (!available) continue;
         out = list
           .map((rid) => available.find((r) => r.id === String(rid)))
           .filter((r): r is Row => !!r)
-          .map((r) => cellText(r.cells[titleField]) || recordWord());
+          .map((r) => titleOf(r.cells, data.relatedSchemas[field.relationPage || ""], data));
       } else if (field.type === "person") {
         const names = list.map((uid) => members.get(String(uid)) || unavailable());
         out = names.length === 1 ? names[0] : names;
@@ -1060,7 +1062,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
             data.related,
             data.relatedSchemas,
           );
-        const title = cellText(computed[fields[0].id]) || recordWord();
+        const title = titleOf(computed, fields, data);
         // A single record is its own file, with frontmatter in both formats.
         if (options.rowId) {
           const content =
@@ -1157,7 +1159,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   };
   if (space) for (const s of [space, ...included.map((child) => child.space)]) spaceIndex(s);
   const record = options.rowId ? dbs.get(root!.id)!.rows[0] : null;
-  const name = record ? cellText(record.cells[dbs.get(root!.id)!.schema.fields[0].id]) || recordWord() : space ? space.name : root!.title;
+  const name = record ? titleOf(record.cells, dbs.get(root!.id)!.schema.fields, dbs.get(root!.id)) : space ? space.name : root!.title;
   return { entries, root, space, subspaces, name, pending, archived: selected.some((page) => !!page.archived_at), records: records as { total: number; offset: number; count: number } | null };
 }
 // In a worker thread (lib/worker-pool.ts): converting every page's HTML

@@ -38,7 +38,10 @@ import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED,
 import { privateRecordPageIds, recordSubPageIds, recordSubTree } from "./record-pages";
 import { checkShareProtection, protectionChanges } from "./share-access";
 import { publicHiddenFieldIds, readRestricted, stripCells } from "./field-access";
-import { publicFieldIds } from "./shared-content";
+import { LOCALE_TAG, tr } from "./locale-tag";
+import type { PublicReader } from "./public-value";
+import { recordTitle as linkedRecordTitle } from "./record-title";
+import { publicFieldIds, publicTitles } from "./shared-content";
 import { imageFileId } from "./page-appearance";
 import { documentFiles } from "./shown-files";
 import { fileIdOf, fileUrls } from "./file-cells";
@@ -281,9 +284,8 @@ export async function recordHtml(scope: RecordScope) {
   );
 }
 // The record's title for the heading, the tab and the presence name.
-export function recordTitle(scope: RecordScope) {
-  const value = scope.titleField ? recordCells(scope)[scope.titleField.id] : "";
-  return typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
+export function recordTitle(scope: RecordScope, reader: PublicReader = { t: tr, tag: LOCALE_TAG }) {
+  return publicTitles(scope.fields, reader)(recordCells(scope));
 }
 // Display values of relations and people that were chosen to be shown:
 // titles of the linked records (not private ones, and only what the
@@ -306,7 +308,6 @@ export async function recordReferenceNames(scope: RecordScope) {
       if (!targetPage || !creator) continue;
       const mayRead = await rowRoleResolver(creator, targetPage);
       const target = await databaseFields(f.relationPage);
-      const titleId = target[0]?.id || "title";
       for (const rid of ids) {
         const r = await one<{ id: string; access: string; created_by: string | null; cells: string }>(
           "SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=? AND access!='private'",
@@ -314,8 +315,7 @@ export async function recordReferenceNames(scope: RecordScope) {
           targetPage.id,
         );
         if (!r || !mayRead(r)) continue;
-        const title = (JSON.parse(r.cells) as Record<string, unknown>)[titleId];
-        names.push(typeof title === "string" && title.trim() ? title : "—");
+        names.push((await linkedRecordTitle(target, JSON.parse(r.cells), undefined, { reader: creator })).trim() || "—");
       }
     }
     if (["person", "created_by", "updated_by"].includes(f.type)) {

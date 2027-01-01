@@ -424,10 +424,11 @@ export function singleKeyOff(e: KeyLike): boolean {
   return [...e.key].length === 1 || eventKey(e)?.length === 1;
 }
 // The same for a combination or sequence in written form, for hints.
-export function singleComboOff(text: string): boolean {
-  const c = singleKeys ? null : parseCombo(comboSteps(text)?.[0] ?? "");
+export function isSingleKey(text: string): boolean {
+  const c = parseCombo(comboSteps(text)?.[0] ?? "");
   return !!c && !c.mod && !c.ctrl && !c.meta && !c.alt && (c.key.length === 1 || c.key === "Plus");
 }
+export const singleComboOff = (text: string) => !singleKeys && isSingleKey(text);
 
 // The combination an event presses, for recording a new shortcut.
 export function comboFromEvent(e: KeyLike, mac: boolean): string | null {
@@ -760,7 +761,7 @@ export function subscribeKeymap(listener: () => void) {
 // The combination to show for an action on this platform: the one the
 // system is used to first (⌘[ on the Mac, Alt+← elsewhere), else the first.
 export function preferredCombo(action: ShortcutAction, mac = isMacPlatform(), map: Keymap = current): string {
-  const combos = map[action];
+  const combos = map[action].filter((text) => !singleComboOff(text));
   const own = combos.find((text) => {
     const c = parseCombo(text);
     return !!c && (mac ? c.mod || c.meta : c.alt && !c.mod && !c.ctrl);
