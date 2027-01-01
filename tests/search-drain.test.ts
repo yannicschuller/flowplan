@@ -204,3 +204,25 @@ test("FTS5's own tables are read by key, whatever the statistics said", { skip: 
   await refreshPlannerStatistics();
   for (const table of ["search_index_data", "cell_search_data"]) assert.match(await plan(table), /^SEARCH .*INTEGER PRIMARY KEY/, table);
 });
+
+// Two processes on PostgreSQL set up the index of a new or restored instance
+// at the same moment: the second one's search failed on the marker and
+// answered from an empty index.
+test("several who set up the index at once leave it to one, and each finds everything", async () => {
+  await drainSearchIndex();
+  const before = await one("SELECT count(*) n FROM search_index");
+  await run("DELETE FROM search_meta");
+  await run("DELETE FROM search_state");
+  const errors: unknown[][] = [];
+  const error = console.error;
+  console.error = (...args) => void errors.push(args);
+  try {
+    await Promise.all(Array.from({ length: 4 }, () => processSearchIndex()));
+    await drainSearchIndex();
+  } finally {
+    console.error = error;
+  }
+  assert.deepEqual(errors, []);
+  assert.equal(await backlog(), 0);
+  assert.deepEqual(await one("SELECT count(*) n FROM search_index"), before);
+});

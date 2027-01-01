@@ -247,9 +247,13 @@ async function indexExtra(pageId: string, key: string) {
     (recognized ? `${entry.body}\n${recognized}` : entry.body).slice(0, 100000),
   );
 }
+// Takes a marker for this transaction. PostgreSQL: whoever comes second waits
+// until the first has committed, and leaves the work to it.
+const claimed = async (insert: string, ...args: number[]) => (await run(`${insert} ON CONFLICT DO NOTHING`, ...args)).changes > 0;
 export async function ensureSearchIndex() {
   if (!(await one("SELECT 1 FROM search_meta WHERE key='extras'"))) {
     await transaction(async () => {
+      if (!(await claimed("INSERT INTO search_meta(key) VALUES('extras')"))) return;
       await run(
         "INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING",
       );
@@ -259,16 +263,15 @@ export async function ensureSearchIndex() {
       await run(
         "INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING",
       );
-      await run("INSERT INTO search_meta(key) VALUES('extras')");
     });
   }
   if (!(await one("SELECT 1 FROM search_meta WHERE key='inline-marks'"))) {
     // Once: pages and records indexed while formatting split words
     // ("<strong>Pro</strong>jekt", htmlText) are indexed again.
     await transaction(async () => {
+      if (!(await claimed("INSERT INTO search_meta(key) VALUES('inline-marks')"))) return;
       await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
       await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_meta(key) VALUES('inline-marks')");
     });
   }
   if (!(await one("SELECT 1 FROM search_state WHERE id=1"))) {
@@ -276,13 +279,13 @@ export async function ensureSearchIndex() {
     // search_state emptied) indexes everything again – comments, messages
     // and files too, whose marker (search_meta) came along with the data.
     await transaction(async () => {
+      if (!(await claimed("INSERT INTO search_state(id,built) VALUES(1,?)", Date.now()))) return;
       await clearIndex();
       await run("INSERT INTO search_dirty SELECT id,'' FROM pages WHERE true ON CONFLICT DO NOTHING");
       await run("INSERT INTO search_dirty SELECT page_id,id FROM rows WHERE true ON CONFLICT DO NOTHING");
       await run("INSERT INTO search_dirty SELECT page_id,'c:'||id FROM comments WHERE true ON CONFLICT DO NOTHING");
       await run("INSERT INTO search_dirty SELECT t.page_id,'m:'||m.id FROM inline_messages m JOIN inline_threads t ON t.id=m.thread_id WHERE true ON CONFLICT DO NOTHING");
       await run("INSERT INTO search_dirty SELECT page_id,'f:'||id FROM files WHERE page_id IS NOT NULL ON CONFLICT DO NOTHING");
-      await run("INSERT INTO search_state(id,built) VALUES(1,?)", Date.now());
     });
   }
 }

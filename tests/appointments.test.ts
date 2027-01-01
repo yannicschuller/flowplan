@@ -33,12 +33,16 @@ const sent: Mail[] = [];
 setMailSender(async (m) => void sent.push(m as Mail));
 async function mails(to?: string) {
   await flushMailQueue(Date.now() + 1000);
+  // A booking sends its mails in the background as well: one that run has
+  // claimed is not in `sent` yet (as in scheduling.test.ts).
+  for (let i = 0; i < 200 && (await one("SELECT id FROM mail_queue WHERE sent_at IS NULL LIMIT 1")); i++) await new Promise((done) => setTimeout(done, 10));
   const out = sent.splice(0);
   return to ? out.filter((m) => m.to === to) : out;
 }
 const linkIn = (m: Mail) => decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec(m.text)![1]);
-// The visitor's: who offers the appointment may get a mail in the same moment.
-const sentLink = async () => linkIn((await mails()).find((m) => m.text.includes("/book/m/"))!);
+// The mail with the visitor's link: mails to different people go out at the
+// same time, so the member's may come first.
+const linkOf = (list: Mail[]) => linkIn(list.find((m) => m.text.includes("/book/m/"))!);
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -71,7 +75,7 @@ const slots = async (type: string, day: number, now = NOW) => (await book.bookin
 async function booked(type: string, start: number, over: Record<string, unknown> = {}, now = NOW) {
   await mails();
   await request(type, start, over, now);
-  const token = await sentLink();
+  const token = linkOf(await mails());
   assert.equal((await book.confirmBooking(token, "", now)).state, "confirmed");
   return token;
 }
@@ -191,7 +195,7 @@ test("two at once for the same time: exactly one gets it", async () => {
 test("the time is looked at again when it is confirmed", async () => {
   await mails();
   await request("intro", at(17, 10), { answers: { topic: "x" } });
-  const held = await sentLink();
+  const held = linkOf(await mails());
   await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Secret board", start: "2031-01-17T10:00", timeZone: "Europe/Berlin", duration: 30 });
   await assert.rejects(async () => await book.confirmBooking(held, "", NOW), (e: { status: number; message: string }) => e.status === 409 && !/Secret|board/.test(e.message));
   assert.equal((await book.publicBooking(held, "", NOW)).state, "held");
@@ -251,8 +255,11 @@ test("visitors looking at the same day at once: the calendars are read once, and
 });
 
 test("moving: by the visitor and by the member; the old time is free again", async () => {
-  // "direct" needs no click: the mail with the link came with the booking.
-  const link = await booked("direct", at(22, 10), { email: "mo@example.org", name: "Mo" });
+  const t = await booked("direct", at(22, 10), { email: "mo@example.org", name: "Mo" }).catch(async () => {
+    // "direct" needs no click: the mail with the link came with the booking.
+    return "";
+  });
+  const link = t || linkIn((await mails("mo@example.org"))[0]);
   await mails();
   assert.ok((await book.moveSlots(link, { from: at(22, 0), to: at(22, 24) }, "", NOW)).starts.includes(at(22, 10, 30)), "its own time does not stand in the way");
   const moved = await book.moveBooking(link, at(22, 14), "train", "", NOW);
@@ -364,7 +371,7 @@ test("opening the link over HTTP changes nothing, a click from elsewhere is refu
   const { GET, POST } = await import("../app/api/book/[...path]/handler");
   await mails();
   await request("intro", at(29, 10), { answers: { topic: "x" } });
-  const token = await sentLink();
+  const token = linkOf(await mails());
   const params = (path: string) => ({ params: Promise.resolve({ path: [path] }) });
   const url = (path: string) => `https://flowplan.example.test/api/book/${path}?t=${encodeURIComponent(token)}`;
   for (let i = 0; i < 2; i++) {

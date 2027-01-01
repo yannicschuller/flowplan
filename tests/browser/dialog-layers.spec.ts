@@ -26,7 +26,8 @@ test("a dialog over a dialog: the veil covers the one behind, the buttons stay i
   await expect(cancel).toBeInViewport({ ratio: 1 });
   if (info.project.name === "mobile") {
     const { width, height } = page.viewportSize()!;
-    expect(await draw.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    // Once it has grown to its size (it opens with a movement).
+    await expect.poll(() => draw.boundingBox()).toEqual({ x: 0, y: 0, width, height });
     return;
   }
   // (Hidden from the accessibility tree by now.)

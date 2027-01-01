@@ -80,7 +80,7 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
   await expect(editor).toContainText("Noch keine Masken");
   const mobile = info.project.name === "mobile";
   // It fills a phone's screen; its buttons stay at the foot of the long form.
-  if (mobile) expect(await editor.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  if (mobile) await expect.poll(() => editor.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
   await expect(editor.getByRole("button", { name: "Speichern", exact: true })).toBeInViewport({ ratio: 1 });
   // A radio button stands in the middle of its text.
   const off = await editor.locator(".occlusion-mode label").evaluateAll((all) =>
