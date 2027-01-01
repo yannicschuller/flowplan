@@ -135,6 +135,7 @@ export const linkRoutes: Routes = {
   "GET health/ready": { link: 200 },
   // Off until an administrator turns it on, with a token of its own.
   "GET metrics": wrong(),
+  "GET server-errors": wrong(),
   "GET branding/instance/logo": wrong(),
   "POST report": wrong({ link: 400, body: {} }),
 };
