@@ -228,7 +228,7 @@ export function PluginSettings({
                       <div key={key} className="ws-field">
                         <label htmlFor={id}>{field.label}</label>
                         {field.type === "number" ? (
-                          <NumberInput id={id} whole={false} step="any" value={typeof current === "number" ? current : null} onValue={change} />
+                          <NumberInput id={id} whole={false} step="any" empty live value={typeof current === "number" ? current : null} onValue={change} />
                         ) : (
                           <input id={id} type="text" value={String(current ?? "")} onChange={(e) => change(e.target.value)} />
                         )}
