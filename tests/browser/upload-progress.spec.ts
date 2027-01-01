@@ -162,3 +162,32 @@ test("a pasted image: cancel removes the placeholder without an error, the next 
   await expect(placeholder).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("leaving the page while a file goes up asks first; leaving anyway ends the upload", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const title = `Verlassen ${info.project.name} ${Date.now()}`;
+  const { id, text } = await openDocument(page, title);
+  await text.click();
+  const uploads = await holdUploads(page);
+  await drop(page, [{ name: "video.bin", type: "application/octet-stream", data: randomBytes(1024) }]);
+  await expect.poll(() => uploads.waiting.length).toBe(1);
+  const question = page.getByRole("alertdialog");
+
+  await page.evaluate(() => (location.hash = "home"));
+  await expect(question).toContainText("„video.bin“ wird noch hochgeladen");
+  await question.getByRole("button", { name: "Hier bleiben" }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`#page=${id}$`));
+  await expect(text.locator(".upload-placeholder")).toHaveCount(1);
+
+  await page.evaluate(() => (location.hash = "home"));
+  await question.getByRole("button", { name: "Verlassen" }).click();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(text).toHaveCount(0);
+  // Nothing on its way any more: the next step asks nothing.
+  await page.evaluate((to) => (location.hash = `page=${to}`), id);
+  await expect(text).toBeVisible();
+  await expect(question).toBeHidden();
+  await expect(text.locator(".upload-placeholder")).toHaveCount(0);
+  uploads.release();
+});

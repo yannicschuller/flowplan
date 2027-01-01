@@ -302,6 +302,7 @@ import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
 import { useNotSaved } from "./not-saved";
+import { useEditorWork } from "./editor-work";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
@@ -2453,6 +2454,7 @@ function DocumentEditor({
       untrack();
     };
   }, [editor, editable, pageId, rowId]);
+  const beginWork = useEditorWork(() => (editor && !editor.isDestroyed ? editor.view.dom : null));
   // `as`: "clip" – a recorded video clip becomes a clip block (lib/clips.ts).
   // Answers the stored file's address (undefined: not uploaded).
   async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
@@ -2485,6 +2487,12 @@ function DocumentEditor({
     // the caret moved on meanwhile.
     let request: ReturnType<typeof sendWithProgress<{ url: string; placeholder?: Parameters<typeof primePlaceholder>[1] }>> | null = null;
     let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      request?.cancel();
+      slot?.remove();
+    };
+    const arrived = queue ? undefined : beginWork({ file: original.name, cancel });
     const slot =
       !queue && editor && !editor.isDestroyed
         ? addPlaceholder(
@@ -2496,11 +2504,7 @@ function DocumentEditor({
               cancel: (name) => t(`Hochladen von „${name}“ abbrechen`, `Cancel uploading “${name}”`),
               of: (loaded, total) => t(`${loaded} von ${total}`, `${loaded} of ${total}`),
             },
-            () => {
-              cancelled = true;
-              request?.cancel();
-              slot?.remove();
-            },
+            cancel,
           )
         : null;
     try {
@@ -2543,6 +2547,7 @@ function DocumentEditor({
           onStatus: (status) => endedSession("/api/upload", status),
         });
         data = await request.done;
+        if (cancelled) return;
       }
       primePlaceholder(data.url, data.placeholder);
       let content: JSONContent | JSONContent[];
@@ -2559,7 +2564,11 @@ function DocumentEditor({
       // with pages made from a file, #569).
       else if (as === "clip") content = { type: "media", attrs: { src: data.url, kind: "clip", title: file.name } };
       else content = fileBlock({ url: data.url, name: file.name, type: file.type }) as JSONContent;
-      if (!editor || editor.isDestroyed) return;
+      // Gone meanwhile, e.g. another version of the page was restored.
+      if (!editor || editor.isDestroyed) {
+        showNotice(t(`„${original.name}“ wurde hochgeladen, aber nicht in die Seite eingefügt. Bitte füge die Datei noch einmal ein.`, `“${original.name}” was uploaded but not added to the page. Please add the file again.`));
+        return;
+      }
       const at = slot ? placeholderPosition(editor.state, slot.id) : null;
       const drop = (tr: Transaction) => (slot && removePlaceholder(tr, slot.id), true);
       // A step of its own in the undo history: a file that arrives while
@@ -2576,6 +2585,7 @@ function DocumentEditor({
       if (isCancelled(e)) return;
       onError((e as Error).message);
     } finally {
+      arrived?.();
       slot?.remove();
     }
   }

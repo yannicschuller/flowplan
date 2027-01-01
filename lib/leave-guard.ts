@@ -9,8 +9,9 @@ import { navigationApi } from "./history-entry";
 import { SECTION_TABS, tabOfAnchor } from "./settings-tabs";
 
 // `ask` resolves true when what was entered may go. `exact`: only this very
-// address is the place, not the section of the settings (or its tab).
-export type HeldPlace = { ask: () => Promise<boolean>; exact?: boolean };
+// address is the place, not the section of the settings (or its tab). `at`:
+// the place reads addresses itself, the same answer is the same place.
+export type HeldPlace = { ask: () => Promise<boolean>; exact?: boolean; at?: (hash: string) => string };
 
 const held = new Map<HeldPlace, string>();
 // The held place's address and its entry in the tab's history.
@@ -21,7 +22,8 @@ let moving = false;
 // What only passes through the address leaves nothing (a search or a setup
 // link with what it carries, too).
 const PASSING = /^#(search|new|capture|setup|main-content)(?:$|[=?])/;
-function placeOf(hash: string, exact?: boolean) {
+function placeOf(hash: string, { exact, at }: HeldPlace) {
+  if (at) return at(hash);
   const [, instance, section, anchor] = (!exact && /^#settings\/(instance\/)?([^/]+)(?:\/([^/]+))?/.exec(hash)) || [];
   if (!section) return hash;
   const tabs = Object.values(SECTION_TABS).find((def) => def.section === section && (def.area === "admin") === !!instance);
@@ -30,7 +32,7 @@ function placeOf(hash: string, exact?: boolean) {
 function left(address: string) {
   const hash = address.startsWith("#") ? address : `#${address}`;
   if (PASSING.test(hash)) return null;
-  for (const [place, at] of held) if (placeOf(hash, place.exact) !== at) return place;
+  for (const [place, at] of held) if (placeOf(hash, place) !== at) return place;
   return null;
 }
 
@@ -59,7 +61,7 @@ export function holdPlace(place: HeldPlace): () => void {
     note();
     window.addEventListener("beforeunload", warn);
   }
-  held.set(place, placeOf(location.hash, place.exact));
+  held.set(place, placeOf(location.hash, place));
   return () => {
     held.delete(place);
     unwatch();
