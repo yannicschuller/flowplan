@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { englishText } from "../../lib/i18n";
 import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
@@ -1049,6 +1049,65 @@ const folderScenes: Scene[] = [
       // This run's own: the other variants have a folder of the same name.
       await page.getByRole("option").filter({ hasText: `Renovation (${ctx.variant.id})` }).filter({ hasText: "Contracts" }).first().click();
       await page.locator(".folder-effects").waitFor();
+    },
+  },
+];
+
+// The meeting block's own dialogs. The meeting is the scene's: its status,
+// the workspace's settings and the day's events are stand-ins.
+async function openMeetingBlock(page: Page, ctx: SceneContext, title: string) {
+  const meeting = "5b0f3c52-8d1e-4a57-9c35-0f6f0c7a1249";
+  const json = (body: unknown) => (route: Route) => route.fulfill({ json: body });
+  await page.route(
+    `**/api/meetings/${meeting}`,
+    json({
+      id: meeting,
+      status: "done",
+      error: null,
+      durationMs: 2_481_000,
+      sessions: [{ n: 1, offsetMs: 0, durationMs: 2_481_000, state: "done", by: "someone", byName: "Ada" }],
+      audio: [{ session: 1, track: "me", url: "/api/files/x" }],
+      audioUntil: null,
+      summarizedAt: 1,
+      consentRequired: true,
+      transcription: true,
+    }),
+  );
+  await page.route(`**/api/meetings/${meeting}/retranscribe`, json({ status: "done", edited: 2, started: false }));
+  await page.route("**/api/meetings/settings?*", json({ consentRequired: true, consentText: "", defaultConsentText: "This meeting is being recorded and transcribed.", transcription: true }));
+  await page.route("**/api/meetings/events?*", json({ events: [] }));
+  const id = await ctx.fixture({
+    title,
+    html:
+      `<div data-meeting="${meeting}" data-meeting-title="Weekly product meeting" data-meeting-date="2026-11-11" data-meeting-attendees='[{"name":"Grace"}]' data-meeting-instructions="auto"><p class="meeting-title">Weekly product meeting</p><div class="meeting-parts">` +
+      `<div data-meeting-part="summary"><h3>Tasks</h3><ul><li><p>Put the budget into practice</p></li></ul></div><div data-meeting-part="agenda"><p>Budget</p></div>` +
+      `<div data-meeting-part="transcript"><p data-segment="s1" data-start="3" data-end="11" data-speaker="Ada" data-track="me" data-session="1">Welcome, today is about the budget.</p></div></div></div><p></p>`,
+  });
+  await ctx.open(`#page=${id}`);
+  await button(page, "Meeting settings").click();
+}
+const meetingScenes: Scene[] = [
+  {
+    id: "meeting-consent",
+    group: "Dialogs",
+    title: "Meeting – consent before recording",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      await openMeetingBlock(page, ctx, "Meeting with consent");
+      await page.getByRole("menuitem", { name: "Continue recording" }).click();
+      await waitDialog(page, "Consent");
+      await dialog(page, "Consent").getByRole("checkbox").check();
+    },
+  },
+  {
+    id: "meeting-transcribe-again",
+    group: "Dialogs",
+    title: "Meeting – transcribe again with corrected passages",
+    covers: ["components/meeting-block.tsx"],
+    steps: async (page, ctx) => {
+      await openMeetingBlock(page, ctx, "Meeting with corrections");
+      await page.getByRole("menuitem", { name: "Transcribe again" }).click();
+      await waitDialog(page, "Transcribe again");
     },
   },
 ];
@@ -13559,6 +13618,7 @@ export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
   ...folderTreeScenes,
+  ...meetingScenes,
   ...collectScenes,
   ...officeScenes,
   ...fileVersionScenes,

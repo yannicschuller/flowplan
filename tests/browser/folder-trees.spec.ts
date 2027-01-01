@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+import { expectButtonsFree } from "./dialog-buttons";
 
 // Whole folders (#1660): chosen on the computer or dropped, summed up before
 // the start, made with their subfolders, going on after an interruption –
@@ -128,6 +129,18 @@ test("without a connection the upload waits and goes on; cancel keeps what arriv
   await panel.getByRole("button", { name: "Abbrechen" }).click();
   await expect(panel).toContainText("Abgebrochen");
   await page.unroute("**/api/upload");
+  await command({ action: "page.delete", pageId: root });
+});
+
+test("a folder's long name wraps and leaves “Hochladen” in the dialog (#1249)", async ({ page }, testInfo) => {
+  const { command, folder, spaceId } = await setup(page);
+  const root = await folder(`Lang ${testInfo.project.name}${Date.now()}`);
+  await page.goto(`/#page=${root}`);
+  await expect(page.getByText("Der Ordner ist leer")).toBeVisible();
+  const name = "Baustellendokumentation_Sommerfeldstrasse_2026_endgueltig_neu";
+  await pick(page, root, spaceId, { [`${name}/Plan.txt`]: "eins" });
+  await expect(summary(page, name)).toContainText("1 Datei");
+  await expectButtonsFree(summary(page, name));
   await command({ action: "page.delete", pageId: root });
 });
 

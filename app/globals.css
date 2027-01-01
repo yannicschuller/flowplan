@@ -6275,9 +6275,11 @@ tr:hover .row-open,
   margin: 0;
   font-weight: 600;
 }
-/* A subtitle may be a file's long name without a space: it wraps in the room
-   the buttons leave, instead of pushing them under the close button. */
-.modal-heading h2:has(> .modal-subtitle) {
+/* A subtitle may be a file's long name without a space, a title beside text
+   buttons a folder's ("„…“ hochladen"): it wraps in the room the buttons
+   leave, instead of pushing them under the close button. */
+.modal-heading h2:has(> .modal-subtitle),
+.modal-heading:has(> .modal-heading-actions > :is(.button, .ui-button)) > h2 {
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
