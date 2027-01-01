@@ -4,7 +4,8 @@
 // page's properties does (components/page-property-links.tsx).
 import { LinkedSubPages } from "./linked-sub-pages";
 import type { RecordHost } from "./page-property-links";
-import { RelatedRecord, useRelatedRecord } from "./related-record";
+import { RelatedRecord } from "./related-record";
+import { useRelatedRecord } from "./use-related-record";
 import type { LinkedSubPageGroup } from "@/lib/linked-sub-pages";
 import { plainClick } from "@/lib/related-record";
 import type { User } from "@/lib/types";

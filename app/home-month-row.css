@@ -43,6 +43,11 @@
   font-weight: 500;
   font-size: var(--text-xs);
 }
+/* "Kalenderwochen" (#1904): the week's number before its days. */
+.home-month-grid th.home-month-week {
+  width: var(--control-sm);
+  font-variant-numeric: tabular-nums;
+}
 .home-month-grid td {
   position: relative;
   padding: 1px 0;

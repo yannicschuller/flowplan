@@ -15,6 +15,7 @@ let restore: (() => Promise<void>) | null = null;
 test.afterEach(async ({ page }) => {
   await restore?.();
   restore = null;
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.weekNumbers", weekNumbers: false } });
   await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month")).catch(() => {});
 });
 
@@ -170,4 +171,38 @@ test("calendar tab: one quiet line when nothing is planned", async ({ page }, in
   await expect(panel.getByText("Nichts geplant in den nächsten 7 Tagen.")).toBeVisible();
   await expect(panel.locator(".skeleton")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Jetzt beitreten" })).toHaveCount(0);
+});
+
+test("week numbers: switched on in the settings, in the strip and the month (#1904)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same panel slides out on phones (gallery scenes).");
+  test.setTimeout(90_000);
+  const panel = await openTab(page);
+  const week = panel.getByRole("group", { name: "Woche" });
+  await expect(week.getByRole("button")).toHaveCount(7);
+  await expect(week.getByText("KW")).toHaveCount(0);
+
+  // The switch, next to the time format: saved for the person.
+  await page.goto("/#settings/appearance/week-numbers");
+  const toggle = page.getByRole("switch", { name: "Kalenderwochen" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false", { timeout: 30_000 }); // The settings load when opened.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).weekNumbers).toBe(true);
+
+  // 12 March 2031 is in ISO week 11.
+  await page.goto("/#home");
+  await page.reload();
+  await page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
+  await expect(week.locator(".sidebar-week-number")).toHaveText(/Kalenderwoche 11/);
+  await panel.getByRole("button", { name: "Nächste Woche" }).click();
+  await expect(week.locator(".sidebar-week-number")).toHaveText(/Kalenderwoche 12/);
+  await panel.getByRole("button", { name: "Heute", exact: true }).click();
+  await panel.getByRole("button", { name: /März 2031/ }).click();
+  const month = panel.getByRole("table");
+  await expect(month.getByRole("rowheader")).toHaveText(["9", "10", "11", "12", "13", "14"]);
+  await expect(month.getByRole("rowheader", { name: "KW 11", exact: true })).toBeVisible();
+  // The keyboard stays with the days.
+  await month.locator('[data-date="2031-03-10"]').focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(month.locator('[data-date="2031-03-09"]')).toBeFocused();
 });
