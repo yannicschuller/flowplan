@@ -42,6 +42,7 @@ import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
+import { rowsSummary } from "./rows-summary";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
 import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
@@ -1589,7 +1590,7 @@ function DatabaseViewBody({
   }, [storedPersonal]);
   const personalOn = !viewEditable && !!personalTarget;
   const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
-  const personalApplied = personal ? readyPersonal(personal) : undefined;
+  const personalApplied = useMemo(() => (personal ? readyPersonal(personal) : undefined), [personal]);
   const filterNow = useFilterClock(
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       (!!personalApplied && hasRelativeFilters(personalApplied)) ||
@@ -1662,6 +1663,7 @@ function DatabaseViewBody({
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
   // loads on scrolling), a page too.
   const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
+  const sprints = data.database.settings?.sprints;
   const shown = useMemo(
     () =>
       !paging.ready ? [] : queryRows(
@@ -1674,10 +1676,11 @@ function DatabaseViewBody({
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
+        { members, sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
         queryCache,
       ),
-    [data, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
+    // Not the whole of `data`: some callers build it anew on every render.
+    [data.rows, data.relatedSchemas, data.thisRecord, sprints, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -1841,7 +1844,10 @@ function DatabaseViewBody({
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
-  const labelContext = { fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints: data.database.settings?.sprints, files: data.files, t };
+  const labelContext = useMemo(
+    () => ({ fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints, files: data.files, t }),
+    [fields, members, related, data.relatedSchemas, page.id, sprints, data.files, t],
+  );
   const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
@@ -2247,8 +2253,13 @@ function DatabaseViewBody({
     const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
     return color ? ` column-tinted opt-${color}` : "";
   }
-  const allGroups = databaseGroups(shown, groupField, related, members, undefined, labelContext);
-  const groups = configuredGroups(allGroups, view);
+  const clock = useClockVersion();
+  const allGroups = useMemo(
+    () => databaseGroups(shown, groupField, related, members, undefined, labelContext),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: dates and times in the groups' names
+    [shown, groupField, related, members, labelContext, clock],
+  );
+  const groups = useMemo(() => configuredGroups(allGroups, view), [allGroups, view]);
   const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
@@ -2264,12 +2275,14 @@ function DatabaseViewBody({
     grouped || view.type === "board"
       ? subgroupingField(fields, view, groupField)
       : undefined;
-  const lanes =
-    view.type === "board" && subField
-      ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter(
-          (lane) => lane.rows.length,
-        )
-      : null;
+  const lanes = useMemo(
+    () =>
+      view.type === "board" && subField
+        ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter((lane) => lane.rows.length)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: as above
+    [view.type, shown, subField, related, members, labelContext, clock],
+  );
   // Plain boards (no swimlanes) drag cards with pointer events.
   const plainBoard = view.type === "board" && !lanes;
   // A board's "Ohne Gruppe" without cards stays out of the way (design
@@ -2279,13 +2292,10 @@ function DatabaseViewBody({
     g.value === null && !g.missing && !g.rows.length && groups.length > 1
       ? " ungrouped-empty"
       : "";
-  const subgroups = new Map<string, DatabaseGroup[]>(
-    subField
-      ? groups.map((g) => [
-          g.key,
-          databaseSubgroups(g, subField, related, members, labelContext),
-        ])
-      : [],
+  const subgroups = useMemo(
+    () => new Map<string, DatabaseGroup[]>(subField ? groups.map((g) => [g.key, databaseSubgroups(g, subField, related, members, labelContext)]) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock`: as above
+    [groups, subField, related, members, labelContext, clock],
   );
   const subCollapsed = (group: string, subgroup: string) =>
     collapsed(subgroupCollapseKey(group, subgroup));
@@ -4900,7 +4910,7 @@ function DatabaseViewBody({
   // out (and in the tooltip); with several each says its column (#1347).
   function summaries(rows: Row[]) {
     const list = visibleFields.flatMap((f) => {
-      const summary = columnSummary(
+      const summary = rowsSummary(
         f,
         rows,
         calculationFor(view.calculations, f.id),
@@ -6897,7 +6907,7 @@ function DatabaseViewBody({
                   // A window: over every record of the view, from the server.
                   const summary = paging.window
                     ? ((paging.summaries?.[f.id] as ReturnType<typeof columnSummary> | undefined) ?? null)
-                    : columnSummary(
+                    : rowsSummary(
                         f,
                         shown,
                         calculationFor(view.calculations, f.id),
