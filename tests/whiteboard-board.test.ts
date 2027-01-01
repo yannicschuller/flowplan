@@ -381,6 +381,10 @@ test("template gallery: many templates, all valid, searchable, in both languages
   assert.deepEqual(gallery.findTemplates("", de, "meetings").map((t) => t.id).sort(), ["agenda", "icebreaker"]);
   const english = gallery.galleryTemplates.find((t) => t.id === "lean")!.items(en);
   assert.ok(english.some((d) => d.text === "Customer segments"));
+  // The classic boards too: no text stays German for an English reader.
+  for (const template of gallery.galleryTemplates)
+    for (const d of template.items(en)) assert.doesNotMatch(`${d.text ?? ""}`, /[äöüßÄÖÜ]|\b(Was|Aufgabe|Offen|Idee|Schritt|Risiken|Ende)\b/, `${template.id}: ${d.text}`);
+  assert.ok(gallery.galleryTemplates.find((t) => t.id === "swot")!.items(en).some((d) => d.text === "Weaknesses"));
 });
 
 test("own templates: saved from a selection, listed, inserted with new ids, deleted; guests and viewers", async () => {

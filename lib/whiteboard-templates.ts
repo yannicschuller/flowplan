@@ -88,33 +88,34 @@ const link = (
   endArrow: true,
   route,
 });
-export function templateItems(kind: WhiteboardTemplate): Draft[] {
+// Texts in the reader's language, as in the gallery (lib/whiteboard-template-gallery.ts).
+export function templateItems(kind: WhiteboardTemplate, t: (de: string, en: string) => string): Draft[] {
   switch (kind) {
     case "retro":
       return [
-        frame("f1", 0, 0, 420, 620, "Was lief gut?", "#ebfbee"),
-        frame("f2", 460, 0, 420, 620, "Was können wir verbessern?", "#fff4e6"),
-        frame("f3", 920, 0, 420, 620, "Maßnahmen", "#e7f5ff"),
+        frame("f1", 0, 0, 420, 620, t("Was lief gut?", "What went well?"), "#ebfbee"),
+        frame("f2", 460, 0, 420, 620, t("Was können wir verbessern?", "What can we improve?"), "#fff4e6"),
+        frame("f3", 920, 0, 420, 620, t("Maßnahmen", "Action items"), "#e7f5ff"),
         note("n1", 30, 40, "", "#b2f2bb"),
         note("n2", 490, 40, "", "#ffd8a8"),
         note("n3", 950, 40, "", "#a5d8ff"),
       ];
     case "kanban":
       return [
-        frame("f1", 0, 0, 360, 700, "Offen"),
-        frame("f2", 400, 0, 360, 700, "In Arbeit"),
-        frame("f3", 800, 0, 360, 700, "Erledigt"),
-        note("n1", 90, 40, "Aufgabe"),
-        note("n2", 490, 40, "Aufgabe", "#a5d8ff"),
-        note("n3", 890, 40, "Aufgabe", "#b2f2bb"),
+        frame("f1", 0, 0, 360, 700, t("Offen", "Open||task status")),
+        frame("f2", 400, 0, 360, 700, t("In Arbeit", "In progress")),
+        frame("f3", 800, 0, 360, 700, t("Erledigt", "Done||state")),
+        note("n1", 90, 40, t("Aufgabe", "Task")),
+        note("n2", 490, 40, t("Aufgabe", "Task"), "#a5d8ff"),
+        note("n3", 890, 40, t("Aufgabe", "Task"), "#b2f2bb"),
       ];
     case "mindmap":
       return [
-        shape("c", 0, 0, 220, 110, "Zentrales Thema", "ellipse", "#e5dbff"),
-        shape("a", -380, -220, 180, 80, "Idee", "rounded", "#dbe4ff"),
-        shape("b", 420, -220, 180, 80, "Idee", "rounded", "#d3f9d8"),
-        shape("d", -380, 250, 180, 80, "Idee", "rounded", "#fff3bf"),
-        shape("e", 420, 250, 180, 80, "Idee", "rounded", "#ffe3e3"),
+        shape("c", 0, 0, 220, 110, t("Zentrales Thema", "Central topic"), "ellipse", "#e5dbff"),
+        shape("a", -380, -220, 180, 80, t("Idee", "Idea"), "rounded", "#dbe4ff"),
+        shape("b", 420, -220, 180, 80, t("Idee", "Idea"), "rounded", "#d3f9d8"),
+        shape("d", -380, 250, 180, 80, t("Idee", "Idea"), "rounded", "#fff3bf"),
+        shape("e", 420, 250, 180, 80, t("Idee", "Idea"), "rounded", "#ffe3e3"),
         link("l1", "c", "a", "curved"),
         link("l2", "c", "b", "curved"),
         link("l3", "c", "d", "curved"),
@@ -122,18 +123,18 @@ export function templateItems(kind: WhiteboardTemplate): Draft[] {
       ];
     case "swot":
       return [
-        frame("s", 0, 0, 440, 360, "Stärken", "#ebfbee"),
-        frame("w", 480, 0, 440, 360, "Schwächen", "#fff5f5"),
-        frame("o", 0, 420, 440, 360, "Chancen", "#e7f5ff"),
-        frame("t", 480, 420, 440, 360, "Risiken", "#fff9db"),
+        frame("s", 0, 0, 440, 360, t("Stärken", "Strengths"), "#ebfbee"),
+        frame("w", 480, 0, 440, 360, t("Schwächen", "Weaknesses"), "#fff5f5"),
+        frame("o", 0, 420, 440, 360, t("Chancen", "Opportunities"), "#e7f5ff"),
+        frame("t", 480, 420, 440, 360, t("Risiken", "Threats"), "#fff9db"),
       ];
     case "flow":
       return [
-        shape("s", 0, 0, 180, 80, "Start", "ellipse", "#d3f9d8"),
-        shape("p", 0, 160, 180, 90, "Schritt", "rectangle"),
-        shape("d", -10, 330, 200, 130, "Entscheidung?", "diamond", "#fff3bf"),
-        shape("y", 300, 350, 180, 90, "Ja-Weg", "rectangle"),
-        shape("e", 0, 540, 180, 80, "Ende", "ellipse", "#ffe3e3"),
+        shape("s", 0, 0, 180, 80, t("Start", "Start"), "ellipse", "#d3f9d8"),
+        shape("p", 0, 160, 180, 90, t("Schritt", "Step"), "rectangle"),
+        shape("d", -10, 330, 200, 130, t("Entscheidung?", "Decision?"), "diamond", "#fff3bf"),
+        shape("y", 300, 350, 180, 90, t("Ja-Weg", "Yes path"), "rectangle"),
+        shape("e", 0, 540, 180, 80, t("Ende", "End"), "ellipse", "#ffe3e3"),
         link("l1", "s", "p"),
         link("l2", "p", "d"),
         link("l3", "d", "y", "elbow"),

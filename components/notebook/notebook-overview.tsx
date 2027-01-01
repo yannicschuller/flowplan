@@ -461,7 +461,7 @@ export function NotebookOverview({
             </span>
           </span>
           <span className="notebook-cell-caption">
-            <span className="notebook-cell-number">{index + 1}</span>
+            <span className="notebook-cell-number">{index + 1}</span>{" "}
             {sheet.title && <span className="notebook-cell-title">{sheet.title}</span>}
           </span>
         </button>

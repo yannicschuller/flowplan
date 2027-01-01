@@ -415,13 +415,15 @@ export function AiResultsPanel({
                   {list.map((item) => (
                     <li key={item.id} className={`${usable(item) ? "" : "blocked"} ai-results-${item.type}`}>
                       <div className="ai-results-row">
-                        <input
-                          type="checkbox"
-                          aria-label={t(`Annehmen: ${item.text}`, `Accept: ${item.text}`)}
-                          checked={usable(item) && accepted.has(item.id)}
-                          disabled={!usable(item) || phase === "running"}
-                          onChange={(e) => toggle([item.id], e.target.checked)}
-                        />
+                        <label className="hit-check">
+                          <input
+                            type="checkbox"
+                            aria-label={t(`Annehmen: ${item.text}`, `Accept: ${item.text}`)}
+                            checked={usable(item) && accepted.has(item.id)}
+                            disabled={!usable(item) || phase === "running"}
+                            onChange={(e) => toggle([item.id], e.target.checked)}
+                          />
+                        </label>
                         {itemEditor(item)}
                         <button type="button" className="icon-button" aria-label={t(`Verwerfen: ${item.text}`, `Discard: ${item.text}`)} title={t("Verwerfen", "Discard")} disabled={phase === "running"} onClick={(e) => (nextItem(e.currentTarget.closest("li")), discard(item.id))}>
                           <X size={14} />

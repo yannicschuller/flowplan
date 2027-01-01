@@ -14707,6 +14707,9 @@ tr.order-drop-after > td {
   .cover-actions > .cover-remove {
     flex-basis: 100%;
   }
+  .modal:has(.cover-actions) {
+    scroll-padding-bottom: 128px;
+  }
 }
 .gallery-cover {
   height: 160px;
@@ -21295,6 +21298,10 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   .responsive-table tr {
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
+  }
+  /* Right in a settings card: its entries stand in line with the rows. */
+  .setting-rows > .responsive-table tr {
+    padding-inline: var(--card-inset);
   }
   /* What holds the table has an edge of its own below the last entry. */
   .responsive-table tbody:last-child > tr:last-child {

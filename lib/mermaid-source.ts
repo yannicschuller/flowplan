@@ -3,6 +3,9 @@ import { tr } from "./locale-tag";
 export const MAX_DIAGRAM_LENGTH = 20_000;
 export const DEFAULT_DIAGRAM =
   "flowchart LR\n  A[Idee] --> B[Planung]\n  B --> C[Umsetzung]";
+// What a new diagram starts with, in the reader's language.
+export const exampleDiagram = () =>
+  `flowchart LR\n  A[${tr("Idee", "Idea")}] --> B[${tr("Planung", "Planning")}]\n  B --> C[${tr("Umsetzung", "Delivery||phase")}]`;
 export function diagramSourceError(source: string): string | null {
   if (!source.trim()) return tr("Bitte Mermaid-Quelltext eingeben.", "Please enter Mermaid source text.");
   if (source.length > MAX_DIAGRAM_LENGTH)
