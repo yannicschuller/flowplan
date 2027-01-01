@@ -52,7 +52,8 @@ export function useExportRun(onClose: () => void = () => {}, handOver?: string) 
         onClose();
         return done();
       }
-      showToast({ text: t("Der Export ist fertig.", "The export is ready."), duration: READY_MS, action: { label: handOver || t("Herunterladen", "Download"), run: done } });
+      // The only way to the file: other messages do not take it away.
+      showToast({ text: t("Der Export ist fertig.", "The export is ready."), duration: READY_MS, stays: true, action: { label: handOver || t("Herunterladen", "Download"), run: done } });
     } catch (error) {
       if (own.controller.signal.aborted) return;
       if (!own.left) throw error;
