@@ -448,7 +448,7 @@ export const accountScenes: Scene[] = [
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await withBoot(page, ctx, settingsHash({ area: "settings", section: "members" }), withTeam);
-      await button(page, "Change Lena Fischer's name").click();
+      await page.getByRole("button", { name: /^Change name Lena Fischer/ }).click();
       const sheet = dialog(page, "Change Lena Fischer's name");
       await sheet.getByLabel("Display name").fill("Lena Fischer-Holm");
       if (ctx.phone) await leaveField(page);

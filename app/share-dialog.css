@@ -582,6 +582,11 @@
 .sh-opt-label {
   min-width: 0;
 }
+/* A choice beside it takes what is left, not the label's room. */
+.sh-opt > .sh-opt-label:has(+ .fp-select) {
+  flex-shrink: 0;
+  max-width: 60%;
+}
 .sh-opt-label .sh-hint {
   margin-inline-start: 2px;
   vertical-align: -5px;

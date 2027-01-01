@@ -4604,7 +4604,12 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/storage");
       const restore = page.getByRole("button", { name: /^Restore flowplan-/ }).first();
       if (!(await restore.isVisible().catch(() => false))) await button(page, "Back up now").click();
-      await restore.waitFor({ timeout: 30_000 });
+      // While the scene's other size makes its backup, this page only hears that
+      // one is running: loaded anew, it lists that one.
+      for (let tries = 0; tries < 5; tries++) {
+        if (await restore.waitFor({ timeout: 8_000 }).then(() => true, () => false)) break;
+        await page.reload();
+      }
       await restore.click();
       await waitDialog(page, "Restore backup?");
     },

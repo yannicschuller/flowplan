@@ -167,6 +167,7 @@ export function SurveyBuilder({
   const [selected, setSelected] = useState<string | null>(initial.survey.items[0]?.id ?? null);
   const [tab, setTab] = useState<"questions" | "preview" | "settings" | "share" | "results">("questions");
   const tabsId = useId();
+  const accentId = useId();
   const panel = { role: "tabpanel", id: `${tabsId}-panel`, "aria-labelledby": `${tabsId}-${tab}` };
   const [picker, setPicker] = useState(!initial.survey.items.length);
   // Saved automatically shortly after the last change. Turning a form into a
@@ -608,10 +609,13 @@ export function SurveyBuilder({
               {t("Höchstens so viele Antworten (optional)", "At most this many answers (optional)")}
               <NumberInput min={1} max={1_000_000} value={survey.limit} empty live onValue={(limit) => (setSurvey({ ...survey, limit: limit ?? undefined }), setDirty(true))} />
             </label>
-            <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="survey-accents" onKeyDown={choiceKeys}>
-              {ACCENTS.map(([a, color], i) => (
-                <button key={a} type="button" role="radio" aria-checked={survey.accent === a} tabIndex={tabStop(i, ACCENTS.findIndex(([x]) => x === survey.accent))} aria-label={colorLabel(color, t)} title={colorLabel(color, t)} className={`survey-accent-${a}`} onClick={() => (setSurvey({ ...survey, accent: a }), setDirty(true))} />
-              ))}
+            <div className="field-group form-text-label">
+              <span id={accentId}>{t("Farbe", "Colour")}</span>
+              <div role="radiogroup" aria-labelledby={accentId} className="survey-accents" onKeyDown={choiceKeys}>
+                {ACCENTS.map(([a, color], i) => (
+                  <button key={a} type="button" role="radio" aria-checked={survey.accent === a} tabIndex={tabStop(i, ACCENTS.findIndex(([x]) => x === survey.accent))} aria-label={colorLabel(color, t)} title={colorLabel(color, t)} className={`survey-accent-${a}`} onClick={() => (setSurvey({ ...survey, accent: a }), setDirty(true))} />
+                ))}
+              </div>
             </div>
           </fieldset>
           {editable && config?.survey?.enabled && (
