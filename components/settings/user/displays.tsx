@@ -3,7 +3,7 @@
 // TV at home and other displays a member paired themselves, on the
 // administration's building blocks (../admin/displays/). Hidden where there
 // are none to have; whoever comes with a display's code reads why.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AdminDisplay } from "@/lib/displays/admin";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
@@ -18,7 +18,13 @@ const ENDPOINT = "/api/displays";
 export default function OwnDisplays() {
   const t = useT();
   const { boot } = useUserSettings();
-  const [asked] = useState(() => !!linkedCode());
+  const [asked, setAsked] = useState(() => !!linkedCode());
+  // A code scanned while the page is open.
+  useEffect(() => {
+    const follow = () => linkedCode() && setAsked(true);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   if (boot.instance?.ownDisplays) return <Displays />;
   if (!asked) return null;
   return (
