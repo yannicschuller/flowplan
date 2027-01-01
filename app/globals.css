@@ -4662,8 +4662,9 @@ tr:hover .row-open,
   display: grid;
   place-items: center;
   align-self: stretch;
+  /* The box is 14 px: the label around it takes the click (WCAG 2.5.8). */
+  min-width: 24px;
   margin: 0;
-  padding: 0 0 0 var(--space-1);
   cursor: pointer;
 }
 .calendar-tick input {
@@ -18950,6 +18951,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-swatch.active {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
+}
+/* With the bar's gap 24 px from one colour to the next (WCAG 2.5.8). */
+.wb-style-bar :is(.wb-swatch, .wb-own-color-button) {
+  margin: 1px;
 }
 .wb-editor {
   position: absolute;
