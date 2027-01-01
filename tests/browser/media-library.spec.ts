@@ -155,6 +155,8 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
   await command({ action: "profile.onboarded" });
   const tag = `${testInfo.project.name}${Date.now()}`;
   const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Tabellenablage ${tag}` });
+  // With a folder there is somewhere to copy to, whatever ran before.
+  const folder = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Kopierziel ${tag}` });
   const upload = await page.request.post("/api/upload", {
     headers: { origin },
     multipart: { pageId: p.id, file: { name: `zahlen-${tag}.csv`, mimeType: "text/csv", buffer: Buffer.from("Stadt;Einwohner\nBerlin;3800000\nBonn;330000\n") } },
@@ -207,5 +209,6 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
   expect(errors).toEqual([]);
   await page.goto("/#home");
   await command({ action: "page.delete", pageId: id });
+  await command({ action: "page.delete", pageId: folder.id });
   await command({ action: "page.delete", pageId: p.id });
 });
