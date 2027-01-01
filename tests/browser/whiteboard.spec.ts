@@ -619,7 +619,8 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   await expect(sheet.getByRole("heading", { name: "Weitere Werkzeuge" })).toBeVisible();
   await sheet.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(sheet.getByRole("heading", { name: "Weitere Werkzeuge" })).toBeInViewport({ ratio: 1 });
-  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // (Once the sheet has come in: it grows by a few percent meanwhile.)
+  await expect.poll(async () => (await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await close.click();
   await expect(sheet).toHaveCount(0);
   await expect(tools).toBeFocused();

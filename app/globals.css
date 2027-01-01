@@ -13044,7 +13044,8 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  /* The box is 16 px wide: with this its area of 24 px ends at the handle. */
+  gap: 5px;
 }
 /* As wide in the header as in the rows, whose cells are narrower by their
    line on the right: centred in them, the boxes stood a pixel apart. */
@@ -34260,6 +34261,13 @@ h3 .block-reactions {
 .focus-bar {
   bottom: calc(18px + var(--safe-bottom));
 }
+/* While one types on a phone the bar stands above "Hide keyboard", which lay
+   on its ✕ – and above a keyboard that covers the page's end. */
+html.keyboard-docked:has(.hide-keyboard-fab) .focus-bar {
+  top: calc(var(--keyboard-visible-end) - 44px - 8px - 8px);
+  bottom: auto;
+  translate: -50% -100%;
+}
 /* In focus mode a toast rises above the bar (48 px high, 57 px on touch
    screens) instead of covering it (#688) – unless it stands above the
    keyboard. */
@@ -51712,7 +51720,8 @@ sup.meeting-cite,
 /* The last one is the open page, or the page an open office file lies on:
    those above it give way first, down to their symbol. */
 .breadcrumb-path li:not(:last-child) {
-  flex-shrink: 20;
+  /* Far more than the open page's 1: a pixel off its title cuts a letter. */
+  flex-shrink: 10000;
   min-width: 44px;
   max-width: 180px;
 }

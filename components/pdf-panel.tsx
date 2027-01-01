@@ -375,7 +375,7 @@ function PdfPanelDocument({ src, title, page, request, bar, more }: { src: strin
           <PdfOutlineList items={outline} current={current} label={t("Inhalt", "Contents")} onPick={(item) => (go(item), setContents(false))} />
         </div>
       )}
-      <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined}>
+      <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined} tabIndex={0} role="group" aria-label={t("Seiten", "Pages")}>
         {error ? (
           <p className="pdf-viewer-message" role="alert">
             {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}

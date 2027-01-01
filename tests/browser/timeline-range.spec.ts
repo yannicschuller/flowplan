@@ -297,7 +297,8 @@ test("milestones as diamonds, titles that stay in sight with their properties, a
     await expect(timeline.locator(".timeline-entry")).toHaveCount(6);
     // The header: one line on a desktop, the help as a tooltip.
     const header = (await controls.boundingBox())!;
-    expect(header.height).toBeLessThan(mobile ? 140 : 60);
+    // (A phone: the range and two rows of buttons, 44 px each.)
+    expect(header.height).toBeLessThan(mobile ? 150 : 60);
     await expect(timeline.locator(".timeline-help")).toHaveCount(0);
     const help = timeline.getByRole("button", { name: "Hilfe zur Timeline", exact: true });
     await expect(help).toHaveAttribute("title", /Alt \+ Pfeiltaste/);

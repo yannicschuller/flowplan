@@ -63,8 +63,10 @@ test("workspace, documents, databases and mobile navigation", async ({
     .first()
     .click();
   // It opens in the view this account saw last: the calendar, after a run of
-  // this spec on the same server.
-  await page.getByRole("button", { name: "Alle Aufgaben", exact: true }).click();
+  // this spec on the same server. (On a phone the view one is in has its menu there.)
+  const all = page.getByRole("button", { name: "Alle Aufgaben", exact: true });
+  await expect(all).toBeVisible();
+  if (!(await all.getAttribute("aria-current"))) await all.click();
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();

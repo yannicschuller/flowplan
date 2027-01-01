@@ -160,8 +160,9 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   // My tasks: the titles start and the dates end alike; the record's bell
   // (hidden until hovered or set, #1108) takes a task's bell column.
   await page.goto("/#tasks");
-  const pageTask = page.locator(".my-tasks-group li:not(.my-record)", { hasText: taskText });
-  const pageRecord = page.locator(".my-tasks-group li.my-record", { hasText: recordTitle });
+  // (The sidebar's own list stays mounted once it was open.)
+  const pageTask = page.locator("main .my-tasks-group li:not(.my-record)", { hasText: taskText });
+  const pageRecord = page.locator("main .my-tasks-group li.my-record", { hasText: recordTitle });
   await expect(pageTask.locator(".task-due")).toBeVisible({ timeout: 30_000 });
   await expect(pageRecord.locator(".task-due")).toBeVisible({ timeout: 15_000 });
   await page.mouse.move(1, 1);
