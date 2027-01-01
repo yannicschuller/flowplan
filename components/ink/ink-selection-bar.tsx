@@ -11,7 +11,7 @@
 // button is one undo step. Kept inside the page surface's width.
 import dynamic from "next/dynamic";
 import { loadView } from "../load-view";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Copy,
   CopySimple,
@@ -26,6 +26,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import type { Box } from "@/lib/ink/geometry";
@@ -89,6 +90,8 @@ export function InkSelectionBar({
   const t = useT();
   const keyHints = useKeyboardHints();
   const bar = useRef<HTMLDivElement>(null);
+  const toolbarKeys = useToolbarKeys();
+  useEffect(() => toolbarKeys(bar.current), [toolbarKeys]);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const [converting, setConverting] = useState(false);
   const handwritingAi = useAiAvailability("handwriting", aiPageId || null);

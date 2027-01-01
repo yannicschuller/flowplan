@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Mit der Tastatur ist jede Werkzeugleiste in Whiteboard, Notizbuch, Präsentation und 3D-Ansicht ein einziger Halt für Tab. Die Pfeiltasten gehen von Knopf zu Knopf, statt das ausgewählte Element zu verschieben.",
+  "en": "With the keyboard, every toolbar in whiteboards, notebooks, presentations and the 3D view is a single stop for Tab. The arrow keys go from button to button instead of moving the selected element.",
+  "fr": "Au clavier, chaque barre d’outils des tableaux blancs, carnets, présentations et vues 3D est un seul arrêt pour Tab. Les flèches vont de bouton en bouton au lieu de déplacer l’élément sélectionné.",
+  "zh": "使用键盘时，白板、笔记本、演示和 3D 视图中的每个工具栏都只占一个 Tab 停靠点。方向键在按钮之间移动，不再移动所选元素。",
+  "issues": [
+    2081
+  ]
+}

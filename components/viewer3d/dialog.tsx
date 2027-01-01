@@ -22,6 +22,7 @@ import {
 } from "@phosphor-icons/react";
 import { ContextMenuSheet } from "../context-menu-sheet";
 import { useT } from "../i18n";
+import { useToolbarKeys } from "../toolbar-keys";
 import { DownloadStatus } from "../download-status";
 import type { Progress } from "@/lib/progress-fetch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -66,6 +67,7 @@ const MENU_VIEWS: [StandardView, string][] = [
 
 export default function ModelViewerDialog({ src, title, format, onClose }: { src: string; title: string; format: ModelFormat; onClose: () => void }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const keyHints = useKeyboardHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -246,7 +248,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
           </button>
         </span>
       </header>
-      <div className="viewer3d-tools" role="toolbar" aria-label={t("3D-Ansicht", "3D view")}>
+      <div ref={toolbarKeys} className="viewer3d-tools" role="toolbar" aria-label={t("3D-Ansicht", "3D view")}>
         <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.home()} aria-label={t("Startansicht", "Home view")} title={t("Startansicht", "Home view") + keyHints.suffix("0")}>
           <HouseSimple size={18} />
         </button>

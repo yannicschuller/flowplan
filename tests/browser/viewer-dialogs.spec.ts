@@ -3,6 +3,7 @@ import { samplePdf } from "../helpers/pdf";
 import { linkedPdf } from "../helpers/pdf-links";
 import { stlCube } from "../helpers/model-fixtures";
 import { dxfPlan } from "../helpers/drawing-fixtures";
+import { walksBar } from "./toolbar-keys";
 
 // What the file viewers share (#721, #723, #725, #727, #728, #731):
 // focus moves into a viewer and back to its opener, a viewer still loading
@@ -80,6 +81,12 @@ test("the PDF, 3D and 2D viewers take the focus and give it back to their opener
         await page.keyboard.press(key);
         expect(await focusInside(page, title), `${key} ${i + 1} in the ${title} viewer`).toBe(true);
       }
+    // The tools of a model and a drawing: one stop on the way, arrow keys inside.
+    const tools = dialog.getByRole("toolbar", { name: /^(3D-Ansicht|Zeichnungsansicht)$/ });
+    if (event === "flowplan:model") {
+      await expect(tools.getByRole("button", { name: "Einpassen" })).toBeEnabled({ timeout: 30_000 });
+      await walksBar(tools);
+    }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => focusedId(page), { message: `focus back after ${title}` }).toBe("viewer-opener");

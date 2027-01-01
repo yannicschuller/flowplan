@@ -11,6 +11,7 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Screencast, Sun, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { ownToolbarKey, useToolbarKeys } from "./toolbar-keys";
 import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "./print-page";
 import { planSlides } from "@/lib/slides";
@@ -92,6 +93,7 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
 export function Presentation({ html, title, onClose, onShow }: { html: string; title: string; onClose: () => void; onShow?: (index: number) => void }) {
   const keyHints = useKeyboardHints();
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const deck = useMemo(() => buildDeck(html, title), [html, title]);
   const count = deck.slides.length;
   const [index, setIndex] = useState(0),
@@ -157,7 +159,9 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         return;
       }
       if (!(e.key in step)) return;
-      // Buttons of the controls keep Enter and Space.
+      // Buttons of the controls keep Enter and Space, and the arrow keys once
+      // the keyboard is there.
+      if (ownToolbarKey(e)) return;
       if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -238,7 +242,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
       >
         <FittedSlide key={index} html={slide.html} animate={!reducedMotion} />
       </div>
-      <div className="presentation-controls" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
+      <div ref={toolbarKeys} className="presentation-controls" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
         <button type="button" className="icon-button" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t("Vorherige Folie", "Previous slide")}>
           <ArrowLeft size={18} />
         </button>

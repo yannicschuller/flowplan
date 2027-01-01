@@ -1,5 +1,6 @@
 "use client";
 import { useLocale, useT } from "./i18n";
+import { useToolbarKeys } from "./toolbar-keys";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { MathAction } from "@/lib/math-solve";
 import { tr } from "@/lib/locale-tag";
@@ -244,6 +245,7 @@ export function MathEditorDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const locale = useLocale();
   const hints = useKeyboardHints();
   const [target, setTarget] = useState(wanted);
@@ -406,7 +408,7 @@ export function MathEditorDialog({
     >
       <label>
         {t("LaTeX-Formel", "LaTeX formula")}
-        <div className="math-snippets" role="toolbar" aria-label={t("Bausteine", "Building blocks")}>
+        <div ref={toolbarKeys} className="math-snippets" role="toolbar" aria-label={t("Bausteine", "Building blocks")}>
           {SNIPPETS.map(([de, en, latex, shown]) => (
             <button key={latex} type="button" title={t(de, en)} aria-label={t(de, en)} onClick={() => insertSnippet(latex)}>
               {shown}

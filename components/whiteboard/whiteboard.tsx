@@ -267,6 +267,7 @@ import { dropMindLines, storableProps, useMindMap, useMindView } from "./mindmap
 import { isMindLine, isMindTopic, mindRemapCopies } from "@/lib/whiteboard-mindmap";
 import { BoardColorPicker } from "./board-color-picker";
 import { focusMenu, useMenuKeys } from "../menu-keys";
+import { useToolbarKeys } from "../toolbar-keys";
 import { PenLookControls, PenOptions } from "./pen-options";
 import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
 // Text that fits its element (#1017).
@@ -1429,8 +1430,7 @@ export default function Whiteboard({
   // max-content in app/globals.css), so placing it never resizes it. Pans
   // and zooms render without a new size and so without a second render;
   // while dragging there is no bar.
-  const styleBar = useRef<HTMLDivElement | null>(null),
-    styleBarObserver = useRef<ResizeObserver | null>(null);
+  const styleBar = useRef<HTMLDivElement | null>(null);
   const [barSize, setBarSize] = useState<{ w: number; h: number; boardW: number; boardH: number; free: number; dockTop: number | null; fieldH: number } | null>(null);
   const measureBar = useCallback(() => {
     const bar = styleBar.current,
@@ -1461,18 +1461,30 @@ export default function Whiteboard({
     );
   }, []);
   useLayoutEffect(measureBar);
+  // The pointer gave a control of the board its focus (lib/surface-keys.ts);
+  // from the next Tab on the keyboard leads.
+  const clicked = useRef(false);
+  // The arrow keys in the board's bars; after a click on a button they go on
+  // moving the selection.
+  const clickedBar = () => clicked.current;
+  const styleBarKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    toolKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    undoKeys = useToolbarKeys<HTMLDivElement>(clickedBar),
+    viewKeys = useToolbarKeys<HTMLDivElement>(clickedBar);
   const styleBarRef = useCallback(
     (bar: HTMLDivElement | null) => {
-      styleBarObserver.current?.disconnect();
-      styleBarObserver.current = null;
+      const off = styleBarKeys(bar);
       styleBar.current = bar;
-      if (!bar || typeof ResizeObserver === "undefined") return;
-      const observer = new ResizeObserver(measureBar);
-      observer.observe(bar);
-      if (container.current) observer.observe(container.current);
-      styleBarObserver.current = observer;
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measureBar);
+      if (bar) observer?.observe(bar);
+      if (container.current) observer?.observe(container.current);
+      return () => {
+        styleBar.current = null;
+        observer?.disconnect();
+        off?.();
+      };
     },
-    [measureBar],
+    [measureBar, styleBarKeys],
   );
   // The board's size on screen: what of it is in view (page cards, #549).
   const [boardSize, setBoardSize] = useState({ w: 1200, h: 800 });
@@ -3151,9 +3163,6 @@ export default function Whiteboard({
   }
 
   // ---- keyboard, clipboard, files ----
-  // The pointer gave a control of the board its focus (lib/surface-keys.ts);
-  // from the next Tab on the keyboard leads.
-  const clicked = useRef(false);
   useEffect(() => {
     const tab = (e: KeyboardEvent) => {
       if (e.key === "Tab") clicked.current = false;
@@ -3764,6 +3773,7 @@ export default function Whiteboard({
     },
     docked: framesOpen || !!diagramDock(diagram?.kind) || (facilitation.estimating && !pokerHidden),
     phone: layout.dock,
+    clicked: clickedBar,
   });
   // One right-docked panel at a time (#722): the one opened last stays,
   // the others close. Planning poker runs for everyone and cannot be closed
@@ -5896,6 +5906,7 @@ export default function Whiteboard({
       )}
       <div
         className={`wb-toolbar${layout.dock ? " wb-dock" : ""}`}
+        ref={toolKeys}
         role="toolbar"
         aria-label={t("Werkzeuge", "Tools")}
         aria-orientation={layout.dock ? "horizontal" : "vertical"}
@@ -5989,6 +6000,7 @@ export default function Whiteboard({
       {layout.dock && editable && (
         <div
           className="wb-corner wb-corner-start"
+          ref={undoKeys}
           role="toolbar"
           aria-label={t("Rückgängig und Wiederholen", "Undo and redo")}
           onPointerDown={(e) => e.stopPropagation()}
@@ -6178,6 +6190,7 @@ export default function Whiteboard({
       {!layout.dock && (
         <div
           className="wb-zoom"
+          ref={viewKeys}
           role="toolbar"
           aria-label={t("Ansicht", "View")}
           onPointerDown={(e) => e.stopPropagation()}

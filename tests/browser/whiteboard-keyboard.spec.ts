@@ -3,6 +3,7 @@
 // placed by keyboard and read out by name.
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import { walksBar } from "./toolbar-keys";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -106,6 +107,31 @@ test("a focused control keeps its keys; search and embeds work without a pointer
   await page.keyboard.press("Enter");
   await expect(wb.locator('[data-item="video"] iframe')).toHaveCount(0);
   await expect(wb.locator("[data-item]")).toHaveCount(2);
+});
+
+test("the board's bars are one Tab stop each, the arrow keys go along them", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  const wb = await open(page, `Leisten ${Date.now()}`, { a: sticky(0, 0, "Erster"), b: sticky(400, 0, "Zweiter") });
+  const note = wb.locator('[data-item="a"]');
+  const left = async () => (await note.boundingBox())!.x;
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+ArrowRight");
+  await expect(note).toHaveClass(/selected/);
+  const before = await left();
+  await page.keyboard.press("Shift+F10");
+  const style = wb.getByRole("toolbar", { name: "Element gestalten" });
+  await expect(style.locator("button").first()).toBeFocused();
+  await walksBar(style);
+  // The tools stand in a column: Up and Down.
+  const tools = wb.getByRole("toolbar", { name: "Werkzeuge" });
+  await expect(tools).toHaveAttribute("aria-orientation", "vertical");
+  await walksBar(tools, "ArrowDown", "ArrowUp");
+  await walksBar(wb.getByRole("toolbar", { name: "Ansicht" }));
+  expect(Math.abs((await left()) - before)).toBeLessThan(1);
+  // A button clicked with the mouse leaves the arrow keys to the note.
+  await style.locator("button").nth(1).click();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(left).toBeGreaterThan(before + 1);
 });
 
 test("size, rotation and the ends of a line are set from the ⋯ menu", async ({ page }, info) => {

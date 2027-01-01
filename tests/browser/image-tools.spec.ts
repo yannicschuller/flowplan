@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { walksBar } from "./toolbar-keys";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -70,6 +71,9 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   await expect(editor.locator(".block-caption-add:visible")).toHaveCount(0);
   if (info.project.name !== "mobile") await expect(editor.locator("[data-resize-handle='right']").first()).toBeVisible();
   await page.screenshot({ path: `test-results/image-tools-${info.project.name}.png` });
+
+  // One Tab stop, the arrow keys move between its buttons.
+  if (info.project.name !== "mobile") await walksBar(toolbar);
 
   // Download: the picture's file.
   const download = page.waitForEvent("download");

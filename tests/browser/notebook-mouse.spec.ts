@@ -100,10 +100,15 @@ test("after a click on a tool the arrow keys move the selection, in a presentati
   await expect.poll(async () => (await ink("line")).points[0], { timeout: 15_000 }).toBe(61);
   await page.keyboard.press("Delete");
   await expect.poll(async () => await ink("line"), { timeout: 15_000 }).toBeUndefined();
-  // By keyboard they choose the tool.
+  // By keyboard they are the bar's: Right goes on, Down chooses the next tool.
   await page.keyboard.press("Tab");
   await lasso.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(tools.getByRole("radio", { name: "Formen" })).toBeFocused();
+  await expect(lasso).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(lasso).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(lasso).toHaveAttribute("aria-checked", "false");
 });
 

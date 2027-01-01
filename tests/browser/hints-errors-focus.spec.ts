@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { menuLevel } from "./page-top-bar";
+import { walksBar } from "./toolbar-keys";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -294,6 +295,9 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   const controls = page.locator(".presentation-controls");
   await expect(controls).toBeVisible();
   expect(await controls.evaluate((el) => getComputedStyle(el).bottom)).toBe("52px");
+  // The controls are one Tab stop; there the arrow keys are theirs, not the slides'.
+  await page.keyboard.press("Tab");
+  await walksBar(controls);
   await page.keyboard.press("Escape");
   await expect(controls).toHaveCount(0);
 

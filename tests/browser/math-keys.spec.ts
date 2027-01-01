@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { walksBar } from "./toolbar-keys";
 
 // Formulas from the keyboard (#541): Backspace after a formula opens it at
 // the formula with the caret at the end of its LaTeX, the arrow keys leave
@@ -42,6 +43,10 @@ test("Backspace and the arrow keys edit an inline formula in place", async ({ pa
   expect(box!.y).toBeGreaterThanOrEqual(at!.y + at!.height - 1);
   expect(box!.y).toBeLessThan(at!.y + at!.height + 40);
   await expect(formula).toHaveCount(1);
+
+  // Its building blocks are one Tab stop with the arrow keys inside.
+  await walksBar(popover.getByRole("toolbar", { name: "Bausteine" }));
+  await latex.focus();
 
   // Backspace in the field removes the "0"; typed again, ArrowRight at the
   // end leaves: saved, the caret after the formula in the text.
