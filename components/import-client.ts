@@ -7,7 +7,7 @@ import type { ImportedCounts } from "@/lib/counted";
 import { serverMessage } from "@/lib/server-message";
 import { importRefusal } from "@/lib/import-limit";
 import { tr } from "@/lib/locale-tag";
-import { deviceOffline, OfflineNotice } from "./ui";
+import { deviceOffline, endedSession, OfflineNotice } from "./ui";
 import { showToast } from "./toast";
 import { uploading } from "./import-state";
 import { needsParts } from "@/lib/upload-progress";
@@ -55,7 +55,7 @@ async function sendInParts(file: File, fields: Record<string, string>, onProgres
   const { uploadInParts } = await import("@/lib/chunked-upload-client");
   const sent = uploading();
   try {
-    const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0) });
+    const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0), onStatus: (status) => endedSession("/api/uploads", status) });
     const data = (await response.json().catch(() => null)) as { upload?: string } | null;
     if (!response.ok || !data?.upload) throw refusal(response.status, data);
     return data.upload;

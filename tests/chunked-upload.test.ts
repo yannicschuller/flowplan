@@ -331,6 +331,54 @@ test("a failed part is sent again from where the server is; a lost answer is not
   assert.deepEqual(puts, ["0", String(MB), String(MB), String(2 * MB)]);
 });
 
+test("a part counts while it goes out, and sent again the share does not go back", async () => {
+  const user = randomUUID();
+  const data = randomBytes(2 * MB + 10);
+  const { fetch } = server(user);
+  // The browser's request (lib/progress-fetch.ts): half of the part, then all
+  // of it; the second part breaks off once.
+  let broken = 0;
+  class Part {
+    status = 0;
+    statusText = "";
+    responseText = "";
+    url = "";
+    upload: { onprogress?: (e: { loaded: number; total: number; lengthComputable: boolean }) => void } = {};
+    onload?: () => void;
+    onerror?: () => void;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader() {}
+    abort() {}
+    async send(body: Blob) {
+      this.upload.onprogress?.({ loaded: body.size / 2, total: body.size, lengthComputable: true });
+      if (this.url.endsWith(`offset=${MB}`) && !broken++) return this.onerror?.();
+      this.upload.onprogress?.({ loaded: body.size, total: body.size, lengthComputable: true });
+      const response = await fetch(this.url, { method: "PUT", body });
+      Object.assign(this, { status: response.status, responseText: await response.text() });
+      this.onload?.();
+    }
+  }
+  const seen: number[] = [];
+  const statuses: number[] = [];
+  const response = await uploadInParts(new File([data], "film.mp4"), {
+    purpose: "upload",
+    fields: {},
+    fetch,
+    Request: Part as unknown as typeof XMLHttpRequest,
+    storage: null,
+    wait: async () => {},
+    onProgress: ({ loaded }) => seen.push(loaded),
+    onStatus: (status) => statuses.push(status),
+  });
+  assert.equal(((await response.json()) as { size: number }).size, data.length);
+  assert.equal(broken, 2);
+  assert.deepEqual(seen, [0, MB / 2, MB, 1.5 * MB, 2 * MB, 2 * MB + 5, data.length]);
+  // Start, three parts, the question after the lost one, the end.
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200]);
+});
+
 test("after a reload the same file continues its upload; refusals are answers; cancel drops it", async () => {
   const user = randomUUID();
   const data = randomBytes(3 * MB);

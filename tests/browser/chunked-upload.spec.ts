@@ -183,3 +183,24 @@ test("an upload whose last answer is lost still arrives, once", async ({ page },
   const stored = await page.request.get((await link.getAttribute("href"))!);
   expect(sha(await stored.body())).toBe(sha(data));
 });
+
+test("the bar moves while a part is on its way", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  // One part for the whole file.
+  await page.addInitScript(() => {
+    (window as unknown as { __flowplanChunkedUpload: unknown }).__flowplanChunkedUpload = { threshold: 1024 * 1024 };
+  });
+  const seen = protocol(page);
+  const { text } = await openDocument(page, `Balken ${info.project.name} ${Date.now()}`);
+  await text.click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 20, downloadThroughput: -1, uploadThroughput: 384 * 1024 });
+  await drop(page, { name: "balken.bin", type: "application/octet-stream", data: randomBytes(3 * MB) });
+  const bar = text.getByRole("progressbar", { name: "Hochladen von „balken.bin“" });
+  await expect.poll(async () => Number(await bar.getAttribute("aria-valuenow")), { timeout: 15_000, intervals: [100] }).toBeGreaterThan(0);
+  expect(Number(await bar.getAttribute("aria-valuenow"))).toBeLessThan(100);
+  await expect(text.getByRole("link", { name: "balken.bin" })).toBeVisible({ timeout: 30_000 });
+  expect(seen).toEqual(["POST /api/uploads", "PUT /api/uploads/ID?0", "POST /api/uploads/ID/complete"]);
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+});
