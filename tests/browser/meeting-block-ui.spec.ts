@@ -353,6 +353,10 @@ test("a recording to upload waits for the consent, then uploads; no recording st
   const upload = dialog.getByRole("button", { name: "Hochladen" });
   await expect(upload).toBeDisabled();
   expect(sent).toEqual([]);
+  // Inside the dialog, and not over its close button.
+  const [area, button, close] = [(await dialog.boundingBox())!, (await upload.boundingBox())!, (await dialog.getByRole("button", { name: "Schließen" }).boundingBox())!];
+  expect(button.x + button.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(button.x + button.width <= close.x || button.y >= close.y + close.height).toBe(true);
   await dialog.getByRole("checkbox").check();
   await upload.click();
   await expect(dialog).toHaveCount(0);
