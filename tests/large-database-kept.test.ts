@@ -163,3 +163,31 @@ test("a board loads every record in parts, says how many have come, and only the
   await next(every);
   await page.end();
 });
+
+test("a record picked among the old ones is not picked any more once the new ones are there", async () => {
+  const page = await large(table);
+  await (await next(window)).answer({ total, offset: 0, rows: range(0, 200), cursor: `1.${PRINT}` });
+  await pass(60);
+  const pick = (box: string) => act(async () => page.host.querySelector<HTMLInputElement>(box)!.click());
+  const bar = () => page.host.querySelector(".bulk-toolbar");
+  const all = () => [...bar()!.querySelectorAll("button")].find((b) => /25[.,]000/.test(b.textContent!))!;
+  // "Select all" of the records without a filter, answered too late.
+  await pick("thead .selection-cell input");
+  await act(async () => all().click());
+  const late = await next((p) => p.has("select"));
+  await page.draw({ views: [open] });
+  await pass(60);
+  assert.equal(bar(), null);
+  // Nr. 0 is none of the records asked for now.
+  await pick(`tr[data-row-id="${id(0)}"] .selection-cell input`);
+  assert.match(text(bar()!), /1 (ausgewählt|selected)/);
+  await pick("thead .selection-cell input");
+  assert.equal(all().disabled, true, "every record: of the ones not there yet");
+  await (await next(window)).answer({ total: 12_500, offset: 0, rows: range(0, 400).filter((r) => r.cells.state === "Offen"), cursor: `1.${PRINT}` });
+  await pass(60);
+  assert.equal(bar(), null);
+  await late.answer({ ids: [{ id: id(0), version: 1 }] });
+  await pass(60);
+  assert.equal(bar(), null);
+  await page.end();
+});

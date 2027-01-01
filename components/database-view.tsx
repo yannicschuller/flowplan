@@ -1673,6 +1673,12 @@ function DatabaseViewBody({
   const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
   const sprints = data.database.settings?.sprints;
   const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.stale, view, appliedQuery, searchField);
+  // What the records shown were found by. Picked among those of the search or
+  // filter before, a record is not picked any more once the new ones are there.
+  const foundBy = JSON.stringify([view.id, recordsQuery, recordsIn, effectiveFilterGroup(recordsView)]);
+  const foundByNow = useRef(foundBy);
+  foundByNow.current = foundBy;
+  useEffect(() => setSelection(new Map()), [foundBy]);
   const shown = useMemo(
     () =>
       !paging.ready && !paging.stale ? [] : queryRows(
@@ -2702,7 +2708,7 @@ function DatabaseViewBody({
     if (!paging.window) return setSelection(new Map(shown.map((r) => [r.id, r.version])));
     void paging
       .selectAll()
-      .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+      .then((ids) => foundByNow.current === foundBy && setSelection(new Map(ids.map((r) => [r.id, r.version]))))
       .catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   // What this person may change (lib/record-rights.ts), also of properties
@@ -6496,7 +6502,7 @@ function DatabaseViewBody({
                   {t("Auswahl aufheben", "Clear selection")}
                 </button>
               ) : (
-                <button type="button" className="text-button" disabled={bulkBusy} onClick={selectWholeView}>
+                <button type="button" className="text-button" disabled={bulkBusy || paging.stale} onClick={selectWholeView}>
                   {t(`Alle ${shownCount.toLocaleString(LOCALE_TAG)} auswählen`, `Select all ${shownCount.toLocaleString(LOCALE_TAG)}`)}
                 </button>
               )}
