@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 // The top bar of an open page (components/workspace-app.tsx): on phones
 // (≤ 767 px) it holds the sidebar button, the title and ⋯; favourite
@@ -40,4 +40,15 @@ export async function menuLevel(page: Page, level = "Mehr") {
   await page.mouse.move(0, 0);
   await page.getByRole("menuitem", { name: level, exact: true }).focus();
   await page.keyboard.press("ArrowRight");
+}
+
+// Escape goes one level back at a time (#2081): out of the level, to the entry
+// that opened it, then out of the menu.
+export async function leaveMenuLevel(page: Page, level = "Mehr") {
+  await page.keyboard.press("Escape");
+  const sheet = (page.viewportSize()?.width ?? 1440) <= 600;
+  await expect(page.getByRole("menuitem", { name: sheet ? `${level} …` : level, exact: true })).toBeFocused();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 }

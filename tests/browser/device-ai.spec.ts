@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -183,7 +183,7 @@ test("where the device cannot and the server has no AI, AI stays hidden; the set
   await expect(page.getByRole("menuitem", { name: "Exportieren" })).toBeVisible();
   await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Mit KI zusammenfassen" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
   expect((await deviceCalls(page)).length).toBe(0);
   await page.goto("/#settings/ai");
   const group = page.locator("#ai-device");

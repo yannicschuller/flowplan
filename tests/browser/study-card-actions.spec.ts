@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // Card actions and deck options of flashcards (#811): in the focus mode by
 // key (desktop) or from the card menu (phone) – bury, flag, card info,
@@ -116,8 +116,7 @@ test("card actions in the focus mode by key or menu, with undo and the card info
   await focus.getByRole("button", { name: "Kartenaktionen" }).click();
   await menuLevel(page, "Markierung");
   await expect(page.getByRole("menuitemcheckbox", { name: /^Grün/ })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await leaveMenuLevel(page, "Markierung");
   await expect(focus).toBeVisible();
 
   // The card info: state and history, above the session; Escape closes only it.

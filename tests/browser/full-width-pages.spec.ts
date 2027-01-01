@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // "Seiten in voller Breite anzeigen" (#257, Settings → Appearance →
 // Editor): every page at full width for this person, from the first paint
@@ -79,7 +79,7 @@ test("all pages at full width for this person, without a jump; the page's switch
   await expect(item).toBeChecked();
   await expect(item).toContainText("Deine Einstellung");
   await expect(item).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page, "Darstellung");
   // The page itself is unchanged – it stays narrow for everyone else.
   expect((await (await page.request.get(`/api/pages/${doc.id}`)).json()).page.full_width).toBeFalsy();
 

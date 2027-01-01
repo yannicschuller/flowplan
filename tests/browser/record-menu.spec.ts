@@ -64,6 +64,9 @@ test("the same record has the same entries in the same order in the view and ope
     await recordMore(page);
     await expect(sheet.getByRole("button", { name: "Zurück", exact: true })).toBeVisible();
     openRare = await texts(sheet.locator(".phone-row-label"));
+    // Escape leaves the level, not the sheet.
+    await page.keyboard.press("Escape");
+    await expect(sheet.getByRole("button", { name: "Mehr …", exact: true })).toBeFocused();
   } else {
     await record.getByRole("button", { name: "Weitere Aktionen" }).click();
     openFirst = await texts(page.getByRole("menu").first().locator("[role^=menuitem]"));

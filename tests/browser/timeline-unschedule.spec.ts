@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // #970: a scheduled bar dragged back into the timeline's title column loses
 // its period (start and end emptied) and its row shows "Ohne gültigen
@@ -124,7 +124,7 @@ test("a bar dragged into the title column is unscheduled; Rückgängig restores 
   await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: "QR-Code", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Termin entfernen" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
   expect(errors).toEqual([]);
 });
 
@@ -166,7 +166,7 @@ test("the date dialog unschedules too (phones); readers cannot", async ({ page }
   await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: "QR-Code", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Termin entfernen" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
   expect(await f.period(f.rows.a.id)).toBe(`${key(f.first)}..${key(f.first + 3)}`);
 });
 

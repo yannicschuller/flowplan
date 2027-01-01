@@ -67,12 +67,14 @@ export function ContextMenu(props: ContextMenuProps) {
 // At the pointer: arrow keys, Home and End move; Escape, Tab, scrolling or a
 // click elsewhere close it. The focus goes back to where it was, unless the
 // chosen entry or the caller moved it. A second level opens on pointing at
-// its entry, a click, Right or Enter; Left and Escape close it alone.
+// its entry, a click, Right or Enter; Left and Escape close it alone, also
+// while the pointer opened it and the focus is still on its entry.
 function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyOpener }: ContextMenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const back = useRef(onClose);
   const [level, setLevel] = useState<{ index: number; entry: HTMLElement; focus: boolean } | null>(null);
   const keyHints = useKeyboardHints();
   const hover = useRef(0);
@@ -82,9 +84,9 @@ function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyO
     const opened = Date.now();
     const scrolled = (e: Event) => Date.now() - opened > 300 && !root.current?.contains(e.target as Node) && shut();
     const away = (e: Event) => !root.current?.contains(e.target as Node) && !button?.contains(e.target as Node) && shut();
-    // Not the Escape that closed the second level (React listens on the
-    // document as well, so stopping it there is not enough).
-    const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && shut();
+    // With the focus elsewhere. Not the Escape the menu took itself (React
+    // listens on the document as well, so stopping it there is not enough).
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && back.current();
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);
     window.addEventListener("scroll", scrolled, true);
@@ -109,6 +111,7 @@ function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyO
     level?.entry.focus({ preventScroll: true });
     setLevel(null);
   };
+  back.current = level ? closeLevel : onClose;
   useBackLayer(level !== null, closeLevel);
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // Closed before the browser moves on: Tab goes on from where the menu
@@ -117,10 +120,12 @@ function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyO
     // The keys lead now, not where the pointer happens to rest.
     window.clearTimeout(hover.current);
     const inLevel = e.currentTarget !== menu.current;
-    if (inLevel && (e.key === "ArrowLeft" || e.key === "Escape")) {
+    // Here and not only on the document: a dialog around the menu marks its
+    // Escape as taken (keepDialogForLayer).
+    if (e.key === "Escape" || (inLevel && e.key === "ArrowLeft")) {
       e.preventDefault();
       e.stopPropagation();
-      return closeLevel();
+      return back.current();
     }
     const items = menuItems(e.currentTarget);
     const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);

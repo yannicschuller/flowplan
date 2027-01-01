@@ -34,7 +34,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Accept / decline an incoming [call](/calls#calls-in-the-chat), also while typing {since=0.18.0} |
 | – | Light or dark theme (no default, you can set one) |
-| <kbd>Esc</kbd> | Close a dialog, menu or the search |
+| <kbd>Esc</kbd> | Close a dialog, menu or the search; from a submenu, first back to its entry {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo a deletion, move or bulk edit while the **Undo** notice shows (outside text fields; in the editor: the last input) |
 
 Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kbd> can be changed, see [Your own shortcuts](#your-own-shortcuts).

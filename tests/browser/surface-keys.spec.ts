@@ -274,6 +274,13 @@ test("notebook: the overview's tools are in the Tab order, the menu key opens a 
   await page.keyboard.press("Escape");
   await expect(level).toHaveCount(0);
   await expect(more).toBeFocused();
+  // Opened by pointing at it, with the focus still on its entry: the same.
+  await more.hover();
+  await expect(level).toBeVisible();
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(level).toHaveCount(0);
+  await expect(more).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(overview).toBeVisible();

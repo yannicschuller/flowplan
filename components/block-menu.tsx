@@ -463,6 +463,13 @@ export function BlockMenu({
         title={current.title}
         className={`block-menu-sheet ${className}`}
         onClose={() => onClose("escape")}
+        // The sheet hears Escape before the entries do: one level back, once.
+        onEscapeKeyDown={(e) => {
+          if (!back) return;
+          e.preventDefault();
+          e.stopPropagation();
+          back();
+        }}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >

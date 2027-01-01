@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { menuLevel } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel } from "./page-top-bar";
 
 // #417: the storage budget per device, persistent storage, the storage per
 // space and "Keep offline" for a space – its records are stored without
@@ -64,13 +64,13 @@ test("offline settings: budget, persistent storage, storage per space and keepin
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
   await menuLevel(page);
   await expect(page.getByRole("menuitemcheckbox", { name: /Offline behalten/ })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await menuLevel(page);
   const pageItem = page.getByRole("menuitemcheckbox", { name: /Offline behalten/ });
   await expect(pageItem).toHaveAttribute("aria-checked", "true");
   await expect(pageItem).toContainText("Der ganze Bereich wird offline behalten.");
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
 
   // Switched off from the space's menu: the record goes with the next refresh.
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();

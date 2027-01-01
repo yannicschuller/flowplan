@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { leaveMenuLevel } from "./page-top-bar";
 
 // The order of pages in the sidebar's tree without dragging (#2033): "Nach
 // oben"/"Nach unten" in the page's menu, under "Mehr", and
@@ -101,8 +102,8 @@ test("pages change places by their menu and with Alt + arrow, the focus stays on
   await favourite.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Unterseite hinzufügen …", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Nach oben", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  // Opened with the mouse, too: Escape closes the level alone first.
+  await leaveMenuLevel(page);
 
   // Who may only read moves nothing.
   await page.context().clearCookies();

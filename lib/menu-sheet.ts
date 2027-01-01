@@ -12,3 +12,8 @@ export function menuSheetTitle(
   }
   return fallback;
 }
+
+// Escape closes one level of a menu at a time. The sheet's close button and
+// swiping it down are an Escape as well (components/menu-sheet-chrome.tsx),
+// one that closes the whole menu.
+export const wholeMenu = new WeakSet<Event>();

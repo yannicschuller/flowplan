@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { menuLevel, openPageMenu } from "./page-top-bar";
+import { leaveMenuLevel, menuLevel, openPageMenu } from "./page-top-bar";
 
 // On a phone the page's top bar holds the sidebar button, the title and ⋯
 // (components/workspace-app.tsx); follow, favourite and share are at the top
@@ -77,7 +77,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await expect(bell).toHaveAttribute("aria-checked", "false");
   await bell.click();
   await expect(bell).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
+  await leaveMenuLevel(page);
   // "Umbenennen …" asks for the name.
   await openPageMenu(page);
   await menu.getByRole("menuitem", { name: "Umbenennen …" }).click();
