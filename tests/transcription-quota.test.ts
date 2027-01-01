@@ -466,8 +466,15 @@ test("WHISPER_UPLOAD_MAX_MB: larger recordings go in parts one after another, th
   };
   const before = seen.length;
   // 10 s = 320 KB; the limit leaves ~88 KB per part.
-  const result = await transcribe(new Blob([wav(10)], { type: "audio/wav" }), "lang.wav");
+  // What is said about the progress fails: the transcript does not.
+  const said: number[] = [];
+  const onPart = async (done: number) => {
+    said.push(done);
+    throw new Error("database is locked");
+  };
+  const result = await transcribe(new Blob([wav(10)], { type: "audio/wav" }), "lang.wav", { onPart });
   const sent = seen.slice(before);
+  assert.deepEqual(said, sent.map((_, i) => i));
   assert.ok(sent.length >= 3);
   assert.ok(sent.every((s) => s.file.length <= 0.15 * 1024 * 1024));
   assert.equal(result.segments.length, sent.length);

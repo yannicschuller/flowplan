@@ -515,7 +515,8 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   try {
     const done: { transcript: Transcript; start: number }[] = [];
     for (const [i, part] of parts.entries()) {
-      await options.onPart?.(i, parts.length);
+      // Saying how far it is does not stop it.
+      await options.onPart?.(i, parts.length).catch(() => {});
       const partName = parts.length > 1 ? name.replace(/(\.\w+)?$/, (ext) => `-${i + 1}${ext || ""}`) : name;
       done.push({ transcript: await transcribeOne(url, provider, part.blob, partName, options), start: part.start });
     }
