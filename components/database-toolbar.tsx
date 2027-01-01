@@ -188,38 +188,43 @@ export function DatabaseToolbarChips({
           )}
         </ChipPopover>
       )}
-      {propertiesShown && (
-        <ChipPopover
-          icon={<Columns size={15} />}
-          label={properties.label}
-          name={name(t("Eigenschaften", "Properties"), properties)}
-          active={properties.active}
-          panelLabel={t("Sichtbare Eigenschaften", "Visible properties")}
-        >
-          {(close) => (
-            <PropertiesChipBody
-              view={view}
-              fields={fields}
-              editable={editable}
-              updateView={updateView}
-              onConfigure={() => {
-                close();
-                onConfigure();
-              }}
-            />
+      {/* One piece of the row: the icon alone never goes to a line of its own (#2081). */}
+      {(propertiesShown || editable) && (
+        <div className="toolbar-chip-pair">
+          {propertiesShown && (
+            <ChipPopover
+              icon={<Columns size={15} />}
+              label={properties.label}
+              name={name(t("Eigenschaften", "Properties"), properties)}
+              active={properties.active}
+              panelLabel={t("Sichtbare Eigenschaften", "Visible properties")}
+            >
+              {(close) => (
+                <PropertiesChipBody
+                  view={view}
+                  fields={fields}
+                  editable={editable}
+                  updateView={updateView}
+                  onConfigure={() => {
+                    close();
+                    onConfigure();
+                  }}
+                />
+              )}
+            </ChipPopover>
           )}
-        </ChipPopover>
-      )}
-      {editable && (
-        <button
-          type="button"
-          className="toolbar-chip toolbar-chip-icon"
-          title={t("Ansicht und Eigenschaften", "View and properties")}
-          aria-label={t("Ansicht und Eigenschaften", "View and properties")}
-          onClick={onConfigure}
-        >
-          <SlidersHorizontal size={16} />
-        </button>
+          {editable && (
+            <button
+              type="button"
+              className="toolbar-chip toolbar-chip-icon"
+              title={t("Ansicht und Eigenschaften", "View and properties")}
+              aria-label={t("Ansicht und Eigenschaften", "View and properties")}
+              onClick={onConfigure}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+          )}
+        </div>
       )}
     </>
   );
