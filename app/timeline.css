@@ -260,20 +260,21 @@
     width: var(--control-touch);
     height: var(--control-touch);
   }
-  .timeline-grid:has(.timeline-outline) {
+  /* (.is-outlined: a long timeline out of sight has no line in the page.) */
+  .timeline-grid:is(.is-outlined, :has(.timeline-outline)) {
     --timeline-label: 226px;
     width: calc(226px + var(--timeline-width));
   }
 }
 @media (pointer: coarse) and (max-width: 650px) {
-  .timeline-grid:has(.timeline-outline) {
+  .timeline-grid:is(.is-outlined, :has(.timeline-outline)) {
     --timeline-label: 170px;
     width: calc(170px + var(--timeline-width));
   }
 }
 @container main (max-width: 650px) {
   @media (pointer: coarse) {
-    .timeline-grid:has(.timeline-outline) {
+    .timeline-grid:is(.is-outlined, :has(.timeline-outline)) {
       --timeline-label: 170px;
       width: calc(170px + var(--timeline-width));
     }

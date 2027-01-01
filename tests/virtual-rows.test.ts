@@ -3,7 +3,7 @@
 // and the runs to draw with the kept rows (focused, edited, open).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowOffsets, rowRange, rowRuns } from "../lib/virtual-rows";
+import { linksPassing, rowOffsets, rowRange, rowRuns } from "../lib/virtual-rows";
 
 test("the rows' tops add up their heights", () => {
   const offsets = rowOffsets(4, (i) => (i === 2 ? 60 : 30));
@@ -34,4 +34,20 @@ test("kept rows are drawn beside the window in whole pairs, merged where they to
   // Kept rows not loaded (beyond the count) are left out; so is an empty window.
   assert.deepEqual(rowRuns(0, 0, [12_000, 7], 10_000), [[6, 8]]);
   assert.deepEqual(rowRuns(9990, 10_050, [], 10_001), [[9990, 10_001]]);
+});
+
+test("a long timeline's arrows: those that end at a drawn line or pass the drawn ones by", () => {
+  const index = new Map(Array.from({ length: 1000 }, (_, i) => [`r${i}`, i]));
+  const link = (from: string, to: string) => ({ from, to });
+  const inside = link("r101", "r102"),
+    into = link("r4", "r110"),
+    out = link("r130", "r900"),
+    past = link("r3", "r800"),
+    // Backwards: the line further down is the one waited for.
+    back = link("r700", "r5");
+  assert.deepEqual(linksPassing([inside, into, out, past, back, link("r1", "r2"), link("r99", "r3"), link("r140", "r141")], index, 100, 140), [inside, into, out, past, back]);
+  // The first line drawn counts, the one after the last does not.
+  assert.deepEqual(linksPassing([link("r1", "r100"), link("r140", "r500")], index, 100, 140), [link("r1", "r100")]);
+  // A line that is not in the list (gone since) has no arrow.
+  assert.deepEqual(linksPassing([link("r101", "gone")], index, 100, 140), []);
 });

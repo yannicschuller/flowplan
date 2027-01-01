@@ -1,5 +1,6 @@
 "use client";
-// The rows of a long table, drawn only in and near the visible part (#1417):
+// The rows of a long table or the lines of a long timeline
+// (components/database-timeline.tsx), drawn only in and near the visible part (#1417):
 // a table of 10,000 records keeps a few dozen rows in the page, whatever
 // scrolls it (the page, a document with the table inline, a split view's
 // frame, a dialog). Spacer rows above and below stand for the others, so
@@ -24,8 +25,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { flushSync } from "react-dom";
 import { rowOffsets, rowRange, rowRuns } from "@/lib/virtual-rows";
 
-// Tables with at least this many records draw only the visible ones; all
-// others keep drawing their rows in steps (MoreRows, components/database-view.tsx).
+// Tables and timelines with at least this many records draw only the visible
+// ones; shorter tables keep drawing their rows in steps (MoreRows,
+// components/database-view.tsx), shorter timelines all their lines.
 export const VIRTUAL_MIN = 1000;
 // A row's height until one is measured, and the rows drawn before then.
 const ESTIMATE = 45;
@@ -37,11 +39,13 @@ export const PRINT_ROWS_MAX = 1000;
 const ROUNDS = 10;
 
 type Instance = {
-  /** Draws up to `limit` rows whatever is visible (0: no longer). */
-  all: (limit: number) => void;
+  /** Draws the rows to print, whatever is visible (false: no longer). */
+  all: (on: boolean) => void;
   reveal: (key: string) => boolean;
   anchor: () => Element | null;
   keys: () => string[];
+  /** The keys that are records (a timeline has lines of groups as well). */
+  records: () => string[];
   /** Whether this list draws the row element. */
   has: (row: Element) => boolean;
   /** The element of a row, drawn if it is not. */
@@ -75,11 +79,11 @@ export const virtualDrawn = () => drawn;
 export function withAllRows<T>(root: Element, copy: () => T): T {
   const list = listsIn(root);
   if (!list.length) return copy();
-  flushSync(() => list.forEach((i) => i.all(PRINT_ROWS_MAX)));
+  flushSync(() => list.forEach((i) => i.all(true)));
   try {
     return copy();
   } finally {
-    list.forEach((i) => i.all(0));
+    list.forEach((i) => i.all(false));
   }
 }
 
@@ -89,10 +93,10 @@ export function revealRow(root: Element | null | undefined, key: string) {
   for (const i of listsIn(root)) if (i.reveal(key)) return;
 }
 
-/** The rows' keys of the lists inside `root` in the order of the page, drawn or not (null: no such list). */
+/** The records of the lists inside `root` in the order of the page, drawn or not (null: no such list). */
 export function virtualKeys(root: Element | null | undefined): string[] | null {
   const lists = root ? listsIn(root) : [];
-  return lists.length ? lists.flatMap((i) => i.keys()) : null;
+  return lists.length ? lists.flatMap((i) => i.records()) : null;
 }
 
 /**
@@ -161,8 +165,20 @@ function restAnchoring(el: HTMLElement) {
   );
 }
 
-// `held`: the keys drawn beside the window (the focused row, a held one).
+// `held`: the keys drawn beside the window (the focused row, a held one),
+// one per line.
 type Window = { start: number; end: number; held: string };
+
+/** What a list draws, and where its rows are, the others too (`onDraw`). */
+export type DrawnList = {
+  // The rows near the visible part, [start, end).
+  start: number;
+  end: number;
+  index: ReadonlyMap<string, number>;
+  // Row i reaches from offsets[i] to offsets[i + 1] below `top`.
+  offsets: Float64Array;
+  top: Element;
+};
 
 export function VirtualRows({
   keys,
@@ -173,13 +189,19 @@ export function VirtualRows({
   onNeed,
   first = FIRST,
   notPrinted,
+  estimate = ESTIMATE,
+  printed = PRINT_ROWS_MAX,
+  records = keys,
+  onDraw,
 }: {
   // The rows' keys (record ids), in order; only these can be drawn.
   keys: string[];
   // How many rows the list stands for (more than `keys` while a window loads).
   total?: number;
   render: (index: number) => ReactNode;
-  colSpan: number;
+  // The columns of a table, whose rows are marked with `data-row-id`.
+  // Without: the lines of a timeline, each a <div data-line-id>.
+  colSpan?: number;
   keep?: (string | null | undefined)[];
   onNeed?: (count: number) => void;
   // How many rows to draw before anything is measured (fewer for a group
@@ -187,36 +209,43 @@ export function VirtualRows({
   first?: number;
   // The line after the last printed row when there are more than are printed.
   notPrinted?: (count: number) => ReactNode;
+  // A row's height until one is measured.
+  estimate?: number;
+  // How many rows are printed at most.
+  printed?: number;
+  // The keys that are records, when some are not.
+  records?: string[];
+  // Told after other rows are drawn or the rows' places changed, before the
+  // page is painted.
+  onDraw?: (list: DrawnList) => void;
 }) {
-  const top = useRef<HTMLTableRowElement>(null);
-  const bottom = useRef<HTMLTableRowElement>(null);
+  // The attribute with a row's key.
+  const mark = colSpan === undefined ? "lineId" : "rowId";
+  const top = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLElement>(null);
   const heights = useRef(new Map<string, number>());
   const [measured, setMeasured] = useState(0);
   const [range, setRange] = useState<Window>(() => ({ start: 0, end: Math.min(total, first), held: "" }));
   const [all, setAll] = useState(0);
   const average = useRef(0);
+  const made = useRef<{ render: unknown; rows: Map<number, ReactNode> }>({ render: null, rows: new Map() });
   const count = Math.max(total, keys.length);
   const index = useMemo(() => new Map(keys.map((k, i) => [k, i])), [keys]);
   const offsets = useMemo(() => {
-    if (!average.current && heights.current.size) {
-      let sum = 0;
-      for (const h of heights.current.values()) sum += h;
-      average.current = sum / heights.current.size;
-    }
-    const other = average.current || ESTIMATE;
+    const other = average.current || estimate;
     return rowOffsets(count, (i) => (i < keys.length && heights.current.get(keys[i])) || other);
     // `measured` counts the heights' changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys, count, measured]);
-  const live = useRef({ offsets, keys, index, count });
-  live.current = { offsets, keys, index, count };
+  const live = useRef({ offsets, keys, index, count, records, printed, onDraw });
+  live.current = { offsets, keys, index, count, records, printed, onDraw };
   const clip = useRef<HTMLElement[] | null>(null);
   // The first row in view and where it is, noted before the list draws other rows or other heights.
   const pin = useRef<{ row: Element; top: number; scroll: number } | null>(null);
   const drawnRows = () => {
     const list: HTMLElement[] = [];
     for (let el = top.current?.nextElementSibling; el && el !== bottom.current; el = el.nextElementSibling)
-      if ((el as HTMLElement).dataset.rowId) list.push(el as HTMLElement);
+      if ((el as HTMLElement).dataset[mark]) list.push(el as HTMLElement);
     return list;
   };
   const scrollTop = () => (clip.current && scroller(clip.current)?.scrollTop) ?? window.scrollY;
@@ -251,9 +280,9 @@ export function VirtualRows({
     const next = rowRange(live.current.offsets, band.top - listTop - margin, band.bottom - listTop + margin);
     // The focused row of this list stays drawn (an open editor, a lifted
     // handle), a dragged one too.
-    const focused = document.activeElement?.closest<HTMLElement>("[data-row-id]");
-    const beside = [focused && focused.parentElement === anchor.parentElement ? focused.dataset.rowId : null, held, wanted.current];
-    const now = beside.filter((k) => k && live.current.index.has(k)).join(" ");
+    const focused = document.activeElement?.closest<HTMLElement>(mark === "rowId" ? "[data-row-id]" : "[data-line-id]");
+    const beside = [focused && focused.parentElement === anchor.parentElement ? focused.dataset[mark] : null, held, wanted.current];
+    const now = beside.filter((k) => k && live.current.index.has(k)).join("\n");
     if (range.start === next.start && range.end === next.end && range.held === now) return;
     note();
     setRange({ ...next, held: now });
@@ -268,14 +297,23 @@ export function VirtualRows({
     if (rounds.current > ROUNDS) return void requestAnimationFrame(() => update.current());
     let changed = false;
     for (const el of drawnRows()) {
-      const key = el.dataset.rowId!;
+      const key = el.dataset[mark]!;
+      // A line of a timeline on its way in or out (useOutline()) is not as high as it will be.
+      if (el.dataset.folding !== undefined) continue;
       // A drag renders the view on its way: only rows not measured yet.
       if (held && heights.current.has(key)) continue;
-      const h = el.getBoundingClientRect().height;
-      if (h > 0 && Math.abs((heights.current.get(key) ?? -1) - h) > 0.5) {
+      const h = el.getBoundingClientRect().height,
+        known = heights.current.get(key);
+      if (h > 0 && Math.abs((known ?? -1) - h) > 0.5) {
         heights.current.set(key, h);
-        changed = true;
+        // As high as it was taken to be: nothing moves, nothing to draw again.
+        changed ||= known !== undefined || Math.abs((average.current || estimate) - h) > 0.01;
       }
+    }
+    if (!average.current && heights.current.size) {
+      let sum = 0;
+      for (const h of heights.current.values()) sum += h;
+      average.current = sum / heights.current.size;
     }
     for (let el: Element | null = top.current; el; el = el === bottom.current ? null : el.nextElementSibling)
       if (el.classList.contains("virtual-spacer")) spacers.current?.observe(el);
@@ -285,6 +323,9 @@ export function VirtualRows({
       setMeasured((m) => m + 1);
     } else update.current();
   });
+  useLayoutEffect(() => {
+    if (top.current) live.current.onDraw?.({ start: all ? 0 : range.start, end: all ? count : range.end, index, offsets, top: top.current });
+  }, [range, all, count, index, offsets]);
   useEffect(() => {
     drawn++;
   }, [range, all, measured]);
@@ -312,15 +353,16 @@ export function VirtualRows({
     if (bottom.current) gaps?.observe(bottom.current);
     const drawnRow = (key: string) => {
       for (let el = top.current?.nextElementSibling; el && el !== bottom.current; el = el.nextElementSibling)
-        if ((el as HTMLElement).dataset.rowId === key) return el as HTMLElement;
+        if ((el as HTMLElement).dataset[mark] === key) return el as HTMLElement;
       return null;
     };
     const instance: Instance = {
-      all: setAll,
+      all: (on) => setAll(on ? live.current.printed : 0),
       anchor: () => top.current,
       keys: () => live.current.keys,
+      records: () => live.current.records,
       update: schedule,
-      has: (row) => !!row.parentElement && row.parentElement === top.current?.parentElement && drawnRow((row as HTMLElement).dataset.rowId || "") === row,
+      has: (row) => !!row.parentElement && row.parentElement === top.current?.parentElement && drawnRow((row as HTMLElement).dataset[mark] || "") === row,
       element: (i) => {
         const key = live.current.keys[i];
         const there = drawnRow(key);
@@ -356,18 +398,21 @@ export function VirtualRows({
       document.removeEventListener("focusin", schedule);
       instances.delete(instance);
     };
-  }, []);
+  }, [mark]);
   // A window of a large database: more records as the drawn rows near the loaded end.
   const end = range.end;
   useEffect(() => {
     if (onNeed && total > keys.length && end > keys.length - 20) onNeed(Math.min(total, end + 200));
   }, [onNeed, total, keys.length, end]);
 
-  const spacer = (height: number, key: string, ref?: Ref<HTMLTableRowElement>, loading = false) => (
-    <tr key={key} ref={ref} className={`virtual-spacer${loading ? " virtual-spacer-loading" : ""}`} aria-hidden="true">
-      <td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
-    </tr>
-  );
+  const spacer = (height: number, key: string, ref?: Ref<HTMLElement>, loading = false) =>
+    colSpan === undefined ? (
+      <div key={key} ref={ref as Ref<HTMLDivElement>} className="virtual-spacer" aria-hidden="true" style={{ height }} />
+    ) : (
+      <tr key={key} ref={ref as Ref<HTMLTableRowElement>} className={`virtual-spacer${loading ? " virtual-spacer-loading" : ""}`} aria-hidden="true">
+        <td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
+      </tr>
+    );
   if (all)
     return (
       <>
@@ -377,13 +422,23 @@ export function VirtualRows({
         {spacer(0, "virtual-bottom", bottom)}
       </>
     );
-  const kept = [...keep, ...range.held.split(" ")].flatMap((k) => (k && index.has(k) ? [index.get(k)!] : []));
+  const kept = [...keep, ...range.held.split("\n")].flatMap((k) => (k && index.has(k) ? [index.get(k)!] : []));
+  // While the list scrolls, only the rows coming in are drawn: the others
+  // are as they were as long as the view has not rendered anew.
+  const before = made.current.render === render ? made.current.rows : null,
+    now = new Map<number, ReactNode>();
+  made.current = { render, rows: now };
+  const rowAt = (i: number) => {
+    const row = before?.get(i) ?? render(i);
+    now.set(i, row);
+    return row;
+  };
   // Only loaded rows are drawn; the others are in the spacer below.
   const runs = rowRuns(range.start, Math.min(range.end, keys.length), kept, keys.length);
   const out: ReactNode[] = [spacer(runs.length ? offsets[runs[0][0]] : 0, "virtual-top", top)];
   runs.forEach(([from, to], n) => {
     if (n > 0) out.push(spacer(offsets[from] - offsets[runs[n - 1][1]], `virtual-gap-${from}`));
-    for (let i = from; i < to; i++) out.push(render(i));
+    for (let i = from; i < to; i++) out.push(rowAt(i));
   });
   const last = runs.length ? runs[runs.length - 1][1] : 0;
   out.push(spacer(offsets[count] - offsets[last], "virtual-bottom", bottom, total > keys.length && last === keys.length));

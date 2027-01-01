@@ -643,20 +643,24 @@ export type MeasuredLink = {
 export type ArrowObstacle = { x: number; y: number; width: number; height: number };
 type BoxOf = (el: HTMLElement, origin: DOMRect) => { x: number; y: number };
 const round = (n: number) => Math.round(n * 10) / 10;
-// The bars of the lines (`data-line-id` on .timeline-entry) the links join.
+// The bars of the lines (`data-line-id` on .timeline-entry) the links join;
+// `undrawn` says where the bar of a line is that is not in the page (a long
+// timeline draws only the lines near the visible part).
 export function measureLinks(
   root: HTMLElement,
   links: { key: string; from: string; to: string; conflict: boolean; critical: boolean; fresh?: boolean }[],
   boxOf: BoxOf,
+  undrawn?: (id: string) => ArrowBox | null | undefined,
 ): MeasuredLink[] {
   if (!links.length) return [];
   const origin = root.getBoundingClientRect();
+  const lines = new Map([...root.querySelectorAll<HTMLElement>(":scope > [data-line-id]")].map((el) => [el.dataset.lineId, el]));
   const boxes = new Map<string, ArrowBox | null | undefined>();
   const bar = (id: string) => {
     if (boxes.has(id)) return boxes.get(id);
-    const line = root.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(id)}"]`);
+    const line = lines.get(id);
     const el = line?.querySelector<HTMLElement>(":scope > .timeline-lane > .timeline-range");
-    let value: ArrowBox | null | undefined = line ? null : undefined;
+    let value: ArrowBox | null | undefined = line ? null : undrawn?.(id);
     if (el) {
       const at = boxOf(el, origin);
       value = { left: round(at.x), right: round(at.x + el.offsetWidth), top: round(at.y), height: el.offsetHeight };
@@ -843,6 +847,7 @@ export function OffscreenChip({
 // arrows are measured again on every frame meanwhile (`onFrame`). Instant
 // when `motion()` says no (reduced motion) or many rows change at once.
 const FOLD_MS = 220;
+const FOLD_ROWS = 150;
 const FOLD_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 export function useOutline({
   storageId,
@@ -850,10 +855,13 @@ export function useOutline({
   motion,
   lines,
   onFrame,
+  most = FOLD_ROWS,
 }: {
   storageId?: string;
   grid: React.RefObject<HTMLElement | null>;
   motion: () => boolean;
+  // How many rows move at most; with more the change is instant.
+  most?: number;
   // The line ids shown for a collapsed set.
   lines: (collapsed: ReadonlySet<string>) => string[];
   onFrame: () => void;
@@ -886,7 +894,7 @@ export function useOutline({
       will = new Set(after);
     const gone = before.filter((id) => !will.has(id)),
       added = after.filter((id) => !was.has(id));
-    if (!root || !motion() || gone.length + added.length > 150 || typeof root.animate !== "function") {
+    if (!root || !motion() || gone.length + added.length > most || typeof root.animate !== "function") {
       commit(next);
       return;
     }
