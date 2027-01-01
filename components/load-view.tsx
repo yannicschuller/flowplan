@@ -9,6 +9,7 @@
 import { createElement, useCallback, useEffect, useState, type ComponentType } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { beginWork } from "@/lib/pending-work";
 import { STALE_CHUNK_EVENT } from "@/lib/stale-copy";
 import { wholeCatalog } from "@/lib/i18n-whole";
 import { ViewerFrame } from "./viewer-state";
@@ -73,6 +74,9 @@ function OnlineAgain({ onRetry }: { onRetry: () => void }) {
 // { withPage: true } for a part drawn on the server with a public page: its
 // texts came with the page (scripts/i18n.mjs DRAWN_WITH_PAGE). Every other
 // part waits for the whole catalogue there (lib/i18n-whole.ts).
+// Until it is there the line at the top edge shows when a press asked for it
+// and no placeholder stands in its place (lib/pending-work.ts); never for a
+// quiet one, nor for a viewer, whose frame has its own spinner.
 // Every part loaded on demand goes through it (tests/lazy-parts.test.ts): one
 // that does not takes the whole screen it stands in down with it, and not
 // even "Try again" there brings it back.
@@ -84,7 +88,8 @@ export function loadView<C extends ComponentType<never>>(load: () => Promise<{ d
     const [mod] = await Promise.all([load(), options.withPage ? undefined : wholeCatalog()]);
     return "default" in mod ? { default: mod.default as C } : { default: mod as C };
   };
-  return part().catch(async () => {
+  const done = options.quiet || options.viewer ? () => {} : beginWork();
+  const loading = part().catch(async () => {
     const failedOffline = !online();
     if (online()) {
       await wait(500);
@@ -148,4 +153,5 @@ export function loadView<C extends ComponentType<never>>(load: () => Promise<{ d
     }
     return { default: Unavailable as unknown as C };
   });
+  return loading.finally(done);
 }

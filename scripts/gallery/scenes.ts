@@ -3046,10 +3046,25 @@ const loadingScenes: Scene[] = [
       await holdLoading(page, ctx, /\/api\/chat\/messages\?/, `chat/${id}`, ".chat-main .skeleton-list");
     },
   },
+  {
+    // The share dialog's code, asked for by a press, never comes. The line
+    // gives up after 20 s (lib/pending-work.ts); the picture is taken sooner.
+    id: "loading-line",
+    group: "Pages",
+    title: "The line at the top edge while a dialog a press asked for still loads",
+    covers: ["components/progress-line.tsx", "app/progress-line.css", "components/load-view.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${ctx.ids.documentId}`);
+      await documentReady(page);
+      await page.route("**/_next/static/chunks/**", () => {});
+      await openShare(page, ctx);
+      await page.locator(".progress-line").waitFor();
+    },
+  },
 ];
 
 const pages: Scene[] = [
-  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
+  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css", "components/home/home.tsx"] },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["app/inbox.css"] },
   // The chat (#951): switched on for the seeded workspace first.
   {
@@ -5687,7 +5702,7 @@ const editorScenes: Scene[] = [
     id: "center-page",
     group: "Documents & editor",
     title: "Page opened in the middle",
-    covers: ["components/center-page.tsx"],
+    covers: ["components/center-page.tsx", "components/split-pane.tsx", "components/pane-page.ts"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ html: RICH_HTML, title: "Quick read" });
       await ctx.open(`?center=${id}#page=${ctx.ids.documentId}`);

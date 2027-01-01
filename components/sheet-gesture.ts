@@ -86,12 +86,12 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     sheet.style.setProperty("--sheet-pin-bottom", `${bottom}px`);
     sheet.setAttribute("data-sheet-moved", "");
   };
-  // The backdrop is blurred (.modal-overlay, backdrop-filter): WebKit
-  // composites the whole-screen blur again whenever that layer's opacity
-  // changes, every frame of a drag that follows the finger (#777). So the
-  // drag fades only an unfiltered scrim inside it – the tint, its own layer
-  // (data-sheet-scrim, --sheet-scrim) – while the blurred layer keeps its
-  // opacity; only a sheet that leaves fades it, once, with the leave.
+  // A backdrop with a filter (.modal-overlay, where it is blurred) is
+  // composited again by WebKit whenever its opacity changes, every frame of a
+  // drag that follows the finger (#777). So the drag fades only an unfiltered
+  // scrim inside it – the tint, its own layer (data-sheet-scrim,
+  // --sheet-scrim) – while the backdrop keeps its opacity; only a sheet that
+  // leaves fades it, once, with the leave.
   const apply = (y: number, transition = "", leaving = false) => {
     if (y) pin();
     sheet.style.transition = transition;

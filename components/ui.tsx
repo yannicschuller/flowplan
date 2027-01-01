@@ -698,7 +698,9 @@ async function stillProcessing(r: Response) {
     return false;
   }
 }
-// Answers kept for conditional requests (apiIfChanged): the last few URLs.
+// Answers kept for conditional requests (apiIfChanged): the last few URLs –
+// the workspace, the open page, up to three frames beside it, an open record.
+const TAGGED_MAX = 12;
 const tagged = new Map<string, { tag: string; data: unknown }>();
 // A GET the app repeats (the 10 s refresh): with the ETag of the last
 // answer; an unchanged one (304) returns the very same object, so state
@@ -709,6 +711,9 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   const r = await serverFetch(tr, url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
   if (r.status === 304 && known) {
     noticeBuild(r.headers);
+    // Still asked for: others go first.
+    tagged.delete(url);
+    tagged.set(url, known);
     return known.data as T;
   }
   const data = await readAnswer<T>(r, url, undefined);
@@ -716,7 +721,7 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   tagged.delete(url);
   if (tag) {
     tagged.set(url, { tag, data });
-    for (const key of tagged.keys()) if (tagged.size > 6) tagged.delete(key);
+    for (const key of tagged.keys()) if (tagged.size > TAGGED_MAX) tagged.delete(key);
   }
   return data;
 }

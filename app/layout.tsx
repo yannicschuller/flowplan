@@ -90,6 +90,7 @@ import "./flowlet-snapshots.css";
 import "./form-rich-text.css";
 import "./page-loading.css";
 import "./viewer-state.css";
+import "./progress-line.css";
 import "./ui-kit.css";
 import "./confirm-button.css";
 import "./sidebar.css";

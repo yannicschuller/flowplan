@@ -173,6 +173,7 @@ import { startTransition, useState, useEffect, useCallback, useDeferredValue, us
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
 import { leftOverMessage } from "@/lib/transfer-left-over";
+import { ProgressLine } from "./progress-line";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -574,7 +575,7 @@ const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder"
 const loadFolderView = () => import("./folder-view");
 const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const FolderDrop = dynamic(() => loadView(() => import("./folder-target-dialog").then((m) => m.FolderDrop)), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
+const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).
 const MediaLibrary = dynamic(() => loadView(() => import("./media-library").then((m) => ({ default: m.MediaLibrary }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
@@ -4149,8 +4150,8 @@ export default function WorkspaceApp({
   // The page that is opening, as the page tree knows it: its placeholder
   // has its kind's shape (#1354). The shape of each page opened is kept for
   // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
-  const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
-  const openingTitle = openingPage && titledPages.find((p) => p.id === openingPage.id)?.title;
+  const openingPage = screen === "page" && !data && pageId ? titledPages.find((p) => p.id === pageId) : undefined;
+  const openingTitle = openingPage?.title;
   // The page's name for its heading (screen readers), loaded or not.
   const headedPage = screen === "page" && pageId ? titledPages.find((p) => p.id === pageId) || (data?.page.id === pageId ? data.page : undefined) : undefined;
   const openPageTitle = headedPage ? headedPage.title.trim() || t("Ohne Titel", "Untitled") : t("Seite", "Page");
@@ -10138,6 +10139,7 @@ export default function WorkspaceApp({
                     reloadRef={reload}
                     workspaceId={boot.workspace.id}
                     cachePolicy={cachePolicy}
+                    live={live}
                     offlineQueue={offlineQueue}
                   />
                 );
@@ -11763,6 +11765,7 @@ export default function WorkspaceApp({
         onMenu={() => setNav((open) => !open)}
       />
       <Toaster />
+      <ProgressLine />
       <div className="upload-panels">
         {folderTrees.panel}
         <EncryptedTransfersHost />
@@ -11833,6 +11836,7 @@ export default function WorkspaceApp({
         onChanged={() => void refresh().catch(() => {})}
         workspaceId={boot.workspace.id}
         cachePolicy={cachePolicy}
+        live={live}
         offlineQueue={offlineQueue}
       />
     )}
