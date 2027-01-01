@@ -9225,7 +9225,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Moderation",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/whiteboard.tsx"],
+    covers: ["components/whiteboard/whiteboard.tsx", "components/whiteboard/render.tsx", "components/whiteboard/board-cursors.tsx", "components/whiteboard/board-timer.tsx"],
     steps: async (page) => {
       await button(page, "Facilitation").click();
       await waitDialog(page, "Facilitation");

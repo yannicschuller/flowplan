@@ -7,6 +7,7 @@ import type { WhiteboardItem } from "../../lib/whiteboard-model";
 import { forgetPen } from "../../lib/stylus";
 
 const g = globalThis as Record<string, unknown>;
+const { DOMRect } = win as unknown as { DOMRect: typeof globalThis.DOMRect };
 const server = { doc: new Y.Doc(), updates: [] as number[] };
 g.fetch = async (_url: string, init?: { body?: string }) => {
   const body = JSON.parse(init?.body || "null") as { action?: string; update?: string } | null;
@@ -17,7 +18,18 @@ g.fetch = async (_url: string, init?: { body?: string }) => {
   const state = Buffer.from(Y.encodeStateAsUpdate(server.doc)).toString("base64");
   return new Response(JSON.stringify({ state, presence: [] }), { headers: { "content-type": "application/json" } });
 };
-Object.assign((win as unknown as { SVGElement: { prototype: object } }).SVGElement.prototype, { setPointerCapture() {}, releasePointerCapture() {} });
+// The board's live channel: what others do reaches it with signal().
+type Channel = { onmessage?: (event: { data: string }) => void };
+let channel: Channel | null = null;
+g.EventSource = class implements Channel {
+  onmessage?: (event: { data: string }) => void;
+  readyState = 1;
+  constructor(url: string) {
+    if (url.includes("/cursors")) channel = this;
+  }
+  close() {}
+};
+Object.assign((win as unknown as { SVGElement: { prototype: object } }).SVGElement.prototype, { setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => new DOMRect(0, 0, 800, 600) });
 
 const { createElement: h } = await import("react");
 const { default: Whiteboard } = await import("../../components/whiteboard/whiteboard");
@@ -55,7 +67,16 @@ export async function openBoard(t: TestContext, items: Partial<WhiteboardItem>[]
     updates: () => server.updates,
     // One event, its effects included (`pointer` down, move, up, cancel).
     pointer: (type: string, x: number, y: number, more?: Record<string, unknown>) => act(async () => fire(`pointer${type}`, x, y, more)),
-    fire,
+    // A wheel turn (`ctrl`: zoom) and what comes over the live channel.
+    wheel: (x: number, y: number, ctrl = false) => act(async () => fire("wheel", 300, 300, { deltaX: x, deltaY: y, ctrlKey: ctrl, metaKey: false })),
+    // Somebody else changes the board: it is told and fetches the change.
+    change: async (edit: (doc: Y.Doc) => void) => {
+      edit(server.doc);
+      await act(async () => channel?.onmessage?.({ data: JSON.stringify({ type: "changed", from: "other" }) }));
+      await pass();
+    },
+    meta: (key: string) => server.doc.getMap("meta").get(key),
+    signal: (...data: object[]) => act(async () => data.forEach((d) => channel?.onmessage?.({ data: JSON.stringify(d) }))),
     tool: (name: string) =>
       act(async () => [...page.host.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.getAttribute("aria-label") || b.textContent) === name)!.click()),
   };

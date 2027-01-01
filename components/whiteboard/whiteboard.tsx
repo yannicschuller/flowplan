@@ -24,7 +24,7 @@ import dynamic from "next/dynamic";
 import { loadView } from "@/components/load-view";
 import { requestOpen } from "@/lib/open-place";
 import { subPageCreator } from "../sub-page-create";
-import { newPageCard, wheelScrollsCard, type CardView } from "@/lib/whiteboard-page-cards";
+import { fullPageCard, newPageCard, wheelScrollsCard, type CardView } from "@/lib/whiteboard-page-cards";
 import { cardStyleOf, cardStylePatch, isCardStyle } from "@/lib/whiteboard-pins";
 import {
   Eraser,
@@ -251,6 +251,10 @@ import { boardPalette } from "@/lib/whiteboard-display-colors";
 // Pen and highlighter, own colours, collapsible frames (#455).
 import { HIGHLIGHTER_COLORS, loadPenSettings, savePenSettings, strokeProps, type PenSettings } from "@/lib/whiteboard-pen";
 import { PenDraft, usePen } from "./pen-draft";
+import { BoardCursors, LaserTrails, usePresenterView, type Presence, type Trail } from "./board-cursors";
+import { TimerClock, timerLeft, useTimerRunning } from "./board-timer";
+import { liveValue } from "../live-value";
+import { keepSameItems } from "@/lib/whiteboard-same-items";
 import { ownColorProps, ownColorSet, ownColorsFor, withOwnColors, type OwnColorProp } from "@/lib/whiteboard-own-colors";
 import { FoldButton, useFrameFolding } from "./frame-collapse";
 // Mind maps (docs/specs/mind-maps.md): view, keyboard, controls (mindmap.tsx).
@@ -285,15 +289,6 @@ function EmojiLoading() {
 }
 const LOCAL = "local";
 const stampChoices = ["👍", "❤️", "⭐", "✅", "❓", "🔥", "💡", "🎉"];
-type Presence = {
-  user_id: string;
-  name: string;
-  x: number;
-  y: number;
-  laser?: boolean;
-  view?: { x: number; y: number; w: number; h: number };
-};
-type Trail = { x: number; y: number; t: number }[];
 const stored = (key: string, fallback: boolean) => {
   try {
     const v = localStorage.getItem(key);
@@ -394,19 +389,6 @@ const shapeNames: Record<ShapeKind, [string, string]> = {
   arrow: ["Pfeilform", "Arrow"],
   cloud: ["Wolke", "Cloud"],
 };
-const personColors = [
-  "#e03131",
-  "#1971c2",
-  "#2f9e44",
-  "#f08c00",
-  "#7048e8",
-  "#c2255c",
-];
-const colorFor = (id: string) =>
-  personColors[
-    [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) %
-      personColors.length
-  ];
 let clipboard: WhiteboardItem[] = [];
 // What the last copy wrote to the system clipboard (see pastesBoardItems).
 let clipboardCopy: BoardCopy | null = null;
@@ -581,8 +563,7 @@ export default function Whiteboard({
     [showComments, setShowComments] = useState(true),
     // The setup panel of a moderation tool: one at a time (facilitation.tsx).
     [toolPanel, setToolPanel] = useState<ToolPanel | null>(null),
-    [meta, setMeta] = useState<WhiteboardMeta>({}),
-    [now, setNow] = useState(() => Date.now());
+    [meta, setMeta] = useState<WhiteboardMeta>({});
   // Full screen covers the page (dialogs stay visible) and, where the
   // browser allows it, hides the browser interface too.
   async function toggleFullscreen() {
@@ -646,8 +627,8 @@ export default function Whiteboard({
     [editing, setEditing] = useState<string | null>(null),
     [view, setView] = useState<View>({ x: -80, y: -60, zoom: 1 }),
     [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null),
-    [presence, setPresence] = useState<Presence[]>([]),
-    [trails, setTrails] = useState<Map<string, Trail>>(new Map()),
+    [cursors] = useState(() => liveValue<Presence[]>([])),
+    [trails] = useState(() => liveValue(new Map<string, Trail>())),
     [guides, setGuides] = useState<Guide[]>([]),
     [snapGrid, setSnapGrid] = useState(() => stored("flowplan-board-snap", false)),
     // Snapping to other elements (#942), per person; Alt turns it off for a gesture.
@@ -826,7 +807,10 @@ export default function Whiteboard({
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setItems(pen.shown(read())));
+      frame = requestAnimationFrame(() => {
+        const now = pen.shown(read());
+        setItems((before) => keepSameItems(before, now));
+      });
     };
     itemsMap.observeDeep(update);
     const onUpdate = (_u: Uint8Array, origin: unknown) => {
@@ -1101,11 +1085,11 @@ export default function Whiteboard({
         if (kept.length) any = true;
         trailsRef.current.set(k, kept);
       }
-      setTrails(new Map(trailsRef.current));
+      trails.set(new Map(trailsRef.current));
       trailFrame.current = any ? requestAnimationFrame(tick) : 0;
     };
     trailFrame.current = requestAnimationFrame(tick);
-  }, []);
+  }, [trails]);
   const sendTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSent = useRef(0);
   // Whether anyone else has the board open (the stream's "audience" signal,
@@ -1143,7 +1127,7 @@ export default function Whiteboard({
   );
   useEffect(() => {
     const others = new Map<string, Presence>();
-    const publish = () => setPresence([...others.values()]);
+    const publish = () => cursors.set([...others.values()]);
     const take = (c: { userId: string; name: string; x: number; y: number; laser?: boolean; view?: Presence["view"] }) => {
       others.set(c.userId, { user_id: c.userId, name: c.name, x: c.x, y: c.y, laser: c.laser, view: c.view });
       if (c.laser) addTrail(c.userId, { x: c.x, y: c.y });
@@ -1224,7 +1208,7 @@ export default function Whiteboard({
         keepalive: true,
       }).catch(() => {});
     };
-  }, [pageId, guest, queueCursor]);
+  }, [pageId, guest, queueCursor, addTrail, cursors]);
 
   // ---- coordinates ----
   const toWorld = useCallback((clientX: number, clientY: number): Point => {
@@ -1747,9 +1731,9 @@ export default function Whiteboard({
       breakoutBack.current = null;
     }
   }, [breakoutFrame, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
-  const presenterCursor = presenter ? presence.find((p) => p.user_id === presenter.userId) : undefined;
+  const presenterView = usePresenterView(cursors, presenter?.userId);
   useEffect(() => {
-    const target = presenterCursor?.view;
+    const target = presenterView;
     if (!target || amPresenter || !following || frameReady) return;
     const rect = svg.current?.getBoundingClientRect();
     const w = rect?.width || 800,
@@ -1761,7 +1745,7 @@ export default function Whiteboard({
       x: target.x + target.w / 2 - w / 2 / zoom,
       y: target.y + target.h / 2 - h / 2 / zoom,
     });
-  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [presenterView, following, amPresenter, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Database records on the board stay current.
   const rowRefs = items
     .filter((i) => i.type === "card" && i.rowId && i.pageId)
@@ -1784,6 +1768,7 @@ export default function Whiteboard({
       clearInterval(timer);
     };
   }, [rowRefs, pageId, guest]);
+  const timerRunning = useTimerRunning(meta.timer);
   const facilitation = useFacilitation({
     pageId, doc, itemsMap, editable: editable && !guest, off: !!guest, userId, items, byId, selection, zoom: view.zoom, rowCards,
     visibleRect, moveTo: (target) => moveCamera(target), change, setProps, meta, setMetaValue, onError,
@@ -1791,7 +1776,7 @@ export default function Whiteboard({
       const rect = svg.current?.getBoundingClientRect();
       return { width: rect?.width || 800, height: rect?.height || 600 };
     },
-    timerRunning: !!meta.timer?.endsAt && meta.timer.endsAt > now,
+    timerRunning,
     // Planning poker also steps aside while a setup panel is open: both sit
     // at the right edge (one popover at a time); it comes back afterwards.
     pokerHidden: pokerHidden || toolPanel !== null,
@@ -1894,19 +1879,10 @@ export default function Whiteboard({
   }
   // The timer counts down from the moment someone starts it.
   const timer = meta.timer;
-  const remaining = timer
-    ? timer.endsAt
-      ? Math.max(0, timer.endsAt - now)
-      : timer.remaining
-    : 0;
-  useEffect(() => {
-    if (!timer) return;
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(tick);
-  }, [timer]);
+  const timerOver = !!timer && !timerRunning && (!!timer.endsAt || timer.remaining <= 0);
   const rang = useRef(false);
   useEffect(() => {
-    if (!timer?.endsAt || remaining > 0) {
+    if (!timer?.endsAt || timerRunning) {
       rang.current = false;
       return;
     }
@@ -1925,17 +1901,13 @@ export default function Whiteboard({
       tone.start();
       tone.stop(audio.currentTime + 0.8);
     } catch {}
-  }, [remaining, timer, t]);
+  }, [timerRunning, timer, t]);
   const startTimer = (ms: number) =>
     setMetaValue("timer", {
       endsAt: Date.now() + ms,
       remaining: ms,
       duration: ms,
     });
-  const clock = (ms: number) => {
-    const s = Math.ceil(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
   function setCell(id: string, r: number, c: number, text: string) {
     // The document, not the rendered state: that may lag a frame behind,
     // and the other cells must not be written back with older text.
@@ -2122,7 +2094,7 @@ export default function Whiteboard({
     else if (action === "row") place(stackItems(list, "x"));
     else if (action === "column") place(stackItems(list, "y"));
     else {
-      const names = new Map(presence.map((p) => [p.user_id, p.name]));
+      const names = new Map(cursors.get().map((p) => [p.user_id, p.name]));
       if (userId) names.set(userId, userName || "Ich");
       const { positions, labels } = clusterItems(list, action as ClusterMode, (id) => names.get(id) || "Unbekannt");
       change(() => {
@@ -5245,7 +5217,7 @@ export default function Whiteboard({
                   editing={editing === item.id ? "" : undefined}
                   cards={rowCards}
                   deviceCards
-                  fullCards={cardView}
+                  fullCard={item.type === "card" && fullPageCard(item, cardView)}
                 />
               </g>
             ))}
@@ -5426,90 +5398,11 @@ export default function Whiteboard({
               if (!target) return null;
               return <ConnectTarget target={target} end={startHint} at={connectorPoint(startHint, byId)} zoom={view.zoom} start />;
             })()}
-          {[...trails].map(([key, points]) => {
-            if (!points.length) return null;
-            const now = Date.now();
-            const last = points[points.length - 1];
-            return (
-              <g key={`trail-${key}`} data-ui className="wb-laser" pointerEvents="none">
-                {points.slice(1).map((q, i) => (
-                  <line
-                    key={i}
-                    x1={points[i].x}
-                    y1={points[i].y}
-                    x2={q.x}
-                    y2={q.y}
-                    strokeWidth={(6 * (1 - (now - q.t) / 700)) / view.zoom + 0.5 / view.zoom}
-                    opacity={Math.max(0, 1 - (now - q.t) / 700)}
-                  />
-                ))}
-                <circle cx={last.x} cy={last.y} r={6 / view.zoom} opacity={Math.max(0.2, 1 - (now - last.t) / 700)} />
-              </g>
-            );
-          })}
+          <LaserTrails trails={trails} zoom={view.zoom} />
           {extras.worldLayer}
         </g>
       </svg>
-      {presence.filter((p) => !breakout?.away.has(p.user_id)).map((p) => {
-        const s = toScreen(p);
-        const box = svg.current?.getBoundingClientRect();
-        const w = box?.width || 0,
-          h = box?.height || 0;
-        const inside = !box || (s.x >= 0 && s.y >= 0 && s.x <= w && s.y <= h);
-        if (inside)
-          return (
-            <div
-              key={p.user_id}
-              className="wb-cursor"
-              style={{
-                transform: `translate(${s.x}px, ${s.y}px)`,
-                color: colorFor(p.user_id),
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M1 1 L6 15 L8 9 L14 7 Z"
-                  fill="currentColor"
-                  stroke="#fff"
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span style={{ background: colorFor(p.user_id) }}>{p.name}</span>
-            </div>
-          );
-        // Someone working elsewhere on the board: a marker at the edge
-        // pointing their way; clicking brings them into view.
-        const cx = Math.min(Math.max(s.x, 16), w - 16),
-          cy = Math.min(Math.max(s.y, 16), h - 16);
-        const angle = (Math.atan2(s.y - cy, s.x - cx) * 180) / Math.PI;
-        return (
-          <button
-            key={p.user_id}
-            type="button"
-            className="wb-cursor-edge"
-            title={t(`Zu ${p.name} springen`, `Jump to ${p.name}`)}
-            aria-label={t(`Zu ${p.name} springen`, `Jump to ${p.name}`)}
-            style={{
-              left: cx,
-              top: cy,
-              background: colorFor(p.user_id),
-            }}
-            onClick={() =>
-              moveCamera({
-                ...view,
-                x: p.x - w / 2 / view.zoom,
-                y: p.y - h / 2 / view.zoom,
-              })
-            }
-          >
-            <i style={{ transform: `rotate(${angle}deg)` }} aria-hidden="true">
-              ➜
-            </i>
-            {p.name}
-          </button>
-        );
-      })}
+      <BoardCursors cursors={cursors} away={breakout?.away} view={view} svg={svg} moveTo={moveCamera} />
       {editor}
       {mind.chrome}
       {cellEdit &&
@@ -5737,7 +5630,7 @@ export default function Whiteboard({
                 <button type="button" onClick={() => setFollowing(true)}>
                   {t("Folgen", "Follow")}
                 </button>
-                {editable && !presenterCursor && (
+                {editable && presenterView === undefined && (
                   <button type="button" onClick={() => setMetaValue("presenter", undefined)}>
                     {t("Beenden", "Stop")}
                   </button>
@@ -5748,32 +5641,32 @@ export default function Whiteboard({
         )}
         {timer && (
           <div
-            className={`wb-timer${remaining === 0 ? " done" : ""}`}
+            className={`wb-timer${timerOver ? " done" : ""}`}
             role="timer"
             aria-label={t("Timer", "Timer")}
             onPointerDown={(e) => e.stopPropagation()}
           >
             <Timer size={16} />
             <strong>
-              {remaining === 0 ? t("Zeit abgelaufen", "Time is up") : clock(remaining)}
+              {timerOver ? t("Zeit abgelaufen", "Time is up") : <TimerClock timer={timer} />}
             </strong>
             {facilitation.timerControls}
             {editable && (
               <>
-                {timer.endsAt && remaining > 0 ? (
+                {timerRunning ? (
                   <button
                     onClick={() =>
-                      setMetaValue("timer", { ...timer, endsAt: null, remaining })
+                      setMetaValue("timer", { ...timer, endsAt: null, remaining: timerLeft(timer) })
                     }
                   >
                     {t("Pause", "Pause")}
                   </button>
-                ) : remaining > 0 ? (
+                ) : !timerOver ? (
                   <button
                     onClick={() =>
                       setMetaValue("timer", {
                         ...timer,
-                        endsAt: Date.now() + remaining,
+                        endsAt: Date.now() + timer.remaining,
                       })
                     }
                   >
@@ -5789,7 +5682,7 @@ export default function Whiteboard({
                             ...timer,
                             endsAt: Math.max(Date.now(), timer.endsAt) + 60000,
                           }
-                        : { ...timer, remaining: remaining + 60000 },
+                        : { ...timer, remaining: timer.remaining + 60000 },
                     )
                   }
                 >
