@@ -102,7 +102,8 @@ export const listRoutes: Routes = {
   "GET workflows": members({ query: "workspaceId=[workspace]" }),
   "GET sharing": [everyone(), everyone({ name: "of everybody", query: "scope=all", list: ADMIN, ownerSeesNothingPrivate: "refused", mayName: { who: ["admin"], why: "administrators end every share of the instance (docs: sharing)" } })],
   "GET displays": everyone({ ownerSeesNothingPrivate: "no display is paired" }),
-  "GET time-reports": members(),
+  // Two hours ago may be last month: the days around now, not "this month".
+  "GET time-reports": members({ query: `workspace=[workspace]&period=custom&from=${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}&to=${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}` }),
   "GET calendar-profile": everyone(),
   "GET settings": members({ list: OWNER, ownerSeesNothingPrivate: "members, groups and the rights given to them" }),
   "GET webhooks": members({ list: OWNER, ownerSeesNothingPrivate: "no webhook is set up" }),
