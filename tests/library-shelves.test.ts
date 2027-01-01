@@ -69,6 +69,25 @@ test("shelves: library spaces only, the person's private ones apart from the sha
   assert.deepEqual(shared[1].books, []);
 });
 
+test("a sub-space is a shelf of its own when it is one, after the space it sits in (#2014)", () => {
+  const D = "55555555-5555-4555-8555-555555555555",
+    E = "66666666-6666-4666-8666-666666666666";
+  const all = [
+    space(A, "Handbuch", "team", "x"),
+    space(B, "Meine Ecke", "private", "me", 0),
+    // Given after everything else, with the access of the space it sits in.
+    { ...space(D, "Rezepte", "team", "x"), parent_id: B },
+    { ...space(E, "Einarbeitung", "team", "x"), parent_id: A },
+    { ...space(C, "Kein Regal", "team", "x", 0), parent_id: A },
+    space("77777777-7777-4777-8777-777777777777", "Zuletzt", "team", "x"),
+  ];
+  const { personal, shared } = libraryShelves(all, [...pages, page("bread", D, null, 1)], "me");
+  assert.deepEqual(personal.map((s) => [s.space.name, s.books.map((b) => b.page.id)]), [["Rezepte", ["bread"]]]);
+  assert.deepEqual(shared.map((s) => s.space.name), ["Handbuch", "Einarbeitung", "Zuletzt"]);
+  // The parent's books hold none of the sub-spaces' pages.
+  assert.deepEqual(shared[0].books.map((b) => b.page.id), ["manual", "faq"]);
+});
+
 test("the place of a page: book, chapter, deeper pages, position in reading order", () => {
   const { places } = libraryIndex(pages, A);
   assert.deepEqual([...places.keys()], ["manual", "install", "linux", "deep", "faq"]);
@@ -175,6 +194,65 @@ test("the overview: own and shared shelves with what the person may read", async
   // Out of the group, the shelf is gone again.
   await act(f.owner, { action: "group.member", groupId: f.group, userId: f.member.id, enabled: false });
   assert.deepEqual((await libraryOverview(f.member, f.wid)).shared.map((s) => s.name), ["Handbuch", "Vorstand"]);
+});
+
+test("shelves in sub-spaces: overview, one shelf, search and reading, only for who may see them (#2014)", async () => {
+  const f = await fixture();
+  const at = { workspaceId: f.wid };
+  const parent = (await act(f.owner, { action: "space.create", ...at, name: "Bibliotheken" })).id as string;
+  const shelf = async (name: string, isPrivate: boolean, library = true) => {
+    const sid = (await act(f.owner, { action: "space.create", ...at, name, private: isPrivate, parentId: parent })).id as string;
+    if (library) await act(f.owner, { action: "space.update", spaceId: sid, name, private: isPrivate, library: true });
+    return sid;
+  };
+  const create = async (spaceId: string, title: string, parentId?: string) =>
+    (await act(f.owner, { action: "page.create", ...at, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+  const open = await shelf("Regal Reisen", false);
+  const own = await shelf("Regal Personal", true);
+  const folder = await shelf("Regal Ablage", false, false);
+  const travel = await create(open, "Leuchtfeuer Norden");
+  const route = await create(open, "Leuchtfeuer Route", travel);
+  const stop = await create(open, "Halt", route);
+  await write(stop, "<p>Ein Leuchtfeuer am Hafen.</p>");
+  const pay = await create(own, "Leuchtfeuer Gehalt");
+  await create(folder, "Leuchtfeuer Ablage");
+  await create(parent, "Leuchtfeuer Eltern");
+
+  // The parent is no library, its sub-spaces are, right where it stands.
+  assert.deepEqual((await libraryOverview(f.owner, f.wid)).shared.map((s) => s.name), ["Handbuch", "Regal Reisen"]);
+  assert.deepEqual((await libraryOverview(f.owner, f.wid)).personal.map((s) => s.name), ["Vorstand", "Vertrieb", "Regal Personal"]);
+  const member = await libraryOverview(f.member, f.wid);
+  assert.deepEqual(member.shared.map((s) => [s.name, s.pages]), [["Handbuch", 3], ["Vorstand", 1], ["Regal Reisen", 3]]);
+  assert.equal(JSON.stringify(member).includes("Personal"), false);
+
+  // One shelf.
+  const one = await spaceLibrary(f.member, open);
+  assert.equal(one.space.library, true);
+  assert.deepEqual(one.books.map((b) => [b.title, b.chapters.map((c) => [c.title, c.pages.length])]), [["Leuchtfeuer Norden", [["Leuchtfeuer Route", 1]]]]);
+  await assert.rejects(spaceLibrary(f.member, own), (e: any) => e.status === 404);
+
+  // The parent as a library too: only its own pages are its books.
+  await act(f.owner, { action: "space.update", spaceId: parent, name: "Bibliotheken", private: false, library: true });
+  assert.deepEqual((await libraryOverview(f.member, f.wid)).shared.slice(-2).map((s) => [s.name, s.pages]), [["Bibliotheken", 1], ["Regal Reisen", 3]]);
+
+  // The search and its counts.
+  const found = await searchLibrary(f.member, f.wid, "Leuchtfeuer");
+  assert.deepEqual(found.books.map((h) => h.title), ["Leuchtfeuer Eltern", "Leuchtfeuer Norden"]);
+  assert.deepEqual(found.chapters.map((h) => [h.title, h.path.map((p) => p.title)]), [["Leuchtfeuer Route", ["Regal Reisen", "Leuchtfeuer Norden"]]]);
+  assert.deepEqual(found.pages.map((h) => h.id), [stop]);
+  assert.deepEqual(found.total, { shelves: 0, books: 2, chapters: 1, pages: 1 });
+  assert.deepEqual((await searchLibrary(f.member, f.wid, "Regal")).shelves.map((h) => h.title), ["Regal Reisen"]);
+  assert.equal((await searchLibrary(f.owner, f.wid, "Leuchtfeuer")).total.books, 3);
+
+  // Continue reading: a page read before the access was taken away is gone.
+  for (const p of [stop, pay]) await run("INSERT INTO page_visits(user_id,page_id,seen_at) VALUES(?,?,?)", f.member.id, p, Date.now());
+  assert.deepEqual((await libraryOverview(f.member, f.wid)).continueReading.map((r) => [r.spaceId, r.page.title]), [[open, "Halt"]]);
+
+  // The whole workspace as a library: the plain sub-space is a shelf too, the closed one still is not there.
+  await act(f.owner, { action: "workspace.update", ...at, library: true });
+  const names = (await libraryOverview(f.member, f.wid)).shared.map((s) => s.name);
+  assert.deepEqual(names.slice(names.indexOf("Bibliotheken")), ["Bibliotheken", "Regal Reisen", "Regal Ablage"]);
+  assert.equal((await spaceLibrary(f.member, folder)).space.library, true);
 });
 
 test("continue reading on the server: from the person's own visits", async () => {

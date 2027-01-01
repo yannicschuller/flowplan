@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 2,
+  "name": "Custom calendar",
+  "version": "1.3.0",
+  "description": "Ein Kalender für erfundene Welten: eigene Wochen, Monate und Jahre, mit Ereignissen aus einer Datenbank. / A calendar for invented worlds: weeks, months and years of your own, with events from a database.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "custom-calendar", "label": "Eigener Kalender", "icon": "🌙", "description": "Kalender einer erfundenen Welt, mit Ereignissen aus einer Datenbank", "dataSources": ["events"], "surfaces": ["page", "home", "dashboard", "database"] }
+  ],
+  "dataSources": {
+    "events": {
+      "name": "Ereignisse / Events",
+      "description": "Ein Eintrag je Ereignis, freiwillig / one entry per event, optional",
+      "properties": {
+        "title": { "name": "Event", "type": "text", "required": true },
+        "day": { "name": "Day", "type": "number", "required": true },
+        "end": { "name": "End day", "type": "number" },
+        "category": { "name": "Kind", "type": "select" },
+        "dateText": { "name": "Date as text", "type": "text" },
+        "year": { "name": "Year", "type": "number" },
+        "month": { "name": "Month", "type": "number" },
+        "dayOfMonth": { "name": "Day of month", "type": "number" },
+        "week": { "name": "Week", "type": "number" },
+        "weekday": { "name": "Weekday", "type": "number" },
+        "era": { "name": "Era", "type": "select" }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe", "records.update", "records.create"],
+  "size": { "height": 480, "maxHeight": 2000 }
+}

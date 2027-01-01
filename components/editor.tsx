@@ -237,6 +237,8 @@ import {
   Books,
   CheckSquare,
   Quotes,
+  LinkSimple,
+  TextAa,
   Code,
   CodeSimple,
   Image as ImageIcon,
@@ -1291,7 +1293,7 @@ function DocumentEditor({
         // The query block (#808): its results and settings load on demand.
         QueryBlockNodeView.configure({ pageId }),
         // Table of contents, sub-pages, recently updated, status badge (#807).
-        ...pageBlockNodes(pageId),
+        ...pageBlockNodes(pageId, rowId),
         // Live embeds of pages and sections (#809): the content loads on demand.
         PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
         PluginBlockView.configure({ pageId, rowId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
@@ -2859,6 +2861,25 @@ function DocumentEditor({
       description: t("Die zuletzt bearbeiteten Seiten dieses Bereichs", "The pages of this space edited last"),
       icon: ClockCounterClockwise,
       run: () => insertPageBlock(editor, { type: "recentPages" }),
+    },
+    // What names or links this page or record (#2011, lib/page-blocks.ts).
+    {
+      id: "backlinks",
+      group: "blocks",
+      name: t("Verlinkt von", "Linked from"),
+      keywords: ["backlinks", "rückverweise", "verknüpft von", "linked from", "verlinkt"],
+      description: t("Seiten und Einträge, die hierher verlinken, immer aktuell", "Pages and records that link here, always up to date"),
+      icon: LinkSimple,
+      run: () => insertPageBlock(editor, { type: "recentPages", attrs: { config: '{"list":"backlinks"}' } }),
+    },
+    {
+      id: "unlinked-mentions",
+      group: "blocks",
+      name: t("Nicht verlinkte Erwähnungen", "Unlinked mentions"),
+      keywords: ["erwähnungen", "mentions", "unlinked", "backlinks", "nennungen"],
+      description: t("Texte, die den Titel nennen, ohne zu verlinken", "Texts that mention the title without linking to it"),
+      icon: TextAa,
+      run: () => insertPageBlock(editor, { type: "recentPages", attrs: { config: '{"list":"mentions"}' } }),
     },
     {
       id: "library-nav",

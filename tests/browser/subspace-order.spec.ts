@@ -56,8 +56,9 @@ async function signIn(page: Page, token: string) {
 }
 // The sub-spaces directly in Firma as the sidebar shows them.
 const rows = (page: Page) => page.locator('.sidebar .subspace-row[aria-level="1"]');
-const names = (page: Page) => rows(page).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-const row = (page: Page, name: string) => page.locator(`.sidebar .subspace-row[aria-label="${name}"]`);
+// A row's name goes on after the sub-space's: ", 1 Seite", ", Eigene Rechte".
+const names = (page: Page) => rows(page).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")?.split(", ")[0]));
+const row = (page: Page, name: string) => page.locator(`.sidebar .subspace-row[aria-label^="${name}, "]`);
 const storedOrder = (parentId: string) => {
   const d = db();
   const list = d.prepare("SELECT name FROM spaces WHERE parent_id=? ORDER BY position,rowid").all(parentId).map((r) => String(r.name));

@@ -397,5 +397,7 @@ export const editableCopy = (entry: ThemeEntry): ThemeFile => {
   const copy = structuredClone(source);
   copy.name = { de: `${source.name.de || source.name.en} (Kopie)`.slice(0, THEME_LIMITS.name), en: `${source.name.en} (copy)`.slice(0, THEME_LIMITS.name) };
   delete copy.author;
+  // What the source says about itself is not true of the copy.
+  delete copy.description;
   return copy;
 };

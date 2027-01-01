@@ -14,9 +14,9 @@ A link to a page, record or block (from `/page`, `@` or pasted) is one piece of 
 
 Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under **Linked from** – including records whose text contains the link. Records and pages you may not read do not appear there.
 
-Below a page, the arrow before **Linked from · 4** folds the list, as for **Related pages** and **Unlinked mentions**, on all pages and devices. {since=0.15.0}
+Below a page, the arrow before **Linked from · 4** folds the list, on all pages and devices. {since=0.15.0} [Filter and group](/ask-ai#filter-and-arrange-backlinks) {since=0.18.0}
 
-A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports only the link text.
+A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When the icon changes, every link follows. A link to a block keeps its paragraph mark unless the page has its own icon. Pages and records you may not read show only the general link sign. Printing includes the icons; Markdown exports only the link text.
 
 Links have a thin underline; web links carry a small outward arrow after their text. **Settings → Appearance & language → Icon on external links** switches the arrow off on all devices and for pages you publish; in the **Share** dialog's **Web** tab, **Show ↗ arrow after links** changes it per publication ([Publish on the web](/publishing)). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead.
 

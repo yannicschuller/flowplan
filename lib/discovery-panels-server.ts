@@ -1,7 +1,8 @@
 // The panels below pages and records on the server (#1015,
 // lib/discovery-panels.ts): the person's own choice in
 // users.discovery_panels (profile.discoveryPanels, null: back to the
-// workspace's default), the workspace's default in
+// workspace's default; lib/discovery-lists-server.ts writes the column, which
+// also holds how the lists show their entries, #2011), the workspace's default in
 // workspaces.discovery_panels (workspace.discoveryPanels, owners only).
 // Both come with the bootstrap.
 import { audit, one, run } from "./db";
@@ -13,13 +14,6 @@ export async function discoveryPanelsBoot(userId: string, workspaceId: string): 
   const own = (await one<{ discovery_panels: string | null }>("SELECT discovery_panels FROM users WHERE id=?", userId))?.discovery_panels;
   const workspace = (await one<{ discovery_panels: string | null }>("SELECT discovery_panels FROM workspaces WHERE id=?", workspaceId))?.discovery_panels;
   return discoveryPanelsBootOf(own, workspace);
-}
-
-// profile.discoveryPanels: all three, or null for the workspace's default.
-export async function setUserDiscoveryPanels(user: Identity, input: unknown) {
-  const panels = discoveryPanelsSchema.nullable().parse(input);
-  await run("UPDATE users SET discovery_panels=? WHERE id=?", panels ? JSON.stringify(panels) : null, user.id);
-  return { discoveryPanels: panels };
 }
 
 // workspace.discoveryPanels: the default for everyone in the workspace
