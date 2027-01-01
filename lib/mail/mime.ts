@@ -143,8 +143,15 @@ export function quotedPrintable(text: string): string {
     .join("\r\n");
 }
 
+// A draft is built again with every save and for sending: what its
+// attachments are encoded to is kept for as long as they are there.
+const encoded = new WeakMap<Uint8Array, string>();
 function base64Lines(bytes: Uint8Array): string {
-  return (bytesToBase64(bytes).match(/.{1,76}/g) ?? []).join("\r\n");
+  const known = encoded.get(bytes);
+  if (known !== undefined) return known;
+  const lines = (bytesToBase64(bytes).match(/.{1,76}/g) ?? []).join("\r\n");
+  encoded.set(bytes, lines);
+  return lines;
 }
 
 /** A MIME parameter: plain, quoted, or RFC 2231 encoded for non-ASCII. */
