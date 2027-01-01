@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Das Postfach für eingehende E-Mails und ein verschlüsseltes Redis lassen sich wieder über eine IP-Adresse einrichten. Mail: Ändert sich im Postfach viel kurz nacheinander, erscheinen neue und gelöschte Mails trotzdem gleich in der Liste, nicht erst Minuten später.",
+  "en": "The mailbox for incoming email and an encrypted Redis can be set up with an IP address again. Mail: when a lot changes in the mailbox in quick succession, new and deleted messages still show in the list right away, not minutes later.",
+  "fr": "La boîte des e-mails entrants et un Redis chiffré peuvent de nouveau être configurés avec une adresse IP. E-mail : lorsque la boîte change beaucoup en peu de temps, les messages nouveaux ou supprimés apparaissent tout de même aussitôt dans la liste, et non quelques minutes plus tard.",
+  "zh": "接收邮件的邮箱和加密的 Redis 又可以用 IP 地址来设置。邮件：邮箱在短时间内发生大量变化时，新邮件和已删除的邮件也会立即反映在列表中，而不是几分钟后才更新。"
+}

@@ -219,7 +219,7 @@ test("start page: calendars and decks that are gone take no place in a widget's 
   await page.route(/\/api\/home\/options\?.*kind=calendar/, (route) => route.fulfill({ json: { calendars: [{ pageId: calendar, viewId: "cal", name: "Monat", database: "Redaktion", synced: null }] } }));
   await page.route(/\/api\/home\/options\?.*kind=study/, (route) => route.fulfill({ json: { decks: [{ id: deck, name: "Vokabeln" }] } }));
   await page.goto("/#home");
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   const choose = async (widget: string, name: string) => {
     await page.locator(`[data-widget-id="${widget}"]`).getByRole("button", { name: /einstellen$/ }).click();
     const settings = page.getByRole("dialog", { name: /einstellen$/ });

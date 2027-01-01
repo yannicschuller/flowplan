@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Mail: Ändert sich im Postfach viel kurz nacheinander, erscheinen neue und gelöschte Mails trotzdem gleich in der Liste, nicht erst Minuten später.",
-  "en": "Mail: when a lot changes in the mailbox in quick succession, new and deleted messages still show in the list right away, not minutes later.",
-  "fr": "E-mail : lorsque la boîte change beaucoup en peu de temps, les messages nouveaux ou supprimés apparaissent tout de même aussitôt dans la liste, et non quelques minutes plus tard.",
-  "zh": "邮件：邮箱在短时间内发生大量变化时，新邮件和已删除的邮件也会立即反映在列表中，而不是几分钟后才更新。"
-}

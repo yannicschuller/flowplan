@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Chat: Bei mehr als 50 ungelesenen Nachrichten steht die Linie „Neu“ über der ersten ungelesenen, und der Chat öffnet dort. Ein Link zu einem Chat in einem anderen Arbeitsbereich wechselt jetzt dorthin. Neue Nachrichten erscheinen damit von selbst.",
+  "en": "Chat: with more than 50 unread messages, the “New” line stands above the first unread one, and the chat opens there. A link to a chat in another workspace now takes you to that workspace, so new messages appear by themselves.",
+  "fr": "Chat : avec plus de 50 messages non lus, la ligne « Nouveau » se trouve au-dessus du premier message non lu, et le chat s’ouvre à cet endroit. Un lien vers une discussion d’un autre espace de travail vous amène désormais dans cet espace : les nouveaux messages s’affichent d’eux-mêmes.",
+  "zh": "聊天：未读消息超过 50 条时，“新消息”分隔线会显示在第一条未读消息上方，聊天也会从那里打开。指向其他工作区聊天的链接现在会切换到该工作区，新消息会自动显示。"
+}
