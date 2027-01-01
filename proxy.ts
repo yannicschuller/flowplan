@@ -8,6 +8,7 @@ import {
 import { upgradeInsecureRequests } from "./lib/instance-https";
 import { appAliasOrigins } from "./lib/branding-hosts";
 import { BUILD_HEADER } from "./lib/stale-copy";
+import { markPublicTexts } from "./lib/public-texts";
 import { embedFrameOrigins, type EmbedPolicy } from "./lib/embed-providers";
 import { bookingAddress, framing } from "./lib/appointments/embed";
 import { drawioServerConfig } from "./lib/drawio-bundle";
@@ -333,6 +334,7 @@ export async function proxy(request: NextRequest) {
   if (nonce) headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
   auth?.request(headers);
+  markPublicTexts(headers, path);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   auth?.response(response);
@@ -387,6 +389,7 @@ async function publicHostResponse(request: NextRequest, path: string) {
   if (page) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
     policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy(), [], rule?.ancestors);
+    markPublicTexts(headers, path);
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
   }
@@ -433,6 +436,7 @@ async function customHostResponse(request: NextRequest, state: HostState, host: 
     policy = customHostPolicy(
       contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy()),
     );
+    markPublicTexts(headers, route.path);
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
   }

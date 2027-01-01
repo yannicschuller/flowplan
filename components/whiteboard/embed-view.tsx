@@ -81,7 +81,7 @@ function useBoard(pageId: string) {
       alive = false;
       clearInterval(timer);
     };
-  }, [pageId]);
+  }, [pageId, t]);
   return { board, error };
 }
 export function WhiteboardEmbedView({

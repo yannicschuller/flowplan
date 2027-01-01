@@ -107,6 +107,7 @@ import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
 import { LocaleProvider } from "@/components/i18n";
 import { catalogScript } from "@/lib/i18n-catalogs-server";
+import { PUBLIC_TEXTS_HEADER } from "@/lib/public-texts";
 import { PdfViewerHost } from "@/components/pdf-viewer";
 import { FileImageHost } from "@/components/file-image-viewer";
 import { ExpandHost } from "@/components/expand-host";
@@ -201,8 +202,9 @@ export default async function RootLayout({
 }) {
   const locale = await requestLocale();
   // The page's own scripts carry the nonce of the Content Security Policy (proxy.ts).
-  const nonce = (await headers()).get("x-nonce") || undefined;
-  const catalog = await catalogScript(locale);
+  const head = await headers();
+  const nonce = head.get("x-nonce") || undefined;
+  const catalog = await catalogScript(locale, head.has(PUBLIC_TEXTS_HEADER));
   const build = runningBuild();
   // The address for public pages (PUBLIC_PAGES_URL, #819): share dialogs
   // build their links with it (lib/public-pages.ts clientPublicBase).
@@ -232,8 +234,9 @@ export default async function RootLayout({
         {/* The system's text size in the apps (lib/app-text-scale.ts, #1570). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_TEXT_SCALE_SCRIPT }} />
         {/* The catalogue of a language beyond German and English, before the
-            app (lib/i18n-catalogs.ts) – only on such pages. */}
-        {catalog && <script nonce={nonce} src={`/i18n/${locale}?v=${catalog.version}`} />}
+            app (lib/i18n-catalogs.ts) – only on such pages; on a public one
+            the texts of public pages (lib/public-texts.ts). */}
+        {catalog && <script nonce={nonce} src={catalog.src} />}
         <link
           rel="preload"
           href="/fonts/instrument-sans-latin-standard-normal.woff2"

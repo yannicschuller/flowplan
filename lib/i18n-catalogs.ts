@@ -15,7 +15,7 @@ export type Catalog = Record<string, string>;
 // to recognise by itself, but every call has the German next to it.
 export type ShortTexts = Record<string, string[]>;
 // One registry per process or page, whichever bundle reads it.
-const store = globalThis as unknown as { flowplanCatalogs?: Record<string, Catalog>; flowplanShortTexts?: ShortTexts; flowplanCatalogMissing?: (locale: string) => void };
+const store = globalThis as unknown as { flowplanCatalogs?: Record<string, Catalog>; flowplanShortTexts?: ShortTexts; flowplanCatalogMissing?: (locale: string) => void; flowplanWholeCatalog?: object };
 const catalogs = (store.flowplanCatalogs ??= {});
 
 export function registerCatalog(locale: string, catalog: Catalog) {
@@ -153,6 +153,9 @@ export function translateCatalog(locale: string, english: string, german = ""): 
     }
     if (Object.values(values).every((value) => !value || /^\S{1,30}$/.test(value))) guess ??= fill(pattern.translation, values);
   }
+  // A page that started with the public texts (lib/public-texts.ts) does not
+  // know this one: it gets the whole catalogue (lib/i18n-whole.ts).
+  if (result === undefined && guess === undefined && exact === undefined && store.flowplanWholeCatalog) store.flowplanCatalogMissing?.(locale);
   result ??= guess ?? english;
   // The oldest text makes room, not all of them: a long page tree would
   // otherwise start over again and again.

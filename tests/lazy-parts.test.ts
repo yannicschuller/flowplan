@@ -75,15 +75,30 @@ test("the app's frame and a database come without the editor", () => {
   assert.ok(modules.size > 300, `${modules.size} modules`);
 });
 
+const inBrowser = (file: string) => /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 2000));
 test("a shared page comes without the editor; a board, a feed or the forms of an editing link load with the page that has one", () => {
   // What the server draws stays there: the browser gets the components
   // marked "use client" and everything they load.
-  const inBrowser = (file: string) => /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 2000));
   const pages = [...loadedWith(["app/share/[token]/page.tsx"], (file) => !inBrowser(file)).keys()].filter(inBrowser);
   assert.ok(pages.includes("components/read-only-document.tsx") && pages.includes("components/public-parts.tsx"), pages.join(", "));
   const modules = loadedWith(pages, () => true, (name, way) => assert.ok(!EDITOR.test(name), way));
   for (const part of ["components/whiteboard/render.tsx", "components/shared-interactions.tsx", "components/shared-live.ts", "components/cell-input.tsx", "components/feed-compact.tsx", "components/public-study.tsx"])
     assert.ok(!modules.has(part) && !pages.includes(part), `${part} < ${modules.get(part)}`);
+});
+
+// Those pages start with their own texts of a language (lib/public-texts.ts):
+// a part drawn on the server with the page would show in English, or wait
+// for the whole catalogue, if `npm run i18n` did not count it in.
+test("a part the server draws with a page opened without the app has its texts there", () => {
+  const listed = [...readFileSync("scripts/i18n.mjs", "utf8").match(/DRAWN_WITH_PAGE = new Set\(\[(.*?)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const dirs = ["login", "register", "reset", "book", "forms", "ticket", "collect", "share"];
+  const starts = ["app/page.tsx", "app/layout.tsx", ...dirs.flatMap((dir) => walk(`app/${dir}`)).filter((file) => file.endsWith("/page.tsx"))];
+  const pages = [...loadedWith(starts, (file) => !inBrowser(file)).keys()].filter(inBrowser);
+  const drawn = [...new Set([...pages, ...loadedWith(pages, () => true).keys()])].filter((file) =>
+    [...readFileSync(file, "utf8").matchAll(/dynamic\(\(\) => loadView\(.*/g)].some((m) => !/ssr: false/.test(m[0])),
+  );
+  assert.deepEqual(drawn.sort(), listed.filter((file) => file !== "components/sign-in-entry.tsx").sort());
+  for (const file of drawn) for (const m of readFileSync(file, "utf8").matchAll(/dynamic\(\(\) => loadView\(.*/g)) assert.match(m[0], /, (?:part|\{ withPage: true \})\)\)/, `${file}: ${m[0]}`);
 });
 
 test("a part that failed offline comes once the connection is back, also when that was before it showed", async () => {

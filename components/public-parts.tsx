@@ -9,15 +9,17 @@ import type { ComponentProps } from "react";
 import { loadView } from "./load-view";
 import { SharedReading } from "./shared-reading";
 
-export const FeedCompact = dynamic(() => loadView(() => import("./feed-compact").then((m) => m.FeedCompact)));
-export const WhiteboardStatic = dynamic(() => loadView(() => import("./whiteboard/render").then((m) => m.WhiteboardStatic)));
-export const PublicNotebook = dynamic(() => loadView(() => import("./notebook/public-notebook").then((m) => m.PublicNotebook)));
-export const PublicStudy = dynamic(() => loadView(() => import("./public-study").then((m) => m.PublicStudy)));
-export const SharedCanvas = dynamic(() => loadView(() => import("./shared-canvas").then((m) => m.SharedCanvas)));
+// Their texts are among the public ones (lib/public-texts.ts).
+const part = { withPage: true };
+export const FeedCompact = dynamic(() => loadView(() => import("./feed-compact").then((m) => m.FeedCompact), part));
+export const WhiteboardStatic = dynamic(() => loadView(() => import("./whiteboard/render").then((m) => m.WhiteboardStatic), part));
+export const PublicNotebook = dynamic(() => loadView(() => import("./notebook/public-notebook").then((m) => m.PublicNotebook), part));
+export const PublicStudy = dynamic(() => loadView(() => import("./public-study").then((m) => m.PublicStudy), part));
+export const SharedCanvas = dynamic(() => loadView(() => import("./shared-canvas").then((m) => m.SharedCanvas), part));
 
 // A link to read brings neither the inputs of the properties nor the live
 // channel of the editor.
-const SharedForms = dynamic(() => loadView(() => import("./shared-interactions").then((m) => m.SharedInteractions)));
+const SharedForms = dynamic(() => loadView(() => import("./shared-interactions").then((m) => m.SharedInteractions), part));
 export function SharedInteractions(props: ComponentProps<typeof SharedForms>) {
   return props.initial.role === "viewer" ? <SharedReading {...props} /> : <SharedForms {...props} />;
 }
