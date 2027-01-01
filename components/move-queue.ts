@@ -37,7 +37,7 @@ type Entry<M extends Move> = WaitingMove<M> & { sent: boolean; over: boolean; do
 export function useMoveQueue<D extends Shown, M extends Move>(data: D, page: Page) {
   const [moves, setMoves] = useState<M[]>([]);
   const [unsent, setUnsent] = useState(false);
-  const queue = useMemo(() => {
+  const [queue] = useState(() => {
     let list: Entry<M>[] = [];
     let last: Promise<unknown> = Promise.resolve();
     // The database's version before and after each of these moves. A move is
@@ -104,7 +104,7 @@ export function useMoveQueue<D extends Shown, M extends Move>(data: D, page: Pag
         return entry.done;
       },
     };
-  }, []);
+  });
   // Leaving the page while a move has not even been sent: the browser asks.
   useEffect(() => {
     if (!unsent) return;
