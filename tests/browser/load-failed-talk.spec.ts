@@ -172,6 +172,20 @@ test("start page: widgets offer another try, and a full choice cannot be added t
   await failed.getByRole("button", { name: again }).click();
   await expect(page.locator(".home-grid .load-failed")).toHaveCount(0);
 
+  // Only this widget failed: another try as well. A page that is gone does not come back by one.
+  let own: { status: number; error: string } | null = { status: 500, error: "Fehler" };
+  await page.route("**/api/home/data", (route) => (own ? route.fulfill({ json: { widgets: [{ id: "tasks", kind: "tasks", ok: false, ...own }] } }) : route.continue()));
+  await page.reload();
+  await expect(failed).toContainText("Auf dem Server ist etwas schiefgelaufen.", { timeout: 30_000 });
+  own = { status: 404, error: "Seite nicht gefunden." };
+  await failed.getByRole("button", { name: again }).click();
+  await expect(page.locator(".home-grid .home-failed")).toContainText("Nicht verfügbar");
+  await expect(page.locator(".home-grid").getByRole("button", { name: again })).toHaveCount(0);
+  own = null;
+  await page.reload();
+  await expect(page.locator(".home-grid .home-widget-head")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".home-grid .load-failed, .home-grid .home-failed")).toHaveCount(0);
+
   await page.getByRole("button", { name: "Anpassen" }).click();
   await page.getByRole("toolbar", { name: "Startseite anpassen" }).getByRole("button", { name: "Widget hinzufügen" }).click();
   await page.getByRole("dialog", { name: "Widget hinzufügen" }).getByRole("button", { name: /^Datenbankansicht/ }).click();

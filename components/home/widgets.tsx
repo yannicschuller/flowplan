@@ -5,7 +5,7 @@
 // already limited to what the person may see. The editing tools live in
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
-import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
@@ -102,6 +102,8 @@ export type HomeEnv = {
   action: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
   // Fetches the widgets' data again.
   reload: () => void;
+  // The same for a widget whose own result failed.
+  retry: (widgetId: string) => void;
   saveNote: (widgetId: string, text: string) => void;
   // A setting changed on the widget itself (lib/home-layout.ts saveHomeConfig).
   saveConfig: (widgetId: string, config: Record<string, unknown>) => void;
@@ -228,6 +230,10 @@ function Loading() {
 }
 function Failed({ result }: { result: Extract<WidgetResult, { ok: false }> }) {
   const t = useT();
+  const { retry } = useEnv();
+  const error = useMemo(() => ({ status: result.status, message: result.error }), [result]);
+  // The server's trouble, not the widget's settings or rights: it can go by itself.
+  if (result.status >= 500 || result.status === 429) return <LoadFailed size="sm" error={error} onRetry={() => retry(result.id)} />;
   return (
     <p className="home-empty home-failed">
       <WarningCircle size={16} aria-hidden />

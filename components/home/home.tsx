@@ -114,6 +114,14 @@ export default function HomeScreen(props: HomeProps) {
     };
   }, [request, workspaceId, today, version, editing]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // One that failed shows its placeholder while it is tried again.
+  const retry = useCallback(
+    (id: string) => {
+      setData((prior) => ({ ...prior, [id]: undefined }));
+      reload();
+    },
+    [reload],
+  );
   // A calendar connected or changed, a task ticked off in the agenda (#1924),
   // a record changed over this page (#2075).
   useEffect(() => {
@@ -232,6 +240,7 @@ export default function HomeScreen(props: HomeProps) {
     notifyError,
     action,
     reload,
+    retry,
     saveNote,
     saveConfig,
   };

@@ -73,7 +73,13 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
   await menuLevel(page, "More");
+  // A list that cannot be loaded keeps the dialog, with another try.
+  const list = /\/api\/displays\/present\?page=/;
+  await page.route(list, (route) => route.fulfill({ status: 500, json: { error: "kaputt" } }));
   await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await expect(page.getByRole("dialog").locator(".load-failed")).toContainText("Something went wrong on the server.");
+  await page.unroute(list);
+  await page.getByRole("dialog").getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
   // Pictures for the report of the run.
   await page.screenshot({ path: info.outputPath("choose.png") });
