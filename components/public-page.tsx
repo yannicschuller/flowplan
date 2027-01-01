@@ -700,7 +700,7 @@ async function renderPublishedPage({
                 {image && (
                   <span className="gallery-cover">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image} alt="" />
+                    <img src={image} alt="" loading="lazy" decoding="async" />
                   </span>
                 )}
                 <strong>

@@ -41,7 +41,7 @@ export function keyPairThatParses(options: { passphrase: string; cipher: string;
   throw new Error("ssh2 produced no usable test key pair");
 }
 
-export async function startSftpServer(root: string, options: { user: string; password?: string; publicKey?: string; hostKey?: string }): Promise<TestSftp> {
+export async function startSftpServer(root: string, options: { user: string; password?: string; publicKey?: string; hostKey?: string; onOpen?: (path: string) => void }): Promise<TestSftp> {
   const hostKey = options.hostKey ?? hostKeyThatParses();
   const allowedKey = options.publicKey ? utils.parseKey(options.publicKey) : null;
   if (allowedKey instanceof Error) throw allowedKey;
@@ -100,6 +100,7 @@ export async function startSftpServer(root: string, options: { user: string; pas
           };
           sftp.on("OPEN", (reqid, filename, flags) =>
             guard(reqid, () => {
+              options.onOpen?.(filename);
               const mode = flags & OPEN_MODE.WRITE ? (flags & OPEN_MODE.CREAT ? (flags & OPEN_MODE.TRUNC ? "w" : flags & OPEN_MODE.EXCL ? "wx" : "a") : "r+") : "r";
               const fd = openSync(inside(filename), mode === "a" ? "w" : mode);
               sftp.handle(reqid, handle({ fd }));

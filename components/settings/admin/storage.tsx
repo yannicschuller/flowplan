@@ -24,6 +24,7 @@ import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
 import { BackupCatalog, RestoreConfirm } from "./backup-catalog";
+import { backupNow } from "./backup-now";
 import { InstanceStorageChart } from "../previews";
 import { SECTION_TABS } from "@/lib/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
@@ -160,9 +161,13 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
           onClick={() =>
             void run(async () => {
               setNote("");
-              await api("/api/admin/backup-run", {});
-              setNote(t("Sicherung erstellt.", "Backup created."));
-              await onChange();
+              try {
+                await backupNow(t);
+                setNote(t("Sicherung erstellt.", "Backup created."));
+              } finally {
+                // A failed run changes the state above as well.
+                await onChange();
+              }
             })
           }
         >

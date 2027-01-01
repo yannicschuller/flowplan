@@ -22,6 +22,16 @@ if (typeof globalThis.AsyncLocalStorage !== "function") globalThis.AsyncLocalSto
 // awaits ensureCatalog() first.
 if (isMainThread) await import("../../lib/i18n-catalogs-server.ts");
 
+// A file that waits for something that never comes (the longest need about a
+// minute) says what is still open and ends. Otherwise the whole run stands
+// still until CI cancels the job, without a word about which file it was.
+// --test-timeout does not see what hangs outside a test.
+if (isMainThread && process.env.NODE_TEST_CONTEXT)
+  setTimeout(() => {
+    console.error(`${process.argv[1]} still runs after 10 minutes, waiting for: ${process.getActiveResourcesInfo().join(", ")}`);
+    process.exit(1);
+  }, 600_000).unref();
+
 // DATABASE_URL=postgres://…: this test file runs against PostgreSQL, in a
 // schema of its own (tests/helpers/postgres-backend.ts); else SQLite.
 const databaseUrl = process.env.DATABASE_URL || "";

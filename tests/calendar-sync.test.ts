@@ -20,6 +20,7 @@ const { rollJournal } = await import("../lib/journal");
 const { myTasks } = await import("../lib/doc-tasks");
 const { parseIcs, icsEventsOn } = await import("../lib/journal-extras");
 const { withMeetingNotes } = await import("../lib/meeting-notes");
+const { sealSecret } = await import("../lib/secret-box");
 const sync = await import("../lib/calendar-sync");
 type CalendarRequest = import("../lib/calendar-sync").CalendarRequest;
 
@@ -59,10 +60,12 @@ const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOStr
 type Handler = (r: CalendarRequest) => { status: number; body?: unknown } | undefined;
 const requests: CalendarRequest[] = [];
 let handlers: Handler[] = [];
+let hold = async (_r: CalendarRequest) => {};
 const waits: number[] = [];
 sync.calendarSyncTesting({
   transport: async (r) => {
     requests.push(r);
+    await hold(r);
     for (const h of handlers) {
       const answer = h(r);
       if (answer) return { status: answer.status, body: answer.body === undefined ? "" : JSON.stringify(answer.body) };
@@ -454,6 +457,64 @@ test("the sync worker pauses while the instance is read-only for a move", async 
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
 });
 
+test("the round takes every due calendar, several accounts at once, the calendars of one account one after another", async () => {
+  await run("UPDATE calendar_sync_mappings SET next_at=?", Date.now() + 3_600_000);
+  const pages = [await calendarDatabase("Round A"), await calendarDatabase("Round B")];
+  const google = fakeGoogle();
+  // Every refresh token is good for one use, as at Microsoft.
+  const valid = new Map<string, string>();
+  const people: string[] = [];
+  for (let i = 0; i < 51; i++) {
+    const who = await user(`cal${i}`);
+    people.push(who.id);
+    await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, "editor");
+    await connect("google", who);
+    const conn = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=?", who.id))!.id;
+    const token = `refresh:${i}:0`;
+    valid.set(String(i), token);
+    await run("UPDATE calendar_connections SET refresh_token=?,access_token=NULL,access_expires=0 WHERE id=?", sealSecret(token, `calendar-sync:${conn}`), conn);
+    for (const [n, pageId] of pages.entries())
+      await run(
+        "INSERT INTO calendar_sync_mappings(id,connection_id,user_id,page_id,view_id,calendar_id,next_at,created_at) VALUES(?,?,?,?,'cal',?,0,0)",
+        id(), conn, who.id, pageId, n ? "second" : "primary",
+      );
+  }
+  const refreshing = new Set<string>();
+  let most = 0;
+  handlers = [
+    (r) => {
+      const [, account, n] = /refresh(?::|%3A)(\d+)(?::|%3A)(\d+)/.exec(r.body || "") || [];
+      if (!account) return;
+      if (valid.get(account) !== `refresh:${account}:${n}`) return { status: 400, body: { error: "invalid_grant" } };
+      const next = `refresh:${account}:${Number(n) + 1}`;
+      valid.set(account, next);
+      return { status: 200, body: { access_token: `access-${++tokenCount}`, expires_in: 60, refresh_token: next } };
+    },
+    google.handler,
+    () => ({ status: 200, body: { items: [], nextSyncToken: "t" } }),
+  ];
+  hold = async (r) => {
+    const account = /refresh(?::|%3A)(\d+)/.exec(r.body || "")?.[1];
+    if (!account) return;
+    refreshing.add(account);
+    most = Math.max(most, refreshing.size);
+    // The first ones wait for each other: how many come together.
+    for (let i = 0; i < 100 && most < 5; i++) await new Promise((done) => setTimeout(done, 5));
+    refreshing.delete(account);
+  };
+  try {
+    await sync.syncDueCalendars();
+  } finally {
+    hold = async () => {};
+  }
+  const rows = await all<{ next_at: number; last_error: string | null }>(`SELECT next_at,last_error FROM calendar_sync_mappings WHERE user_id IN (${people.map(() => "?").join(",")})`, ...people);
+  assert.equal(rows.length, 102);
+  assert.deepEqual(rows.filter((r) => r.last_error).map((r) => r.last_error), [], "no account lost its sign-in to a run beside it");
+  assert.ok(rows.every((r) => Number(r.next_at) > Date.now()), "none is left for the next minute");
+  assert.equal(most, 5);
+  for (const uid of people) await run("DELETE FROM users WHERE id=?", uid);
+});
+
 test("records the person may only read are not synced", async () => {
   const pageId = await calendarDatabase("Nur lesen");
   const day = soon(5);
@@ -506,6 +567,99 @@ test("an event that comes in takes the view's filter values and stays in the vie
   assert.ok(queryRows(stored.map((r) => ({ ...r, cells: JSON.parse(r.cells) })) as never[], (await database(pageId)).fields, view).some((r) => (r as { id: string }).id === rid));
 });
 
+test("Google: an event created although the answer was an error is not created twice", async () => {
+  const pageId = await calendarDatabase("Termine Antwort");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  let lost = 1;
+  const strict: Handler = (r) => {
+    const eventId = new URL(r.url).pathname.split("/events/")[1];
+    if (r.method === "GET" && eventId) return google.events.has(eventId) ? { status: 200, body: google.events.get(eventId) } : { status: 404, body: {} };
+    if (r.method !== "POST" || !r.url.includes("/events")) return;
+    const body = JSON.parse(r.body!);
+    assert.match(body.id, /^[0-9a-v]{5,1024}$/, "an id Google takes");
+    if (google.events.has(body.id)) return { status: 409, body: { error: { errors: [{ reason: "duplicate" }] } } };
+    google.touch({ ...body, status: "confirmed" });
+    return lost-- > 0 ? { status: 503, body: {} } : { status: 200, body: google.events.get(body.id) };
+  };
+  handlers = [tokenEndpoint(() => ""), strict, google.handler];
+  const rows = [];
+  for (const n of [1, 2]) rows.push((await act({ action: "row.create", pageId, cells: { title: `Termin ${n}`, start: `${soon(n)}T08:00Z`, end: `${soon(n)}T09:00Z` } })).id);
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  assert.equal((await sync.syncCalendarMapping(mapping)).pushed, 2);
+  assert.equal(google.events.size, 2);
+  let again = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([again.created, again.pushed, google.events.size], [0, 0, 2]);
+
+  // Connected again: the events are still those of the records.
+  await act({ action: "calendarSync.unmap", id: mapping });
+  const second = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  again = await sync.syncCalendarMapping(second);
+  assert.deepEqual([again.created, again.updated, again.pushed, google.events.size], [0, 0, 0, 2]);
+  assert.deepEqual((await all<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE mapping_id=?", second)).map((i) => i.row_id).sort(), [...rows].sort());
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", second);
+});
+
+test("Google: a series made of an event while not connected: its occurrences keep their days", async () => {
+  const pageId = await calendarDatabase("Termine Serie");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  handlers = [tokenEndpoint(() => ""), google.handler];
+  const row = (await act({ action: "row.create", pageId, cells: { title: "Training", start: `${soon(5)}T08:00Z`, end: `${soon(5)}T09:00Z` } })).id;
+  const map = async () => (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  const first = await map();
+  await sync.syncCalendarMapping(first);
+  await act({ action: "calendarSync.unmap", id: first });
+  // Each occurrence carries what the event had, listed in any order.
+  const [event] = google.events.values();
+  google.events.clear();
+  for (const days of [19, 5, 12]) google.touch({ ...event, id: `${event.id}_${days}`, recurringEventId: event.id, start: { dateTime: `${soon(days)}T08:00:00Z` }, end: { dateTime: `${soon(days)}T09:00:00Z` } });
+  await run("UPDATE rows SET updated_at=? WHERE id=?", nowText(Date.now() + 60_000), row);
+  const mapping = await map();
+  requests.length = 0;
+  const result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.created, result.updated, result.pushed, result.conflicts], [2, 0, 0, 0]);
+  assert.ok(requests.every((r) => r.method === "GET"));
+  assert.equal((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapping, row))!.event_id, `${event.id}_5`);
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
+test("Google: a change it does not allow is left out, a limit on the requests ends the run", async () => {
+  const pageId = await calendarDatabase("Termine Nein");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  let reason = "forbiddenForNonOrganizer";
+  const forbidding: Handler = (r) => (r.method === "PATCH" && r.url.endsWith("/invited") ? { status: 403, body: { error: { errors: [{ reason }] } } } : undefined);
+  handlers = [tokenEndpoint(() => ""), forbidding, google.handler];
+  // Somebody else's appointment, and one of one's own.
+  google.touch({ id: "invited", status: "confirmed", summary: "Einladung", start: { date: soon(4) }, end: { date: soon(5) } });
+  const own = (await act({ action: "row.create", pageId, cells: { title: "Eigener", start: soon(6) } })).id;
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  await sync.syncCalendarMapping(mapping);
+  const invited = (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id='invited' AND mapping_id=?", mapping))!.row_id;
+  const rename = async (rowId: string, title: string) => await act({ action: "row.update", pageId, rowId, version: await version(rowId), cells: { title } });
+  await rename(invited, "Umbenannt");
+  await rename(own, "Eigener neu");
+  const result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.pushed, result.skipped], [1, 1]);
+  assert.ok([...google.events.values()].some((e) => e.summary === "Eigener neu"));
+  assert.equal((await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError, null);
+
+  for (reason of ["quotaExceeded", "rateLimitExceeded"]) await assert.rejects(sync.syncCalendarMapping(mapping), /begrenzt gerade die Anfragen/);
+  // Nothing at all taken: the reason is not the number of requests.
+  reason = "forbidden";
+  for (let i = 0; i < 6; i++) google.touch({ id: `x${i}`, status: "confirmed", summary: `X ${i}`, start: { date: soon(7) }, end: { date: soon(8) } });
+  await sync.syncCalendarMapping(mapping);
+  handlers = [tokenEndpoint(() => ""), (r) => (r.method === "PATCH" ? { status: 403, body: { error: { errors: [{ reason }] } } } : undefined), google.handler];
+  for (const i of await all<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE mapping_id=? AND event_id LIKE 'x%'", mapping)) await rename(i.row_id, "Neu");
+  await sync.syncCalendarMapping(mapping);
+  assert.equal((await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError, "Der Kalenderanbieter meldet einen Fehler.");
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
 /* ---------- Microsoft ---------- */
 
 test("Microsoft Graph: delta link, UTC times, all-day events and removals", async () => {
@@ -513,10 +667,11 @@ test("Microsoft Graph: delta link, UTC times, all-day events and removals", asyn
   const cid = await connect("microsoft");
   const events = new Map<string, Record<string, any>>();
   let delta: Record<string, any>[] = [];
-  let n = 0;
+  let n = 0,
+    lost = 0;
   const graph: Handler = (r) => {
     if (!r.url.startsWith("https://graph.microsoft.com/v1.0/")) return;
-    if (!r.url.includes("/me/calendars?")) assert.match(r.headers.prefer || "", /outlook\.timezone="UTC"/);
+    if (!r.url.includes("/me/calendars?") && r.method !== "DELETE") assert.match(r.headers.prefer || "", /outlook\.timezone="UTC"/);
     const url = new URL(r.url);
     if (url.pathname.endsWith("/me/calendars")) return { status: 200, body: { value: [{ id: "cal-1", name: "Kalender", canEdit: true, isDefaultCalendar: true }, { id: "ro", name: "Feiertage", canEdit: false }] } };
     if (url.pathname.endsWith("/calendarView/delta") || url.searchParams.has("$deltatoken")) {
@@ -525,10 +680,13 @@ test("Microsoft Graph: delta link, UTC times, all-day events and removals", asyn
       return { status: 200, body: { value, "@odata.deltaLink": `https://graph.microsoft.com/v1.0/me/calendars/cal-1/calendarView/delta?$deltatoken=t${++n}` } };
     }
     if (r.method === "POST") {
-      const e = { ...JSON.parse(r.body!), id: `m${++n}`, lastModifiedDateTime: new Date().toISOString() };
+      const body = JSON.parse(r.body!);
+      assert.ok(body.transactionId);
+      if ([...events.values()].some((e) => e.transactionId === body.transactionId)) return { status: 409, body: {} };
+      const e = { ...body, id: `m${++n}`, lastModifiedDateTime: new Date().toISOString() };
       events.set(e.id, e);
       delta.push(e);
-      return { status: 201, body: e };
+      return lost-- > 0 ? { status: 503, body: {} } : { status: 201, body: e };
     }
     const eventId = decodeURIComponent(url.pathname.split("/me/events/")[1] || "");
     if (r.method === "DELETE") {
@@ -563,6 +721,18 @@ test("Microsoft Graph: delta link, UTC times, all-day events and removals", asyn
   // The echo of the created event changes nothing.
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.created, result.updated, result.pushed], [0, 0, 0]);
+  // Created although the answer was an error: sent again, Outlook says it is
+  // there without its id. The next run finds the record in the event.
+  const extra = (await act({ action: "row.create", pageId, cells: { title: "Abbau", start: soon(9), end: soon(9) } })).id;
+  lost = 1;
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.pushed, result.conflicts], [0, 1]);
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.created, result.pushed, result.conflicts], [0, 0, 0]);
+  assert.equal([...events.values()].filter((e) => e.subject === "Abbau").length, 1);
+  assert.ok(await one("SELECT 1 FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapping, extra));
+  await act({ action: "row.delete", pageId, rowId: extra });
+  await sync.syncCalendarMapping(mapping);
   // Removed in Outlook.
   events.delete("x1");
   delta.push({ id: "x1", "@removed": { reason: "deleted" } });

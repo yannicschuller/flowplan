@@ -227,7 +227,7 @@ import {
   workspaceUsage,
 } from "@/lib/instance-ops";
 import { filterAsync, mapAsync } from "../../../lib/each-async";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { workflowGet } from "@/lib/workflows/commands";
 import { workflowPost } from "@/lib/workflows/rest";
 import { withReadMemo } from "@/lib/read-memo";
@@ -746,7 +746,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const ids = (name: string) => z.array(z.uuid()).max(GRAPH_MAX_PLACES).parse([...new Set((url.searchParams.get(name) || "").split(",").filter(Boolean))]);
       const on = (name: string) => url.searchParams.get(name) === "1";
       const options = { days, spaces: ids("spaces"), databases: ids("databases"), linked: on("linked"), relations: on("relations") };
-      return NextResponse.json(await withReadMemo(async () => await pageGraph(user, wid, options)), { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(
+        await offThread("page.graph", [user, wid, options], () => withReadMemo(async () => await pageGraph(user, wid, options)), { ifFree: true }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     // The page overview of a notebook (lib/notebook-organize.ts): pages for
     // its pickers, or its deleted sheets.
@@ -822,7 +825,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 3 && path[0] === "pages" && path[2] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page) }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ mentions: await offThread("page.mentions", [user, page], () => unlinkedMentions(user, page), { ifFree: true }) }, { headers: { "Cache-Control": "no-store" } });
     }
     // "Antwort an Anfragende" for the record's comment box (#1093,
     // lib/requester-mail.ts): whether it is offered, to whom, and whether
@@ -853,7 +856,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireUnlocked(user, page);
       const rowId = z.uuid().parse(path[3]);
       await requireRow(user, page.id, rowId);
-      return NextResponse.json({ mentions: await unlinkedMentions(user, page, rowId) }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ mentions: await offThread("page.mentions", [user, page, rowId], () => unlinkedMentions(user, page, rowId), { ifFree: true }) }, { headers: { "Cache-Control": "no-store" } });
     }
     // Whether the person uses the iPhone/Android app or the desktop app –
     // the hint for "In der App öffnen" in the browser (#972, lib/app-usage.ts).
@@ -1628,47 +1631,25 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const check = async () => await requireMember(user, wid);
       await check();
       const allowed = streamGuard(hash((await cookies()).get(cookieName)?.value || ""), check);
-      const encoder = new TextEncoder();
-      let stop = () => {};
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-          const unwatch = watchWorkspace(user, wid, send);
-          // The instance stops: the browser reconnects to another one.
-          const forget = onShutdown(() => stop());
-          // Session and membership checked again with every keepalive:
-          // whoever loses them stops receiving signals within 30 seconds.
-          const ping = setInterval(async () => {
-            try {
-              if (!(await allowed())) {
-                send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
-                return stop();
-              }
-              send(": ping\n\n");
-            } catch {
-              stop();
+      return eventStream(req, ({ send, stop }) => {
+        const unwatch = watchWorkspace(user, wid, send);
+        // Session and membership checked again with every keepalive:
+        // whoever loses them stops receiving signals within 30 seconds.
+        const ping = setInterval(async () => {
+          try {
+            if (!(await allowed())) {
+              send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+              return stop();
             }
-          }, 30_000);
-          stop = () => {
-            clearInterval(ping);
-            unwatch();
-            forget();
-            try {
-              controller.close();
-            } catch {}
-          };
-          req.signal.addEventListener("abort", () => stop());
-        },
-        cancel() {
-          stop();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
+            send(": ping\n\n");
+          } catch {
+            stop();
+          }
+        }, 30_000);
+        return () => {
+          clearInterval(ping);
+          unwatch();
+        };
       });
     }
     // Live stream of an open document or record content: changes and cursor
@@ -1697,21 +1678,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const shield = await streamProtection(user, pageId);
       const session = hash((await cookies()).get(cookieName)?.value || "");
       const allowed = streamGuard(session, check);
-      const encoder = new TextEncoder();
-      let stop = () => {};
-      // The tab closed the channel: its cursor goes with it, also when its
-      // own departure request is lost (lib/editor-presence.ts, editorLeft).
-      let gone = false;
-      const left = () => {
-        if (gone) return;
-        gone = true;
-        void editorLeft(session, clientId)
-          .then((gone) => gone && publishCursor(gone.key, { id: gone.id, cursor: null }, clientId, true))
-          .catch(() => {});
-      };
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          const raw = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+      return eventStream(
+        req,
+        ({ send: raw, stop }) => {
           const guard =
             shield &&
             guardUnlockedStream({
@@ -1732,8 +1701,6 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             vector ? () => documentCatchUp(pageId, rowId, generation, vector, older) : undefined,
             older,
           );
-          // The instance stops: the browser reconnects to another one.
-          const forget = onShutdown(() => stop());
           // Every keepalive checks session and read access again, and so does
           // every change of permissions, memberships or accounts: whoever
           // loses access stops receiving changes at once.
@@ -1752,33 +1719,22 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           const unfollow = watchChanges(({ trees }) => {
             if (trees.has("*")) void look();
           });
-          stop = () => {
+          return () => {
             clearInterval(ping);
             unfollow();
             guard?.forget();
             unwatch();
-            forget();
-            try {
-              controller.close();
-            } catch {}
           };
-          req.signal.addEventListener("abort", () => {
-            stop();
-            left();
-          });
         },
-        cancel() {
-          stop();
-          left();
+        {
+          // The tab closed the channel: its cursor goes with it, also when its
+          // own departure request is lost (lib/editor-presence.ts, editorLeft).
+          left: () =>
+            void editorLeft(session, clientId)
+              .then((gone) => gone && publishCursor(gone.key, { id: gone.id, cursor: null }, clientId, true))
+              .catch(() => {}),
         },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
-      });
+      );
     }
     if (path.length === 3 && path[0] === "whiteboards" && path[2] === "cursors") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
@@ -1796,45 +1752,23 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // Live stream of the other cursors on this board; behind a protection
       // it ends with the session's unlock (lib/unlock-streams.ts).
       const shield = await streamProtection(user, page.id);
-      const encoder = new TextEncoder();
-      let stop = () => {};
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          const raw = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-          const guard = shield && guardUnlockedStream({ ...shield, send: raw, revoke: () => stop() });
-          const send = guard ? guard.send : raw;
-          const unwatch = watchBoard(page.id, user.id, send);
-          // The instance stops: the browser reconnects to another one.
-          const forget = onShutdown(() => stop());
-          const ping = setInterval(async () => {
-            try {
-              if (!(await boardAllowed())) return stop();
-              send(": ping\n\n");
-            } catch {
-              stop();
-            }
-          }, 15_000);
-          stop = () => {
-            clearInterval(ping);
-            guard?.forget();
-            unwatch();
-            forget();
-            try {
-              controller.close();
-            } catch {}
-          };
-          req.signal.addEventListener("abort", () => stop());
-        },
-        cancel() {
-          stop();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
+      return eventStream(req, ({ send: raw, stop }) => {
+        const guard = shield && guardUnlockedStream({ ...shield, send: raw, revoke: stop });
+        const send = guard ? guard.send : raw;
+        const unwatch = watchBoard(page.id, user.id, send);
+        const ping = setInterval(async () => {
+          try {
+            if (!(await boardAllowed())) return stop();
+            send(": ping\n\n");
+          } catch {
+            stop();
+          }
+        }, 15_000);
+        return () => {
+          clearInterval(ping);
+          guard?.forget();
+          unwatch();
+        };
       });
     }
     // Who is here right now (Administration → Users, refreshed while open).
@@ -2976,13 +2910,15 @@ function streamGuard(sessionToken: string, check: () => unknown) {
     }
   };
 }
-// `?rows=slim|window` and `rowsSince=<cursor>` of GET /api/pages/{id}
-// (lib/row-delta.ts); anything else is the API's full answer.
+// `?rows=slim|window`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
+// GET /api/pages/{id} (lib/row-delta.ts, lib/related-data.ts); anything else
+// is the API's full answer.
 function pageRowsOptions(url: URL): PageRowsOptions {
   const rows = url.searchParams.get("rows");
   if (rows !== "slim" && rows !== "window") return {};
   const since = url.searchParams.get("rowsSince");
-  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}) };
+  const related = (url.searchParams.get("relatedSince") || "").split(",").filter((tag) => /^[\w-]{16}$/.test(tag));
+  return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
 // a delta or none ("window") – the service worker keeps only "all" for

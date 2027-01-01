@@ -11,8 +11,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Page, Row, View } from "../lib/types";
+import { statementsOf } from "./helpers/statements";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-window-"));
-const { id, run, one } = await import("../lib/db");
+const { id, run, one, sql } = await import("../lib/db");
 const { bootstrap, command, rows, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { queryRows } = await import("../lib/database");
@@ -214,4 +215,53 @@ test("a window or page is the view's only for the same search, column and page",
   assert.deepEqual(windowState({ ...window, total: 350, cursor }, window, cursor), { sameView: true, current: true, usable: true, fresh: true });
   assert.equal(windowState({ ...window, total: 350, cursor }, want, cursor).current, false);
   assert.equal(windowState(loaded, window, cursor).usable, false);
+});
+
+test("a view compared by computed cells is worked out once for all its windows", async (t) => {
+  // On this thread, where its statements are seen (tests/worker-pool.test.ts: in a worker).
+  process.env.FLOWPLAN_WORKERS = "0";
+  t.after(() => delete process.env.FLOWPLAN_WORKERS);
+  const count = async (request: Parameters<typeof windowRows>[2]) => {
+    const { result, statements } = await statementsOf(() => windowRows(ben, pid, request));
+    // A read of the database's records without naming them.
+    return { answer: result as unknown as Window & { ids: { id: string; version: number }[] }, whole: statements.filter((s) => /FROM rows WHERE page_id=\?(?! AND id IN \(\?)/.test(s) && /SELECT \*/.test(s)).length };
+  };
+  const expected = (await reference(ben, "big")).rows.map((r) => r.id);
+  assert.ok(expected.length > 60);
+  const first = await count({ view: "big", offset: 0, limit: 20 });
+  assert.equal(first.whole, 1);
+  const got = first.answer.rows.map((r) => r.id);
+  for (let offset = 20; offset < expected.length; offset += 20) {
+    const next = await count({ view: "big", offset, limit: 20 });
+    assert.equal(next.whole, 0, "a further window reads only its records");
+    assert.equal(next.answer.total, expected.length);
+    got.push(...next.answer.rows.map((r) => r.id));
+  }
+  assert.deepEqual(got, expected);
+  const all = await count({ view: "big", ids: true });
+  assert.equal(all.whole, 0);
+  assert.deepEqual(all.answer.ids.map((r) => r.id), expected);
+  assert.equal(all.answer.total, expected.length);
+  // The first window is always worked out anew (now() in a formula, names).
+  assert.equal((await count({ view: "big", offset: 0, limit: 20 })).whole, 1);
+  // Another search, or another reader, has a list of its own.
+  assert.equal((await count({ view: "big", query: "alpha", offset: 20, limit: 20 })).whole > 0, true);
+  const byAna = (await windowRows(ana, pid, { view: "big", offset: 20, limit: 1000 })) as Window;
+  assert.deepEqual(byAna.rows.map((r) => r.id), (await reference(ana, "big")).rows.slice(20).map((r) => r.id));
+
+  // A change of a record: the next window is of the new state.
+  const moved = (await one<{ id: string; version: number; cells: string }>("SELECT id,version,cells FROM rows WHERE id=?", expected[30]))!;
+  await command(ana, { action: "row.update", pageId: pid, rowId: moved.id, version: moved.version, cells: { amount: 0, date: "2026-06-01" } });
+  const after = (await windowRows(ben, pid, { view: "big", offset: 20, limit: 1000 })) as Window;
+  const now = (await reference(ben, "big")).rows.map((r) => r.id);
+  assert.ok(!now.includes(moved.id));
+  assert.equal(after.total, now.length);
+  assert.deepEqual(after.rows.map((r) => r.id), now.slice(20));
+
+  // Taken away meanwhile, a record is in no window, even of a kept list.
+  await windowRows(ben, pid, { view: "big", offset: 0, limit: 20 });
+  const hidden = (await one<{ id: string }>(`SELECT id FROM rows WHERE id IN ${sql.jsonValues()} AND created_by=? AND access='inherit' LIMIT 1`, JSON.stringify(now.slice(20)), ana.id))!.id;
+  await run("UPDATE rows SET access='private' WHERE id=?", hidden);
+  const later = (await windowRows(ben, pid, { view: "big", offset: 20, limit: 1000 })) as Window;
+  assert.ok(!later.rows.some((r) => r.id === hidden));
 });

@@ -13,6 +13,7 @@ import {
   importArchive,
 } from "@/lib/archive";
 import { trackJob, trackStream } from "@/lib/background-jobs";
+import { downloadBody } from "@/lib/zip-parts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function error(e: unknown) {
@@ -40,8 +41,8 @@ export async function GET(req: Request) {
         .string()
         .uuid()
         .parse(new URL(req.url).searchParams.get("workspace"));
-    const stream = await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid));
-    return new Response(Readable.toWeb(stream) as ReadableStream, {
+    const stream = await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid, { owner: user.id, signal: req.signal }));
+    return new Response(downloadBody(stream, req.signal), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="flowplan-${new Date().toISOString().slice(0, 10)}.zip"`,

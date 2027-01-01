@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Wer einen Export abbricht oder den Tab schließt, macht den Platz sofort für den nächsten frei: Bisher rechnete der Server ihn zu Ende.",
+  "en": "Cancelling an export or closing its tab frees the place for the next one right away: the server used to work on to the end.",
+  "fr": "Annuler un export ou fermer son onglet libère aussitôt la place pour le suivant : le serveur continuait jusqu’ici jusqu’au bout.",
+  "zh": "取消导出或关闭标签页后，位置会立即让给下一个导出：以前服务器会一直计算到结束。"
+}

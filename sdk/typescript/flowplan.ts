@@ -1023,8 +1023,10 @@ export type PageData = {
   rowsPaged?: {
     total: number;
   };
-  /** Rows of related databases by page ID */
+  /** Rows of related databases by page ID. With `relatedSince` without the databases that did not change. */
   related?: Record<string, Row[]>;
+  /** Since 0.18.0, only with `rows`: by page ID a tag of the state of a related database's records; pass them as `relatedSince` to get only the databases that changed. A database named here but not in `related` is unchanged. */
+  relatedTags?: Record<string, string>;
   /** Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`) */
   relatedCreate?: string[];
   files?: FileInfo[];
@@ -8708,7 +8710,7 @@ export class FlowplanClient {
   }
 
   /** A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId}) */
-  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string }, options?: RequestOptions): Promise<PageData> {
+  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string }, options?: RequestOptions): Promise<PageData> {
     return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, { query }, options);
   }
 

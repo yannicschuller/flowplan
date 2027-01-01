@@ -1,16 +1,17 @@
 import { z } from "zod";
 import { purgeRecordInk } from "./page-ink-store";
-import { all, id, one, run, nowText, daysAgoText } from "./db";
+import { all, id, one, run, nowText, daysAgoText, sql } from "./db";
 import { HttpError } from "./auth";
-import { pageRole, requirePage } from "./permissions";
+import { requirePage } from "./permissions";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
 import { maintainRowOrders } from "./row-order-server";
 import { reindexRowTasks } from "./doc-tasks";
-import { roleWithGrants, rowGrants, type RowGrant } from "./row-access";
+import { rowGrants, storedRoleResolver, type RowGrant } from "./row-access";
+import { keepTrashHead, readTrashHead, trashHead, TRASH_WITH_HEADS, type TrashHead } from "./row-trash-head";
 import { cellText } from "./cell-text";
 import { raiseTicketCounter } from "./ticket-numbers";
 import { ct } from "./content-locale";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, Role } from "./types";
 import { filterAsync } from "./each-async";
 import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
 import { withRowActivity } from "./row-activity-context";
@@ -38,17 +39,6 @@ type Payload = {
   // Its calls, meetings, notes and attached mails (#1440).
   entries?: TrashedEntries;
 };
-export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
-  await roleWithGrants(
-    user,
-    page,
-    {
-      id: String(payload.row.id),
-      access: String(payload.row.access || "inherit"),
-      created_by: (payload.row.created_by as string | null) ?? null,
-    },
-    payload.grants || [],
-  );
 // Called inside the command transaction instead of deleting a record directly.
 export async function trashRow(user: Identity, page: Page, rowId: string) {
   const row = await one<Record<string, unknown> & { cells: string }>(
@@ -112,60 +102,91 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
     JSON.stringify(payload),
     user.id,
   );
+  await keepTrashHead(rowId, trashHead(payload));
   await run("DELETE FROM comments WHERE page_id=? AND row_id=?", page.id, rowId);
   await run("DELETE FROM rows WHERE id=? AND page_id=?", rowId, page.id);
 }
 
-export async function listRowTrash(user: Identity, workspaceId: string) {
+// The workspace's trashed records this person may see, newest first.
+async function trashedRecords(user: Identity, workspaceId: string, limit = "") {
   // Not even the titles of records behind a journal PIN.
   const locked = await lockedPageIds(user, workspaceId);
-  return (await filterAsync(await all<
-    Page & {
-      trash_id: string;
-      trash_title: string;
-      deleted_at: string;
-      payload: string;
-    }
-  >(
-    `SELECT p.*,t.id trash_id,t.title trash_title,t.deleted_at,t.payload FROM row_trash t
+  const entries = await all<{ id: string; head: string | null; page_id: string; title: string; deleted_at: string }>(
+    `SELECT t.id,t.deleted_at,t.page_id,t.title,h.head FROM ${TRASH_WITH_HEADS}
      JOIN pages p ON p.id=t.page_id WHERE t.workspace_id=? AND p.deleted_at IS NULL
-     ORDER BY t.deleted_at DESC LIMIT 500`,
+     ORDER BY t.deleted_at DESC${limit}`,
     workspaceId,
-  ), 
-      async (p) =>
-        await pageRole(user, p) &&
-        !locked.has(p.id) &&
-        await trashedRole(user, p, JSON.parse(p.payload)),
-    ))
-    .map((p) => ({
-      id: p.trash_id,
-      title: p.trash_title,
-      pageId: p.id,
-      pageTitle: p.title,
-      deletedAt: p.deleted_at,
-    }));
+  );
+  const pages = new Map<string, { page: Page; role: Awaited<ReturnType<typeof storedRoleResolver>> } | null>();
+  const out: { id: string; title: string; deletedAt: string; page: Page; head: TrashHead; role: Role }[] = [];
+  for (const e of entries) {
+    if (locked.has(e.page_id)) continue;
+    if (!pages.has(e.page_id)) {
+      const page = await one<Page>("SELECT * FROM pages WHERE id=?", e.page_id);
+      pages.set(e.page_id, page ? { page, role: await storedRoleResolver(user, page) } : null);
+    }
+    const at = pages.get(e.page_id);
+    if (!at) continue;
+    const head = await readTrashHead(e);
+    const role = head && at.role(head.row, head.grants);
+    if (role) out.push({ id: e.id, title: e.title, deletedAt: e.deleted_at, page: at.page, head, role });
+  }
+  return out;
+}
+export async function listRowTrash(user: Identity, workspaceId: string) {
+  return (await trashedRecords(user, workspaceId, " LIMIT 500")).map((r) => ({
+    id: r.id,
+    title: r.title,
+    pageId: r.page.id,
+    pageTitle: r.page.title,
+    deletedAt: r.deletedAt,
+  }));
+}
+// All of those this person may delete for good, however many there are.
+export async function purgeableRecords(user: Identity, workspaceId: string) {
+  const writable = new Map<string, boolean>();
+  return await filterAsync(await trashedRecords(user, workspaceId), async ({ page, role }) => {
+    if (role === "viewer") return false;
+    if (!writable.has(page.id))
+      writable.set(
+        page.id,
+        await writablePage(user, page.id).then(
+          () => true,
+          (error) => {
+            if (!(error instanceof HttpError)) throw error;
+            return false;
+          },
+        ),
+      );
+    return writable.get(page.id)!;
+  });
 }
 
 const input = z.object({ trashId: z.string().uuid() });
+async function writablePage(user: Identity, pageId: string) {
+  const page = await requirePage(user, pageId, true);
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
+  await requireUnlocked(user, page);
+  return page;
+}
 async function entry(user: Identity, raw: unknown) {
   const { trashId } = input.parse(raw);
-  const found = await one<{ page_id: string; payload: string; deleted_by: string | null; deleted_at: string }>(
-    "SELECT page_id,payload,deleted_by,deleted_at FROM row_trash WHERE id=?",
+  const found = await one<{ id: string; head: string | null; page_id: string; deleted_by: string | null; deleted_at: string }>(
+    `SELECT t.id,t.page_id,t.deleted_by,t.deleted_at,h.head FROM ${TRASH_WITH_HEADS} WHERE t.id=?`,
     trashId,
   );
   if (!found) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
-  const page = await requirePage(user, found.page_id, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
-  await requireUnlocked(user, page);
-  const payload = JSON.parse(found.payload) as Payload;
-  const role = await trashedRole(user, page, payload);
+  const page = await writablePage(user, found.page_id);
+  const head = await readTrashHead(found);
+  const role = head && (await storedRoleResolver(user, page))(head.row, head.grants);
   if (!role) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
   if (role === "viewer")
     throw new HttpError(403, "Dieser Eintrag ist für dich schreibgeschützt.");
-  return { trashId, page, payload, deletedBy: found.deleted_by, deletedAt: Date.parse(`${String(found.deleted_at).replace(" ", "T")}Z`) || Date.now() };
+  return { trashId, page, head, deletedBy: found.deleted_by, deletedAt: Date.parse(`${String(found.deleted_at).replace(" ", "T")}Z`) || Date.now() };
 }
 export async function restoreTrashedRow(user: Identity, raw: unknown) {
-  const { trashId, page, payload, deletedBy, deletedAt } = await entry(user, raw);
+  const { trashId, page, deletedBy, deletedAt } = await entry(user, raw);
+  const payload = JSON.parse((await one<{ payload: string }>("SELECT payload FROM row_trash WHERE id=?", trashId))!.payload) as Payload;
   if (await one("SELECT 1 FROM rows WHERE id=?", trashId))
     throw new HttpError(
       409,
@@ -312,12 +333,17 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
   return { ok: true, pageId: page.id, rowId: trashId };
 }
 export async function purgeTrashedRow(user: Identity, raw: unknown) {
-  const { trashId, page, payload } = await entry(user, raw);
-  await run("DELETE FROM row_trash WHERE id=?", trashId);
-  // Its handwriting goes with it (#812).
-  await purgeRecordInk();
-  await purgeRecordSubPages(page.workspace_id, payload.subPages);
+  const { trashId, page, head } = await entry(user, raw);
+  await purgeRecords([{ id: trashId, page, head }]);
   return { ok: true };
+}
+export async function purgeRecords(records: { id: string; page: Page; head: TrashHead }[]) {
+  if (!records.length) return;
+  for (let i = 0; i < records.length; i += 500)
+    await run(`DELETE FROM row_trash WHERE id IN ${sql.jsonValues()}`, JSON.stringify(records.slice(i, i + 500).map((r) => r.id)));
+  // Their handwriting goes with them (#812).
+  await purgeRecordInk();
+  for (const r of records) await purgeRecordSubPages(r.page.workspace_id, r.head.subPages);
 }
 export async function expireRowTrash(days = ROW_TRASH_DAYS) {
   const expired = Number(

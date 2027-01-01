@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError } from "@/lib/auth";
 import { watchPrefix } from "@/lib/document-live";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { shareAccess } from "@/lib/share-presence";
 import { shareCookieOf, withShareCookie } from "@/lib/share-access";
 export const runtime = "nodejs";
@@ -23,14 +23,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     const unlock = shareCookieOf(req.headers);
     const check = async () => await withShareCookie(unlock, async () => await shareAccess(token, pageId, rowId));
     await check();
-    const encoder = new TextEncoder();
-    let stop = () => {};
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+    return eventStream(
+      req,
+      ({ send, stop }) => {
         const unwatch = watchPrefix(pageId, rowId, clientId, send);
-        // The instance stops: the browser reconnects to another one.
-        const forget = onShutdown(() => stop());
         const ping = setInterval(async () => {
           try {
             await check();
@@ -42,28 +38,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
             stop();
           }
         }, 15_000);
-        stop = () => {
+        return () => {
           clearInterval(ping);
           unwatch();
-          forget();
-          try {
-            controller.close();
-          } catch {}
         };
-        req.signal.addEventListener("abort", () => stop());
       },
-      cancel() {
-        stop();
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache, no-transform",
-        "X-Accel-Buffering": "no",
-        "Referrer-Policy": "no-referrer",
-      },
-    });
+      { headers: { "Referrer-Policy": "no-referrer" } },
+    );
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 400;
     return NextResponse.json({ error: e instanceof HttpError ? e.message : "Ungültige Anfrage." }, { status });

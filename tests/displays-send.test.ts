@@ -482,7 +482,7 @@ test("it ends by itself: access lost, removed, opted out, switched off, given ba
     ["displays off", async () => await saveInstanceSettings({ displays: false })],
     ["the room closed to the workspace", async (s) => await run("UPDATE rooms SET all_workspaces=0 WHERE id=?", s.roomId)],
     ["ended at the display", async (s) => await roomAction(s.roomId, "end", { booking: (await tv(s.screen.token, "state")).body.room.current.id }, { displayId: s.screen.id, displayName: "TV" }, Date.now())],
-    ["silent", async (s) => await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, s.at.call)],
+    ["silent", async (s) => await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - 10 * 60_000, s.at.call)],
   ];
   for (const [name, change] of cases) {
     const s = await sentRoom(name);
@@ -513,7 +513,7 @@ test("a display that never comes, and a call whose people are all gone, free the
   assert.equal(await one("SELECT 1 FROM display_sends WHERE id=?", s.id), undefined);
   await free(s.roomId);
   const gone = await sentRoom("Everybody's tab closed");
-  await run("UPDATE call_members SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, gone.at.call);
+  await run("UPDATE call_members SET seen_at=? WHERE call_id=?", Date.now() - 10 * 60_000, gone.at.call);
   await extrasRound(Date.now());
   await free(gone.roomId);
   const lost = await sentRoom("The call vanished");

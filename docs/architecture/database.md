@@ -319,7 +319,7 @@ EXISTS` (READ COMMITTED lets two transactions pass the guard).
 | End-to-end encryption guards (`e2ee_*`: refuse plaintext, drop keys of removed members) | 17 | PL/pgSQL (a guard must hold for every write path) |
 | AI queues (`ai_embed_*`, `ai_auto_*`) | 12 | PL/pgSQL |
 | Insertion order (`<table>_seq`, schema 93) | 14 | SQLite only: `seq` is an identity on Postgres |
-| Relation sync (`relation_row_*` → `relation_changes`) | 3 | PL/pgSQL (flushed by `transaction()` on both) |
+| Relation sync (`relation_row_*` → `relation_changes`; `relation_fields_*`, `relation_pair_insert` → `relation_schema_changes`) | 6 | PL/pgSQL (flushed by `transaction()` on both) |
 | Notifications (`notification_inbox_pref` skips, `queue_notification_push`/`_messenger` queue) | 3 | PL/pgSQL |
 | Space Git exports (`space_git_*` end exports on owner/trash/member changes) | 4 | PL/pgSQL |
 | Record numbers (`rows_number_counter`: counter row update, serialises per database) | 1 | PL/pgSQL |
@@ -1601,7 +1601,9 @@ for several pods that can come and go at any time:
   advisory lock on a second session connection (`flowplan-duties`), so a
   round of a leader that lost its session connection blocks the next
   leader's round of the same duty until it ends. Every timed worker runs
-  through it. Test: tests/cluster.test.ts fencing.
+  through it. On a single server there is no lock, but a duty never overlaps
+  itself there either: a round still running leaves out the next ticks.
+  Test: tests/cluster.test.ts fencing.
 - **Graceful shutdown** (lib/cluster/runtime.ts): Next.js 16 keeps its own
   SIGTERM handler (closes the server, awaits after() callbacks, then
   `process.exit(143)`); Flowplan's handler runs beside it (readiness 503,

@@ -9,7 +9,7 @@ import { hiddenFieldsFor, stripCells, unwritableFieldIds } from "./field-access"
 import { requireUnlocked } from "./journal-extras";
 import { applyDocumentUpdate, cleanHtml, escaped, stateHtml, storedCleanDocument } from "./document-server";
 import type { Identity, Page, Row, Field } from "./types";
-import { documentChanged } from "./document-live";
+import { documentChanged, documentKey } from "./document-live";
 import { recordDocumentAuthors } from "./document-authors";
 import { upgradePageChips } from "./page-chip-upgrade";
 import { mentionWebhook } from "./webhooks";
@@ -133,7 +133,7 @@ export async function syncRowDocument(
     // Refused above the size cap (lib/document-size.ts) before anything is written.
     requireDocumentSize(state, previous.state.byteLength);
     await recordDocumentAuthors(pageId, rowId, previous.generation, user.id, before, written);
-    const html = stateHtml(doc);
+    const html = stateHtml(doc, documentKey(pageId, rowId, previous.generation));
     if (
       html !== previous.html &&
       !(await one(

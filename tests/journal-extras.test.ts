@@ -16,8 +16,12 @@ const {
   icsEventsOn,
   databaseEvents,
   journalDayDetails,
+  plainText,
+  words,
 } = await import("../lib/journal-extras");
+const { excerpt } = await import("../lib/excerpt");
 const { searchWorkspace } = await import("../lib/search-index");
+const { statementsOf } = await import("./helpers/statement-log");
 const { currentStreak, longestStreak, onThisDay } = await import("../components/journal-view");
 
 const uid = id();
@@ -116,6 +120,56 @@ test("trackers and place are stored per day and count as an entry", async () => 
   const details = (await journalDayDetails(user, journalId)).find((d) => d.id === day.id)!;
   assert.equal(details.place, "Hamburg");
   assert.equal(details.values.mood, 4);
+});
+
+test("words are counted as those of the plain text", () => {
+  const texts = [
+    "",
+    "   ",
+    "<p></p>",
+    "<p>Ein Tag</p><p>am Meer</p>",
+    "<p>ein<strong>zu</strong>eins</p>",
+    "<p>A&nbsp;B&amp;C &lt;D&gt; &quot;E&quot; &#39;F&#39; &euro; & G&</p>",
+    "a < b und c > d",
+    "<>leer<> <a",
+    "x<y",
+    "<p>\u00a0\u2003\u3000\ufeff日本語 テスト\t\n\u0085\u200b</p>",
+    `<img src="/api/files/1" alt="a > b">Text`,
+    "<<p>doppelt</p>>",
+    "<ul><li><p>eins</p></li><li><p>zwei</p></li></ul>",
+  ];
+  for (const html of [...texts, texts.join(""), texts.join(" ").repeat(3)]) assert.equal(words(html), plainText(html) ? plainText(html).split(" ").length : 0, html);
+});
+
+test("the excerpts of all days read a linked page once, with the title it has now", async () => {
+  const j = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Viele Tage", kind: "journal" })) as { id: string }).id;
+  const target = ((await command(user, { action: "page.create", workspaceId: wid, spaceId: space, title: "Altes Ziel" })) as { id: string }).id;
+  const add = async (n: number, html: string) => {
+    const pageId = id(),
+      date = `2025-03-${String(n).padStart(2, "0")}`;
+    await run("INSERT INTO pages(id,workspace_id,space_id,parent_id,title,journal_date,created_by) VALUES(?,?,?,?,?,?,?)", pageId, wid, space, j, date, date, user.id);
+    await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pageId, html);
+  };
+  const link = (text: string) => `<a href="/#page=${target}">${text}</a>`;
+  await add(1, `<p>Mit ${link("…")} begonnen.</p>`);
+  // A long first paragraph, links far behind it and an end without one.
+  await add(2, `<p>${link("…")} ${"weiter ".repeat(300)}</p><p>${link("…")}</p>`);
+  await add(3, `<h1>${link("…")}</h1>${`<p>${"<em></em>".repeat(100)}</p>`.repeat(4)}<p>Ganz hinten steht ${link("…")}</p>`);
+  const details = async () => await statementsOf(() => journalDayDetails(user, j));
+  const first = await details();
+  const label = (html: string) => plainText(html.replaceAll("…", "Altes Ziel"));
+  assert.deepEqual(
+    first.value.map((d) => d.excerpt),
+    ["Altes Ziel Ganz hinten steht Altes Ziel", excerpt(label(`<p>… ${"weiter ".repeat(300)}</p>`), 160), "Mit Altes Ziel begonnen."],
+  );
+  for (let n = 4; n < 20; n++) await add(n, `<p>${link("…")} am ${n}.</p>`);
+  const more = await details();
+  assert.equal(more.value.length, 19);
+  assert.equal(more.statements.length, first.statements.length);
+  // Renamed: no day was written, their excerpts follow all the same.
+  await run("UPDATE pages SET title=? WHERE id=?", "Neues Ziel", target);
+  assert.equal((await journalDayDetails(user, j))[0].excerpt, "Neues Ziel am 19.");
+  assert.deepEqual((await journalDayDetails(user, j, 2)).map((d) => d.journal_date), ["2025-03-19", "2025-03-18"]);
 });
 
 test("a review sums up done tasks, words, trackers and places", async () => {

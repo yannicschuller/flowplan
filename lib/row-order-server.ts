@@ -3,10 +3,11 @@ import { all, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { isGuest, requirePage } from "./permissions";
 import { databaseSettings } from "./database-settings";
-import { assertRowAccess } from "./row-access";
+import { assertRowAccess, visibleRows } from "./row-access";
 import { hiddenFieldsFor, HIDDEN_FIELD_MESSAGE, stripCells } from "./field-access";
-import { relatedData } from "./related-data";
+import { relatedForView } from "./related-data";
 import { queryRows } from "./database";
+import { cellColumns } from "./database-query";
 import {
   databaseGroups,
   groupCellValue,
@@ -21,13 +22,28 @@ import {
   orderedGroupRows,
   orderedRowIds,
 } from "./row-order";
-import type { Identity, Row, View, Field } from "./types";
+import type { Identity, Page, Row, View, Field } from "./types";
 import { rowChanged } from "./automations";
 async function records(pageId: string) {
   return (await all<Omit<Row, "cells"> & { cells: string }>(
     "SELECT * FROM rows WHERE page_id=? ORDER BY position",
     pageId,
   )).map((r) => ({ ...r, cells: JSON.parse(r.cells) }) as Row);
+}
+type Place = Pick<Row, "id" | "position" | "cells">;
+// Where the records stand, with only the cells of these properties: moving
+// one record reads neither the texts nor the other values of all of them.
+async function places(pageId: string, fields: Field[]): Promise<Place[]> {
+  const columns = cellColumns(fields.map((f) => f.id));
+  if (columns === null) return await records(pageId);
+  return (await all<{ id: string; position: number } & Record<string, string | null>>(
+    `SELECT r.id,r.position${columns} FROM rows r WHERE r.page_id=? ORDER BY r.position`,
+    pageId,
+  )).map((r) => ({
+    id: r.id,
+    position: r.position,
+    cells: Object.fromEntries(fields.flatMap((f, i) => (typeof r[`c${i}`] === "string" ? [[f.id, JSON.parse(r[`c${i}`]!)]] : []))),
+  }));
 }
 async function schema(pageId: string) {
   const d = await one<{ fields: string; views: string; version: number }>(
@@ -69,8 +85,10 @@ export async function maintainRowOrders(
   pageId: string,
   copies?: Map<string, string>,
 ) {
-  const d = await schema(pageId),
-    rows = await records(pageId),
+  const d = await schema(pageId);
+  // Most views have no order of their own: nothing to read then.
+  if (!d.views.some((v) => v.rowOrder || v.groupRowOrder)) return;
+  const rows = await all<Pick<Row, "id" | "position">>("SELECT id,position FROM rows WHERE page_id=? ORDER BY position", pageId),
     ids = new Set(rows.map((r) => r.id)),
     copied = new Set(copies?.values());
   const views = d.views.map((v) => {
@@ -108,6 +126,14 @@ export function swimlane(
   key: string,
 ) {
   return databaseGroups(viewRows, subfield, related).find((g) => g.key === key);
+}
+// The related records a view's sort reads: none for stored values.
+async function sortData(user: Identity, page: Page, fields: Field[], view: View, rows: Row[]) {
+  const reads = view.sorts.some((s) => ["relation", "rollup", "formula", "progress"].includes(fields.find((f) => f.id === s.field)?.type || ""));
+  if (!reads) return { related: {}, relatedSchemas: {} };
+  const { related, relatedSchemas } = await relatedForView(user, page, { fields });
+  if (relatedSchemas[page.id]) related[page.id] = (await visibleRows(user, page, rows)) as Row[];
+  return { related, relatedSchemas };
 }
 export async function moveRow(
   user: Identity,
@@ -151,46 +177,55 @@ export async function moveRow(
     );
   if (view.sorts.length && !b.clearSorts)
     throw new HttpError(409, "Zuerst die aktive Sortierung aufheben.");
-  const rows = await records(pageId),
-    row = rows.find((r) => r.id === b.rowId);
-  if (!row) throw new HttpError(404, "Eintrag fehlt.");
+  const stored = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", b.rowId, pageId);
+  if (!stored) throw new HttpError(404, "Eintrag fehlt.");
+  const row = { ...stored, cells: JSON.parse(stored.cells) } as Row;
   // Reordering is a view setting; changing groups changes the record.
   await assertRowAccess(user, page, row, !!b.group);
   if (row.version !== b.rowVersion)
     throw new HttpError(409, "Der Eintrag wurde geändert. Bitte neu laden.");
   if ((b.placement === "before" || b.placement === "after") && !b.targetId)
     throw new HttpError(400, "Zieleintrag fehlt.");
-  if (
-    b.targetId === row.id ||
-    (b.targetId && !rows.some((r) => r.id === b.targetId))
-  )
+  const field = b.group ? groupingField(d.fields, view) : undefined,
+    subfield = b.subgroup ? subgroupingField(d.fields, view, field) : undefined;
+  // The sorted sequence is where a manual order starts; it needs the values
+  // the view sorts by, computed ones and names included. Without a sort the
+  // records stand by their place, and a move reads only the cells it groups by.
+  const sorted = view.sorts.length > 0;
+  const rows: Place[] = sorted ? await records(pageId) : await places(pageId, [field, subfield].filter((f) => !!f));
+  if (b.targetId === row.id || (b.targetId && !rows.some((r) => r.id === b.targetId)))
     throw new HttpError(400, "Ungültiger Zieleintrag.");
-  const related = await relatedData(user, page);
   // Properties the person does not read count as empty, as in the view.
   const hidden = await hiddenFieldsFor(user, page, d.fields);
-  const seen = hidden.size ? rows.map((r) => ({ ...r, cells: stripCells(r.cells, hidden) })) : rows;
-  let order = view.sorts.length
-    ? queryRows(
-        seen,
-        d.fields,
-        { ...view, filters: [], filterGroup: undefined },
-        "",
-        related.related,
-        related.relatedSchemas,
-        new Date(),
-        // People and sprints by name, as the view showed them (guests know
-        // only their own name, as in bootstrap).
-        {
-          members: (await isGuest(user, page.workspace_id))
-            ? [{ id: user.id, name: user.name }]
-            : await all<{ id: string; name: string }>(
-                "SELECT u.id,u.name FROM users u JOIN members m ON m.user_id=u.id WHERE m.workspace_id=?",
-                page.workspace_id,
-              ),
-          sprints: (await databaseSettings(pageId)).sprints,
-        },
-      ).map((r) => r.id)
-    : orderedRowIds(rows, view);
+  let shown: Place[];
+  if (sorted) {
+    const seen = (hidden.size ? rows.map((r) => ({ ...r, cells: stripCells(r.cells, hidden) })) : rows) as Row[];
+    const { related, relatedSchemas } = await sortData(user, page, d.fields, view, rows as Row[]);
+    shown = queryRows(
+      seen,
+      d.fields,
+      { ...view, filters: [], filterGroup: undefined },
+      "",
+      related,
+      relatedSchemas,
+      new Date(),
+      // People and sprints by name, as the view showed them (guests know
+      // only their own name, as in bootstrap).
+      {
+        members: (await isGuest(user, page.workspace_id))
+          ? [{ id: user.id, name: user.name }]
+          : await all<{ id: string; name: string }>(
+              "SELECT u.id,u.name FROM users u JOIN members m ON m.user_id=u.id WHERE m.workspace_id=?",
+              page.workspace_id,
+            ),
+        sprints: (await databaseSettings(pageId)).sprints,
+      },
+    );
+  } else {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    shown = orderedRowIds(rows, view).map((id) => byId.get(id)!);
+  }
+  let order = shown.map((r) => r.id);
   let columns: { key: string; ids: string[] }[] | undefined,
     source: string | undefined,
     column: string | undefined;
@@ -202,10 +237,6 @@ export async function moveRow(
         400,
         "Gruppenwechsel benötigt eine gruppierte Ansicht.",
       );
-    const field = groupingField(d.fields, view),
-      subfield = b.subgroup
-        ? subgroupingField(d.fields, view, field)
-        : undefined;
     const locked = (f?: Field) =>
       !f ||
       [
@@ -225,29 +256,23 @@ export async function moveRow(
     if (locked(field) || (b.subgroup && locked(subfield)))
       throw new HttpError(400, "Gruppe kann nicht bearbeitet werden.");
     if (hidden.has(field!.id) || (subfield && hidden.has(subfield.id))) throw new HttpError(403, HIDDEN_FIELD_MESSAGE);
-    const viewRows = queryRows(
-        seen,
-        d.fields,
-        { ...view, filters: [], filterGroup: undefined },
-        "",
-        related.related,
-        related.relatedSchemas,
-      ),
-      groups = databaseGroups(viewRows, field, related.related),
+    // (Related records would only name the groups; a move goes by their keys.)
+    const viewRows = shown as Row[],
+      groups = databaseGroups(viewRows, field, {}),
       from = groups.find((g) => g.key === b.group!.from),
       to = groups.find((g) => g.key === b.group!.to);
     const subFrom =
         from && subfield && b.subgroup
-          ? databaseSubgroups(from, subfield, related.related).find(
+          ? databaseSubgroups(from, subfield, {}).find(
               (g) => g.key === b.subgroup!.from,
             )
           : undefined,
       subTo =
-        subfield && b.subgroup ? swimlane(viewRows, subfield, related.related, b.subgroup.to) : undefined,
+        subfield && b.subgroup ? swimlane(viewRows, subfield, {}, b.subgroup.to) : undefined,
       // The records of the target cell (column × lane) – none in an empty one.
       cell =
         to && subfield && subTo
-          ? databaseGroups(to.rows, subfield, related.related).find((g) => g.key === subTo.key)?.rows || []
+          ? databaseGroups(to.rows, subfield, {}).find((g) => g.key === subTo.key)?.rows || []
           : [];
     if (
       !from?.rows.some((r) => r.id === row.id) ||
@@ -301,6 +326,10 @@ export async function moveRow(
         row.id,
       );
       await rowChanged(user, page, row.id, row.cells, cells, d.fields);
+      // Only the record's value changes where there is no place to keep: more
+      // records than an order holds, or the first card of an empty column in
+      // a view without an order of its own.
+      if (order.length > MAX_ORDERED_ROWS || (!to.rows.length && !b.clearSorts && !view.rowOrder && !view.groupRowOrder)) return { ok: true };
     }
   }
   order = order.filter((r) => r !== row.id);

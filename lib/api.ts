@@ -283,7 +283,7 @@ import {
 } from "./page-covers";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { inboxNotifications, notificationBulk, unreadNotifications } from "./notification-inbox";
-import { appRows, presentRows } from "./row-delta";
+import { appRows, presentRows, rowsCursor } from "./row-delta";
 import {
   moveRow,
   maintainRowOrders,
@@ -375,6 +375,7 @@ import { creatableRelations, relatedForView, validateDatabaseRelations } from ".
 import { configureRelation } from "./two-way-relations";
 import { pairedFields, relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
+import { copiesAhead, withCopiesAhead } from "./copy-ahead";
 import { movePlaces } from "./move-places";
 import { hasConnectedApps } from "./oauth";
 import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
@@ -887,7 +888,9 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
 // `rowsSince` only what changed since that cursor; "window": above the
 // threshold none at all, the view loads them in windows (lib/row-window.ts).
 // Without it, every visible record in the API's shape.
-export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string };
+// `relatedSince`: the tags of the related databases the tab has
+// (lib/related-data.ts); the records of those unchanged are left out.
+export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string[] };
 export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
@@ -978,6 +981,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid));
   let remover: boolean | undefined;
   const guestReader = await isGuest(user, p.workspace_id);
+  let reactions: Awaited<ReturnType<typeof pageCommentReactions>> | undefined;
   // Replies to requesters and their answers (#1093, lib/requester-mail.ts):
   // `kind`, an answer's sender (`external.from`, null once cleared) and,
   // when quoted history was stripped, the whole mail (`external.original`).
@@ -1007,11 +1011,12 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       };
       if (locked && !removed_at) remover ??= await mayRemoveComments(user, p.workspace_id);
       if (removed_at) return { ...c, ...extra, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
+      reactions ??= await pageCommentReactions(user, pid);
       return {
         ...c,
         ...extra,
         ...(await presentComment(rich_body ? richCommentSchema.parse(JSON.parse(rich_body)) : null, c.body)),
-        reactions: await commentReactions(user, c.id),
+        reactions: reactions.get(c.id) || [],
         ...(locked ? { locked: true, ...(remover ? { removable: true } : {}) } : {}),
       };
     });
@@ -1026,7 +1031,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     const data = await database(pid);
     // This database's own rows are already in rows (the client adds them);
     // of related databases only what the view needs (#383).
-    const { ownRows, ...relations } = await relatedForView(user, p);
+    const { ownRows, ...relations } = await relatedForView(user, p, options.rows ? { tags: { cursorOf: (page) => rowsCursor(user, page), known: new Set(options.relatedSince) } } : {});
     // Each record carries the viewer's role; hidden ones are left out.
     // `content` stays: saving a record document keeps the text there as
     // well, and API callers (and the browser specs) read it. The app's
@@ -3427,7 +3432,8 @@ async function runCommand(
           // Refused above the size cap (lib/document-size.ts) – before the
           // document is rendered or anything is written.
           requireDocumentSize(merged, existing?.state?.byteLength || 0);
-          const canonical = stateHtml(d);
+          const key = documentKey(p.id, null, existing!.generation);
+          const canonical = stateHtml(d, key);
           // Tasks: people given a task are told once (not also as mention).
           const assigned = await syncDocTasks(user, p, null, d);
           for (const match of canonical.matchAll(/data-mention="([^"]+)"/g)) {
@@ -3458,7 +3464,6 @@ async function runCommand(
           edited = canonical !== existing?.html;
           if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
-          const key = documentKey(p.id, null, existing!.generation);
           afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newerLayouts(canonical) > 0));
         } finally {
           d.destroy();
@@ -6447,7 +6452,9 @@ async function runCommand(
     ? await applied()
     : keeps
       ? await transactionKeepingRefusals(applied, user, keeps(user, b))
-      : await transaction(applied, user);
+      : copiesAhead(action, b)
+        ? await withCopiesAhead(user, action, b, async () => await transaction(applied, user))
+        : await transaction(applied, user);
   try {
     await commandWebhooks(action, b, result, user.name);
   } catch (error) {
@@ -6491,11 +6498,31 @@ const reactionEmoji = z
   .string()
   .max(32)
   .regex(/^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200d|\ufe0f)+$/u, "Nur ein Emoji.");
+type StoredReaction = { emoji: string; user_id: string; name: string };
 export async function commentReactions(user: Identity, commentId: string) {
-  const rows = await all<{ emoji: string; user_id: string; name: string }>(
-    "SELECT r.emoji,r.user_id,u.name FROM comment_reactions r JOIN users u ON u.id=r.user_id WHERE r.comment_id=? ORDER BY r.created_at",
-    commentId,
+  return groupedReactions(
+    user,
+    await all<StoredReaction>(
+      "SELECT r.emoji,r.user_id,u.name FROM comment_reactions r JOIN users u ON u.id=r.user_id WHERE r.comment_id=? ORDER BY r.created_at",
+      commentId,
+    ),
   );
+}
+// Those of all comments of a page (a database: of all its records), in one
+// query, by comment.
+async function pageCommentReactions(user: Identity, pageId: string) {
+  const byComment = new Map<string, StoredReaction[]>();
+  for (const { comment_id, ...row } of await all<StoredReaction & { comment_id: string }>(
+    "SELECT r.comment_id,r.emoji,r.user_id,u.name FROM comments c JOIN comment_reactions r ON r.comment_id=c.id JOIN users u ON u.id=r.user_id WHERE c.page_id=? ORDER BY r.created_at",
+    pageId,
+  )) {
+    const rows = byComment.get(comment_id);
+    if (rows) rows.push(row);
+    else byComment.set(comment_id, [row]);
+  }
+  return new Map([...byComment].map(([commentId, rows]) => [commentId, groupedReactions(user, rows)]));
+}
+function groupedReactions(user: Identity, rows: StoredReaction[]) {
   const byEmoji = new Map<string, { emoji: string; count: number; mine: boolean; names: string[] }>();
   for (const row of rows) {
     const entry = byEmoji.get(row.emoji) || { emoji: row.emoji, count: 0, mine: false, names: [] };

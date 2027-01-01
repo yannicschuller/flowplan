@@ -12,7 +12,7 @@
 //   - the keyboard shortcuts themselves (lib/calls/shortcuts.ts).
 // Phones turned sideways show the call in the full view by themselves.
 import { useEffect, useRef } from "react";
-import { ArrowsIn, ArrowsOut, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
+import { ArrowsIn, ArrowsOut, CircleNotch, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
 import { formatCombo, isMacPlatform, matchAction } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
 import { setIdentityCall } from "@/lib/desktop-identity";
@@ -214,6 +214,13 @@ export function CallNetworkNotice({ view, session }: { view: SessionView; sessio
     return (
       <p className="call-hint call-talking" role="status">
         {t("Du sprichst – lass die Leertaste los, um wieder stumm zu sein.", "You're talking – let go of Space to be muted again.")}
+      </p>
+    );
+  // The server or the media server is away: the call comes back by itself.
+  if (view.reconnecting || view.mediaLost)
+    return (
+      <p className="call-hint subtle call-connecting" role="status">
+        <CircleNotch size={14} aria-hidden /> {t("Verbindung wird wiederhergestellt …", "Reconnecting …")}
       </p>
     );
   if (view.audioOnly)

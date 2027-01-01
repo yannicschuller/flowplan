@@ -8,7 +8,7 @@ import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
 import { visibleFields } from "./field-access";
 import { queryDatabaseRows } from "./database-query";
-import { relatedData } from "./related-data";
+import { relatedForQuery } from "./related-data";
 import { databaseSettings } from "./database-settings";
 import { computeMetric } from "./dashboard-metric";
 import { defaultChart, type ChartConfig } from "./database-chart";
@@ -190,7 +190,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       const db = page && await databaseOf(page.id);
       if (!page || !db) return unavailable;
       const source = db.views.find((v) => v.id === tile.view && v.type !== "form") || allRecords;
-      const { related, relatedSchemas } = await relatedData(user, page);
+      const { related, relatedSchemas } = await relatedForQuery(user, page, db.fields);
       // The view's filter on the server (lib/database-query.ts).
       const shown = (await queryDatabaseRows(user, page, db.fields, source, { related: { related, relatedSchemas } })).rows;
       // Only the properties this person may read: names, choices and
@@ -233,8 +233,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       if (!page) return unavailable;
       // Days that count for the streak: something written or tracked, as
       // the journal page counts them (components/journal-view.tsx).
-      const days = (await journalDayDetails(user, page.id))
-        .slice(0, 400)
+      const days = (await journalDayDetails(user, page.id, 400))
         .map((d) => ({
           id: d.id,
           date: d.journal_date,

@@ -426,6 +426,39 @@ test("invalid checksums, tree cycles, unknown entries and late failures leave no
   await assert.rejects(readZip(Buffer.from("not a zip")), /Ungültige ZIP/);
 });
 
+test("other requests get their turn while a restore converts its pages", async () => {
+  const from = await createWorkspace(owner.id, "Many pages");
+  const spaceId = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", from))!.id;
+  const count = 30;
+  for (let i = 0; i < count; i++) {
+    const made = (await command(owner, { action: "page.create", workspaceId: from, spaceId, title: `Page ${i}` })) as { id: string };
+    const html = `<p>Text ${i}</p>`;
+    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), made.id);
+    await run("INSERT INTO snapshots(id,page_id,state,html,title,created_by,created_at,kind) VALUES(?,?,?,?,?,?,?,'manual')", id(), made.id, htmlState(`<p>Earlier ${i}</p>`), `<p>Earlier ${i}</p>`, `Page ${i}`, owner.id, "2026-01-02 03:04:05");
+  }
+  const bytes = await exportArchive(owner, from);
+  const into = await createWorkspace(owner.id, "Many pages again");
+  let turns = 0,
+    counting = true;
+  const turn = () => {
+    turns++;
+    if (counting) setImmediate(turn);
+  };
+  setImmediate(turn);
+  const result = await importArchive(owner, into, bytes);
+  counting = false;
+  assert.ok(turns >= 2 * count, `${turns} turns for ${count} pages with a version each`);
+  // Text and version are what they were.
+  for (const p of await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE workspace_id=? AND title LIKE 'Page %'", into)) {
+    const i = p.title.slice(5);
+    assert.equal((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", p.id))!.html, `<p>Text ${i}</p>`);
+    const version = (await one<{ html: string; state: Uint8Array }>("SELECT html,state FROM snapshots WHERE page_id=?", p.id))!;
+    assert.equal(version.html, `<p>Earlier ${i}</p>`);
+    assert.ok(version.state.length > 10);
+  }
+  assert.ok(result.pages >= count);
+});
+
 test("archived database templates retain self-relations after the source page is removed", async () => {
   const sourceWorkspace = await createWorkspace(owner.id, "Template-only archive");
   const space = (await one<{ id: string }>(

@@ -51,3 +51,23 @@ test("a waiting job whose request ended leaves the queue; the turn goes on", asy
   gone.abort();
   assert.equal(((await compileTypst(job(10), { owner: "f", signal: gone.signal }).catch((e: unknown) => e)) as Error).name, "AbortError");
 });
+
+test("a running job whose request ended stops the child; the next one gets a new one", async () => {
+  const ended = new AbortController();
+  // Far longer than the test may take.
+  const running = compileTypst(job(600_000), { owner: "g", signal: ended.signal }).catch((e: unknown) => e);
+  const next = compileTypst(job(10), { owner: "h" });
+  const { pid, started } = typstChildState();
+  ended.abort();
+  assert.equal(((await running) as Error).name, "AbortError");
+  assert.equal((await next).pages, 10);
+  assert.equal(typstChildState().started, started + 1);
+  assert.notEqual(typstChildState().pid, pid);
+  // The person may try again right away, and a request that ends after its
+  // job was done stops nobody else's.
+  const late = new AbortController();
+  assert.equal((await compileTypst(job(10), { owner: "g", signal: late.signal })).pages, 10);
+  const other = compileTypst(job(50), { owner: "i" });
+  late.abort();
+  assert.equal((await other).pages, 50);
+});

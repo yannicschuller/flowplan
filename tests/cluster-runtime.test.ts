@@ -150,6 +150,28 @@ test("leader rounds outside cluster mode run as before", async () => {
   assert.equal(await leaderDuty("probe", async () => 42), 42);
 });
 
+test("a round longer than its interval does not run beside itself, on a single server either", { timeout: 10_000 }, async () => {
+  let finish = () => {};
+  let rounds = 0;
+  const long = () => leaderDuty("probe-long", async () => {
+    rounds++;
+    await new Promise<void>((resolve) => (finish = resolve));
+    return rounds;
+  });
+  const first = long();
+  assert.equal(await long(), undefined);
+  // Another duty does not wait for it.
+  assert.equal(await leaderDuty("probe-other", async () => 1), 1);
+  finish();
+  assert.equal(await first, 1);
+  // A round that fails lets the next one run.
+  await assert.rejects(leaderDuty("probe-long", async () => { throw new Error("round"); }), /round/);
+  const next = long();
+  await new Promise((resolve) => setImmediate(resolve));
+  finish();
+  assert.equal(await next, 2);
+});
+
 test("a job running on another pod is not interrupted; one whose pod stopped marking it is", async () => {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Job", "job@example.test");

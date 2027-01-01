@@ -11,6 +11,8 @@ import { join } from "node:path";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-site-"));
 process.env.APP_URL = "https://flowplan.example.test";
+// Counts the statements (lib/runtime-metrics.ts) for the large space.
+process.env.FLOWPLAN_METRICS_LOOP = "1";
 const { id, run, one } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
@@ -19,6 +21,11 @@ const site = await import("../lib/public-site");
 const access = await import("../lib/share-access");
 const { customHostRoute } = await import("../lib/custom-domain-routing");
 const searchRoute = await import("../app/api/share/[token]/search/handler");
+const { requirePageSharer } = await import("../lib/permissions");
+const { withReadMemo } = await import("../lib/read-memo");
+const { startRuntimeMetrics } = await import("../lib/runtime-metrics");
+startRuntimeMetrics();
+const statements = () => (globalThis as { flowplanRuntimeMetrics?: { sqlCount: number } }).flowplanRuntimeMetrics?.sqlCount ?? 0;
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -147,6 +154,55 @@ test("never what the publisher could not publish: no edit right, PIN journal, wo
     await assert.rejects(publicPage(token, p), status(404));
   }
   assert.deepEqual(await search(token, "vertraulich"), [], "not searchable, titles included");
+});
+
+test("a large space: the same rule for every page, the rights read at once, also after a change", async () => {
+  const space = await newSpace("Groß");
+  const start = await create(owner, space, "Start");
+  const token = (await publishSpace(owner, space)).token!;
+  const all: string[] = [start];
+  for (let i = 0; i < 40; i++) all.push(await create(i % 3 ? owner : colleague, space, `Seite ${i}`, i % 4 ? all[all.length - 1] : null));
+  const grant = async (pageId: string, role: string) =>
+    await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", pageId, owner.id, null, role, "page", wid);
+  // Read only for the publisher, one page below it editable again.
+  await grant(all[5], "viewer");
+  await grant(all[7], "editor");
+  await grant(all[20], "viewer");
+  // As the pages are checked one by one, from the top.
+  const expected = async () => {
+    const out = new Set([start]);
+    for (const p of all.slice(1)) {
+      const parent = (await one<{ parent_id: string | null }>("SELECT parent_id FROM pages WHERE id=?", p))!.parent_id;
+      if ((!parent || out.has(parent)) && (await requirePageSharer({ ...owner }, p).then(() => true, () => false))) out.add(p);
+    }
+    return [...out].sort();
+  };
+  const served = async () => [...(await ids(token))].sort();
+  const first = await expected();
+  assert.ok(first.length > 25 && first.length < all.length, `${first.length} of ${all.length}`);
+  assert.deepEqual(await served(), first);
+  const before = statements();
+  await ids(token);
+  const once = statements() - before;
+  assert.ok(once < 40, `${once} statements for ${all.length} pages`);
+  await withReadMemo(async () => {
+    const at = statements();
+    for (let i = 0; i < 20; i++) await ids(token);
+    assert.ok(statements() - at < once + 60, "remembered within a page view");
+    // The publisher loses the space's pages while it runs: gone with the next question.
+    await grant(all[1], "viewer");
+    assert.deepEqual(await served(), await expected());
+    assert.ok(!(await ids(token)).has(all[1]));
+    // What a caller does with its list stays with it.
+    (await publicTree(token)).pages.length = 0;
+    assert.ok((await ids(token)).size > 1);
+  });
+  await run("UPDATE users SET disabled=1 WHERE id=?", owner.id);
+  try {
+    assert.deepEqual([...(await ids(token))], [start], "the publisher's account is closed");
+  } finally {
+    await run("UPDATE users SET disabled=0 WHERE id=?", owner.id);
+  }
 });
 
 test("a template's open edits are no page of a published space", async () => {

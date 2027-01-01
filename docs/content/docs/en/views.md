@@ -81,7 +81,7 @@ In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderb
 - **Credentials**: you get a server, a username and a password that is shown only once.
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → On iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
 - **Thunderbird and DAVx⁵**: they take the calendar address directly.
-- **Several devices**: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
+- **Several devices**: each profile gets its own access, so the Mac’s keeps working when the iPhone joins. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
 - **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
 
 Google Calendar has no CalDAV; use the calendar sync below.
@@ -97,7 +97,7 @@ Contacts databases can be subscribed to as a read-only address book in the same 
 ::: steps
 
 1. **Settings → Calendars & issues → Connect calendar** goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in.
-   With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan looks up your calendars, offers only those it may write to and stores the password encrypted. Series arrive as single records, one per occurrence in the period; changing or deleting one affects only that occurrence, and the rule itself is changed in the calendar. Reminders, attendees and location stay.
+   With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. `caldav.icloud.com` or your Nextcloud), username and an **app password** (required for iCloud). Flowplan finds the calendars it may write to and stores the password encrypted. Changing or deleting one date of a series affects only that date; change the rule in the calendar. Reminders, attendees and location stay.
 2. In the database, open **… → Connections → Calendar sync** {since=0.18.0}, pick the view, the account and the calendar, and **Connect**.
 
 :::
@@ -114,12 +114,13 @@ What is synced:
 Good to know:
 
 - Flowplan fetches changes **every ten minutes**; **Sync now** in the dialog syncs right away.
+- {since=0.18.0} The first sync shows its progress and carries on when you close the window. An event the calendar refuses doesn't stop the others.
 - {since=0.14.0} Mixed times go out all-day; the dialog lists every sync with **Sync now**, **Stop syncing** and **Move here**.
 - **Conflicts**: when both sides change the same event, the later change wins, noted in the audit log.
-- **Permissions**: only records you may see and edit go to the calendar and are changed by it. Workflow and automations apply as for any change.
-- **Range**: events from 90 days back to one year ahead. Recurring events from the calendar arrive as single records; a recurring record goes to the calendar with its first date.
+- **Permissions**: only records you may see and edit are synced. Workflow and automations apply as for any change.
+- **Range**: events from 90 days back to one year ahead. Recurring events arrive as single records; a recurring record goes out with its first date.
 - **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.
-- An administrator sets up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
+- Administrators set up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
 
 ## Sprints
 

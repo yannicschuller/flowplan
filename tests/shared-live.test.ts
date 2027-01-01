@@ -302,3 +302,38 @@ test("updates that change nothing visible are counted and not kept; revoking a l
   assert.equal(await one("SELECT 1 FROM share_live WHERE key=?", key), undefined);
   assert.ok(await one("SELECT 1 FROM share_live WHERE key=?", liveKey(other.token, pid)));
 });
+
+test("a guest who only asks saves nothing; what members wrote is taken over once", async () => {
+  const { pid, token } = await setup("<p>Start</p>");
+  const { liveKey } = await import("../lib/shared-live");
+  const key = liveKey(token, pid);
+  const [a, b] = [guest(token, pid), guest(token, pid)];
+  await a.sync(false);
+  await b.sync(false);
+  const mark = Date.now() - 60_000;
+  const at = async () => Number((await one<{ updated_at: number }>("SELECT updated_at FROM share_live WHERE key=?", key))!.updated_at);
+  const reset = async (to = mark) => await run("UPDATE share_live SET updated_at=? WHERE key=?", to, key);
+  await reset();
+  await a.sync(false);
+  await b.sync(false);
+  // An update that carries nothing of the document leaves it as well.
+  a.doc.getMap("junk").set("k", "v");
+  await a.sync();
+  assert.equal(await at(), mark);
+  await memberEdit(pid, "<p>Start</p><p>Team</p>");
+  await a.sync(false);
+  assert.notEqual(await at(), mark);
+  await reset();
+  await b.sync(false);
+  assert.equal(await at(), mark);
+  assert.deepEqual([a.html(), b.html()], ["<p>Start</p><p>Team</p>", "<p>Start</p><p>Team</p>"]);
+  applyHtml(b.doc, "<p>Start</p><p>Team</p><p>Gast</p>");
+  await b.sync();
+  assert.notEqual(await at(), mark);
+  await a.sync(false);
+  assert.equal(a.html(), "<p>Start</p><p>Team</p><p>Gast</p>");
+  // Used for long without a change: not forgotten.
+  await reset(Date.now() - 2 * 86_400_000);
+  await a.sync(false);
+  assert.ok((await at()) > mark);
+});

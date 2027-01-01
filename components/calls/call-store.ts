@@ -138,5 +138,7 @@ export async function closeCall() {
   const current = active;
   active = null;
   emit();
-  if (current?.session && current.session.snapshot().status === "joined") await current.session.leave();
+  // While it still joins as well: the join under way must not go on without a screen.
+  const status = current?.session?.snapshot().status;
+  if (status === "joining" || status === "consent" || status === "choose" || status === "joined") await current!.session!.leave();
 }

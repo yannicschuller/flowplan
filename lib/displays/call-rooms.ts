@@ -34,7 +34,7 @@ import { mediaServerConfig, mediaServerConfigured } from "../calls/media-config"
 import { joinNeedsConsent, type RecordingStatus } from "../calls/media-rules";
 import { answerRoomConsent, settleCallConsent } from "../calls/recording";
 import { routeMaxPeople, routeOfRow, usesMediaServer } from "../calls/route";
-import { announce, callOf, callRow, contextOf, RECORDING_CONSENT, registerCallTick, removedFrom, runningCall, STALE_MS, type CallMedia, type CallRow } from "../calls/store";
+import { announce, callOf, callRow, contextOf, RECORDING_CONSENT, registerCallTick, removedFrom, runningCall, staleBefore, type CallMedia, type CallRow } from "../calls/store";
 import { ct } from "../content-locale";
 import type { Locale } from "../i18n";
 import { shownDetails } from "../rooms/privacy";
@@ -73,10 +73,10 @@ const sentTo = async (row: Pick<CallRoomRow, "call_id" | "display_id">) => {
 };
 const rowIn = async (callId: string, roomId: string) => await one<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=? AND room_id=?", callId, roomId);
 // The call a room is in now.
-export const roomCall = async (roomId: string, now: number) => await one<CallRoomRow>("SELECT * FROM call_rooms WHERE room_id=? AND seen_at>=? ORDER BY joined_at DESC LIMIT 1", roomId, now - STALE_MS);
+export const roomCall = async (roomId: string, now: number) => await one<CallRoomRow>("SELECT * FROM call_rooms WHERE room_id=? AND seen_at>=? ORDER BY joined_at DESC LIMIT 1", roomId, staleBefore(now));
 // The laptop shared to the display that is in the call.
 const sharesIn = async (row: CallRoomRow) =>
-  await all<ShareDevice>("SELECT id,started_at FROM display_shares WHERE display_id=? AND call_id=? AND started_at IS NOT NULL AND seen_at>=? ORDER BY started_at", row.display_id, row.call_id, Date.now() - STALE_MS);
+  await all<ShareDevice>("SELECT id,started_at FROM display_shares WHERE display_id=? AND call_id=? AND started_at IS NOT NULL AND seen_at>=? ORDER BY started_at", row.display_id, row.call_id, staleBefore());
 
 registerCallExtras("rooms", {
   async changed(call, ended) {
@@ -87,7 +87,7 @@ registerCallExtras("rooms", {
   round: sendsRound,
   async list(callId) {
     const out = [];
-    for (const row of await all<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=? AND seen_at>=? ORDER BY joined_at,room_id", callId, Date.now() - STALE_MS)) {
+    for (const row of await all<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=? AND seen_at>=? ORDER BY joined_at,room_id", callId, staleBefore())) {
       const devices = (await sharesIn(row)).map((s) => ({ peer: s.id, media: { mic: false, cam: false, screen: true }, hand: null, joinedAt: Number(s.started_at) }));
       const send = await sentTo(row);
       out.push({ id: row.room_id, name: row.name, media: mediaOf(row), joinedAt: Number(row.joined_at), kind: isRoom(row) ? ("room" as const) : ("display" as const), speaker: !!Number(row.speaker), devices, ...(send ? { sent: { id: send.id, by: send.sent_by } } : {}) });
@@ -125,7 +125,7 @@ const runningSlot = async (roomId: string, now: number) =>
   await one<SlotRow>(`SELECT * FROM room_slots WHERE room_id=? AND start_ms<=? AND end_ms>? AND ${HOLDS} ORDER BY start_ms LIMIT 1`, roomId, now, now, now);
 
 async function stillAllowed(row: CallRoomRow, call: CallRow, now: number): Promise<boolean> {
-  if (Number(row.seen_at) < now - STALE_MS || !(await displaysOn())) return false;
+  if (Number(row.seen_at) < staleBefore(now) || !(await displaysOn())) return false;
   const display = await displayRow(row.display_id);
   if (!display?.token_hash || seatOf(display) !== row.room_id) return false;
   if (!usesMediaServer(routeOfRow(call)) || (await moduleOffIn("calls", call.workspace_id)) || (await encryptedContext(call))) return false;
@@ -183,7 +183,7 @@ export async function endSentCall(displayId: string) {
   const send = await sendOn(displayId);
   if (send) await endSend(send);
 }
-export const sentInCall = async (send: SendRow, now: number) => !!(await one("SELECT 1 FROM call_rooms WHERE call_id=? AND display_id=? AND seen_at>=?", send.call_id, send.display_id, now - STALE_MS));
+export const sentInCall = async (send: SendRow, now: number) => !!(await one("SELECT 1 FROM call_rooms WHERE call_id=? AND display_id=? AND seen_at>=?", send.call_id, send.display_id, staleBefore(now)));
 async function lookAfter(send: SendRow, call: CallRow | undefined, now: number) {
   const here = await sentInCall(send, now);
   if (!call || (!here && now - send.created_at > JOIN_MS) || !(await sendHolds(send, call, await displayRow(send.display_id), now))) return await endSend(send);
@@ -453,7 +453,7 @@ export function callFollower(displayId: string, send: (data: Record<string, unkn
   };
   return {
     async follow() {
-      const row = await one<CallRoomRow>("SELECT * FROM call_rooms WHERE display_id=? AND seen_at>=? ORDER BY joined_at DESC LIMIT 1", displayId, Date.now() - STALE_MS);
+      const row = await one<CallRoomRow>("SELECT * FROM call_rooms WHERE display_id=? AND seen_at>=? ORDER BY joined_at DESC LIMIT 1", displayId, staleBefore());
       if (closed || row?.call_id === current?.callId) return;
       // Out of the call it followed, whatever the reason.
       if (current) send({ callId: current.callId, type: "ended" });

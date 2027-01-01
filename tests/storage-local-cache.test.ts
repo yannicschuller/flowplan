@@ -6,7 +6,7 @@
 // Runs on SQLite and on PostgreSQL (DATABASE_URL), against an S3 stand-in.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -157,6 +157,14 @@ test("reading a file moves it to the end of the order (kept across restarts as m
   const leftover = join(uploads, `${files.c}.0123456789ab.read`);
   writeFileSync(leftover, "halb");
   utimesSync(leftover, old / 1000, old / 1000);
+  // And one on its way into the cache.
+  const partial = join(uploads, `${files.c}.4711.0123abcd.part`);
+  for (const path of [partial, `${partial}.raw`]) {
+    writeFileSync(path, "halb");
+    utimesSync(path, old / 1000, old / 1000);
+  }
+  const running = `${partial.replace("4711", "4712")}`;
+  writeFileSync(running, "halb");
   // Over the limit with c and d the only candidates (the rest is recent or
   // not confirmed): c was just read, so d goes.
   const pruned = await storage.pruneUploadCache(Date.now(), 1);
@@ -165,6 +173,9 @@ test("reading a file moves it to the end of the order (kept across restarts as m
   assert.equal(here(files.d), false, "not read since – it went instead");
   assert.ok(Date.now() - statSync(join(uploads, files.c)).mtimeMs < 60_000, "the use was written as mtime");
   assert.equal(existsSync(leftover), false, "leftover temporary file removed");
+  assert.equal(existsSync(partial) || existsSync(`${partial}.raw`), false, "leftover downloads removed");
+  assert.equal(existsSync(running), true, "a download under way stays");
+  rmSync(running);
 });
 
 test("not used for too long: goes below the size limit too, everything else stays (#1896)", async () => {
@@ -264,6 +275,28 @@ test("whole-instance copies read evicted files from the bucket, without caching 
   assert.equal(readFileSync(join(remote, "sicherung/uploads", fid), "utf8"), "nur im Bucket");
   assert.equal(here(fid), false, "still only in the bucket");
   assert.deepEqual(readdirSync(uploads).filter((name) => !storage.validKey(name)), [], "no temporary files left");
+});
+
+test("a workspace archive holds the files that leave the cache while it is downloaded", async () => {
+  const wid = await createWorkspace(uid, "Archive");
+  const spaceId = String((await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id);
+  const filled = { id: await createPage(wid, spaceId, uid, "Dateien"), workspace_id: wid };
+  const contents = new Map<string, Buffer>();
+  for (const name of ["one.bin", "two.bin"]) {
+    const fid = id(),
+      content = randomBytes(2_000_000);
+    contents.set(fid, content);
+    await storeUpload(user, filled, { id: fid, name, mime: "application/octet-stream", content });
+    await until(async () => !!(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid)), `${name} uploaded`);
+  }
+  const { exportArchiveStream, readZip } = await import("../lib/archive");
+  const stream = await exportArchiveStream(user, wid);
+  // The first file is open already, the others wait for the reader.
+  for (const key of contents.keys()) await evictOnly(key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  const entries = await readZip(Buffer.concat(chunks));
+  for (const [key, content] of contents) assert.ok(entries.get(`files/${key}`)!.equals(content));
 });
 
 test("Admin → Storage & backup and /api/health show the cache", async () => {

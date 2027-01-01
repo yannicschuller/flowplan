@@ -12,7 +12,9 @@
 //   POST /api/meet/guest/leave { t, guest, key }
 //   …/guest/call/join|leave|signal|media|hand|failed (POST) and
 //   …/guest/call/stream (GET): the call, as /api/calls/* for members
-//   …/guest/call/join { consent? }: agree to a running recording (428 without)
+//   …/guest/call/join { consent?, call? }: agree to a running recording (428
+//                                               without); only this running call
+//   …/guest/call/token { call, client }         a fresh token for the media server
 //   …/guest/call/consent { call, client, recording, agree }   answer a
 //                                               recording request (#954)
 //   …/guest/call/record-stop { call, client }   stop a running recording
@@ -29,15 +31,14 @@ import { checkOrigin, HttpError } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { allow } from "@/lib/action-limits";
 import { SDP_MAX } from "@/lib/calls/signal";
-import { watchCall } from "@/lib/calls/hub";
-import { KEEPALIVE_MS } from "@/lib/calls/store";
+import { followCall, KEEPALIVE_MS } from "@/lib/calls/store";
 import { ipKey } from "@/lib/scheduling/tokens";
 import { publicInvitation, publicRespond, publicVote } from "@/lib/scheduling/public";
 import { guestLanding, guestLeaves, guestState, knock, requireGuest } from "@/lib/scheduling/guests";
-import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestShareOpen, guestSignal, guestStopRecording, guestVote } from "@/lib/scheduling/guest-call";
+import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestShareOpen, guestSignal, guestStopRecording, guestToken, guestVote } from "@/lib/scheduling/guest-call";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,40 +79,24 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
         const clientId = uuid.parse(q("client"));
         if (!(await guestKeepalive(auth, callId, clientId))) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
         const { guest } = await requireGuest(auth.t, auth.guest, auth.key);
-        const encoder = new TextEncoder();
-        let stop = () => {};
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-            const unwatch = watchCall(callId, guest.id, clientId, send);
-            send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
-            const forget = onShutdown(() => stop());
-            const ping = setInterval(async () => {
-              try {
-                if (!(await guestKeepalive(auth, callId, clientId))) {
-                  send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
-                  return stop();
-                }
-                send(": ping\n\n");
-              } catch {
-                stop();
+        return eventStream(req, ({ send, stop }) => {
+          const unwatch = followCall(callId, guest.id, clientId, send);
+          const ping = setInterval(async () => {
+            try {
+              if (!(await guestKeepalive(auth, callId, clientId))) {
+                send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+                return stop();
               }
-            }, KEEPALIVE_MS);
-            stop = () => {
-              clearInterval(ping);
-              unwatch();
-              forget();
-              try {
-                controller.close();
-              } catch {}
-            };
-            req.signal.addEventListener("abort", () => stop());
-          },
-          cancel() {
-            stop();
-          },
+              send(": ping\n\n");
+            } catch {
+              stop();
+            }
+          }, KEEPALIVE_MS);
+          return () => {
+            clearInterval(ping);
+            unwatch();
+          };
         });
-        return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
       }
     }
     throw new HttpError(404, "Nicht gefunden.");
@@ -138,10 +123,14 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "guest/leave":
         return NextResponse.json(await guestLeaves(body.t, body.guest, body.key), noStore);
       case "guest/call/join":
-        return NextResponse.json(await guestJoin(auth, uuid.parse(body.client), Date.now(), { consent: body.consent === true }), noStore);
+        return NextResponse.json(await guestJoin(auth, uuid.parse(body.client), Date.now(), { consent: body.consent === true, call: body.call === undefined ? undefined : uuid.parse(body.call) }), noStore);
       case "guest/call/leave": {
         const c = call();
         return NextResponse.json(await guestLeaveCall(auth, c.callId, c.clientId), noStore);
+      }
+      case "guest/call/token": {
+        const c = call();
+        return NextResponse.json(await guestToken(auth, c.callId, c.clientId), noStore);
       }
       case "guest/call/signal": {
         const c = call();
