@@ -134,6 +134,63 @@ test("the board's bars are one Tab stop each, the arrow keys go along them", asy
   await expect.poll(left).toBeGreaterThan(before + 1);
 });
 
+// The bar of a table started with a separator, a device's had two in a row.
+test("separators of the selection's bar stand only between two groups of a line", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  const items = {
+    note: sticky(0, 0, "Zettel"),
+    table: { type: "table", x: 300, y: 0, cells: [["Was", "Wer"], ["Planen", "Anna"]] },
+    text: { type: "text", x: 600, y: 0, h: 32, text: "Text" },
+    shape: { type: "shape", x: 900, y: 0, text: "Form" },
+    line: { type: "connector", x: 0, y: 300, h: 0, from: { x: 0, y: 300 }, to: { x: 200, y: 300 } },
+    frame: { type: "frame", x: 300, y: 300, text: "Rahmen" },
+    device: { type: "device", x: 600, y: 300, text: "Server", device: { kind: "server", height: 1, ports: [] } },
+    rack: { type: "rack", x: 900, y: 300, h: 400, text: "Rack", rack: { u: 12, width: 19 } },
+  };
+  const wb = await open(page, `Trenner ${Date.now()}`, items);
+  const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  // What the bar shows, line by line, separators as "|".
+  const lines = () =>
+    bar.evaluate((el) => {
+      const lines: { bottom: number; text: string }[] = [];
+      for (const part of el.querySelectorAll<HTMLElement>(":scope > .wb-style-scroll > *, :scope > .wb-style-delete")) {
+        const box = part.getBoundingClientRect();
+        if (!box.height || getComputedStyle(part).visibility === "hidden") continue;
+        let line = lines.at(-1);
+        if (!line || box.top >= line.bottom) lines.push((line = { bottom: box.bottom, text: "" }));
+        line.bottom = Math.max(line.bottom, box.bottom);
+        line.text += part.matches(".wb-sep") ? "|" : "x";
+      }
+      return lines.map((line) => line.text);
+    });
+  const wrong = async (what: string) => {
+    await expect(bar).toBeVisible();
+    // Past its scale-in the bar has its final size.
+    await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const shown = await lines();
+    return shown.some((line) => /^\||\|\||\|$/.test(line)) ? [`${what}: ${shown.join(" / ")}`] : [];
+  };
+  const found: string[] = [];
+  for (const width of [1280, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await wb.focus();
+    await page.keyboard.press("ControlOrMeta+Home");
+    const seen = new Set<string>();
+    for (const _ of Object.keys(items)) {
+      const active = () => wb.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") || "")?.getAttribute("aria-label") || "");
+      await expect.poll(async () => !["", ...seen].includes(await active())).toBe(true);
+      const name = await active();
+      seen.add(name);
+      found.push(...(await wrong(`${name} at ${width} px`)));
+      await page.keyboard.press("ControlOrMeta+ArrowRight");
+    }
+    await wb.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    found.push(...(await wrong(`all at ${width} px`)));
+  }
+  expect(found, found.join("\n")).toEqual([]);
+});
+
 test("size, rotation and the ends of a line are set from the ⋯ menu", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
   const wb = await open(page, `Größe ${Date.now()}`, {

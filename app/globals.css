@@ -19237,9 +19237,14 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   margin: 0 var(--space-1);
   align-self: center;
 }
-/* Nothing to its left to be parted from. */
-.wb-style-scroll > .wb-sep:first-child {
+/* In the style bar only between two groups of a line: not at its start, not
+   beside another one, not above a topic's format. At the start or end of a
+   line that wraps (whiteboard.tsx) it keeps its room. */
+.wb-style-scroll > :is(.wb-sep:first-child, .wb-sep + .wb-sep, .wb-mind-break + .wb-sep) {
   display: none;
+}
+.wb-style-scroll > .wb-sep[data-idle] {
+  visibility: hidden;
 }
 .wb-toolbar .wb-sep {
   width: 16px;

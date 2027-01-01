@@ -249,7 +249,7 @@ import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
 import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
-import { placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
+import { idleSeparators, placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
 import { alongElement, drawnBounds, keepOpposite, rotationOf, turnedHandle } from "@/lib/whiteboard-turned";
 import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
 import { boardPalette } from "@/lib/whiteboard-display-colors";
@@ -1459,6 +1459,13 @@ export default function Whiteboard({
         ? s
         : next,
     );
+    // The bar wraps by itself: a separator that came to a line's start or end
+    // goes, but keeps its room, or the bar would wrap anew.
+    const parts = [...bar.querySelectorAll<HTMLElement>(":scope > .wb-style-scroll > *, :scope > .wb-style-delete")]
+      .filter((part) => part.offsetHeight > 0)
+      .map((part) => ({ part, separator: part.matches(".wb-sep"), top: part.offsetTop, bottom: part.offsetTop + part.offsetHeight }));
+    const idle = idleSeparators(parts);
+    for (const part of parts) if (part.separator) part.part.toggleAttribute("data-idle", idle.has(part));
   }, []);
   useLayoutEffect(measureBar);
   // The pointer gave a control of the board its focus (lib/surface-keys.ts);
