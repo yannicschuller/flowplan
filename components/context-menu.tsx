@@ -89,6 +89,7 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
       window.removeEventListener("scroll", scrolled, true);
       unwatch();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once while the menu stands: again would move the focus back
   }, []);
   useBackLayer(true, onClose);
   const closeLevel = () => {
