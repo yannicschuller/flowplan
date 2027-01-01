@@ -13,7 +13,8 @@
 // the tab keeps of the person: recent pages, the Ask-AI conversation and
 // the history titles (clearAppCache, lib/tab-storage.ts), and the permission
 // to submit to the marketplace (lib/marketplace-connect.ts); chat messages
-// typed but not sent (lib/chat-drafts.ts).
+// typed but not sent (lib/chat-drafts.ts) and the conversations one was in
+// last (lib/chat-kept.ts).
 //
 // Kept: work the server does not have yet. The offline queue, the changes
 // noted as unsent (components/unsent-store.ts, #1561), the uploads
@@ -25,6 +26,7 @@
 // lose that work, so they stay as before: each is kept per account, offered
 // only to that account and sent once it signs in here again.
 import { forgetChatDrafts } from "@/lib/chat-drafts";
+import { forgetConversations } from "@/lib/chat-kept";
 import { clearAppCache } from "@/lib/swr-cache";
 import { forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
 import { forgetAllGrants } from "@/lib/marketplace-connect";
@@ -39,6 +41,7 @@ export async function clearAccountData() {
   clearAppCache();
   // Chat messages typed but not sent, of everyone on this device.
   forgetChatDrafts();
+  forgetConversations();
 }
 
 // Signing out on this device from a button (the workspace menu and Settings →

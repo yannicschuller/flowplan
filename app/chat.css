@@ -366,6 +366,19 @@
 .chat-loading {
   padding: 16px 20px;
 }
+/* The messages' place while they load: their avatars and indent. */
+.chat-messages > .skeleton-list {
+  padding: 0 20px;
+}
+.chat-messages .sk-line-item {
+  gap: 10px;
+  padding: var(--space-2) 0;
+}
+.chat-messages .sk-avatar {
+  width: 30px;
+  height: 30px;
+  margin-inline: 1px;
+}
 .chat-day,
 .chat-new-line {
   display: flex;
@@ -1132,6 +1145,9 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   .chat-message {
     padding-left: 12px;
     padding-right: 12px;
+  }
+  .chat-messages > .skeleton-list {
+    padding: 0 12px;
   }
   .chat-composer {
     margin: 0 8px 8px;

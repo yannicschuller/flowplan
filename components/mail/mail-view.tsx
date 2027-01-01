@@ -48,6 +48,7 @@ import type { Organiser } from "./organise";
 import { labelsOf } from "@/lib/mail-app/organise";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { ScreenHeading } from "../screen-heading";
+import { ListSkeleton } from "../skeleton";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
 import { TeamBadge, TeamViews, teamItemOf, useConversationKeys } from "./team-views";
@@ -122,9 +123,9 @@ function MailScreen({ place }: { place: MailPlace }) {
   let content;
   if (snapshot.phase === "loading")
     content = (
-      <p className="muted mail-gate" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
+      <div className="mail-loading">
+        <ListSkeleton rows={8} />
+      </div>
     );
   else if (snapshot.phase === "error") content = <MailLoadFailed />;
   else if (snapshot.phase === "none") content = <MailSetup />;
@@ -1015,6 +1016,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               title={results ? t("Nichts gefunden", "Nothing found") : teamView !== "all" ? t("Keine Unterhaltungen in dieser Ansicht", "No conversations in this view") : t("Keine Mails", "No mail")}
               text={teamView !== "all" && list?.more ? t("Gezählt werden die geladenen Mails.", "Only the loaded mail counts.") : undefined}
             />
+          ) : rows.length === 0 && loading && !results ? (
+            <div className="mail-loading">
+              <ListSkeleton rows={8} avatar={avatars} label={t("Mails werden geladen …", "Loading mail …")} />
+            </div>
           ) : (
             <ul className="mail-list" ref={listRef} aria-busy={loading || undefined} onScroll={(e) => (listTop.current = { place: listPlace, top: e.currentTarget.scrollTop })}>
               {listRows.map((row) => (
@@ -1043,11 +1048,6 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 />
               ))}
             </ul>
-          )}
-          {rows.length === 0 && loading && (
-            <p className="mail-list-note muted" role="status">
-              {t("Mails werden geladen …", "Loading mail …")}
-            </p>
           )}
           {list?.more && !results && (
             <div className="mail-list-more">
@@ -1090,9 +1090,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           {selected && selectedRow && selectedRow.messages.length > 1 ? (
             <Suspense
               fallback={
-                <p className="muted mail-reader-loading" role="status">
-                  {t("Wird geladen …", "Loading …")}
-                </p>
+                <div className="mail-loading">
+                  <ListSkeleton rows={4} />
+                </div>
               }
             >
               <MailConversation
@@ -1129,9 +1129,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               action={<Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
             />
           ) : place.uid ? (
-            <p className="muted mail-reader-loading" role="status">
-              {t("Wird geladen …", "Loading …")}
-            </p>
+            <div className="mail-loading">
+              <ListSkeleton rows={4} />
+            </div>
           ) : (
             <EmptyState size="sm" icon={<EnvelopeSimple />} title={t("Keine Mail ausgewählt", "No mail selected")} text={t("J und K gehen durch die Liste, C schreibt eine neue.", "J and K go through the list, C writes a new one.")} />
           )}

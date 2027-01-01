@@ -2760,6 +2760,16 @@ const loadingScenes: Scene[] = [
     covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
     steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
   },
+  {
+    id: "chat-loading",
+    group: "Pages",
+    title: "Chat – a conversation while it loads, rows with pictures where its messages will be",
+    covers: ["components/chat/use-conversation.ts", "components/chat/chat-store.ts", "components/chat/typing.tsx", "app/chat.css"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "projekt-alpha", "Alles rund um das Projekt");
+      await holdLoading(page, ctx, /\/api\/chat\/messages\?/, `chat/${id}`, ".chat-main .skeleton-list");
+    },
+  },
 ];
 
 const pages: Scene[] = [
@@ -13161,6 +13171,14 @@ const mailScenes: Scene[] = [
       await page.getByRole("heading", { name: "The mail client is switched off" }).waitFor();
       await button(page, /Switch on the mail client/).waitFor();
     },
+  },
+  {
+    id: "mail-loading",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: while it loads, rows where the list will be",
+    covers: ["components/mail/mail-view.tsx", "app/mail.css"],
+    steps: (page, ctx) => holdLoading(page, ctx, "**/api/mail/vault", "mail", ".mail-loading .skeleton-list"),
   },
   {
     id: "mail-setup",

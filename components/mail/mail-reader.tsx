@@ -41,6 +41,7 @@ import { useLocalFileViewer } from "../local-file-viewer";
 import { layerHost } from "../layer-host";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
+import { ListSkeleton } from "../skeleton";
 import { confirmRemoval } from "./confirm-removal";
 import { moving } from "./undo-move";
 import type { MovedMail } from "@/lib/mail-app/moved";
@@ -336,9 +337,9 @@ export function MailReader({
         {error ? (
           <EmptyState size="sm" role="alert" icon={<EnvelopeOpen />} title={t("Die Mail lässt sich nicht laden", "The mail can't be loaded")} text={mailErrorText(error, t, ctx.boot)} />
         ) : !mail ? (
-          <p className="muted mail-reader-loading" role="status">
-            {t("Wird geladen …", "Loading …")}
-          </p>
+          <div className="mail-loading">
+            <ListSkeleton rows={4} />
+          </div>
         ) : body ? (
           <iframe
             className="mail-frame"

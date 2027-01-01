@@ -97,6 +97,20 @@ export function withLatest(s: Loaded, page: LoadedPage, jump = false): Loaded {
     hasNewer: false,
   };
 }
+// A conversation left and opened again: its newest messages to show at once.
+const COPY_MESSAGES = 50;
+export function copyOf<C extends Loaded>(s: C): C {
+  const stored = s.messages.filter(isStored);
+  return { ...s, messages: stored.slice(-COPY_MESSAGES), hasOlder: s.hasOlder || stored.length > COPY_MESSAGES };
+}
+// That copy once the server's latest page is there: the page, with what was
+// written here meanwhile. The rest of the copy may have changed since, and is
+// loaded again while scrolling up.
+export function withReopened(s: Loaded, page: LoadedPage): Loaded {
+  const last = lastStoredSeq(page.messages) ?? -1;
+  const there = new Set(page.messages.map((m) => m.id));
+  return { messages: mergeMessages(s.messages.filter((m) => there.has(m.id) || !isStored(m) || m.seq > last), page.messages), hasOlder: !!page.hasOlder, hasNewer: false };
+}
 // Messages written or changed here. One the server has stored behind messages
 // that are not loaded yet waits at the end, as those on their way do, until
 // the list gets there.

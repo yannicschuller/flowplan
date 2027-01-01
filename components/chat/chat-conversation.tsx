@@ -16,6 +16,7 @@ import dynamic from "next/dynamic";
 import { ArrowDown, ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
+import { ListSkeleton } from "../skeleton";
 import { PageIcon, api, reportError, showNotice } from "../ui";
 import { focusSoon, useLiveWhen } from "../focus-after";
 import { useBackLayer } from "../use-back-layer";
@@ -122,7 +123,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       alive = false;
     };
   }, [messageId]);
-  const conv = useConversation(channelId, targetReady ? target.seq : -1);
+  const conv = useConversation(channelId, targetReady ? target.seq : -1, me);
   const channel = conv.channel ?? conversationOf(ctx.workspaceId, channelId) ?? null;
   // A link into another workspace: the app follows, else nothing new would
   // arrive (its live signal is per workspace). Once per opened conversation,
@@ -155,7 +156,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const encrypted = !!channel?.encrypted;
   // What is typed stays on this device, but never in an encrypted
   // conversation: only once the server said just now that it is none.
-  const keepsDrafts = conv.channel?.encrypted === false;
+  const keepsDrafts = conv.fresh && conv.channel?.encrypted === false;
   useEffect(() => {
     if (encrypted) forgetConversationDrafts(me, channelId);
   }, [encrypted, me, channelId]);
@@ -197,8 +198,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const [newSince, setNewSince] = useState<string | null | undefined>(undefined);
   useEffect(() => setNewSince(undefined), [channelId]);
   useEffect(() => {
-    if (newSince === undefined && conv.loaded && !conv.hasNewer && conv.channel) setNewSince(firstUnread(conv.messages, conv.channel.unread, me));
-  }, [newSince, conv.loaded, conv.hasNewer, conv.channel, conv.messages, me]);
+    if (newSince === undefined && conv.fresh && !conv.hasNewer && conv.channel) setNewSince(firstUnread(conv.messages, conv.channel.unread, me));
+  }, [newSince, conv.fresh, conv.hasNewer, conv.channel, conv.messages, me]);
 
   // Scrolling: to the target or the "Neu" line first, else to the end; the
   // end stays in view while one is there; older pages keep the place. The
@@ -234,6 +235,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const behind = useRef(false);
   const toEnd = useRef(false);
   const placed = useRef<string | null>(null);
+  // Scrolled up before the server answered (use-conversation.ts): what one
+  // reads there stays in view.
+  const early = useRef<ReturnType<typeof reading>>(null);
   const [flash, setFlash] = useState<string | null>(null);
   useLayoutEffect(() => {
     const box = list.current;
@@ -242,7 +246,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       // Another part follows (a link, or the conversation without one): placed anew.
       setAtEnd(true);
       behind.current = toEnd.current = false;
-      placed.current = anchor.current = null;
+      placed.current = anchor.current = early.current = null;
       return;
     }
     if (behind.current && !conv.hasNewer) {
@@ -262,6 +266,16 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       return;
     }
     const key = `${channelId}:${target.id ?? ""}`;
+    if (early.current && conv.fresh) {
+      const at = early.current;
+      early.current = null;
+      const el = box.querySelector(`[data-chat-message="${at.id}"]`);
+      if (el) {
+        box.scrollTop += endOf(box, el) - at.end;
+        placed.current = key;
+        return;
+      }
+    }
     if (placed.current !== key && (newSince !== undefined || conv.hasNewer)) {
       placed.current = key;
       // A linked reply further back: its thread's message.
@@ -283,7 +297,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setAtEnd is new on every render and reads only what is listed here
-  }, [conv.messages, conv.loaded, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
+  }, [conv.messages, conv.loaded, conv.fresh, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
   // Pictures and link previews get their height only once they are there,
   // the box a smaller one with the keyboard: the end stays in view then too.
   const count = conv.messages.length;
@@ -321,7 +335,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [conv.hasOlder, conv.loadOlder, conv.loaded]);
+  }, [conv.hasOlder, conv.loadOlder, conv.loaded, conv.fresh]);
   // Newer ones while the end of a part further back is near; looked at again
   // with every page, the end can still be in view then.
   useEffect(() => {
@@ -366,13 +380,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     readSent.current = 0;
   }, [channelId]);
   const markRead = useCallback(() => {
-    if (!atEnd.current || conv.hasNewer || document.visibilityState !== "visible") return;
+    if (!conv.fresh || !atEnd.current || conv.hasNewer || document.visibilityState !== "visible") return;
     const seq = readMark(conv.messages, readSent.current);
     if (seq === null || (conv.channel && conv.channel.unread === 0 && readSent.current > 0)) return;
     readSent.current = seq;
     patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0, readSeq: seq });
     void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {});
-  }, [conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
+  }, [conv.fresh, conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
   useEffect(() => {
     const timer = window.setTimeout(markRead, 600);
     const shown = () => markRead();
@@ -809,6 +823,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             lastTop.current = box.scrollTop;
             // Scrolled on while older messages are on their way.
             if (anchor.current) anchor.current.at = reading(box);
+            if (!conv.fresh) early.current = atEnd.current ? null : reading(box);
             if (atEnd.current) markRead();
           }}
         >
@@ -823,7 +838,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           </div>
           {!conv.loaded ? (
             <LoadState error={null} onRetry={conv.retry}>
-              <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+              <ListSkeleton rows={8} avatar />
             </LoadState>
           ) : (
             renderList(conv.messages, false)
@@ -938,7 +953,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (
               <LoadState size="sm" error={threadState.error} onRetry={() => void threadState.reload()}>
-                <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+                <ListSkeleton rows={3} avatar />
               </LoadState>
             )}
           </ThreadMessages>
