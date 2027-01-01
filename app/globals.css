@@ -30323,6 +30323,10 @@ h3 .block-reactions {
 .ink-bar-scroll::-webkit-scrollbar {
   display: none;
 }
+/* The fade while more lies beyond the edge (fadeAtEnd), in the bar's colour. */
+.ink-bar-scroll::after {
+  --ink-bar-bg: var(--bar-dark);
+}
 .ink-bar-scroll > * {
   flex: none;
 }
@@ -30367,6 +30371,12 @@ h3 .block-reactions {
 }
 .ink-selection-colors .ink-swatch {
   margin: 0;
+}
+/* Seven of them, "No fill" included, in one row of the menu. */
+.ink-selection-bar .ink-selection-colors .ink-swatch {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
 }
 .ink-selection-widths {
   display: flex;

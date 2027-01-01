@@ -10,6 +10,7 @@
 import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Check, CopySimple, Crop, DropHalf, SelectionBackground, SelectionForeground, Sticker, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { fadeAtEnd } from "../scroll-fade";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import {
   cropImage,
@@ -260,7 +261,7 @@ export function ImageFrame({
               </>
             ) : (
               <>
-                <div className="ink-bar-scroll">
+                <div className="ink-bar-scroll" ref={fadeAtEnd}>
                   {item.file && (
                     <button type="button" aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} onClick={() => setCropping(true)}>
                       <Crop size={17} />

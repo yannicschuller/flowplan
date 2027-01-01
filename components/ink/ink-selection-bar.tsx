@@ -39,6 +39,7 @@ import { TextStyleBar } from "./text-style-bar";
 import { MenuAvoid } from "./menu-placement";
 import { InkSizeMenu } from "./ink-size-menu";
 import { useAiAvailability, useAiBlockedHint } from "../ai-context";
+import { fadeAtEnd } from "../scroll-fade";
 import { ColorPicker } from "./color-picker";
 import { InkPopover } from "./ink-style-picker";
 import type { InkAiInsert } from "./ai-convert";
@@ -160,7 +161,7 @@ export function InkSelectionBar({
     >
       <MenuAvoid.Provider value={avoid}>
         <div className="ink-selection-row">
-        <div className="ink-bar-scroll">
+        <div className="ink-bar-scroll" ref={fadeAtEnd}>
         <InkPopover
           label={t("Farbe und Stärke", "Colour and width")}
           className="ink-selection-style"

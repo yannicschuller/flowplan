@@ -86,6 +86,9 @@ async function smallTargets(page: Page, scope = "body", dense = false): Promise<
         // its end lets its sticky first column slide over the selection).
         for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollLeft) p.scrollLeft = 0;
         el.scrollIntoView({ block: "center", inline: "nearest" });
+        // Two frames: a sidebar row that scrolls into view is drawn only
+        // after the first one (content-visibility, app/globals.css).
+        await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
         const r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) continue;
