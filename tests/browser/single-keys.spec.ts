@@ -37,6 +37,13 @@ test("single-key shortcuts can be switched off and on again", async ({ page }, i
     await expect(single).toHaveAttribute("aria-checked", "true");
     await single.click();
     await expect(single).toHaveAttribute("aria-checked", "false");
+    // Nor does the overview name them any longer (#2081).
+    await dialog.getByRole("searchbox").fill("");
+    await expect(dialog.locator('[data-action="goTasks"]')).toContainText("ausgeschaltet");
+    await expect(dialog.locator('[data-action="shortcuts"] kbd')).toHaveText([/\/$/]);
+    const study = dialog.getByRole("region", { name: "Lernkarten" });
+    await expect(study.getByText("Sitzung beenden")).toBeVisible();
+    await expect(study.getByText("Hinweis zeigen")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
@@ -57,6 +64,7 @@ test("single-key shortcuts can be switched off and on again", async ({ page }, i
     const note = wb.getByRole("button", { name: "Notizzettel", exact: true });
     const select = wb.getByRole("button", { name: "Auswählen", exact: true });
     await expect(note).toBeVisible();
+    await expect(note).toHaveAttribute("title", "Notizzettel");
     await wb.focus();
     await page.keyboard.press("n");
     await expect(note).toHaveAttribute("aria-pressed", "false");
@@ -72,6 +80,7 @@ test("single-key shortcuts can be switched off and on again", async ({ page }, i
     await expect(single).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(note).toHaveAttribute("title", "Notizzettel (N)");
     await wb.focus();
     await page.keyboard.press("n");
     await expect(note).toHaveAttribute("aria-pressed", "true");

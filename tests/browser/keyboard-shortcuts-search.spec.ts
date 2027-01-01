@@ -40,6 +40,9 @@ test("the search field filters the shortcuts by name and keys; Escape clears it 
   await search.fill("next slide");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Nächste Folie");
+  // The keys of a database table (#2081).
+  await search.fill("zelle bearbeiten");
+  await expect(dialog.getByRole("region", { name: "Tabelle einer Datenbank" }).locator("kbd")).toHaveText(["↵", "F2"]);
 
   await search.fill("xyzzy");
   await expect(rows).toHaveCount(0);

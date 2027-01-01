@@ -69,7 +69,7 @@ First <kbd>G</kbd>, then a second letter within about a second: that takes you t
 The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
 - The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default.
-- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.18.0}
+- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts); overview and button hints then omit them. {since=0.18.0}
 - The shortcuts of the editor, page tree, presentations and split view are fixed.
 
 For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the keys and press a digit. {since=0.14.1}
@@ -162,8 +162,11 @@ In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. Set 
 | <kbd>Space</kbd> / <kbd>Enter</kbd> | Show the answer; revealed: Good or the suggestion (typed, multiple choice) |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Again / Hard / Good / Easy |
 | <kbd>A</kbd> … <kbd>E</kbd> | Multiple choice: pick an answer |
-| <kbd>H</kbd> | Show hint |
-| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Undo last rating |
+| <kbd>H</kbd> / <kbd>S</kbd> | Hint / scratchpad |
+| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Undo last rating or card action |
+| <kbd>-</kbd> / <kbd>@</kbd> | Bury / suspend the card |
+| ++⌘ 1++ … ++⌘ 4++ | Flag the card |
+| <kbd>I</kbd> / <kbd>E</kbd> | Card info / edit the record |
 | <kbd>Esc</kbd> | End session |
 
 ## Tabs {since=0.9.6}

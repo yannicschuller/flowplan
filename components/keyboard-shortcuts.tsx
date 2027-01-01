@@ -26,6 +26,7 @@ import {
   formatCombo,
   isDigitAction,
   isMacPlatform,
+  isSingleKey,
   needsModifier,
   SEQUENCE_TIMEOUT_MS,
   resolveKeymap,
@@ -96,14 +97,18 @@ function conflictText(conflict: Conflict, t: T) {
 
 export type ShortcutGroup = { title: string; items: { label: string; keys: string[] }[] };
 
-// The fixed shortcuts (not changeable), for this overview.
-export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
+// The fixed shortcuts (not changeable), for this overview. `singleKeys`
+// false ("Kürzel aus einer Taste" is off): without the keys that do nothing
+// then, and without what had no other.
+export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap = DEFAULT_KEYMAP, singleKeys = true): ShortcutGroup[] {
   const k = (combo: string) => formatCombo(combo, mac);
+  // Letters, digits and punctuation alone (lib/keymap.ts singleKeyOff).
+  const single = (...keys: string[]) => (singleKeys ? keys : []);
   const desktop = !!desktopApp();
   // Holding a digit chord shows the numbers (#991): "Hold ⌥ ⌘".
   const held = (action: DigitAction) =>
     chordsFor(map, action, mac).map((chord) => t(`${formatChord(chord, mac)} halten`, `Hold ${formatChord(chord, mac)}`));
-  return [
+  const groups: ShortcutGroup[] = [
     {
       // The destination search of quick capture (the desktop app's window)
       // and of "Aufgabe hinzufügen …" in My tasks (#1023,
@@ -133,7 +138,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Blöcke und Befehle", "Blocks and commands"), keys: ["/"] },
         { label: t("Personen, Seiten und Daten erwähnen", "Mention people, pages and dates"), keys: ["@"] },
         { label: t("Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü", "Open the text menu, with table cells selected their menu"), keys: [k("Alt+F10")] },
-        { label: t("Block auswählen, dann sein Menü öffnen (in einer Tabelle auch für Zeile und Spalte)", "Select the block, then open its menu (in a table also for the row and the column)"), keys: ["Esc", "/"] },
+        { label: t("Block auswählen, dann sein Menü öffnen (in einer Tabelle auch für Zeile und Spalte)", "Select the block, then open its menu (in a table also for the row and the column)"), keys: ["Esc", singleKeys ? "/" : k("Mod+/")] },
         { label: t("Fett / Kursiv / Unterstrichen", "Bold / italic / underline"), keys: [k("Mod+B"), k("Mod+I"), k("Mod+U")] },
         { label: t("Durchstreichen", "Strikethrough"), keys: [k("Mod+Shift+S")] },
         { label: t("Markieren", "Highlight"), keys: [k("Mod+Shift+H")] },
@@ -163,7 +168,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       // and bringing back what was ticked off (#1026) – not while typing.
       title: t("Meine Aufgaben", "My tasks"),
       items: [
-        { label: t("Suchen", "Search"), keys: ["/"] },
+        { label: t("Suchen", "Search"), keys: single("/") },
         { label: t("Aufgaben auswählen / einen Bereich auswählen", "Select tasks / select a range"), keys: [mac ? t("⌘ + Klick", "⌘ + click") : t("Ctrl + Klick", "Ctrl + click"), mac ? t("⇧ + Klick", "⇧ + click") : t("Shift + Klick", "Shift + click")] },
         { label: t("Suche leeren oder Auswahl aufheben", "Clear the search or the selection"), keys: ["Esc"] },
         { label: t("Zuletzt abgehakte Aufgabe zurückholen (nochmal: die davor)", "Bring back the task ticked off last (again: the one before)"), keys: [k("Mod+Z")] },
@@ -174,26 +179,31 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       // single keys while no field has the focus.
       title: t("Mail", "Mail"),
       items: [
-        { label: t("Nächste / vorige Mail", "Next / previous mail"), keys: ["J", "K"] },
-        { label: t("Antworten / allen antworten / weiterleiten", "Reply / reply all / forward"), keys: ["R", "A", "F"] },
-        { label: t("Archivieren / löschen", "Archive / delete"), keys: ["E", "#", mac ? k("Backspace") : t("Entf", "Delete||key")] },
-        { label: t("Markieren / als ungelesen markieren", "Flag / mark as unread"), keys: ["S", "U"] },
-        { label: t("Mails auswählen / einen Bereich auswählen", "Select mails / select a range"), keys: ["X", k("Shift+X")] },
+        { label: t("Nächste / vorige Mail", "Next / previous mail"), keys: single("J", "K") },
+        { label: t("Antworten / allen antworten / weiterleiten", "Reply / reply all / forward"), keys: single("R", "A", "F") },
+        { label: t("Archivieren", "Archive"), keys: single("E") },
+        { label: t("Löschen", "Delete"), keys: [...single("#"), mac ? k("Backspace") : t("Entf", "Delete||key")] },
+        { label: t("Markieren / als ungelesen markieren", "Flag / mark as unread"), keys: single("S", "U") },
+        { label: t("Mails auswählen / einen Bereich auswählen", "Select mails / select a range"), keys: single("X", k("Shift+X")) },
         { label: t("Offenen Entwurf bearbeiten", "Edit the open draft"), keys: ["↵"] },
-        { label: t("Neue Mail / suchen", "New mail / search"), keys: ["C", "/"] },
+        { label: t("Neue Mail / suchen", "New mail / search"), keys: single("C", "/") },
         { label: t("Mail senden", "Send the mail"), keys: [k("Mod+Enter")] },
         { label: t("Mail schließen", "Close the mail"), keys: ["Esc"] },
       ],
     },
     {
-      // A flashcard session (components/study/focus.tsx, lib/keymap.ts STUDY_KEYS).
+      // A flashcard session (components/study/focus-core.tsx).
       title: t("Lernkarten", "Flashcards"),
       items: [
         { label: t("Antwort zeigen; aufgedeckt: Gut oder der Vorschlag", "Show the answer; revealed: Good or the suggestion"), keys: [t("Leertaste", "Space||key"), "↵"] },
-        { label: t("Nochmal / Schwer / Gut / Leicht", "Again / Hard / Good / Easy"), keys: ["1", "2", "3", "4"] },
-        { label: t("Multiple Choice: Antwort wählen", "Multiple choice: pick an answer"), keys: ["A", "…", "E"] },
-        { label: t("Hinweis zeigen", "Show the hint"), keys: ["H"] },
-        { label: t("Letzte Wertung rückgängig", "Undo the last rating"), keys: ["Z", k("Mod+Z")] },
+        { label: t("Nochmal / Schwer / Gut / Leicht", "Again / Hard / Good / Easy"), keys: single("1", "2", "3", "4") },
+        { label: t("Multiple Choice: Antwort wählen", "Multiple choice: pick an answer"), keys: single("A", "…", "E") },
+        { label: t("Hinweis zeigen", "Show the hint"), keys: single("H") },
+        { label: t("Letzte Wertung oder Kartenaktion rückgängig", "Undo the last rating or card action"), keys: [...single("Z"), k("Mod+Z")] },
+        { label: t("Notizzettel über der Karte zeigen oder schließen", "Show or close the scratchpad over the card"), keys: single("S") },
+        { label: t("Karte bis morgen zurückstellen / aussetzen", "Bury the card until tomorrow / suspend it"), keys: single("-", "@") },
+        { label: t("Karte mit Farbe 1–4 markieren (nochmal: Markierung entfernen)", "Flag the card with colour 1–4 (again: remove the flag)"), keys: [k("Mod+1"), "…", k("Mod+4")] },
+        { label: t("Karteninfo / Eintrag bearbeiten", "Card info / edit the record"), keys: single("I", "E") },
         { label: t("Sitzung beenden", "End the session"), keys: ["Esc"] },
       ],
     },
@@ -213,10 +223,26 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Zwischen Knoten bewegen", "Move between nodes"), keys: ["Tab", k("Shift+Tab")] },
         { label: t("Einstellungen des Knotens öffnen", "Open the node's settings"), keys: ["↵"] },
         { label: t("Knoten verschieben (Umschalt: weiter)", "Move the node (Shift: further)"), keys: ["←", "→", "↑", "↓"] },
-        { label: t("Knoten dahinter anfügen / verbinden", "Append a node / connect"), keys: ["A", "C"] },
+        { label: t("Knoten dahinter anfügen / verbinden", "Append a node / connect"), keys: single("A", "C") },
         { label: t("Knoten duplizieren / löschen", "Duplicate / delete the node"), keys: [k("Mod+D"), t("Entf", "Delete||key")] },
-        { label: t("Liste / Ansicht einpassen", "List / fit the view"), keys: ["L", "F"] },
+        { label: t("Liste / Ansicht einpassen", "List / fit the view"), keys: single("L", "F") },
         { label: t("Rückgängig / Wiederholen", "Undo / redo"), keys: [k("Mod+Z"), k("Mod+Y")] },
+      ],
+    },
+    {
+      // The table view of a database (components/table-cell-keys.ts and
+      // rowKeyDown in components/database-view.tsx, #2033) and the handle of
+      // its records (handleKey there).
+      title: t("Tabelle einer Datenbank", "Database table"),
+      items: [
+        { label: t("Zwischen Zellen bewegen", "Move between cells"), keys: ["↑", "↓", "←", "→"] },
+        { label: t("Anfang / Ende der Zeile", "Start / end of the row"), keys: ["Home", "End"] },
+        { label: t("Erster / letzter Eintrag", "First / last record"), keys: [k("Mod+Home"), k("Mod+End")] },
+        { label: t("Zelle bearbeiten, im Titel den Eintrag öffnen", "Edit the cell, in the title open the record"), keys: ["↵", "F2"] },
+        { label: t("Checkbox abhaken", "Tick a checkbox"), keys: [t("Leertaste", "Space||key")] },
+        { label: t("Bearbeitung abbrechen", "Cancel editing"), keys: ["Esc"] },
+        { label: t("Eintrag anheben und mit den Pfeiltasten verschieben (Griff fokussiert)", "Lift the record and move it with the arrow keys (handle focused)"), keys: [t("Leertaste", "Space||key")] },
+        { label: t("Eintrag eine Stelle nach oben / unten (Griff fokussiert)", "Move the record up / down by one (handle focused)"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown")] },
       ],
     },
     {
@@ -224,7 +250,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       // not while typing in a field or the editor.
       title: t("Geöffneter Eintrag einer Datenbank", "Open database record"),
       items: [
-        { label: t("Vorheriger / nächster Eintrag der Ansicht", "Previous / next record of the view"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown"), "K", "J"] },
+        { label: t("Vorheriger / nächster Eintrag der Ansicht", "Previous / next record of the view"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown"), ...single("K", "J")] },
         { label: t("Seitenleiste daneben: vorheriger / nächster Eintrag", "Side peek beside the view: previous / next record"), keys: ["↑", "↓"] },
         { label: t("Eintrag schließen", "Close the record"), keys: ["Esc"] },
       ],
@@ -234,9 +260,9 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       // (components/timeline-frame.tsx, #390).
       title: t("Timeline", "Timeline"),
       items: [
-        { label: t("Zu heute springen", "Jump to today"), keys: ["T"] },
-        { label: t("Alles einpassen", "Fit everything"), keys: ["F"] },
-        { label: t("Vergrößern / verkleinern", "Zoom in / out"), keys: ["+", "−"] },
+        { label: t("Zu heute springen", "Jump to today"), keys: single("T") },
+        { label: t("Alles einpassen", "Fit everything"), keys: single("F") },
+        { label: t("Vergrößern / verkleinern", "Zoom in / out"), keys: single("+", "−") },
         { label: t("Zoomen um den Mauszeiger", "Zoom around the pointer"), keys: [mac ? t("⌘ + Mausrad", "⌘ + mouse wheel") : t("Ctrl + Mausrad", "Ctrl + mouse wheel"), t("Zwei Finger", "Two fingers")] },
         { label: t("Eintrag um einen Tag verschieben (Umschalt: Ende, Strg: Beginn)", "Move the record by a day (Shift: end, Ctrl: start)"), keys: [k("Alt+ArrowLeft"), k("Alt+ArrowRight")] },
       ],
@@ -297,7 +323,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Mikrofon an oder aus", "Microphone on or off"), keys: [k("Mod+D")] },
         { label: t("Kamera an oder aus (nicht beim Schreiben)", "Camera on or off (not while writing)"), keys: [k("Mod+E")] },
         { label: t("Sprechen, solange du stumm bist (halten)", "Talk while muted (hold)"), keys: [t("Leertaste", "Space||key")] },
-        { label: t("Vollbild (in „Groß anzeigen“)", "Full screen (in “Show large”)"), keys: ["F"] },
+        { label: t("Vollbild (in „Groß anzeigen“)", "Full screen (in “Show large”)"), keys: single("F") },
         { label: t("Zurück neben die Seite", "Back beside the page"), keys: ["Esc"] },
         { label: t("Anruf ablehnen (Fokus in der Karte des Anrufs)", "Decline a call (focus in the call's card)"), keys: ["Esc"] },
       ],
@@ -315,6 +341,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       items: [{ label: t("Dialog oder Menü schließen", "Close a dialog or menu"), keys: ["Esc"] }],
     },
   ];
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => item.keys.length) })).filter((group) => group.items.length);
 }
 
 // A digit chord with its digits: "⌥ ⌘ 1–9", "Ctrl + Alt + 1–9".
@@ -332,9 +359,10 @@ function digitSearch(action: DigitAction, map: Keymap, mac: boolean) {
   };
 }
 
-function Keys({ keys }: { keys: string[] }) {
+// `off`: it has a combination, one that is switched off.
+function Keys({ keys, off = false }: { keys: string[]; off?: boolean }) {
   const t = useT();
-  if (!keys.length) return <span className="muted small">{t("keins", "none")}</span>;
+  if (!keys.length) return <span className="muted small">{off ? t("ausgeschaltet", "switched off") : t("keins", "none")}</span>;
   return (
     <>
       {keys.map((key, i) => (
@@ -480,6 +508,8 @@ export function KeyboardShortcuts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, mac, overrides]);
   const editable = !!onSave;
+  // An action's combinations without the single keys that are switched off.
+  const works = (action: AnyShortcut) => (singleKeys ? map[action] : map[action].filter((c) => isDigitAction(action) || !isSingleKey(c)));
   const changed = ALL_SHORTCUTS.some((a) => overrides[a] !== undefined);
   // The search (#204): by name in the UI language, German and English, or
   // by keys – the own combinations included (map). A digit row also by
@@ -496,19 +526,19 @@ export function KeyboardShortcuts({
         ...(digits ? [digits.label] : []),
         ...(overrides[action] !== undefined ? [t("eigene", "custom")] : []),
       ],
-      keys: digits ? digits.keys : map[action].flatMap((c) => [formatCombo(c, mac), c]),
+      keys: digits ? digits.keys : works(action).flatMap((c) => [formatCombo(c, mac), c]),
     });
   });
   // How an action's combinations read: a digit chord's with its digits,
   // on the Mac the workspaces' ⌃ ⇧ as well while their default holds.
   const keysOf = (action: AnyShortcut) =>
-    isDigitAction(action) ? chordsFor(map, action, mac).map((c) => chordText(c, mac)) : map[action].map((c) => formatCombo(c, mac));
+    isDigitAction(action) ? chordsFor(map, action, mac).map((c) => chordText(c, mac)) : works(action).map((c) => formatCombo(c, mac));
   const refusedText = mac
     ? t("Halte ⌘, ⌥ oder ⌃ (gern mit ⇧) und drücke dazu eine Ziffer von 1 bis 9.", "Hold ⌘, ⌥ or ⌃ (with ⇧ if you like) and press a digit from 1 to 9.")
     : t("Halte Ctrl oder Alt (gern mit Shift) und drücke dazu eine Ziffer von 1 bis 9.", "Hold Ctrl or Alt (with Shift if you like) and press a digit from 1 to 9.");
-  const fixedGroups = fixedShortcutGroups(t, ai, mac, map),
-    germanGroups = searching ? fixedShortcutGroups(inGerman, ai, mac, map) : fixedGroups,
-    englishGroups = searching ? fixedShortcutGroups(inEnglish, ai, mac, map) : fixedGroups;
+  const fixedGroups = fixedShortcutGroups(t, ai, mac, map, singleKeys),
+    germanGroups = searching ? fixedShortcutGroups(inGerman, ai, mac, map, singleKeys) : fixedGroups,
+    englishGroups = searching ? fixedShortcutGroups(inEnglish, ai, mac, map, singleKeys) : fixedGroups;
   const groups = fixedGroups
     .map((group, g) => ({
       ...group,
@@ -606,7 +636,7 @@ export function KeyboardShortcuts({
                             : t("Drücke die neue Kombination … (Esc bricht ab)", "Press the new combination … (Esc cancels)")}
                       </span>
                     ) : (
-                      <Keys keys={keysOf(action)} />
+                      <Keys keys={keysOf(action)} off={map[action].length > 0} />
                     )}
                     {editable && (
                       <span className="shortcut-actions">

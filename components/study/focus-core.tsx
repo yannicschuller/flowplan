@@ -979,7 +979,7 @@ export function FocusSession({
           onClick={() => setScratch((open) => !open)}
           disabled={phase !== "card"}
           aria-pressed={scratch}
-          aria-keyshortcuts="S"
+          aria-keyshortcuts={keyHints.aria("S")}
           title={t("Notizzettel", "Scratchpad") + keyHints.suffix("S")}
           aria-label={t("Notizzettel", "Scratchpad")}
         >
@@ -1191,10 +1191,10 @@ export function FocusSession({
                         key={r}
                         className={`button study-rate rating-${r}${shown.suggested === r ? " suggested" : ""}`}
                         onClick={() => void rate(r)}
-                        aria-keyshortcuts={String(r)}
+                        aria-keyshortcuts={keyHints.aria(String(r))}
                       >
                         <span className="study-rate-label">
-                          <kbd aria-hidden>{r}</kbd> {labels[r]}
+                          {keyHints.keys(String(r)) && <kbd aria-hidden>{r}</kbd>} {labels[r]}
                           <span className="sr-only">
                             {interval && (practice ? `, ${interval.long}` : t(`, nächste Wiederholung ${interval.long}`, `, next review ${interval.long}`))}
                             {shown.suggested === r && t(" (Vorschlag)", " (suggested)")}

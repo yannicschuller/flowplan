@@ -4668,7 +4668,7 @@ export default function Whiteboard({
   type PanelItem = BoardAction & { shortcut?: string; tool?: Tool };
   const toolItem = (key: Tool): PanelItem => {
     const [, label, icon, shortcut] = toolBy(key);
-    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut, active: tool === key, pressed: tool === key, run: () => pickTool(key) };
+    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut: keyHints.keys(shortcut), active: tool === key, pressed: tool === key, run: () => pickTool(key) };
   };
   const action = (key: string, label: string, title: string, icon: React.ReactNode, run: () => void, active?: boolean): PanelItem => ({ key, label, title, icon, run, active });
   // One definition for the "+" panel next to the rail and the sheet behind

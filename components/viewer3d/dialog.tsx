@@ -350,9 +350,9 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
         {viewMenu && !phone && (
           <div ref={menu.ref} className="viewer3d-menu" role="menu" aria-label={t("Ansicht", "View||3D view")} onKeyDown={menu.onKeyDown}>
             {MENU_VIEWS.map(([id, key]) => (
-              <button key={id} type="button" role="menuitemradio" aria-checked={view === id} aria-keyshortcuts={key} onClick={() => chooseView(id)}>
+              <button key={id} type="button" role="menuitemradio" aria-checked={view === id} aria-keyshortcuts={keyHints.aria(key)} onClick={() => chooseView(id)}>
                 <span>{menuLabel(id)}</span>
-                <kbd aria-hidden="true">{key}</kbd>
+                {keyHints.keys(key) && <kbd aria-hidden="true">{key}</kbd>}
               </button>
             ))}
           </div>

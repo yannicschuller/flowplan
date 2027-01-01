@@ -208,6 +208,7 @@ import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showToast, showUndo, UNDO_COMBO } from "./toast";
 import { eventMatches, isMacPlatform, singleKeyOff } from "@/lib/keymap";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { compareTimes, dueDay, dueMinutes } from "@/lib/task-order";
 import { valueOnDay } from "@/lib/postpone-options";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -453,6 +454,7 @@ export function MyTasks({
   onSeen?: () => void;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const locale = useLocale();
   const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // Dates and times in the page's language tag ("English" is "en-GB": 24
@@ -2413,7 +2415,7 @@ export function MyTasks({
           enterKeyHint="search"
           placeholder={t("Suchen …", "Search …")}
           aria-label={t("Aufgaben durchsuchen", "Search tasks")}
-          aria-keyshortcuts="/"
+          aria-keyshortcuts={keyHints.aria("/")}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Escape") return;

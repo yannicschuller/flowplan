@@ -70,7 +70,7 @@ Das Suchfeld filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, 
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
-- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
+- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste); Übersicht und Hinweise an Knöpfen nennen sie dann nicht mehr. {since=0.18.0}
 - Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten (mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>) und drückst eine Ziffer. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
@@ -163,8 +163,11 @@ Im [Fokusmodus](/flashcards#lernen-im-fokusmodus) einer Lernsitzung. Ein Kürzel
 | <kbd>Leertaste</kbd> / <kbd>Enter</kbd> | Antwort zeigen; aufgedeckt: Gut oder der Vorschlag (Eintippen, Multiple Choice) |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Nochmal / Schwer / Gut / Leicht |
 | <kbd>A</kbd> … <kbd>E</kbd> | Multiple Choice: Antwort wählen |
-| <kbd>H</kbd> | Hinweis zeigen |
-| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Letzte Wertung rückgängig |
+| <kbd>H</kbd> / <kbd>S</kbd> | Hinweis / Notizzettel |
+| <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>Z</kbd> | Letzte Wertung oder Kartenaktion rückgängig |
+| <kbd>-</kbd> / <kbd>@</kbd> | Karte zurückstellen / aussetzen |
+| ++⌘ 1++ … ++⌘ 4++ | Karte markieren |
+| <kbd>I</kbd> / <kbd>E</kbd> | Karteninfo / Eintrag bearbeiten |
 | <kbd>Esc</kbd> | Sitzung beenden |
 
 ## Tabs {since=0.9.6}

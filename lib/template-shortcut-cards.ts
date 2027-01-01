@@ -391,9 +391,41 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
-        "title": "Letzte Wertung rückgängig",
+        "title": "Letzte Wertung oder Kartenaktion rückgängig",
         "mac": "Z / ⌘ Z",
         "pc": "Z / Ctrl + Z",
+        "area": "Lernkarten"
+      }
+    },
+    {
+      "cells": {
+        "title": "Notizzettel über der Karte zeigen oder schließen",
+        "mac": "S",
+        "pc": "S",
+        "area": "Lernkarten"
+      }
+    },
+    {
+      "cells": {
+        "title": "Karte bis morgen zurückstellen / aussetzen",
+        "mac": "- / @",
+        "pc": "- / @",
+        "area": "Lernkarten"
+      }
+    },
+    {
+      "cells": {
+        "title": "Karte mit Farbe 1–4 markieren (nochmal: Markierung entfernen)",
+        "mac": "⌘ 1 / … / ⌘ 4",
+        "pc": "Ctrl + 1 / … / Ctrl + 4",
+        "area": "Lernkarten"
+      }
+    },
+    {
+      "cells": {
+        "title": "Karteninfo / Eintrag bearbeiten",
+        "mac": "I / E",
+        "pc": "I / E",
         "area": "Lernkarten"
       }
     },
@@ -794,8 +826,8 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Show the answer; revealed: Good or the suggestion",
-        "mac": "Space||key / ↵",
-        "pc": "Space||key / ↵",
+        "mac": "Space / ↵",
+        "pc": "Space / ↵",
         "area": "Flashcards"
       }
     },
@@ -825,9 +857,41 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
-        "title": "Undo the last rating",
+        "title": "Undo the last rating or card action",
         "mac": "Z / ⌘ Z",
         "pc": "Z / Ctrl + Z",
+        "area": "Flashcards"
+      }
+    },
+    {
+      "cells": {
+        "title": "Show or close the scratchpad over the card",
+        "mac": "S",
+        "pc": "S",
+        "area": "Flashcards"
+      }
+    },
+    {
+      "cells": {
+        "title": "Bury the card until tomorrow / suspend it",
+        "mac": "- / @",
+        "pc": "- / @",
+        "area": "Flashcards"
+      }
+    },
+    {
+      "cells": {
+        "title": "Flag the card with colour 1–4 (again: remove the flag)",
+        "mac": "⌘ 1 / … / ⌘ 4",
+        "pc": "Ctrl + 1 / … / Ctrl + 4",
+        "area": "Flashcards"
+      }
+    },
+    {
+      "cells": {
+        "title": "Card info / edit the record",
+        "mac": "I / E",
+        "pc": "I / E",
         "area": "Flashcards"
       }
     },
@@ -842,8 +906,8 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Next slide",
-        "mac": "→ / ↓ / Space||key / ↵ / Page Down",
-        "pc": "→ / ↓ / Space||key / ↵ / Page Down",
+        "mac": "→ / ↓ / Space / ↵ / Page Down",
+        "pc": "→ / ↓ / Space / ↵ / Page Down",
         "area": "Presentation"
       }
     },
