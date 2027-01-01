@@ -414,6 +414,11 @@
   color: inherit;
   background: transparent;
 }
+@media (pointer: coarse) {
+  .wb-player-bar button {
+    padding: 13px;
+  }
+}
 .wb-player-bar button.active {
   background: var(--light-12);
 }

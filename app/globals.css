@@ -429,7 +429,7 @@ input:where([type="checkbox"], [type="radio"]) {
   margin-inline-start: 0;
 }
 /* Alone in the middle of its cell: nothing at its end either. */
-:is(.hit-check, .getting-started-tick, .workflow-matrix td) > input[type="checkbox"] {
+:is(.hit-check, .getting-started-tick) > input[type="checkbox"] {
   margin-inline-end: 0;
 }
 /* The browser's cross in a search field is bold and blue; here a thin grey
@@ -31936,6 +31936,13 @@ h3 .block-reactions {
 }
 .workflow-matrix th[scope="row"] {
   text-align: left;
+}
+@media (pointer: coarse) {
+  .workflow-matrix td {
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+  }
 }
 .workflow-statuses details {
   padding: 6px 0;

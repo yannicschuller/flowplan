@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy lassen sich kleine Kästchen und Knöpfe leichter treffen: vorgeschlagene Lernkarten, erlaubte Statuswechsel, die Kontenliste, die Dokumentliste, die 3D-Ansicht, der Prototyp eines Whiteboards und das Menü veröffentlichter Bereiche.",
+  "en": "On phones, small boxes and buttons are easier to hit: proposed study cards, allowed status changes, the list of accounts, the document list, the 3D view, a whiteboard's prototype and the menu of published spaces.",
+  "fr": "Sur téléphone, les petites cases et les petits boutons sont plus faciles à toucher : cartes d’étude proposées, changements de statut autorisés, liste des comptes, liste des documents, vue 3D, prototype d’un tableau blanc et menu des espaces publiés.",
+  "zh": "在手机上，小复选框和小按钮更容易点中：建议的学习卡片、允许的状态变更、账户列表、文档列表、3D 视图、白板原型以及已发布空间的菜单。",
+  "issues": [
+    2060
+  ]
+}

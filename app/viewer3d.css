@@ -85,6 +85,15 @@
   font-size: var(--text-md);
   cursor: pointer;
 }
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .viewer3d-tools {
+    gap: 0;
+  }
+  :is(.viewer3d-tools, .viewer3d-actions) > .viewer3d-tool {
+    min-width: 44px;
+    height: 44px;
+  }
+}
 @media (hover: hover) {
   .viewer3d-tool:hover:not(:disabled) {
     background: var(--hover);

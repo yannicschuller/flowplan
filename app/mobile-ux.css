@@ -417,6 +417,11 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .doclist-back,
+      .doclist-close,
+      .collection-chip > button,
+      .page-property-remove,
+      button.public-site-caret,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     )::after {
@@ -433,6 +438,11 @@ label.hit-check {
       .icon-color,
       .survey-accents button,
       .meeting-add-person,
+      .doclist-back,
+      .doclist-close,
+      .collection-chip > button,
+      .page-property-remove,
+      button.public-site-caret,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     ) {

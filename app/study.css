@@ -1106,7 +1106,7 @@
 .study-ai-list li:not(.picked) {
   background: var(--surface);
 }
-.study-ai-list li > input {
+.study-ai-list li > .hit-check {
   margin-top: 3px;
 }
 .study-ai-card p {
