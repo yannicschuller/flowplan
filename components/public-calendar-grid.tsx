@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { announce } from "@/lib/announce";
+import type { OptionColor } from "@/lib/option-colors";
 import { focusSoon } from "./focus-after";
 import { Modal } from "./ui";
 
@@ -15,6 +16,8 @@ export type PublicCalendarEntry = {
   start: string;
   end: string;
   occurrence: boolean;
+  // The option's colour ("Farbe nach", #2093).
+  color?: OptionColor;
 };
 const shift = (date: string, days: number) => {
   const d = new Date(`${date}T00:00:00Z`);
@@ -173,7 +176,7 @@ export function PublicCalendarGrid({
                   className="public-calendar-item"
                 >
                   <a
-                    className={`public-calendar-entry${e.occurrence ? " occurrence" : ""}`}
+                    className={`public-calendar-entry${e.occurrence ? " occurrence" : ""}${e.color ? ` calendar-option opt-${e.color}` : ""}`}
                     href={e.href}
                     draggable={editable && !e.occurrence && !busy}
                     onDragStart={(event) =>

@@ -68,7 +68,15 @@ async function setup(page: Page) {
     await expect(page.locator(".document-editor iframe.plugin-block-frame")).toHaveAttribute("sandbox", "allow-scripts", { timeout: 30_000 });
     return page.frameLocator(".document-editor .flowlet-block iframe.plugin-block-frame").locator("#app");
   };
-  return { database, open };
+  // The same Flowlet as a view of its database that also stands in the records.
+  const view = async (id: string, databaseId: string, source: string, properties: Record<string, string>, data = "null") => {
+    const { plugins } = await (await page.request.get(`/api/plugins?page=${databaseId}`)).json();
+    const { id: pluginId } = plugins.find((p: { blocks: { type: string }[] }) => p.blocks.some((b) => b.type === id));
+    const { database: made } = await (await page.request.get(`/api/pages/${databaseId}`)).json();
+    const flowlet = { pluginId, blockType: id, label: id, bindings: JSON.stringify({ [source]: { database: databaseId, properties } }), data };
+    await command(page, { action: "database.update", pageId: databaseId, version: made.version, fields: made.fields, views: [...made.views, { id: "flow", name: "Flowlet", type: "flowlet", filters: [], sorts: [], flowlet, flowletInRecords: true }] });
+  };
+  return { database, open, view };
 }
 
 let errors: string[] = [];
@@ -341,4 +349,65 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   const first = frames.nth(0).contentFrame().locator("#app");
   await press(0, "Einrichten");
   await expect(era(first)).toHaveValue("n. R.");
+});
+
+// The date in the record itself (#2092): the block of the database's view,
+// with the settings taken from a calendar on a page.
+test("Custom calendar: the date picked in the record, with the settings of another calendar", async ({ page }) => {
+  const { database, open, view } = await setup(page);
+  const properties = { title: "title", day: "day", dateText: "text", month: "month" };
+  const events = await database(
+    "Ereignisse",
+    [
+      { id: "title", name: "Event", type: "text" },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
+      { id: "month", name: "Month", type: "number" },
+    ],
+    [{ title: "Rat der Neun", day: 12, text: "3-ten of 2nd, Tethmarifrin, Jahr 1", month: 1 }, { title: "Ohne Tag" }],
+  );
+  const rows = async () => (await (await page.request.get(`/api/pages/${events}`)).json()).rows as { id: string; cells: Record<string, unknown> }[];
+  const row = async (title: string) => (await rows()).find((r) => r.cells.title === title)!;
+  const app = await open("custom-calendar", { events: { database: events, properties } });
+  await app.getByRole("button", { name: /Zehntage/ }).click(SLOW);
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByText("Einstellungen in einen anderen Kalender übernehmen").click();
+  const text = await app.getByRole("textbox", { name: "Einstellungen als Text" }).inputValue();
+  expect(JSON.parse(text).months).toHaveLength(15);
+
+  // The calendar as the database's view: no settings yet, so a record says so.
+  await view("custom-calendar", events, "events", properties);
+  await page.goto("about:blank");
+  await page.goto(`/#page=${events}&view=flow`);
+  const calendar = page.frameLocator(".flowlet-host.is-database iframe.plugin-block-frame").locator("#app");
+  await calendar.getByText("Einstellungen aus einem anderen Kalender übernehmen").click(SLOW);
+  const field = calendar.getByRole("textbox", { name: "Einstellungen als Text" });
+  await field.fill(text.slice(0, 40));
+  await expect(calendar.getByText("Das ist kein vollständiger Text eines Kalenders.")).toBeVisible();
+  await expect(field).toHaveValue(text.slice(0, 40));
+  await field.fill(text);
+  await expect(calendar.getByRole("heading", { name: "Tethmarifrin, Jahr 1" })).toBeVisible();
+  await expect.poll(async () => JSON.parse((await (await page.request.get(`/api/pages/${events}`)).json()).database.views.find((v: { id: string }) => v.id === "flow").flowlet.data)?.cal?.months.length, SLOW).toBe(15);
+
+  const openRecord = async (title: string) => {
+    await page.goto("about:blank");
+    await page.goto(`/#page=${events}&row=${(await row(title)).id}`);
+    return page.frameLocator(".flowlet-host.is-record iframe.plugin-block-frame").locator("#app");
+  };
+  let record = await openRecord("Rat der Neun");
+  await expect(record.getByText("3-ten of 2nd, Tethmarifrin, Jahr 1")).toBeVisible(SLOW);
+  await record.getByRole("button", { name: "Datum ändern" }).click();
+  await record.getByRole("combobox", { name: "Monat", exact: true }).selectOption({ label: "Monat 2" });
+  await record.getByRole("button", { name: "Datum speichern" }).click();
+  await expect.poll(async () => (await row("Rat der Neun")).cells, SLOW).toMatchObject({ day: 52, month: 2, text: "3-ten of 2nd, Monat 2, Jahr 1" });
+  // A number typed into the record's own property counts at once.
+  const { version } = (await row("Rat der Neun")) as unknown as { version: number };
+  await command(page, { action: "row.update", pageId: events, rowId: (await row("Rat der Neun")).id, version, cells: { month: 3 } });
+  await expect(record.getByText("3-ten of 2nd, Monat 3, Jahr 1")).toBeVisible(SLOW);
+  await expect.poll(async () => (await row("Rat der Neun")).cells.day, SLOW).toBe(92);
+
+  record = await openRecord("Ohne Tag");
+  await record.getByRole("button", { name: "Datum setzen" }).click(SLOW);
+  await record.getByRole("button", { name: "Datum speichern" }).click();
+  await expect.poll(async () => (await row("Ohne Tag")).cells.day, SLOW).toBe(0);
 });

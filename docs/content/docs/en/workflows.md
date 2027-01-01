@@ -128,6 +128,25 @@ Inputs and outputs of a run are only shown to the person it ran as; colleagues s
 
 The trigger decides who may press it: by default the **editors of the workflow**, switchable to **all members** who see the page with the button. Guests and share links never see the button. The run always runs as the workflow's runner; the person who clicked is recorded as “Started by”.
 
+## Button property in databases {since=0.18.0}
+
+A property of the type **Button** starts an automation by hand, for exactly one record. For example, check records first and approve them later:
+
+::: steps
+
+1. Add a **Button** property, for example “Approve”.
+2. Choose **Set up automation** in its settings. The new rule already has the button as its trigger.
+3. Set condition and action: *only if* “Checked” is ticked, *then* set the status to “Approved”.
+4. Check the record and press **Approve**.
+
+:::
+
+The button is in tables, on cards, in lists and in the record. Flowplan then says whether something ran. One button can start several [rules](/projects-and-tickets#automations) and workflows (trigger **Button pressed**).
+
+**Who may press it**: whoever may edit the record. Under **Visibility → Press** in the property's settings you narrow that down to owners or groups. Every press is in the record's activity. Offline the button is disabled.
+
+A button has no value: filters, sorting, formulas, forms and exports leave it out, share links and published pages never show it. Other properties cannot become a button.
+
 ## Export and import
 
 **Export as JSON** (the arrow at the top right) saves the flow as `.flowplan-workflow.json`: editors get the draft, readers the active version. The file names the pages, databases (with their properties) and people it uses, with their titles. **Credentials, webhook addresses and runs are never included** – credentials only with name, kind and host, so you can link them again.

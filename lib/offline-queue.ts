@@ -129,7 +129,7 @@ export type Conflict = {
   fields: string[];
 };
 // Properties Flowplan fills in itself: a recreated record never sends them.
-const FILLED_IN = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+const FILLED_IN = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "button"]);
 // Values that stand on their own; links to records, files, people and
 // sprints may be gone by now.
 const PLAIN = new Set(["text", "number", "select", "multiselect", "checkbox", "date", "url", "email", "phone", "checklist", "aliases"]);

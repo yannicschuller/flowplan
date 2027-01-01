@@ -112,7 +112,7 @@ test("the page menu is grouped in labelled sections, appearance as a submenu", a
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   const menu = page.getByRole("menu").last();
   // The same first entries as in the page tree's own menu.
-  const first = info.project.name === "mobile" ? ["Teilen", "Umbenennen …", "Verschieben …"] : ["Zu Favoriten", "Teilen …", "Link kopieren", "Umbenennen …", "Verschieben …", "Duplizieren", "Exportieren …"];
+  const first = info.project.name === "mobile" ? ["Teilen", "Lesemodus", "Umbenennen …", "Verschieben …"] : ["Zu Favoriten", "Teilen …", "Link kopieren", "Umbenennen …", "Verschieben …", "Duplizieren", "Exportieren …"];
   expect((await menu.getByRole("menuitem").allInnerTexts()).slice(0, first.length)).toEqual(first);
   // The first level ends with the trash, in sight without scrolling.
   if (info.project.name !== "mobile") expect((await menu.getByRole("menuitem").allInnerTexts()).slice(first.length)).toEqual(["Darstellung", "Mehr", "In den Papierkorb"]);

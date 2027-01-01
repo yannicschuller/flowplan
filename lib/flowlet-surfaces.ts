@@ -54,10 +54,12 @@ export const movedViews = <V extends { flowlet?: FlowletPlacement }>(views: V[],
 // The database view "Flowlet": its first data source is this view, whatever
 // is stored; the properties mapped in it stay (an imported copy has other
 // page ids and the same property ids; the server skips missing ones).
-export function viewBindings(text: string, source: string | undefined, database: string, view: string): string {
+// Without a view: the whole database, for the view's block in a record
+// ("record", #2092), which the view's filter may leave out.
+export function viewBindings(text: string, source: string | undefined, database: string, view?: string): string {
   const bindings: Bindings = decodeBindings(text);
   if (!source) return storedBindings(text);
-  bindings[source] = { database, view, properties: bindings[source]?.properties ?? {} };
+  bindings[source] = { database, ...(view ? { view } : {}), properties: bindings[source]?.properties ?? {} };
   return JSON.stringify(bindings);
 }
 

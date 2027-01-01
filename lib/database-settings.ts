@@ -5,6 +5,7 @@ import { one, run } from "./db";
 import { HttpError } from "./auth";
 import { settingsSchema, type Automation, type DatabaseSettings, type TaskAction } from "./database-settings-schema";
 import { requirePage } from "./permissions";
+import { isButton } from "./record-button";
 import { validZone } from "./date-values";
 import { assertFieldsWritable, hiddenFieldsFor } from "./field-access";
 import { validateCellPatch } from "./database-operations";
@@ -112,7 +113,9 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
       targets.forEach(readable);
       await assertFieldsWritable(user, page, fields, targets);
     }
-    if (a.trigger.type === "changed" || a.trigger.type === "overdue") check(a.trigger.field);
+    if (a.trigger.type === "changed" || a.trigger.type === "overdue" || a.trigger.type === "button") check(a.trigger.field);
+    const pressed = a.trigger.type === "button" ? a.trigger.field : undefined;
+    if (pressed && !isButton(fields.find((f) => f.id === pressed))) throw new HttpError(400, "Der Auslöser „Knopf gedrückt“ braucht eine Knopf-Eigenschaft.");
     for (const c of a.conditions) check(c.field);
     const scheduled = a.trigger.type === "schedule";
     if (a.trigger.type === "schedule") {
@@ -142,6 +145,8 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
           }
       } else if (action.type === "set") {
         check(action.field);
+        // A button never has a value (#2087).
+        if (isButton(fields.find((f) => f.id === action.field))) throw new HttpError(400, "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.");
         // A fixed value must be one the property accepts.
         if (changed && !(typeof action.value === "string" && TOKENS.has(action.value)) && action.value !== "" && action.value !== null)
           try {

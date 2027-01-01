@@ -265,3 +265,76 @@ test("a visitor of an edit link sees the Flowlet's name and no frame", async ({ 
   expect(await guest.locator("iframe").count()).toBe(0);
   await context.close();
 });
+
+// A view's Flowlet in the records (#2092): it gets the open record alone,
+// also one the view's filter leaves out, and changes it.
+const recordProbe = () =>
+  zipOf({
+    "flowplan-plugin.json": JSON.stringify({
+      manifestVersion: 2,
+      name: "Days",
+      version: "1.0.0",
+      entry: "index.html",
+      blocks: [{ type: "days", label: "Days", dataSources: ["events"], surfaces: ["database", "record"] }],
+      dataSources: { events: { name: "Events", properties: { title: { name: "Title", type: "text", required: true }, day: { name: "Day", type: "number", required: true } } } },
+      grants: ["records.read", "records.subscribe", "records.update"],
+      size: { height: 120, maxHeight: 400 },
+    }),
+    "index.html": '<!doctype html><meta charset="utf-8"><script src="/ext/sdk/1/flowlet.js"></script><p id="where"></p><p id="seen"></p><button id="later">Later</button><button id="keep">Keep</button><p id="kept"></p><script src="app.js"></script>',
+    "app.js": `
+      var $ = function (id) { return document.getElementById(id); }, rows = [];
+      function show(answer) { rows = answer.records; $("seen").textContent = rows.map(function (r) { return r.values.title + " " + r.values.day; }).join(", "); }
+      flowlet.ready.then(function (info) {
+        $("where").textContent = "surface " + info.context.surface + " state " + JSON.stringify(info.data);
+        flowlet.records.query("events", {}).then(show);
+        flowlet.records.subscribe("events", {}, show);
+      });
+      $("later").addEventListener("click", function () { flowlet.records.update("events", rows[0].id, { day: rows[0].values.day + 1 }); });
+      $("keep").addEventListener("click", function () { flowlet.state.set({ n: 2 }, "").then(function () { $("kept").textContent = "kept"; }, function () { $("kept").textContent = "refused"; }); });
+    `,
+  });
+
+test("record: a Flowlet view stands in every record, switched on in the view's settings", async ({ page }) => {
+  const { upload, create, approve } = await setup(page);
+  const pluginId = await upload(await recordProbe());
+  const db = await create("Events", "database");
+  const read = async () => (await page.request.get(`/api/pages/${db}`)).json();
+  const { database } = await read();
+  const bindings = JSON.stringify({ events: { database: db, properties: { title: "title", day: "day" } } });
+  await command(page, {
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [{ id: "title", name: "Title", type: "text" }, { id: "day", name: "Day", type: "number" }],
+    views: [
+      { id: "flow", name: "Days", type: "flowlet", filters: [{ field: "title", op: "contains", value: "Feast" }], sorts: [], flowlet: { pluginId, blockType: "days", label: "Days", bindings, data: '{"n":1}' } },
+      { id: "all", name: "All", type: "table", filters: [], sorts: [] },
+    ],
+  });
+  await approve(pluginId, db);
+  await command(page, { action: "row.create", pageId: db, cells: { title: "Feast", day: 3 } });
+  const { id: rowId } = await command(page, { action: "row.create", pageId: db, cells: { title: "Battle", day: 7 } });
+  await page.goto(`/#page=${db}&row=${rowId}`);
+  await expect(page.locator(".row-properties")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".flowlet-host.is-record"), "off until somebody switches it on").toHaveCount(0);
+
+  await page.goto(`/#page=${db}`);
+  await expect(page.frameLocator(".flowlet-host.is-database iframe").getByText("surface database")).toBeVisible({ timeout: 20_000 });
+  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren" });
+  await settings.getByLabel("Auch in jedem Eintrag zeigen").check();
+  await expect.poll(async () => (await read()).database.views.find((v: { id: string }) => v.id === "flow").flowletInRecords, { timeout: 15_000 }).toBe(true);
+
+  // Opened afresh by its link, not by a new hash in an app that still starts.
+  await page.goto("about:blank");
+  await page.goto(`/#page=${db}&row=${rowId}`);
+  await expect(page.locator(".row-properties")).toBeVisible({ timeout: 20_000 });
+  const frame = page.frameLocator(".flowlet-host.is-record iframe");
+  await expect(frame.getByText('surface record state {"n":1}')).toBeVisible({ timeout: 20_000 });
+  await expect(frame.locator("#seen")).toHaveText("Battle 7");
+  await frame.getByRole("button", { name: "Later" }).click();
+  await expect(frame.locator("#seen")).toHaveText("Battle 8", { timeout: 15_000 });
+  // The state belongs to the view.
+  await frame.getByRole("button", { name: "Keep" }).click();
+  await expect(frame.locator("#kept")).toHaveText("refused");
+});

@@ -32,12 +32,49 @@ test("a read-only page greys out what does not work until it is switched off", a
   await expect(page.getByRole("menuitem", { name: "Duplizieren", exact: true })).toBeEnabled();
   await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: /^Archivieren/ })).toBeDisabled();
-  await page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: true }).click();
+  // The menu stays open (#2101): the switch shows what it is now, and turns
+  // again without opening anything.
+  const lock = page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt" });
+  await lock.click();
+  await expect(lock).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".locked-notice")).toHaveCount(0);
+  await lock.click();
+  await expect(lock).toHaveAttribute("aria-checked", "true");
+  await lock.click();
+  await expect(lock).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.locator(".locked-notice")).toHaveCount(0);
   await open();
   await expect(page.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeEnabled();
   await page.getByRole("menuitem", { name: "In den Papierkorb", exact: true }).click();
   await expect.poll(async () => (await page.request.get(`/api/pages/${id}`)).status()).toBe(404);
+});
+
+// The same in the page tree's menu, which opens at a point with the page as it
+// was then (#2101).
+test("a switch in the page tree's menu shows the new state and keeps the menu open", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The tree's menu by right click.");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return await response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Schalter ${Date.now()}`, kind: "document" });
+  await page.goto(`/#page=${id}`);
+  await page.locator(`aside.sidebar [data-tree-id="${id}"]`).click({ button: "right" });
+  await menuLevel(page);
+  const lock = page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt" });
+  for (const on of ["true", "false"]) {
+    await lock.click();
+    await expect(lock).toHaveAttribute("aria-checked", on);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 // Whoever only reads a page is offered nothing that changes it, in the page's

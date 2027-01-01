@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Schalter in Menüs wie „Schreibgeschützt“ oder „Volle Breite“ lassen das Menü offen, so sieht man, wie sie umspringen.",
+  "en": "Switches in menus such as “Read-only” or “Full width” leave the menu open, so you see them change.",
+  "issues": [2101]
+}

@@ -32,7 +32,7 @@ const { publicFolder, publicFolderQuery, publicFolderState } = await import("../
 const { folderExportHtml } = await import("../lib/folder-export");
 const { fileTools } = await import("../lib/mcp-files");
 const { htmlState } = await import("../lib/document-server");
-const { searchWorkspace } = await import("../lib/search-index");
+const { drainSearchIndex, searchWorkspace } = await import("../lib/search-index");
 const { setWorkspaceModules } = await import("../lib/workspace-modules");
 const { transaction } = await import("../lib/db");
 
@@ -355,6 +355,9 @@ test("templates decline folders; switched off, a folder stays readable and takes
 });
 
 test("the search finds a file by name in its new folder", async () => {
+  // What the tests before left to index: a search itself takes only part of a
+  // large backlog, for as long as its time lasts.
+  await drainSearchIndex();
   const from = await page("Suche A"),
     to = await page("Suche B");
   const file = await upload(owner, from, "Zwetschgenkuchen.txt");

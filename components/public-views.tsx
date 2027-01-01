@@ -30,6 +30,7 @@ import {
   shiftDateValue,
 } from "@/lib/recurrence";
 import { publicField, publicFieldIds } from "@/lib/shared-content";
+import { barColor, timelineColorField } from "@/lib/timeline-groups";
 import { publicStudyMapping } from "@/lib/shared-study";
 import type { StudySettings } from "@/lib/study-schema";
 import type { DatabaseSettings } from "@/lib/database-settings-schema";
@@ -188,6 +189,9 @@ export async function PublicCalendar({
 }) {
   const t = await serverT();
   const schedule = scheduleFields(fields, view);
+  // Coloured only by a property that is public itself (as the timeline).
+  const chosen = timelineColorField(fields, view.calendar?.colorField);
+  const colorField = chosen && publicFieldIds(fields).has(chosen.id) ? chosen : undefined;
   const first = Temporal.PlainDate.from(`${month}-01`);
   const config = view.calendar || { mode: "month", timeZone: "UTC" };
   const locale = await requestLocale();
@@ -227,6 +231,7 @@ export async function PublicCalendar({
           start: e.start,
           end: e.end,
           occurrence: e.occurrence,
+          color: barColor(colorField, e.row),
         }))}
       />
     </section>

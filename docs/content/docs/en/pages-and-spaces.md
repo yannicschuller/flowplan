@@ -59,7 +59,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 **Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover …** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
 
-**On a phone** a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and `⋯`. **Follow**, **Favourite** and **Share** head the `⋯` menu with their state, **Reading mode** below. The comments button shows in the bar only with open comments, with their count; otherwise **Comments** is in the menu. The saving cloud appears only offline, with pending changes or after an error.
+**On a phone** a page's top bar holds only ☰ (sidebar), the title and `⋯`. **Follow**, **Favourite** and **Share** head the `⋯` menu with their state, **Reading mode** (**Edit** while reading) below. The comments button shows in the bar only with open comments, with their count; otherwise **Comments** is in the menu. The saving cloud appears only offline, with pending changes or after an error.
 
 ### Right-click in the sidebar
 
@@ -112,7 +112,7 @@ Spaces and sub-spaces have the same menu: `…` next to the name, right click or
 
 Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:
 
-- **Drag**: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.
+- **Drag**: grab a space by its header and drop it above or below another. A blue line shows where it lands.
 - **Keyboard and phone**: **Move up** or **Move down** in the space's menu. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
@@ -121,15 +121,15 @@ Other members see it within a few seconds. The same order applies wherever you c
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
 - A **restore archive** keeps the order of its spaces; on import they go to the end.
-- Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere.
+- Spaces you cannot see (private ones of others, encrypted ones without the key) keep their place and stay hidden.
 
 ### Collapse and expand the sidebar
 
-A click on a space's name collapses its pages or expands them again, and the same works for **Favourites** and **Collections**; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone **Favourites** and **Collections** start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}
+A click on a space's name collapses or expands its pages, as with **Favourites** and **Collections**; the arrow in front of a page shows or hides its sub-pages. On phones and tablets the icon counts as the arrow too, the title opens the page. {since=0.18.0} Pages with sub-pages start collapsed. On a phone **Favourites** and **Collections** do too. {since=0.12.1} The small arrow beside the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons. {since=0.11.4}
 
 Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
-- **Open page:** opening a page expands its space and the pages above it so it is visible; nothing else collapses. This only lasts for the visit; after a reload, only what you expanded yourself stays open (plus the way to the page that is open).
+- **Open page:** opening a page expands its space and the pages above it so it is visible; nothing else collapses. This lasts for the visit: after a reload, what you expanded yourself is open, and the way to the open page.
 - **Expand all / Collapse all:** in a space's **…** menu under **More**, for all pages of the space.
 - While filtering the page tree, everything with matches is open.
 - Deleted pages and spaces drop out of what is remembered.

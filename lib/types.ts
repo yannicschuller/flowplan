@@ -203,7 +203,10 @@ export type FieldType =
   // mail or past appointment) and the earliest open task or coming
   // appointment linked to it, each a date value.
   | "last_contact"
-  | "next_step";
+  | "next_step"
+  // A button in every record (#2087, lib/record-button.ts): pressing it runs
+  // the automations that have it as their trigger. Never has a value.
+  | "button";
 export type Field = {
   id: string;
   name: string;
@@ -278,6 +281,9 @@ export type Field = {
   // the workspace search leave the property out; it can still be chosen
   // as the one column to search. Unset: searched.
   searchable?: boolean;
+  // "button": what the button says (lib/record-button.ts). Unset: the
+  // property's name.
+  buttonLabel?: string;
 };
 export type Row = {
   id: string;
@@ -346,6 +352,8 @@ export type View = {
     | "flowlet";
   // A Flowlet's block (#1318, lib/flowlet-surfaces.ts).
   flowlet?: import("./flowlet-surfaces").FlowletPlacement;
+  // The Flowlet also stands in every record, with only that record (#2092).
+  flowletInRecords?: boolean;
   study?: import("./study-schema").StudyViewConfig;
   // "Checkliste" (#1050, lib/checklist-view.ts).
   checklist?: import("./checklist-schema").ChecklistConfig;

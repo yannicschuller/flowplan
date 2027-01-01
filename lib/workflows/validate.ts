@@ -62,9 +62,9 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     if (!fieldsOf.has(dbId)) fieldsOf.set(dbId, await databaseFields(dbId));
     return fieldsOf.get(dbId)!;
   };
-  const checkField = async (nodeId: string, dbId: string | undefined, fieldId: string) => {
+  const checkField = async (nodeId: string, dbId: string | undefined, fieldId: string, type?: Field["type"]) => {
     if (!dbId || !UUID.test(dbId)) return;
-    if (!(await fields(dbId)).some((f) => f.id === fieldId)) issues.push({ level: "error", code: "unknown_field", nodeId, params: { field: fieldId } });
+    if (!(await fields(dbId)).some((f) => f.id === fieldId && (!type || f.type === type))) issues.push({ level: "error", code: "unknown_field", nodeId, params: { field: fieldId } });
   };
   const triggerDatabase = new Map<string, string>();
   for (const n of graph.nodes) if (RECORD_TRIGGERS.has(n.type) && typeof n.config.database === "string") triggerDatabase.set(n.id, n.config.database);
@@ -77,6 +77,8 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     const db = typeof c.database === "string" ? c.database : undefined;
     if (n.type === "trigger.record.changed") for (const f of (c.fields as string[]) || []) await checkField(n.id, db, f);
     if (n.type === "trigger.record.date") await checkField(n.id, db, String(c.field || ""));
+    // Only a button can be pressed (#2087).
+    if (n.type === "trigger.record.button") await checkField(n.id, db, String(c.field || ""), "button");
     // Flowlets (#1318): the action or event exists in the active, approved
     // version, the properties it writes are mapped, a record to change.
     if (n.type === "trigger.flowlet.event") issues.push(...(await flowletEventIssues(ctx.workspaceId, c)).map((i) => ({ ...i, nodeId: n.id })));
