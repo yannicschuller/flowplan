@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Einträge, deren Titel eine Person ist, zeigen überall den Namen statt einer Kennung. Pfeiltasten erreichen in gruppierten Tabellen jeden Eintrag, die Knöpfe des Filter-Editors bleiben sichtbar, und Tage im Kalender sind am Handy leichter zu treffen.",
+  "en": "Databases: records whose title is a person show the name everywhere instead of an ID. Arrow keys reach every record in grouped tables, the filter editor’s buttons stay in view, and days in calendars are easier to hit on phones.",
+  "fr": "Bases de données : les entrées dont le titre est une personne affichent partout son nom au lieu d’un identifiant. Les flèches atteignent chaque entrée des tableaux groupés, les boutons de l’éditeur de filtres restent visibles et les jours des calendriers se touchent mieux sur téléphone.",
+  "zh": "数据库：标题为人员的记录现在处处显示姓名，而不是 ID。在分组表格中，方向键可到达每条记录；筛选编辑器的按钮始终可见；在手机上更容易点中日历中的日期。",
+  "issues": [
+    2081
+  ]
+}
