@@ -6,7 +6,7 @@ import { join } from "node:path";
 // What the start page shows at once must not get lost or lie (#741): the
 // notes widget saves text typed right before the view changes (no blur),
 // and a tick in "Erste Schritte" that could not be saved goes back, with an
-// error.
+// error. Coming back shows the widgets' last content at once (lib/home-kept.ts).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function signIn(page: Page) {
@@ -88,5 +88,41 @@ test("a getting-started tick that could not be saved goes back, with an error", 
   await box.check();
   await expect(box).toBeChecked();
   await expect(list.locator(".getting-started-count")).toHaveText(/^1 von \d+$/);
+  expect(errors).toEqual([]);
+});
+
+test("coming back to the start page shows the widgets' last content while the fresh one loads", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { boot, command } = await signIn(page);
+  const doc = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Ziel ${Date.now()}`, kind: "document" });
+  await command({
+    action: "home.save",
+    scope: "workspace",
+    layout: { ...boot.home.layout, widgets: [{ id: "numbers", kind: "stats", size: "m", config: {} }] },
+  });
+  await page.reload();
+  const numbers = page.locator(".home-stats");
+  await expect(numbers).toBeVisible({ timeout: 30_000 });
+  const before = (await numbers.innerText()).trim();
+  await page.evaluate((id) => (location.hash = `page=${id}`), doc.id);
+  await expect(page.locator("textarea.page-title")).toBeVisible({ timeout: 20_000 });
+  // The server's answer waits.
+  let answer!: () => void;
+  const gate = new Promise<void>((done) => (answer = done));
+  let asked = 0;
+  await page.route("**/api/home/data", async (route) => {
+    asked++;
+    await gate;
+    await route.continue().catch(() => {});
+  });
+  await page.evaluate(() => (location.hash = "home"));
+  await expect(numbers).toBeVisible();
+  expect((await numbers.innerText()).trim()).toBe(before);
+  await expect(page.locator(".home-screen .skeleton-widget")).toHaveCount(0);
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  answer();
+  await expect(numbers).toBeVisible();
   expect(errors).toEqual([]);
 });
