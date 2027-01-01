@@ -66,6 +66,7 @@ async function setUp(page: Page) {
 }
 
 test.afterEach(async ({ page }) => {
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.weekNumbers", weekNumbers: false } });
   for (const pageId of created.splice(0)) await page.request.post("/api/command", { headers: { origin }, data: { action: "page.delete", pageId } });
   if (workspaceId)
     for (let i = 0; i < 2; i++) await page.request.post("/api/command", { headers: { origin }, data: { action: "home.reset", workspaceId, scope: "personal" } });
@@ -162,4 +163,16 @@ test("recently edited as a row: one line that scrolls sideways, arrows only when
   await expect(right).toBeHidden();
   if (info.project.name === "mobile")
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("agenda as a month: the week numbers of the personal switch (#1904)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await setUp(page);
+  await command(page, { action: "profile.weekNumbers", weekNumbers: true });
+  await page.goto("/#home");
+  const grid = page.locator('[data-widget-id="month"]').getByRole("table", { name: "März 2031" });
+  await expect(grid.getByRole("rowheader")).toHaveText(["9", "10", "11", "12", "13", "14"]);
+  await expect(grid.getByRole("rowheader", { name: "KW 9", exact: true })).toBeVisible();
+  // The days keep their room: nothing runs out of the widget.
+  expect(await grid.evaluate((el) => el.scrollWidth <= el.parentElement!.clientWidth + 1)).toBe(true);
 });

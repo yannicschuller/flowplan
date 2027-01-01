@@ -87,6 +87,7 @@ export const settings: Area = {
   "profile.pageMode": own({ pageMode: "edit" }),
   "profile.notificationSound": own({ notificationSound: "bell" }),
   "profile.clock": own({ clock: "12" }),
+  "profile.weekNumbers": own({ weekNumbers: true }),
   "profile.postponeOptions": own({ postponeOptions: null }),
   "profile.taskDoneSound": own({ taskDoneSound: false }),
   "profile.startScreen": own({ startScreen: "capture" }),

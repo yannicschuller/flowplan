@@ -90,6 +90,7 @@ import dynamic from "next/dynamic";
 // Themes (docs/specs/themes.md): loaded when its tab opens.
 const ThemesSection = dynamic(() => loadView(() => import("./themes")), { ssr: false });
 import { clockPref, formatTimeOfDay, setClockPrefLocal } from "@/lib/clock";
+import { setWeekNumbersLocal, useWeekNumbers, weekNumbers } from "@/lib/week-numbers-pref-client";
 import { useClockPref, useClockVersion } from "@/lib/use-clock";
 import type { ClockPref } from "@/lib/clock-pref";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -359,6 +360,21 @@ export default function AppearanceSection() {
     });
   };
   const clockExample = formatTimeOfDay(new Date(2026, 0, 1, 21, 5), LOCALE_TAG);
+  // "Kalenderwochen" in the small calendars (#1904, lib/week-numbers-pref.ts).
+  const weeks = useWeekNumbers();
+  const [weeksStatus, runWeeks] = useSaveState();
+  const chooseWeeks = (on: boolean) => {
+    const before = weekNumbers();
+    setWeekNumbersLocal(on);
+    void runWeeks(async () => {
+      try {
+        await mutate({ action: "profile.weekNumbers", weekNumbers: on });
+      } catch (e) {
+        setWeekNumbersLocal(before);
+        throw e;
+      }
+    });
+  };
   const canvas = useWhiteboardCanvas();
   const [canvasStatus, runCanvas] = useSaveState();
   const chooseCanvas = (value: WhiteboardCanvasPref) => {
@@ -820,6 +836,17 @@ export default function AppearanceSection() {
                     </label>
                   ))}
                 </div>
+              </SettingRow>
+              <SettingRow
+                anchor="week-numbers"
+                label={t("Kalenderwochen", "Week numbers")}
+                description={t(
+                  "Die Wochennummern im Kalender der Seitenleiste, im Monat der Startseite und in der Datumsauswahl. Kalenderansichten und „Alle Kalender“ haben einen eigenen Schalter. Gilt auf allen Geräten.",
+                  "The week numbers in the sidebar's calendar, the start page's month and the date pickers. Calendar views and “All calendars” have a switch of their own. Applies on all devices.",
+                )}
+              >
+                <SaveState status={weeksStatus} />
+                <Switch checked={weeks} label={t("Kalenderwochen", "Week numbers")} onChange={chooseWeeks} />
               </SettingRow>
               <SettingRow
                 anchor="color-theme"

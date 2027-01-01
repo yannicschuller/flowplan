@@ -15,6 +15,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { CalendarBlank, CalendarCheck, CalendarDots, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { WeekNumberCell, WeekNumberHead } from "./week-number";
+import { weekNumber } from "@/lib/calendar-week";
+import { useWeekNumbers } from "@/lib/week-numbers-pref-client";
 import { api } from "./ui";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
@@ -73,6 +76,9 @@ export default function SidebarCalendar({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  // "Kalenderwochen" (#1904, lib/week-numbers-pref.ts): before each row of the
+  // month, in the strip as a first column like it.
+  const numbered = useWeekNumbers();
   const [now, setNow] = useState(() => Date.now());
   const today = localDay(new Date(now));
   const [events, setEvents] = useState<{ items: DayEvent[]; calendars: number; total: number; stale: string[]; pending: boolean } | null>(null);
@@ -419,6 +425,7 @@ export default function SidebarCalendar({
             <table className="sidebar-month-grid" onKeyDown={keyDay}>
               <thead>
                 <tr>
+                  {numbered && <WeekNumberHead className="sidebar-month-week" />}
                   {weekdayOrder(WEEK_START).map((n) => (
                     <th key={n} scope="col" abbr={weekdayLong(n)}>
                       {weekday(n)}
@@ -429,6 +436,7 @@ export default function SidebarCalendar({
               <tbody>
                 {grid.weeks.map((row, w) => (
                   <tr key={w}>
+                    {numbered && <WeekNumberCell day={row.find((d) => !!d)!} first={WEEK_START} className="sidebar-month-week" />}
                     {row.map((day, d) => {
                       if (!day) return <td key={d} />;
                       return (
@@ -442,7 +450,16 @@ export default function SidebarCalendar({
               </tbody>
             </table>
           ) : (
-            <div className="sidebar-week" role="group" aria-label={t("Woche", "Week")} onKeyDown={keyDay}>
+            <div className={`sidebar-week${numbered ? " with-weeks" : ""}`} role="group" aria-label={t("Woche", "Week")} onKeyDown={keyDay}>
+              {numbered && (
+                <div className="sidebar-week-number" title={t("Kalenderwoche", "Calendar week")}>
+                  <span className="sidebar-week-letter" data-letter={t("KW", "W||calendar week")} aria-hidden />
+                  <span>
+                    <span className="sr-only">{t("Kalenderwoche", "Calendar week")} </span>
+                    {weekNumber(week, WEEK_START).week}
+                  </span>
+                </div>
+              )}
               {weekDays.map((day) => (
                 <div key={day} className={`sidebar-week-day${day === today ? " today" : ""}${marked.has(day) ? " marked" : ""}${day === selected && day !== today ? " picked" : ""}`}>
                   {dayButton(

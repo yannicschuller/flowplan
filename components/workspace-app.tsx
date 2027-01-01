@@ -488,6 +488,7 @@ import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { formatDateTime, primeClockPref, reportDeviceClock, reportDeviceZone, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
+import { setWeekNumbersLocal } from "@/lib/week-numbers-pref-client";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
@@ -1349,6 +1350,8 @@ export default function WorkspaceApp({
   // app's device clock) renders the workspace again.
   primeClockPref(boot.clock);
   useEffect(() => setClockPrefLocal(boot.clock), [boot.clock]);
+  // "Kalenderwochen" in the small calendars (#1904, lib/week-numbers-pref.ts).
+  useEffect(() => setWeekNumbersLocal(boot.weekNumbers), [boot.weekNumbers]);
   // The device's clock for texts without a request (#1276): reported once
   // per session when it differs from what the server knows.
   useEffect(() => {

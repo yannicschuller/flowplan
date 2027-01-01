@@ -79,6 +79,7 @@ export const SECTION_TABS = {
           "language",
           "ui-language",
           "clock",
+          "week-numbers",
           "color-theme",
           "whiteboard-canvas",
           "motion",
