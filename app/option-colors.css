@@ -224,6 +224,17 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
+/* 44 px to hit the ✕ on touch screens (app/page-properties.css, #2099): the
+   lines of chips that far apart, and above the search field room for the
+   part of the area that reaches below them. */
+@media (pointer: coarse) {
+  :is(.option-input-multi, .option-picker-chosen):has(.page-tag-remove) {
+    row-gap: var(--space-6);
+  }
+  .option-picker-chosen:has(.page-tag-remove) {
+    padding-block: var(--space-2);
+  }
+}
 .option-picker > input {
   width: 100%;
 }

@@ -570,6 +570,99 @@ test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", asy
   expect(found, found.join("\n")).toEqual([]);
 });
 
+// #2099: the ✕ that takes a tag, an option or a saved view away, drawn as
+// small as it was. Its area covers neither the tag's own link nor the next
+// chip's ✕, and nothing gets wider than the screen for it.
+test("the ✕ of a tag, an option and a saved view reaches 44 × 44 px on touch screens", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "mobile", "Touch targets; the iPad's width has a context of its own.");
+  test.setTimeout(180_000);
+  const { db, row } = await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
+  const check = async (removes: Locator, count: number, drawn: string) => {
+    await expect(removes).toHaveCount(count);
+    for (const remove of await removes.all()) {
+      const name = await remove.getAttribute("aria-label");
+      const measured = await remove.evaluate(reachOf);
+      expect(measured.drawn, `${name}`).toBe(drawn);
+      expect(Math.min(measured.width, measured.height), `${name}: ${measured.width} × ${measured.height}`).toBeGreaterThanOrEqual(43);
+    }
+  };
+
+  // A page's tags: one of a single letter, one too long for the line.
+  const tags = ["A", "Küche", "Renovierung", "Bad", "Ein Tag mit einem sehr langen Namen, der gekürzt wird", "Zu", "Garten"];
+  const { id } = await command(page, { action: "page.create", ...where, kind: "document", title: `Tags für Finger ${Date.now()}` });
+  await command(page, { action: "page.properties", pageId: id, addTags: tags });
+  await command(page, { action: "page.collapseProperties", pageId: id, collapsed: false });
+  const tablet = await touchContext(browser, 810, 1080);
+  const wide = await tablet.newPage();
+  await wide.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
+  for (const at of [wide, page]) {
+    await at.goto(`${origin}/#page=${id}`);
+    const bar = at.getByRole("region", { name: "Tags und Eigenschaften" });
+    await expect(bar).toBeVisible({ timeout: 30_000 });
+    const removes = bar.locator(".page-tag-remove");
+    await check(removes, tags.length, "24×24");
+    // The links to the tags' pages: hit from one end to the other.
+    const covered = await bar.locator("button.page-tag-name").evaluateAll((names) =>
+      names
+        .filter((name) => {
+          name.scrollIntoView({ block: "center" });
+          const r = name.getBoundingClientRect();
+          return [r.left + 2, r.left + r.width / 2, r.right - 2].some((x) => !name.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+        })
+        .map((name) => name.textContent),
+    );
+    expect(covered).toEqual([]);
+    expect(await removes.evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().right + 20 > innerWidth).length)).toBe(0);
+    expect(await at.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await tablet.close();
+  // A tap beside the ✕ takes its tag away, one on a name opens that tag.
+  const bar = page.getByRole("region", { name: "Tags und Eigenschaften" });
+  const kitchen = bar.getByRole("button", { name: "Tag Küche entfernen", exact: true });
+  const box = (await kitchen.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width + 12, box.y + box.height / 2);
+  await expect(kitchen).toHaveCount(0);
+  await expect(bar.locator(".page-tag-remove")).toHaveCount(tags.length - 1);
+  await bar.getByRole("button", { name: "Garten", exact: true }).tap();
+  await expect(page).toHaveURL(/#tags\//);
+
+  // A record's options, above the search in its sheet.
+  const options = ["Rot", "Blau", "Dunkelgrün", "Hellgelb", "Orange", "A", "Violett"];
+  const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
+  const { database } = await read();
+  await command(page, {
+    action: "database.update",
+    pageId: db.id,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "labels", name: "Labels", type: "multiselect", options },
+    ],
+    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+  });
+  const { version } = ((await read()).rows as { id: string; version: number }[]).find((r) => r.id === row.id)!;
+  await command(page, { action: "row.update", pageId: db.id, rowId: row.id, version, cells: { labels: options } });
+  await page.goto(`/#page=${db.id}&row=${row.id}`);
+  await page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("button", { name: /^Labels: .*, ändern$/ }).click();
+  const chosen = page.getByRole("group", { name: "Gewählt: Labels" });
+  await expect(chosen).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  await check(chosen.locator(".page-tag-remove"), options.length, "24×24");
+
+  // The saved views of "Meine Aufgaben".
+  const views: string[] = [];
+  for (const name of ["Kurz", "Alles vom Umbau"]) views.push((await command(page, { action: "recordView.save", workspaceId: boot.workspace.id, name: `${name} ${db.id.slice(0, 6)}`, filter: {} })).id);
+  await page.goto("about:blank");
+  await page.goto("/#tasks");
+  await check(page.getByRole("button", { name: new RegExp(`^Ansicht .* ${db.id.slice(0, 6)} löschen$`) }), 2, "40×40");
+  for (const viewId of views) await command(page, { action: "recordView.delete", viewId });
+  const known = (await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()).tags as { id: string; name: string }[];
+  for (const tag of known.filter((tag) => tags.includes(tag.name))) await command(page, { action: "tag.delete", workspaceId: boot.workspace.id, tagId: tag.id });
+  await command(page, { action: "page.delete", pageId: id });
+});
+
 test("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
   test.setTimeout(180_000);
