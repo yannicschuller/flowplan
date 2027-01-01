@@ -3,6 +3,7 @@
 // caret is by then, and a placeholder keeps the place meanwhile.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { JSONContent } from "@tiptap/core";
 import * as doc from "./helpers/document-editor";
 
@@ -116,4 +117,11 @@ test("cancelled: nothing comes and the request ends; gone meanwhile: the words a
   arrive(plain);
   assert.equal(await late, null);
   assert.deepEqual(lost, ["Milk and bread."]);
+});
+
+test("on a touch screen the small button that cancels is 44 px to hit", () => {
+  const css = readFileSync("app/mobile-ux.css", "utf8");
+  const lists = [...css.matchAll(/:where\(([^{}]*)\)(::after)? \{([^}]*)\}/g)].filter(([, list]) => list.split(",").some((one) => one.trim() === ".upload-placeholder-cancel"));
+  assert.match(lists.find(([, , after]) => after)![3], /inset: min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/);
+  assert.match(lists.find(([, , after]) => !after)![3], /position: relative;/);
 });
