@@ -159,6 +159,20 @@ test("ratings still on their way when the page goes away are left on the device 
   assert.equal(calls.length, 2);
 });
 
+test("a deck opened again right after leaving waits for the ratings on their way", async (t) => {
+  const view = await open(t);
+  await view.rate();
+  await view.leave();
+  const { host, draw, end } = mount();
+  t.after(end);
+  await draw(h(StudyFocus, { pageId: "p", title: "Stapel", onClose: () => {} }));
+  await pass(60);
+  assert.ok(!host.querySelector(".study-front"), "its first card was just rated");
+  batch = { ...deck(3), cards: deck(4).cards.slice(1) };
+  await calls[0].answer(200, { ...deck(0), review: {} });
+  assert.equal(host.querySelector(".study-front")?.textContent?.trim(), "Frage 2");
+});
+
 test("a rating that waited long in the line counts when it was made, one that did not when it arrives", async (t) => {
   const view = await open(t);
   await view.rate();

@@ -34,6 +34,10 @@ const BATCH = 50;
 // A rating that waited longer than this is sent with the time it was made:
 // else it counts when it arrives (a device's clock may be wrong).
 const LATE = 10_000;
+// The ratings of a session just left that are still on their way, by deck: a
+// session started again waits for them (a while), else their cards come again.
+const leaving = new Map<string, Promise<unknown>>();
+const LEAVING_WAIT = 10_000;
 // The server said no to this rating for good: a card that is gone, a deck
 // one may no longer study. Anything else is over some time.
 const refusedForGood = (e: unknown) => e instanceof ApiError && !e.transient && e.status >= 400 && e.status < 500 && ![401, 408, 425, 429].includes(e.status);
@@ -68,7 +72,11 @@ export function StudyFocus({
   editRef.current = onEdit;
   closeRef.current = onClose;
   // The ratings on their way, and those left on the device meanwhile.
-  const sending = useRef<Promise<unknown>>(Promise.resolve()),
+  const [before] = useState(() => {
+    const going = leaving.get(pageId);
+    return going ? Promise.race([going, new Promise((done) => setTimeout(done, LEAVING_WAIT))]) : Promise.resolve();
+  });
+  const sending = useRef<Promise<unknown>>(before),
     left = useRef(new Set<string>());
   const backend = useMemo<FocusBackend>(() => {
     const view = viewId ? { viewId } : {};
@@ -173,7 +181,17 @@ export function StudyFocus({
   }, [pageId, viewId, zone]);
   const pending = useStudyPending(userId, pageId);
   // Studied online: the device's copy of the deck follows when it ends.
-  useEffect(() => () => void sending.current.then(() => refreshStoredDeck(pageId)), [pageId]);
+  useEffect(
+    () => () => {
+      const going = sending.current;
+      leaving.set(pageId, going);
+      void going.then(() => {
+        if (leaving.get(pageId) === going) leaving.delete(pageId);
+        return refreshStoredDeck(pageId);
+      });
+    },
+    [pageId],
+  );
   return (
     <FocusSession
       pageId={pageId}
