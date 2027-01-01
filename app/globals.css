@@ -32250,6 +32250,16 @@ h3 .block-reactions {
 .record-card-wrap[data-drag="source"] > .record-buttons {
   visibility: hidden;
 }
+/* On phones as high as a finger needs, on cards too. */
+@media (max-width: 600px) {
+  .record-card-wrap > .record-buttons .record-button {
+    min-height: var(--control-touch);
+    padding-inline: var(--space-3);
+  }
+  .record-card-wrap.has-record-buttons > .record-card {
+    padding-bottom: 60px;
+  }
+}
 .button-field-uses {
   display: flex;
   flex-direction: column;
