@@ -55,9 +55,10 @@ export async function openBoard(t: TestContext, items: Partial<WhiteboardItem>[]
   await page.draw(h(Whiteboard as never, given as never));
   await pass(60);
   const canvas = page.host.querySelector<SVGSVGElement>("svg.wb-canvas")!;
-  const fire = (type: string, x: number, y: number, more: Record<string, unknown> = {}) => {
+  // `on`: pressed on this element of the board, not on its background.
+  const fire = (type: string, x: number, y: number, { on = canvas, ...more }: Record<string, unknown> & { on?: Element } = {}) => {
     const event = new (win as unknown as { Event: new (type: string, init: object) => Event }).Event(type, { bubbles: true, cancelable: true });
-    canvas.dispatchEvent(Object.assign(event, { clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, pressure: 0.5, width: 1, height: 1, ...more }));
+    on.dispatchEvent(Object.assign(event, { clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, pressure: 0.5, width: 1, height: 1, ...more }));
   };
   return {
     ...page,
@@ -66,7 +67,7 @@ export async function openBoard(t: TestContext, items: Partial<WhiteboardItem>[]
     server: () => [...server.doc.getMap<Y.Map<unknown>>("items").entries()].map(([id, item]) => ({ ...(item.toJSON() as WhiteboardItem), id })),
     updates: () => server.updates,
     // One event, its effects included (`pointer` down, move, up, cancel).
-    pointer: (type: string, x: number, y: number, more?: Record<string, unknown>) => act(async () => fire(`pointer${type}`, x, y, more)),
+    pointer: (type: string, x: number, y: number, more?: Parameters<typeof fire>[3]) => act(async () => fire(`pointer${type}`, x, y, more)),
     // A wheel turn (`ctrl`: zoom) and what comes over the live channel.
     wheel: (x: number, y: number, ctrl = false) => act(async () => fire("wheel", 300, 300, { deltaX: x, deltaY: y, ctrlKey: ctrl, metaKey: false })),
     // Somebody else changes the board: it is told and fetches the change.

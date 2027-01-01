@@ -169,8 +169,8 @@ test("private mode: a stroke begun in the private area stays private, wherever i
   assert.deepEqual([...other.getMap<Y.Map<unknown>>("items").values()].map((i) => i.get("x")), [500]);
 });
 
-test("a very long stroke is saved less often, never later than after five seconds", () => {
+test("a very long stroke is saved less often, never later than after two seconds", () => {
   assert.equal(strokePause(1), 1000);
-  assert.equal(strokePause(3000), 3000);
-  assert.equal(strokePause(100_000), 5000);
+  assert.equal(strokePause(1500), 1500);
+  assert.equal(strokePause(100_000), 2000);
 });

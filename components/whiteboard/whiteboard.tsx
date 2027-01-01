@@ -2304,7 +2304,10 @@ export default function Whiteboard({
       e.preventDefault();
       return;
     }
-    if (!gesture.current) owner.current = { id: e.pointerId, type: e.pointerType };
+    // Another finger, or a lift the browser did not tell: the stroke stays as drawn.
+    pen.finish();
+    // The pen also takes over from the hand that lay on the screen before it.
+    if (!gesture.current || e.pointerType === "pen") owner.current = { id: e.pointerId, type: e.pointerType };
   }
   // Moves and lifts of another pointer while a pen gesture runs.
   const foreign = (e: ReactPointerEvent) => {
@@ -2312,8 +2315,6 @@ export default function Whiteboard({
     return !!gesture.current && !!running && running.type === "pen" && running.id !== e.pointerId;
   };
   function onBackgroundDown(e: ReactPointerEvent<SVGSVGElement>) {
-    // Another finger, or a lift the browser did not tell: the stroke stays as drawn.
-    pen.finish();
     if (notePen(e)) setPenOnlyState(true);
     setHover(null);
     deviceCard.dismiss();

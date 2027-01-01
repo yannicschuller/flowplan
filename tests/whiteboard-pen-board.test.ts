@@ -71,3 +71,38 @@ test("a second finger, or the page closed in the middle: the stroke is kept", as
   await left.end();
   assert.equal(left.server().find((i) => i.type === "pen")?.points?.length, 21 * 2);
 });
+
+test("the hand on the screen before the pen neither ends its stroke nor draws in it", async (t) => {
+  const board = await openBoard(t);
+  await board.tool("Zeichnen");
+  const hand = { pointerType: "touch", pointerId: 7, width: 60, height: 60 };
+  const pencil = { pointerType: "pen", pointerId: 2 };
+  // Pen-only drawing (any pen drew here before): the hand would move the board.
+  await board.pointer("down", 600, 500, pencil);
+  await board.pointer("up", 600, 500, pencil);
+  await until(() => assert.equal(strokes(board.host).board, 1));
+  await board.pointer("down", 400, 400, hand);
+  await board.pointer("down", 100, 100, pencil);
+  for (let i = 1; i <= 10; i++) {
+    await board.pointer("move", 100 + i * 10, 100, pencil);
+    if (i < 5) await board.pointer("move", 400 + i, 400 + i, hand);
+    if (i === 5) await board.pointer("up", 405, 405, hand);
+  }
+  await board.pointer("up", 200, 100, pencil);
+  await until(() => assert.equal(strokes(board.host).board, 2));
+  const d = [...board.host.querySelectorAll(".wb-pen path")].map((path) => path.getAttribute("d")!);
+  await until(() => {
+    const stroke = board.server().filter((i) => i.type === "pen").find((i) => i.y < 200)!;
+    assert.deepEqual([stroke.x, stroke.y, stroke.w, stroke.h], [100, 100, 100, 1]);
+    assert.equal(stroke.points!.length, 11 * 2);
+  });
+  assert.equal(d.length, 2);
+});
+
+test("a lift the browser did not tell: the next press, also on an element, finishes the stroke", async (t) => {
+  const board = await drawing(t);
+  await board.tool("Auswählen");
+  const note = board.host.querySelector('[data-item="note"] rect')!;
+  await board.pointer("down", 550, 550, { on: note });
+  await until(() => assert.deepEqual(strokes(board.host), { draft: 0, board: 1 }));
+});

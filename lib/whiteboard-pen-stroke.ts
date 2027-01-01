@@ -32,8 +32,9 @@ export function strokeShape(points: readonly Point[]): Pick<WhiteboardItem, "x" 
   return { x, y, w, h, points: points.flatMap((p) => [part((p.x - x) / w), part((p.y - y) / h)]) };
 }
 // How long a stroke goes on before it is saved again: every second, a very
-// long one (each time the whole of it travels) less often.
-export const strokePause = (points: number) => Math.min(5000, Math.max(1000, points));
+// long one (each time the whole of it travels) every two: a browser that
+// crashes loses no more than that of it.
+export const strokePause = (points: number) => Math.min(2000, Math.max(1000, points));
 
 export function penStroke({ doc, items, undo, origin }: { doc: Y.Doc; items: Y.Map<Y.Map<unknown>>; undo: Pick<Y.UndoManager, "stopCapturing">; origin: unknown }) {
   let running: Running | null = null;
