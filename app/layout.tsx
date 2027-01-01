@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+// The app's typefaces, in the bundled styles: no request of their own before
+// the first paint. The file also stands alone (exports, lib/export-pdf.ts).
+import "../public/fonts.css";
 import "./palette.css";
 import "./globals.css";
 import "./expand-viewer.css";
@@ -26,12 +29,10 @@ import "./document-list.css";
 import "./instance-move.css";
 import "./ai-results.css";
 import "./backup-restore.css";
-import "./admin-monitoring.css";
 import "./admin-users.css";
 import "./new-page-dialog.css";
 import "./move-target-picker.css";
 import "./inbox-sort.css";
-import "katex/dist/katex.min.css";
 import "./share-dialog.css";
 import "./notebook-panels.css";
 import "./notebook-text-style.css";
@@ -64,7 +65,6 @@ import "./feature-assistant.css";
 import "./step-dialog.css";
 import "./workspace-wizard.css";
 import "./setup-wizards.css";
-import "./import-wizard.css";
 import "./comment-margin.css";
 import "./comment-content.css";
 import "./side-panel.css";
@@ -104,6 +104,7 @@ import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
 import { LocaleProvider } from "@/components/i18n";
 import { catalogScript } from "@/lib/i18n-catalogs-server";
+import { PUBLIC_TEXTS_HEADER } from "@/lib/public-texts";
 import { PdfViewerHost } from "@/components/pdf-viewer";
 import { FileImageHost } from "@/components/file-image-viewer";
 import { ExpandHost } from "@/components/expand-host";
@@ -198,8 +199,9 @@ export default async function RootLayout({
 }) {
   const locale = await requestLocale();
   // The page's own scripts carry the nonce of the Content Security Policy (proxy.ts).
-  const nonce = (await headers()).get("x-nonce") || undefined;
-  const catalog = await catalogScript(locale);
+  const head = await headers();
+  const nonce = head.get("x-nonce") || undefined;
+  const catalog = await catalogScript(locale, head.has(PUBLIC_TEXTS_HEADER));
   const build = runningBuild();
   // The address for public pages (PUBLIC_PAGES_URL, #819): share dialogs
   // build their links with it (lib/public-pages.ts clientPublicBase).
@@ -229,8 +231,9 @@ export default async function RootLayout({
         {/* The system's text size in the apps (lib/app-text-scale.ts, #1570). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_TEXT_SCALE_SCRIPT }} />
         {/* The catalogue of a language beyond German and English, before the
-            app (lib/i18n-catalogs.ts) – only on such pages. */}
-        {catalog && <script nonce={nonce} src={`/i18n/${locale}?v=${catalog.version}`} />}
+            app (lib/i18n-catalogs.ts) – only on such pages; on a public one
+            the texts of public pages (lib/public-texts.ts). */}
+        {catalog && <script nonce={nonce} src={catalog.src} />}
         <link
           rel="preload"
           href="/fonts/instrument-sans-latin-standard-normal.woff2"
@@ -238,7 +241,6 @@ export default async function RootLayout({
           type="font/woff2"
           crossOrigin=""
         />
-        <link rel="stylesheet" href="/fonts.css" />
         {/* The labels the style sheets draw (page break, callouts) in the
             page's language, from the translations (lib/content-labels.ts). */}
         <style data-content-labels="" dangerouslySetInnerHTML={{ __html: contentLabelsCss(translate(locale)) }} />

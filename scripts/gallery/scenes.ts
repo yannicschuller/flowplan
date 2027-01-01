@@ -3093,6 +3093,25 @@ const pages: Scene[] = [
       await page.locator(".chat-latest-button").waitFor();
     },
   },
+  // Pictures on their way: each has its room already.
+  {
+    id: "chat-pictures-arriving",
+    group: "Pages",
+    title: "Chat – pictures of a message on their way",
+    covers: ["components/chat/chat-message.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { id } = await chatChannel(ctx, "site-photos", undefined, async (channelId) => {
+        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { purpose: "chat", channelId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+        await ctx.command({ action: "chat.send", channelId, text: "The sketch for the front door:", attachments: [(await upload.json()).id] });
+        await ctx.command({ action: "chat.send", channelId, text: "Looks good, we build it like that." });
+      });
+      await page.route("**/api/files/*", (route) => (route.request().resourceType() === "image" ? undefined : route.continue()));
+      await ctx.open(`#chat/${id}`);
+      await page.locator(".chat-file-image img[width]").waitFor();
+      await page.getByText("Looks good").waitFor();
+    },
+  },
   {
     id: "chat-pasted-picture",
     group: "Pages",
@@ -5447,7 +5466,7 @@ const editorScenes: Scene[] = [
     id: "record-value-text",
     group: "Documents & editor",
     title: "A record's properties in the text",
-    covers: ["components/record-value-view.ts", "app/record-value.css"],
+    covers: ["components/record-value-view.ts", "components/record-values-shown.ts", "app/record-value.css"],
     steps: async (page, ctx) => {
       const { html } = await recordValueFixture(ctx);
       await editorWith(page, ctx, html);
@@ -5682,7 +5701,7 @@ const editorScenes: Scene[] = [
     id: "google-embed-card",
     group: "Documents & editor",
     title: "Google embed before loading",
-    covers: ["components/consent-embed.tsx"],
+    covers: ["components/consent-embed.tsx", "components/embed-nodes.tsx"],
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
@@ -8330,6 +8349,44 @@ const databaseScenes: Scene[] = [
       await time.scrollIntoViewIfNeeded();
     },
   },
+  // The time report while the chosen filter's numbers are still on their way:
+  // the earlier ones step back and cannot be billed.
+  {
+    id: "time-report-stale",
+    group: "Databases",
+    title: "Time report – another period is loading",
+    covers: ["components/time-report.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(/\/api\/time-reports\?/, async (route) => {
+        if (route.request().url().includes("last-month")) return;
+        const people = [["u1", "Mia Hoffmann", 97_200], ["u2", "Robin Weber", 61_200], ["u3", "Ada Brandt", 28_800]] as const;
+        const seconds = people.reduce((sum, [, , s]) => sum + s, 0);
+        await route.fulfill({
+          json: {
+            from: "2026-10-01",
+            to: "2026-10-31",
+            group: "person",
+            groups: people.map(([key, label, s]) => ({ key, label, seconds: s, entries: Math.round(s / 7200), amount: null })),
+            total: { seconds, entries: 26, amount: null },
+            byStatus: { open: 104_400, billed: 72_000, unbillable: 10_800 },
+            entries: [{ id: "e1", start: Date.UTC(2026, 9, 14, 8), end: Date.UTC(2026, 9, 14, 11), seconds: 10_800, person: "Mia Hoffmann", title: "Relaunch", projects: [], billing: "open", editable: true, amount: null, note: "" }],
+            truncated: false,
+            options: { people: people.map(([id, name]) => ({ id, name })), databases: [], projects: [] },
+            rates: [],
+            currency: "EUR",
+            showAmounts: false,
+            canEditRates: false,
+          },
+        });
+      });
+      await ctx.open("#settings/time");
+      await page.getByRole("button", { name: "Mark as billed" }).waitFor();
+      await page.getByRole("combobox", { name: "Period" }).selectOption("last-month");
+      await page.locator('.time-report-body[aria-busy="true"]').waitFor();
+      // The step back starts a moment later, so quick answers do not blink.
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".time-report-body")!).opacity === "0.5");
+    },
+  },
   // SLA tracking (#1264): the traffic light in a table – at risk, on track,
   // paused, met – and in an open record's properties; the settings dialog.
   {
@@ -9099,6 +9156,26 @@ const databaseScenes: Scene[] = [
       await button(page, "Start studying").click();
       await button(dialog(page, /^Study: /), /^Show answer/).click();
       await page.locator(".study-ratings").waitFor();
+    },
+  },
+  // The last card's rating is on its way: what comes next depends on it.
+  {
+    id: "study-rating-late",
+    group: "Databases",
+    title: "Flashcards: the server is slow to take the last rating",
+    covers: ["components/study/focus-core.tsx", "components/study/rating-queue.ts"],
+    steps: async (page, ctx) => {
+      const db = await studyDeck(ctx, "Spanish A1", {});
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "el puente", back: "the bridge" } });
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action === "study.review") return;
+        await route.continue();
+      });
+      await ctx.open(`#page=${db}`);
+      await button(page, "Start studying").click();
+      await button(dialog(page, /^Study: /), /^Show answer/).click();
+      await page.locator(".study-ratings button").last().click();
+      await page.locator(".study-focus-loading").waitFor();
     },
   },
   // Card actions (#811): the card list with a flagged, a suspended and a
@@ -11488,6 +11565,23 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").last().waitFor();
     },
   },
+  // A new sheet on its way: the button turns and takes no second press.
+  {
+    id: "notebook-sheet-adding",
+    group: "Dialogs",
+    title: "Notebook: a sheet is being added",
+    path: (c) => `#page=${c.ids.notebookId}`,
+    covers: ["components/notebook/notebook-view.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/command", async (route) => {
+        // Never answered, so nothing is added to the page the other scenes show.
+        if (route.request().postDataJSON()?.action === "notebook.sheet.add") return;
+        await route.continue();
+      });
+      await page.locator(".notebook-add-end").click();
+      await page.locator(".notebook-add-end[aria-busy=true]").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "notebook-insert",
     group: "Dialogs",
@@ -12751,11 +12845,35 @@ const publicScenes: Scene[] = [
   },
   { id: "public-document", group: "Public", title: "Published document", path: (c) => `/share/${c.ids.publicDocToken}`, signedOut: true },
   { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
-  { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
+  { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  // The pictures of a published page on their way: each has its room and its
+  // blurred picture, the text stands where it stays.
+  {
+    id: "public-pictures-arriving",
+    group: "Public",
+    title: "Published document: a picture on its way",
+    signedOut: true,
+    covers: ["components/read-only-document.tsx", "components/read-only-pictures.ts", "components/shared-reading.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const { htmlState } = await import("../../lib/document-server");
+      const pageId = await ctx.fixture({ title: "Our workshop" });
+      const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+      const { url } = await upload.json();
+      const { generation } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      const html = `<p>The sketch of the new bench:</p><img src="${url}" alt="Sketch"><p>We start on Monday with the worktop.</p>`;
+      await ctx.command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+      await ctx.command({ action: "page.publish", pageId, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+      await page.route("**/api/share/*/files/*", () => undefined);
+      await ctx.open(`/share/${token}`);
+      await page.locator('.document-editor img[data-thumb][style*="background"]').waitFor();
+    },
+  },
   // Copying a publication with a page a copy cannot hold (#1414): the
   // copy names it before it opens. The command's answer is set here, so
   // the gallery's workspace gets no copy.
@@ -12774,6 +12892,24 @@ const publicScenes: Scene[] = [
       await button(page, "Copy to my workspace").click();
       await button(page, "Create copy").click();
       await page.locator(".publication-copy-done").waitFor();
+    },
+  },
+  // A published list with more records than one page holds: its end.
+  {
+    id: "public-database-more",
+    group: "Public",
+    title: "Published database: more records",
+    signedOut: true,
+    covers: ["components/public-page.tsx", "app/public-site.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Plant list" });
+      await ctx.command({ action: "rows.import", pageId: db, rows: Array.from({ length: 620 }, (_, i) => ({ title: `Plant no. ${i + 1}` })) });
+      await ctx.command({ action: "page.publish", pageId: db, enabled: true });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}`);
+      const more = page.getByRole("link", { name: "Show more (120)" });
+      await more.scrollIntoViewIfNeeded();
+      await more.waitFor();
     },
   },
   // A published deck: its cards to browse (one turned over) and the

@@ -12,7 +12,7 @@
 import { currentClockHours } from "@/lib/clock";
 import { readerZone } from "@/lib/date-chip-show";
 import { tr } from "@/lib/locale-tag";
-import { RECORD_VALUES_LIMIT, recordValueKey, setShownRecordValue, type RecordValueRef } from "@/lib/record-value-node";
+import { RECORD_VALUES_LIMIT, recordValueKey, setShownRecordValue, type RecordValueRef } from "@/lib/record-value-ref";
 import type { RecordValue } from "@/lib/record-values-server";
 import { recordValueText } from "./record-value-text";
 

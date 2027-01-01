@@ -139,9 +139,6 @@
     "components/virtual-rows.tsx": {
       "exhaustive-deps": 1
     },
-    "components/whiteboard/embed.tsx": {
-      "exhaustive-deps": 1
-    },
     "components/whiteboard/rack-card.tsx": {
       "exhaustive-deps": 1
     },

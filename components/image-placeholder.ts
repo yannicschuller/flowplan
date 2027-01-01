@@ -109,6 +109,19 @@ function subscribe(key: string, listener: () => void) {
   };
 }
 
+/** Calls `show` with the placeholder of an image URL as soon as it is known. */
+export function whenPlaceholder(src: string | null, show: (entry: Entry) => void): () => void {
+  const key = placeholderKey(src);
+  if (!key) return () => {};
+  const tell = () => {
+    const entry = known.get(key);
+    if (entry) show(entry);
+  };
+  tell();
+  if (!known.has(key)) requestPlaceholders([key]);
+  return subscribe(key, tell);
+}
+
 /** The placeholder of an image URL, once known (undefined while asking). */
 export function usePlaceholder(src: string | null | undefined) {
   const key = placeholderKey(src);

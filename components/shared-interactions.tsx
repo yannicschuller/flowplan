@@ -11,29 +11,11 @@ import { useSharedLive } from "./shared-live";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { CellInput, FieldLabel, type CellFile } from "./cell-input";
-import type { SharedComment } from "@/lib/shared-content";
-import type { Field, Row } from "@/lib/types";
+import type { Row } from "@/lib/types";
 import { compressImage } from "@/lib/image-compress";
 import { useInlineForm } from "./focus-after";
+import { SharedComments, SharedPermission, type SharedView as Content } from "./shared-reading";
 const SharedEditor = dynamic(() => loadView(() => import("./shared-editor")), { ssr: false });
-type Content = {
-  pageId: string;
-  rowId?: string;
-  role: "viewer" | "commenter" | "editor";
-  locked: boolean;
-  title: string;
-  html: string;
-  version: string;
-  canEditContent: boolean;
-  titleField?: string;
-  fields: Field[];
-  related?: Record<string, { id: string; cells: { title: string } }[]>;
-  files?: CellFile[];
-  cells: Record<string, unknown>;
-  comments: SharedComment[];
-  // Comments switched off for the instance (#794): none shown or taken.
-  commentsOff?: boolean;
-};
 export function SharedInteractions({
   token,
   initial,
@@ -165,17 +147,7 @@ export function SharedInteractions({
   }
   return (
     <section className="shared-interactions">
-      {/* What this share link allows its visitor (#525): a full sentence, not "Your link: Read". */}
-      <p className="shared-permission">
-        {data.role === "viewer"
-          ? t("Mit diesem Link kannst du die Seite lesen.", "With this link you can read this page.")
-          : data.role === "commenter"
-            ? t("Mit diesem Link kannst du die Seite lesen und kommentieren.", "With this link you can read and comment on this page.")
-            : data.commentsOff
-              ? t("Mit diesem Link kannst du die Seite lesen und bearbeiten.", "With this link you can read and edit this page.")
-              : t("Mit diesem Link kannst du die Seite lesen, kommentieren und bearbeiten.", "With this link you can read, comment on and edit this page.")}
-        {data.locked && t(" Die Seite ist schreibgeschützt.", " The page is read-only.")}
-      </p>
+      <SharedPermission data={data} />
       {data.role === "editor" && !data.locked && !editing && (
         <button ref={inline.opener} className="button" disabled={busy} onClick={startEdit}>
           {data.canEditContent || data.rowId ? t("Inhalt bearbeiten", "Edit content") : t("Titel bearbeiten", "Edit title")}
@@ -333,23 +305,7 @@ export function SharedInteractions({
         </form>
       )}
       {message("create")}
-      {guestComments && !data.commentsOff && (
-        <>
-          <h2>{t("Kommentare zur Freigabe", "Comments on this share")}</h2>
-          {data.comments.length === 0 && (
-            <p className="muted">{t("Noch keine Gastkommentare.", "No guest comments yet.")}</p>
-          )}
-          {data.comments.map((c) => (
-            <article className="shared-comment" key={c.id}>
-              <strong>
-                {c.name} <small>{t("(Gast)", "(guest)")}</small>
-              </strong>
-              {!!c.resolved && <span>{t(" · Erledigt", " · Resolved")}</span>}
-              <p>{c.body}</p>
-            </article>
-          ))}
-        </>
-      )}
+      {guestComments && <SharedComments data={data} />}
       {data.role !== "viewer" && !data.locked && !data.commentsOff && (
         <form
           onSubmit={async (e) => {

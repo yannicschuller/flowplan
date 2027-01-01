@@ -19,8 +19,11 @@
 // texts that need one (generated from lib/american-english.mjs).
 // locales/generated/short-texts.json holds the German texts of the short
 // patterns ("Sum of {0}"), which tell them apart (lib/i18n-catalogs.ts).
+// locales/generated/public-texts.json lists the keys that pages opened without
+// the app show (sign-in, booking, form, shared page): those load only these
+// of a catalogue before the first paint (lib/public-texts.ts).
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 import { americanEnglish } from "../lib/american-english.mjs";
@@ -35,6 +38,14 @@ const CURRIED = new Set(["translate", "tr", "serverT"]);
 // Texts of marketplace packages (German and English only), never shown by the app.
 const PACKAGE_TEXTS = new Set(["lib/marketplace-official-extra/flowlets.ts"]);
 const TABLE_FILES = new Set(["lib/i18n-errors.ts", "lib/i18n-labels.ts", "components/i18n.tsx"]);
+// The pages of public-texts.json (lib/public-texts.ts names their addresses).
+const PUBLIC_PAGES = ["app/layout.tsx", "app/page.tsx", ...["login", "register", "reset", "book", "forms", "ticket", "collect", "share"].map((dir) => `app/${dir}/`)];
+// What they load on demand waits for the whole catalogue (loadView, pageCode)
+// – apart from the parts in these files, drawn on the server with the page.
+const DRAWN_WITH_PAGE = new Set(["components/public-parts.tsx", "components/public-timeline-lazy.tsx", "components/sign-in-entry.tsx"]);
+// The messages of the server: they load after the first paint
+// (lib/server-message.ts).
+const LATER = new Set(["lib/i18n-errors.ts"]);
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -54,9 +65,11 @@ function text(node) {
 const keys = new Map(); // key → first place it occurs
 const german = new Map(); // key → the German text next to it (first one found)
 const germans = new Map(); // key → every German text next to it
+const sources = new Map(); // file → its keys, whether it runs in the browser, what it loads
 function add(key, file, node, de = null, pattern = null) {
   if (!key || !/\p{L}/u.test(key.replace(/\{\d+\}/g, ""))) return;
   if (!keys.has(key)) keys.set(key, `${rel(file)}:${node.loc.start.line}`);
+  sources.get(rel(file)).keys.add(key);
   if (de && !german.has(key)) german.set(key, de);
   for (const text of [de, pattern]) if (text) germans.set(key, (germans.get(key) || new Set()).add(text));
 }
@@ -78,6 +91,24 @@ function walk(node, visit) {
     else if (value && typeof value.type === "string") walk(value, visit);
   }
 }
+// The repository files a file loads, without types and, apart from
+// DRAWN_WITH_PAGE, without the parts that come on demand.
+const fileOf = (name, by) => {
+  const path = name.startsWith("@/") ? join(root, name.slice(2)) : name.startsWith(".") ? join(dirname(by), name) : "";
+  return path && ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => path + end).find((p) => /\.tsx?$/.test(p) && existsSync(p));
+};
+function loads(ast, file) {
+  const names = new Set();
+  const onDemand = new Set();
+  walk(ast.program, (node) => {
+    const specifiers = node.specifiers ?? [];
+    if (/^(Import|ExportNamed|ExportAll)Declaration$/.test(node.type) && node.source && node.importKind !== "type" && node.exportKind !== "type" && !(specifiers.length && specifiers.every((s) => (s.importKind ?? s.exportKind) === "type")))
+      names.add(node.source.value);
+    if (node.type === "CallExpression" && /^(loadView|pageCode)$/.test(node.callee.name) && !DRAWN_WITH_PAGE.has(rel(file))) walk(node, (inner) => inner.type === "ImportExpression" && onDemand.add(inner));
+    if (node.type === "ImportExpression" && !onDemand.has(node) && node.source.type === "StringLiteral") names.add(node.source.value);
+  });
+  return [...names].map((name) => fileOf(name, file)).filter(Boolean).map(rel);
+}
 for (const file of ["components", "lib", "app"].flatMap((d) => files(join(root, d)))) {
   if (PACKAGE_TEXTS.has(rel(file))) continue;
   const ast = parse(readFileSync(file, "utf8"), {
@@ -85,6 +116,7 @@ for (const file of ["components", "lib", "app"].flatMap((d) => files(join(root, 
     plugins: ["typescript", ...(file.endsWith(".tsx") ? ["jsx"] : [])],
   });
   const table = TABLE_FILES.has(rel(file));
+  sources.set(rel(file), { keys: new Set(), inBrowser: ast.program.directives.some((d) => d.value.value === "use client"), loads: loads(ast, file) });
   walk(ast.program, (node) => {
     // Tables marked "// i18n-table: 1" (English at that tuple index; several
     // indexes allowed) or "// i18n-table: values" (English object values).
@@ -160,6 +192,20 @@ if (!check) {
   const letters = (key) => (key.replace(/\{\d+\}/g, "").match(/\p{L}/gu) || []).length;
   const short = sorted.filter((k) => k.includes("{0}") && letters(k) < 6 && germans.has(k));
   write(join(localesDir, "generated", "short-texts.json"), Object.fromEntries(short.map((k) => [k, [...germans.get(k)].sort()])));
+}
+// What the browser shows of the public pages: from each page over the files the
+// server runs to the "use client" files, and everything those load.
+if (!check) {
+  const reach = (start, enter) => {
+    const found = new Set(start);
+    for (const file of found) if (enter(file)) for (const next of sources.get(file)?.loads ?? []) found.add(next);
+    return [...found];
+  };
+  const pages = [...sources.keys()].filter((file) => PUBLIC_PAGES.some((page) => file === page || (page.endsWith("/") && file.startsWith(page) && file.endsWith("/page.tsx"))));
+  const inBrowser = (file) => sources.get(file)?.inBrowser;
+  const shown = reach(reach(pages, (file) => !inBrowser(file)).filter(inBrowser), (file) => !LATER.has(file));
+  const wanted = new Set(shown.filter((file) => !LATER.has(file)).flatMap((file) => [...(sources.get(file)?.keys ?? [])]));
+  write(join(localesDir, "generated", "public-texts.json"), sorted.filter((k) => wanted.has(k)));
 }
 // Keys whose English stands for several German texts: synonyms, or two meanings
 // that need a context ("View||action"). tests/i18n-synonyms.test.ts asks for a

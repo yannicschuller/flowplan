@@ -96,6 +96,7 @@ import { Switch } from "./settings-ui";
 import { openTemplateFile, useMarketplace } from "./marketplace";
 import { needsConnection, reportError } from "./ui";
 import { queueDatabaseImport } from "./pending-database-import";
+import "@/app/import-wizard.css";
 
 type T = (de: string, en: string) => string;
 type SpaceInfo = { id: string; name: string };

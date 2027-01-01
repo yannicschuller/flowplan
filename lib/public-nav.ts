@@ -9,9 +9,9 @@ import { cellText } from "./cell-text";
 import type { Field } from "./types";
 
 // The query parameters that make up a view's state (the view, its month,
-// a timeline's scale or period, the part of a deck's cards), in the order
-// they are written.
-export const VIEW_STATE_KEYS = ["view", "month", "scale", "period", "cards"] as const;
+// a timeline's scale or period, the part of a deck's cards, how many records
+// are shown), in the order they are written.
+export const VIEW_STATE_KEYS = ["view", "month", "scale", "period", "cards", "show"] as const;
 export type ViewStateKey = (typeof VIEW_STATE_KEYS)[number];
 export type ViewState = Partial<Record<ViewStateKey, string>>;
 type Query = URLSearchParams | Record<string, string | string[] | undefined> | null | undefined;
@@ -45,6 +45,11 @@ export function viewHref(base: string, state: ViewState) {
   const query = viewStateQuery(state);
   return query ? `${base}?${query}` : base;
 }
+// A table, list, gallery or board column writes this many records into the
+// page; "Show more" is a link to the same view with as many again, so visitors
+// without JavaScript and search engines get to every record.
+export const PUBLIC_RECORDS = 500;
+export const recordsShown = (show: string | undefined) => Math.max(PUBLIC_RECORDS, Math.min(1_000_000, Math.floor(Number(show)) || 0));
 // Where a view's scroll position waits in sessionStorage (per tab) until
 // the back link returns to it; RETURN_KEY names the view being returned to.
 export const viewScrollKey = (pageId: string, state: ViewState) => `flowplan-public-view:${pageId}?${viewStateQuery(state)}`;

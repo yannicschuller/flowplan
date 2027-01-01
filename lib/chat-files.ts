@@ -23,7 +23,7 @@
 //     person may read ("Aus dem Chat"), without trash or reuse on pages.
 //   - Export: the workspace archive carries the chat files of the channels
 //     it exports (not direct conversations, never encrypted spaces).
-import { linkSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { closeSync, linkSync, mkdirSync, openSync, readSync, rmSync, statSync } from "node:fs";
 import { z } from "zod";
 import { all, id, one, run, sql, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -32,6 +32,7 @@ import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { publishUpload, unpublishUpload, uploadPath, uploadsDir } from "./storage";
 import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
 import { sha256File } from "./file-hashes";
+import { imageInfo } from "./image-decode";
 import { requireModuleIn } from "./workspace-modules";
 import type { Identity } from "./types";
 import type { ChatChannel } from "./chat";
@@ -60,6 +61,20 @@ export async function chatUploadTarget(user: Identity, channelId: unknown) {
   return channel;
 }
 
+// The size a picture is shown in, read from its beginning (as far as the
+// metadata before it may reach), so a message keeps its room free.
+function pictureSize(path: string, mime: string) {
+  if (!mime.startsWith("image/")) return null;
+  const file = openSync(path, "r");
+  try {
+    const head = Buffer.alloc(1 << 20);
+    const size = imageInfo(head.subarray(0, readSync(file, head, 0, head.length, 0)));
+    return size?.width && size.height ? { width: size.width, height: size.height } : null;
+  } finally {
+    closeSync(file);
+  }
+}
+
 // Stores an upload (the temporary file of lib/multipart-stream.ts or of an
 // upload in parts) for the conversation: linked into place, the quota and
 // the person's storage checked again with the insert.
@@ -80,6 +95,7 @@ export async function storeChatUpload(
   if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
   const name = sanitizeFileName(file.name);
   const sha256 = await sha256File(file.path);
+  const shown = pictureSize(file.path, mime);
   const fid = id();
   const path = uploadPath(fid);
   mkdirSync(uploadsDir(), { recursive: true });
@@ -91,7 +107,7 @@ export async function storeChatUpload(
       await enforceQuota(channel.workspace_id, file.size);
       await enforceUserStorage(user, file.size);
       await run(
-        "INSERT INTO files(id,page_id,chat_channel_id,name,mime,size,created_by,sha256) VALUES(?,NULL,?,?,?,?,?,?)",
+        "INSERT INTO files(id,page_id,chat_channel_id,name,mime,size,created_by,sha256,width,height) VALUES(?,NULL,?,?,?,?,?,?,?,?)",
         fid,
         channel.id,
         name,
@@ -99,6 +115,8 @@ export async function storeChatUpload(
         file.size,
         user.id,
         sha256,
+        shown?.width ?? null,
+        shown?.height ?? null,
       );
     }, user);
   } catch (error) {
@@ -106,7 +124,7 @@ export async function storeChatUpload(
     await unpublishUpload(fid).catch(() => {});
     throw error;
   }
-  return { id: fid, url: `/api/files/${fid}`, name, mime, size: file.size };
+  return { id: fid, url: `/api/files/${fid}`, name, mime, size: file.size, ...shown };
 }
 
 // Whether the person may read a chat file (see above).

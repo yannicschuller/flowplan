@@ -21,6 +21,10 @@
 // comes within 1 KB of its budget the check prints a warning (it does not
 // fail): measure, trim if something slipped in, otherwise move `measuredKb`
 // to the new value and add a line to the history below.
+//
+// Style sheets: nothing shows before those in the page's HTML are there, and
+// app/layout.tsx puts the same ones on every page (BUDGET.cssKb, gzip). The
+// sheet of a feature that loads on demand belongs in that feature's component.
 import { createRequire } from "node:module";
 import { request as playwrightRequest } from "@playwright/test";
 import { launchChromium } from "./chromium.mjs";
@@ -240,12 +244,18 @@ const PAGES = [
   { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1096.4, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
   { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1084.4, ready: "#relay" },
+  // The same document for a reader with a link, last as it publishes the
+  // page: no editor, board or form (tests/lazy-parts.test.ts). The limit is
+  // an estimate; once measured, `measuredKb` takes its place.
+  { path: sharedDocument, name: "shared document", limitKb: 700 },
 ];
-const BUDGET = { jsKb: 255, lcpMs: 2500 };
+// cssKb: an estimate. 276-283 KB were measured with KaTeX's sheet (20 KB)
+// and those of the monitoring and the import (6 KB) still on every page.
+const BUDGET = { jsKb: 255, cssKb: 270, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
-const jsBudgetOf = (entry) => (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
+const jsBudgetOf = (entry) => (entry.limitKb ? entry.limitKb : entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
 
@@ -269,6 +279,12 @@ async function launch() {
   }
   console.error(message);
   process.exit(1);
+}
+
+async function sharedDocument(ids, api, origin) {
+  const answer = await api.post("/api/command", { headers: { origin }, data: { action: "page.publish", pageId: ids.documentId, enabled: true } });
+  if (!answer.ok()) throw new Error(`quality: could not publish the document (${answer.status()})`);
+  return `/share/${(await (await api.get(`/api/pages/${ids.documentId}`)).json()).page.public_token}`;
 }
 
 async function checkPage(browser, base, path, vp, options = {}) {
@@ -295,8 +311,10 @@ async function checkPage(browser, base, path, vp, options = {}) {
     } catch {}
   });
   const sizes = [];
+  const styles = [];
   page.on("requestfinished", (request) => {
-    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
+    const list = { script: sizes, stylesheet: styles }[request.resourceType()];
+    if (list) list.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -316,6 +334,8 @@ async function checkPage(browser, base, path, vp, options = {}) {
         .map((entry) => entry.name);
     }, IDLE_PRELOAD_MARK),
   );
+  const html = (await response?.text().catch(() => "")) ?? "";
+  const cssBytes = (await Promise.all(styles)).filter((s) => html.includes(new URL(s.url).pathname)).reduce((a, b) => a + b.size, 0);
   const jsBytes = (await Promise.all(sizes)).filter((s) => !ahead.has(s.url)).reduce((a, b) => a + b.size, 0);
 
   const overflow = await page.evaluate(() => {
@@ -361,22 +381,23 @@ async function checkPage(browser, base, path, vp, options = {}) {
   }, AXE_TAGS);
 
   await context.close();
-  return { status: response?.status() ?? 0, jsKb: jsBytes / 1024, lcp, overflow, hiddenFocus, violations };
+  return { status: response?.status() ?? 0, jsKb: jsBytes / 1024, cssKb: cssBytes / 1024, lcp, overflow, hiddenFocus, violations };
 }
 
 function report(rows, budget) {
   const failures = [];
   const warnings = [];
-  console.log(`\n${"page".padEnd(34)} ${"width".padStart(5)} ${"JS KB".padStart(7)} ${"LCP ms".padStart(7)}  axe  aria-hidden  overflow`);
+  console.log(`\n${"page".padEnd(34)} ${"width".padStart(5)} ${"JS KB".padStart(7)} ${"CSS KB".padStart(7)} ${"LCP ms".padStart(7)}  axe  aria-hidden  overflow`);
   for (const { path, vp, r, jsBudget } of rows) {
     const limit = jsBudget ?? budget.jsKb;
     console.log(
-      `${path.padEnd(34)} ${vp.name.padStart(5)} ${r.jsKb.toFixed(1).padStart(7)} ${Math.round(r.lcp).toString().padStart(7)}  ${String(r.violations.length).padStart(3)}  ${String(r.hiddenFocus.length).padStart(11)}  ${r.overflow ? r.overflow.scrollWidth + "px" : "–"}`,
+      `${path.padEnd(34)} ${vp.name.padStart(5)} ${r.jsKb.toFixed(1).padStart(7)} ${r.cssKb.toFixed(1).padStart(7)} ${Math.round(r.lcp).toString().padStart(7)}  ${String(r.violations.length).padStart(3)}  ${String(r.hiddenFocus.length).padStart(11)}  ${r.overflow ? r.overflow.scrollWidth + "px" : "–"}`,
     );
     const where = `${path} @ ${vp.name}px`;
     if (r.status >= 400) failures.push(`${where}: HTTP ${r.status}`);
     if (r.jsKb > limit) failures.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), budget ${limit} KB`);
     else if (r.jsKb > limit - JS_WARN_KB) warnings.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), within ${JS_WARN_KB} KB of the budget ${limit} KB – trim, or move its measuredKb in scripts/quality-check.mjs`);
+    if (r.cssKb > budget.cssKb) failures.push(`${where}: ${r.cssKb.toFixed(1)} KB style sheets before the first paint (gzip), budget ${budget.cssKb} KB`);
     if (!(r.lcp > 0)) failures.push(`${where}: no largest-contentful-paint entry`);
     else if (r.lcp > budget.lcpMs) failures.push(`${where}: LCP ${Math.round(r.lcp)} ms, budget ${budget.lcpMs} ms`);
     if (r.overflow) failures.push(`${where}: page is ${r.overflow.scrollWidth}px wide in a ${r.overflow.width}px viewport (${r.overflow.offenders.join(", ")})`);
@@ -388,7 +409,7 @@ function report(rows, budget) {
     console.error(`\nquality: ${failures.length} problem(s)\n  - ${failures.join("\n  - ")}`);
     return false;
   }
-  console.log(`\nquality: all ${rows.length} checks within budget (JavaScript within each page's budget, LCP ≤ ${budget.lcpMs} ms, no serious axe findings).`);
+  console.log(`\nquality: all ${rows.length} checks within budget (JavaScript within each page's budget, style sheets ≤ ${budget.cssKb} KB, LCP ≤ ${budget.lcpMs} ms, no serious axe findings).`);
   return true;
 }
 
@@ -404,9 +425,8 @@ async function main() {
     const api = await playwrightRequest.newContext({ baseURL: server.origin, extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
     const ids = await seedAccount(api, server.origin);
     const storageState = await api.storageState();
-    await api.dispose();
     for (const entry of PAGES) {
-      const path = typeof entry.path === "function" ? entry.path(ids) : entry.path;
+      const path = typeof entry.path === "function" ? await entry.path(ids, api, server.origin) : entry.path;
       const options = {
         storageState: entry.signedIn ? storageState : undefined,
         // The workspace renders on the client: wait for the page tree.
@@ -424,6 +444,7 @@ async function main() {
         rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: jsBudgetOf(entry), r: await checkPage(browser, server.origin, path, vp, options) });
       }
     }
+    await api.dispose();
   } finally {
     await browser.close();
     await server.stop();

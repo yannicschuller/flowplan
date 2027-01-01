@@ -443,7 +443,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           editedAt: null,
           deleted: false,
           reactions: [],
-          attachments: files.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, url: f.url })),
+          attachments: files.map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, url: f.url, width: f.width, height: f.height })),
           links: [],
           mayEdit: false,
           mayDelete: false,

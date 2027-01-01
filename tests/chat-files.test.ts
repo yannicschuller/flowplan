@@ -7,7 +7,7 @@
 // channels, and taken along by an account merge.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
@@ -67,6 +67,26 @@ async function upload(as: Identity, channelId: string, name = "notiz.txt", conte
 }
 const sendWith = async (as: Identity, channelId: string, text: string, attachments: string[]) =>
   ((await act(as, { action: "chat.send", channelId, text, attachments })) as unknown as { message: { id: string; attachments: { id: string }[] } }).message;
+
+test("a picture's message says how large it is shown, so its room is kept", async () => {
+  const g = await general(ed);
+  const photo = async (name: string) => {
+    const content = readFileSync(join(import.meta.dirname, "fixtures/images", name));
+    const path = join(process.env.FLOWPLAN_DATA_DIR!, `incoming-${++counter}`);
+    writeFileSync(path, content);
+    return (await acceptUpload(ed, fields({ purpose: "chat", channelId: g.id }), { name, type: "image/jpeg", path, size: content.length, head: content.subarray(0, 64) })) as { id: string; width?: number; height?: number };
+  };
+  const wide = await photo("photo.jpg");
+  const turned = await photo("photo-rotated.jpg");
+  const note = await upload(ed, g.id);
+  // For the writer's own message, before the server has answered it …
+  assert.deepEqual([wide.width, wide.height, turned.width, turned.height], [64, 48, 48, 64]);
+  await sendWith(ed, g.id, "Bilder", [wide.id, turned.id, note.id]);
+  // … and for everyone who reads it; no word about what is no picture.
+  const [shown, other, text] = (await chat.channelMessages(vera, { channelId: g.id })).messages.at(-1)!.attachments;
+  assert.deepEqual([shown.width, shown.height, other.width, other.height], [64, 48, 48, 64]);
+  assert.equal("width" in text, false);
+});
 
 test("an upload into a conversation: no page, readable only by its uploader until sent, then by the conversation's readers", async () => {
   const g = await general(ed);

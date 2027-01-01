@@ -56,6 +56,14 @@ export function useSteadyActions(actions: MessageActions): MessageActions {
 
 export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" }));
 
+// The room a picture takes in the message, never larger than itself
+// (app/chat.css .chat-file-image: 320 × 240 with its border).
+function shownSize({ width, height }: { width?: number; height?: number }) {
+  if (!width || !height) return {};
+  const scale = Math.min(1, 318 / width, 238 / height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
 // Drawn again only when something of it changed: a long conversation is not
 // while someone writes, a message comes or the view around it changes.
 export const ChatMessageItem = memo(function ChatMessageItem({
@@ -202,7 +210,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
                 <li key={f.id}>
                   <a href={f.url} target="_blank" rel="noopener noreferrer" className="chat-file-image">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={smallPictureUrl(f.url, 480, f.name)} alt={f.name} loading="lazy" decoding="async" />
+                    <img src={smallPictureUrl(f.url, 480, f.name)} alt={f.name} loading="lazy" decoding="async" {...shownSize(f)} />
                   </a>
                 </li>
               ) : (

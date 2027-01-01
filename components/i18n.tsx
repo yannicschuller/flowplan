@@ -4,17 +4,28 @@
 // and client render the same language.
 import { safeCollisionPadding } from "./safe-area";
 import { MenuContent } from "./menu-sheet";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { LANGUAGES, LOCALES, LOCALE_COOKIE, isLocale, translate, type Locale } from "@/lib/i18n";
 import { translateLabel } from "@/lib/i18n-labels";
+import { onWholeCatalog } from "@/lib/i18n-whole";
 import { saveStatusLabel, saveStatusOf, type SaveStatus } from "@/lib/save-status";
 
 const LocaleContext = createContext<Locale>("de");
 
+// Counts up when the rest of the catalogue arrived on a public page
+// (lib/i18n-whole.ts): a text that was missing is drawn again.
+const TextsContext = createContext(0);
+
 export function LocaleProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
-  return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
+  const [texts, setTexts] = useState(0);
+  useEffect(() => onWholeCatalog(() => setTexts((n) => n + 1)), []);
+  return (
+    <LocaleContext.Provider value={locale}>
+      <TextsContext.Provider value={texts}>{children}</TextsContext.Provider>
+    </LocaleContext.Provider>
+  );
 }
 export function useLocale() {
   return useContext(LocaleContext);
@@ -27,10 +38,12 @@ export function useLocale() {
 // the account settings were open).
 export function useT() {
   const locale = useContext(LocaleContext);
+  const texts = useContext(TextsContext);
   return useMemo(() => {
+    void texts;
     const pick = translate(locale);
     return (de: string, en?: string) => (en === undefined ? translateLabel(de, locale) : pick(de, en));
-  }, [locale]);
+  }, [locale, texts]);
 }
 // Stores the language for this address. Copies of the cookie for parent
 // domains (flowplan.org shares one with the website and the docs) are

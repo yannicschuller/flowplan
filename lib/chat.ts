@@ -1214,7 +1214,8 @@ export type ChatMessageView = {
   deleted: boolean;
   reactions: { emoji: string; count: number; mine: boolean }[];
   // clip: a video clip (lib/clips.ts) – the player with its transcript.
-  attachments: { id: string; name: string; mime: string; size: number; url: string; clip?: true }[];
+  // width, height: of a picture, when they are known.
+  attachments: { id: string; name: string; mime: string; size: number; url: string; clip?: true; width?: number; height?: number }[];
   links: { pageId: string; rowId: string | null }[];
   mayEdit: boolean;
   mayDelete: boolean;
@@ -1246,8 +1247,8 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
   const ids = rows.map((r) => r.id);
   const reactions = await reactionsOf(user, ids);
   const files = ids.length
-    ? await all<{ message_id: string; id: string; name: string; mime: string; size: number; deleted_at: string | null }>(
-        `SELECT a.message_id,f.id,f.name,f.mime,f.size,f.deleted_at FROM chat_attachments a JOIN files f ON f.id=a.file_id WHERE a.message_id IN ${sql.jsonValues()} ORDER BY a.position`,
+    ? await all<{ message_id: string; id: string; name: string; mime: string; size: number; deleted_at: string | null; width: number | null; height: number | null }>(
+        `SELECT a.message_id,f.id,f.name,f.mime,f.size,f.deleted_at,f.width,f.height FROM chat_attachments a JOIN files f ON f.id=a.file_id WHERE a.message_id IN ${sql.jsonValues()} ORDER BY a.position`,
         JSON.stringify(ids),
       )
     : [];
@@ -1290,7 +1291,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
       reactions: reactions.get(m.id) || [],
       attachments: files
         .filter((f) => f.message_id === m.id && !f.deleted_at)
-        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}) })),
+        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}), ...(f.width && f.height ? { width: f.width, height: f.height } : {}) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin || (!!m.webhook_id && access.channelAdmin)),

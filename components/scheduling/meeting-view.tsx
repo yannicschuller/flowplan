@@ -8,7 +8,7 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, CircleNotch, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
@@ -16,6 +16,7 @@ import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
 import { useLoad } from "../use-load";
+import { useOnce } from "../use-once";
 import { ListSkeleton } from "../skeleton";
 import { confirmAsk, confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -345,6 +346,17 @@ function MeetingDetailView({
       return null;
     }
   };
+  // The button whose work is on its way turns, and none of them starts a
+  // second time meanwhile: "Diese Zeit nehmen" sends the invitations.
+  const { busy, run: once } = useOnce();
+  const [pressed, setPressed] = useState("");
+  const press = (button: string, work: () => Promise<unknown>) =>
+    void once(async () => {
+      setPressed(button);
+      await work();
+    });
+  const working = (button: string) => ({ disabled: busy, "aria-busy": (busy && pressed === button) || undefined });
+  const turning = (button: string) => busy && pressed === button && <CircleNotch size={14} className="spin" aria-hidden />;
   if (!m)
     return (
       <LoadState
@@ -413,8 +425,8 @@ function MeetingDetailView({
                 </button>
               )}
               {m.pageId && (
-                <button type="button" className="button" onClick={() => void minutes()}>
-                  <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes||meeting")}
+                <button type="button" className="button" {...working("minutes")} onClick={() => press("minutes", minutes)}>
+                  {turning("minutes") || <FileText size={16} aria-hidden />} {t("Protokoll", "Minutes||meeting")}
                 </button>
               )}
             </div>
@@ -499,8 +511,8 @@ function MeetingDetailView({
                   </select>
                 )}
                 {m.me.moderator && (
-                  <button type="button" className="button compact" aria-label={t(`Diese Zeit nehmen: ${slotTime(s.startsAt)}`, `Take this time: ${slotTime(s.startsAt)}`)} onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
-                    {t("Diese Zeit nehmen", "Take this time")}
+                  <button type="button" className="button compact" aria-label={t(`Diese Zeit nehmen: ${slotTime(s.startsAt)}`, `Take this time: ${slotTime(s.startsAt)}`)} {...working(s.id)} onClick={() => press(s.id, () => command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way.")))}>
+                    {turning(s.id)} {t("Diese Zeit nehmen", "Take this time")}
                   </button>
                 )}
               </SettingsRow>
@@ -600,7 +612,7 @@ function MeetingDetailView({
                       onSubmit={(e) => {
                         e.preventDefault();
                         const token = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(share)?.[1] ?? null;
-                        void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page."));
+                        press("share", () => command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page.")));
                       }}
                     >
                       <input
@@ -610,8 +622,8 @@ function MeetingDetailView({
                         placeholder={m.guest.share ? t("Eine geteilte Seite ist gewählt", "A shared page is chosen") : t("Freigabelink einer Seite (optional)", "Share link of a page (optional)")}
                         aria-label={t("Freigabelink einer Seite für Gäste", "Share link of a page for guests")}
                       />
-                      <button type="submit" className="button compact">
-                        {t("Für Gäste zeigen", "Show to guests")}
+                      <button type="submit" className="button compact" {...working("share")}>
+                        {turning("share")} {t("Für Gäste zeigen", "Show to guests")}
                       </button>
                     </form>
                   </SettingsDisclosure>
@@ -648,8 +660,8 @@ function MeetingDetailView({
               </>
             ) : (
               <SettingsRow label={t("Gäste ohne Konto einladen", "Invite guests without an account")} hint={t("Über einen Link kommen sie in den Warteraum; du lässt sie herein.", "Through a link they get into the waiting room; you let them in.")}>
-                <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on" })}>
-                  <UserCirclePlus size={14} aria-hidden /> {t("Gastlink erstellen", "Create a guest link")}
+                <button type="button" className="button compact" {...working("guests")} onClick={() => press("guests", () => command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on" }))}>
+                  {turning("guests") || <UserCirclePlus size={14} aria-hidden />} {t("Gastlink erstellen", "Create a guest link")}
                 </button>
               </SettingsRow>
             )}
@@ -669,8 +681,9 @@ function MeetingDetailView({
                 <button
                   type="button"
                   className="button compact"
-                  disabled={!database}
-                  onClick={async () => {
+                  {...working("actions")}
+                  disabled={busy || !database}
+                  onClick={() => press("actions", async () => {
                     let pageId = m.pageId!;
                     if (series) {
                       const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
@@ -687,9 +700,9 @@ function MeetingDetailView({
                           ? t("1 Aufgabe übernommen.", "1 action item taken over.")
                           : t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`),
                     });
-                  }}
+                  })}
                 >
-                  {t("Übernehmen", "Take over")}
+                  {turning("actions")} {t("Übernehmen", "Take over")}
                 </button>
               </div>
             </SettingsRow>
@@ -706,24 +719,28 @@ function MeetingDetailView({
               <button
                 type="button"
                 className="button"
+                {...working("next")}
                 onClick={async () => {
                   if (await confirmDanger(t("Nur der nächste Termin der Serie fällt aus; alle Eingeladenen werden benachrichtigt.", "Only the next meeting of the series is cancelled; everyone invited is told."), t("Termin absagen", "Cancel meeting")))
-                    await command({ action: "scheduling.cancel", meetingId: m.id, occurrence: m.next }, t("Termin abgesagt.", "Meeting cancelled."));
+                    press("next", () => command({ action: "scheduling.cancel", meetingId: m.id, occurrence: m.next }, t("Termin abgesagt.", "Meeting cancelled.")));
                 }}
               >
-                {t("Nächsten Termin absagen", "Cancel the next meeting")}
+                {turning("next")} {t("Nächsten Termin absagen", "Cancel the next meeting")}
               </button>
             )}
             <button
               type="button"
               className="button sd-danger-button"
+              {...working("cancel")}
               onClick={async () => {
                 if (!(await confirmDanger(t("Alle Eingeladenen werden benachrichtigt. Die Protokollseiten bleiben, Adressen ohne Konto werden gelöscht.", "Everyone invited is told. The minutes pages stay; addresses without an account are deleted."), t("Meeting absagen", "Cancel meeting"))))
                   return;
-                if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate("#meetings");
+                press("cancel", async () => {
+                  if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate("#meetings");
+                });
               }}
             >
-              {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
+              {turning("cancel")} {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
             </button>
           </footer>
         )}

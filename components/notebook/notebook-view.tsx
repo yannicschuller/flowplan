@@ -30,6 +30,7 @@ import {
   ArrowCounterClockwise,
   Bandaids,
   Cards,
+  CircleNotch,
   DotsThree,
   Eye,
   EyeSlash,
@@ -45,6 +46,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useOnce } from "../use-once";
 import { choiceKeys } from "../choice-keys";
 import { FileSrcContext, fileSrc } from "../ink/ink-picture";
 import { shareFileUrl, shareNotebookUrl, type ShareGuest } from "../share-guest";
@@ -400,14 +402,18 @@ export default function NotebookView({
     },
     [apply, onError, ownStep, pageId, guest],
   );
+  // One sheet per press: until it is there, the buttons say that it comes.
+  const { busy: adding, run: addOnce } = useOnce();
   const addSheet = useCallback(
-    async (after: string | null, place: Place = { after }) => {
-      const answer = await run({ action: "notebook.sheet.add", ...place });
-      const created = answer?.created?.[0];
-      if (created) setShowNew(created);
-    },
-    [run],
+    (after: string | null, place: Place = { after }) =>
+      addOnce(async () => {
+        const answer = await run({ action: "notebook.sheet.add", ...place });
+        const created = answer?.created?.[0];
+        if (created) setShowNew(created);
+      }),
+    [addOnce, run],
   );
+  const addIcon = (size: number) => (adding ? <CircleNotch size={size} className="spin" aria-hidden /> : <Plus size={size} />);
   const duplicate = async (sheetId: string) => {
     // The copy is made from what is saved.
     await sync.flush();
@@ -1081,8 +1087,10 @@ export default function NotebookView({
                 aria-haspopup="menu"
                 aria-expanded={menu === "add"}
                 onClick={() => setMenu(menu === "add" ? null : "add")}
+                disabled={adding}
+                aria-busy={adding || undefined}
               >
-                <Plus size={18} />
+                {addIcon(18)}
               </button>
               {menu === "add" && (
                 <InkMenu label={t("Blatt hinzufügen", "Add sheet")} className="notebook-menu" close={() => setMenu(null)}>
@@ -1357,8 +1365,8 @@ export default function NotebookView({
               })}
             </ol>
             {canEdit && (
-              <button type="button" className="notebook-thumb-add" onClick={() => void addSheet(null)}>
-                <Plus size={16} /> {t("Blatt am Ende", "Sheet at the end")}
+              <button type="button" className="notebook-thumb-add" disabled={adding} aria-busy={adding || undefined} onClick={() => void addSheet(null)}>
+                {addIcon(16)} {t("Blatt am Ende", "Sheet at the end")}
               </button>
             )}
           </nav>
@@ -1478,8 +1486,8 @@ export default function NotebookView({
               );
             })}
             {canEdit && (
-              <button type="button" className="notebook-add-end" onClick={() => void addSheet(null)}>
-                <Plus size={18} /> {t("Blatt hinzufügen", "Add sheet")}
+              <button type="button" className="notebook-add-end" disabled={adding} aria-busy={adding || undefined} onClick={() => void addSheet(null)}>
+                {addIcon(18)} {t("Blatt hinzufügen", "Add sheet")}
               </button>
             )}
           </div>

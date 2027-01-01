@@ -86,11 +86,13 @@ export async function studyLoad<T>(pageId: string, options: Load): Promise<T> {
   }
 }
 
-export async function studyRateOffline(review: PendingReview) {
-  await queueReview(review);
+export async function studyRateOffline(...reviews: PendingReview[]) {
+  await queueReview(...reviews);
 }
 
 let flushing: Promise<number> | null = null;
+// Once no waiting rating is on its way: each is taken, or still waits.
+export const studyReviewsSettled = async () => void (await flushing?.catch(() => 0));
 // Sends the waiting ratings; returns how many the server took.
 export function flushStudyReviews(userId: string): Promise<number> {
   if (flushing) return flushing;

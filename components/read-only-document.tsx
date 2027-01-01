@@ -3,17 +3,17 @@ import { readNumber } from "@/lib/table-database";
 import { LocaleProvider, useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
 import { mountNextcloudEmbeds } from "./nextcloud-embed-lazy";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { WhiteboardEmbedView } from "./whiteboard/embed";
-import { revealSpoiler } from "./link-preview";
+import { loadView } from "./load-view";
+import { revealSpoiler } from "./reveal-spoiler";
 import { mountDiagram } from "@/lib/mermaid-render";
 import { mountDrawioPreview } from "@/lib/drawio-preview";
 import { renderMathInto } from "@/lib/math-render-lazy";
 import { enhanceCodeBlock } from "./code-block-static";
 import { citedWorks, parseItemAttribute, referenceText } from "@/lib/citations";
 import { tr } from "@/lib/locale-tag";
-import { emptyBibliography, renderReferences } from "./citation-views";
+import { emptyBibliography, renderReferences } from "./references-list";
 import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
 import { applyHeadingLevels } from "@/lib/heading-levels-shown";
 import { mountPluginBlock } from "./plugin-block";
@@ -22,8 +22,11 @@ import { decorateLinkIcons, decorateTabIcons, setLinkTargetPages } from "./page-
 import { markVocabulary } from "./vocabulary-store";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
-import { mountRecordValues } from "./record-value-view";
 import { decorateExpandImages } from "@/lib/expand-items";
+import { lazyImages } from "@/lib/lazy-html";
+import { holdPictures } from "./read-only-pictures";
+// Only documents with an embedded whiteboard load what draws one.
+const WhiteboardEmbedView = lazy(() => loadView(() => import("./whiteboard/embed-view").then((m) => ({ default: m.WhiteboardEmbedView }))));
 // Callers provide server-sanitized HTML. Generated math is never stored as document content.
 export function ReadOnlyDocument({
   html,
@@ -37,6 +40,7 @@ export function ReadOnlyDocument({
   embedChain,
   rowId,
   textPage,
+  eager = false,
 }: {
   // Inside a live embed (#809, components/page-embed-view.tsx): how deep,
   // and the pages it is shown inside – for the embeds in this HTML.
@@ -59,13 +63,18 @@ export function ReadOnlyDocument({
   // The page the text belongs to where `pageId` is not given (the feed):
   // which vocabularies apply (#1879).
   textPage?: string;
+  // Slides: the whole document is looked at now, or printed.
+  eager?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
   const ref = useRef<HTMLDivElement>(null);
+  // In the HTML itself, as the browser starts loading while it reads it.
+  const shown = useMemo(() => (eager ? html : lazyImages(html)), [html, eager]);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
+    const letGoPictures = eager ? () => {} : holdPictures(root);
     // Right-to-left blocks and footnotes (numbers, list at the end).
     finishDocumentHtml(root, { captionNumbers });
     wrapTables(root);
@@ -86,8 +95,15 @@ export function ReadOnlyDocument({
       mountDrawioPreview(element, element.dataset.drawioSvg || "", !!element.dataset.drawio);
     // Date chips (#983): in the reader's own format.
     formatDateChips(root);
-    // Properties of records (#1885): their current values for this reader.
-    const unmountRecordValues = mountRecordValues(root);
+    // Properties of records (#1885): their current values for this reader,
+    // drawn by code that only a text with one loads.
+    let unmountRecordValues = () => {};
+    if (root.querySelector("span[data-record-value]"))
+      void import("./record-values-shown")
+        .then((m) => {
+          if (!unmounted) unmountRecordValues = m.mountRecordValues(root);
+        })
+        .catch(() => {});
     for (const element of root.querySelectorAll<HTMLElement>("[data-math]")) {
       renderMathInto(element, element.dataset.math || "", element.tagName === "SPAN");
     }
@@ -159,7 +175,6 @@ export function ReadOnlyDocument({
         const chain = embedChain ?? (pageId ? [pageId] : []);
         for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken }));
       });
-    for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Click-to-load embeds (#1095): their card; on share links and published
     // pages never loaded on their own.
     const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
@@ -227,9 +242,12 @@ export function ReadOnlyDocument({
       const id = el.getAttribute("data-whiteboard") || "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
       const board = createRoot(el);
+      const height = Number(el.getAttribute("data-whiteboard-height")) || 360;
       board.render(
         <LocaleProvider locale={locale}>
-          <WhiteboardEmbedView pageId={id} height={Number(el.getAttribute("data-whiteboard-height")) || 360} />
+          <Suspense fallback={<div className="sk whiteboard-embed-loading" style={{ height }} />}>
+            <WhiteboardEmbedView pageId={id} height={height} />
+          </Suspense>
         </LocaleProvider>,
       );
       return [board];
@@ -300,6 +318,7 @@ export function ReadOnlyDocument({
       mountWorkflowButton(element, { workflow: element.dataset.workflowButton || "", label: element.dataset.label || "", hostPageId: pageId, editable: false, shareToken }),
     );
     return () => {
+      letGoPictures();
       undecorate();
       undecorateTabs();
       unmountRecordValues();
@@ -321,7 +340,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, textPage, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale]);
+  }, [html, shareToken, pageId, textPage, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale, eager]);
   return (
     <div
       ref={ref}
@@ -330,7 +349,7 @@ export function ReadOnlyDocument({
       onClick={(event) => {
         if (!event.defaultPrevented) revealSpoiler(event);
       }}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: shown }}
     />
   );
 }

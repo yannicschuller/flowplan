@@ -21,8 +21,8 @@ import { OfficeCard } from "./office-card";
 import { MODEL_FORMAT_LABELS, isDrawingFormat, modelFormatOf } from "@/lib/model-formats";
 import { useT } from "./i18n";
 import { ClipPlayer } from "./clip-player";
-import { ConsentEmbedView } from "./consent-embed";
-import { nextcloudEmbedView, type NextcloudContext } from "./nextcloud-embed-lazy";
+import { ConsentEmbedView, nextcloudEmbedView } from "./embed-nodes";
+import type { NextcloudContext } from "./nextcloud-embed-lazy";
 import { embedProvider } from "@/lib/embed-providers";
 import { useLiveFileName } from "./file-live-names";
 

@@ -18,7 +18,7 @@ const OWN_ICON: [string, string][] = [
   ["query-block-results", "components/query-block-view.tsx"],
   ["page-embed-head", "components/page-embed-view.tsx"],
   ["synced-block-bar", "components/synced-block.tsx"],
-  ["whiteboard-embed-head", "components/whiteboard/embed.tsx"],
+  ["whiteboard-embed-head", "components/whiteboard/embed-view.tsx"],
 ];
 
 // The chip rules: every rule on links to pages in documents that draws the

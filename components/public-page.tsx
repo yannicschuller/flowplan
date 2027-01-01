@@ -16,9 +16,6 @@ import { fileCredit } from "@/lib/file-credits";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { pageLocationHash } from "@/lib/page-location";
 import { ReadOnlyDocument } from "./read-only-document";
-import { FeedCompact } from "./feed-compact";
-import { WhiteboardStatic } from "./whiteboard/render";
-import { PublicNotebook } from "./notebook/public-notebook";
 import { publicNotebookSheets } from "@/lib/ink-export";
 import { publicBoardItems } from "@/lib/share-canvas";
 import { rowOrderRanks } from "@/lib/row-order";
@@ -28,7 +25,7 @@ import { cookies } from "next/headers";
 import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { all, one } from "@/lib/db";
-import { database, publicRows as rows } from "@/lib/api";
+import { database, publicRows as rows, publicRowTitles } from "@/lib/api";
 import { publicPage, publicFile, publishedLinkPages, publicationNotice, shareAppearance, type PublicSite } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
@@ -63,8 +60,7 @@ import { isViewableImage } from "@/lib/file-image-group";
 import { FileThumbnails } from "./file-thumbnails";
 import { cardFields, cardRows } from "@/lib/card-fields";
 import { CardCheck } from "./card-check";
-import { SharedInteractions } from "./shared-interactions";
-import { SharedCanvas } from "./shared-canvas";
+import { FeedCompact, PublicNotebook, PublicStudy, SharedCanvas, SharedInteractions, WhiteboardStatic } from "./public-parts";
 import { isEncryptedPage } from "@/lib/e2ee-server";
 import { folderWideFromAbove } from "@/lib/folder-width-server";
 import {
@@ -81,7 +77,7 @@ import { renderPublicRecord } from "./public-record";
 import { PublicFolder } from "./public-folder";
 import { publicFolder, publicFolderState } from "@/lib/folder-share";
 import { publicPageClass } from "@/lib/public-page-class";
-import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
+import { PUBLIC_RECORDS, recordCrumb, recordHref, recordsShown, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
 import { LocalDay } from "./local-day";
 import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
@@ -90,7 +86,6 @@ import { showsSidebar, siteAncestors, siteNodes } from "@/lib/public-site";
 import { PublicBackLink, PublicViewMemory } from "./public-view-memory";
 import { PublicRecordPeek } from "./public-record-peek";
 import { sharedStudyCards } from "@/lib/shared-study";
-import { PublicStudy } from "./public-study";
 import { activeUser } from "@/lib/auth";
 import { appOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
@@ -265,6 +260,9 @@ async function renderPublishedPage({
             (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity) ||
             a.position - b.position,
         );
+  // Table, list and gallery show the records in parts (the feed has its own).
+  const show = recordsShown(viewState.show);
+  const part = records.slice(0, show);
   // Table, list, gallery and feed; the other views say it themselves.
   const none = !records.length && <p className="muted">{t("Keine Einträge.", "No records.")}</p>;
   // Images are shown only when the publication serves them.
@@ -286,7 +284,7 @@ async function renderPublishedPage({
   const filesFields = d && !record && activeView?.wrapCells ? (visible || []).filter((f) => f.type === "files") : [];
   const tableFiles = new Map<string, { name: string; mime: string }>();
   if (filesFields.length) {
-    const ids = [...new Set(records.flatMap((r) => filesFields.flatMap((f) => fileUrls(r.cells[f.id]).map(fileIdOf).filter((x): x is string => !!x))))];
+    const ids = [...new Set(part.flatMap((r) => filesFields.flatMap((f) => fileUrls(r.cells[f.id]).map(fileIdOf).filter((x): x is string => !!x))))];
     for (let i = 0; i < ids.length; i += 500) {
       const part = ids.slice(i, i + 500);
       for (const file of await all<{ id: string; name: string; mime: string }>(
@@ -366,6 +364,8 @@ async function renderPublishedPage({
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
+  const moreHref = viewHref(href(page.id), { ...viewState, show: String(show + PUBLIC_RECORDS) });
+  const more = <MoreRecords left={records.length - show} href={`${moreHref}#more`} t={t} />;
   // A record opened from one of the views (its address names it, #393):
   // "← Back to <view>" with the same month, scale and scroll position.
   const fromView = record && d && viewId && activeView?.id === viewId ? activeView : undefined;
@@ -694,17 +694,21 @@ async function renderPublishedPage({
           visible={visible || []}
           link={(r) => rowHref(r.id)}
           reader={reader}
+          show={show}
+          more={moreHref}
         />
       ) : d && !record && activeView?.type === "gallery" ? (
+        <>
         <div className="gallery gallery-size-medium public-gallery">
           {none}
-          {await mapAsync(records, async (r) => {
+          {await mapAsync(part, async (r, i) => {
             const image =
               await publicImage(r.cover) ||
               await publicImage(documentPreview(String(r.content || "")).image);
             return (
               <a
                 key={r.id}
+                id={i && i === show - PUBLIC_RECORDS ? "more" : undefined}
                 className="record-card"
                 href={rowHref(r.id)}
               >
@@ -730,12 +734,16 @@ async function renderPublishedPage({
             );
           })}
         </div>
+        {more}
+        </>
       ) : d && !record && activeView?.type === "list" ? (
+        <>
         <div className="record-list public-list">
           {none}
-          {records.map((r) => (
+          {part.map((r, i) => (
             <a
               key={r.id}
+              id={i && i === show - PUBLIC_RECORDS ? "more" : undefined}
               className="record-list-item"
               href={rowHref(r.id)}
             >
@@ -751,7 +759,10 @@ async function renderPublishedPage({
             </a>
           ))}
         </div>
+        {more}
+        </>
       ) : d && !record ? (
+        <>
         <div className="data-table-scroll">
           {/* "Zellen umbrechen" (#638): the view's setting, as in the app. */}
           <table className={activeView?.wrapCells ? "data-table wrap-cells" : "data-table"}>
@@ -763,8 +774,8 @@ async function renderPublishedPage({
               </tr>
             </thead>
             <tbody>
-              {records.map((r: Row) => (
-                <tr key={r.id}>
+              {part.map((r: Row, i) => (
+                <tr key={r.id} id={i && i === show - PUBLIC_RECORDS ? "more" : undefined}>
                   {visible?.map((f) => {
                     const value =
                       f.id === "title" ? (
@@ -788,6 +799,8 @@ async function renderPublishedPage({
           </table>
           {none}
         </div>
+        {more}
+        </>
       ) : (
         <>
           {record && d && (
@@ -868,6 +881,8 @@ async function PublicBoard({
   visible,
   link,
   reader,
+  show,
+  more,
 }: {
   records: Row[];
   fields: Field[];
@@ -875,6 +890,9 @@ async function PublicBoard({
   visible: Field[];
   link: (row: Row) => string;
   reader: PublicReader;
+  // So many cards per column, and the address of the same board with more.
+  show: number;
+  more: string;
 }) {
   const t = await serverT();
   const field = groupingField(fields, view);
@@ -889,7 +907,7 @@ async function PublicBoard({
   };
   return (
     <div className={`board public-board${view.tintColumns !== false && field?.optionColors ? " board-tinted" : ""}`}>
-      {groups.map((g) => (
+      {groups.map((g, column) => (
         <section
           // Tinted with the option's colour (#1014) unless the view says not.
           className={`board-column${tint(g)}`}
@@ -900,8 +918,8 @@ async function PublicBoard({
             <span className={field && g.value !== null && field.optionColors ? choiceChipClass(field, g.label) : "tag tag-gray"} title={g.label}>{g.label}</span>
             <span className="muted">{g.rows.length}</span>
           </header>
-          {g.rows.map((r) => (
-            <a key={r.id} className="record-card" href={link(r)}>
+          {g.rows.slice(0, show).map((r, i) => (
+            <a key={r.id} id={i && i === show - PUBLIC_RECORDS ? `more-${column}` : undefined} className="record-card" href={link(r)}>
               <strong>
                 {cellText(r.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled")}
               </strong>
@@ -917,9 +935,20 @@ async function PublicBoard({
               </span>
             </a>
           ))}
+          <MoreRecords left={g.rows.length - show} href={`${more}#more-${column}`} t={t} />
         </section>
       ))}
     </div>
+  );
+}
+// The rest of a view: a link, so it needs no JavaScript and is followed by
+// search engines. It leads to the first record that was not there yet.
+function MoreRecords({ left, href, t }: { left: number; href: string; t: PublicReader["t"] }) {
+  if (left <= 0) return null;
+  return (
+    <a className="button public-more" href={href}>
+      {t(`Weitere anzeigen (${left})`, `Show more (${left})`)}
+    </a>
   );
 }
 
@@ -936,20 +965,14 @@ async function PublicRelation({
   const t = await serverT();
   const list = Array.isArray(ids) ? (ids as string[]).slice(0, 50) : [];
   if (!list.length) return <>—</>;
-  const fields = (await database(target)).fields;
-  const titles = new Map(
-    (await rows(target)).map((r) => [
-      r.id,
-      cellText(r.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled"),
-    ]),
-  );
+  const titles = await publicRowTitles(target, list);
   return (
     <span className="public-relations">
       {list
         .filter((rid) => titles.has(rid))
         .map((rid) => (
           <a key={rid} href={link(target, rid)}>
-            {titles.get(rid)}
+            {cellText(titles.get(rid)) || t("Ohne Titel", "Untitled")}
           </a>
         ))}
     </span>
