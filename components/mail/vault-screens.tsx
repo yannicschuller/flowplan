@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, ScanSmiley, Warning, EnvelopeSimple } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
+import { invalid } from "@/lib/field-error";
 import { passphraseStrength } from "@/lib/mail-app/prefs";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
@@ -88,6 +89,7 @@ export function MailSetup() {
     [repeat, setRepeat] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [differ, setDiffer] = useState(false),
     [prepared, setPrepared] = useState<Awaited<ReturnType<typeof runtime.prepareVault>> | null>(null),
     [kept, setKept] = useState(false);
   return (
@@ -102,9 +104,15 @@ export function MailSetup() {
             className="mail-form"
             onSubmit={async (e) => {
               e.preventDefault();
+              const form = e.currentTarget;
+              setDiffer(false);
               if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN)
                 return setError(t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`));
-              if (passphrase !== repeat) return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              if (passphrase !== repeat) {
+                setDiffer(true);
+                form.querySelector<HTMLInputElement>('[name="repeat"]')?.focus();
+                return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              }
               setBusy(true);
               setError("");
               try {
@@ -135,10 +143,10 @@ export function MailSetup() {
             <StrengthMeter passphrase={passphrase} />
             <label>
               {t("Passphrase wiederholen", "Repeat passphrase")}
-              <PasswordInput autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+              <PasswordInput name="repeat" {...invalid("mail-setup-error", differ)} autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
             </label>
             {error && (
-              <p className="form-error" role="alert">
+              <p id="mail-setup-error" className="form-error" role="alert">
                 {error}
               </p>
             )}

@@ -10,6 +10,7 @@ import { lazy, Suspense, useState } from "react";
 import { loadView } from "../load-view";
 import { Fingerprint, Funnel, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
+import { invalid } from "@/lib/field-error";
 import { UNDO_CHOICES } from "@/lib/mail-app/accounts";
 import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/lib/mail-app/prefs";
 import { useT } from "../i18n";
@@ -43,6 +44,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [passphrase, setPassphrase] = useState({ open: false, value: "", repeat: "" });
+  const [differ, setDiffer] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState("");
   // What was just changed shows at once, not only after the vault is saved;
   // a second change made meanwhile builds on the first.
@@ -271,8 +273,14 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             className="mail-form"
             onSubmit={(e) => {
               e.preventDefault();
+              const form = e.currentTarget;
+              setDiffer(false);
               if (passphrase.value.length < MAIL_PASSPHRASE_MIN) return setError(t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`));
-              if (passphrase.value !== passphrase.repeat) return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              if (passphrase.value !== passphrase.repeat) {
+                setDiffer(true);
+                form.querySelector<HTMLInputElement>('[name="repeat"]')?.focus();
+                return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              }
               void run("passphrase", async () => {
                 await runtime.changePassphrase(passphrase.value);
                 setPassphrase({ open: false, value: "", repeat: "" });
@@ -286,10 +294,10 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             <StrengthMeter passphrase={passphrase.value} />
             <label>
               {t("Passphrase wiederholen", "Repeat passphrase")}
-              <PasswordInput autoComplete="new-password" value={passphrase.repeat} onChange={(e) => setPassphrase({ ...passphrase, repeat: e.target.value })} required />
+              <PasswordInput name="repeat" {...invalid("mail-vault-error", differ)} autoComplete="new-password" value={passphrase.repeat} onChange={(e) => setPassphrase({ ...passphrase, repeat: e.target.value })} required />
             </label>
             <div className="mail-actions-row">
-              <Button onClick={() => setPassphrase({ open: false, value: "", repeat: "" })}>{t("Abbrechen", "Cancel")}</Button>
+              <Button onClick={() => (setPassphrase({ open: false, value: "", repeat: "" }), setDiffer(false), setError(""))}>{t("Abbrechen", "Cancel")}</Button>
               <Button type="submit" variant="primary" loading={busy === "passphrase"}>
                 {t("Passphrase speichern", "Save passphrase")}
               </Button>
@@ -303,7 +311,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
           </>
         )}
         {error && (
-          <p className="form-error" role="alert">
+          <p id="mail-vault-error" className="form-error" role="alert">
             {error}
           </p>
         )}

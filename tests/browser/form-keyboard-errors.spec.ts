@@ -139,3 +139,46 @@ test("in the app: “Weitere Antwort” goes into the first field of the new ans
   await expect(name).toBeFocused();
   await expect(name).toHaveValue("");
 });
+
+// The dialog that confirms a step (#2081), as an account that only has SSO
+// sees it: the methods are answered here.
+test("two different new passwords: the dialog marks the second field and puts the focus there", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keyboard only.");
+  await setup(page);
+  await page.route("**/api/auth/sign-in-methods", (route) =>
+    route.fulfill({
+      json: {
+        local: true,
+        password: false,
+        ldap: false,
+        identities: 1,
+        passkeys: 0,
+        totp: false,
+        ssoConfigured: false,
+        ssoOnly: false,
+        linkedSsoOnly: false,
+        list: [],
+        confirm: { password: false, code: false, passkey: false, recent: true, recentOk: true },
+      },
+    }),
+  );
+  let asked = 0;
+  await page.route("**/api/auth/password-set", (route) => (asked++, route.abort()));
+  await page.goto("/#settings/account");
+  await page.getByRole("button", { name: "Passwort festlegen …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Passwort festlegen", exact: true });
+  await dialog.locator('input[name="next"]').fill("ganz-neues-passwort");
+  const repeat = dialog.locator('input[name="repeat"]');
+  await expect(repeat).not.toHaveAttribute("aria-invalid", "true");
+  await repeat.fill("ein-anderes-passwort");
+  await dialog.getByRole("button", { name: "Passwort festlegen", exact: true }).press("Enter");
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveAttribute("aria-invalid", "true");
+  await expect(repeat).toHaveAccessibleDescription("Die beiden Passwörter sind nicht gleich.");
+  expect(asked).toBe(0);
+  // The same twice is sent and no longer marked.
+  await repeat.fill("ganz-neues-passwort");
+  await repeat.press("Enter");
+  await expect.poll(() => asked).toBe(1);
+  await expect(repeat).not.toHaveAttribute("aria-invalid", "true");
+});
