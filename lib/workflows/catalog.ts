@@ -23,6 +23,9 @@ const tmpl = z.string().max(20_000);
 const shortTmpl = z.string().max(2_000);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 
+// The widest gap of an hourly schedule, in hours.
+export const HOURLY_MAX = 24;
+
 // Where page events are watched: the whole workspace, one space, or below a
 // page (only its direct children or everything below).
 export const scopeSchema = z.discriminatedUnion("kind", [
@@ -179,7 +182,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "trigger.schedule": {
     name: ["Zeitplan", "Schedule"],
-    description: ["Täglich, wöchentlich oder monatlich zu einer Uhrzeit.", "Daily, weekly or monthly at a time."],
+    description: ["Alle N Stunden zu einer Minute; täglich, wöchentlich oder monatlich zu einer Uhrzeit.", "Every N hours at a minute; daily, weekly or monthly at a time."],
   },
   "trigger.page.created": {
     name: ["Neue Seite", "New page"],
@@ -645,14 +648,19 @@ export const NODE_TYPES: NodeSpec[] = [
     icon: "Clock",
     inline: false,
     event: "schedule",
-    config: z.object({
-      freq: z.enum(["daily", "weekly", "monthly"]).default("daily"),
-      interval: z.number().int().min(1).max(365).default(1),
-      weekday: z.number().int().min(1).max(7).default(1),
-      day: z.number().int().min(1).max(31).default(1),
-      time: time.default("09:00"),
-      timeZone: z.string().min(1).max(100).optional(),
-    }),
+    // hourly (#2119): every `interval` hours (at most a day) at `minute`;
+    // weekday, day and time belong to the other rhythms.
+    config: z
+      .object({
+        freq: z.enum(["hourly", "daily", "weekly", "monthly"]).default("daily"),
+        interval: z.number().int().min(1).max(365).default(1),
+        weekday: z.number().int().min(1).max(7).default(1),
+        day: z.number().int().min(1).max(31).default(1),
+        minute: z.number().int().min(0).max(59).default(0),
+        time: time.default("09:00"),
+        timeZone: z.string().min(1).max(100).optional(),
+      })
+      .refine((c) => c.freq !== "hourly" || c.interval <= HOURLY_MAX, { path: ["interval"], message: `At most ${HOURLY_MAX} hours` }),
     ports: out,
     outputs: [{ key: "slot", label: OUT.slot, type: "object", children: [{ key: "date", label: OUT.date, type: "date" }, { key: "time", label: OUT.time, type: "text" }] }],
   }),

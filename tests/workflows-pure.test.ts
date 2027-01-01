@@ -225,6 +225,22 @@ test("database rules become graphs and back, unchanged", () => {
   assert.equal(graphToAutomation(g, { id: "a1", name: "", enabled: true }), null);
 });
 
+test("an hourly schedule (#2119): 1 to 24 hours, never turned into a database rule", () => {
+  const rule = automationSchema.parse(RULES[3]);
+  const back = (config: Record<string, unknown>) => {
+    const g = automationToGraph(rule, DB);
+    Object.assign(g.nodes[0].config, config);
+    return { errors: checkGraph(g).filter((i) => i.level === "error"), rule: graphToAutomation(g, { id: rule.id, name: rule.name, enabled: true }) };
+  };
+  assert.ok(back({ interval: 30 }).rule);
+  for (const interval of [1, 24]) assert.deepEqual(back({ freq: "hourly", interval, minute: 59 }), { errors: [], rule: null });
+  assert.equal(back({ freq: "hourly", interval: 25 }).errors[0]?.params?.wrong, "interval");
+  assert.equal(back({ freq: "hourly", minute: 60 }).errors[0]?.params?.wrong, "minute");
+  assert.deepEqual(back({ interval: 365 }).errors, []);
+  const properties = (catalogJson().find((n) => n.type === "trigger.schedule")!.config as { properties: Record<string, { enum?: string[] }> }).properties;
+  assert.deepEqual(properties.freq.enum, ["hourly", "daily", "weekly", "monthly"]);
+});
+
 test("the draft as Yjs: graph in and out, concurrent edits merge, texts are Y.Text", () => {
   const g = automationToGraph(automationSchema.parse(RULES[2]), DB);
   const doc = graphDoc(g);

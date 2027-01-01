@@ -136,7 +136,8 @@ export function graphToAutomation(graph: WorkflowGraph, base: Pick<Automation, "
   else if (tr.type === "trigger.record.button") trigger = { type: "button", field: String(c.field) };
   else if (tr.type === "trigger.record.sla")
     trigger = { type: "sla", level: c.level === "risk" ? "risk" : "missed", target: c.target === "response" || c.target === "resolution" ? c.target : "any" };
-  else if (tr.type === "trigger.schedule")
+  // The rules know no hours (#2119).
+  else if (tr.type === "trigger.schedule" && c.freq !== "hourly")
     trigger = {
       type: "schedule",
       freq: c.freq as "daily",

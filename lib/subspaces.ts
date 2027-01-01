@@ -30,7 +30,7 @@ import { requireProtectedMovable } from "./protected-pages";
 import { isEncryptedPage } from "./e2ee-server";
 import { isInfoProperty, isLinkProperty } from "./page-properties";
 import { pageLinks } from "./page-property-links";
-import { contextProperties, valuesOf } from "./page-properties-server";
+import { contextProperties, valuesOf, workspaceProperties } from "./page-properties-server";
 import { CARD_DATES, MAX_CARD_PROPERTIES, OVERVIEWS, SUBSPACE_DEPTH, cardFieldsOf, pinnedIds, type CardFields } from "./subspace-tree";
 import type { Identity, Page, Space } from "./types";
 
@@ -265,6 +265,27 @@ export async function spaceCardValues(user: Identity, spaceId: string, named?: s
   }
   await linkTexts(user, space, properties, [...readable], values);
   return { values };
+}
+// One property for the start page's "In deinem Arbeitsbereich" (#2121,
+// lib/home-widgets.ts): the same values, of every space whose top-level
+// pages have one (or of the one space named), by page id. A property that is
+// gone or of another workspace has none.
+export async function topPageValues(user: Identity, workspaceId: string, propertyId: string, spaceId?: string): Promise<Record<string, unknown>> {
+  const def = (await workspaceProperties(workspaceId)).find((d) => d.id === propertyId);
+  if (!def || isInfoProperty(def.type)) return {};
+  // A rollup has its value where its relation has one.
+  const stored = def.type === "rollup" ? def.relationField : def.id;
+  const spaces = await all<{ id: string }>(
+    `SELECT DISTINCT s.id FROM page_property_values v JOIN pages p ON p.id=v.page_id JOIN spaces s ON s.id=p.space_id
+     WHERE v.property_id=? AND s.workspace_id=? AND s.deleted_at IS NULL AND p.parent_id IS NULL AND p.deleted_at IS NULL${spaceId ? " AND s.id=?" : ""}`,
+    stored ?? "",
+    workspaceId,
+    ...(spaceId ? [spaceId] : []),
+  );
+  const out: Record<string, unknown> = {};
+  for (const space of spaces)
+    for (const [pageId, values] of Object.entries((await spaceCardValues(user, space.id, [def.id])).values)) out[pageId] = values[def.id];
+  return out;
 }
 // Relations and rollups among them as text: the linked records' titles and
 // the results as this person reads them (#1972).
