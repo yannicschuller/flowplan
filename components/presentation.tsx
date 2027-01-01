@@ -17,6 +17,7 @@ import { planSlides } from "@/lib/slides";
 import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
 import { useDialogFocus } from "./dialog-focus";
+import { forCard, PRESSABLE } from "./layer-host";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { scrollsTable } from "@/lib/wide-tables";
 
@@ -136,7 +137,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   // Keys win over the app's own shortcuts while presenting.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || forCard(root.current, e)) return;
       const at = indexRef.current;
       const step: Record<string, number> = {
         ArrowRight: at + 1,
@@ -158,8 +159,8 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         return;
       }
       if (!(e.key in step) || scrollsTable(e)) return;
-      // Buttons of the controls keep Enter and Space.
-      if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
+      // Buttons of the controls and in the text keep Enter and Space.
+      if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.(PRESSABLE)) return;
       e.preventDefault();
       e.stopPropagation();
       go(step[e.key]);
@@ -213,7 +214,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   const reducedMotion = prefersReducedMotion();
   const slide = deck.slides[index];
   const interactive = (target: EventTarget | null) =>
-    !!(target as HTMLElement | null)?.closest?.("a, button, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls");
+    !!(target as HTMLElement | null)?.closest?.(`${PRESSABLE}, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls, .link-preview`);
   return (
     <div
       ref={root}

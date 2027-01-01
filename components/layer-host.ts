@@ -75,3 +75,12 @@ export function takeTextEscape(view: () => EditorView | null | undefined, open: 
     return !!text.someProp("handleKeyDown", (handle) => handle.call(null as never, text, event) || undefined);
   });
 }
+
+// What lies over the app and takes the keys first (a presentation, a study
+// session) leaves those of its text alone: Enter, Space and a press on a link
+// or a button, also one that is a piece of the text (a mentioned person, a
+// vocabulary term), and the keys of the card such a button opens in it.
+export const PRESSABLE = 'a, button, [role="button"]';
+export function forCard(root: Element | null, event: KeyboardEvent) {
+  return event.key === "Escape" ? !!root?.querySelector(".link-preview") : !!(event.target as Element | null)?.closest?.(".link-preview");
+}

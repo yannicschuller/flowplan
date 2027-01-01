@@ -7,7 +7,7 @@ import { toggleReadingMode } from "./page-top-bar";
 // is no Tab stop there.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function setup(page: Page) {
+async function setup(page: Page, more = "") {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
@@ -23,7 +23,7 @@ async function setup(page: Page) {
     action: "document.sync",
     pageId: id,
     generation: (await (await page.request.get(`/api/pages/${id}`)).json()).generation,
-    update: Buffer.from(htmlState(`<p>Frag <span data-mention="${me.id}" class="mention">@${me.name}</span> dazu, sie weiß es.</p>`)).toString("base64"),
+    update: Buffer.from(htmlState(`<p>Frag <span data-mention="${me.id}" class="mention">@${me.name}</span> dazu, sie weiß es.</p>${more}`)).toString("base64"),
   });
   return { id, me, command, text: page.getByLabel("Dokumentinhalt", { exact: true }), card: page.getByRole("dialog", { name: me.name, exact: true }) };
 }
@@ -113,4 +113,69 @@ test("a person mentioned in a comment has the card too", async ({ page }, info) 
   await page.keyboard.press("Tab");
   await button.hover();
   await expect(card).toBeVisible();
+});
+
+test("in a presentation Enter and a click on a mention open the card, the slide stays; Escape closes the card first", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A keyboard.");
+  // Without the full screen, which the browser itself leaves with Escape.
+  await page.addInitScript(() => void (Element.prototype.requestFullscreen = () => Promise.reject(new Error("no full screen"))));
+  const { id, me, text, card } = await setup(page, "<h2>Zweite</h2><p>Ende</p>");
+  await page.goto(`/#page=${id}`);
+  await expect(text.locator("span[data-mention]")).toHaveText(`@${me.name}`, { timeout: 30_000 });
+  await text.getByText("Ende").click();
+  await page.keyboard.press("ControlOrMeta+Alt+p");
+  const show = page.locator(".presentation");
+  const counter = show.locator(".presentation-counter");
+  await expect(counter).toHaveText("Folie 1 von 2");
+  const mention = show.getByRole("button", { name: `@${me.name}`, exact: true });
+  for (const key of ["Enter", "Space"]) {
+    await mention.press(key);
+    await expect(card).toBeFocused();
+    await expect(card).toContainText(me.email);
+    await expect(counter).toHaveText("Folie 1 von 2");
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(mention).toBeFocused();
+    await expect(show).toBeVisible();
+  }
+  await mention.click();
+  await expect(card).toBeVisible();
+  await expect(counter).toHaveText("Folie 1 von 2");
+});
+
+test("on a flashcard Enter and a press on a mention open the card and do not turn it over", async ({ page }, info) => {
+  const { me, command, card } = await setup(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const deck = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kartei ${Date.now()}`, kind: "database", databaseKind: "flashcards" })).id as string;
+  await command({ action: "study.settings", pageId: deck, settings: { version: 1, front: { document: "above" }, back: { document: "below" } } });
+  const rowId = (await command({ action: "row.create", pageId: deck, cells: { title: "Zuständig" } })).id as string;
+  const { generation } = await (await page.request.get(`/api/pages/${deck}/rows/${rowId}`)).json();
+  const { htmlState } = await import("../../lib/document-server");
+  await command({
+    action: "row.document.sync",
+    pageId: deck,
+    rowId,
+    generation,
+    update: Buffer.from(htmlState(`<p>Was macht <span data-mention="${me.id}" class="mention">@${me.name}</span>?</p><hr><p>Die Abrechnung.</p>`)).toString("base64"),
+  });
+  await page.goto(`/#page=${deck}`);
+  await page.getByRole("button", { name: "Lernen starten" }).click();
+  const session = page.getByRole("dialog", { name: /^Lernen: / });
+  const mention = session.locator(".study-front").getByRole("button", { name: `@${me.name}`, exact: true });
+  await expect(mention).toBeVisible();
+  if (info.project.name === "mobile") {
+    await mention.tap();
+    await expect(card).toContainText(me.email);
+  } else {
+    await mention.press("Enter");
+    await expect(card).toBeFocused();
+    await expect(card).toContainText(me.email);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(mention).toBeFocused();
+    await expect(session).toBeVisible();
+    await mention.click();
+    await expect(card).toBeVisible();
+  }
+  await expect(session.locator(".study-back")).toHaveCount(0);
 });
