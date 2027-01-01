@@ -1461,16 +1461,19 @@ export class MailRuntime {
     return undefined;
   }
 
-  // One attachment left out when a large message was opened, decoded.
-  async attachment(account: string, folder: string, uid: number, attachment: OmittedAttachment): Promise<Uint8Array> {
-    const bytes = await this.exclusive(
-      account,
-      async (client) => {
-        await this.ensureSelected(client, account, folder);
-        return fetchAttachment(client, uid, attachment);
-      },
-      { priority: true },
-    );
+  // One attachment left out when a large message was opened, decoded. Each
+  // piece of it is a task of its own: another mail opens in between.
+  async attachment(account: string, folder: string, uid: number, attachment: OmittedAttachment, options: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {}): Promise<Uint8Array> {
+    const piece = (partial: [number, number]) =>
+      this.exclusive(
+        account,
+        async (client) => {
+          await this.ensureSelected(client, account, folder);
+          return client.fetchBody(uid, { section: attachment.section, partial });
+        },
+        { priority: true },
+      );
+    const bytes = await fetchAttachment(piece, attachment, options);
     if (!bytes) throw new Error("gone");
     return bytes;
   }

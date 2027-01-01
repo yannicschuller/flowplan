@@ -13329,7 +13329,7 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-reader.tsx", "components/mail/omitted-row.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();

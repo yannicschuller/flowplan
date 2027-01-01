@@ -334,6 +334,8 @@ export interface OmittedAttachment {
   encoding: string;
   /** About the size once decoded, in bytes. */
   size: number;
+  /** The size as transferred, as the server gives it. */
+  encodedSize: number;
 }
 
 type PmAddress = { name: string; address?: string; group?: { name: string; address: string }[] };

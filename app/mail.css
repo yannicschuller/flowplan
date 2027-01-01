@@ -793,6 +793,10 @@
     min-height: 44px;
   }
 }
+.mail-attachment .muted {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .mail-attachment-name {
   max-width: 16rem;
   overflow: hidden;
