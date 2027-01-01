@@ -315,7 +315,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     const sender = file.sentBy?.email;
     return fileMenu(t, {
       ...(many
-        ? { many: many.length }
+        ? { many: true }
         : {
             ...readableFile(file, t),
             open: () => element.querySelector<HTMLElement>(".folder-file-link")?.click(),
@@ -539,7 +539,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
         title={t("Aktionen", "Actions")}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          setMenu({ x: box.right - 8, y: box.bottom, item: file, element: e.currentTarget.closest("li")! });
+          setMenu({ x: box.right - 8, y: box.bottom, above: box.top, item: file, element: e.currentTarget.closest("li")! });
         }}
       >
         <DotsThree size={18} weight="bold" />
@@ -703,7 +703,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
             </button>
           )}
           <button type="button" className="text-button" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "copy", files: chosen })}>
-            {t("Kopieren …", "Copy …")}
+            {t("In Ordner kopieren …", "Copy to folder …")}
           </button>
           <button type="button" className="text-button" disabled={selected.size > FILES_BULK_MAX} onClick={() => download(chosen)}>
             {selected.size > 1 ? t("Als ZIP herunterladen", "Download as ZIP") : t("Herunterladen", "Download")}
@@ -823,7 +823,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
         />
       )}
       {moreMenu && <ContextMenu x={moreMenu.x} y={moreMenu.y} label={t("Weitere Aktionen", "More actions")} items={more} onClose={() => setMoreMenu(null)} />}
-      {menu && <ContextMenu x={menu.x} y={menu.y} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} above={menu.above} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />}
     </section>
   );
 }

@@ -143,12 +143,12 @@ function UnsubscribeDialog({ unsubscribe, envelope, onClose }: { unsubscribe: Un
 // ---- Invitations ----
 
 function whenText(invite: Invite) {
-  const date = (value: string) => new Date(`${value}T12:00:00Z`).toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const date = (value: string) => new Date(`${value}T12:00:00Z`).toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   if (invite.allDay) return invite.end !== invite.start ? `${date(invite.start)} – ${date(invite.end)}` : date(invite.start);
   const ms = (v: string) => Date.parse(v.replace(/Z$/, ":00Z"));
   const start = new Date(ms(invite.start)),
     end = new Date(ms(invite.end));
-  const day = start.toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  const day = start.toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const time = (d: Date) => formatTimeOfDay(d, LOCALE_TAG);
   return end.toDateString() === start.toDateString() ? `${day}, ${time(start)} – ${time(end)}` : `${day}, ${time(start)} – ${formatDateTime(end, LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}`;
 }

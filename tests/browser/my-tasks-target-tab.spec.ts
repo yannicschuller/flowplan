@@ -39,6 +39,9 @@ test("Tab in Aufgabe hinzufügen searches the destination, as in quick capture",
     const panel = page.getByRole("dialog", { name: "Neue Aufgaben landen in" });
     const search = panel.getByRole("combobox", { name: "Ziel suchen" });
     await expect(search).toBeFocused();
+    // The chip and the ticked entry show the same destination with the same icon.
+    const drawn = (selector: string) => page.locator(selector).first().evaluate((svg) => svg.innerHTML);
+    expect(await drawn(".my-tasks-target button svg")).toBe(await drawn('.my-tasks-targets label[data-active="true"] svg'));
     await search.pressSequentially(`beta ${stamp}`);
     await expect(panel.locator(".my-tasks-targets label")).toHaveCount(1);
     await expect(panel.locator(".my-tasks-targets label")).toContainText(second);

@@ -18,8 +18,8 @@ type T = ReturnType<typeof useT>;
 type Act = (() => void) | { run: () => void; disabled?: boolean };
 
 export type FileActions = {
-  // On one of several selected files, for all of them: how many.
-  many?: number;
+  // On one of several selected files, for all of them.
+  many?: boolean;
   open?: Act;
   office?: { mode: OfficeMode; run: () => void };
   panel?: Act;
@@ -47,7 +47,7 @@ export function fileMenu(t: T, can: FileActions): ContextMenuItem[] {
     ...entry(<ArrowSquareOut />, t("Öffnen", "Open"), can.open),
     ...entry(office?.mode === "edit" ? <NotePencil /> : <Eye />, office?.mode === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), office?.run),
     ...entry(<SidebarSimple />, t("Im Seitenfenster öffnen", "Open in side panel"), can.panel),
-    ...entry(<DownloadSimple />, many ? t(`${many} Dateien als ZIP herunterladen`, `Download ${many} files as ZIP`) : t("Herunterladen", "Download"), can.download),
+    ...entry(<DownloadSimple />, many ? t("Als ZIP herunterladen", "Download as ZIP") : t("Herunterladen", "Download"), can.download),
     ...entry(<LinkSimple />, t("Link kopieren", "Copy link"), can.copyLink),
     ...entry(<PencilSimple />, t("Umbenennen", "Rename"), can.rename),
     ...entry(<FolderSimple />, t("Verschieben …", "Move …"), can.move),

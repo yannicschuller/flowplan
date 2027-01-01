@@ -171,8 +171,8 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       </div>
       <p className="wb-lib-note muted">
         {t(
-          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Doppelklick oder Doppeltippen bearbeitet Texte; Abschnitte mit einer Zeile „--“ trennen.",
-          "All shapes and icons are drawn for Flowplan (no vendor logos). Double-click or double-tap to edit texts; separate compartments with a line “--”.",
+          "Alle Formen und Symbole sind für Flowplan gezeichnet (keine Herstellerlogos). Öffne eine Form, um ihren Text zu bearbeiten; Abschnitte mit einer Zeile „--“ trennen.",
+          "All shapes and icons are drawn for Flowplan (no vendor logos). Open a shape to edit its text; separate compartments with a line “--”.",
         )}
       </p>
     </>

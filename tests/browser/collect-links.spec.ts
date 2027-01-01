@@ -50,6 +50,8 @@ test("a link is made in the folder, a visitor sends files, the owner sees who", 
   await page.getByRole("menuitem", { name: "Dateien sammeln …" }).click();
   const dialog = page.getByRole("dialog", { name: "Dateien sammeln" });
   await dialog.getByRole("button", { name: "Neuer Link zum Sammeln" }).click();
+  // The long form shows how to go on without scrolling.
+  await expect(dialog.getByRole("button", { name: "Link erstellen" })).toBeInViewport({ ratio: 1 });
   // Never filled in with the folder's name.
   await expect(dialog.getByRole("textbox", { name: "Titel" })).toHaveValue("");
   await dialog.getByRole("textbox", { name: "Titel" }).fill("Fotos vom Fest");

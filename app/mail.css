@@ -352,6 +352,8 @@
 /* ---- List and reader ---- */
 
 .mail-workspace {
+  /* The side margin of an open mail: its texts, cards and attachments. */
+  --mail-side: var(--space-4);
   display: grid;
   /* The list gives way first: 380 px only where the mail keeps its room. */
   grid-template-columns: clamp(280px, 37cqi, 380px) minmax(0, 1fr);
@@ -670,7 +672,7 @@
   flex: 1;
 }
 .mail-reader-head {
-  padding: var(--space-3) var(--space-4) var(--space-2);
+  padding: var(--space-3) var(--mail-side) var(--space-2);
 }
 .mail-reader-head h2 {
   margin: 0 0 var(--space-2);
@@ -705,7 +707,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 var(--space-4) var(--space-2);
+  margin: 0 var(--mail-side) var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -719,7 +721,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 var(--space-4);
+  padding: 0 var(--mail-side);
 }
 .mail-frame {
   flex: 1;
@@ -738,7 +740,7 @@
   line-height: 1.55;
 }
 .mail-attachments {
-  padding: var(--space-2) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--mail-side) var(--space-3);
   border-top: 1px solid var(--border);
   max-height: 40%;
   overflow: auto;
@@ -810,7 +812,7 @@
 /* ---- AI ---- */
 
 .mail-ai {
-  margin: 0 var(--space-4) var(--space-2);
+  margin: 0 var(--mail-side) var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -830,10 +832,18 @@
   flex: none;
   width: auto;
 }
-/* As tall as the small buttons beside it. */
+/* As tall as the small buttons beside it; by touch every row has 44 px. */
 .mail-ai-reply > .fp-select {
   height: var(--control-sm);
   padding-block: 0;
+}
+@media (pointer: coarse) {
+  .mail-ai-buttons {
+    row-gap: 0;
+  }
+  .mail-ai-buttons :is(.ui-button.ui-size-sm, .mail-ai-reply > .fp-select) {
+    height: var(--control-touch);
+  }
 }
 .mail-ai-result {
   display: flex;
@@ -1127,7 +1137,7 @@ html.keyboard-docked .mail-compose-foot {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--mail-side);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1344,6 +1354,7 @@ html.keyboard-docked .mail-compose-foot {
 
 @media (max-width: 767.98px) {
   .mail-workspace {
+    --mail-side: var(--space-3);
     grid-template-columns: minmax(0, 1fr);
   }
   .mail-list-pane {
@@ -1358,10 +1369,21 @@ html.keyboard-docked .mail-compose-foot {
     min-height: var(--control-touch);
   }
   .mail-reader-bar {
-    --bar-end: var(--space-2);
     flex-wrap: nowrap;
+    gap: 0;
     padding: var(--space-1) var(--space-2);
     overflow-x: auto;
+  }
+  /* A draft: "Bearbeiten" starts where the text below it starts, and the
+     icons after it take the rest of the row. */
+  .mail-reader-bar:has(> .ui-button) {
+    padding-inline: var(--mail-side) 0;
+  }
+  /* "Weitere Aktionen" stays in reach while the others scroll. */
+  .mail-reader-bar > .bar-end {
+    position: sticky;
+    right: 0;
+    background: var(--bg);
   }
   .mail-compose-tools {
     overflow-x: auto;
@@ -1376,14 +1398,6 @@ html.keyboard-docked .mail-compose-foot {
     .mail-settings .mail-check {
       padding-block: calc((var(--control-touch) - 1lh) / 2);
     }
-  }
-  .mail-reader-head,
-  .mail-reader-body {
-    padding-left: var(--space-3);
-    padding-right: var(--space-3);
-  }
-  .mail-ai {
-    margin-inline: var(--space-3);
   }
   .mail-thread-line {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1504,8 +1518,18 @@ label.mail-search-scope {
   flex: 1 1 12rem;
   margin-bottom: 0;
 }
+/* As tall as the field beside it. */
 .mail-time-custom .ui-button {
   align-self: flex-end;
+  height: auto;
+  padding-block: 9px;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+@media (pointer: coarse) {
+  .mail-time-custom .ui-button {
+    min-height: var(--control-touch);
+  }
 }
 .mail-scheduled-list,
 .mail-rules-list {
@@ -1577,7 +1601,7 @@ label.mail-search-scope {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3);
-  margin: 0 var(--space-4) var(--space-2);
+  margin: 0 var(--mail-side) var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

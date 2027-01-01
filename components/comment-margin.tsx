@@ -103,7 +103,7 @@ export default function CommentMargin({
 
   useLayoutEffect(() => {
     place.current();
-  }, [key, active]);
+  }, [key, active, draft?.id]);
   useEffect(() => {
     const again = schedule.current;
     const dom = editor.view.dom;
@@ -126,7 +126,9 @@ export default function CommentMargin({
       dom.removeEventListener("scroll", again, true);
       window.removeEventListener("resize", again);
     };
-  }, [editor, key]);
+    // A sent comment keeps the draft's id but gets a card of its own, to be
+    // watched from then on: its reply field makes it taller.
+  }, [editor, key, draft?.id]);
 
   // Clicking elsewhere in the page, or Escape in a card, closes the active
   // card again (a highlight opens its own; dialogs such as the emoji picker

@@ -822,6 +822,9 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
   gap: 4px;
   margin: 0;
 }
+.chat-form > .people-picker {
+  gap: 4px;
+}
 .chat-check {
   flex-direction: row !important;
   align-items: flex-start;
@@ -1292,7 +1295,9 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
   padding: 12px 0 0;
   gap: 8px;
 }
+/* Only the "@": beside the buttons, also by touch. */
 .chat-call-announce .chat-composer-tools {
+  flex-basis: auto;
   margin-inline-start: -6px;
 }
 /* The "@" list opens below the field: above it is the header. */

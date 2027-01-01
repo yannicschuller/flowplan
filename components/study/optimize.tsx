@@ -349,7 +349,7 @@ export default function StudyOptimize({
                 </button>
               </div>
               {recommended !== now && (
-                <button type="button" className="button compact" disabled={busy} onClick={() => applyRetention(work.retention)}>
+                <button type="button" className="button" disabled={busy} onClick={() => applyRetention(work.retention)}>
                   {t(`Behaltensrate auf ${recommended} % setzen`, `Set retention to ${recommended} %`)}
                 </button>
               )}

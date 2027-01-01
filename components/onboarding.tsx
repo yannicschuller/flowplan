@@ -329,9 +329,11 @@ export function Onboarding({
       className="onboarding"
       title={setupOnly ? t("Instanz einrichten", "Set up the instance") : t("Willkommen bei Flowplan", "Welcome to Flowplan")}
       onClose={() => !importing && void skipAll()}
-      onOpenAutoFocus={setupOnly ? undefined : (e) => {
+      onOpenAutoFocus={(e) => {
         e.preventDefault();
-        heading.current?.focus({ preventScroll: true });
+        // The setup alone has no heading of its own: the dialog, which its
+        // title names, takes the focus instead of the X.
+        (setupOnly ? (e.target as HTMLElement) : heading.current)?.focus({ preventScroll: true });
       }}
     >
       {!setupOnly && <ol className="onboarding-steps" aria-label={t("Schritte", "Steps")}>

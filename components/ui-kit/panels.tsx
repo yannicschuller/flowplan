@@ -68,7 +68,7 @@ export function DialogHeader({ title, subtitle, actions, onClose, closeLabel, st
   return (
     <div className={cx("modal-heading", className)} data-stuck={stuck || undefined}>
       <Title>
-        {title}
+        {subtitle ? <span className="modal-title">{title}</span> : title}
         {subtitle && (
           <span className="modal-subtitle" title={subtitle}>
             {subtitle}

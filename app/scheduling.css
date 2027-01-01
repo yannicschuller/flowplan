@@ -481,6 +481,13 @@
 .mp-time {
   width: auto;
 }
+/* In the edit dialog the time zone has a line of its own: the row above it
+   ends where it ends. */
+@media (min-width: 601px) {
+  .mp-plan :is(.mp-date:has(+ .mp-span), .mp-span, .mp-span > .mp-time) {
+    flex: 1 1 auto;
+  }
+}
 .mp-number {
   width: 5.5em;
 }

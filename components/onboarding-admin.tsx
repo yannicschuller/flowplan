@@ -155,21 +155,23 @@ export function AdminSetup({
           })}
         </ul>
       )}
-      <p className="muted small">
-        {short ? (
-          t(
+      {short ? (
+        <p className="muted small">
+          {t(
             "Das und welche Funktionen die Instanz anbietet, richtest du nach der Einführung in Ruhe ein: unter Einstellungen → Instanz oder in der Suche mit „Instanz einrichten“.",
             "Set this up, and which features the instance offers, after the introduction: under Settings → Instance or in the search with “Set up the instance”.",
-          )
-        ) : (
-          <>
-            {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Einstellungen → Instanz → Name & Version.", "The assistant under Settings → Instance → Name & version settles which features the instance offers.")}{" "}
-            <button type="button" className="button compact" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
-              {t("Assistent öffnen", "Open assistant")}
-            </button>
-          </>
-        )}
-      </p>
+          )}
+        </p>
+      ) : (
+        <div className="onboarding-assistant">
+          <p className="muted small">
+            {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Einstellungen → Instanz → Name & Version.", "The assistant under Settings → Instance → Name & version settles which features the instance offers.")}
+          </p>
+          <button type="button" className="button compact" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
+            {t("Assistent öffnen", "Open assistant")}
+          </button>
+        </div>
+      )}
     </>
   );
 }

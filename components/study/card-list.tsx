@@ -289,7 +289,7 @@ export default function StudyCardList({
         />
         <Dropdown.Root>
           <Dropdown.Trigger asChild>
-            <button className="button compact" aria-label={t("Spalten wählen", "Choose columns")}>
+            <button className="button" aria-label={t("Spalten wählen", "Choose columns")}>
               <Columns aria-hidden /> {t("Spalten", "Columns")} <CaretDown aria-hidden />
             </button>
           </Dropdown.Trigger>

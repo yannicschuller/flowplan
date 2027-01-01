@@ -188,7 +188,7 @@ test("where the device cannot and the server has no AI, AI stays hidden; the set
   await page.goto("/#settings/ai");
   const group = page.locator("#ai-device");
   await expect(group).toContainText("Apple Intelligence auf diesem Gerät");
-  await expect(group.locator("[data-device-ai]")).toHaveText("in den Einstellungen ausgeschaltet (Apple Intelligence & Siri)");
+  await expect(group.locator("[data-device-ai]")).toHaveText("In den Einstellungen ausgeschaltet (Apple Intelligence & Siri)");
   await expect(group.getByLabel("KI auf dem Gerät verwenden")).toHaveValue("prefer");
   if (shots) await page.screenshot({ path: `${shots}/settings-off-${info.project.name}-light.png` });
   expect(aiRequests).toEqual([]);
@@ -198,7 +198,7 @@ test("the settings line where the device can", async ({ page }, info) => {
   await setup(page, "ok");
   await page.goto("/#settings/ai");
   const group = page.locator("#ai-device");
-  await expect(group.locator("[data-device-ai]")).toHaveText("verfügbar");
+  await expect(group.locator("[data-device-ai]")).toHaveText("Verfügbar");
   await expect(group).toContainText("Optional");
   if (shots) {
     await group.scrollIntoViewIfNeeded();

@@ -610,17 +610,19 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }
         )}
       </div>
       {!group.items.length && <p className="muted collection-empty">{empty ?? t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
-      <ul className="collection-items">
-        {group.items.map((item, i) => (
-          <li key={i}>
-            {isGroup(item) ? (
-              <GroupEditor boot={boot} group={item} depth={depth + 1} onChange={(g) => set(i, g)} onRemove={() => remove(i)} t={t} />
-            ) : (
-              <CondEditor boot={boot} cond={item} onChange={(c) => set(i, c)} onRemove={() => remove(i)} t={t} />
-            )}
-          </li>
-        ))}
-      </ul>
+      {group.items.length > 0 && (
+        <ul className="collection-items">
+          {group.items.map((item, i) => (
+            <li key={i}>
+              {isGroup(item) ? (
+                <GroupEditor boot={boot} group={item} depth={depth + 1} onChange={(g) => set(i, g)} onRemove={() => remove(i)} t={t} />
+              ) : (
+                <CondEditor boot={boot} cond={item} onChange={(c) => set(i, c)} onRemove={() => remove(i)} t={t} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="collection-group-actions">
         <button
           type="button"

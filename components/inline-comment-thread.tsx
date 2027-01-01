@@ -13,11 +13,13 @@ import { COMMENT_COLORS, commentColorOf, DEFAULT_COMMENT_COLOR, type CommentColo
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";
 import { commentReady, type CommentNode } from "@/lib/comment-content";
+import { sqlTimestampToIso } from "@/lib/date-values";
 import type { InlineMessage, InlineThread } from "@/lib/inline-comment-types";
 import { CopyButton } from "./confirm-button";
 import { CommentComposer, CommentBody } from "./comment-composer";
 import { CommentQuote } from "./comment-quote";
-import { useT } from "./i18n";
+import { relativeTime } from "./home/format";
+import { useLocale, useT } from "./i18n";
 import { Avatar } from "./ui";
 
 export type ThreadEditing = { message: InlineMessage; body: string; content?: CommentNode | null };
@@ -48,6 +50,17 @@ export type ThreadProps = {
   // compact composer behind "Antworten" (#1332), Enter sends.
   compact?: boolean;
 };
+
+// As the page's comments write it; the whole date on pointing at it.
+function SentAt({ at }: { at: string }) {
+  const locale = useLocale();
+  const iso = sqlTimestampToIso(at);
+  return (
+    <time dateTime={iso} title={formatDateTime(new Date(iso), LOCALE_TAG)}>
+      {relativeTime(at, Date.now(), locale)}
+    </time>
+  );
+}
 
 export default function InlineCommentThread({
   thread,
@@ -149,7 +162,7 @@ export default function InlineCommentThread({
           <div>
             <strong>{m.name}</strong>
             <small>
-              {formatDateTime(new Date(m.created_at.replace(" ", "T") + "Z"), LOCALE_TAG)}
+              <SentAt at={m.created_at} />
               {m.edited_at && !m.deleted ? t(" · bearbeitet", " · edited") : ""}
               {m.author_id === null ? t(" · importiert", " · imported") : ""}
             </small>

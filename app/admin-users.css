@@ -123,11 +123,13 @@
 }
 .ux-table :is(th, td).check {
   width: 40px;
-  padding-inline: 18px 4px;
+  padding-inline: var(--card-inset) 4px;
 }
 .ux-table input[type="checkbox"] {
   width: 16px;
   height: 16px;
+  /* On phones in the middle of its 44 px, so at the card's content edge. */
+  margin: 0;
   vertical-align: middle;
 }
 /* Checkbox and person stay while the table scrolls sideways. */
@@ -314,7 +316,6 @@
   text-align: end;
 }
 .ux-num {
-  padding-inline-end: 20px !important;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -549,7 +550,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 0 !important;
+    padding: 0;
     font-size: var(--text-sm);
   }
   .ux-card-icon {

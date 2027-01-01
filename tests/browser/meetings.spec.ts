@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -210,6 +210,11 @@ test("editing a meeting: a failed refresh keeps the dialog, closing asks, a repe
     await edit.click();
     // Nothing changed: Escape closes.
     await expect(dialog.getByLabel("Titel")).toHaveValue(title);
+    // The row of date and times ends where the fields below it end.
+    if (org.viewportSize()!.width > 600) {
+      const right = async (field: Locator) => field.boundingBox().then((b) => b!.x + b!.width);
+      expect(Math.abs((await right(dialog.getByLabel("Ende", { exact: true }))) - (await right(dialog.getByLabel("Titel"))))).toBeLessThanOrEqual(1);
+    }
     await org.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 

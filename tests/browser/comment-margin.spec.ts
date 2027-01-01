@@ -263,6 +263,32 @@ test.describe("text comments in the margin (#387)", () => {
     expect(f.errors).toEqual([]);
   });
 
+  test("a comment just sent at the document's end keeps the room its reply field needs", async ({ page }) => {
+    const f = await fixture(page);
+    await open(page, `#page=${f.doc.id}`);
+    await comment(page, "Kilo", "A note at the end");
+    const active = page.locator(".comment-margin-card.active");
+    // Written as the page's comments write it, the whole date on pointing at it.
+    await expect(active.locator(".inline-comment-message time")).toHaveText(/^(gerade eben|vor \d+ Min\.)$/);
+    await expect(active.locator(".inline-comment-message time")).toHaveAttribute("title", /\d{4}/);
+    // The arrow that folds the card, on one line with the tools beside it.
+    const middle = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const link = active.locator(".inline-comment-actions").first().getByRole("button").first();
+    expect(Math.abs((await middle(active.getByRole("button", { name: "Kommentar zuklappen", exact: true }))) - (await middle(link)))).toBeLessThan(3);
+    await active.getByRole("button", { name: "Antworten", exact: true }).click();
+    await expect(active.getByRole("textbox", { name: "Antwort", exact: true })).toBeFocused();
+    const over = async () => {
+      const card = (await active.boundingBox())!,
+        room = (await page.locator(".comment-margin").boundingBox())!;
+      return card.y + card.height - room.y - room.height;
+    };
+    await expect.poll(over).toBeLessThanOrEqual(1);
+    expect(f.errors).toEqual([]);
+  });
+
   test("a record as a page has the margin too", async ({ page }) => {
     const f = await fixture(page);
     await open(page, `#page=${f.database.id}&row=${f.row.id}&full=1`);

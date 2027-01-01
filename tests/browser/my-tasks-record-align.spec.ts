@@ -130,6 +130,33 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
+  // The sidebar's narrow list: the record's database keeps its name, not only
+  // its icon; a task's box stands at the first of its two lines.
+  if (info.project.name === "desktop") {
+    const long = `Lang ${stamp}: ein Text, der in der schmalen Seitenleiste auf mehreren Zeilen steht`;
+    await field.fill(`${long} heute`);
+    await field.press("Enter");
+    await expect(widget.locator(".my-tasks-group li", { hasText: long })).toBeVisible({ timeout: 15_000 });
+    await command({ action: "profile.sidebarTabs", sidebarTabs: true });
+    await command({ action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"], hidden: [] } });
+    await page.reload();
+    const sidebar = page.locator("aside.sidebar");
+    await sidebar.getByRole("tab", { name: /^Aufgaben/ }).click();
+    const name = sidebar.locator(".my-tasks-group li.my-record", { hasText: recordTitle }).locator(".my-record-db");
+    await expect(name).toBeVisible({ timeout: 30_000 });
+    expect((await box(name)).width).toBeGreaterThan(50);
+    const off = await sidebar.locator(".my-tasks-group li:not(.my-record)", { hasText: long }).evaluate((li) => {
+      const range = document.createRange();
+      range.selectNodeContents(li.querySelector(".my-task-text")!);
+      const lines = [...range.getClientRects()];
+      const tick = li.querySelector('input[type="checkbox"]')!.getBoundingClientRect();
+      return { lines: new Set(lines.map((r) => Math.round(r.top))).size, by: tick.top + tick.height / 2 - (lines[0].top + lines[0].height / 2) };
+    });
+    expect(off.lines).toBeGreaterThan(1);
+    expect(Math.abs(off.by), JSON.stringify(off)).toBeLessThanOrEqual(2);
+    await sidebar.getByRole("tab", { name: /^Seiten/ }).click();
+  }
+
   // My tasks: the titles start and the dates end alike; the record's bell
   // (hidden until hovered or set, #1108) takes a task's bell column.
   await page.goto("/#tasks");

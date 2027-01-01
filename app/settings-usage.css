@@ -102,12 +102,11 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 12px;
-  color: var(--secondary);
+  /* As a row's label and value (.setting-label, .setting-value). */
   font-size: var(--text-md);
+  font-weight: 500;
 }
 .usage-bar-text strong {
-  color: var(--text);
-  font-size: var(--text-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

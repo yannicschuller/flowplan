@@ -175,6 +175,8 @@ test("a new administrator: who may create an account, nothing twice, no assistan
       await search.getByLabel("Suchen oder Befehl").fill(">Instanz einrichten");
       await search.getByLabel("Suchen oder Befehl").press("Enter");
       const setup = page.getByRole("dialog", { name: "Instanz einrichten" });
+      // The dialog itself, not the X.
+      await expect(setup).toBeFocused();
       await expect(setup.locator(".onboarding-setup li")).toHaveCount(5);
       await expect(setup.getByRole("link", { name: /^E-Mail-Versand: / })).toHaveAttribute("href", "#settings/instance/mail");
       await expect(setup.getByRole("button", { name: "Assistent öffnen" })).toBeVisible();

@@ -532,6 +532,8 @@
 }
 .sh-url .button {
   flex: none;
+  /* As high as the address beside it. */
+  align-self: stretch;
   gap: 6px;
 }
 .sh-url .button svg {

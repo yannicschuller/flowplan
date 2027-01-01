@@ -37,9 +37,21 @@
 .record-feed-day li + li {
   margin-top: 4px;
 }
-/* Comments inside "Alles" keep their own look, closer together. */
+/* Comments inside "Verlauf" keep their own look, closer together, their name
+   and time in the columns of the entries. */
 .record-feed-day li > .comment {
+  gap: 6px;
   margin: 8px 0 10px;
+}
+.record-feed-day li > .comment > .avatar {
+  width: 20px;
+  height: 20px;
+}
+/* As high as the name's line, so both stand on one baseline. */
+.record-feed-day li > .comment > div > small {
+  float: right;
+  margin-left: 8px;
+  line-height: calc(1.5 * var(--text-base));
 }
 .activity-entry {
   display: grid;
@@ -50,12 +62,16 @@
   line-height: 1.45;
   color: var(--secondary);
 }
+/* Centred on a line of text of its own (the zero-width space), whose baseline
+   is the one of the name beside it, also where chips make that line taller. */
 .activity-icon {
   display: inline-flex;
-  align-self: start;
+  align-items: center;
   justify-content: center;
-  padding-top: 2px;
   color: var(--muted);
+}
+.activity-icon::before {
+  content: "\200b";
 }
 .activity-line {
   min-width: 0;
@@ -65,19 +81,21 @@
   color: var(--text);
   font-weight: 600;
 }
+/* The gap to the change after it stays behind when that wraps. */
 .activity-field {
+  margin-right: 6px;
   color: var(--text);
 }
+/* On the baseline of the name, whether a value is text or a chip. */
 .activity-change {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
-  margin-left: 6px;
-  vertical-align: bottom;
 }
 .activity-change > svg {
   flex: none;
+  align-self: center;
   color: var(--muted);
 }
 .activity-change .tags {
@@ -87,9 +105,13 @@
 }
 .activity-text {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 3px;
   color: var(--text);
+}
+.activity-text > svg {
+  flex: none;
+  align-self: center;
 }
 .activity-empty {
   font-style: italic;

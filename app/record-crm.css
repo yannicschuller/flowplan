@@ -71,11 +71,13 @@ div.record-mail-open {
   background: transparent;
   cursor: default;
 }
+/* As high as the subject's line, whatever the text's size. */
 .record-mail-dir {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   align-self: start;
-  padding-top: 3px;
+  height: 1.5em;
   color: var(--muted);
 }
 .record-mail-text {
@@ -165,10 +167,14 @@ div.record-mail-open {
 .record-history .record-mail-locked {
   margin: 0 0 var(--space-3);
 }
+/* Pencil and bin level with the entry's first line: on its baseline (the
+   zero-width space stands for a text of their own), their greater height
+   above the line and in the entry's own height below it. */
 .history-manual {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-1);
+  min-height: var(--control-sm);
 }
 .history-manual > .history-entry {
   flex: 1 1 auto;
@@ -177,7 +183,13 @@ div.record-mail-open {
 .history-actions {
   display: inline-flex;
   flex: none;
+  align-items: center;
   gap: 2px;
+  margin-block: -8px;
+  font-size: var(--text-sm);
+}
+.history-actions::before {
+  content: "\200b";
 }
 .history-text {
   display: block;
@@ -187,9 +199,12 @@ div.record-mail-open {
 .history-done {
   text-decoration: line-through;
 }
-.record-mail-open.history-mail {
-  width: 100%;
-  padding-left: 0;
+/* Icon and text in the columns of the other entries; what lights up under
+   the pointer reaches out by the mail's own padding. */
+.record-history .record-mail-open {
+  width: calc(100% + 2 * var(--space-2));
+  gap: 6px;
+  margin-inline: calc(-1 * var(--space-2));
   font-size: var(--text-sm);
 }
 .history-add {

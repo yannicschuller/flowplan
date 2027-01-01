@@ -97,7 +97,8 @@
 }
 .comment-margin-collapse {
   position: absolute;
-  top: 6px;
+  /* On one line with "Copy comment link". */
+  top: 11px;
   right: 6px;
   width: 26px;
   height: 26px;
@@ -379,7 +380,7 @@
 }
 .comment-popover-close {
   position: absolute;
-  top: 6px;
+  top: 11px;
   right: 6px;
   z-index: 2;
   width: 26px;
@@ -439,12 +440,22 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
   width: var(--control-touch);
   height: var(--control-touch);
 }
+.comment-popover-sheet .comment-popover-body {
+  margin-inline-start: -16px;
+  padding-inline-start: 16px;
+}
 .comment-popover-sheet .comment-popover-body > .inline-comment-actions:first-of-type {
   padding-right: 0;
 }
 .comment-popover-sheet .comment-popover-body > .inline-comment-actions:first-of-type :is(.confirm-button, .comment-color-toggle) {
   width: var(--control-touch);
   height: var(--control-touch);
+}
+/* Its symbol in the middle of its area, as the colour's: at the left edge of
+   the text, and the button after it as near as the one before the colour. */
+.comment-popover-sheet .comment-popover-body > .inline-comment-actions:first-of-type .confirm-button {
+  justify-content: center;
+  margin-inline-start: calc((1em - var(--control-touch)) / 2);
 }
 /* Copying the link is the symbol alone here (its name stays for screen
    readers), so the row holds in one line. */

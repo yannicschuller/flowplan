@@ -10,9 +10,15 @@
   box-shadow: 0 16px 40px var(--shade-35);
   overscroll-behavior: contain;
   font-size: var(--text-base);
+  /* A shade at the lower edge while the panel goes on below it. */
+  --panel-bg: var(--bg);
+  background:
+    linear-gradient(var(--panel-bg), var(--panel-bg)) bottom / 100% 16px no-repeat local,
+    linear-gradient(to top, var(--shade-16), transparent) bottom / 100% 16px no-repeat scroll,
+    var(--panel-bg);
 }
 [data-theme="dark"] .ink-menu.ink-panel {
-  background: var(--surface);
+  --panel-bg: var(--surface);
 }
 .ink-panel:focus {
   outline: none;

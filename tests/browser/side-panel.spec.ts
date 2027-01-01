@@ -336,14 +336,22 @@ test("phones: a long press on a PDF opens the menu, the panel is a bottom sheet"
   await expect(tools).toHaveCount(3);
   for (const size of await tools.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))) expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
   // Writing on it, on from the start: the row's end (versions, save) stays,
-  // the tools before it fade while more follow, and one pressed half under it
-  // comes out whole.
+  // the tools before it fade while more follow, and the chosen pen or one
+  // pressed half under it comes out whole.
   await expect(panel.getByRole("button", { name: "Anmerken", exact: true })).toHaveAttribute("aria-pressed", "true");
   const ink = panel.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
   await expect(ink).toHaveAttribute("data-more-end", "");
   const favourite = ink.getByRole("button", { name: /^Lieblingsstift 1:/ });
   const hidden = () => favourite.evaluate((el) => el.getBoundingClientRect().right - el.closest(".ink-toolbar")!.querySelector(".ink-end")!.getBoundingClientRect().left);
+  await expect(favourite).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(hidden).toBeLessThanOrEqual(0);
+  await ink.evaluate((el) => el.scrollTo(0, 0));
   expect(await hidden()).toBeGreaterThan(0);
+  // A tool that is pressed stays where it is: pressed again it opens its settings.
+  const marker = ink.getByRole("radio", { name: "Textmarker" });
+  await marker.tap();
+  await expect(marker).toBeChecked();
+  expect(await ink.evaluate((el) => el.scrollLeft)).toBe(0);
   await favourite.dispatchEvent("click");
   expect(await hidden()).toBeLessThanOrEqual(0);
   await ink.evaluate((el) => el.scrollTo(el.scrollWidth, 0));

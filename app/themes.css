@@ -6,7 +6,7 @@
 .theme-list {
   list-style: none;
   margin: 0;
-  padding: var(--space-2) var(--space-5) var(--space-3);
+  padding: var(--space-2) var(--card-inset) var(--space-3);
   display: grid;
   gap: var(--space-2);
 }
@@ -21,7 +21,7 @@
 }
 .theme-card.active {
   border-color: var(--blue);
-  box-shadow: 0 0 0 1px var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
 .theme-card-text {
   display: flex;
@@ -41,7 +41,7 @@
   gap: 2px;
 }
 .theme-list-actions {
-  padding: 0 var(--space-5) var(--space-5);
+  padding: 0 var(--card-inset) var(--space-5);
 }
 @media (max-width: 767.98px) {
   .theme-card {
@@ -58,7 +58,7 @@
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
   gap: var(--space-5);
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--space-4) var(--card-inset) var(--space-5);
   align-items: start;
 }
 @media (max-width: 1100px) {

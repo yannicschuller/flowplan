@@ -44,6 +44,9 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await add.getByRole("combobox", { name: "Knoten suchen" }).press("Enter");
   const panel = page.locator(".wf-panel");
   await expect(panel.getByRole("heading", { name: "Neue Seite" })).toBeVisible();
+  // Text fields and choices in the panel are equally high.
+  const heights = await panel.evaluate((el) => [el.querySelector('input[type="text"], input:not([type])')!, el.querySelector(".fp-select")!].map((field) => field.getBoundingClientRect().height));
+  expect(Math.abs(heights[0] - heights[1]), String(heights)).toBeLessThanOrEqual(1);
   await panel.getByLabel("Wo", { exact: true }).selectOption("below");
   await panel.getByLabel("Seite", { exact: true }).selectOption(overview);
   await panel.getByLabel("Bezeichnung").fill("Neue Compose-Seite");
@@ -491,6 +494,13 @@ test("the side panel hides neither the opened step nor the next one, and nothing
   await start.click();
   await expect(page.locator(".wf-panel").getByRole("heading", { name: "Start" })).toBeVisible();
   expect(await settled()).toBe(before);
+  // The last step, opened first: the one before it stays in view as well.
+  await page.reload();
+  await open(page, workflow);
+  await after.click();
+  const panel = page.locator(".wf-panel");
+  await expect(panel.getByRole("heading", { name: "Danach" })).toBeVisible();
+  await expect.poll(clear).toBe(true);
 });
 
 test.describe("time zone", () => {

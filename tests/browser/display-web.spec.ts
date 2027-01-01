@@ -201,6 +201,10 @@ test("a dashboard: a tile's caption stays in its tile, the page number below the
   expect(caption.x).toBeGreaterThanOrEqual(tile.x);
   expect(caption.x + caption.width).toBeLessThanOrEqual(tile.x + tile.width);
   expect(caption.y + caption.height).toBeLessThanOrEqual(tile.y + tile.height);
+  // The numbers of neighbouring tiles on one height, with and without a caption.
+  const middle = ({ y, height }: { y: number; height: number }) => y + height / 2;
+  const value = async (title: string) => middle(await box(scene(page).locator(".tile", { hasText: title }).locator(".value")));
+  expect(Math.abs((await value("Revenue in March")) - (await value("Open requests")))).toBeLessThanOrEqual(1);
   const last = await box(scene(page).locator(".tile", { hasText: "Next deals" }));
   expect((await box(scene(page).getByText("1 of 2"))).y).toBeGreaterThan(last.y + last.height);
   const shown = await scene(page).locator(".grid-table .body .tr:visible").count();

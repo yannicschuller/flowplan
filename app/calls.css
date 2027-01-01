@@ -1102,6 +1102,8 @@
   padding: 9px 6px 8px;
   border: 0;
   border-bottom: 2px solid transparent;
+  /* The line of the chosen tab is straight. */
+  border-radius: 0;
   background: none;
   color: var(--muted);
   font: inherit;

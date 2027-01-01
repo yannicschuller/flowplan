@@ -333,11 +333,12 @@
   outline-offset: 4px;
   border-radius: var(--radius-md);
 }
-.study-front .study-text {
+/* .study-speak, beside the text: in the middle of its first line. */
+.study-front :is(.study-text, .study-speak) {
   font-size: var(--display-md);
   line-height: 1.35;
 }
-.study-back .study-text {
+.study-back :is(.study-text, .study-speak) {
   font-size: var(--text-xl);
   line-height: 1.45;
 }
@@ -346,7 +347,7 @@
   white-space: pre-wrap;
 }
 /* A revealed cloze card: its text in the question's size, so it stays. */
-.study-front.study-back .study-text {
+.study-front.study-back :is(.study-text, .study-speak) {
   font-size: var(--display-md);
   line-height: 1.35;
 }
@@ -614,13 +615,13 @@
     min-height: auto;
     padding: 22px 18px 24px;
   }
-  .study-front .study-text {
+  .study-front :is(.study-text, .study-speak) {
     font-size: var(--text-xl);
   }
-  .study-back .study-text {
+  .study-back :is(.study-text, .study-speak) {
     font-size: var(--text-lg);
   }
-  .study-front.study-back .study-text {
+  .study-front.study-back :is(.study-text, .study-speak) {
     font-size: var(--text-xl);
   }
   .study-rate kbd,
@@ -1403,6 +1404,12 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* How many more there are: a row below the last, at the decks' names
+   (6 px, an icon of 15 px, 9 px). */
+.home-study-decks + .home-foot {
+  margin: 6px 0 var(--space-1);
+  padding-inline-start: 30px;
+}
 .home-study-start {
   margin-top: 8px;
   align-self: flex-start;
@@ -1591,7 +1598,7 @@
   user-select: none;
 }
 .occlusion-edit-mask.selected .occlusion-number {
-  fill: var(--white);
+  fill: var(--paint-red-25);
 }
 .occlusion-draft {
   fill: var(--occlusion-asked);
@@ -1642,9 +1649,21 @@ polyline.occlusion-draft {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 8px 10px 10px;
+  /* Above, the name on the frame is the room. */
+  padding: 0 10px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+@media (pointer: coarse) {
+  /* Rows of 44 px need no gap. */
+  .occlusion-mode {
+    gap: 0;
+  }
+}
+/* The browser leaves 3 px above a radio button only, which put the circle
+   below the middle of its text. */
+.occlusion-mode input {
+  margin-block: 0;
 }
 .occlusion-mode legend {
   padding: 0 4px;
@@ -1723,7 +1742,7 @@ polyline.occlusion-draft {
 }
 .occlusion-list li.selected .occlusion-badge {
   background: var(--occlusion-asked);
-  color: var(--white);
+  color: var(--paint-red-25);
 }
 .occlusion-alt {
   display: grid;
@@ -1854,7 +1873,7 @@ polyline.occlusion-draft {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  width: min(720px, calc(100% - 28px));
+  width: min(720px, calc(100% - 32px));
   margin: 8px auto 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -2185,9 +2204,18 @@ body:has(.modal.study-over) .modal-overlay {
   flex: 1 1 200px;
   min-width: 0;
 }
-/* "Columns": as high as the fields beside it. */
+/* "Columns": as high as the fields beside it, its arrow as small as theirs. */
 .study-list-tools > .button {
   align-self: stretch;
+}
+.study-list-tools > .button > svg + svg {
+  width: 13px;
+  height: 13px;
+}
+@media (pointer: coarse) {
+  .study-list-tools > .button {
+    min-height: var(--control-touch);
+  }
 }
 .study-list-bulk {
   display: flex;
@@ -2232,6 +2260,14 @@ body:has(.modal.study-over) .modal-overlay {
 .study-list-actions {
   width: 40px;
   text-align: right;
+}
+/* The "…" in the middle of the row's first line. */
+@media (min-width: 601px) {
+  .study-list-actions > .icon-button {
+    display: flex;
+    margin-block: calc((1lh - 30px) / 2);
+    margin-inline-start: auto;
+  }
 }
 .study-list-more {
   margin-top: 10px;
@@ -2284,6 +2320,8 @@ body:has(.modal.study-over) .modal-overlay {
 .study-speak:has(+ .study-text) {
   position: absolute;
   right: 0;
+  align-items: center;
+  height: 1lh;
   margin: 0;
 }
 .study-speak + .study-text {

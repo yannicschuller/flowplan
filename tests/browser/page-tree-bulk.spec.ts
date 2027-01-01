@@ -78,6 +78,16 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
       return el.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
     });
   await expect.poll(covered).toBeLessThanOrEqual(0);
+  if (!mobile) {
+    // The actions take one line, or as many as the words need that all end
+    // at the same edge.
+    const ragged = await bar.locator(".page-selection-actions").evaluate((el) => {
+      const boxes = [...el.children].map((button) => button.getBoundingClientRect());
+      const ends = boxes.map((box) => Math.max(...boxes.filter((other) => other.top < box.bottom && other.bottom > box.top).map((other) => other.right)));
+      return ends.filter((end) => Math.abs(end - el.getBoundingClientRect().right) > 1).length;
+    });
+    expect(ragged).toBe(0);
+  }
   await page.screenshot({
     path: `test-results/page-tree-verification/${testInfo.project.name}-selection.png`,
   });

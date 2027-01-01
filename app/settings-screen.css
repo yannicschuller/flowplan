@@ -1635,9 +1635,6 @@
   margin-bottom: 0;
 }
 @media (max-width: 640px) {
-  .settings-tabs {
-    margin-inline: -2px;
-  }
   .settings-tabs [role="tab"] {
     padding: 0 12px;
   }

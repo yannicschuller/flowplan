@@ -29,7 +29,7 @@ import {
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { isTrigger } from "@/lib/workflows/catalog";
-import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
+import { incoming, nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
 import { viewBesidePanel } from "@/lib/workflows/panel-view";
 import { displayContext, issuesOf, nodeSummary, orderedNodes, portLabel, typeName, worstLevel, type Issue, type Workspace, useStableT } from "./model";
 import { NodeCard, inlineNodes, type CardNode } from "./node-card";
@@ -259,8 +259,9 @@ function Flow(props: CanvasProps) {
     fitted.current = true;
     void flow.fitView({ padding: 0.25, maxZoom: 1.1, duration: 0 }).then(() => setReady(true));
   }, [nodes, flow]);
-  // The side panel covers the opened step or the one after it: the canvas gives
-  // way, once per opened step and never under a step that is being dragged.
+  // The side panel covers the opened step or the one after it (the one before
+  // it, where nothing follows): the canvas gives way, once per opened step and
+  // never under a step that is being dragged.
   const [dragging, setDragging] = useState(false);
   const shown = useRef<string | null>(null);
   useEffect(() => {
@@ -275,7 +276,7 @@ function Flow(props: CanvasProps) {
     if (!panel || !step) return;
     shown.current = selected;
     const node = graph.nodes.find((n) => n.id === selected);
-    const next = node && nodePorts(node).flatMap((port) => outgoing(graph, selected, port))[0]?.to.node;
+    const next = (node && nodePorts(node).flatMap((port) => outgoing(graph, selected, port))[0]?.to.node) ?? incoming(graph, selected)[0]?.from.node;
     const canvas = wrapper.current!.getBoundingClientRect();
     const view = flow.getViewport();
     const to = viewBesidePanel(view, canvas, { left: panel.left - canvas.left, width: panel.width }, step, box(next));
