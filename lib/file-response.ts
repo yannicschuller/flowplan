@@ -1,4 +1,5 @@
 import { contentKey, contentSource } from "./storage";
+import { BODY_LENGTH_HEADER, bodyLength } from "./body-length";
 import { open, readFile, stat } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "./image-view";
 import { drawImageView, MAX_REQUEST_VIEW_PIXELS, viewableMime } from "./image-view-render";
@@ -28,7 +29,7 @@ function tagNamed(header: string | null, tag: string) {
 }
 // The 304 for a file the browser has (same headers as the full answer, no body).
 function notModified(headers: Record<string, string>) {
-  const { "Content-Length": _length, "Content-Range": _range, ...rest } = headers;
+  const { "Content-Length": _length, [BODY_LENGTH_HEADER]: _own, "Content-Range": _range, ...rest } = headers;
   return new Response(null, { status: 304, headers: rest });
 }
 
@@ -97,7 +98,7 @@ export async function fileResponse(
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
         "Cross-Origin-Resource-Policy": "same-origin",
-        "Content-Length": String(picture.bytes.length),
+        ...bodyLength(picture.bytes.length),
       };
       return new Response(req.method === "HEAD" ? null : new Uint8Array(picture.bytes), { headers });
     }
@@ -121,7 +122,7 @@ export async function fileResponse(
     const small = await smallPicture(content, edge, req.signal);
     // Nobody waits for it any more.
     if (!small && req.signal?.aborted) return new Response(null, { status: 499 });
-    if (small) return new Response(req.method === "HEAD" ? null : new Uint8Array(small), { headers: { ...headers, "Content-Length": String(small.length) } });
+    if (small) return new Response(req.method === "HEAD" ? null : new Uint8Array(small), { headers: { ...headers, ...bodyLength(small.length) } });
   }
   let handle;
   // A new container (or another instance) may not have the file yet; the
@@ -182,7 +183,7 @@ export async function fileResponse(
       status = 206;
       headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
     }
-    headers["Content-Length"] = String(Math.max(0, end - start + 1));
+    Object.assign(headers, bodyLength(Math.max(0, end - start + 1)));
     if (req.method === "HEAD") return new Response(null, { status, headers });
     if (end < start) return new Response(new Uint8Array(0), { status, headers });
     // Streamed from the disk: long recordings and videos are never read

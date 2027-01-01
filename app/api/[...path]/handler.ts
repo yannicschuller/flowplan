@@ -1,4 +1,5 @@
 import { ACCOUNT_CHANGED, otherAccount } from "@/lib/account-header";
+import { bodyLength } from "@/lib/body-length";
 import { currentRequestId, serverError } from "@/lib/request-context";
 import { RepositoryTaken } from "@/lib/issue-sync";
 import { requireModule } from "@/lib/instance-modules";
@@ -1909,7 +1910,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return new Response(new Uint8Array(file.data), {
         headers: {
           "Content-Type": file.mime,
-          "Content-Length": String(file.data.length),
+          ...bodyLength(file.data.length),
           "Cache-Control": "private, max-age=604800, immutable",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",

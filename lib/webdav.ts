@@ -25,6 +25,7 @@
 //     refused: programs that compare both sides would copy it again and
 //     again, or delete what they do not recognise.
 import { copyFile, link, open, writeFile } from "node:fs/promises";
+import { bodyLength } from "./body-length";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
@@ -462,7 +463,7 @@ async function read(ctx: Context) {
   if (spot.kind === "root" || spot.kind === "space" || spot.kind === "folder") return plain(200, { "Content-Type": "text/plain; charset=utf-8" }, head ? null : `${await said(ctx, WEBDAV_TEXTS.drive)}\n`);
   if (spot.kind === "scratch") {
     const data = spot.entry && (await scratchData(ctx.user.id, spot.path));
-    return data ? plain(200, { "Content-Type": "application/octet-stream", "Content-Length": String(data.length), ETag: etagAt(spot)!, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff" }, head ? null : (new Uint8Array(data) as unknown as string)) : refuse(404);
+    return data ? plain(200, { "Content-Type": "application/octet-stream", ...bodyLength(data.length), ETag: etagAt(spot)!, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff" }, head ? null : (new Uint8Array(data) as unknown as string)) : refuse(404);
   }
   const source = (await sourceOf(spot)) ?? refuse(404);
   if (spot.kind !== "file" && spot.kind !== "former") return refuse(404);

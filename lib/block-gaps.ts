@@ -7,10 +7,12 @@
 //   empty paragraph there;
 // - ↑/↓/←/→ reach those gaps as a gap cursor (ProseMirror's, part of the
 //   StarterKit), and typing or ↵ there starts a paragraph;
-// - ↵ on a selected image, table or embed adds a paragraph after it.
+// - ↵ on a selected image, table or embed adds a paragraph after it;
+// - a file that was just put in does not stay selected (caretBelow): the
+//   next letter typed would replace it.
 import { Extension } from "@tiptap/core";
 import { GapCursor } from "@tiptap/pm/gapcursor";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { ResolvedPos } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 
@@ -45,6 +47,20 @@ export function paragraphOnEnter(state: EditorState) {
   if (!paragraph || !$after.parent.canReplaceWith($after.index(), $after.index(), paragraph)) return null;
   const tr = state.tr.insert(selection.to, paragraph.create());
   return tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView();
+}
+// After a file was put in (a picture, a recording, a PDF): the caret goes
+// below it, where one writes next – into the text that follows, else to the
+// gap after it (typing there starts a paragraph).
+export function caretBelow(tr: Transaction) {
+  const { selection } = tr;
+  if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !selection.node.isAtom) return true;
+  const $after = tr.doc.resolve(selection.to);
+  if (gapValid($after)) tr.setSelection(new GapCursor($after));
+  else {
+    const below = Selection.findFrom($after, 1, true);
+    if (below) tr.setSelection(below);
+  }
+  return true;
 }
 // How close to the edge of a block a click counts as "between" when the
 // block touches its neighbour (no margin to click into).

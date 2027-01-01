@@ -23,6 +23,7 @@
 // Mails keep the instance's name: they are sent for an account, not for
 // the address it was on.
 import { z } from "zod";
+import { bodyLength } from "./body-length";
 import { createHash } from "node:crypto";
 import { all, audit, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -114,7 +115,7 @@ export function brandAssetResponse(file: { mime: string; data: Buffer; version: 
   return new Response(new Uint8Array(file.data), {
     headers: {
       "Content-Type": file.mime,
-      "Content-Length": String(file.data.length),
+      ...bodyLength(file.data.length),
       "Cache-Control": requested === file.version ? "public, max-age=31536000, immutable" : "public, max-age=300",
       "X-Content-Type-Options": "nosniff",
       // An SVG opened on its own: no script, nothing loaded, its own styles only.

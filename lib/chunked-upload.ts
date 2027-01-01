@@ -31,7 +31,9 @@
 //   digest (a JavaScript SHA-256 costs seconds per GB on a phone).
 // - At most MAX_OPEN_UPLOADS unfinished uploads per person and, together,
 //   no more than the route allows; unfinished ones are swept after six
-//   hours (on every start), like the import staging. A start counts, checks
+//   hours (on every start), like the import staging. One that got nothing
+//   for half an hour (a closed tab, a lost connection) makes room when a new
+//   one would be refused. A start counts, checks
 //   and writes its meta.json under a lock per person (lockFor in a
 //   transaction: an advisory lock on PostgreSQL, the single writer on
 //   SQLite), so parallel starts – also on other instances – take turns. No
@@ -54,6 +56,8 @@ export const MIN_PART_BYTES = MB;
 export const CHUNKED_THRESHOLD = 64 * MB;
 export const MAX_OPEN_UPLOADS = 3;
 export const KEEP_MS = 6 * 3600e3;
+// Far longer than a part takes on a slow line.
+export const IDLE_MS = 30 * 60_000;
 // The pieces of a part in the bucket (cluster mode).
 const PIECE_BYTES = 16 * MB;
 
@@ -134,9 +138,11 @@ export async function sweepChunkedUploads(now = Date.now()) {
 // The person's unfinished uploads. On disk read synchronously: the start
 // counts them inside a transaction, which on SQLite holds the one
 // connection and must not wait for I/O.
+// `at`: when it last got something.
+type OpenUpload = UploadMeta & { at: number };
 function openOnDisk(userId: string, now: number) {
   const prefix = `${owner(userId)}-`;
-  const out: UploadMeta[] = [];
+  const out: OpenUpload[] = [];
   let names: string[] = [];
   try {
     names = readdirSync(root());
@@ -148,7 +154,7 @@ function openOnDisk(userId: string, now: number) {
       try {
         const dir = resolve(root(), name);
         const at = Math.max(statSync(dir).mtimeMs, ...readdirSync(dir).map((file) => statSync(resolve(dir, file)).mtimeMs));
-        if (now - at <= KEEP_MS) out.push(JSON.parse(readFileSync(resolve(dir, "meta.json"), "utf8")) as UploadMeta);
+        if (now - at <= KEEP_MS) out.push({ ...(JSON.parse(readFileSync(resolve(dir, "meta.json"), "utf8")) as UploadMeta), at });
       } catch {
         /* removed meanwhile, or not yet written */
       }
@@ -157,11 +163,11 @@ function openOnDisk(userId: string, now: number) {
 export async function openUploads(userId: string, now = Date.now()) {
   if (!stagingInBucket()) return openOnDisk(userId, now);
   const prefix = `${owner(userId)}-`;
-  const out: UploadMeta[] = [];
+  const out: OpenUpload[] = [];
   for (const folder of await area().folders("").catch(() => []))
     if (folder.name.startsWith(prefix) && now - folder.at <= KEEP_MS)
       try {
-        out.push(await readMeta(folder.name));
+        out.push({ ...(await readMeta(folder.name)), at: folder.at });
       } catch {
         /* removed meanwhile */
       }
@@ -201,11 +207,25 @@ export async function startUpload(
     // In the bucket (cluster mode: PostgreSQL) the advisory lock is held
     // across the requests to it.
     const open = await openUploads(userId, now);
-    if (open.length >= MAX_OPEN_UPLOADS)
-      throw new HttpError(429, "Du hast schon drei unfertige Uploads. Warte, bis einer fertig ist, oder brich einen ab.");
-    if (open.filter((u) => restores(u) === restores(input)).reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
-      throw new HttpError(413, "Deine unfertigen Uploads sind zusammen zu groß. Warte, bis einer fertig ist, oder brich einen ab.");
-    await limits.room?.(open.filter((u) => u.purpose === "upload").reduce((sum, u) => sum + u.size, 0));
+    const check = async (open: OpenUpload[]) => {
+      if (open.length >= MAX_OPEN_UPLOADS)
+        throw new HttpError(429, "Du hast schon drei unfertige Uploads. Warte, bis einer fertig ist, oder brich einen ab.");
+      if (open.filter((u) => restores(u) === restores(input)).reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
+        throw new HttpError(413, "Deine unfertigen Uploads sind zusammen zu groß. Warte, bis einer fertig ist, oder brich einen ab.");
+      await limits.room?.(open.filter((u) => u.purpose === "upload").reduce((sum, u) => sum + u.size, 0));
+    };
+    try {
+      await check(open);
+    } catch (refusal) {
+      // Left behind by a closed tab or a lost connection: they make room.
+      const idle = open.filter((u) => now - u.at > IDLE_MS && !busy.has(folderOf(userId, u.id)));
+      if (!idle.length) throw refusal;
+      await check(open.filter((u) => !idle.includes(u)));
+      for (const { id } of idle) {
+        if (stagingInBucket()) await area().remove(folderOf(userId, id));
+        rmSync(resolve(root(), folderOf(userId, id)), { recursive: true, force: true });
+      }
+    }
     return await createUpload(userId, input, fields, now);
   });
 }

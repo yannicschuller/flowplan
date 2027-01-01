@@ -217,6 +217,23 @@ test("the start asks for room with the bytes of the person's unfinished uploads 
   assert.equal((await openUploads(user)).length, 2);
 });
 
+test("uploads that got nothing for half an hour make room for a new one, those on their way do not", async () => {
+  const user = randomUUID();
+  for (let i = 0; i < 3; i++) await start(user, 5 * MB);
+  assert.equal(await status(start(user, MB)), 429);
+  const [first, second, third] = await openUploads(user);
+  const later = Date.now() + chunked.IDLE_MS + 60_000;
+  const again = () => startUpload(user, { purpose: "upload", name: "b", size: MB, type: "", fields: {}, partSize: MB }, limits(), later);
+  // One of them gets a part just now.
+  const touched = resolve(dir, "tmp", "uploads", readdirSync(resolve(dir, "tmp", "uploads")).find((name) => name.endsWith(first.id))!, "meta.json");
+  utimesSync(touched, later / 1000, later / 1000);
+  await again();
+  const left = (await openUploads(user, later)).map((u) => u.id);
+  assert.ok(left.includes(first.id));
+  assert.ok(!left.includes(second.id) && !left.includes(third.id));
+  assert.equal(left.length, 2);
+});
+
 test("unfinished uploads are swept after six hours", async () => {
   const user = randomUUID();
   const { id } = await start(user, 2 * MB);
@@ -301,7 +318,7 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
 }
 const memory = () => {
   const map = new Map<string, string>();
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), map };
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), key: (i: number) => [...map.keys()][i] ?? null, get length() { return map.size; }, map };
 };
 (globalThis as unknown as { __flowplanChunkedUpload?: unknown }).__flowplanChunkedUpload = { partSize: MB };
 
@@ -416,6 +433,33 @@ test("after a reload the same file continues its upload; refusals are answers; c
   await assert.rejects(uploadInParts(new File([data], "b"), { purpose: "upload", fields: {}, fetch: third.fetch, storage: null, signal: controller.signal, wait: async () => {} }));
   await new Promise((r) => setTimeout(r, 50));
   assert.ok(third.calls.some((c) => c.startsWith("DELETE")));
+});
+
+test("uploads given up for a lost connection make room for the next file", async () => {
+  const user = randomUUID();
+  const storage = memory();
+  const send = (name: string, fetch: typeof globalThis.fetch) => uploadInParts(new File([randomBytes(MB + 1)], name), { purpose: "upload", fields: {}, fetch, storage, wait: async () => {} });
+  const lost = server(user, { failPut: () => "error" });
+  for (const name of ["a", "b", "c"]) await assert.rejects(send(name, lost.fetch), TypeError);
+  assert.equal((await openUploads(user)).length, 3);
+  const online = server(user);
+  assert.equal((await send("d", online.fetch)).status, 200);
+  assert.equal(online.calls.filter((c) => c.startsWith("DELETE")).length, 3);
+  assert.equal((await openUploads(user)).length, 0);
+  assert.equal(storage.map.size, 0);
+  // Three really on their way: the fourth is refused, they go on.
+  const answers: (() => void)[] = [];
+  const slow = server(user);
+  const held = (async (input: string, init?: RequestInit) => {
+    if (init?.method === "PUT") await new Promise<void>((done) => answers.push(done));
+    return await slow.fetch(input, init);
+  }) as typeof globalThis.fetch;
+  const three = ["e", "f", "g"].map((name) => send(name, held));
+  while (answers.length < 3) await new Promise((done) => setTimeout(done, 5));
+  assert.equal((await send("h", online.fetch)).status, 429);
+  const going = setInterval(() => answers.splice(0).forEach((done) => done()), 5);
+  assert.deepEqual((await Promise.all(three)).map((r) => r.status), [200, 200, 200]);
+  clearInterval(going);
 });
 
 test("cancelled during the pause before a part goes out again: over at once", { timeout: 30_000 }, async (t) => {

@@ -8,6 +8,7 @@
 // (data:) and its own styles. Who may see it is decided by the caller
 // with the download's own checks (lib/file-access.ts, lib/publication.ts).
 import { open } from "node:fs/promises";
+import { bodyLength } from "./body-length";
 import { HttpError } from "./auth";
 import { contentSource } from "./storage";
 import { HTML_PREVIEW_LIMIT, isHtmlName } from "./html-files";
@@ -111,7 +112,7 @@ export async function htmlPreviewResponse(
     return new Response(head ? null : new Uint8Array(bytes), {
       headers: {
         "Content-Type": `text/html; charset=${htmlCharset(bytes)}`,
-        "Content-Length": String(head ? size : bytes.length),
+        ...bodyLength(head ? size : bytes.length),
         "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
         "Content-Security-Policy": scripts ? HTML_PREVIEW_SCRIPTS_CSP : HTML_PREVIEW_CSP,
         [HTML_PREVIEW_SCRIPTS_HEADER]: allowed ? "allowed" : "off",

@@ -132,7 +132,7 @@ import {
   applyBlockChange,
   moveSelectedBlock,
 } from "@/lib/block-shortcuts";
-import { BlockGaps } from "@/lib/block-gaps";
+import { BlockGaps, caretBelow } from "@/lib/block-gaps";
 import { TextTurnShortcut, turnIntoText } from "@/lib/block-turn";
 import { useCanCreatePages } from "./create-rights";
 import { readTable, tableTitle } from "@/lib/table-read";
@@ -2597,7 +2597,7 @@ function DocumentEditor({
       beginUndoStep(editor.state);
       // Still where the file was dropped (or no placeholder): as before, at
       // the selection; moved on: at the placeholder, the caret stays.
-      if (at === null || (slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
+      if (at === null || (slot && placeholderAtCaret(editor.state, slot.id))) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr) && caretBelow(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       beginUndoStep(editor.state);
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
@@ -4858,7 +4858,7 @@ function DocumentEditor({
           onPick={(file) => {
             setMediaPicker(false);
             // The same block as an upload of the file (lib/file-blocks.ts).
-            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).run();
+            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).command(({ tr }) => caretBelow(tr)).run();
           }}
         />
       )}
