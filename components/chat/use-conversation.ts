@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
-import { firstStoredSeq, lastStoredSeq, mergeMessages, withChanges, withLatest, withNewer, withOlder, withWritten, type ChatMessage } from "@/lib/chat-client";
+import { firstStoredSeq, lastStoredSeq, mergeMessages, withChanges, withLatest, withNewer, withOlder, withWritten, unreadLine, type ChatMessage } from "@/lib/chat-client";
 import type { ChannelSummary } from "@/lib/chat";
 import type { ChatRefs } from "./chat-text";
 
@@ -32,7 +32,23 @@ async function fetchPage(channelId: string, params: Record<string, string>): Pro
   return await api<Page>(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`);
 }
 
-export function useConversation(channelId: string, around: number | null) {
+// The latest page, and with more unread than it holds the ones before it: the
+// conversation opens at the first unread message. Up to FIRST_PAGES more
+// requests; further back they come while scrolling up.
+const FIRST_PAGES = 2;
+async function fetchLatest(channelId: string, me: string): Promise<Page> {
+  let page = await fetchPage(channelId, { limit: "50" });
+  for (let i = 0; i < FIRST_PAGES && page.hasOlder && unreadLine(page.messages, page.channel.unread, me).left; i++) {
+    const first = firstStoredSeq(page.messages);
+    // Without an answer: what is there is shown, the rest comes while scrolling.
+    const older = first === null ? null : await fetchPage(channelId, { before: String(first), limit: "100" }).catch(() => null);
+    if (!older) break;
+    page = { ...page, messages: [...older.messages, ...page.messages], refs: mergeRefs(older.refs, page.refs), hasOlder: older.hasOlder };
+  }
+  return page;
+}
+
+export function useConversation(channelId: string, around: number | null, me: string) {
   const [state, setState] = useState<Conversation>(EMPTY);
   const current = useRef(state);
   current.current = state;
@@ -46,7 +62,7 @@ export function useConversation(channelId: string, around: number | null) {
     setState(EMPTY);
     // -1: the place of a linked message is still being looked up.
     if (around === -1) return;
-    void fetchPage(channelId, around !== null ? { before: String(around + 25), limit: "50" } : { limit: "50" })
+    void (around !== null ? fetchPage(channelId, { before: String(around + 25), limit: "50" }) : fetchLatest(channelId, me))
       .then((page) => {
         if (!alive) return;
         // Around a message far back: the rest up to now comes while scrolling down.
@@ -58,7 +74,7 @@ export function useConversation(channelId: string, around: number | null) {
     return () => {
       alive = false;
     };
-  }, [channelId, around, attempt]);
+  }, [channelId, around, attempt, me]);
 
   // What is new and what changed in the loaded window.
   const catchUp = useCallback(async () => {
