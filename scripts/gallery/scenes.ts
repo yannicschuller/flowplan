@@ -11407,19 +11407,21 @@ const dialogScenes: Scene[] = [
       },
     }),
   ),
-  ...(["picture", "shape"] as const).map(
+  // The arrow: its one measure, its length (#2099).
+  ...(["picture", "shape", "arrow"] as const).map(
     (id): Scene => ({
       id: `notebook-size-${id}`,
       group: "Dialogs",
-      title: `Notebook: More, over a ${id}`,
-      covers: [id === "picture" ? "components/ink/ink-picture.tsx" : "components/ink/shape-editor.tsx"],
+      title: id === "arrow" ? "Notebook: length and rotation of an arrow" : `Notebook: More, over a ${id}`,
+      covers: { picture: ["components/ink/ink-picture.tsx"], shape: ["components/ink/shape-editor.tsx"], arrow: ["components/size-dialog.tsx", "components/ink/ink-size-menu.tsx"] }[id],
       steps: async (page, ctx) => {
         const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
         const surface = (await (await ctx.api.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
-        const item =
-          id === "picture"
-            ? { id: "heart", type: "image", sticker: "heart", x: 160, y: 200, w: 120, h: 120 }
-            : { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [260, 250, 200, 100, 0] }, points: [160, 200, 0.5, 360, 200, 0.5, 360, 300, 0.5, 160, 300, 0.5, 160, 200, 0.5] };
+        const item = {
+          picture: { id: "heart", type: "image", sticker: "heart", x: 160, y: 200, w: 120, h: 120 },
+          shape: { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [260, 250, 200, 100, 0] }, points: [160, 200, 0.5, 360, 200, 0.5, 360, 300, 0.5, 160, 300, 0.5, 160, 200, 0.5] },
+          arrow: { id: "arrow", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "line", pts: [160, 200, 360, 200], arrow: "end" }, points: [160, 200, 0.5, 360, 200, 0.5] },
+        }[id];
         const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { [surface]: [item] } };
         const saved = await ctx.api.post(`/api/pages/${notebook}/ink?surface=${surface}`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
         if (!saved.ok()) throw new Error(await saved.text());
@@ -11430,7 +11432,12 @@ const dialogScenes: Scene[] = [
         await page.keyboard.press("l");
         await page.keyboard.press("Enter");
         await page.getByRole("toolbar", { name: id === "picture" ? "Sticker" : "Edit shape" }).getByRole("button", { name: "More", exact: true }).click();
-        await page.getByRole("menuitem", { name: "Size …" }).waitFor();
+        const size = page.getByRole("menuitem", { name: "Size …" });
+        await size.waitFor();
+        if (id === "arrow") {
+          await size.click();
+          await page.getByRole("spinbutton", { name: "Length" }).waitFor();
+        }
         await ctx.settle();
       },
     }),

@@ -171,6 +171,7 @@ test("notebook: a selection, a picture and a shape get their size and rotation a
         { id: "text", type: "text", color: "#1f1f1f", size: 20, x: 60, y: 60, text: "Zellen" },
         { id: "heart", type: "image", sticker: "heart", x: 60, y: 160, w: 80, h: 40 },
         { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [160, 350, 200, 100, 0] }, points: [60, 300, 0.5, 260, 300, 0.5, 260, 400, 0.5, 60, 400, 0.5, 60, 300, 0.5] },
+        { id: "arrow", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "line", pts: [60, 500, 160, 500], arrow: "end" }, points: [60, 500, 0.5, 160, 500, 0.5] },
       ],
     },
   };
@@ -180,7 +181,7 @@ test("notebook: a selection, a picture and a shape get their size and rotation a
   await expect(sheet.locator(".ink-strokes text")).toHaveCount(1, { timeout: 30_000 });
   const size = page.getByRole("dialog", { name: "Größe", exact: true });
   const field = (name: string) => size.getByLabel(name);
-  const open = async (bar: string) => {
+  const open = async (bar: string, first = "Breite") => {
     await page.keyboard.press("Enter");
     const more = sheet.getByRole("toolbar", { name: bar }).getByRole("button", { name: "Mehr", exact: true });
     await more.press("Enter");
@@ -194,7 +195,7 @@ test("notebook: a selection, a picture and a shape get their size and rotation a
     await page.keyboard.press("Enter");
     await expect(entry).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(field("Breite")).toBeFocused();
+    await expect(field(first)).toBeFocused();
   };
   await sheet.focus();
   await page.keyboard.press("l");
@@ -237,6 +238,16 @@ test("notebook: a selection, a picture and a shape get their size and rotation a
   await page.keyboard.press("Enter");
   await expect(sheet).toBeFocused();
   await expect.poll(async () => (await read(id)).notebook.sheets[0].ink.pages[surface].find((i: { id: string }) => i.id === "box").shape.box, { timeout: 15_000 }).toEqual([112, 350, 104, 100, 0]);
+
+  // An arrow is a line: its one measure is its length.
+  await open("Form bearbeiten", "Länge");
+  await expect(field("Länge")).toHaveValue("100");
+  await expect(field("Breite")).toHaveCount(0);
+  await expect(field("Höhe")).toHaveCount(0);
+  await page.keyboard.type("150");
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeFocused();
+  await expect.poll(async () => (await read(id)).notebook.sheets[0].ink.pages[surface].find((i: { id: string }) => i.id === "arrow").shape.pts, { timeout: 15_000 }).toEqual([60, 500, 210, 500]);
 });
 
 test("notebook: the overview's tools are in the Tab order, the menu key opens a sheet's menu", async ({ page }) => {
