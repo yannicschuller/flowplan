@@ -11,6 +11,7 @@ import { withPictureRoom } from "./published-pictures";
 import { publishedLibraryBlocks } from "./page-blocks-server";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
+import { withReadMemo } from "./read-memo";
 import type { ClockHours } from "./clock-pref";
 import { contentLocale, withContentLocale } from "./content-locale";
 import { ensureCatalog } from "./i18n-catalogs-server";
@@ -49,7 +50,7 @@ type PublicDocumentOptions = {
 export async function publicDocumentHtml(html: string, options: PublicDocumentOptions) {
   const locale = options.locale ?? contentLocale();
   await ensureCatalog(locale);
-  return await withContentLocale(locale, () => documentHtml(html, options));
+  return await withContentLocale(locale, () => withReadMemo(() => documentHtml(html, options)));
 }
 async function documentHtml(html: string, options: PublicDocumentOptions) {
   const { token, pages, page, row } = options;
@@ -57,5 +58,5 @@ async function documentHtml(html: string, options: PublicDocumentOptions) {
   const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);
   const drawn = await withInkPictures(shortShareLinks(withPublicPlugins(embedded, shown), token, options.customHost), page, row ? { row } : {});
   // Flowlets as their still pictures, last: nothing cleans or rewrites them.
-  return await withFlowletFigures(await withPictureRoom(drawn), { page, rowId: row });
+  return await withFlowletFigures(await withPictureRoom(drawn, token), { page, rowId: row });
 }

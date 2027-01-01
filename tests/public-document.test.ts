@@ -55,10 +55,13 @@ test("pictures of a published document keep their room, without anything about f
   const [free, sized, centred, cropped, unknown, secret] = [await file(other, [2000, 1500]), await file(other, [2000, 1500]), await file(other, [300, 200]), await file(other, [300, 200]), await file(other, null), await file(elsewhere, [1234, 567])];
   const body =
     `<img src="/api/files/${free}"><img src="/api/files/${sized}" width="400" alt='"/api/files/${secret}"'><img src="/api/files/${centred}" style="width:50%">` +
-    `<img src="/api/files/${cropped}" data-rotate="90"><img src="/api/files/${unknown}"><img src="/api/files/${secret}"><img src="https://example.org/x.png">`;
+    `<img src="/api/files/${cropped}" data-rotate="90"><img src="/api/files/${unknown}"><img src="/api/files/${secret}"><img src="https://example.org/x.png">` +
+    // Written by hand, as the published page would have it.
+    `<img src="/api/share/${token}/files/${secret}"><img src="/api/share/other/files/${free}">`;
   await run("INSERT INTO documents(page_id,state,html) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", other, new Uint8Array(), body);
   const html = await publicDocumentHtml(body, { token, pages: pages as Page[], page, plugins: new Set<string>(), customHost: false });
   const tags = html.match(/<img[^>]*>/g)!;
+  assert.equal(tags.length, 9);
   assert.match(tags[0], /style="width:2000px;aspect-ratio:auto 2000 \/ 1500"/);
   assert.match(tags[0], /data-thumb="aGFzaA=="/);
   // A width somebody set stays; only the height follows from it.

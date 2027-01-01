@@ -533,6 +533,14 @@ export async function publicFile(token: string, fileId: string) {
   }
   throw new HttpError(404, "Datei nicht veröffentlicht.");
 }
+// Whether a link serves a file, remembered for the request (lib/read-memo.ts).
+export const linkServesFile = async (token: string, fileId: string) =>
+  await memoized(`link-file:${token}:${fileId}`, () =>
+    publicFile(token, fileId).then(
+      () => true,
+      () => false,
+    ),
+  );
 // Whether a page of a link shows the file. The first question of a request
 // looks for this one file; from the second on (a gallery's cards, a page's
 // file list) the page is read once for all of them.
@@ -655,14 +663,7 @@ export async function publishedHtml(
   hidden?: Map<string, string>,
   // Whether the share serves a file (default: publicFile); callers that
   // publish many documents of one page pass a cached check.
-  served: (fileId: string) => Promise<boolean> = async (fileId) => {
-    try {
-      await publicFile(token, fileId);
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  served: (fileId: string) => Promise<boolean> = (fileId) => linkServesFile(token, fileId),
 ) {
   // Blocks that name a renamed file the link serves show its current name
   // (#1143, lib/file-live-names-server.ts).
