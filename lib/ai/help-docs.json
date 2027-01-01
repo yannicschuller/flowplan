@@ -19775,7 +19775,8 @@
     "web-push-keys.json Push-Schlüssel, falls nicht per Umgebung gesetzt",
     "secrets.key Schlüssel für gespeicherte Geheimnisse, nur ohne FLOWPLAN_ENCRYPTION_KEY und FLOWPLAN_SECRETS_KEY (Konfiguration)",
     "pre-restore-…, pre-move-… Vorheriger Stand nach einer Wiederherstellung bzw. einem Umzug; nach ein paar Tagen löschen",
-    "ocr/ Sprachdaten der Texterkennung, werden bei Bedarf neu angelegt"
+    "ocr/ Sprachdaten der Texterkennung, werden bei Bedarf neu angelegt",
+    "tmp/small-pictures/ Kleine Fassungen von Bildern für Listen und Galerien (höchstens 512 MB, und höchstens ein Zehntel des freien Platzes). Werden bei Bedarf neu angelegt und gehören in keine Sicherung; löschen ist jederzeit möglich. {since=0.18.0}"
    ]
   },
   {
@@ -42817,7 +42818,8 @@
     "web-push-keys.json Push keys, unless set via the environment",
     "secrets.key Key for stored secrets, only without FLOWPLAN_ENCRYPTION_KEY and FLOWPLAN_SECRETS_KEY (Configuration)",
     "pre-restore-…, pre-move-… Previous state after a restore or a move; delete after a few days",
-    "ocr/ Language data for text recognition, recreated when needed"
+    "ocr/ Language data for text recognition, recreated when needed",
+    "tmp/small-pictures/ Small versions of pictures for lists and galleries (at most 512 MB, and at most a tenth of the free space). Made again when needed and not part of a backup; you can delete it at any time. {since=0.18.0}"
    ]
   },
   {

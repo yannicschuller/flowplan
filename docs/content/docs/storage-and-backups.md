@@ -18,6 +18,7 @@ Alle Daten liegen in einem Verzeichnis. Mit einem S3-Speicher werden Dateien ges
 | `secrets.key` | Schlüssel für gespeicherte Geheimnisse, nur ohne `FLOWPLAN_ENCRYPTION_KEY` und `FLOWPLAN_SECRETS_KEY` ([Konfiguration](/configuration-storage#gespeicherte-geheimnisse)) |
 | `pre-restore-…`, `pre-move-…` | Vorheriger Stand nach einer Wiederherstellung bzw. einem [Umzug](/move-instance); nach ein paar Tagen löschen |
 | `ocr/` | Sprachdaten der Texterkennung, werden bei Bedarf neu angelegt |
+| `tmp/small-pictures/` | Kleine Fassungen von Bildern für Listen und Galerien (höchstens 512 MB, und höchstens ein Zehntel des freien Platzes). Werden bei Bedarf neu angelegt und gehören in keine Sicherung; löschen ist jederzeit möglich. {since=0.18.0} |
 
 ### Wie Flowplan die SQLite-Datei nutzt {since=0.11.0}
 
