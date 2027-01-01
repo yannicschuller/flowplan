@@ -569,7 +569,7 @@ test("a team's page: asked, agreed, booked with nobody named before, handed over
     await noOverflow(guest);
     await picture(guest, "2-public");
     // And on the appointment itself, while a time is chosen.
-    await guest.getByRole("link", { name: new RegExp(`Beratung ${tag}`) }).click();
+    await guest.getByRole("link", { name: /^Erstberatung/ }).click();
     await expect(guest.getByRole("region", { name: /^Mit (dabei sind|einer dieser Personen)$/ })).toContainText(mateName, { timeout: 30_000 });
     await noOverflow(guest);
     await picture(guest, "3-times");

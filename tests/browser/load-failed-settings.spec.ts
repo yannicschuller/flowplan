@@ -26,6 +26,9 @@ test("an instance section that cannot be loaded says so and loads on another try
   await page.goto("/#settings/instance/users");
   const failed = page.locator(".load-failed").first();
   await expect(failed).toContainText("Konnte nicht geladen werden.", { timeout: 30_000 });
+  // The page asks more than once when it opens: a late request must not load
+  // the list before the button does.
+  await page.waitForLoadState("networkidle");
   failing = false;
   await failed.getByRole("button", { name: "Erneut versuchen" }).click();
   await expect(page.locator(".settings-body").getByText("Alex Morgan").first()).toBeVisible();

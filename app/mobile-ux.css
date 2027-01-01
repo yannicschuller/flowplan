@@ -604,6 +604,10 @@ label.hit-check {
   .row-selection-controls > .hit-check {
     z-index: auto;
   }
+  /* … and keeps 22 px to the column's end, half of the area. */
+  .row-selection-controls {
+    gap: 3px;
+  }
   /* The empty part of the database's tool row lets taps through to the
      areas of the chips below it. */
   .toolbar-right {
