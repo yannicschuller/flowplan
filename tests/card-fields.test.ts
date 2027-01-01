@@ -2,7 +2,7 @@
 // value; empty ones and skipped ones take no slot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardFields, cardRows } from "../lib/card-fields";
+import { cardFields, cardRows, listFields } from "../lib/card-fields";
 import type { Field } from "../lib/types";
 
 const f = (id: string, type: Field["type"] = "text"): Field => ({ id, name: id, type });
@@ -46,4 +46,17 @@ test("card lines: relations, people, dates, then the rest; empty kinds take none
   );
   assert.deepEqual(cardRows([f("note")]).map((row) => row.kind), ["other"]);
   assert.deepEqual(cardRows([]), []);
+});
+
+test("a list's line keeps the properties placed before the title before it (#2074)", () => {
+  const list = (order: string[]) => order.map((id) => ({ id, name: id, type: "text" as const }));
+  const cells = { title: "T", icon: "I", note: "N", empty: "" };
+  const ids = (order: string[]) => {
+    const { before, after } = listFields(list(order), cells, "title");
+    return [before.map((f) => f.id), after.map((f) => f.id)];
+  };
+  assert.deepEqual(ids(["icon", "title", "empty", "note"]), [["icon"], ["note"]]);
+  assert.deepEqual(ids(["title", "icon", "note"]), [[], ["icon", "note"]]);
+  assert.deepEqual(ids(["empty", "title"]), [[], []]);
+  assert.deepEqual(ids(["icon", "note"]), [[], ["icon", "note"]], "without the title nothing is before it");
 });

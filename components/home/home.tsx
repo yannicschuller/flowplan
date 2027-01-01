@@ -25,6 +25,7 @@ import { ScreenHeading } from "../screen-heading";
 import { HOME_WIDGET_MODULE, moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { useMasonry } from "../use-masonry";
+import { openRecordOver } from "../record-over";
 
 const HomeEditor = dynamic(() => loadView(() => import("./home-editor")), { ssr: false });
 
@@ -193,7 +194,12 @@ export default function HomeScreen(props: HomeProps) {
     canCreate: props.canCreate,
     editing,
     data,
-    openPage: props.openPage,
+    // A record shows over the start page where its database opens records in
+    // the middle (#2075); a place inside it (a task's line) goes there.
+    openPage: (id, target) => {
+      if (target?.rowId && Object.keys(target).length === 2 && openRecordOver({ pageId: id, rowId: target.rowId })) return;
+      props.openPage(id, target);
+    },
     addPage: props.addPage,
     openCapture: props.openCapture,
     go: props.go,

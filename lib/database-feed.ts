@@ -4,6 +4,8 @@ export const feedSchema = z.object({
   showAuthor: z.boolean(),
   showDate: z.boolean(),
   showComments: z.boolean(),
+  // Two records side by side where there is room (#2073); missing: one.
+  columns: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 export type FeedConfig = z.infer<typeof feedSchema>;
 export const defaultFeed: FeedConfig = {

@@ -29,7 +29,7 @@ import { conversationOf, loadChatList, patchConversation, useChatList } from "./
 import { ThreadMessages } from "./thread-messages";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
-import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, firstUnread, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
+import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, unreadLine, unreadLineOlder, type ChatMessage, type UnreadLine } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -85,7 +85,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       alive = false;
     };
   }, [messageId]);
-  const conv = useConversation(channelId, targetReady ? target.seq : -1);
+  const conv = useConversation(channelId, targetReady ? target.seq : -1, me);
   const channel = conv.channel ?? conversationOf(ctx.workspaceId, channelId) ?? null;
   // A link into another workspace: the app follows, else nothing new would
   // arrive (its live signal is per workspace). Once per opened conversation,
@@ -151,12 +151,15 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   useEffect(() => setAnnounce(false), [channelId]);
 
   // The "Neu" line: fixed when the conversation opens (at a linked message
-  // further back, once the newest ones are there to count from).
-  const [newSince, setNewSince] = useState<string | null | undefined>(undefined);
-  useEffect(() => setNewSince(undefined), [channelId]);
+  // further back, once the newest ones are there to count from). With more
+  // unread than are loaded it moves up as the older ones come.
+  const [newLine, setNewLine] = useState<UnreadLine | undefined>(undefined);
+  const newSince = newLine?.at;
+  useEffect(() => setNewLine(undefined), [channelId]);
   useEffect(() => {
-    if (newSince === undefined && conv.loaded && !conv.hasNewer && conv.channel) setNewSince(firstUnread(conv.messages, conv.channel.unread, me));
-  }, [newSince, conv.loaded, conv.hasNewer, conv.channel, conv.messages, me]);
+    if (newLine) setNewLine(unreadLineOlder(newLine, conv.messages, me));
+    else if (conv.loaded && !conv.hasNewer && conv.channel) setNewLine(unreadLine(conv.messages, conv.channel.unread, me));
+  }, [newLine, conv.loaded, conv.hasNewer, conv.channel, conv.messages, me]);
 
   // Scrolling: to the target or the "Neu" line first, else to the end; the
   // end stays in view while one is there; older pages keep the place. The
@@ -388,7 +391,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       // From further back: on to the newest messages, where it stands.
       if (conv.hasNewer) void fromFurtherBack();
     }
-    setNewSince(null);
+    setNewLine({ at: null, left: 0 });
     try {
       const body = await contentOf(id, existing ? (existing.text ?? "") : text);
       const { message } = await inOrder(channelId, () =>

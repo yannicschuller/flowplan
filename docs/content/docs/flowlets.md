@@ -166,14 +166,14 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.ready` | Promise des Handshakes: `blockType`, `readOnly`, `grants`, `settings`, `context`, `bindings` (je Datenquelle `bound` und die zugeordneten `properties`), `data`. |
 | `flowlet.on("data" \| "context", fn)` | Zustand des Blocks woanders geändert; Thema, Kontrast oder Sprache geändert. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.state.get()`, `.set(data, text)`, `.patch(ops, text)` | Der Zustand des Blocks. `ops`: `{ op: "set" \| "delete" \| "merge", path: [...], value }`. `text` geht in die Suche. |
-| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
+| `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor, colors }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. `colors` nennt je Auswahl-Eigenschaft die Farbe der vorkommenden Werte (`{ kind: { Fest: "purple" } }`), im CSS `var(--fp-color-purple)`. {since=0.18.0} |
 | `flowlet.records.subscribe(source, query, fn)` | Wie `query`, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | Der geänderte oder neue Datensatz. |
 | `flowlet.emit(event, values)` | Meldet ein [Ereignis](/flowlet-development#ereignisse) an Workflows. |
 | `flowlet.live.send(data)`, `.on(fn)` | Mit Berechtigung `live`: eine kurze Nachricht an die anderen, die denselben Block offen haben; `fn` bekommt `{ from: { id }, data }`. |
 | `flowlet.context()` | Thema, Sprache, `surface` (der Ort) und mit Berechtigung `page` und `user`. |
 | `flowlet.snapshot.provide(fn)` | Die Funktion, die das [Standbild](/flowlet-still-pictures#ein-standbild-liefern) liefert. |
-| `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
+| `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. Ein Datensatz zeigt sich über der aktuellen Seite {since=0.18.0}, außer seine Datenbank öffnet Einträge daneben oder als Seite. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
 | `flowlet.toast(text, "info" \| "error")` | Eine kurze Meldung in Flowplan. |
 
