@@ -39,7 +39,7 @@ import { mapAsync } from "@/lib/each-async";
 import { withInkPictures } from "@/lib/ink-export";
 import { InlineText } from "./inline-text";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
-import { SharedInteractions } from "./shared-interactions";
+import { SharedInteractions } from "./public-parts";
 import { LocalDay } from "./local-day";
 import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";

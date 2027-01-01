@@ -39,10 +39,12 @@ test("every part loaded on demand goes through loadView", () => {
   assert.ok(seen > 150, `${seen} lazy parts found`);
 });
 
-test("the app's frame and a database come without the editor", () => {
-  // Every module a file loads with it (not types, not on demand).
+// Every module a file loads with it (not types, not on demand), by the one
+// that first loads it. `enter` says whether to look into a module.
+const EDITOR = /^(?:@tiptap\/|prosemirror-|yjs$|y-prosemirror)/;
+function loadedWith(files: string[], enter: (file: string) => boolean, check: (name: string, way: string) => void = () => {}) {
   const from = new Map<string, string>();
-  const queue = ["components/workspace-app.tsx", "components/database-view.tsx"];
+  const queue = [...files];
   const fileOf = (name: string, by: string) => {
     const path = name.startsWith("@/") ? name.slice(2) : name.startsWith(".") ? join(dirname(by), name) : "";
     return path && ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => path + end).find((p) => /\.tsx?$/.test(p) && existsSync(p));
@@ -54,14 +56,34 @@ test("the app's frame and a database come without the editor", () => {
       if (names && names[1].split(",").every((n) => !n.trim() || n.trim().startsWith("type "))) continue;
       let way: string = `${m[2]} < ${file}`;
       for (let up: string | undefined = from.get(file); up; up = from.get(up)) way += ` < ${up}`;
-      assert.ok(!/^(?:@tiptap\/|prosemirror-|yjs$|y-prosemirror)/.test(m[2]), way);
+      check(m[2], way);
       const next = fileOf(m[2], file);
-      if (next && !from.has(next) && !next.endsWith("workspace-app.tsx")) {
+      if (next && !from.has(next)) {
         from.set(next, file);
-        queue.push(next);
+        if (enter(next)) queue.push(next);
       }
     }
-  assert.ok(from.size > 300, `${from.size} modules`);
+  return from;
+}
+
+test("the app's frame and a database come without the editor", () => {
+  const modules = loadedWith(
+    ["components/workspace-app.tsx", "components/database-view.tsx"],
+    (file) => !file.endsWith("workspace-app.tsx"),
+    (name, way) => assert.ok(!EDITOR.test(name), way),
+  );
+  assert.ok(modules.size > 300, `${modules.size} modules`);
+});
+
+test("a shared page comes without the editor; a board, a feed or the forms of an editing link load with the page that has one", () => {
+  // What the server draws stays there: the browser gets the components
+  // marked "use client" and everything they load.
+  const inBrowser = (file: string) => /^"use client"/m.test(readFileSync(file, "utf8").slice(0, 2000));
+  const pages = [...loadedWith(["app/share/[token]/page.tsx"], (file) => !inBrowser(file)).keys()].filter(inBrowser);
+  assert.ok(pages.includes("components/read-only-document.tsx") && pages.includes("components/public-parts.tsx"), pages.join(", "));
+  const modules = loadedWith(pages, () => true, (name, way) => assert.ok(!EDITOR.test(name), way));
+  for (const part of ["components/whiteboard/render.tsx", "components/shared-interactions.tsx", "components/shared-live.ts", "components/cell-input.tsx", "components/feed-compact.tsx", "components/public-study.tsx"])
+    assert.ok(!modules.has(part) && !pages.includes(part), `${part} < ${modules.get(part)}`);
 });
 
 test("a part that failed offline comes once the connection is back, also when that was before it showed", async () => {

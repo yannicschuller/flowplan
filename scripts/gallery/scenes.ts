@@ -5124,7 +5124,7 @@ const editorScenes: Scene[] = [
     id: "record-value-text",
     group: "Documents & editor",
     title: "A record's properties in the text",
-    covers: ["components/record-value-view.ts", "app/record-value.css"],
+    covers: ["components/record-value-view.ts", "components/record-values-shown.ts", "app/record-value.css"],
     steps: async (page, ctx) => {
       const { html } = await recordValueFixture(ctx);
       await editorWith(page, ctx, html);
@@ -5359,7 +5359,7 @@ const editorScenes: Scene[] = [
     id: "google-embed-card",
     group: "Documents & editor",
     title: "Google embed before loading",
-    covers: ["components/consent-embed.tsx"],
+    covers: ["components/consent-embed.tsx", "components/embed-nodes.tsx"],
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
@@ -12386,7 +12386,7 @@ const publicScenes: Scene[] = [
   },
   { id: "public-document", group: "Public", title: "Published document", path: (c) => `/share/${c.ids.publicDocToken}`, signedOut: true },
   { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
-  { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
+  { id: "share-link", group: "Public", title: "Share link (editor)", covers: ["components/public-parts.tsx", "components/shared-interactions.tsx"], path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
@@ -12398,7 +12398,7 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Published document: a picture on its way",
     signedOut: true,
-    covers: ["components/read-only-document.tsx", "components/read-only-pictures.ts"],
+    covers: ["components/read-only-document.tsx", "components/read-only-pictures.ts", "components/shared-reading.tsx"],
     steps: async (page, ctx) => {
       const { diagramPng } = await import("../../tests/helpers/png");
       const { htmlState } = await import("../../lib/document-server");

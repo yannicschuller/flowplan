@@ -240,12 +240,16 @@ const PAGES = [
   { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1096.4, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
   { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1084.4, ready: "#relay" },
+  // The same document for a reader with a link, last as it publishes the
+  // page: no editor, board or form (tests/lazy-parts.test.ts). The limit is
+  // an estimate; once measured, `measuredKb` takes its place.
+  { path: sharedDocument, name: "shared document", limitKb: 700 },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
-const jsBudgetOf = (entry) => (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
+const jsBudgetOf = (entry) => (entry.limitKb ? entry.limitKb : entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
 
@@ -269,6 +273,12 @@ async function launch() {
   }
   console.error(message);
   process.exit(1);
+}
+
+async function sharedDocument(ids, api, origin) {
+  const answer = await api.post("/api/command", { headers: { origin }, data: { action: "page.publish", pageId: ids.documentId, enabled: true } });
+  if (!answer.ok()) throw new Error(`quality: could not publish the document (${answer.status()})`);
+  return `/share/${(await (await api.get(`/api/pages/${ids.documentId}`)).json()).page.public_token}`;
 }
 
 async function checkPage(browser, base, path, vp, options = {}) {
@@ -404,9 +414,8 @@ async function main() {
     const api = await playwrightRequest.newContext({ baseURL: server.origin, extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
     const ids = await seedAccount(api, server.origin);
     const storageState = await api.storageState();
-    await api.dispose();
     for (const entry of PAGES) {
-      const path = typeof entry.path === "function" ? entry.path(ids) : entry.path;
+      const path = typeof entry.path === "function" ? await entry.path(ids, api, server.origin) : entry.path;
       const options = {
         storageState: entry.signedIn ? storageState : undefined,
         // The workspace renders on the client: wait for the page tree.
@@ -424,6 +433,7 @@ async function main() {
         rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: jsBudgetOf(entry), r: await checkPage(browser, server.origin, path, vp, options) });
       }
     }
+    await api.dispose();
   } finally {
     await browser.close();
     await server.stop();
