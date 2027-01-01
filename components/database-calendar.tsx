@@ -68,6 +68,7 @@ import { formatFieldDate } from "@/lib/field-format";
 import { useClockVersion } from "@/lib/use-clock";
 import { addDays } from "@/lib/date-grid";
 import { weekNumber } from "@/lib/calendar-week";
+import { datesChanged } from "@/lib/row-patch";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
 
@@ -156,6 +157,8 @@ export default function DatabaseCalendar({
       start: string;
       end: string;
       zone: string;
+      // The dates were changed meanwhile, and the dialog has said so.
+      warned?: boolean;
     } | null>(null),
     [optionsOpen, setOptionsOpen] = useState(false),
     [zoneOpen, setZoneOpen] = useState(false);
@@ -368,6 +371,15 @@ export default function DatabaseCalendar({
     close = false,
   ) {
     if (pending.current || !movable(row, scheduleEdge(change.operation))) return;
+    // Somebody else moved the record while its dialog was open: said once,
+    // with the dates as they are now. Saved again, the draft counts.
+    const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
+    if (now && datesChanged(now.cells, row.cells, [start, end])) {
+      const dates = [start, end].flatMap((f) => (f && now.cells[f.id] ? [formatFieldDate(now.cells[f.id], f, zone)] : [])).join(" – ") || t("ohne Datum", "without a date");
+      setDraft((d) => d && { ...d, row: now, warned: true });
+      setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -382,6 +394,8 @@ export default function DatabaseCalendar({
       });
       if (close) setDraft(null);
     } catch (e) {
+      // The server noticed it first: that was the warning.
+      if (close && (e as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError(serverMessage((e as Error).message));
     } finally {
       pending.current = false;

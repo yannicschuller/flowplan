@@ -51,6 +51,8 @@ import {
 } from "@/lib/timeline-plan";
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/lib/timeline-groups";
+import { formatFieldDate } from "@/lib/field-format";
+import { datesChanged } from "@/lib/row-patch";
 import type { Field, Row, View } from "@/lib/types";
 import { tagByName, useTagOptions } from "./tag-options-context";
 import { dragCursor, startPointerDrag } from "./pointer-drag";
@@ -164,6 +166,8 @@ export default function DatabaseTimeline({
       // The end date was set up in the dialog (#1021): saved against the
       // properties as they are now.
       setUp?: boolean;
+      // The dates were changed meanwhile, and the dialog has said so.
+      warned?: boolean;
     } | null>(null);
   const [measured, setMeasured] = useState<{ links: MeasuredLink[]; obstacles: ArrowObstacle[] }>({ links: [], obstacles: [] });
   const [, setMeasureTick] = useState(0);
@@ -492,6 +496,15 @@ export default function DatabaseTimeline({
     extra: Record<string, unknown> = {},
   ) {
     if (pending.current) return;
+    // Somebody else moved the record while its dialog was open: said once,
+    // with the dates as they are now. Saved again, the draft counts.
+    const now = close && !draft?.warned ? rows.find((r) => r.id === row.id) : undefined;
+    if (now && datesChanged(now.cells, row.cells, [start, end])) {
+      const dates = [start, end].flatMap((f) => (f && now.cells[f.id] ? [formatFieldDate(now.cells[f.id], f)] : [])).join(" – ") || t("ohne Datum", "without a date");
+      setDraft((d) => d && { ...d, row: now, warned: true });
+      setError(t(`Der Eintrag wurde inzwischen geändert (jetzt ${dates}). Wiederhole den Schritt, um das zu ersetzen.`, `The record was changed in the meantime (now ${dates}). Repeat the step to replace this.`));
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -507,6 +520,8 @@ export default function DatabaseTimeline({
       });
       if (close) setDraft(null);
     } catch (error) {
+      // The server noticed it first: that was the warning.
+      if (close && (error as { status?: number }).status === 409) setDraft((d) => d && { ...d, warned: true });
       setError((error as Error).message);
     } finally {
       // The reloaded rows are in place by now (or the change failed).
