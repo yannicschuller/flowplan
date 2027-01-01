@@ -875,6 +875,12 @@ async function openSpaceMenu(page: Page, name: string) {
   await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await manage.click();
 }
+// Quick capture with a database chosen: on its own it shows the first one by
+// name, which may be another scene's.
+async function captureInto(page: Page, ctx: SceneContext) {
+  await waitDialog(page, "Capture");
+  await dialog(page, "Capture").locator("label", { hasText: "Database" }).locator("select").selectOption(ctx.ids.databaseId);
+}
 // What is rarer in the menu of a page, a space or a tab: a level of the
 // sheet on phones, a submenu (opened with the keys) elsewhere.
 async function openMore(page: Page, name = "More") {
@@ -3719,7 +3725,7 @@ const pages: Scene[] = [
       await dialog.getByLabel("Title", { exact: true }).fill("Team day");
       await dialog.getByRole("button", { name: "Continue setting up" }).click();
       for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "Next", exact: true }).click();
-      await dialog.getByLabel("Reminder", { exact: true }).selectOption("360");
+      await dialog.locator("label", { hasText: "Reminder" }).locator("select").selectOption("360");
     },
   },
   // A tab while its data still loads: placeholder rows in the list's shape
@@ -4528,8 +4534,10 @@ const pages: Scene[] = [
         async () => {
           await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => ({
             favorites: [locked, secret, both],
-            pages: (boot.pages as { id: string }[]).map((p) => ({
+            pages: (boot.pages as { id: string; updated_at: string }[]).map((p) => ({
               ...p,
+              // The newest ones, whatever other scenes write meanwhile.
+              ...([locked, secret, both].includes(p.id) ? { updated_at: "2026-10-15 09:00:00" } : p.updated_at > "2026-10-14" ? { updated_at: "2026-10-14 09:00:00" } : {}),
               ...(p.id === locked || p.id === both ? { locked: 1 } : {}),
               ...(p.id === secret || p.id === both ? { protected_at: "2026-10-01 09:00:00" } : {}),
             })),
@@ -9954,9 +9962,7 @@ const dialogScenes: Scene[] = [
     title: "Quick capture",
     path: "#capture",
     covers: ["components/quick-capture.tsx"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
-    },
+    steps: captureInto,
   },
   {
     id: "capture-properties",
@@ -9964,8 +9970,8 @@ const dialogScenes: Scene[] = [
     title: "Quick capture: properties of the new record",
     path: "#capture",
     covers: ["components/capture-properties.tsx", "app/capture-properties.css"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
+    steps: async (page, ctx) => {
+      await captureInto(page, ctx);
       const sheet = dialog(page, "Capture");
       const add = sheet.getByRole("button", { name: "Property", exact: true });
       for (let i = 0; i < 3; i++) {
@@ -9981,8 +9987,8 @@ const dialogScenes: Scene[] = [
     title: "Quick capture into an existing record",
     path: "#capture",
     covers: ["components/capture-entry.tsx", "app/capture-entry.css"],
-    steps: async (page) => {
-      await waitDialog(page, "Capture");
+    steps: async (page, ctx) => {
+      await captureInto(page, ctx);
       const sheet = dialog(page, "Capture");
       await sheet.getByRole("button", { name: "Into an existing record …" }).click();
       await sheet.getByRole("combobox", { name: "Search record …" }).fill("re");

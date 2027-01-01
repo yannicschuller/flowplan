@@ -390,6 +390,8 @@ async function main() {
       // Another scene's call, still going on, would put its bar ("You are in
       // a call on another device") over this one.
       await context.route("**/api/calls/mine*", (route) => route.fulfill({ json: { calls: [] } }));
+      // The view another scene left a database in is not where this one opens it.
+      await context.route("**/api/command", (route) => (route.request().postData()?.includes('"database.lastView"') ? route.fulfill({ json: { ok: true } }) : route.fallback()));
       const page = await context.newPage();
       page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
       // What an error boundary caught is only in the console.

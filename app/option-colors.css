@@ -123,8 +123,9 @@
   margin-left: auto;
   padding-left: 12px;
 }
-/* An entry with an indicator of its own (Radix ItemIndicator) has its check. */
-.dropdown-item[role="menuitemradio"][aria-checked="true"]:has(> [data-state="checked"])::after {
+/* An entry with an indicator of its own (Radix ItemIndicator) has its check,
+   and so has one in a phone's sheet (components/context-menu-sheet.tsx). */
+.dropdown-item[role="menuitemradio"][aria-checked="true"]:has(> [data-state="checked"], > .menu-sheet-check)::after {
   content: none;
 }
 .record-menu .dropdown-item[role="menuitemradio"] {

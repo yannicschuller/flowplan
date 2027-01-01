@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { RECORD, button, dialog, editor, menu, waitDialog } from "../helpers";
+import { RECORD, button, dialog, editor, menu, menuEntry, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Databases, records, tasks, templates and workflows.
@@ -47,10 +47,9 @@ async function recordReady(record: Locator) {
 const linkedFrom = (record: Locator) => record.getByRole("region", { name: "Linked from" }).waitFor();
 
 // "⋯" of an open record: a menu, on phones a sheet of buttons.
-async function recordAction(page: Page, ctx: SceneContext, record: Locator, name: string) {
+async function recordAction(page: Page, record: Locator, name: string) {
   await button(record, "More actions").click();
-  if (ctx.phone) await button(page.locator(".phone-action-sheet"), name).click();
-  else await menu(page).getByRole("menuitem", { name, exact: true }).click();
+  await menuEntry(page, name);
 }
 
 // A team's sprints: two finished, one running, one planned and a backlog.
@@ -362,7 +361,7 @@ export const recordScenes: Scene[] = [
       const record = dialog(page, `Record “${customer}”`);
       await recordReady(record);
       await linkedFrom(record);
-      await recordAction(page, ctx, record, "Turn into page …");
+      await recordAction(page, record, "Turn into page …");
       await dialog(page, "Turn into page").getByText("This ends:").waitFor();
     },
   },
@@ -390,7 +389,7 @@ export const recordScenes: Scene[] = [
       await ctx.open(`#page=${id}&row=${rows[0]}`);
       const record = dialog(page, RECORD);
       await recordReady(record);
-      await recordAction(page, ctx, record, "Apply template …");
+      await recordAction(page, record, "Apply template …");
       await waitDialog(page, "Apply template");
     },
   },
@@ -459,8 +458,7 @@ export const recordScenes: Scene[] = [
       await ctx.open(`#page=${notes}`);
       await editor(page).getByText("Who does what until the move").waitFor();
       await button(page, "Page actions").click();
-      if (ctx.phone) await menu(page).getByRole("menuitem", { name: "More …", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Move tasks to a database …" }).click();
+      await menuEntry(page, "Move tasks to a database …");
       const move = dialog(page, "Move tasks to a database");
       await move.getByRole("radio", { name: /^Office move plan/ }).check();
       await move.getByLabel("Done goes into").waitFor();

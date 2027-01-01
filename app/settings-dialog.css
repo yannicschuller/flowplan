@@ -426,6 +426,11 @@ input.sd-switch:focus-visible {
 :is(.sd-choices, .sd-segmented)[data-disabled] :is(label, input) {
   cursor: default;
 }
+/* More choices than a phone is wide take a second line. */
+.sd-segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 .sd-segmented label:has(input:focus-visible) {
   outline: 2px solid var(--blue);
 }

@@ -7,7 +7,7 @@ import { openList } from "../../../lib/offline-lists";
 import type { QueuedChange } from "../../../lib/offline-queue";
 import { compareParagraphs } from "../../../lib/text-diff";
 import { FIXED_TIME } from "../../../tests/visual/shared";
-import { button, dialog, documentReady, editor, menu, waitDialog } from "../helpers";
+import { button, dialog, documentReady, editor, menuEntry, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Media, file viewers, page history and what waits offline.
@@ -289,10 +289,7 @@ const versionTimes = (page: Page, pageId: string) =>
 // oldest one is the empty page its scene began with.
 async function changesSince(page: Page, version: number) {
   await button(page, "Page actions").click();
-  await menu(page).waitFor();
-  const more = menu(page).getByRole("menuitem", { name: "More …", exact: true });
-  if (await more.count()) await more.click();
-  await menu(page).getByRole("menuitem", { name: "Version history", exact: true }).click();
+  await menuEntry(page, "Version history");
   await waitDialog(page, "Version history");
   await button(dialog(page, "Version history"), "Changes").nth(version).click();
   await waitDialog(page, /^Changes since /);
@@ -545,7 +542,7 @@ export const fileScenes: Scene[] = [
       // pages the dialog's list jumps to the chosen one.
       await page.route((url) => url.pathname === "/api/bootstrap", () => {});
       await page.getByRole("link", { name: "Open Lighthouse.jpg" }).click({ button: "right" });
-      await page.getByRole("menuitem", { name: "As a record in a database …" }).click();
+      await menuEntry(page, "As a record in a database …");
       const target = dialog(page, "As a record in a database");
       await target.getByRole("option", { name: "Projects", exact: true }).click();
       const property = target.getByRole("checkbox", { name: "Add a Files property" });

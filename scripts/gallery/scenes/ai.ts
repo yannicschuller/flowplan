@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { AI_FEATURE_IDS } from "../../../lib/ai/features";
 import { LINKS_HEADER, type LinkTarget } from "../../../lib/ai/links";
-import { button, dialog, documentReady, editor, loaded, menu, waitDialog } from "../helpers";
+import { button, dialog, documentReady, editor, loaded, menuEntry, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // What the AI offers in pages, databases, dashboards and the study screen,
@@ -51,15 +51,6 @@ async function openWithAi(page: Page, ctx: SceneContext, id: string, ready: (pag
 // Out of the field: on phones a focused one keeps the room of the keyboard and
 // shows the button that hides it, but the browser here has no keyboard.
 const leaveField = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-// An entry of a page's ⋯ menu; on phones some are one level down, under "More …".
-async function pageMenuEntry(page: Page, name: string) {
-  await button(page, "Page actions").click();
-  await menu(page).waitFor();
-  const more = menu(page).getByRole("menuitem", { name: "More …", exact: true });
-  const entry = menu(page).getByRole("menuitem", { name, exact: true });
-  if (!(await entry.count()) && (await more.count())) await more.click();
-  await entry.click();
-}
 // An answer of the AI, streamed as plain text (lib/ai/client.ts streamAiFrom).
 const answers = (page: Page, url: string, body: string, headers: Record<string, string> = {}) =>
   page.route(url, (route) => route.fulfill({ contentType: "text/plain; charset=utf-8", headers, body }));
@@ -259,7 +250,8 @@ export const aiScenes: Scene[] = [
         "## Summary\n\nThe shop next door is free from March for 1,850 euros a month. The landlord wants a five-year contract and an answer by the end of October.\n\n## Key points\n\n- The wall may come out with an engineer's approval\n- The heating is from 2009 and may need replacing\n- There is another interested party\n\n## Open tasks\n\n- Ask an engineer about the wall\n- Get a quote for a new heating\n- Answer Mr Hansen by 30 October\n",
       );
       await openWithAi(page, ctx, id);
-      await pageMenuEntry(page, "Summarize with AI");
+      await button(page, "Page actions").click();
+      await menuEntry(page, "Summarize with AI");
       const panel = page.getByRole("complementary", { name: "AI summary" });
       await button(panel, "Insert as callout at the top").waitFor();
     },

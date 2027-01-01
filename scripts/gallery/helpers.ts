@@ -12,6 +12,24 @@ export const RECORD = /^Record “/;
 export const menu = (page: Page) => page.getByRole("menu").last();
 // An entry of a context menu with a second level (beside it, a level of the sheet on phones).
 export const secondLevel = (page: Page, name = "More") => page.getByRole("menuitem", { name: new RegExp(`^${name}( …)?$`) }).click();
+// An entry of the open menu or sheet, wherever it is: rarer ones are one
+// level down, under "More" – a level of the sheet, or a submenu. That one is
+// opened with the keys: the pointer may lie where the menu opened, and its
+// entry would take the focus back.
+export async function menuEntry(page: Page, name: string) {
+  const open = page.locator('[role="menu"], .phone-action-sheet');
+  await open.last().waitFor();
+  const entry = open.getByRole("menuitem", { name, exact: true }).or(open.getByRole("button", { name, exact: true }));
+  const sub = open.getByRole("menuitem", { name: "More", exact: true });
+  if (!(await entry.count())) {
+    if (await sub.count()) {
+      await page.mouse.move(0, 0);
+      await sub.focus();
+      await page.keyboard.press("ArrowRight");
+    } else await open.getByText("More …", { exact: true }).click();
+  }
+  await entry.last().click();
+}
 export const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
 export const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
 // Until no part of the page is still loading – no "Opening document …" or

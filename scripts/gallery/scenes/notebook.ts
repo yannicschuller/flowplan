@@ -8,7 +8,7 @@ import type { StickerEntry, TemplateEntry } from "../../../lib/notebook-library"
 import type { NotebookTape } from "../../../lib/notebook-organize-model";
 import type { PaperOverride } from "../../../lib/notebook-paper";
 import { FIXED_TIME } from "../../../tests/visual/shared";
-import { button, dialog, documentReady, loaded, waitDialog } from "../helpers";
+import { button, dialog, documentReady, loaded, menuEntry, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Notebooks, ink, presenting a page and meetings on a page.
@@ -660,9 +660,7 @@ export const notebookScenes: Scene[] = [
         "<h1>How we tell people</h1><p>Newsletter, shop window, two evenings with friends of the shop.</p>";
       await openDocument(page, ctx, "Autumn collection", html);
       await button(page, "Page actions").click();
-      const present = page.getByRole("menuitem", { name: "Present", exact: true });
-      if (!(await present.count())) await page.getByRole("menuitem", { name: "More …", exact: true }).click();
-      await present.click();
+      await menuEntry(page, "Present");
       const show = page.locator(".presentation");
       await show.getByText("Slide 1 of 3").waitFor();
       // With the key, as one presents: no button stays marked under the pointer.

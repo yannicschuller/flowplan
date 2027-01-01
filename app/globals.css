@@ -19695,6 +19695,14 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 6px;
   align-items: baseline;
 }
+/* A name stays on one line; a long time goes on below itself. */
+.wb-comment-message > span > strong {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .wb-comment-message small {
   color: var(--muted);
 }
@@ -51303,7 +51311,9 @@ p[data-segment][data-edited]::before {
 }
 .meeting-event-time {
   flex: none;
-  width: 58px;
+  /* "12:30 PM" on one line. */
+  width: 5em;
+  white-space: nowrap;
   color: var(--secondary);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
