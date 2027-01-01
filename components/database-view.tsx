@@ -114,6 +114,7 @@ import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { goToStep, leaveTo, openPlace, replaceHash } from "@/lib/history-nav";
+import { leaveFreely, leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
 import { RecordCameFrom, RecordPager } from "./record-pager";
 import { useHistorySteps } from "./history-buttons";
@@ -910,6 +911,11 @@ function DatabaseViewBody({
   // `replace`: the record before or after it (#1200) takes the open one's
   // entry in the history instead of adding a step.
   function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode, replace?: boolean) {
+    // The open record goes before its address does: a file still on its way
+    // into it asks here.
+    const next = pageLocationHash({ pageId: page.id, rowId: id || undefined });
+    if (routeNavigation && rowId && id !== rowId && leavesUnsaved(next))
+      return void mayLeave(next).then((leave) => leave && setRowId(id, occurrence, zone, as, replace));
     if (id) lastOpened.current = id;
     setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
     const mode = as ? modeOnScreen(as) : openMode;
@@ -940,6 +946,12 @@ function DatabaseViewBody({
   function closeRecord() {
     if (phoneRecord && backStep) return goToStep(backStep);
     setRowId(null);
+  }
+  // Deleted, moved away, or its place beside the page taken by another
+  // panel: nothing on its way into it is asked about.
+  function dropRecord() {
+    leaveFreely();
+    closeRecord();
   }
   // "In der Mitte / Daneben / Ganz öffnen" (#859): a record as chosen.
   // "Ganz" where the database is not the page itself (a linked database, a
@@ -1936,7 +1948,7 @@ function DatabaseViewBody({
         actions.remove && !reading
           ? () => {
               // Gone at once; "Rückgängig" in the toast brings it back.
-              closeRecord();
+              dropRecord();
               void act({ action: "row.delete", rowId: row.id });
             }
           : undefined,
@@ -10450,7 +10462,7 @@ function DatabaseViewBody({
                 onClick={() => {
                   // Gone at once; "Rückgängig" in the toast brings it back.
                   const id = selected.id;
-                  setRowId(null);
+                  dropRecord();
                   void act({ action: "row.delete", rowId: id });
                 }}
               >
@@ -10470,6 +10482,7 @@ function DatabaseViewBody({
                 title={recordTitle}
                 actions={recordActions(selected)}
                 onClose={closeRecord}
+                onEvict={dropRecord}
                 className="record-dock"
                 // A new record keeps the focus in its title.
                 autoFocus={freshRowId !== selected.id}
@@ -10752,7 +10765,7 @@ function DatabaseViewBody({
             setTransfer(null);
             setSelection(new Map());
             // A copy leaves the open record open.
-            if (mode === "move" && transfer.rowIds.includes(rowId || "")) closeRecord();
+            if (mode === "move" && transfer.rowIds.includes(rowId || "")) dropRecord();
             showToast({ text: message });
           }}
         />
