@@ -69,6 +69,7 @@
   /* A colour to choose is the colour. */
   [class*="-swatch"]:not([class*="-swatches"]),
   .icon-color,
+  .wb-icon-colors button,
   .cover-colors button {
     forced-color-adjust: none;
   }

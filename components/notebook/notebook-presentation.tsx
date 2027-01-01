@@ -375,7 +375,8 @@ export function NotebookPresentation({
           </span>
         ) : (
           <>
-            <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} disabled={shownIndex === 0} onClick={() => go(-1)}>
+            {/* Not disabled at the ends: the focus would go on to "End presentation". */}
+            <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} aria-disabled={shownIndex === 0 || undefined} onClick={() => go(-1)}>
               <CaretLeft size={20} />
             </button>
             <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools" onKeyDown={choiceKeys}>
@@ -389,7 +390,7 @@ export function NotebookPresentation({
                 <Hand size={19} />
               </button>
             </div>
-            <button type="button" aria-label={t("Nächstes Blatt", "Next sheet")} title={t("Nächstes Blatt", "Next sheet")} disabled={shownIndex >= sheets.length - 1} onClick={() => go(1)}>
+            <button type="button" aria-label={t("Nächstes Blatt", "Next sheet")} title={t("Nächstes Blatt", "Next sheet")} aria-disabled={shownIndex >= sheets.length - 1 || undefined} onClick={() => go(1)}>
               <CaretRight size={20} />
             </button>
           </>

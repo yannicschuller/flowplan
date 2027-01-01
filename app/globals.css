@@ -31091,6 +31091,19 @@ h3 .block-reactions {
   background: transparent;
   box-shadow: 0 0 0 1px var(--shade-40), 0 2px 6px var(--shade-35);
 }
+/* For a finger, wherever the picker opens: drawn 24 px high as before, and the
+   10 px to its neighbours belong to it. */
+@media (max-width: 600px), (pointer: coarse) {
+  .color-picker-hue {
+    box-sizing: border-box;
+    height: var(--control-touch);
+    margin-block: -10px;
+    border: solid transparent;
+    border-width: 10px 0;
+    border-radius: var(--radius-full);
+    background-clip: padding-box;
+  }
+}
 .color-picker-row {
   display: flex;
   align-items: center;
@@ -46870,12 +46883,13 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   background: var(--light-14);
 }
 @media (hover: hover) {
-  .notebook-presentation-bar button:hover:not(:disabled) {
+  .notebook-presentation-bar button:hover:not([aria-disabled="true"]) {
     background: var(--light-14);
   }
 }
-.notebook-presentation-bar button:disabled {
+.notebook-presentation-bar button[aria-disabled="true"] {
   opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 .notebook-presentation-tools {
   display: flex;

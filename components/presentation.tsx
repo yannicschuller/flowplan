@@ -244,13 +244,14 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         <FittedSlide key={index} html={slide.html} animate={!reducedMotion} />
       </div>
       <div ref={toolbarKeys} className="presentation-controls" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
-        <button type="button" className="icon-button" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t("Vorherige Folie", "Previous slide")}>
+        {/* Not disabled at the ends: the focus would go on to the next button, which opens a window. */}
+        <button type="button" className="icon-button" onClick={() => go(index - 1)} aria-disabled={index === 0 || undefined} aria-label={t("Vorherige Folie", "Previous slide")}>
           <ArrowLeft size={18} />
         </button>
         <span className="presentation-counter" aria-live="polite">
           {t(`Folie ${index + 1} von ${count}`, `Slide ${index + 1} of ${count}`)}
         </span>
-        <button type="button" className="icon-button" onClick={() => go(index + 1)} disabled={index === count - 1} aria-label={t("Nächste Folie", "Next slide")}>
+        <button type="button" className="icon-button" onClick={() => go(index + 1)} aria-disabled={index === count - 1 || undefined} aria-label={t("Nächste Folie", "Next slide")}>
           <ArrowRight size={18} />
         </button>
         <span className="presentation-separator" aria-hidden="true" />
@@ -265,7 +266,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
         <button type="button" className="icon-button" onClick={() => setDark((v) => !v)} aria-label={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")} title={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-        <button type="button" className="icon-button" onClick={() => setPrinting(true)} disabled={printing} aria-label={t("Folien drucken oder als PDF sichern", "Print slides or save as PDF")} title={t("Folien drucken / PDF", "Print slides / PDF")}>
+        <button type="button" className="icon-button" onClick={() => setPrinting(true)} aria-disabled={printing || undefined} aria-label={t("Folien drucken oder als PDF sichern", "Print slides or save as PDF")} title={t("Folien drucken / PDF", "Print slides / PDF")}>
           <Printer size={18} />
         </button>
         <button type="button" className="icon-button" onClick={() => enterFullscreen(root.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild", "Full screen")}>

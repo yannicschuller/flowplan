@@ -91,6 +91,14 @@ if (typeof window !== "undefined") {
 // clicked: a surface that listens on the window takes such a key for itself.
 export const afterPress = (event: globalThis.KeyboardEvent) => !!event.target && event.target === pressed;
 
+// Hands the focus on from a button that is switched off: one that was only
+// clicked passes that on as well, also when the last press was a key.
+export function passFocus(from: HTMLElement, to: HTMLElement) {
+  const clicked = from === pressed;
+  to.focus({ preventScroll: true });
+  if (clicked) pressed = to;
+}
+
 // Whether a key pressed on the window belongs to the option that has the
 // keyboard's focus (not to one just clicked: after choosing the laser with
 // the mouse the arrow keys still turn the sheet).

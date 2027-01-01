@@ -32,7 +32,7 @@ async function setup(page: Page) {
     return id;
   };
   const a = add({ type: "sticky", x: -260, y: -80, w: 160, h: 160, z: 1, text: "Eins" });
-  const b = add({ type: "sticky", x: 100, y: -80, w: 160, h: 160, z: 2, text: "Zwei" });
+  const b = add({ type: "sticky", x: 100, y: -80, w: 160, h: 160, z: 2, text: "Zwei", tags: ["Idee"] });
   add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 3, from: { id: a, x: 0, y: 0 }, to: { id: b, x: 0, y: 0 } });
   await command({
     action: "whiteboard.sync",
@@ -180,6 +180,19 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
   await back(bar.getByRole("button", { name: "Link", exact: true }), "Link");
   await back(bar.getByRole("button", { name: "Tags", exact: true }), "Tags");
   await back(bar.getByRole("button", { name: "Mehr", exact: true }), "Mehr");
+  // A suggestion and a tag go with their press: the field has the focus then.
+  await bar.getByRole("button", { name: "Tags", exact: true }).click();
+  const tags = wb.getByRole("dialog", { name: "Tags", exact: true });
+  const field = tags.getByRole("textbox", { name: "Neuer Tag" });
+  const remove = tags.getByRole("button", { name: "Tag „Idee“ entfernen" });
+  await tags.getByRole("button", { name: "+ Idee" }).press("Enter");
+  await expect(remove).toBeVisible();
+  await expect(field).toBeFocused();
+  await remove.press("Enter");
+  await expect(remove).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(tags).toHaveCount(0);
   // The note is still chosen: Escape was the popover's.
   await expect(bar).toBeVisible();
   expect(errors).toEqual([]);

@@ -135,7 +135,8 @@ test("the board's bars are one Tab stop each, the arrow keys go along them", asy
   await expect.poll(left).toBeGreaterThan(before + 1);
 });
 
-// Boards from before 0.18.0 hold "Unbekannt" and "Jemand" for a missing name.
+// Boards from before 0.18.0 hold "Unbekannt" and "Jemand" for a missing name,
+// every board "Gast" for a guest of an edit link.
 test("a missing name is said in the reader's language", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
   await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
@@ -143,17 +144,17 @@ test("a missing name is said in the reader's language", async ({ page }, info) =
   const wb = await open(
     page,
     `Namen ${Date.now()}`,
-    { pin: { type: "comment", x: 0, y: 0, w: 32, h: 32, messages: [message("m1", "Unbekannt"), message("m2", ""), message("m3", "Anna")] } },
+    { pin: { type: "comment", x: 0, y: 0, w: 32, h: 32, messages: [message("m1", "Unbekannt"), message("m2", ""), message("m3", "Anna"), message("m4", "Gast · Kunde")] } },
     { presenter: { userId: "x", name: "Jemand", since: 1 } },
   );
   await expect(wb.locator(".wb-presenting")).toContainText("You follow Someone");
   await wb.getByRole("button", { name: "Unfollow" }).click();
   await expect(wb.locator(".wb-presenting")).toContainText("Someone is presenting");
-  await expect(wb.locator('[data-item="pin"]')).toHaveAttribute("aria-label", "Comment by Unknown, 2 replies");
+  await expect(wb.locator('[data-item="pin"]')).toHaveAttribute("aria-label", "Comment by Unknown, 3 replies");
   await wb.focus();
   await page.keyboard.press("ControlOrMeta+Home");
   await page.keyboard.press("Enter");
-  await expect(wb.locator(".wb-comment-message strong")).toHaveText(["Unknown", "Unknown", "Anna"]);
+  await expect(wb.locator(".wb-comment-message strong")).toHaveText(["Unknown", "Unknown", "Anna", "Guest · Kunde"]);
 });
 
 // The bar of a table started with a separator, a device's had two in a row.

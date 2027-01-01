@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
 import { choiceKeys } from "../choice-keys";
-import { useAfterMove, useInlineForm, useNextRow } from "../focus-after";
+import { focusSoon, useAfterMove, useInlineForm, useNextRow } from "../focus-after";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
 import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting, type PenStyle } from "@/lib/ink/presets";
@@ -582,7 +582,12 @@ function PanelFavorites({ editor, onEdit }: { editor: InkEditor; onEdit: () => v
               ? t(`Höchstens ${MAX_FAVORITES} Lieblingsstifte`, `At most ${MAX_FAVORITES} favourite pens`)
               : t("Als Lieblingsstift speichern", "Save as favourite pen")
         }
-        onClick={editor.addFavorite}
+        onClick={(e) => {
+          // Off from now on: the new favourite has the focus instead.
+          const favorites = e.currentTarget.parentElement;
+          editor.addFavorite();
+          focusSoon(() => favorites?.querySelector(".ink-preset.active"));
+        }}
       >
         <Plus size={14} weight="bold" />
       </button>

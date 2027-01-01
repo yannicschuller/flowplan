@@ -3,6 +3,8 @@
 // embeds and tags. Case and accents do not matter ("Uber" finds "Über").
 // Covered elements stay hidden. Matches come in reading order.
 import { itemText, type WhiteboardItem } from "./whiteboard-model";
+import { guestLabel } from "./guest-name";
+import { tr } from "./locale-tag";
 import { givenAuthor } from "./whiteboard-reader";
 
 export type BoardMatch = { id: string; snippet: string; start: number; length: number };
@@ -25,7 +27,7 @@ export function searchableText(item: WhiteboardItem, ctx: SearchContext = {}) {
       if (record) parts.push(record.title, ...(record.props || []));
     } else if (item.pageId) parts.push(ctx.page?.(item.pageId) || "");
   }
-  if (item.type === "comment") parts.push(...(item.messages || []).map((m) => givenAuthor(m.name)));
+  if (item.type === "comment") parts.push(...(item.messages || []).map((m) => guestLabel(tr, givenAuthor(m.name))));
   if (item.type === "embed") parts.push(item.url || "", typeof item.flowlet?.label === "string" ? item.flowlet.label : "");
   if (item.type === "image" && item.credit) parts.push(item.credit);
   return parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
