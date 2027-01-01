@@ -191,3 +191,23 @@ test("a record picked among the old ones is not picked any more once the new one
   assert.equal(bar(), null);
   await page.end();
 });
+
+test("back on the table before every record has come: it stays, and they are given up", async () => {
+  const page = await large(table, [table, board]);
+  await (await next(window)).answer({ total, offset: 0, rows: range(0, 200), cursor: `1.${PRINT}` });
+  await pass(60);
+  await page.tab("Board");
+  await (await next(every)).answer({ total, offset: 0, rows: range(0, 10_000), cursor: `1.${PRINT}`, next: `9999~${id(9999)}` });
+  const second = await next(every);
+  await page.tab("Tabelle");
+  await pass(60);
+  assert.ok(page.titles().includes("Nr. 2"));
+  await second.answer({ total, offset: 0, rows: range(10_000, total), cursor: `1.${PRINT}` });
+  await pass(60);
+  assert.equal(page.now().rows.length, 200);
+  assert.ok(page.titles().includes("Nr. 2"));
+  // The board starts again.
+  await page.tab("Board");
+  assert.equal((await next(every)).url.searchParams.get("after"), null);
+  await page.end();
+});

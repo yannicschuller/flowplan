@@ -190,7 +190,16 @@ export function useRowWindow({
     // (The effect of the drawing before they were there.)
     const back = revived.current;
     revived.current = false;
-    if (!active || fresh || (back && !current)) return;
+    if (!active || (back && !current)) return;
+    if (fresh) {
+      // Back on records that are still there: what was being loaded for the
+      // view left would only replace them.
+      generation.current++;
+      loading.current?.abort();
+      asked.current = "";
+      setBusy(false);
+      return;
+    }
     // The view changed: loaded once the server has it (another page of
     // the same view need not wait).
     if (settling && !sameView) return;
