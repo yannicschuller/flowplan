@@ -79,6 +79,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
       input.dispatchEvent(new Event("change", { bubbles: true }));
       await new Promise((done) => setImmediate(done));
     });
+  const detach = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-attachments button")!.click());
   const seconds = async (n: number) => {
     for (let i = 0; i < n; i++) {
       now++;
@@ -97,7 +98,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     window.dispatchEvent(event);
     return !event.defaultPrevented;
   };
-  return { saves, type, attach, seconds, keepTyping, leaves };
+  return { saves, type, attach, detach, seconds, keepTyping, leaves };
 }
 
 test("how long a draft waits, by its attachments", () => {
@@ -150,6 +151,26 @@ test("closed or put in the background: saved at once", async (t) => {
   assert.equal(saves.length, 1, "otherwise it waits");
   await close();
   assert.deepEqual(saves.map((s) => s.text.trim()), ["eins", "zwei"]);
+});
+
+test("closed while it still goes up: the browser asks until it is there", async (t) => {
+  const { saves, type, seconds, leaves } = await writing(t, 20 * MB, 20);
+  await type("eins");
+  await close();
+  assert.equal(saves.length, 1);
+  assert.equal(leaves(), false);
+  await seconds(21);
+  assert.equal(leaves(), true);
+  assert.equal(saves.length, 1);
+});
+
+test("the large file taken out again: saved as any other mail", async (t) => {
+  const { saves, type, seconds, detach } = await writing(t, 20 * MB);
+  await type("eins");
+  await seconds(5);
+  await detach();
+  await seconds(5);
+  assert.deepEqual(saves.map((s) => s.files), [1, 0]);
 });
 
 test("an attachment is encoded once, and the mail is the same", async (t) => {

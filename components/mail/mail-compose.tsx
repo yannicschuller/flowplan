@@ -404,7 +404,7 @@ export function MailCompose({
     let timer: ReturnType<typeof setTimeout>;
     const saveIn = (ms: number) => {
       timer = setTimeout(() => {
-        const left = storing.current ? 4000 : againAt.current - Date.now();
+        const left = storing.current ? 4000 : gap ? againAt.current - Date.now() : 0;
         if (left > 0) saveIn(left);
         else void saveDraft();
       }, ms);
@@ -423,9 +423,15 @@ export function MailCompose({
     return () => document.removeEventListener("visibilitychange", hidden);
   }, []);
   // With large attachments the last words wait longer, and go up longer: the
-  // browser asks before the page closes.
+  // browser asks before the page closes, also while they still go up after
+  // the panel went away.
   const waits = useRef(false);
   waits.current = gap > 0;
+  // However it leaves the screen (closed, another mail, another page, Mail
+  // locked), it is stored now – or offered again where that fails.
+  const lost = useRef(onLost);
+  lost.current = onLost;
+  const aiUndo = useRef<number | undefined>(undefined);
   useEffect(() => {
     const leaving = (event: BeforeUnloadEvent) => {
       if (settled.current || !waits.current || !(changed.current || storing.current)) return;
@@ -433,21 +439,14 @@ export function MailCompose({
       event.preventDefault();
     };
     window.addEventListener("beforeunload", leaving);
-    return () => window.removeEventListener("beforeunload", leaving);
-  }, []);
-  // However it leaves the screen (closed, another mail, another page, Mail
-  // locked), it is stored now – or offered again where that fails.
-  const lost = useRef(onLost);
-  lost.current = onLost;
-  const aiUndo = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => {
+    return () => {
       if (aiUndo.current !== undefined) dismissToast(aiUndo.current);
-      if (settled.current) return;
-      void saveNow.current().then(() => changed.current && lost.current(draftRef.current, failure.current));
-    },
-    [],
-  );
+      void (settled.current ? savingRef.current : saveNow.current()).then(() => {
+        window.removeEventListener("beforeunload", leaving);
+        if (!settled.current && changed.current) lost.current(draftRef.current, failure.current);
+      });
+    };
+  }, []);
 
   // Back keeps the draft and closes, as Escape does. On a phone the window is
   // a modal dialog, which back finds by itself.
