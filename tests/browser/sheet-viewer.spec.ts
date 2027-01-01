@@ -168,3 +168,79 @@ test("spreadsheets dropped into a document: cards, the viewer with sheets, filte
   await expect(big).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+// #2084: a column's edge is dragged, fits with a double-click and takes the
+// arrow keys; a cell shows its whole text below the table.
+test("spreadsheet viewer: column widths and the whole text of a cell", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const response = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Spalten ${info.project.name} ${Date.now()}`, kind: "document" },
+  });
+  const p = await response.json();
+  await page.goto(`/#page=${p.id}`);
+  await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 20_000 });
+  const long = `Anfang ${"sehr langer Text ".repeat(20)}Ende`;
+  await drop(page, [{ name: "texte.csv", type: "text/csv", data: Buffer.from(`Nr;Notiz;Ort\n2;${long};Bonn\n1;kurz;Kiel\n`) }]);
+  await page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: /^texte\.csv .*Vorschau öffnen/ }).click({ timeout: 20_000 });
+  const viewer = page.getByRole("dialog", { name: "texte.csv" });
+  const grid = viewer.getByRole("grid", { name: "texte.csv" });
+  await expect(grid).toBeVisible({ timeout: 15_000 });
+  const letter = grid.locator(".sheet-letters th").nth(1);
+  const edge = viewer.getByRole("separator", { name: "Spalte A: Breite" });
+  const width = async () => Math.round((await letter.boundingBox())!.width);
+  const start = await width();
+
+  // Dragged: the column follows, nothing is sorted.
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + 10, { steps: 4 });
+  expect(Math.abs((await width()) - start - 60)).toBeLessThanOrEqual(2);
+  await page.mouse.up();
+  expect(Math.abs((await width()) - start - 60)).toBeLessThanOrEqual(2);
+  await expect(letter).toHaveAttribute("aria-sort", "none");
+  // The keys on the focused edge.
+  const before = Number(await edge.getAttribute("aria-valuenow"));
+  await edge.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(edge).toHaveAttribute("aria-valuenow", String(before + 8));
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(edge).toHaveAttribute("aria-valuenow", String(before + 88));
+  // A double-click fits the content; the width stays through a sort.
+  await edge.dblclick();
+  await expect.poll(async () => Number(await edge.getAttribute("aria-valuenow"))).toBeLessThan(start);
+  const fitted = await edge.getAttribute("aria-valuenow");
+  await letter.getByRole("button").click();
+  await expect(letter).toHaveAttribute("aria-sort", "ascending");
+  await expect(edge).toHaveAttribute("aria-valuenow", fitted!);
+
+  // A click on a cell: its name and the whole text.
+  const cell = viewer.getByRole("region", { name: "Ausgewählte Zelle" });
+  await expect(cell).toHaveCount(0);
+  await grid.getByRole("gridcell", { name: /^Anfang sehr langer/ }).click({ position: { x: 20, y: 10 } });
+  await expect(cell.locator("strong")).toHaveText("B2");
+  await expect(cell.locator("p")).toHaveText(long);
+  await expect(cell.locator("p")).toBeVisible();
+  // The keys move on, the bar follows; Enter opens it again.
+  await page.keyboard.press("ArrowRight");
+  await expect(cell.locator("strong")).toHaveText("C2");
+  await expect(cell.locator("p")).toHaveText("Bonn");
+  await page.keyboard.press("Escape");
+  await expect(cell).toHaveCount(0);
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(cell).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(cell.locator("strong")).toHaveText("B2");
+  await cell.getByRole("button", { name: "Zelle schließen" }).click();
+  await expect(cell).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+  expect(errors).toEqual([]);
+});

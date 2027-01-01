@@ -451,20 +451,23 @@ async function afterRecord(user: Identity, database: Page, page: Page, rid: stri
     for (const table of ["comments", "inline_threads", "shared_comments", "doc_tasks", "notifications"])
       await run(`UPDATE ${table} SET page_id=?,row_id=? WHERE page_id=? AND row_id IS NULL`, database.id, rid, page.id);
     // The page's versions become versions of the record.
-    for (const snapshot of await all<{ state: Uint8Array; html: string; created_by: string | null; created_at: string; kind: string }>(
+    for (const snapshot of await all<{ state: Uint8Array | null; html: string | null; created_by: string | null; created_at: string; kind: string }>(
       "SELECT state,html,created_by,created_at,kind FROM snapshots WHERE page_id=? ORDER BY created_at,seq",
       page.id,
-    ))
+    )) {
+      // A version may hold only its text; one without either (a database's) has nothing a record could show.
+      if (!snapshot.state && snapshot.html === null) continue;
       await run(
         "INSERT INTO row_snapshots(id,row_id,state,html,created_by,created_at,kind) VALUES(?,?,?,?,?,?,?)",
         id(),
         rid,
-        snapshot.state,
-        snapshot.html,
+        snapshot.state ?? htmlState(snapshot.html ?? ""),
+        snapshot.html ?? "",
         snapshot.created_by,
         snapshot.created_at,
         snapshot.kind,
       );
+    }
     // Favourites become record favourites.
     await run("INSERT INTO row_favorites(user_id,row_id,page_id) SELECT user_id,?,? FROM favorites WHERE page_id=? ON CONFLICT DO NOTHING", rid, database.id, page.id);
     await run("DELETE FROM favorites WHERE page_id=?", page.id);

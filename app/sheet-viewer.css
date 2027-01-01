@@ -149,6 +149,58 @@
   left: 0;
   z-index: 3;
 }
+/* A column's right edge (#2084): dragged, or moved with the arrow keys. */
+.sheet-column-edge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  border-right: 2px solid transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .sheet-column-edge:hover {
+    border-right-color: var(--blue);
+  }
+}
+.sheet-column-edge:active,
+.sheet-column-edge:focus-visible {
+  outline: none;
+  border-right-color: var(--blue);
+}
+/* A finger needs more of it, but never the middle of a narrow column: there
+   is the letter, which sorts. A short line shows where to take hold. */
+@media (pointer: coarse) {
+  .sheet-column-edge {
+    width: min(24px, 40%);
+  }
+  .sheet-column-edge::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 3px;
+    bottom: 8px;
+    border-right: 2px solid var(--border);
+  }
+}
+/* The keyboard's cell and the one shown below the table. */
+.sheet-grid [data-column] {
+  cursor: default;
+}
+.sheet-grid [data-column]:focus {
+  outline: none;
+}
+.sheet-grid [data-column]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.sheet-grid [data-column][aria-selected="true"] {
+  background: var(--blue-light);
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
 .sheet-letters button {
   display: inline-flex;
   align-items: center;
@@ -193,6 +245,56 @@
 }
 .sheet-grid .sheet-spacer-after td {
   height: var(--sheet-after, 0);
+}
+
+/* The selected cell's whole text, below the table: nothing above it moves
+   when it opens. */
+.sheet-cell {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-base);
+  line-height: 20px;
+}
+.sheet-cell > strong {
+  flex: none;
+  min-width: 32px;
+  padding-block: 5px;
+  color: var(--secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-cell-text {
+  flex: 1;
+  min-width: 0;
+  max-height: min(30dvh, 170px);
+  margin: 0;
+  padding-block: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sheet-cell-text:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .sheet-cell > .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .sheet-cell > strong,
+  .sheet-cell-text {
+    padding-block: 12px;
+  }
 }
 
 /* Sheet tabs below, as in a spreadsheet. */
