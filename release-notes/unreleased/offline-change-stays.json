@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Eine Änderung aus der Offline-Zeit springt beim Senden nicht mehr kurz auf den alten Wert zurück. Wer in diesem Moment weiterschreibt, wird nicht mehr nach einem Konflikt mit der eigenen Änderung gefragt.",
+  "en": "A change made offline no longer jumps back to the old value for a moment while it is sent. Going on writing in that moment no longer asks about a conflict with your own change.",
+  "fr": "Une modification faite hors ligne ne revient plus un instant à l’ancienne valeur pendant son envoi. Continuer à écrire à ce moment-là ne signale plus de conflit avec votre propre modification.",
+  "zh": "离线时所做的更改在发送时不再短暂跳回旧值。此时继续输入，也不再提示与您自己的更改冲突。",
+  "issues": [
+    2030
+  ]
+}
