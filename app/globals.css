@@ -3188,6 +3188,13 @@ span.task-status-icon[data-status="done"]::after {
   left: auto;
   inset-inline-end: 6px;
 }
+/* On a phone the button is half as wide as the code: below the last line,
+   where a finger still reaches the code itself. */
+@media (pointer: coarse) {
+  .document-editor .node-codeBlock:has(+ .block-caption[data-state="add"]) pre {
+    padding-bottom: 34px;
+  }
+}
 *:hover + .block-caption[data-state="add"] .block-caption-add,
 .block-caption[data-state="add"]:hover .block-caption-add,
 .block-caption[data-state="add"][data-active] .block-caption-add,
@@ -24735,7 +24742,8 @@ button.task-assignee {
   --my-task-bell: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto var(--my-task-bell) var(--my-task-move);
+  /* A word without a break wraps: it must not push the page's name to nothing. */
+  grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-bell) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -24749,6 +24757,7 @@ button.task-assignee {
    and struck the whole field through once its text was selected. As in the
    documents, ticking off fades the line in (@keyframes strike-in). */
 .my-tasks-group li .my-task-text {
+  overflow-wrap: anywhere;
   transition: color var(--motion-slow) var(--ease-out);
 }
 .my-tasks-group li.checked .my-task-text {
