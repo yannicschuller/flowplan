@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Meine Aufgaben: Ein gerade gewähltes Ziel für neue Aufgaben springt nicht mehr auf das vorherige zurück, wenn die Liste im selben Moment neu lädt.",
+  "en": "My tasks: a destination you just chose for new tasks no longer jumps back to the previous one when the list reloads at the same moment.",
+  "fr": "Mes tâches : la destination que vous venez de choisir pour les nouvelles tâches ne revient plus à la précédente lorsque la liste se recharge au même moment.",
+  "zh": "我的任务：刚为新任务选择的目标位置，不会再因列表恰好重新加载而跳回之前的位置。",
+  "issues": []
+}
