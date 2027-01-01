@@ -114,6 +114,7 @@ test("connecting a CalDAV calendar in the settings and syncing a view with it", 
     await expect(dialog.getByRole("note")).toHaveCount(0);
     await expect(dialog.locator(".calendar-sync-current")).toContainText("Planung");
     await dialog.getByRole("button", { name: "Synchronisierung beenden" }).click();
+    await page.getByRole("alertdialog", { name: /^Synchronisierung beenden\?/ }).getByRole("button", { name: "Synchronisierung beenden" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Synchronisierung beendet.");
     await expect(dialog.getByRole("button", { name: "Verbinden", exact: true })).toBeVisible();
     expect(errors).toEqual([]);

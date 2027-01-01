@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
+import { markFocus, returnFocus } from "../dialog-focus";
 import { SHOW_EVENT, setPresentDisplays, type ShowRequest } from "./show-on-display";
 
 const PresentDialog = dynamic(() => loadView(() => import("./present-dialog").then((m) => ({ default: m.PresentDialog }))), { ssr: false });
@@ -30,12 +31,13 @@ export function PresentHost({ available }: { available: boolean }) {
   useEffect(() => {
     if (!running) return;
     const app = document.querySelector<HTMLElement>(".app-shell");
-    const before = document.activeElement as HTMLElement | null;
+    const el = overlay.current,
+      before = markFocus(el);
     if (app) app.inert = true;
-    overlay.current?.focus({ preventScroll: true });
+    el?.focus({ preventScroll: true });
     return () => {
       if (app) app.inert = false;
-      if (before?.isConnected) before.focus({ preventScroll: true });
+      returnFocus(before, el);
     };
   }, [running]);
   const close = useCallback(() => setRequest(null), []);

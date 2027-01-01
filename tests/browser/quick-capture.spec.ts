@@ -59,4 +59,13 @@ test("quick capture: a refused save shows an error alert and keeps the sheet ope
   await expect(sheet.getByRole("alert")).toBeVisible({ timeout: 10_000 });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByLabel("Titel", { exact: true })).toHaveValue(title);
+
+  // Not saved: a tap beside it asks first. Without any text it just closes.
+  const question = page.getByRole("alertdialog", { name: /^Verwerfen\?/ });
+  await page.mouse.click(5, 5);
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(sheet.getByLabel("Titel", { exact: true })).toHaveValue(title);
+  await sheet.getByLabel("Titel", { exact: true }).fill("");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 });

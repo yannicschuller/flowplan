@@ -160,16 +160,12 @@ export function CommandPalette(props: CommandPaletteProps) {
     // records, kept for the next opening.
     [recentHits, setRecentHits] = useState<RecentVisit[] | null>(null),
     [decks, setDecks] = useState<PaletteDeck[]>([]);
-  // The element that opened the quick search gets the focus back when it
-  // closes (the search button, a tree item or the editor).
-  const opener = useRef<HTMLElement | null>(null),
-    openRef = useRef(false);
+  const openRef = useRef(false);
   openRef.current = open;
   useImperativeHandle(
     handle,
     () => ({
       open: (options = {}) => {
-        if (!openRef.current) opener.current = document.activeElement as HTMLElement | null;
         openRef.current = true;
         if (options.split !== undefined) setSplit(options.split);
         if (options.tab !== undefined) setTab(options.tab);
@@ -249,15 +245,6 @@ export function CommandPalette(props: CommandPaletteProps) {
       onClose={close}
       title={t("Schnellsuche", "Quick search")}
       className="command-palette"
-      onCloseAutoFocus={(e) => {
-        // Back to where the search was opened from, not to <body>.
-        e.preventDefault();
-        // "KI fragen" from the palette has taken focus into its panel.
-        if (document.querySelector(".ask-panel")?.contains(document.activeElement)) return;
-        const from = opener.current;
-        // The page behind keeps its place (on phones the search covered it).
-        if (from && document.contains(from)) from.focus({ preventScroll: true });
-      }}
     >
       {open && (
         <PaletteBody

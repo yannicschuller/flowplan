@@ -125,6 +125,9 @@ export function effectiveRetention(workspaceDays: number | null, channelDays: nu
   if (channelDays === null) return workspaceDays;
   return Math.min(workspaceDays, channelDays);
 }
+// Whether a new time deletes messages that stay as it is now (null: for
+// good): asked before it is saved.
+export const deletesSooner = (now: number | null, next: number | null) => next !== null && (now === null || next < now);
 
 // A snooze ("Stumm für 1 Stunde", "Stumm bis morgen 8:00"): the end, in
 // the person's local time. Tomorrow 8:00 is the next 8:00 after midnight.

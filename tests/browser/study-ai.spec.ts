@@ -144,6 +144,19 @@ test("“Mit KI erstellen” in the study view, from pasted text", async ({ page
     await dialog.getByRole("button", { name: "Karten vorschlagen" }).click();
     await expect(dialog.locator(".study-ai-head")).toContainText("2 Karten vorgeschlagen", { timeout: 30_000 });
     await shot(page, "ai-review-text", info.project.name);
+    // Edited cards stay unless one says otherwise.
+    const card = dialog.locator(".study-ai-list li").first();
+    await card.getByRole("checkbox").uncheck();
+    const question = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "Zurück" }).click();
+    await expect(question).toContainText("Was du eingegeben hast, geht verloren.");
+    await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(card.getByRole("checkbox")).not.toBeChecked();
+    await card.getByRole("checkbox").check();
+    await page.keyboard.press("Escape");
+    await expect(question).toContainText("Die vorgeschlagenen Karten verwerfen?");
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
     await dialog.getByRole("button", { name: "2 Karten hinzufügen" }).click();
     await expect(dialog.getByRole("status")).toContainText("2 Karten", { timeout: 30_000 });
     await dialog.getByRole("button", { name: "Fertig" }).click();

@@ -100,13 +100,15 @@ session.
 Contract:
 
 1. First message, text: `{"host": string, "port": 993 | 465 | 587}` (within
-   15 s, at most 1 KiB).
+   15 s, at most 1 KiB, in at most 64 pieces). Until it is connected, a
+   longer frame is refused by its header alone.
 2. Answer, text: `{"ok":true}` or `{"error": code, "message": text}` and close.
    Codes: `bad_request`, `port_not_allowed`, `host_invalid`, `host_denied`,
    `address_blocked`, `dns_failed`, `connect_failed`, `connect_timeout`,
    `limit_connections`, `limit_bytes`.
 3. After ok: binary messages both ways are raw TCP bytes. Backpressure in
-   both directions (a full socket pauses the other side). A text message from
+   both directions (a full socket pauses the other side, and answers to pings
+   that the client does not fetch pause reading from it). A text message from
    the browser is a protocol error (close 1003). The server may send one last
    text message `{"error":"limit_bytes"}` before closing.
 4. Closes: 1000 the mail server closed, 1003 text after ok, 1008 refused

@@ -36,6 +36,7 @@ import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./
 import type { CaptureEntryHit } from "./capture-entry";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
 import { loadView } from "./load-view";
+import { searchHoldsEscape } from "./move-target-picker";
 
 // Loaded once they show, not with every page. Both ask the server: without a
 // connection the sheet does without the properties, and says nothing.
@@ -367,7 +368,7 @@ export function QuickCapture({
   );
   if (screen) return form;
   return (
-    <Modal open sheet onClose={onClose} title={t("Erfassen", "Capture")}>
+    <Modal open sheet onClose={onClose} dirty={!!(title.trim() || text.trim() || properties.length)} onEscapeKeyDown={searchHoldsEscape} title={t("Erfassen", "Capture")}>
       {form}
     </Modal>
   );

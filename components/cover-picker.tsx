@@ -15,7 +15,8 @@ const ImageCropDialog = dynamic(() => loadView(() => import("./image-crop").then
 const CoverLibrary = dynamic(() => loadView(() => import("./cover-library").then((m) => m.CoverLibrary)), { ssr: false });
 // "Mediathek" (#947): images of other pages, loaded when its tab opens.
 const MediaPickerList = dynamic(() => loadView(() => import("./media-picker").then((m) => m.MediaPickerList)), { ssr: false });
-import { Modal, needsConnection } from "./ui";
+import { showUndo } from "./toast";
+import { Modal, needsConnection, reportError } from "./ui";
 import {
   imageAccept,
   imageFileId,
@@ -59,14 +60,16 @@ function libraryEnabled() {
 // more (a replaced or removed cover, #396) are marked "Nicht verwendet" and,
 // for those who may delete the page's files, can be moved to the trash: the
 // media library's file.delete (lib/file-trash.ts) with `unusedOnly`, so an
-// image that is in use again meanwhile stays. Never in end-to-end encrypted
-// spaces – the server cannot tell whether their files are used.
+// image that is in use again meanwhile stays; at once, with "Rückgängig".
+// Never in end-to-end encrypted spaces – the server cannot tell whether
+// their files are used.
 export function CoverPicker({
   page,
   images,
   onSave,
   onClose,
   removeImage,
+  restoreImage,
   positioned = true,
   rowId,
   title,
@@ -85,6 +88,8 @@ export function CoverPicker({
   // Moves the file to the trash (file.delete with unusedOnly); throws on
   // failure. Without it the dialog offers no removal.
   removeImage?: (fileId: string) => Promise<unknown>;
+  // Back from the trash (file.restore).
+  restoreImage?: (fileId: string) => Promise<unknown>;
 }) {
   const t = useT();
   const [base, setBase] = useState(() => pageAppearance(page));
@@ -116,11 +121,8 @@ export function CoverPicker({
   const [usage, setUsage] = useState<Usage>(new Map()),
     [usageRound, setUsageRound] = useState(0),
     [removed, setRemoved] = useState<Set<string>>(new Set()),
-    [confirm, setConfirm] = useState<PageImage | null>(null),
     [removing, setRemoving] = useState(false),
-    [notice, setNotice] = useState(""),
     list = useRef<HTMLUListElement>(null),
-    justRemoved = useRef(false),
     [drawing, setDrawing] = useState<{ ink: InkDoc | null } | null>(null),
     // "Eigene Bilder" or "Bildbibliothek" (#831), the latter only when the
     // instance has it.
@@ -168,23 +170,25 @@ export function CoverPicker({
     if (!removeImage || needsConnection()) return;
     setRemoving(true);
     setError("");
-    setNotice("");
     try {
       await removeImage(item.id);
-      justRemoved.current = true;
+      // The image goes with its button: the focus moves to the list.
+      list.current?.focus();
       setRemoved((prior) => new Set(prior).add(item.id));
-      setNotice(
-        t(
-          `„${item.name}“ ist jetzt im Papierkorb. Von dort kannst du es wiederherstellen.`,
-          `“${item.name}” is in the trash now. You can restore it from there.`,
-        ),
-      );
       setUsageRound((n) => n + 1);
+      showUndo(t(`„${item.name}“ in den Papierkorb verschoben.`, `“${item.name}” moved to the trash.`), async () => {
+        try {
+          await restoreImage?.(item.id);
+          setRemoved((prior) => new Set([...prior].filter((id) => id !== item.id)));
+          setUsageRound((n) => n + 1);
+        } catch (error) {
+          reportError(error);
+        }
+      });
     } catch (error) {
       setError((error as Error).message);
     } finally {
       setRemoving(false);
-      setConfirm(null);
     }
   }
   // Uploads a cover image (a file or a drawing) and chooses it. A refusal
@@ -433,7 +437,7 @@ export function CoverPicker({
           {fileName || t("PNG, JPEG, GIF, WebP oder AVIF · maximal 10 MB", "PNG, JPEG, GIF, WebP or AVIF · at most 10 MB")}
         </p>
         {/* The page's images as a list of pictures to pick (pressed: the
-            chosen one); unused ones carry a mark and "Entfernen". */}
+            chosen one); unused ones carry a mark and "In den Papierkorb". */}
         {existing.length > 0 && (
           <fieldset className="cover-images">
             <legend className="cover-group-title">{t("Vorhandenes Bild", "Existing image")}</legend>
@@ -471,11 +475,11 @@ export function CoverPicker({
                             type="button"
                             className="text-button danger cover-image-remove"
                             disabled={removing}
-                            aria-label={t(`„${item.name}“ entfernen`, `Remove “${item.name}”`)}
-                            onClick={() => setConfirm(item)}
+                            aria-label={t(`„${item.name}“ in den Papierkorb`, `Move to trash: “${item.name}”`)}
+                            onClick={() => void remove(item)}
                           >
                             <Trash size={14} aria-hidden />
-                            {t("Entfernen", "Remove")}
+                            {t("In den Papierkorb", "Move to trash")}
                           </button>
                         )}
                       </span>
@@ -485,11 +489,6 @@ export function CoverPicker({
               })}
             </ul>
           </fieldset>
-        )}
-        {notice && (
-          <p className="cover-image-notice" role="status">
-            {notice}
-          </p>
         )}
         </>
         )}
@@ -543,36 +542,6 @@ export function CoverPicker({
           onSave={(png) => upload(new File([png], COVER_DRAWING_NAME, { type: "image/png" }), { rethrow: true })}
         />
       )}
-      <Modal sheet
-        open={!!confirm}
-        title={t("Bild entfernen", "Remove image")}
-        onClose={() => {
-          if (!removing) setConfirm(null);
-        }}
-        onCloseAutoFocus={(event) => {
-          // The image went with its button: focus goes to the list.
-          if (!justRemoved.current) return;
-          justRemoved.current = false;
-          event.preventDefault();
-          list.current?.focus();
-        }}
-      >
-        <p>
-          {confirm &&
-            t(
-              `„${confirm.name}“ wird auf keiner Seite, in keinem Eintrag, Whiteboard oder Kommentar mehr verwendet. In den Papierkorb verschieben? Bis es endgültig gelöscht ist, kannst du es von dort wiederherstellen.`,
-              `No page, record, whiteboard or comment uses “${confirm.name}” any more. Move it to the trash? Until it is deleted for good, you can restore it from there.`,
-            )}
-        </p>
-        <div className="modal-actions">
-          <button className="button" disabled={removing} onClick={() => setConfirm(null)}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button className="button danger" disabled={removing} onClick={() => confirm && void remove(confirm)}>
-            {removing ? t("Bitte warten …", "Please wait …") : t("In den Papierkorb", "Move to trash")}
-          </button>
-        </div>
-      </Modal>
     </Modal>
   );
 }

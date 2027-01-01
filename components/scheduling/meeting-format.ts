@@ -5,7 +5,7 @@ import type { CalendarQuestion, PlaceKind } from "@/lib/appointments/shared";
 import type { BookingTeam } from "@/lib/scheduling/meetings";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { ALL_DAY_REMIND } from "@/lib/meeting-wizard";
+import { ALL_DAY_REMIND, type MeetingProblem } from "@/lib/meeting-wizard";
 import type { EventRoom } from "@/lib/rooms/types";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
@@ -116,6 +116,16 @@ export const formatWholeDay = (ms: number, zone: string, tag: string) => new Int
 export const formatMoment = (ms: number, tag: string, zone?: string) => new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) })).format(ms);
 export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);
 export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short" })).format(ms);
+// What still keeps a meeting from being planned or saved, in words.
+export function meetingProblemText(t: (de: string, en: string) => string, p: MeetingProblem) {
+  return {
+    title: t("Gib dem Meeting einen Titel.", "Give the meeting a title."),
+    start: t("Wähle Tag und Uhrzeit.", "Choose the day and time."),
+    duration: t("Ein Meeting dauert 5 Minuten bis 24 Stunden.", "A meeting lasts 5 minutes to 24 hours."),
+    slots: t("Schlag mindestens zwei Zeiten vor.", "Propose at least two times."),
+    until: t("Das Ende der Wiederholung liegt vor dem ersten Termin.", "The repeat ends before the first meeting."),
+  }[p];
+}
 // The reminder's choices in words; those of a whole day (#1994) name the time
 // of day, in the person's clock.
 export function remindText(t: (de: string, en: string) => string, n: number, allDay = false) {

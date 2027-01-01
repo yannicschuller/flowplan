@@ -5138,7 +5138,7 @@ const editorScenes: Scene[] = [
     covers: ["components/cover-picker.tsx"],
     steps: async (page, ctx) => {
       // Two covers uploaded, the second one set: the first is a former
-      // cover, marked "Not used" with "Remove" (#396).
+      // cover, marked "Not used" with "Move to trash" (#396).
       const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
       const { diagramPng } = await import("../../tests/helpers/png");
       // A picture of its own per variant: a file the workspace has already is
@@ -10743,7 +10743,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-mail": ["components/settings/admin/mail.tsx"],
   "admin-push": ["components/settings/admin/push.tsx"],
   "admin-messengers": ["components/settings/admin/messengers.tsx"],
-  "admin-maintenance": ["components/settings/admin/maintenance.tsx"],
+  "admin-maintenance": ["components/settings/admin/maintenance.tsx", "components/settings/admin/banners.tsx"],
   "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "app/admin-monitoring.css"],
   "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx"],
   "admin-extensions": ["components/settings/admin/flowlets.tsx", "components/settings/admin/image-library.tsx"],

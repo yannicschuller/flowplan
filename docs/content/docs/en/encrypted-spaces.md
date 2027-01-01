@@ -33,7 +33,7 @@ With your first encrypted space – or under **Settings → Account & security �
 > [!WARNING]
 > whoever loses the passphrase **and** the recovery key loses access to their encrypted data. Neither the administrators nor the operator can restore it – the server never saw the keys.
 
-Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again. You confirm a new passphrase, a new recovery key and the reset once more for security – with your password, a code from the authenticator app, a passkey or a fresh sign-in. {since=0.16.0}
+Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key. {since=0.18.0} The old one works until you confirm that you have stored the new one safely and choose **Replace the key**. Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again. You confirm a new passphrase, a new recovery key and the reset once more for security – with your password, a code from the authenticator app, a passkey or a fresh sign-in. {since=0.16.0}
 
 ## Unlock and automatic locking
 

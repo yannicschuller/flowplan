@@ -4936,12 +4936,14 @@ function DocumentEditor({
       {clipping && (
         <ClipRecorder
           open
+          aside
           useLabel={t("Einfügen", "Insert")}
           onClose={() => setClipping(false)}
           onUse={async (clip) => {
-            setClipping(false);
             const url = await upload(clip.file, undefined, "clip");
-            const fileId = url && /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
+            if (!url) return; // The recorder still has the clip.
+            setClipping(false);
+            const fileId = /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
             if (fileId) void import("./clip-client").then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source));
           }}
         />

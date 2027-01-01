@@ -26,6 +26,7 @@ import type { NotebookSheet } from "@/lib/notebook";
 import type { NotebookLinkTarget } from "@/lib/notebook-organize-model";
 import { pointerTrail, type TrailPoint } from "@/lib/notebook-pointer";
 import { shortcutLetter } from "@/lib/keymap";
+import { useDialogFocus } from "../dialog-focus";
 import { exitAnyFullscreen, requestFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
@@ -140,9 +141,15 @@ export function NotebookPresentation({
   const t = useT();
   const fileUrl = useFileSrc();
   const root = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(() => Math.max(0, sheets.findIndex((s) => s.id === start)));
+  // The sheet, not its number: others may add or move sheets meanwhile. One
+  // that is deleted gives way to the sheet now in its place.
+  const [at, setAt] = useState(() => ({ id: start, index: Math.max(0, sheets.findIndex((s) => s.id === start)) }));
+  const indexOf = (place: typeof at) => {
+    const i = sheets.findIndex((s) => s.id === place.id);
+    return i < 0 ? Math.min(place.index, sheets.length - 1) : i;
+  };
   const followed = follow ? sheets.findIndex((s) => s.id === follow.sheet) : -1;
-  const shownIndex = follow ? Math.max(0, followed) : Math.min(index, sheets.length - 1);
+  const shownIndex = follow ? Math.max(0, followed) : indexOf(at);
   const sheet = sheets[shownIndex];
   const [tool, setTool] = useState<Tool>("laser");
   const [since] = useState(() => Date.now());
@@ -164,6 +171,7 @@ export function NotebookPresentation({
     });
   }, [follow?.userId, onPoint]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useDialogFocus(root);
   // ---- Full screen ----
   // Through lib/fullscreen.ts like the whiteboard (#533). Presenting ends
   // with the browser's own Escape (watchFullscreen); a refusal changes
@@ -190,9 +198,12 @@ export function NotebookPresentation({
   const go = useCallback(
     (step: number | "first" | "last") => {
       if (follow) return;
-      setIndex((i) => (step === "first" ? 0 : step === "last" ? sheets.length - 1 : Math.max(0, Math.min(sheets.length - 1, i + step))));
+      setAt((now) => {
+        const index = step === "first" ? 0 : step === "last" ? sheets.length - 1 : Math.max(0, Math.min(sheets.length - 1, indexOf(now) + step));
+        return { id: sheets[index].id, index };
+      });
     },
-    [follow, sheets.length],
+    [follow, sheets], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -309,7 +320,7 @@ export function NotebookPresentation({
   const followLink = (target: NotebookLinkTarget) => {
     if ("sheet" in target) {
       const i = sheets.findIndex((s) => s.id === target.sheet);
-      if (i >= 0 && !follow) setIndex(i);
+      if (i >= 0 && !follow) setAt({ id: target.sheet, index: i });
     } else onFollowLink(target);
   };
 
@@ -318,6 +329,7 @@ export function NotebookPresentation({
   return createPortal(
     <div
       ref={root}
+      tabIndex={-1}
       className={`notebook-presentation${awake ? " is-awake" : ""}`}
       role="dialog"
       aria-modal="true"

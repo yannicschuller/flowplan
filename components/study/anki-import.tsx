@@ -17,7 +17,7 @@ import { useT } from "../i18n";
 import { Modal, needsConnection, offlineNotice } from "../ui";
 import { ChoiceCards, DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
 import { Select } from "../select";
-import { sendImport, waitForJob, warningText } from "../import-client";
+import { importEnded, importFailed, importGoesOn, sendImport, waitForJob, warningText } from "../import-client";
 import { browserZone } from "@/lib/date-values";
 import { parseClozeText } from "@/lib/study-cloze";
 import { ANKI_MAX_DATABASES, ANKI_ROLES, type AnkiCardType, type AnkiPreview, type AnkiRole, type NotetypeMapping } from "@/lib/anki-mapping";
@@ -94,12 +94,14 @@ export function StudyAnkiImport({
     [error, setError] = useState(""),
     [done, setDone] = useState<Outcome | null>(null);
   const upload = useRef<string | undefined>(undefined);
+  const closed = useRef(false);
   const discard = () => {
     if (upload.current) void sendImport(new URLSearchParams({ upload: upload.current, discard: "1" }), null, () => {}).catch(() => {});
     upload.current = undefined;
   };
   useEffect(() => {
     if (!open) return;
+    closed.current = false;
     setFile(null);
     setPreview(null);
     setMapping({});
@@ -112,7 +114,10 @@ export function StudyAnkiImport({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const close = () => {
-    if (!done) discard();
+    closed.current = true;
+    // The import goes on without its window; the job drops the upload then.
+    if (progress && preview) importGoesOn();
+    else if (!done) discard();
     onClose();
   };
   const run = async (query: URLSearchParams, body: File | null) => {
@@ -136,6 +141,7 @@ export function StudyAnkiImport({
     try {
       const result = (await run(new URLSearchParams({ workspaceId, spaceId: space, source: "anki", name: chosen.name, dryRun: "1" }), chosen)) as Preview;
       upload.current = result.upload;
+      if (closed.current) return discard();
       setPreview(result);
       setMapping(Object.fromEntries(result.anki.notetypes.map((n) => [n.id, n.mapping])));
     } catch (e) {
@@ -150,11 +156,22 @@ export function StudyAnkiImport({
       if (upload.current) query.set("upload", upload.current);
       const result = (await run(query, upload.current ? null : file)) as Outcome;
       upload.current = undefined;
-      setDone({ ...result, decks: separate ? anki!.databases : anki!.decks.length });
+      const outcome = { ...result, decks: separate ? anki!.databases : anki!.decks.length };
+      if (!closed.current) return setDone(outcome);
+      importEnded(importedText(outcome), outcome.rootIds[0]);
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
     } catch (e) {
-      setError((e as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (e as Error).message);
+      const reason = (e as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (e as Error).message;
+      if (closed.current) importFailed(reason);
+      else setError(reason);
     }
   };
+  const importedText = (o: Outcome) =>
+    o.rows === 1
+      ? t("1 Notiz importiert.", "1 note imported.")
+      : (o.decks ?? o.rootIds.length) === 1
+        ? t(`${o.rows} Notizen in einen Stapel importiert.`, `${o.rows} notes imported into one deck.`)
+        : t(`${o.rows} Notizen in ${o.decks ?? o.rootIds.length} Stapeln importiert.`, `${o.rows} notes imported into ${o.decks ?? o.rootIds.length} decks.`);
   const busy = !!progress;
   const roleNames: Record<AnkiRole, string> = {
     front: t("Vorderseite", "Front"),
@@ -187,11 +204,7 @@ export function StudyAnkiImport({
         {done ? (
           <div className="study-anki-done" role="status">
             <p>
-              {done.rows === 1
-                ? t("1 Notiz importiert.", "1 note imported.")
-                : (done.decks ?? done.rootIds.length) === 1
-                  ? t(`${done.rows} Notizen in einen Stapel importiert.`, `${done.rows} notes imported into one deck.`)
-                  : t(`${done.rows} Notizen in ${done.decks ?? done.rootIds.length} Stapeln importiert.`, `${done.rows} notes imported into ${done.decks ?? done.rootIds.length} decks.`)}
+              {importedText(done)}
               {done.reviews !== undefined && ` ${t(`${done.reviews} Wiederholungen als dein Lernstand übernommen.`, `${done.reviews} reviews taken over as your learning state.`)}`}
             </p>
             {done.report && onOpenPage && (

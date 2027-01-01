@@ -4,10 +4,13 @@ import { NumberTextInput } from "./number-text-input";
 import { useState } from "react";
 import { formatClockTime } from "@/lib/clock";
 import { Lightning, Plus, Trash, PencilSimple, FlowArrow, ArrowSquareOut } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { api, reportError } from "./ui";
 import { Select } from "./select";
 import { NotifyTextInput } from "./notify-text-input";
+import { useReportDirty } from "./settings-draft";
+import { useChanged } from "./use-changed";
 import type { Automation, AutomationAction, DatabaseSettings } from "@/lib/database-settings-schema";
 import { doneRule, dueField } from "@/lib/database-settings-schema";
 import { browserZone } from "@/lib/date-values";
@@ -24,6 +27,8 @@ type Props = {
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   save: (patch: Partial<DatabaseSettings> | Record<string, null>) => Promise<boolean>;
+  // Whether a rule is being edited and not saved yet.
+  onDirty?: (dirty: boolean) => void;
   // Record templates of the database, for scheduled rules.
   templates?: RowTemplateRef[];
   // The database page: "Open in canvas" makes a workflow page next to it.
@@ -58,7 +63,7 @@ const openPage = (id: string) => {
   window.location.hash = `page=${id}`;
 };
 
-export function DatabaseAutomations({ fields, settings, members, editable, save, templates = [], pageId, databases = [] }: Props) {
+export function DatabaseAutomations({ fields, settings, members, editable, save, onDirty, templates = [], pageId, databases = [] }: Props) {
   const t = useT();
   const rules = settings.automations || [];
   const [draft, setDraft] = useState<Automation | null>(null);
@@ -159,6 +164,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
         databases={databases}
         pageId={pageId}
         busy={busy}
+        onDirty={onDirty}
         onCancel={() => setDraft(null)}
         onSave={async (rule) => {
           const exists = rules.some((r) => r.id === rule.id);
@@ -236,7 +242,11 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                     className="icon-button"
                     aria-label={t("Löschen", "Delete")}
                     disabled={busy}
-                    onClick={() => void store(rules.filter((r) => r.id !== rule.id))}
+                    onClick={async () => {
+                      const name = rule.name || t("Regel", "Rule");
+                      if (await confirmDanger(t(`Regel „${name}“ löschen? Sie läuft dann nicht mehr und lässt sich nicht wiederherstellen.`, `Delete the rule “${name}”? It no longer runs and cannot be restored.`), t("Löschen", "Delete")))
+                        void store(rules.filter((r) => r.id !== rule.id));
+                    }}
                   >
                     <Trash />
                   </button>
@@ -338,6 +348,7 @@ function AutomationEditor({
   pageId,
   busy,
   onSave,
+  onDirty,
   onCancel,
 }: {
   rule: Automation;
@@ -349,10 +360,12 @@ function AutomationEditor({
   pageId?: string;
   busy: boolean;
   onSave: (rule: Automation) => void;
+  onDirty?: (dirty: boolean) => void;
   onCancel: () => void;
 }) {
   const t = useT();
   const [r, setR] = useState(rule);
+  useReportDirty(useChanged(r) && !busy, onDirty);
   // Shown once saving was tried: what is still missing.
   const [tried, setTried] = useState(false);
   const trigger = r.trigger;

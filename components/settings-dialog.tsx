@@ -68,11 +68,16 @@ export function SettingsDialog<K extends string>({
   footer,
   className = "",
   onCloseAutoFocus,
+  dirty,
+  discardText,
   children,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  // Unsaved input: closing asks first (as in Modal).
+  dirty?: boolean;
+  discardText?: string;
   // Where focus goes on closing (as in Modal).
   onCloseAutoFocus?: (event: Event) => void;
   sections?: readonly SettingsSectionItem<K>[];
@@ -142,7 +147,7 @@ export function SettingsDialog<K extends string>({
     </>
   );
   return (
-    <Modal open onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} title={title} subtitle={subtitle} sheet wide={layout} className={`${layout ? "sd-dialog" : ""} ${className}`.trim()}>
+    <Modal open onClose={onClose} dirty={dirty} discardText={discardText} onCloseAutoFocus={onCloseAutoFocus} title={title} subtitle={subtitle} sheet wide={layout} className={`${layout ? "sd-dialog" : ""} ${className}`.trim()}>
       {onSubmit ? (
         <form className="sd-form" onSubmit={onSubmit}>
           {content}

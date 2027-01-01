@@ -10,6 +10,7 @@ import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
+import { showUndo } from "./toast";
 import { Select } from "./select";
 import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
@@ -292,6 +293,7 @@ export function JournalSettingsDialog({
       // The draft takes the saved trackers as the server wrote them (its
       // order of keys too), so "Nicht gespeichert" goes away.
       if (body.trackers) setTrackers(next.trackers);
+      if (body.icsUrl !== undefined) setIcs(next.icsUrl || "");
       await onChanged();
       if (done) showNotice(done);
       return true;
@@ -301,6 +303,14 @@ export function JournalSettingsDialog({
     } finally {
       setBusy(false);
     }
+  };
+  // Another template takes the place of the one there at once; that one is
+  // offered back.
+  const setTemplate = async (body: Record<string, unknown>, done: string) => {
+    const before = current.template;
+    const ok = await save(body, before ? undefined : done);
+    if (ok && before) showUndo(done, () => save({ template: before }));
+    return ok;
   };
   // Switches move at once; a failed save puts them back.
   const setOption = async (key: "place" | "events" | "completed" | "keepCompleted", value: boolean) => {
@@ -438,6 +448,7 @@ export function JournalSettingsDialog({
     <SettingsDialog
       title={t("Journal einrichten", "Set up journal")}
       onClose={onClose}
+      dirty={trackersChanged || ics !== (current.icsUrl || "") || dayPattern.trim() !== dayTitleCustom}
       className="journal-settings"
       sections={tabs}
       section={tab}
@@ -469,7 +480,7 @@ export function JournalSettingsDialog({
                     className="text-button"
                     disabled={busy}
                     title={t("Der Inhalt des heutigen Tages wird zur Vorlage für jeden neuen Tag.", "Today's content becomes the template for every new day.")}
-                    onClick={() => void save({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
+                    onClick={() => void setTemplate({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
                   >
                     {t("Heutigen Tag als Vorlage speichern", "Save today as template")}
                   </button>
@@ -480,7 +491,7 @@ export function JournalSettingsDialog({
                   </button>
                 )}
                 {current.template && (
-                  <button type="button" className="text-button" disabled={busy} onClick={() => void save({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
+                  <button type="button" className="text-button" disabled={busy} onClick={() => void setTemplate({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
                     {t("Entfernen", "Remove")}
                   </button>
                 )}
@@ -505,7 +516,7 @@ export function JournalSettingsDialog({
                         className="journal-preset"
                         disabled={busy}
                         onClick={async () => {
-                          if (await save({ templateFromSaved: item.id }, t(`Vorlage „${item.name}“ gesetzt.`, `Template “${item.name}” set.`))) setSaved(null);
+                          if (await setTemplate({ templateFromSaved: item.id }, t(`Vorlage „${item.name}“ gesetzt.`, `Template “${item.name}” set.`))) setSaved(null);
                         }}
                       >
                         <strong>
@@ -570,7 +581,7 @@ export function JournalSettingsDialog({
                     type="button"
                     className="journal-preset"
                     disabled={busy}
-                    onClick={() => void save({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
+                    onClick={() => void setTemplate({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
                   >
                     <strong>{preset.name}</strong>
                     <span>{preset.description}</span>

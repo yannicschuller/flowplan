@@ -1488,6 +1488,7 @@ const exact: Record<string, string> = {
   "Doppelte Eigenschaft oder Ansicht.": "Duplicate property or view.",
   "Datensatz zu groß.": "Record too large.",
   "Diese Kennung ist bereits vergeben.": "This ID is already taken.",
+  "Diese Seite ist älter als der Server. Lade sie neu und plane die Nachricht noch einmal.": "This page is older than the server. Reload it and schedule the message again.",
   "Die Kennungen der Einträge passen nicht zur Vorlage.": "The record IDs do not match the template.",
   "Datensatz fehlt.": "Record missing.",
   "Datensatz wurde geändert. Bitte neu laden.": "The record was changed. Please reload.",

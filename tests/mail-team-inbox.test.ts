@@ -63,6 +63,11 @@ test("document: assign, status, notes (own ones removed only), empty entries go,
   assert.equal(inbox.items[k].notes[0].text, "Called them, waiting for the invoice.");
   // The same note twice (a retry after a conflict) once only.
   assert.equal(team.applyTeamOp(inbox, { kind: "note", key: k, note: { id: "n1", author: "anna", text: "x", at: 1 } }), inbox);
+  // One brought back takes its place by time.
+  const two = team.applyTeamOp(inbox, { kind: "note", key: k, note: { id: "n2", author: "ben", text: "Paid.", at: 230 } });
+  const [first] = two.items[k].notes;
+  const without = team.applyTeamOp(two, { kind: "note.remove", key: k, noteId: "n1", by: "anna" });
+  assert.deepEqual(team.applyTeamOp(without, { kind: "note", key: k, note: first }).items[k].notes.map((n) => n.id), ["n1", "n2"]);
   // Someone else's note stays.
   assert.equal(team.applyTeamOp(inbox, { kind: "note.remove", key: k, noteId: "n1", by: "ben" }).items[k].notes.length, 1);
 

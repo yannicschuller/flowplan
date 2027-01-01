@@ -40,6 +40,7 @@ const { act } = React;
 const { createRoot } = await import("react-dom/client");
 const { ConfirmHost, confirmDanger, dismissLabel } = await import("../components/confirm-dialog");
 const { StepDialog } = await import("../components/step-dialog");
+const { default: ImportMapping } = await import("../components/import-mapping");
 
 const de = (german: string) => german;
 const en = (_: string, english: string) => english;
@@ -102,6 +103,89 @@ test("closing the import assistant with a file chosen: Weiter importieren / Impo
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   assert.equal(closed, true);
   await act(async () => dialogRoot.unmount());
+});
+
+test("closing the progress of a large import asks first; it goes on until the answer is to cancel", async () => {
+  const mappingHost = document.createElement("div");
+  document.body.append(mappingHost);
+  const mappingRoot = createRoot(mappingHost);
+  let signal: AbortSignal | undefined;
+  await act(async () =>
+    mappingRoot.render(
+      React.createElement(ImportMapping, {
+        pageId: "p",
+        data: { columns: ["Name"], rows: Array.from({ length: 5_001 }, (_, i) => ({ Name: `Zeile ${i}` })) },
+        fields: [{ id: "title", name: "Name", type: "text" }],
+        canCreate: true,
+        onImport: (_mapped, _progress, given) => {
+          signal = given;
+          return new Promise<void>(() => {});
+        },
+        onClose: () => assert.fail("closed without an answer"),
+        onError: (message: string) => assert.fail(message),
+      }),
+    ),
+  );
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  const close = async () => {
+    const button = [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] [aria-label='Schließen'], [role=dialog] .modal-close")].at(-1);
+    assert.ok(button, "the progress has a close button");
+    await act(async () => button!.click());
+    await settle();
+    assert.deepEqual(confirmButtons(), ["Weiter importieren", "Import abbrechen"]);
+  };
+  await close();
+  await act(async () => document.querySelector<HTMLButtonElement>("[data-confirm-dialog] button")!.click());
+  await settle();
+  assert.equal(signal?.aborted, false);
+  await close();
+  await act(async () => document.querySelector<HTMLButtonElement>("[data-confirm-dialog] button[type=submit]")!.click());
+  await settle();
+  assert.equal(signal?.aborted, true);
+  await act(async () => mappingRoot.unmount());
+});
+
+test("the import fails while the question is open: a late yes does not stop the next one", async () => {
+  const mappingHost = document.createElement("div");
+  document.body.append(mappingHost);
+  const mappingRoot = createRoot(mappingHost);
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === text);
+  const signals: AbortSignal[] = [];
+  let fail = (_: Error) => {};
+  await act(async () =>
+    mappingRoot.render(
+      React.createElement(ImportMapping, {
+        pageId: "p",
+        data: { columns: ["Name", "Farbe"], rows: Array.from({ length: 5_001 }, (_, i) => ({ Name: `Zeile ${i}`, Farbe: "Rot" })) },
+        fields: [{ id: "title", name: "Name", type: "text" }],
+        canCreate: true,
+        onImport: (_mapped, _progress, signal) => {
+          signals.push(signal);
+          return new Promise<void>((_, reject) => (fail = reject));
+        },
+        onClose: () => assert.fail("closed"),
+        onError: () => {},
+      }),
+    ),
+  );
+  const start = async () => {
+    const form = document.querySelector<HTMLFormElement>("[role=dialog] form");
+    assert.ok(form, "the columns are asked about");
+    await act(async () => form!.requestSubmit());
+    await settle();
+  };
+  await start();
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] [aria-label='Schließen'], [role=dialog] .modal-close")].at(-1)!.click());
+  await settle();
+  await act(async () => fail(new Error("Keine Verbindung")));
+  await act(async () => document.querySelector<HTMLButtonElement>("[data-confirm-dialog] button[type=submit]")!.click());
+  await settle();
+  await start();
+  assert.equal(signals.length, 2);
+  assert.equal(signals[1].aborted, false);
+  assert.equal(button("Abbrechen")?.disabled, false);
+  await act(async () => mappingRoot.unmount());
 });
 
 // Every confirm question and step dialog in the app: the confirming label
