@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Klingelt ein Anruf, nimmst du ihn mit Strg + Alt + Umschalt + A (Mac: ⌥ ⇧ ⌘ A) an und lehnst ihn mit D statt A ab, auch mitten im Schreiben. Die Karte des Anrufs nennt die Tasten; ändern oder abschalten kannst du sie in der Übersicht der Tastenkürzel.",
+  "en": "While a call rings, Ctrl + Alt + Shift + A (Mac: ⌥ ⇧ ⌘ A) accepts it and the same with D declines it, even while you are writing. The call's card names the keys; change them or switch them off in the overview of keyboard shortcuts.",
+  "fr": "Quand un appel sonne, Ctrl + Alt + Maj + A (Mac : ⌥ ⇧ ⌘ A) l’accepte et la même combinaison avec D le refuse, même pendant que vous écrivez. La carte de l’appel indique les touches, que vous pouvez modifier ou désactiver dans la liste des raccourcis.",
+  "zh": "来电响铃时，按 Ctrl + Alt + Shift + A（Mac：⌥ ⇧ ⌘ A）接受，把 A 换成 D 则拒绝，写作时也可用。来电卡片会显示按键；可在键盘快捷键一览中更改或关闭。",
+  "issues": [
+    2099
+  ]
+}

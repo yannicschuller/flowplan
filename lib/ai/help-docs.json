@@ -2342,9 +2342,9 @@
     "– Direktnachricht: Der Anruf beginnt sofort und klingelt bei allen anderen der Unterhaltung.",
     "– Kanal: Zuerst fragt Flowplan nach einer Ankündigung (freiwillig). Im Kanal klingelt es nicht – alle sehen nur, dass ein Anruf läuft. Wen du in der Ankündigung mit @ erwähnst, bei dem klingelt es; @channel klingelt bei niemandem.",
     "– Ankündigung: Der Start erscheint als Nachricht „hat einen Anruf gestartet“ in der Unterhaltung, und über den Nachrichten steht Anruf läuft · 2 mit Beitreten, solange er läuft.",
-    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute lang, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
-    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und ohne Push.",
-    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und ohne Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
+    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
+    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und Push.",
+    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
    ]
   },
   {
@@ -2413,7 +2413,7 @@
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
     "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
-    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
+    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
     "Tastenkürzel Was es tut",
@@ -2421,8 +2421,8 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
-    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0}",
-    "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Klingelnden Anruf annehmen / ablehnen, auch beim Schreiben (änderbar); mit dem Fokus in seiner Karte lehnt auch Esc ab {since=0.18.0}",
+    "Auf Windows und Linux steht Strg für ⌘ und Alt für ⌥. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
   {
@@ -10258,7 +10258,8 @@
     "⌘ ⌥ O Alle Abschnitte ausklappen",
     "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
-    "– Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich)",
+    "⌘ ⌥ ⇧ A / D Eingehenden Anruf annehmen / ablehnen, auch beim Schreiben {since=0.18.0}",
+    "– Helles oder dunkles Design (nur mit eigenem Kürzel)",
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
@@ -10285,7 +10286,7 @@
    "heading": "Arbeitsbereiche wechseln",
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
-    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
+    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
     "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa {), bleibt es dabei. {since=0.14.1}"
    ]
   },
@@ -10295,14 +10296,14 @@
    "heading": "Eigene Tastenkürzel",
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
-    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
+    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort auf allen deinen Geräten.",
+    "Das Suchfeld filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
-    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her.",
+    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel, Alle zurücksetzen stellt alle Vorgaben wieder her.",
     "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.18.0}",
     "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
-    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) hältst du die neuen Tasten und drückst eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
+    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst. {since=0.14.0}",
     "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥, auch deine eigenen, wenn du ⌘ hältst.",
     "Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl shortcuts.save speichert dieselben Einstellungen (API und Webhooks)."
    ]
@@ -25398,8 +25399,8 @@
     "– Channel: Flowplan first asks for an announcement (optional). Nothing rings in the channel – everyone just sees that a call is running. The people you mention with @ in the announcement are rung; @channel rings nobody.",
     "– Announcement: the start shows as a message “started a call” in the conversation, and Call running · 2 with Join sits above the messages while it runs.",
     "– It rings: “… is calling you” appears at the bottom with Decline and Accept, for half a minute, with your notification sound (a bell when it is off). Accept opens the conversation and joins. In the app the call arrives as a push.",
-    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound and without a push.",
-    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing and without an announcement; who is in it shows under the channel. {since=0.14.0}"
+    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound or push.",
+    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing or an announcement; who is in it shows under the channel. {since=0.14.0}"
    ]
   },
   {
@@ -25464,20 +25465,20 @@
    "heading": "The view in a call",
    "anchor": "the-view-in-a-call",
    "paragraphs": [
-    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
+    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
     "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
-    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
-    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
+    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top opens it any time.",
+    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is under More too. {since=0.14.1}",
     "Shortcut What it does",
     "⌘ D Microphone on or off",
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
-    "Esc Decline a ringing call – with the focus in its card {since=0.18.0}",
-    "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Accept / decline a ringing call, also while writing (changeable); with the focus in its card, Esc declines too {since=0.18.0}",
+    "On Windows and Linux Ctrl stands for ⌘ and Alt for ⌥. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
   {
@@ -25509,7 +25510,7 @@
    "anchor": "on-more-than-one-device",
    "paragraphs": [
     "If you are already in a call and join it with the same account on another device or in another tab, Flowplan asks there: You are already in this call on another device.",
-    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and without sound – so there is no echo when both are in the same room. It is handy for sharing a screen or for the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
+    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and sound, so there is no echo when both are in the same room. It is handy for sharing a screen or the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
     "– Transfer here: the call moves to the new device. The old one shows Transferred to another device. and offers Bring it back here.",
     "Good to know:",
     "– You can be in the same call with at most 3 devices. Every device counts towards the call's maximum (12 without a media server); for the picture quality an added device counts only while it sends its microphone, camera or screen.",
@@ -33292,7 +33293,7 @@
    "paragraphs": [
     "Shortcut Effect",
     "⌘ K Quick search",
-    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
+    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
     "⌘ N New page",
     "⌘ ⌥ N Quick capture (record in the capture database)",
     "⇧ ⌘ Space / Ctrl Shift Space Desktop app: quick capture from any app (Quick capture (desktop))",
@@ -33310,7 +33311,8 @@
     "⌘ ⌥ O Expand all sections",
     "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
-    "– Light or dark theme (no default, your own shortcut possible)",
+    "⌘ ⌥ ⇧ A / D Accept / decline an incoming call, also while typing {since=0.18.0}",
+    "– Light or dark theme (own shortcut only)",
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
@@ -33324,7 +33326,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key follows within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33389,11 +33391,11 @@
     "Tab / ⇧ Tab Indent / outdent; right below a toggle: move into it / back out (in its title too)",
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
-    "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
+    "⌘ D Duplicate the block, selected blocks, a table row or column",
     "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.18.0}",
     "⌥ F10 Open the text menu, with table cells selected their menu {since=0.18.0}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -33477,7 +33479,7 @@
     "⌘ 1 … ⌘ 9 (desktop app only) Tab 1–8 / last tab",
     "Hold ⌘ (desktop app) Show the tabs' numbers {since=0.14.0}",
     "← → Home End (tab focused) Move between tabs; Enter opens, Delete closes, ⌥ ⇧ ←/⌥ ⇧ → moves",
-    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
+    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs. The tab shortcuts only act from two tabs on."
    ]
   },
   {
@@ -33583,7 +33585,7 @@
     "T Timeline (focused): jump to today {since=0.11.0}",
     "F Timeline (focused): fit everything {since=0.11.0}",
     "+ / − Timeline (focused): zoom in / out {since=0.11.0}",
-    "⌘ + mouse wheel Timeline: zoom around the pointer (on a touch screen with two fingers) {since=0.11.0}",
+    "⌘ + mouse wheel Timeline: zoom around the pointer (touch screen: two fingers) {since=0.11.0}",
     "⌥ ↑ / ↓ Month view: move a whole-day entry by one week",
     "Esc Cancel a drag in progress"
    ]
@@ -33594,7 +33596,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "All keys on a workflow's canvas are listed under Workflows → Keyboard."
+    "All keys on a workflow's canvas: Workflows → Keyboard."
    ]
   },
   {

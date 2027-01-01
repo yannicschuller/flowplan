@@ -32,7 +32,8 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Alle Abschnitte ausklappen |
 | <kbd>⌘</kbd> <kbd>[</kbd> oder <kbd>⌥</kbd> <kbd>←</kbd> | [Zurück](/first-steps#zurueck-und-vorwaerts) zur zuvor geöffneten Seite (<kbd>⌥</kbd> <kbd>←</kbd> nicht beim Schreiben, dort springt es wortweise) |
 | <kbd>⌘</kbd> <kbd>]</kbd> oder <kbd>⌥</kbd> <kbd>→</kbd> | Vorwärts zur nächsten Seite |
-| – | Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>A</kbd> / <kbd>D</kbd> | Eingehenden [Anruf](/calls#anrufe-im-chat) annehmen / ablehnen, auch beim Schreiben {since=0.18.0} |
+| – | Helles oder dunkles Design (nur mit eigenem Kürzel) |
 | <kbd>Esc</kbd> | Dialog, Menü oder Suche schließen |
 | <kbd>⌘</kbd> <kbd>Z</kbd> | Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit **Rückgängig** sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück) |
 
@@ -57,24 +58,24 @@ Zwei Buchstaben nacheinander, erst <kbd>G</kbd>, dann den zweiten, bringen dich 
 
 ### Arbeitsbereiche wechseln {since=0.14.0}
 
-++⌘ ⇧ 1++ … ++⌘ ⇧ 9++ öffnet den 1. … 9. Arbeitsbereich in [deiner Reihenfolge](/workspaces-and-permissions#eigene-reihenfolge); hältst du ++⌘ ⇧++, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ++⌃ ⇧++ (macOS nimmt ++⌘ ⇧ 3++ bis ++5++ für Bildschirmfotos).
+++⌘ ⇧ 1++ … ++⌘ ⇧ 9++ öffnet den 1. … 9. Arbeitsbereich in [deiner Reihenfolge](/workspaces-and-permissions#eigene-reihenfolge); hältst du ++⌘ ⇧++, siehst du die Nummern. Auf dem Mac geht auch ++⌃ ⇧++ (macOS nimmt ++⌘ ⇧ 3++ bis ++5++ für Bildschirmfotos).
 
 Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Favoriten** in der Seitenleiste, auch bei eingeklappter Liste; hältst du ++⌘ ⌥++, stehen die Nummern daneben. Im Editor bleiben ++⌘ ⌥ 1++ bis ++6++ die Überschriften. Unter Windows ist <kbd>Strg</kbd> <kbd>Alt</kbd> zugleich <kbd>AltGr</kbd>: Schreibt eine Ziffer damit ein Zeichen (etwa `{`), bleibt es dabei. {since=0.14.1}
 
 ## Eigene Tastenkürzel
 
-<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.
+<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort auf allen deinen Geräten.
 
-Das Suchfeld oben filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
+Das Suchfeld filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
-- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
+- Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel, **Alle zurücksetzen** stellt alle Vorgaben wieder her.
 - **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
 - Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.
 
-Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
+Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** hältst du die neuen Tasten und drückst eine Ziffer; mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
 
-Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}
+Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn du gleich eine zweite Taste drückst. {since=0.14.0}
 
 In der [iPad-App](/mobile-capture#ipad-fenster-tastatur-und-handoff) mit Hardware-Tastatur listet das iPad die Kürzel mit <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd>, auch deine eigenen, wenn du <kbd>⌘</kbd> hältst.
 

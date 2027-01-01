@@ -3374,12 +3374,12 @@ const pages: Scene[] = [
   },
   // An incoming call (components/calls/call-host.tsx): the card at the
   // bottom, on phones above the tab bar and clear of the system's gesture
-  // bar (#1354).
+  // bar (#1354). Where a keyboard is, the buttons name their keys (#2099).
   {
     id: "call-ring",
     group: "Pages",
-    title: "Call – incoming call",
-    covers: ["app/call-button.css"],
+    title: "Call – incoming call, with its keys on the desktop",
+    covers: ["components/calls/call-host.tsx", "app/call-button.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
       await ctx.open("#home");
@@ -10482,6 +10482,21 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Keyboard shortcuts");
       await waitDialog(page, "Keyboard shortcuts");
+    },
+  },
+  // The two for an incoming call, to change or switch off like the others (#2099).
+  {
+    id: "keyboard-shortcuts-call",
+    group: "Dialogs",
+    title: "Keyboard shortcuts – the two for an incoming call",
+    path: "#home",
+    covers: ["components/keyboard-shortcuts.tsx", "components/shortcut-labels.ts"],
+    steps: async (page, ctx) => {
+      await sidebarTool(page, ctx, "Keyboard shortcuts");
+      await waitDialog(page, "Keyboard shortcuts");
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("searchbox").fill("incoming call");
+      await dialog.locator('[data-action="callDecline"]').waitFor();
     },
   },
   {

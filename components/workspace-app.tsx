@@ -93,6 +93,7 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@/lib/edge-swipe";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { answerRing, idleRingAction } from "@/lib/calls/ring-keys";
 import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, setSingleKeys, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
 import { CollectionView } from "./collection-view";
@@ -3473,7 +3474,8 @@ export default function WorkspaceApp({
         dismissToast(sequenceHint.current);
         sequenceHint.current = null;
       }
-      if (!action) return;
+      // The keys for an incoming call, while none rings (lib/calls/ring-keys.ts).
+      if (!action || idleRingAction(action)) return;
       // A whiteboard has its own search for ⌘F (it marks the event handled).
       if (action === "find" && e.defaultPrevented) return;
       e.preventDefault();
@@ -3822,6 +3824,11 @@ export default function WorkspaceApp({
         break;
       case "goInbox":
         go("inbox");
+        break;
+      // While a call rings; its card hears them first (components/calls/call-host.tsx).
+      case "callAccept":
+      case "callDecline":
+        answerRing(action);
         break;
     }
   };
