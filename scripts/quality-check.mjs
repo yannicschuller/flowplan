@@ -171,6 +171,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2027-01-01: a settings section at 1117.6 KB, 1.6 KB over its budget; its value was still that of 2026-12-30. The combined interface changes (#2060, #2063, #2069: one sheet for every menu on phones, menus with a second level, focus that returns to what opened a menu, warnings before typed input is lost) add 15 to 20 KB to the signed-in pages, spread over more than 200 components; no library came in. The sign-in pages had grown by 10 KB with them, because the PDF host of the root layout carried the menus: those load with the first menu now (components/pdf-viewer.tsx), and the two pages are back at 269.4 KB.
 // 2027-01-01: document 1652.9, database 1293.1, workflow 1341.5, settings 1095.4 and instance 1094.8 KB, 2 to 6 KB over their budgets; main was at 1637.3, 1277.9, 1327.0, 1081.4 and 1080.9. The same combined changes with the keyboard, names and states of every control (#2024 to #2027, #2033) add about 15 KB (1 %) to every signed-in page; no library came in. Every signed-in page was measured again: home 1053.0, settings section 1127.4, monitoring 1115.9, push status 1103.8 KB. Sign-in is at 270.1 KB (main: 273.0).
 // 2027-01-01: every signed-in page about 5 KB smaller, the budgets lowered with it: moving a page (components/move-page-dialog.tsx), comparing versions (version-changes.tsx) and a record over the page (related-record.tsx) load when they first open.
+// 2027-01-01: sign-in and sign-up at 235.5 KB (280.4 before): reading and drawing a PDF (components/pdf-document.tsx) and with it the schema library were in the root layout through the PDF host; they load where a PDF is drawn. Radix dialog 1.3.8 and menu 2.3.3 add 7.5 KB to every page: the signed-in ones were at 2 % over their last values, a shared document at 489.6 KB (491.5 now, the PDF part is a file of its own). Measured again: document 1683.1, workflow 1362.4, home 1072.4, settings 1114.9, settings section 1147.1, instance 1114.3, monitoring 1135.5, push status 1123.3 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -194,9 +195,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // workspace-app.tsx EDITOR_IDLE_MARK).
 const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
-  { path: "/login", measuredKb: 278.0, budgetKb: 280 },
-  { path: "/register", measuredKb: 278.0, budgetKb: 280 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1649.2 },
+  { path: "/login", measuredKb: 235.5, budgetKb: 238 },
+  { path: "/register", measuredKb: 235.5, budgetKb: 238 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1683.1 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -234,24 +235,24 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1336.9, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1362.4, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 1048.4, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1090.8, ready: ".sv-side-home a:visible" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1122.8, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1072.4, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1114.9, ready: ".sv-side-home a:visible" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1147.1, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1090.2, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1114.3, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1111.4, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1135.5, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1099.2, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1123.3, ready: "#relay" },
   // The same document for a reader with a link, last as it publishes the
   // page: no editor, board or form (tests/lazy-parts.test.ts).
-  { path: sharedDocument, name: "shared document", measuredKb: 479.7 },
+  { path: sharedDocument, name: "shared document", measuredKb: 491.5 },
 ];
 // cssKb: measured 2027-01-01, 278.2 KB on the public pages and 284.6 KB
 // signed in, without KaTeX's sheet (20 KB) and those of the monitoring and
@@ -261,7 +262,7 @@ const BUDGET = { jsKb: 255, cssKb: 290, lcpMs: 2500 };
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
 // `budgetKb`: a limit set by hand, tighter than the headroom (sign-in and
-// sign-up grew with Radix dialog 1.3.8, menu 2.3.3, 2027-01-01).
+// sign-up, 2027-01-01).
 const jsBudgetOf = (entry) => entry.budgetKb ?? (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
