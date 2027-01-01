@@ -46,9 +46,9 @@ Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum 
 | Verschieben | Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich. |
 | Als Vorlage speichern | Siehe [Vorlagen](/templates). |
 | Exportieren, Drucken / PDF | Siehe [Import, Export und Versionen](/import-export-versions). |
-| Präsentieren | Ein Dokument als Folien im Vollbild zeigen, siehe [Präsentieren](/reading-and-presenting#praesentieren). |
-| Seite daneben öffnen … | Eine zweite Seite in der [geteilten Ansicht](/tabs-and-split-view#geteilte-ansicht) rechts daneben öffnen. |
-| Besitzer und Prüfung … | Wer sich um die Seite kümmert und wann sie wieder geprüft werden soll, siehe [Besitzer und Prüfdatum](/page-tags#besitzer-und-pruefdatum). |
+| Präsentieren | Dokument als Folien im Vollbild, siehe [Präsentieren](/reading-and-presenting#praesentieren). |
+| Seite daneben öffnen … | Eine zweite Seite rechts in der [geteilten Ansicht](/tabs-and-split-view#geteilte-ansicht). |
+| Besitzer und Prüfung … | Wer sich um die Seite kümmert und wann sie wieder zu prüfen ist, siehe [Besitzer und Prüfdatum](/page-tags#besitzer-und-pruefdatum). |
 | Versionsverlauf | Frühere Stände vergleichen und wiederherstellen. |
 | Archivieren | Siehe [Archiv](/archive-and-upkeep#seiten-archivieren). |
 | In den Papierkorb | Seite samt Unterseiten entfernen, wiederherstellbar. |
@@ -74,8 +74,8 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten (auf dem Smart
 - In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner [Unterseite](/databases#unterseiten-eines-eintrags). Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an, auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; <kbd>Esc</kbd> bricht ab. {since=0.12.1} Der Griff und das **+** für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}
 - Ohne Ziehen: **Nach oben** und **Nach unten** im Menü der Seite oder <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> im Seitenbaum. {since=0.18.0}
 - Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}
-- **Seiten auswählen** (Häkchen-Symbol am Bereich) oder <kbd>⇧</kbd>-Klick markiert mehrere Seiten (danach fügt <kbd>Strg</kbd>/<kbd>⌘</kbd>-Klick weitere hinzu). Die Leiste der Auswahl bietet **Verschieben**, **Duplizieren** und **Papierkorb**; unter `⋯` oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite findest du außerdem **Schreibschützen** und **Schreibschutz aufheben**, **Zu Favoriten** bzw. **Aus Favoriten entfernen** und **Links kopieren**. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert <kbd>⇧</kbd>-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}
-- Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie [Einträge](/databases#seite-in-eine-datenbank-verschieben), nach einer Zusammenfassung der Änderungen. **Verschieben** in eine Datenbank fragt: **Als Einträge** (Voreinstellung) oder **Als Unterseiten**. {since=0.13.3}
+- **Seiten auswählen** (Häkchen-Symbol am Bereich) oder <kbd>⇧</kbd>-Klick markiert mehrere Seiten (danach fügt <kbd>Strg</kbd>/<kbd>⌘</kbd>-Klick weitere hinzu). Die Leiste der Auswahl bietet **Verschieben**, **Duplizieren** und **Papierkorb**; unter `⋯` oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite auch **Schreibschützen** und **Schreibschutz aufheben**, **Zu Favoriten** bzw. **Aus Favoriten entfernen** und **Links kopieren**. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert <kbd>⇧</kbd>-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}
+- Ziehst du eine ausgewählte Seite, kommen alle ausgewählten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie [Einträge](/databases#seite-in-eine-datenbank-verschieben), nach einer Zusammenfassung der Änderungen. **Verschieben** in eine Datenbank fragt: **Als Einträge** (Voreinstellung) oder **Als Unterseiten**. {since=0.13.3}
 - Eine Aktion für die Auswahl gilt für bis zu **1000 Seiten auf einmal**, ganz oder gar nicht; ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. **Links kopieren** geht für beliebig viele. {since=0.12.3}
 - **Verschieben** durchsucht die Ziele und zeigt die fünf zuletzt benutzten ([Tasten](/keyboard-shortcuts#seite-verschieben)). {since=0.13.3}
 - **Verschieben** in einen anderen Arbeitsbereich nimmt Unterseiten, Datenbankeinträge und Dateien mit. Freigaben für Gruppen oder Personen, die dort nicht Mitglied sind, entfallen. Datenbanken mit Relationen zu zurückbleibenden Datenbanken müssen vorher gelöst werden.
@@ -84,14 +84,14 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten (auf dem Smart
   - **Nach „Ziel“ kopieren** – ein eigener Tag bzw. eine eigene Eigenschaft im Zielbereich, mit allen Werten (Voreinstellung, wenn es am Ziel nichts Gleichnamiges gibt; ist der Name dort schon vergeben, bekommt die Kopie den Namen des alten Bereichs dazu, z. B. „Phase (Vertrieb)“),
   - **Entfernen** – die Werte gehen dann verloren.
 
-  Ohne diese Wahl wird nichts verschoben – auch nicht per Drag and Drop, beim Verschieben mehrerer Seiten oder über die API: Werte gehen nie stillschweigend verloren. **Rückgängig** holt die Seiten zurück und ordnet ihre Tags wieder den gleichnamigen des alten Bereichs zu. Die Originale im alten Bereich bleiben bestehen.
+  Ohne diese Wahl wird nichts verschoben – auch nicht per Drag and Drop, beim Verschieben mehrerer Seiten oder über die API. **Rückgängig** holt die Seiten zurück und ordnet ihre Tags wieder den gleichnamigen des alten Bereichs zu. Die Originale im alten Bereich bleiben bestehen.
 
 > [!NOTE]
-> Beim Verschieben behalten Seiten ihre Adresse. Links auf die Seite funktionieren weiter, sofern die lesende Person Zugriff im neuen Arbeitsbereich hat.
+> Verschobene Seiten behalten ihre Adresse: Links funktionieren weiter, sofern die lesende Person Zugriff im neuen Arbeitsbereich hat.
 
 ## Favoriten und „Verlinkt von“
 
-Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt eine Seite unter **Favoriten** in der Seitenleiste ab – persönlich, andere sehen deine Favoriten nicht. Unten auf jeder Seite zeigt **Verlinkt von**, welche Seiten und Datenbank-Einträge auf diese verweisen.
+Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt eine Seite unter deinen persönlichen **Favoriten** in der Seitenleiste ab. Unten auf jeder Seite zeigt **Verlinkt von**, welche Seiten und Datenbank-Einträge auf diese verweisen.
 
 **Heute als Favorit:** Im Menü `⋯` eines Journals oder eines seiner Tage – oder per Rechtsklick auf das Journal in der Seitenleiste – legt **Heute zu Favoriten** einen eigenen Eintrag „<Journal> – Heute“ unter **Favoriten** ab. Er öffnet immer den aktuellen Tag, legt ihn bei Bedarf an wie **Heute** und steht neben dem Stern der Journalseite. {since=0.11.6}
 
@@ -105,14 +105,14 @@ Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtskl
 - Sichtbarkeit zwischen öffentlich (alle Mitglieder) und privat wechseln,
 - **Wer hat Zugriff** (für Eigentümer des Arbeitsbereichs): Gruppen und Personen mit eigenen Rechten hinzufügen, zwischen **Ansehen** und **Bearbeiten** wechseln oder entfernen – wie unter [Gruppen & Rechte](/workspaces-and-permissions#gruppen); Rechte vergibt nur, wer den Bereich sieht, {since=0.13.0}
 - **Bereich duplizieren**: unabhängige Kopie aller aktiven Seiten, Einträge und Anhänge; Kommentare, Versionen und Freigaben werden nicht übernommen,
-- **Git-Export** (nur für die Eigentümerin oder den Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
+- **Git-Export** (nur für Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs),
 - in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert.
 
 **Bereich für neue Seiten** {since=0.17.1}: Unter **Einstellungen → Bereiche** wählst du für dich, welcher Bereich bei neuen Seiten vorausgewählt ist. **Automatisch** nimmt den der offenen Seite.
 
 ### Reihenfolge der Bereiche
 
-Eigentümerinnen und Eigentümer des Arbeitsbereichs legen fest, in welcher Reihenfolge die Bereiche in der Seitenleiste stehen – für alle Mitglieder gleich:
+Eigentümer des Arbeitsbereichs legen die Reihenfolge der Bereiche in der Seitenleiste fest, für alle Mitglieder gleich:
 
 - **Ziehen**: einen Bereich an seiner Kopfzeile (Name und Symbol) fassen und über oder unter einem anderen Bereich ablegen. Eine blaue Linie zeigt, wo er landet.
 - **Tastatur und Smartphone**: **Nach oben** oder **Nach unten** im Menü des Bereichs. Ein Bildschirmleser sagt die neue Position an.
@@ -127,11 +127,11 @@ Andere Mitglieder sehen sie nach wenigen Sekunden. Beim Verschieben oder Teilen 
 
 ### Seitenleiste ein- und ausklappen
 
-Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind auch **Favoriten** und **Sammlungen** zugeklappt, bis du sie aufklappst. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}
+Ein Klick auf den Namen eines Bereichs klappt seine Seiten zu oder wieder auf, ebenso bei **Favoriten** und **Sammlungen**; der Pfeil vor einer Seite zeigt oder verbirgt ihre Unterseiten. Seiten mit Unterseiten sind anfangs zugeklappt. Auf dem Telefon sind es auch **Favoriten** und **Sammlungen**. {since=0.12.1} Die Navigation oben (Suchen, Startseite, Posteingang, Meine Aufgaben …) klappt der kleine Pfeil rechts daneben zu einer Zeile aus Symbolen zusammen; die Namen stehen dann im Tooltip. {since=0.11.4}
 
 Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arbeitsbereich, auf allen Geräten gleich: Seiten, Bereiche, Favoriten, Sammlungen und die Jahres- und Monatsordner von Journalen. Andere sehen deine Auswahl nicht.
 
-- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf, damit sie in der Seitenleiste zu sehen ist; anderes klappt dabei nicht zu. Dieses Aufklappen gilt nur für den Besuch – nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur gerade geöffneten Seite).
+- **Geöffnete Seite:** Öffnest du eine Seite, klappen ihr Bereich und die Seiten darüber auf; anderes klappt dabei nicht zu. Nach dem Neuladen bleibt nur offen, was du selbst aufgeklappt hast (und der Weg zur geöffneten Seite).
 - **Alle aufklappen / Alle zuklappen:** im Menü **…** eines Bereichs unter **Mehr**, für alle Seiten des Bereichs.
 - Beim Filtern des Seitenbaums ist alles mit Treffern offen.
 - Gelöschte Seiten und Bereiche fallen aus der gemerkten Auswahl heraus.
@@ -155,11 +155,11 @@ Rechtsklick auf eine Seite mit Unterseiten (auf dem Smartphone langes Drücken) 
 
 ## Papierkorb
 
-Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Dort lassen sie sich wiederherstellen oder endgültig löschen. Veröffentlichungen, Freigabelinks und Formulare werden beim Löschen deaktiviert und bei der Wiederherstellung nicht automatisch wieder eingeschaltet.
+Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Dort lassen sie sich wiederherstellen oder endgültig löschen. Veröffentlichungen, Freigabelinks und Formulare werden beim Löschen deaktiviert und bleiben es beim Wiederherstellen.
 
 - **Wiederherstellen** holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.
 - **Endgültig löschen** neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.
-- **Papierkorb leeren** löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.
+- **Papierkorb leeren** löscht alles darin, was du löschen darfst: Seiten und Einträge, die du bearbeiten darfst, und Bereiche, die du verwaltest. Der Dialog zeigt vorher die Anzahl. Private Bereiche anderer und Seiten, die du nur lesen kannst, bleiben unberührt.
 - Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine [Sicherung](/storage-and-backups). Dateinamen bleiben im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll).
 - Nach **30 Tagen** im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und [Vorlagen](/templates#eigene-vorlagen). Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter [Grenzen & Aufbewahrung](/administration#grenzen-aufbewahrung) (0 = nie automatisch).
 
