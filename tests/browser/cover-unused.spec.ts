@@ -67,7 +67,7 @@ test("a replaced cover shows as unused in the cover dialog and is removed into t
   await expect(images.getByRole("button", { name: a, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(item(b).getByText("Nicht verwendet")).toBeVisible();
   await expect(item(a).getByText("Nicht verwendet")).toHaveCount(0);
-  await expect(item(a).getByRole("button", { name: `„${a}“ entfernen` })).toHaveCount(0);
+  await expect(item(a).getByRole("button", { name: `„${a}“ in den Papierkorb` })).toHaveCount(0);
   // Replaced by B (keyboard: Enter on B, then save).
   await images.getByRole("button", { name: b, exact: true }).focus();
   await page.keyboard.press("Enter");
@@ -81,28 +81,26 @@ test("a replaced cover shows as unused in the cover dialog and is removed into t
   await expect(item(a).getByText("Nicht verwendet")).toBeVisible();
   await expect(images.getByRole("button", { name: a, exact: true })).toHaveAccessibleDescription("Nicht verwendet");
   await expect(item(b).getByText("Nicht verwendet")).toHaveCount(0);
-  await expect(item(b).getByRole("button", { name: `„${b}“ entfernen` })).toHaveCount(0);
+  await expect(item(b).getByRole("button", { name: `„${b}“ in den Papierkorb` })).toHaveCount(0);
   // For the review: the dialog in both themes (the app follows the system's).
   await item(a).scrollIntoViewIfNeeded();
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: `test-results/cover-unused/${testInfo.project.name}-${scheme}.png`, animations: "disabled" });
   }
-  await item(a).getByRole("button", { name: `„${a}“ entfernen` }).click();
-  const confirm = page.getByRole("dialog", { name: "Bild entfernen", exact: true });
-  await expect(confirm).toContainText(a);
-  await expect(confirm).toContainText("Papierkorb");
-  await page.screenshot({ path: `test-results/cover-unused/${testInfo.project.name}-confirm.png` });
-  // Cancel keeps it.
-  await confirm.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(item(a)).toHaveCount(1);
-  await item(a).getByRole("button", { name: `„${a}“ entfernen` }).click();
-  await confirm.getByRole("button", { name: "In den Papierkorb", exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(dialog.getByRole("status")).toContainText("ist jetzt im Papierkorb");
+  // Into the trash at once; "Rückgängig" brings it back into the open dialog.
+  const toTrash = item(a).getByRole("button", { name: `„${a}“ in den Papierkorb` });
+  const toast = page.locator(".toast", { hasText: `„${a}“ in den Papierkorb verschoben.` });
+  await toTrash.click();
   await expect(item(a)).toHaveCount(0);
   await expect(images).toBeFocused();
+  await page.screenshot({ path: `test-results/cover-unused/${testInfo.project.name}-undo.png` });
+  await toast.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(item(a)).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  expect((await page.request.get(urls[a])).status()).toBe(200);
+  await toTrash.click();
+  await expect(item(a)).toHaveCount(0);
   await expect(images.getByRole("button", { name: b, exact: true })).toHaveAttribute("aria-pressed", "true");
   expect((await page.request.get(urls[a])).status()).toBe(404);
   expect((await page.request.get(urls[b])).status()).toBe(200);

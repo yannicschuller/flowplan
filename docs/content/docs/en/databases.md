@@ -122,7 +122,7 @@ Every view has its own settings:
 
 - **Filters** with AND/OR groups; for date fields also relative periods ("this week", "last 30 days") that update every day. On people, the value **Me** stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}
 - **Moving dates:** “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}
-- **Rollups of records:** choose them from a list, as for a relation. {since=0.17.2}
+- **Rollups of records:** choose them from a list, as for a relation. {since=0.18.0}
 - **Dates and time zone:** on **Created at**, **Edited at** and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.
 - **Sorting** by several properties. People and sprints sort by name, relations by the linked record's title.
 - **Grouping** by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).

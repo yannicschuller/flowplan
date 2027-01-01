@@ -14147,11 +14147,6 @@ tr.order-drop-after > td {
   padding: 4px 2px;
   min-height: 28px;
 }
-.cover-image-notice {
-  margin: -8px 0 16px;
-  color: var(--secondary);
-  font-size: var(--text-md);
-}
 @media (pointer: coarse) {
   .cover-image-remove {
     min-height: 36px;
@@ -20332,7 +20327,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 14px;
   margin-bottom: 22px;
 }
-.settings-detail-head h1:focus {
+.settings-detail-head h1:focus,
+.trash-view h1:focus {
   outline: none;
 }
 .settings-detail-actions {
@@ -45435,6 +45431,7 @@ label.ws-search input {
 /* Presenting */
 .notebook-presentation {
   position: fixed;
+  outline: none;
   z-index: 2147483000;
   inset: 0;
   display: flex;

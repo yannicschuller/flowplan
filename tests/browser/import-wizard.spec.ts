@@ -215,3 +215,34 @@ test("a second import shows the one that runs, and can cancel it (#1819)", async
   await expect(dialog.getByRole("button", { name: "Noch einmal prüfen", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("closing the window lets the import go on, and a message says how it ended", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signIn(page);
+  const tag = `${info.project.name}${Date.now()}`;
+  // The preview runs as always; the import itself stands at half way until let go.
+  let importing = false,
+    held = true;
+  await page.route("**/api/import/source?*", (route) => {
+    if (!new URL(route.request().url()).searchParams.get("dryRun")) importing = true;
+    return route.fallback();
+  });
+  await page.route("**/api/import/source/job?*", (route) => (importing && held ? route.fulfill({ json: { status: "running", progress: 0.5, cancellable: true } }) : route.fallback()));
+  const dialog = await openWizard(page);
+  const note = `<en-export><note><title>Notiz ${tag}</title><content><![CDATA[<en-note><div>Text</div></en-note>]]></content></note></en-export>`;
+  await dialog.getByLabel("Datei für den Import").setInputFiles({ name: "Notizen.enex", mimeType: "application/xml", buffer: Buffer.from(note) });
+  await dialog.getByRole("button", { name: "Jetzt importieren" }).click({ timeout: 30_000 });
+  await expect(dialog.getByText("Wird verarbeitet … 50 %")).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: "Import abbrechen", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Der Import läuft im Hintergrund weiter." })).toBeVisible();
+  held = false;
+  const ended = page.getByRole("status").filter({ hasText: "Importiert:" });
+  await expect(ended).toBeVisible({ timeout: 30_000 });
+  await ended.getByRole("button", { name: "Öffnen" }).click();
+  await expect(page).toHaveURL(/#page=/);
+  expect((await pagesWith(page, tag)).length).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

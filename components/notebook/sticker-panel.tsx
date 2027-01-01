@@ -7,6 +7,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Clock, PencilSimple, Trash } from "@phosphor-icons/react";
+import { confirmDanger } from "../confirm-dialog";
 import { useT } from "../i18n";
 import { api, Modal } from "../ui";
 import type { InkEditor } from "../ink/use-ink-editor";
@@ -142,6 +143,7 @@ export function StickerPanel({
     }
   };
   const remove = async (sticker: StickerEntry) => {
+    if (!(await confirmDanger(t(`„${sticker.name}“ löschen?`, `Delete “${sticker.name}”?`), t("Löschen", "Delete")))) return;
     try {
       await api("/api/command", { action: "notebook.sticker.delete", stickerId: sticker.id });
       setOwn((list) => list?.filter((s) => s.id !== sticker.id) ?? null);

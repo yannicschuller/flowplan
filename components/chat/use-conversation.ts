@@ -1,12 +1,13 @@
 "use client";
-// A conversation's messages in the open view (#951): the latest page, older
-// pages while scrolling up (by message number), what is new or changed after
-// the live signal names the conversation, and messages written here shown
-// at once (pending) until the server's copy replaces them.
+// A conversation's messages in the open view (#951): the latest page, or the
+// messages around a linked one, older pages while scrolling up and newer ones
+// while scrolling down (by message number), what is new or changed after the
+// live signal names the conversation, and messages written here shown at once
+// (pending) until the server's copy replaces them.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
-import { firstStoredSeq, lastStoredSeq, mergeMessages, type ChatMessage } from "@/lib/chat-client";
+import { firstStoredSeq, lastStoredSeq, mergeMessages, withChanges, withLatest, withNewer, withOlder, withWritten, type ChatMessage } from "@/lib/chat-client";
 import type { ChannelSummary } from "@/lib/chat";
 import type { ChatRefs } from "./chat-text";
 
@@ -16,12 +17,16 @@ export type Conversation = {
   messages: ChatMessage[];
   refs: ChatRefs;
   hasOlder: boolean;
+  hasNewer: boolean;
+  // How many requests for older messages are answered, in vain too: what
+  // waits for them can tell their drawing from another one.
+  olderAnswers: number;
   error: unknown;
   loaded: boolean;
   pinned: string[];
 };
 const mergeRefs = (a: ChatRefs, b: ChatRefs): ChatRefs => ({ users: { ...a.users, ...b.users }, pages: { ...a.pages, ...b.pages } });
-const EMPTY: Conversation = { channel: null, messages: [], refs: { users: {}, pages: {} }, hasOlder: false, error: null, loaded: false, pinned: [] };
+const EMPTY: Conversation = { channel: null, messages: [], refs: { users: {}, pages: {} }, hasOlder: false, hasNewer: false, olderAnswers: 0, error: null, loaded: false, pinned: [] };
 
 async function fetchPage(channelId: string, params: Record<string, string>): Promise<Page> {
   return await api<Page>(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`);
@@ -32,6 +37,7 @@ export function useConversation(channelId: string, around: number | null) {
   const current = useRef(state);
   current.current = state;
   const busyOlder = useRef(false);
+  const busyNewer = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -43,15 +49,15 @@ export function useConversation(channelId: string, around: number | null) {
     void fetchPage(channelId, around !== null ? { before: String(around + 25), limit: "50" } : { limit: "50" })
       .then((page) => {
         if (!alive) return;
-        setState({ channel: page.channel, messages: page.messages, refs: page.refs, hasOlder: !!page.hasOlder, error: null, loaded: true, pinned: page.pinned ?? [] });
-        // Messages after a message far back: the rest up to now.
-        if (around !== null) void catchUp();
+        // Around a message far back: the rest up to now comes while scrolling down.
+        const last = lastStoredSeq(page.messages);
+        const hasNewer = around !== null && last !== null && page.channel.lastSeq > last;
+        setState({ channel: page.channel, messages: page.messages, refs: page.refs, hasOlder: !!page.hasOlder, hasNewer, olderAnswers: 0, error: null, loaded: true, pinned: page.pinned ?? [] });
       })
       .catch((error) => alive && setState({ ...EMPTY, error, loaded: true }));
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId, around, attempt]);
 
   // What is new and what changed in the loaded window.
@@ -59,23 +65,24 @@ export function useConversation(channelId: string, around: number | null) {
     const before = current.current;
     if (!before.loaded || before.error) return;
     const loaded = before.messages.filter((m) => !m.pending).length;
-    const page = await fetchPage(channelId, { limit: String(Math.min(100, Math.max(50, loaded))) }).catch(() => null);
+    // Not at the newest messages yet: only what changed in the loaded ones.
+    const until = before.hasNewer ? lastStoredSeq(before.messages) : null;
+    const page = await fetchPage(channelId, { limit: String(Math.min(100, Math.max(50, loaded))), ...(until !== null ? { before: String(until + 1) } : {}) }).catch(() => null);
     if (!page) return;
-    setState((s) => {
-      const last = lastStoredSeq(s.messages);
-      const first = firstStoredSeq(page.messages);
-      // More new messages than one page: the latest page alone.
-      const gap = last !== null && first !== null && first > last + 1 && page.hasOlder;
-      return {
-        ...s,
-        channel: page.channel,
-        messages: gap ? mergeMessages(s.messages.filter((m) => m.pending || m.failed), page.messages) : mergeMessages(s.messages, page.messages),
-        refs: mergeRefs(s.refs, page.refs),
-        hasOlder: gap ? true : s.hasOlder,
-        pinned: page.pinned ?? s.pinned,
-      };
-    });
+    setState((s) => ({
+      ...s,
+      ...(until !== null ? withChanges(s, page.messages) : withLatest(s, page)),
+      channel: page.channel,
+      refs: mergeRefs(s.refs, page.refs),
+      pinned: page.pinned ?? s.pinned,
+    }));
   }, [channelId]);
+  // At the newest messages: also what came in while the last page was on its way.
+  const behind = useRef(false);
+  useEffect(() => {
+    if (behind.current && !state.hasNewer) void catchUp();
+    behind.current = state.hasNewer;
+  }, [state.hasNewer, catchUp]);
 
   useEffect(() => {
     const changed = (e: Event) => {
@@ -86,26 +93,48 @@ export function useConversation(channelId: string, around: number | null) {
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
   }, [channelId, catchUp]);
 
-  const loadOlder = useCallback(async () => {
+  // Whether older messages are on their way now.
+  const loadOlder = useCallback(() => {
+    if (busyOlder.current) return true;
     const s = current.current;
     const first = firstStoredSeq(s.messages);
-    if (busyOlder.current || !s.hasOlder || first === null) return;
+    if (!s.hasOlder || first === null) return false;
     busyOlder.current = true;
+    void fetchPage(channelId, { before: String(first), limit: "50" })
+      // Without an answer: tried again with the next scroll.
+      .catch(() => null)
+      .then((page) => {
+        busyOlder.current = false;
+        setState((x) => ({ ...x, ...(page && { ...withOlder(x, page, first), refs: mergeRefs(x.refs, page.refs) }), olderAnswers: x.olderAnswers + 1 }));
+      });
+    return true;
+  }, [channelId]);
+  const loadNewer = useCallback(async () => {
+    const s = current.current;
+    const last = lastStoredSeq(s.messages);
+    if (busyNewer.current || !s.hasNewer || last === null) return;
+    busyNewer.current = true;
     try {
-      const page = await fetchPage(channelId, { before: String(first), limit: "50" });
-      setState((x) => ({ ...x, messages: mergeMessages(x.messages, page.messages), refs: mergeRefs(x.refs, page.refs), hasOlder: !!page.hasOlder }));
+      const page = await fetchPage(channelId, { after: String(last), limit: "50" });
+      setState((x) => ({ ...x, ...withNewer(x, page, last), channel: page.channel, refs: mergeRefs(x.refs, page.refs) }));
     } catch {
       // Tried again with the next scroll.
     } finally {
-      busyOlder.current = false;
+      busyNewer.current = false;
     }
   }, [channelId]);
+  // From further back to the newest messages at once; false: they could not be loaded.
+  const toLatest = useCallback(async () => {
+    const page = await fetchPage(channelId, { limit: "50" }).catch(() => null);
+    if (page) setState((s) => ({ ...s, ...withLatest(s, page, true), channel: page.channel, refs: mergeRefs(s.refs, page.refs), pinned: page.pinned ?? s.pinned }));
+    return !!page;
+  }, [channelId]);
 
-  const put = useCallback((messages: ChatMessage[]) => setState((s) => ({ ...s, messages: mergeMessages(s.messages, messages) })), []);
+  const put = useCallback((messages: ChatMessage[]) => setState((s) => ({ ...s, ...withWritten(s, messages) })), []);
   const drop = useCallback((id: string) => setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== id) })), []);
   const setChannel = useCallback((patch: Partial<ChannelSummary>) => setState((s) => (s.channel ? { ...s, channel: { ...s.channel, ...patch } } : s)), []);
   const setPinned = useCallback((pinned: string[]) => setState((s) => ({ ...s, pinned })), []);
-  return { ...state, retry, catchUp, loadOlder, put, drop, setChannel, setPinned };
+  return { ...state, retry, catchUp, loadOlder, loadNewer, toLatest, put, drop, setChannel, setPinned };
 }
 
 // A thread: the message and all its replies, fetched again on the signal.

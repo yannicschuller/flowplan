@@ -114,6 +114,7 @@ import { aiLocale } from "@/lib/i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { FeatureCards, blockLabel, contentPhrase, contentWarning, useFeatureCounts, type CardNote } from "./feature-cards";
 import { Modal } from "./ui";
+import { useChanged } from "./use-changed";
 
 type Mutate = (b: Record<string, unknown>) => Promise<unknown>;
 type Answers = Partial<Record<QuestionId, string[]>>;
@@ -863,11 +864,14 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
       onClose();
     },
   });
+  const list = (off: FeatureModule[]) => [...off].sort().join();
+  const answered = useChanged([Object.entries(a.answers).filter(([, given]) => given.length), a.aiText.trim(), a.target, a.confirmed]);
   return (
     <Modal sheet
       open
       wide
       className="feature-assistant-dialog"
+      dirty={answered || (!!a.proposed && list(a.off) !== list(a.proposed.off))}
       title={mode === "instance" ? t("Was braucht deine Instanz?", "What does your instance need?") : t("Was brauchst du?", "What do you need?")}
       onClose={onClose}
     >

@@ -12,8 +12,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CaretDown, CheckCircle, Confetti, X } from "@phosphor-icons/react";
 import type { ChecklistItem, ChecklistView } from "@/lib/getting-started-items";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
-import { reportError } from "./ui";
+import { reportError, showNotice } from "./ui";
 
 const FOLDED = "flowplan-getting-started-folded";
 
@@ -34,7 +35,6 @@ export default function GettingStarted({
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? state.doneCount === 0;
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
   // A tick shows at once; the list from the server replaces it.
   const [ticked, setTicked] = useState<Partial<Record<ChecklistItem, boolean>>>({});
   useEffect(() => setTicked({}), [state]);
@@ -148,11 +148,16 @@ export default function GettingStarted({
                 className="text-button"
                 disabled={busy}
                 onClick={async () => {
-                  setNote("");
+                  // Gone for good, not into the trash (lib/sample-space.ts).
+                  const question = t(
+                    `„${sample.name}“ entfernen? Die Beispielseiten werden endgültig gelöscht, auch was du darin geschrieben hast. Seiten, die du selbst angelegt hast, bleiben.`,
+                    `Remove “${sample.name}”? The sample pages are deleted permanently, including what you wrote on them. Pages you created yourself stay.`,
+                  );
+                  if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
                   setBusy(true);
                   try {
                     const result = (await mutate({ action: "sample.remove" })) as { keptPages?: number } | undefined;
-                    setNote(
+                    showNotice(
                       result?.keptPages
                         ? result.keptPages === 1
                           ? t("Beispielseiten entfernt; 1 eigene Seite bleibt im Bereich.", "Sample pages removed; 1 page of your own stays in the space.")
@@ -177,9 +182,6 @@ export default function GettingStarted({
           )}
         </div>
       )}
-      <p className="sr-only" role="status">
-        {note}
-      </p>
     </section>
   );
 }

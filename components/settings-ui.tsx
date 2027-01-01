@@ -14,6 +14,7 @@ import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import type { SettingsLevel } from "@/lib/settings-level";
 import { LevelDot, LevelHidden, LevelScope, useLevelGate } from "./settings-level";
+import { useLeaveGuard } from "./use-leave-guard";
 
 // A card: a titled group of setting rows. `id` makes it a target of the
 // search and of addresses like #settings/account/passkeys. In Settings the
@@ -212,9 +213,11 @@ export function UsageMeter({ used, limit, label, format }: { used: number; limit
   );
 }
 
-// "Unsaved changes" with save and discard, shown only when something changed.
+// "Unsaved changes" with save and discard, shown only when something changed;
+// leaving the section while it shows asks first.
 export function SaveBar({ dirty, busy, onDiscard, saveLabel, discardLabel, message }: { dirty: boolean; busy?: boolean; onDiscard: () => void; saveLabel: string; discardLabel: string; message: string }) {
   const t = useT();
+  useLeaveGuard(dirty && !busy);
   // Saved: the bar stays for the moment its button confirms it (#1844).
   const [saved, setSaved] = useState(false);
   const saving = useRef(false);
@@ -252,6 +255,7 @@ export function SaveBar({ dirty, busy, onDiscard, saveLabel, discardLabel, messa
 // button stays for the moment it confirms. `status` from useSaveButton().
 export function SaveActions({ dirty, status, onDiscard, onSave, className = "admin-text-actions" }: { dirty: boolean; status: SaveStatus; onDiscard: () => void; onSave: () => void; className?: string }) {
   const t = useT();
+  useLeaveGuard(dirty && status.state !== "saving");
   if (!dirty && status.state === "idle") return null;
   return (
     <span className={className}>

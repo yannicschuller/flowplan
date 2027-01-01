@@ -3,6 +3,7 @@ import { isFormattedText } from "@/lib/inline-markdown";
 import { serverMessage } from "@/lib/server-message";
 import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
+import { confirmDiscard } from "./confirm-dialog";
 import { useRef, useState } from "react";
 import { loadView } from "./load-view";
 import { useSharedLive } from "./shared-live";
@@ -138,6 +139,28 @@ export function SharedInteractions({
       setBusy(false);
     }
   }
+  const cellsChanged = () =>
+    Object.fromEntries(
+      data.fields
+        .filter((f) => !["created_at", "updated_at"].includes(f.type) && JSON.stringify(cells[f.id]) !== JSON.stringify(data.cells[f.id]))
+        .map((f) => [f.id, cells[f.id]]),
+    );
+  // The content was saved while typing, so there is nothing to cancel: only
+  // title and properties can still be dropped, and the page above shows what
+  // is true now.
+  async function close() {
+    setBusy(true);
+    try {
+      await live.flush().catch(() => {});
+      const left = title !== titleInField(data.title) || !!Object.keys(cellsChanged()).length;
+      if (live.unsent() ? !(await confirmDiscard()) : left && !(await confirmDiscard(t("Änderungen an Titel und Eigenschaften verwerfen? Der Inhalt ist schon gespeichert.", "Discard the changes to the title and the properties? The content is already saved."))))
+        return;
+      setEditing(false);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="shared-interactions">
       {/* What this share link allows its visitor (#525): a full sentence, not "Your link: Read". */}
@@ -232,16 +255,7 @@ export function SharedInteractions({
                     return;
                   }
                 }
-                const changedCells = Object.fromEntries(
-                  data.fields
-                    .filter(
-                      (f) =>
-                        !["created_at", "updated_at"].includes(f.type) &&
-                        JSON.stringify(cells[f.id]) !==
-                          JSON.stringify(data.cells[f.id]),
-                    )
-                    .map((f) => [f.id, cells[f.id]]),
-                );
+                const changedCells = cellsChanged();
                 // Emptied: a page without a name (lib/untitled.ts).
                 const newName = title.trim() ? title : titleInField(data.title) ? t("Ohne Titel", "Untitled") : data.title;
                 // The content was saved live; only title and properties remain.
@@ -269,9 +283,9 @@ export function SharedInteractions({
             <button
               className="button"
               disabled={busy}
-              onClick={() => setEditing(false)}
+              onClick={() => (data.canEditContent ? void close() : setEditing(false))}
             >
-              {t("Abbrechen", "Cancel")}
+              {data.canEditContent ? t("Schließen", "Close") : t("Abbrechen", "Cancel")}
             </button>
           </div>
         </div>

@@ -258,6 +258,14 @@ export default function FormRichAnswerEditor({
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
+  // The error under the question comes later than the editor's options.
+  useEffect(() => {
+    const dom = editor?.view?.dom;
+    if (!dom) return;
+    dom.setAttribute("aria-label", label);
+    if (describedBy) dom.setAttribute("aria-describedby", describedBy);
+    else dom.removeAttribute("aria-describedby");
+  }, [editor, label, describedBy]);
 
   function openLink(current: Editor) {
     setLink(String(current.getAttributes("link").href || ""));

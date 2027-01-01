@@ -110,10 +110,10 @@ test("a page comment: edit in place with its files, marked edited, then deleted 
   await expect(edited.getByRole("textbox")).toHaveCount(0);
   await expect(panel.getByText("verworfen")).toHaveCount(0);
 
-  // Delete: asks first; closing the dialog keeps it.
+  // Delete: asks first; Escape keeps it.
   await edited.getByRole("button", { name: "Kommentar löschen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Kommentar löschen" });
-  await expect(dialog).toBeVisible();
+  const dialog = page.getByRole("alertdialog", { name: /^Kommentar endgültig löschen\?/ });
+  await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(edited).toBeVisible();
@@ -154,7 +154,7 @@ test("a record comment: edited and deleted in the record", async ({ page }, test
   await expect(edited.locator(":scope > div > small")).toHaveText("bearbeitet");
   await page.screenshot({ path: `test-results/comment-edit/${testInfo.project.name}-record.png` });
   await edited.getByRole("button", { name: "Kommentar löschen" }).click();
-  await page.getByRole("dialog", { name: "Kommentar löschen" }).getByRole("button", { name: "Kommentar endgültig löschen" }).click();
+  await page.getByRole("alertdialog", { name: /^Kommentar endgültig löschen\?/ }).getByRole("button", { name: "Kommentar endgültig löschen" }).click();
   await expect(record.locator(".comment").filter({ hasText: "Bis Montag" })).toHaveCount(0, { timeout: LOAD });
   const data = await (await page.request.get(`/api/pages/${db.id}`)).json();
   expect(data.comments.filter((c: { row_id: string }) => c.row_id === row.id)).toEqual([]);

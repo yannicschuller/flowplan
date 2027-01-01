@@ -8,6 +8,7 @@ import { useOnce } from "./use-once";
 import { useState } from "react";
 import { IdentificationCard, Plus, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { showUndo } from "./toast";
 import { Select } from "./select";
 import { EmptyState, ResponsiveTable, type Column } from "./settings-ui";
 
@@ -62,6 +63,10 @@ export function SsoMappings({
     groups.find((g) => g.id === id)?.name || "";
   const workspaceName = (id: string) =>
     workspaces?.find((w) => w.id === id)?.name || "";
+  const remove = async (m: SsoMappingRow) => {
+    if (!(await onDelete(m.workspace_id, m.id))) return;
+    showUndo(t(`Zuordnung für „${m.sso_group}“ entfernt.`, `Mapping for “${m.sso_group}” removed.`), () => onAdd(m.workspace_id, { ssoGroup: m.sso_group, role: m.role, groupId: m.group_id }));
+  };
   const columns: Column<SsoMappingRow>[] = [
     {
       key: "sso",
@@ -106,7 +111,7 @@ export function SsoMappings({
                 className="icon-button ws-danger-icon"
                 title={t("Zuordnung entfernen", "Remove mapping")}
                 aria-label={t(`Zuordnung für ${m.sso_group} entfernen`, `Remove the mapping for ${m.sso_group}`)}
-                onClick={() => void onDelete(m.workspace_id, m.id)}
+                onClick={() => void remove(m)}
               >
                 <X size={16} />
               </button>

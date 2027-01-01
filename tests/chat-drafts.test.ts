@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chatDraftKey, DRAFT_DAYS, DRAFT_MAX_CHARS, DRAFTS_PER_ACCOUNT, forgetChatDrafts, forgetConversationDrafts, readChatDraft, writeChatDraft } from "../lib/chat-drafts";
+import { anyChatDrafts, chatDraftKey, DRAFT_DAYS, DRAFT_MAX_CHARS, DRAFTS_PER_ACCOUNT, forgetChatDrafts, forgetConversationDrafts, readChatDraft, writeChatDraft } from "../lib/chat-drafts";
+import { UNSENT_PREFIX, unsentTab } from "../lib/chat-unsent-flag";
 
 const DAY = 86_400_000;
 const NOW = 1_800_000_000_000;
@@ -71,6 +72,25 @@ test("forgotten per conversation with its threads, per account, and all of them"
   fill();
   forgetChatDrafts(undefined, s);
   assert.deepEqual([...s.map.keys()], ["flowplan-offline-queue:u1"]);
+});
+
+test("whether removing the offline copies would lose a message: a draft, or one not sent, of anyone", () => {
+  const s = storage();
+  const key = chatDraftKey("u1", "c1");
+  assert.equal(anyChatDrafts(s, NOW), false);
+  writeChatDraft(key, draft("angefangen"), s, NOW);
+  assert.equal(anyChatDrafts(s, NOW), true);
+  assert.equal(anyChatDrafts(s, NOW + DRAFT_DAYS * DAY + 1), false, "too old to be shown again");
+  forgetChatDrafts(undefined, s);
+  assert.equal(anyChatDrafts(s, NOW), false);
+  s.setItem(`${UNSENT_PREFIX}u2:c1`, "[{}]");
+  assert.equal(anyChatDrafts(s, NOW), true);
+  forgetChatDrafts(undefined, s);
+  // Waiting in this tab only (storage blocked).
+  unsentTab.set(`${UNSENT_PREFIX}u1:c1`, [{ id: "m1" }]);
+  assert.equal(anyChatDrafts(null, NOW), true);
+  unsentTab.clear();
+  assert.equal(anyChatDrafts(null, NOW), false);
 });
 
 test("a full or blocked storage never breaks writing", () => {

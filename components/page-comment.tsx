@@ -24,9 +24,10 @@ import { sqlTimestampToIso } from "@/lib/date-values";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Comment } from "@/lib/types";
 import { CommentBody } from "./comment-body";
+import { confirmDanger } from "./confirm-dialog";
 import { Reactions } from "./reactions";
 import { useT } from "./i18n";
-import { Avatar, Modal } from "./ui";
+import { Avatar } from "./ui";
 import { loadView } from "./load-view";
 
 const PageCommentEdit = dynamic(() => loadView(() => import("./page-comment-edit")), { ssr: false });
@@ -51,8 +52,16 @@ export function PageComment({
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false),
-    [deleting, setDeleting] = useState(false),
     [busy, setBusy] = useState(false);
+  const ask = async (question: string, confirm: string, body: Record<string, unknown>) => {
+    if (!(await confirmDanger(question, confirm))) return;
+    setBusy(true);
+    try {
+      await act({ pageId, commentId: comment.id, ...body });
+    } finally {
+      setBusy(false);
+    }
+  };
   // Guests' comments have no author; a comment still being sent has no id yet.
   const mine = !!userId && comment.author_id === userId && !comment.id.startsWith("pending-");
   const edited = !!comment.edited_at;
@@ -62,7 +71,6 @@ export function PageComment({
     "Nicht mehr änderbar: Dieser Kommentar bleibt, wie er gesendet wurde. Für eine Korrektur schreib einen neuen Kommentar.",
     "Can't be changed: this comment stays as it was sent. For a correction, write a new comment.",
   );
-  const [removing, setRemoving] = useState(false);
   const external = comment.kind === "external_answer";
   const mark =
     comment.kind === "external_reply" ? (
@@ -174,7 +182,16 @@ export function PageComment({
                 title={t("Kommentar entfernen", "Remove comment")}
                 aria-label={t("Kommentar entfernen", "Remove comment")}
                 disabled={busy}
-                onClick={() => setRemoving(true)}
+                onClick={() =>
+                  void ask(
+                    t(
+                      "Kommentar entfernen? Er lässt sich nach dem Absenden nicht mehr ändern. Als Eigentümer des Arbeitsbereichs kannst du ihn trotzdem entfernen, etwa aus rechtlichen Gründen: Text, Anhänge und Reaktionen verschwinden, an seiner Stelle steht „Kommentar entfernt von“ mit deinem Namen. Das Entfernen wird im Protokoll vermerkt.",
+                      "Remove the comment? It can't be changed after sending. As an owner of the workspace you can still remove it, for example for legal reasons: its text, attachments and reactions go, and “Comment removed by” with your name takes its place. The removal is recorded in the audit log.",
+                    ),
+                    t("Kommentar entfernen", "Remove comment"),
+                    { action: "comment.remove" },
+                  )
+                }
               >
                 <Prohibit />
               </button>
@@ -195,7 +212,16 @@ export function PageComment({
                   className="icon-button"
                   aria-label={t("Kommentar löschen", "Delete comment")}
                   disabled={busy}
-                  onClick={() => setDeleting(true)}
+                  onClick={() =>
+                    void ask(
+                      t(
+                        "Kommentar endgültig löschen? Seine Reaktionen gehen mit. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",
+                        "Delete the comment permanently? Its reactions go with it. Attached files that are not used anywhere else go to the trash.",
+                      ),
+                      t("Kommentar endgültig löschen", "Delete comment permanently"),
+                      { action: "comment.delete", version: comment.version ?? 1 },
+                    )
+                  }
                 >
                   <Trash />
                 </button>
@@ -205,48 +231,6 @@ export function PageComment({
         )}
         {children}
       </div>
-      <Modal sheet open={deleting} onClose={() => setDeleting(false)} title={t("Kommentar löschen", "Delete comment")}>
-        <p>
-          {t(
-            "Der Kommentar wird mit seinen Reaktionen gelöscht. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",
-            "The comment is removed with its reactions. Attached files that are not used anywhere else go to the trash.",
-          )}
-        </p>
-        <button
-          className="button danger"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            const result = await act({ action: "comment.delete", pageId, commentId: comment.id, version: comment.version ?? 1 });
-            setBusy(false);
-            if (result) setDeleting(false);
-          }}
-        >
-          {t("Kommentar endgültig löschen", "Delete comment permanently")}
-        </button>
-      </Modal>
-      {comment.removable && (
-        <Modal sheet open={removing} onClose={() => setRemoving(false)} title={t("Kommentar entfernen", "Remove comment")}>
-          <p>
-            {t(
-              "Dieser Kommentar lässt sich nach dem Absenden nicht mehr ändern. Als Eigentümer des Arbeitsbereichs kannst du diesen trotzdem entfernen, etwa aus rechtlichen Gründen: Text, Anhänge und Reaktionen verschwinden, an seiner Stelle steht „Kommentar entfernt von“ mit deinem Namen. Das Entfernen wird im Protokoll vermerkt.",
-              "This comment can't be changed after sending. As an owner of the workspace you can still remove this one, for example for legal reasons: its text, attachments and reactions go, and “Comment removed by” with your name takes its place. The removal is recorded in the audit log.",
-            )}
-          </p>
-          <button
-            className="button danger"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const result = await act({ action: "comment.remove", pageId, commentId: comment.id });
-              setBusy(false);
-              if (result) setRemoving(false);
-            }}
-          >
-            {t("Kommentar entfernen", "Remove comment")}
-          </button>
-        </Modal>
-      )}
     </div>
   );
 }

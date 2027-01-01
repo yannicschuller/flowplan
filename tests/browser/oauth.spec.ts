@@ -86,7 +86,14 @@ test("an app connects by signing in, reads, and is disconnected in the settings"
   const disconnect = page.getByRole("button", { name: "ChatGPT trennen" });
   await disconnect.scrollIntoViewIfNeeded();
   await shot("verbundene-apps");
+  // Asked first: "Abbrechen" keeps the access.
   await disconnect.click();
+  const ask = page.getByRole("alertdialog", { name: /^ChatGPT trennen\?/ });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(await list()).toBe(200);
+  await disconnect.click();
+  await ask.getByRole("button", { name: "Trennen" }).click();
   await expect(page.getByText("Keine verbundenen Apps")).toBeVisible();
   expect(await list()).toBe(401);
 

@@ -41,6 +41,8 @@ export const GENERATORS = [
   ["Flowlet command line tool", [...tsx, "scripts/flowlet-cli.mjs"], ["sdk/flowlet-cli/dist"]],
   ["docs reference data", ["scripts/docs-reference.mjs"], ["docs/content/reference.json"]],
   ["in-app help (help-docs)", ["scripts/help-docs.mjs"], ["lib/ai/help-docs.json"]],
+  // Only ever takes warnings out that are gone.
+  ["known hook warnings", ["scripts/lint-hooks.mjs", "--shrink"], ["scripts/lint-hooks-known.json"]],
 ];
 
 // Every file below the outputs, with its content (null: missing).

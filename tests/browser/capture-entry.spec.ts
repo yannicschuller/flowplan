@@ -24,6 +24,14 @@ test("quick capture: a task into an existing record", async ({ page }) => {
   await expect(search).toBeFocused();
   // While looking, nothing can be saved – Enter chooses.
   await expect(sheet.getByRole("button", { name: "Erfassen", exact: true })).toBeDisabled();
+  // Escape empties the search; the next one would close the capture, which
+  // asks first: the title is not saved.
+  await search.fill("Pro");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.press("Escape");
+  await page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(sheet.getByLabel("Titel", { exact: true })).toHaveValue("Domain kaufen");
   await search.fill(name);
   await expect(sheet.getByRole("option", { name })).toBeVisible();
   await search.press("Enter");

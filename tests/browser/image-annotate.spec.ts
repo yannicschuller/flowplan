@@ -57,6 +57,12 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
   await page.mouse.down();
   await page.mouse.move(box.x + 160, box.y + 160, { steps: 5 });
   await page.mouse.up();
+  // Closing asks once something is drawn; Escape there keeps drawing.
+  const question = page.getByRole("alertdialog");
+  await page.keyboard.press("Escape");
+  await expect(question).toContainText("Verwerfen?");
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(image).not.toHaveAttribute("src", original);
@@ -68,7 +74,17 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
     .poll(async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).html, { timeout: 15_000 })
     .toContain(`data-original="${original}"`);
 
+  // Opened and left as it is: closes without a question.
+  await image.dblclick();
+  await expect(dialog.getByRole("button", { name: "Rückgängig" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+
   // Opened again, the eraser removes the arrow it crosses, the line stays.
+  // (The editor counts clicks within 500 ms: right after the double click
+  // above, this one would be its third and fourth.)
+  await page.waitForTimeout(600);
   await image.dblclick();
   await expect(dialog.getByRole("button", { name: "Rückgängig" })).toBeEnabled();
   await dialog.getByRole("radio", { name: "Radierer" }).click();

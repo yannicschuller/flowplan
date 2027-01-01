@@ -116,6 +116,9 @@ test("the rules, pure: posting, replies, @channel, calls, slow mode, retention, 
   assert.equal(rules.effectiveRetention(7, 30), 7, "a shorter workspace retention later wins");
   assert.equal(rules.effectiveRetention(null, 7), 7);
   assert.equal(rules.effectiveRetention(null, null), null);
+  // Asked before saving: only what deletes messages sooner than now.
+  for (const [now, next, sooner] of [[null, 30, true], [90, 30, true], [30, 30, false], [30, 90, false], [30, null, false], [null, null, false]] as const)
+    assert.equal(rules.deletesSooner(now, next), sooner, `${now} → ${next}`);
   const evening = new Date(2026, 11, 7, 22, 30);
   const morning = new Date(rules.snoozeEnd("morning", evening));
   assert.deepEqual([morning.getDate(), morning.getHours(), morning.getMinutes()], [8, 8, 0]);

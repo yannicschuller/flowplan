@@ -106,7 +106,7 @@ Through the [API](/openapi), `page.create` takes the values in the `properties` 
 
 In a database, **Record templates** opens the templates for records: property values and content are applied to every new record. One template can be the default, so that **New** uses it automatically.
 
-The arrow next to **New** lists the templates (with search from eight on). The pin beside a template makes it the default of this view: **New** uses it there, also in a [linked view](/views), instead of the database's default. On phones, choose under **Template** when adding a record. {since=0.17.2}
+The arrow next to **New** lists the templates (with search from eight on). The pin beside a template makes it the default of this view: **New** uses it there, also in a [linked view](/views), instead of the database's default. On phones, choose under **Template** when adding a record. {since=0.18.0}
 
 A template is made from a record: write the content, then **Save as template**. To change a template, choose **Edit** next to it in **Record templates** – a draft opens as a record; save it with **Save as template** and, under **Save as**, **Replace “…”**. The template keeps its role as default template and in automations. You can delete the draft record afterwards.
 
@@ -123,7 +123,7 @@ Values appear as in the table: dates in your language and in the property's date
 
 Renaming properties is fine: templates remember the property, not just its name. In the draft of a template the placeholders stay as written.
 
-`{{Property}}` in a template is filled in **once**, when the record is created. If the text should follow the property, pick it with `@` under **This record** in the draft: each new record then shows [its own current value](/links-and-mentions). When you write a new template in an ordinary record, a typed `{{Property}}` becomes such a live value too; the **{ }** icon inserts the placeholder. {since=0.17.2}
+`{{Property}}` in a template is filled in **once**, when the record is created. If the text should follow the property, pick it with `@` under **This record** in the draft: each new record then shows [its own current value](/links-and-mentions). When you write a new template in an ordinary record, a typed `{{Property}}` becomes such a live value too; the **{ }** icon inserts the placeholder. {since=0.18.0}
 
 ### A database per record {since=0.12.3}
 
@@ -138,7 +138,7 @@ In the **…** menu of an open record, or by right-clicking a row, choose **Appl
 
 Existing text is never overwritten and filled properties stay; only empty properties get the template's values. The previous content is kept as a version, and **Undo** in the notice brings it back. This needs edit rights on the record; the database's workflow rules apply as well. To do this automatically, use an [automation](/projects-and-tickets#automations).
 
-## Duplicate a database {since=0.17.2}
+## Duplicate a database {since=0.18.0}
 
 **Duplicate** in a database's `…` menu copies its properties, views, records, record templates and PDF templates along with its settings: when a record is done, the due date, status rules, sprints, SLA, vocabulary, flashcards, compact header and locked comments. Automations come along when they only change or create records of the database; they then act with your rights.
 

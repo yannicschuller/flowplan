@@ -124,12 +124,14 @@ export function FormFollowUpSettings({
   members,
   disabled = false,
   anonymous = false,
+  portal = false,
   onChange,
 }: {
   value: FollowUp;
   members: { id: string; name: string }[];
   disabled?: boolean;
   anonymous?: boolean;
+  portal?: boolean;
   onChange: (patch: Partial<FollowUp>) => void;
 }) {
   const t = useT();
@@ -162,7 +164,15 @@ export function FormFollowUpSettings({
             )}
           </p>
         )}
-        {value.redirectUrl && (
+        {value.redirectUrl && portal && (
+          <p className="muted small">
+            {t(
+              "Mit Kundenportal wird nicht von selbst weitergeleitet, damit der Link zur Anfrage stehen bleibt: Diese Adresse erscheint als Knopf darunter.",
+              "With the customer portal nobody is redirected automatically, so that the link to the request stays: this address appears as a button below it.",
+            )}
+          </p>
+        )}
+        {value.redirectUrl && !portal && (
           <label>
             {t("Weiterleiten nach (Sekunden)", "Redirect after (seconds)")}
             <input

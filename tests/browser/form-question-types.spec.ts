@@ -51,6 +51,8 @@ test("forms ask with long text, choice buttons and a linear scale", async ({
     anonymous: true,
     config: {
       questionStyles: { note: "long", topic: "buttons", score: "scale" },
+      redirectUrl: "https://example.test/danke",
+      redirectDelay: 5,
     },
   });
   const token = (await read()).form.token;
@@ -72,6 +74,11 @@ test("forms ask with long text, choice buttons and a linear scale", async ({
   await expect(
     form.getByRole("heading", { name: "Vielen Dank!" }),
   ).toBeVisible();
+  // The redirect can be stopped; its address stays as a button.
+  await form.getByRole("button", { name: "Hier bleiben" }).click();
+  await expect(form.getByRole("link", { name: "Weiter zu example.test" })).toBeFocused();
+  await form.waitForTimeout(5_500);
+  await expect(form).toHaveURL(new RegExp(`/forms/${token}`));
   await visitor.close();
   const [row] = (await read()).rows;
   expect(row.cells).toMatchObject({

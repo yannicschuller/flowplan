@@ -55,6 +55,16 @@ test("create an account, sign out, sign in with the password and change it", asy
     await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toBeVisible();
 
     setSignup(true);
+    // The address typed comes along to the other forms and back.
+    await page.goto("/login");
+    await openPasswordForm(page);
+    await page.locator("input[name=email]").fill(email);
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByLabel("Name")).toBeVisible();
+    await expect(page.locator("input[name=email]")).toHaveValue(email);
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+    await expect(page.locator("input[name=email]")).toHaveValue(email);
+
     // Too short a password is refused before anything is created.
     await page.goto("/register");
     await page.getByLabel("Name").fill("Test Person");
