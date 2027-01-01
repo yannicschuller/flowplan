@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { pageErrors } from "./engines";
 
 // The side bar of publications (lib/public-site.ts, components/public-site-nav.tsx):
@@ -105,6 +106,7 @@ test("a whole space published from its menu", async ({ page }, testInfo) => {
   });
   await page.goto("/#home");
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Im Web veröffentlichen …" }).click();
   const dialog = page.getByRole("dialog", { name: "Bereich im Web veröffentlichen" });
   await expect(dialog).toBeVisible();

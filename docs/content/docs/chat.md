@@ -54,7 +54,7 @@ Das Eingabefeld versteht Markdown wie der Editor: `**fett**`, `_kursiv_`, `` `Co
 - **@** öffnet die Liste der Personen der Unterhaltung; **@channel** erreicht alle, die den Kanal lesen.
 - **#** verlinkt eine Seite oder einen Eintrag. Wer die Seite nicht lesen darf, sieht statt des Titels nur „Kein Zugriff“ – ein Link verrät nie den Titel einer Seite, die jemand nicht öffnen darf.
 - Die Büroklammer hängt Dateien aus der Mediathek an. Die Datei wird nicht kopiert: Wer die Unterhaltung lesen darf, sieht sie darin.
-- **Hochladen** im selben Fenster lädt Dateien von deinem Gerät direkt in die Unterhaltung. Sie gehören zur Unterhaltung: Bis du die Nachricht sendest, siehst nur du sie, danach alle, die die Unterhaltung lesen dürfen – sonst niemand. Löschst du die Nachricht, ist auch die Datei gelöscht. Hochgeladene Dateien zählen zum Speicher des Arbeitsbereichs und erscheinen in der [Mediathek](/media-library) mit dem Namen ihrer Unterhaltung; ein Klick führt zur Nachricht.
+- **Hochladen** im selben Fenster lädt Dateien von deinem Gerät in die Unterhaltung. Bis du die Nachricht sendest, siehst nur du sie, danach alle, die die Unterhaltung lesen dürfen. Löschst du die Nachricht, ist auch die Datei gelöscht. Hochgeladene Dateien zählen zum Speicher des Arbeitsbereichs und erscheinen in der [Mediathek](/media-library) mit dem Namen ihrer Unterhaltung; ein Klick führt zur Nachricht.
 - Dateien und Bildschirmfotos kannst du auch in das Feld einfügen oder darauf ziehen, außer in verschlüsselten Bereichen. Angehängte Bilder zeigen vor dem Senden eine kleine Vorschau; ein Klick darauf öffnet sie groß. {since=0.17.0}
 - Die Kamera **Clip aufnehmen** nimmt ein kurzes Video auf – deine Kamera, deinen Bildschirm oder beides – und hängt es an, siehe [Video-Clips](#video-clips). {since=0.14.0}
 - Die Uhr neben **Senden** schickt die Nachricht später: Wähle einen Zeitpunkt bis zu einem Jahr voraus. Geplante Nachrichten stehen über dem Eingabefeld und lassen sich bis dahin zurücknehmen. Sie gehen in deinem Namen und nur, wenn du dann noch schreiben darfst.
@@ -63,15 +63,15 @@ Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woa
 
 ## Lesen und ungelesen {since=0.14.0}
 
-Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie **Neu** über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort, ohne neu zu laden.
+Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie **Neu** über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort. Weiter oben führt **Zur neuesten Nachricht** zurück {since=0.18.0}.
 
-Die Seitenleiste zeigt pro Unterhaltung, was auf dich wartet: eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf **Alle Nachrichten** für jede neue Nachricht), einen Punkt für neue Nachrichten ohne Erwähnung. Ist der Abschnitt **Chat** eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab **Chat** {since=0.14.3}.
+Die Seitenleiste zeigt pro Unterhaltung eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf **Alle Nachrichten** für jede neue Nachricht), einen Punkt für andere neue Nachrichten. Ist der Abschnitt **Chat** eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab **Chat** {since=0.14.3}.
 
 Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga schreibt …“ – nur die Namen, nie Text; wer das nicht möchte, schaltet im Zahnrad einer Unterhaltung **Anzeigen, wenn ich schreibe** aus. {since=0.14.0}
 
 ## Nachrichten bearbeiten {since=0.14.0}
 
-Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur ihre Werkzeuge: **Reagieren**, **Im Thread antworten** und **⋯**.
+Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur (<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd>) {since=0.18.0} ihre Werkzeuge: **Reagieren**, **Im Thread antworten** und **⋯**.
 
 | Im Menü **⋯** | Was passiert |
 |---|---|

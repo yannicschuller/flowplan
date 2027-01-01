@@ -50,7 +50,7 @@ Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skript
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. {since=0.17.1} Danach holt **Rückgängig** sie zurück. Ob Öffnen sie als gelesen markiert, regeln die Mail-Einstellungen.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü. {since=0.18.0} Weiterleiten, Markieren und **Als .eml herunterladen** stehen unter **Mehr**.
 
 | Taste | |
 | --- | --- |
@@ -65,7 +65,7 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 `Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, `E` archiviert sie, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
 
-Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
+Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **In den Papierkorb**. Zurück beendet die Auswahl.
 
 Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
 
@@ -73,7 +73,7 @@ Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-ab
 
 Antworten stehen mit ihren Vorgängern in einer Zeile, mit der Zahl der Mails und allen Beteiligten. Flowplan erkennt sie an den Kopfzeilen der Mails und, wo der Server es kann, an seiner Gruppierung; sonst gehört eine Antwort („Re:“, „AW:“) mit gleichem Betreff dazu, wenn die Unterhaltung höchstens 14 Tage ruhte.
 
-Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter **…**. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. **Als Unterhaltungen anzeigen** in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus.
+Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter **…**. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Lesestatus, Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. **Als Unterhaltungen anzeigen** in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus.
 
 ## Schreiben und senden {since=0.16.0}
 
@@ -110,7 +110,7 @@ Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails, die schon 
 
 ## Mails in Flowplan verwenden {since=0.16.0}
 
-Im Menü **…** einer Mail:
+Im Menü **…** einer Mail unter **In Flowplan übernehmen** {since=0.18.0}:
 
 - **Als Aufgabe …** erstellt eine Aufgabe in **Meine Aufgaben** mit dem Betreff als Titel, auf Wunsch mit Fälligkeit. Nur der Titel wird gespeichert.
 - **Als Seite …** erstellt eine Seite mit Absender, Datum und dem Text der Mail als Zitat.
@@ -123,7 +123,7 @@ Am Datensatz eines Kontakts siehst du die Mails mit ihm und hängst einzelne an 
 
 ## Mail-Karten in Seiten {since=0.16.0}
 
-**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, sodass du sie an beliebiger Stelle in jede Seite einfügst, die Blöcke hat.
+**In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, zum Einfügen an beliebiger Stelle einer Seite mit Blöcken.
 
 Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für alle mit Zugriff auf die Seite sichtbar. Ordner und Message-ID speichert Flowplan nur als Prüfsumme. Wer das Postfach hat – das eigene oder ein geteiltes –, öffnet mit **Mail öffnen** die ganze Mail (ist Mail gesperrt, erst nach dem Entsperren). Alle anderen sehen nur die Karte mit dem Hinweis, dass die Mail im Postfach einer Person liegt. Im Markdown-Export wird die Karte ein Zitat mit Betreff, Absender und Datum.
 

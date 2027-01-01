@@ -191,6 +191,22 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
+        "title": "Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü",
+        "mac": "⌥ F10",
+        "pc": "Alt + F10",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
+        "title": "Block auswählen, dann sein Menü öffnen (in einer Tabelle auch für Zeile und Spalte)",
+        "mac": "Esc / /",
+        "pc": "Esc / /",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
         "title": "Fett / Kursiv / Unterstrichen",
         "mac": "⌘ B / ⌘ I / ⌘ U",
         "pc": "Ctrl + B / Ctrl + I / Ctrl + U",
@@ -588,6 +604,22 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
         "title": "Mention people, pages and dates",
         "mac": "@",
         "pc": "@",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
+        "title": "Open the text menu, with table cells selected their menu",
+        "mac": "⌥ F10",
+        "pc": "Alt + F10",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
+        "title": "Select the block, then open its menu (in a table also for the row and the column)",
+        "mac": "Esc / /",
+        "pc": "Esc / /",
         "area": "Editor"
       }
     },

@@ -36,10 +36,11 @@ export function Menu({ label, icon, disabled, active, children, wide, open, onOp
     </Dropdown.Root>
   );
 }
+// With `checked` (also false) one of several choices.
 export const Item = ({ icon, children, checked, disabled, danger, onSelect }: { icon?: ReactNode; children: ReactNode; checked?: boolean; disabled?: boolean; danger?: boolean; onSelect: () => void }) => (
-  <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} disabled={disabled} onSelect={onSelect}>
+  <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} {...(checked === undefined ? {} : { role: "menuitemradio", "aria-checked": checked })} disabled={disabled} onSelect={onSelect}>
     {icon}
     <span>{children}</span>
-    {checked && <Check className="office-doc-check" aria-hidden />}
+    {checked && <Check className="office-doc-check" data-state="checked" aria-hidden />}
   </Dropdown.Item>
 );

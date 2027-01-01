@@ -15,7 +15,7 @@ Die Eigenschaftstypen einer Datenbank im Überblick, Farben für Auswahl-Optione
 | Zahl | Zahlen mit Format: Währung, Prozent, Dezimalstellen, Tausendertrennzeichen, eigene Einheit (kg, m …); mit Dezimalkomma oder -punkt getippt {since=0.16.0} |
 | Datum | Mit oder ohne Uhrzeit und Enddatum, Zeitzone, persönliche Erinnerungen, Wiederholung |
 | Auswahl, Mehrfachauswahl | Optionen mit eigener Farbe ([siehe unten](#farben-der-optionen)), z. B. für Status oder Schlagworte |
-| Checkbox, Checkliste | Abhaken; Checklisten mit mehreren Punkten und Fortschritt |
+| Checkbox, Checkliste | Abhaken; Checkliste mit umbenennbaren Punkten {since=0.18.0} |
 | URL, E-Mail, Telefon | Anklickbar |
 | Person | Mitglieder des Arbeitsbereichs; Zuweisung benachrichtigt |
 | Dateien | Anhänge und Bilder direkt am Eintrag |

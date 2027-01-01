@@ -345,10 +345,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 0;
+  padding: 4px 0;
   font-size: var(--text-base);
 }
 .library-pages a {
+  min-height: 24px;
   color: var(--secondary);
 }
 
@@ -969,7 +970,7 @@ span.book-nav-step {
   list-style: none;
 }
 .document-editor .library-nav-block .library-pages li {
-  padding: 5px 0;
+  padding: 4px 0;
 }
 .library-nav-block .library-chapter-link {
   font-size: var(--text-base);

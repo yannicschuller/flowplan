@@ -1,14 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { LoadState } from "./load-state";
 import { Modal, PageIcon, api } from "./ui";
-import { ContextMenu, type ContextMenuItem } from "./context-menu";
-import { openAsItems } from "./open-as-menu";
-import type { PageOpenPref } from "@/lib/page-open-pref";
-import { useMedia } from "./use-media";
-import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useDatabaseEntries } from "./database-picker";
 import { leftOverMessage } from "@/lib/transfer-left-over";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -16,79 +10,6 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 
 type Target = { id: string; title: string; icon: string };
 const NONE: Target[] = [];
-
-// Right-click on a record (or several selected ones): open – in the middle,
-// beside or full (#859, components/open-as-menu.tsx) –, duplicate,
-// copy or move into another database, turn into a page, its QR code or the
-// QR labels of several (#448), delete.
-export function RecordMenu({
-  x,
-  y,
-  count,
-  editable,
-  changeable = editable,
-  onOpen,
-  onDuplicate,
-  onDuplicateBelow,
-  onTransfer,
-  onToPage,
-  onApplyTemplate,
-  onDelete,
-  onQr,
-  onQrLabels,
-  onRemind,
-  onUnschedule,
-  onClose,
-}: {
-  x: number;
-  y: number;
-  count: number;
-  editable: boolean;
-  // Every one of the records may be changed, not only read (record
-  // permissions): moving and deleting take all or none.
-  changeable?: boolean;
-  onOpen?: (mode: PageOpenPref) => void;
-  onDuplicate: () => void;
-  // "Als Untereintrag duplizieren" (#1939): a copy with this record as its
-  // parent, in databases with a parent property.
-  onDuplicateBelow?: () => void;
-  onTransfer: (mode: "copy" | "move") => void;
-  onToPage?: () => void;
-  // "Vorlage anwenden …" (components/apply-template.tsx).
-  onApplyTemplate?: () => void;
-  onDelete: () => void;
-  onQr?: () => void;
-  onQrLabels?: () => void;
-  // "Erinnern …" (#810): a reminder of the record for oneself.
-  onRemind?: () => void;
-  // "Termin entfernen" (#970): in a timeline or calendar, a record with a
-  // date that this person may change.
-  onUnschedule?: () => void;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const many = count > 1;
-  const phone = useMedia(PHONE_MEDIA);
-  const items: ContextMenuItem[] = [];
-  // On a phone a record opens one way, across the screen.
-  if (onOpen && !many) items.push(...(phone ? [{ icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => onOpen("center") }] : openAsItems(t, { beside: true }, onOpen)), "separator");
-  if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });
-  if (onDuplicateBelow && editable && !many) items.push({ icon: <TreeStructure />, label: t("Als Untereintrag duplizieren", "Duplicate as sub-record"), run: onDuplicateBelow });
-  items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
-  if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
-  if (onRemind && !many) items.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });
-  if (onUnschedule && !many) items.push({ icon: <CalendarX />, label: t("Termin entfernen", "Unschedule"), run: onUnschedule });
-  if (onQrLabels && many) items.push({ icon: <QrCode />, label: t(`QR-Etiketten für ${count} drucken …`, `Print QR labels for ${count} …`), run: onQrLabels });
-  if (changeable)
-    items.push(
-      { icon: <ArrowsLeftRight />, label: many ? t(`${count} verschieben nach …`, `Move ${count} to …`) : t("Verschieben nach …", "Move to …"), run: () => onTransfer("move") },
-      ...(onToPage && !many ? [{ icon: <NotePencil />, label: t("In Seite umwandeln …", "Turn into page …"), run: onToPage }] : []),
-      ...(onApplyTemplate && !many ? [{ icon: <SquaresFour />, label: t("Vorlage anwenden …", "Apply template …"), run: onApplyTemplate }] : []),
-      "separator",
-      { icon: <Trash />, label: many ? t(`${count} löschen`, `Delete ${count}`) : t("Löschen", "Delete"), run: onDelete, danger: true },
-    );
-  return <ContextMenu x={x} y={y} label={t("Eintrag", "Record")} items={items} onClose={onClose} />;
-}
 
 // Choosing the database to copy or move records into.
 export function TransferDialog({
@@ -105,7 +26,7 @@ export function TransferDialog({
   initialMode: "copy" | "move";
   canMove: boolean;
   act: (b: Record<string, unknown>) => Promise<unknown>;
-  onDone: (message: string, targetId: string) => void;
+  onDone: (message: string, mode: "copy" | "move") => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -153,7 +74,7 @@ export function TransferDialog({
             const name = entries.find((x) => x.id === target)?.fullLabel || "";
             const what = result.count === 1 ? t("1 Eintrag", "1 record") : t(`${result.count} Einträge`, `${result.count} records`);
             const done = mode === "move" ? t(`${what} nach „${name}“ verschoben.`, `${what} moved to “${name}”.`) : t(`${what} nach „${name}“ kopiert.`, `${what} copied to “${name}”.`);
-            onDone(`${done} ${leftOverMessage(result, t)}`.trim(), target);
+            onDone(`${done} ${leftOverMessage(result, t)}`.trim(), mode);
           } finally {
             setBusy(false);
           }

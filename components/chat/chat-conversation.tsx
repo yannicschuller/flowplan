@@ -13,7 +13,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { copyOrShow } from "../copy-refused";
 import { MenuContent } from "../menu-sheet";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
@@ -24,6 +24,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
 import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
+import { useMessageKeys } from "./message-keys";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
 import { useLoad } from "../use-load";
@@ -31,7 +32,7 @@ import { conversationOf, loadChatList, patchConversation, useChatList } from "./
 import { ThreadMessages } from "./thread-messages";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
-import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
+import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, firstUnread, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -42,6 +43,7 @@ import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useCo
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 import { uploadToChat } from "./chat-upload";
 import { safeCollisionPadding } from "../safe-area";
+import { usingKeyboard } from "../input-modality";
 
 const ChannelSettingsDialog = dynamic(() => loadView(() => import("./channel-settings").then((m) => ({ default: m.ChannelSettingsDialog }))), { ssr: false });
 const MessageToDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog }))), { ssr: false });
@@ -197,9 +199,30 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   // end stays in view while one is there; older pages keep the place. The
   // end is the newest message, not the last one loaded so far.
   const list = useRef<HTMLDivElement>(null);
+  const keys = useMessageKeys();
+  const listKeys = keys.ref;
+  const listRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      list.current = el;
+      const end = listKeys(el);
+      return () => {
+        list.current = null;
+        end?.();
+      };
+    },
+    [listKeys],
+  );
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  // The newest message when the end was left (null: one is there), so the
+  // button back can say how many came since.
+  const [left, setLeft] = useState<number | null>(null);
+  const setAtEnd = (now: boolean) => {
+    atEnd.current = now;
+    // Further back, the newer ones still to load are not new.
+    setLeft((seq) => (now ? null : (seq ?? (conv.hasNewer && conv.channel ? conv.channel.lastSeq : lastStoredSeq(conv.messages)) ?? 0)));
+  };
   const lastTop = useRef(0);
   const anchor = useRef<{ answers: number; at: ReturnType<typeof reading> } | null>(null);
   // Newer messages were still to load; something was written meanwhile.
@@ -212,13 +235,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     if (!box) return;
     if (!conv.loaded) {
       // Another part follows (a link, or the conversation without one): placed anew.
-      atEnd.current = true;
+      setAtEnd(true);
       behind.current = toEnd.current = false;
       placed.current = anchor.current = null;
       return;
     }
     if (behind.current && !conv.hasNewer) {
-      atEnd.current = toEnd.current || nearEnd(box);
+      setAtEnd(toEnd.current || nearEnd(box));
       toEnd.current = false;
     }
     behind.current = conv.hasNewer;
@@ -249,11 +272,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       } else box.scrollTop = box.scrollHeight;
       // Known at once, not only with the scroll event: the observer below
       // would take a message in the middle for the end.
-      atEnd.current = !conv.hasNewer && nearEnd(box);
+      setAtEnd(!conv.hasNewer && nearEnd(box));
       lastTop.current = box.scrollTop;
       return;
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setAtEnd is new on every render and reads only what is listed here
   }, [conv.messages, conv.loaded, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
   // Pictures and link previews get their height only once they are there,
   // the box a smaller one with the keyboard: the end stays in view then too.
@@ -304,6 +328,32 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- conv is a new object on every render; only these parts matter here
   }, [conv.hasNewer, conv.loadNewer, conv.messages]);
+
+  const arrived = left === null ? 0 : countSince(conv.messages, left, me);
+  // From a part further back to the newest messages (the layout effect above
+  // scrolls once they are there); false: they could not be loaded.
+  const fromFurtherBack = async () => {
+    toEnd.current = true;
+    const there = await conv.toLatest();
+    if (!there) toEnd.current = false;
+    return there;
+  };
+  // The button goes: on to the message it led to (a finger would only bring
+  // up that message's tools).
+  const focusLatest = () => {
+    if (usingKeyboard()) [...(list.current?.querySelectorAll<HTMLElement>("[data-chat-message]") ?? [])].at(-1)?.focus({ preventScroll: true });
+  };
+  const toLatest = async () => {
+    const box = list.current;
+    if (!box) return;
+    if (conv.hasNewer) {
+      if (await fromFurtherBack()) requestAnimationFrame(focusLatest);
+      return;
+    }
+    setAtEnd(true);
+    box.scrollTop = box.scrollHeight;
+    focusLatest();
+  };
 
   // Read marks: the newest message while the end is in view and the tab shown.
   const readSent = useRef(0);
@@ -376,14 +426,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     // Shown from there, also after leaving the conversation (lib/chat-outbox.ts).
     keepUnsent(me, pending, keepsDrafts);
     if (!threadId || alsoChannel) {
-      atEnd.current = true;
+      setAtEnd(true);
       // From further back: on to the newest messages, where it stands.
-      if (conv.hasNewer) {
-        toEnd.current = true;
-        void conv.toLatest().then((there) => {
-          if (!there) toEnd.current = false;
-        });
-      }
+      if (conv.hasNewer) void fromFurtherBack();
     }
     setNewSince(null);
     try {
@@ -543,6 +588,21 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       .catch(reportError);
   };
 
+  // Muted for a while (the channel's settings): shown at the bell, over when
+  // its time is – nothing comes from the server then.
+  const { setChannel } = conv;
+  const mutedUntil = channel?.mutedUntil ?? null;
+  const unmuted = useCallback(() => {
+    setChannel({ mutedUntil: null });
+    patchConversation(ctx.workspaceId, channelId, { mutedUntil: null });
+  }, [setChannel, ctx.workspaceId, channelId]);
+  useEffect(() => {
+    if (mutedUntil === null) return;
+    const timer = window.setTimeout(unmuted, Math.max(0, mutedUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [mutedUntil, unmuted]);
+  const unmute = () => void api("/api/command", { action: "chat.notify", channelId, mutedUntil: null }).then(unmuted, reportError);
+
   const title = channel ? conversationTitle(channel, me, words) : "";
   const placeholder = channel
     ? channel.kind === "direct"
@@ -564,6 +624,10 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     mentions: t("Nur Erwähnungen", "Mentions only"),
     muted: t("Stumm", "Muted"),
   };
+
+  const paused = mutedUntil !== null && channel?.notify !== "muted";
+  const pausedText = paused ? new Date(mutedUntil).toLocaleString(LOCALE_TAG, clockOptions({ weekday: "short", hour: "2-digit", minute: "2-digit" })) : "";
+  const bellText = paused ? t(`Stumm bis ${pausedText}`, `Muted until ${pausedText}`) : channel ? levelLabel[channel.notify] : "";
 
   const renderList = (messages: ChatMessage[], inThread: boolean) => {
     let lastDay = "";
@@ -670,8 +734,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           )}
           {channel && (
             <Dropdown.Root>
-              <Dropdown.Trigger className="icon-button" aria-label={t(`Benachrichtigungen: ${levelLabel[channel.notify]}`, `Notifications: ${levelLabel[channel.notify]}`)} title={levelLabel[channel.notify]}>
-                {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
+              <Dropdown.Trigger className="icon-button" aria-label={t(`Benachrichtigungen: ${bellText}`, `Notifications: ${bellText}`)} title={bellText}>
+                {paused || channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
                 <MenuContent className="dropdown chat-menu" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
@@ -683,13 +747,19 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                       </Dropdown.RadioItem>
                     ))}
                   </Dropdown.RadioGroup>
-                  {channel.notifyOwn && (
+                  {(paused || channel.notifyOwn) && <Dropdown.Separator className="dropdown-separator" />}
+                  {paused && (
                     <>
-                      <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
-                        {t("Standard", "Default")}
+                      <Dropdown.Label className="menu-label">{bellText}</Dropdown.Label>
+                      <Dropdown.Item className="dropdown-item" onSelect={unmute}>
+                        {t("Stummschaltung aufheben", "Unmute")}
                       </Dropdown.Item>
                     </>
+                  )}
+                  {channel.notifyOwn && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
+                      {t("Auf Standard zurücksetzen", "Reset to default")}
+                    </Dropdown.Item>
                   )}
                 </MenuContent>
               </Dropdown.Portal>
@@ -717,7 +787,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         )}
         <div
           className="chat-messages"
-          ref={list}
+          ref={listRef}
+          onKeyDown={keys.onKeyDown}
           role="log"
           aria-live={live}
           aria-relevant="additions"
@@ -729,7 +800,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             // got its height moves the end away as well, and this event can
             // come before the observer above has followed it.
             if (!near && atEnd.current && box.scrollTop >= lastTop.current) box.scrollTop = box.scrollHeight;
-            else atEnd.current = near && !conv.hasNewer;
+            else if ((near && !conv.hasNewer) !== atEnd.current) setAtEnd(near && !conv.hasNewer);
             lastTop.current = box.scrollTop;
             // Scrolled on while older messages are on their way.
             if (anchor.current) anchor.current.at = reading(box);
@@ -763,6 +834,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </p>
           )}
         </div>
+        {conv.loaded && left !== null && (
+          <div className="chat-latest">
+            <button type="button" className="chat-latest-button" onClick={() => void toLatest()}>
+              <ArrowDown size={16} aria-hidden="true" />
+              {arrived === 0 ? t("Zur neuesten Nachricht", "To the latest message") : arrived === 1 ? t("1 neue Nachricht", "1 new message") : t(`${arrived} neue Nachrichten`, `${arrived} new messages`)}
+            </button>
+          </div>
+        )}
         {scheduled.length > 0 && (
           <details className="chat-scheduled">
             <summary>{scheduled.length === 1 ? t("1 Nachricht geplant", "1 message scheduled") : t(`${scheduled.length} Nachrichten geplant`, `${scheduled.length} messages scheduled`)}</summary>

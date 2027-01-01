@@ -21,7 +21,7 @@ Anders als im [Papierkorb](/pages-and-spaces#papierkorb) wird im Archiv nichts n
 
 ## Das Archiv eines Bereichs
 
-Jeder Bereich hat ein Archiv: **⋯** neben dem Bereichsnamen → **Archiv**. Es listet jede archivierte Seite einmal – mit dem Tag, wer sie archiviert hat und wie viele Unterseiten mit ihr gingen. **Wiederherstellen** holt die Seite samt diesen Unterseiten an ihren alten Platz zurück; ist die übergeordnete Seite inzwischen im Papierkorb oder selbst archiviert, landet sie oben im Bereich. Unterseiten, die schon vorher einzeln archiviert waren, bleiben im Archiv.
+Jeder Bereich hat ein Archiv: **⋯** neben dem Bereichsnamen → **Mehr → Archiv**. Es listet jede archivierte Seite einmal – mit dem Tag, wer sie archiviert hat und wie viele Unterseiten mit ihr gingen. **Wiederherstellen** holt die Seite samt diesen Unterseiten an ihren alten Platz zurück; ist die übergeordnete Seite inzwischen im Papierkorb oder selbst archiviert, landet sie oben im Bereich. Unterseiten, die schon vorher einzeln archiviert waren, bleiben im Archiv.
 
 > [!NOTE]
 > Die Suche findet archivierte Seiten nur auf Wunsch: über die API mit `archived=1` an `GET /api/search`. Die Befehle `page.archive` und `page.unarchive` archivieren und holen eine Seite zurück. Der Markdown-Export eines Bereichs nimmt archivierte Seiten mit und vermerkt sie im Frontmatter (`flowplan: archived:` mit dem Tag); ein Restore-Archiv behält sie im Archiv.
@@ -39,7 +39,7 @@ Die Inhaltspflege zeigt die Seiten, um die sich jemand kümmern sollte – immer
 
 Ausgewählte Seiten kannst du gemeinsam **archivieren** (im Archiv: **wiederherstellen**), einen **Besitzer festlegen** oder ein **Prüfdatum festlegen**. Seiten, die du nicht bearbeiten darfst, werden übersprungen und gezählt. Die Liste zeigt 50 Seiten, **Mehr laden** die nächsten.
 
-- **Für einen Bereich**: **⋯** neben dem Bereichsnamen → **Inhaltspflege …**, oder **Bereich bearbeiten … → Inhaltspflege …** – für Eigentümer des Arbeitsbereichs und den Eigentümer des Bereichs.
+- **Für einen Bereich**: **⋯** neben dem Bereichsnamen → **Mehr → Inhaltspflege …**, oder **Bereichseinstellungen … → Inhaltspflege …** – für Eigentümer des Arbeitsbereichs und den Eigentümer des Bereichs.
 - **Für den ganzen Arbeitsbereich**: **Einstellungen → Allgemein → Inhaltspflege** – für Eigentümer des Arbeitsbereichs, mit **Überfällige Prüfungen** als Abkürzung zur Liste aller fälligen Prüfungen.
 
 Es erscheinen nur Seiten, die du lesen darfst.

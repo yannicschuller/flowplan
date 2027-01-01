@@ -5,7 +5,6 @@
 // database page stays as small as it was. Which entries it has decides
 // lib/column-fit.ts headerMenuOptions; the actions are the view's own
 // (components/database-view.tsx).
-import { useEffect } from "react";
 import { ArrowsOutLineHorizontal, EyeSlash, Funnel, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useT } from "./i18n";
@@ -44,16 +43,6 @@ export default function ColumnHeaderMenu({
   onClose: () => void;
 }) {
   const t = useT();
-  // Back to the header (or wherever the focus was) when the menu closes
-  // without moving it, e.g. with Escape.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    return () => {
-      requestAnimationFrame(() => {
-        if (before?.isConnected && (!document.activeElement || document.activeElement === document.body)) before.focus({ preventScroll: true });
-      });
-    };
-  }, []);
   const can = headerMenuOptions({ fieldChanges, viewEditable, canHide });
   const items: ContextMenuItem[] = [];
   if (can.edit) items.push({ icon: <PencilSimple />, label: t("Eigenschaft bearbeiten", "Edit property"), run: onEdit });

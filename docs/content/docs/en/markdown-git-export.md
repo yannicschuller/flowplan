@@ -39,7 +39,7 @@ Markdown does not know every Flowplan block (such as columns). Whiteboards are i
 
 ## Git export of a space
 
-Instead of one repository for the whole instance, the owner of a space sets up a repository for that space themselves: **Manage space → Git export** (via `…` next to the space or **Settings → Spaces**). The administration only switches the feature on:
+Instead of one repository for the whole instance, the owner of a space sets up a repository for that space themselves: **Space settings … → Git export** (via `…` next to the space or **Settings → Spaces**). The administration only switches the feature on:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

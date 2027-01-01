@@ -585,6 +585,9 @@
   "In use: {0}.": [
     "Im Einsatz: {0}."
   ],
+  "Item “{0}”": [
+    "Punkt „{0}“"
+  ],
   "label “{0}”": [
     "Label „{0}“"
   ],

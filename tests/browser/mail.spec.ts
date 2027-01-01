@@ -464,8 +464,16 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     await row.locator("a").click({ button: "right" });
     const menu = page.getByRole("menu", { name: "Retro am Donnerstag" });
     await expect(menu).toBeVisible();
-    for (const name of ["Öffnen", "Antworten (R)", "Allen antworten (A)", "Weiterleiten (F)", "Als gelesen markieren", "Markieren (S)", "Verschieben nach …", "Archivieren (E)", "Löschen (#)", "Als Aufgabe …", "Als Seite …", "Zu Datensatz …", "In Seite einfügen …", "Als .eml herunterladen"])
+    for (const name of ["Öffnen", "Antworten (R)", "Als gelesen markieren", "Verschieben nach …", "Archivieren (E)", "In Flowplan übernehmen", "Mehr"])
       await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+    await expect(menu.getByRole("menuitem").last()).toHaveText("In den Papierkorb (#)");
+    const second = (name: string) => page.getByRole("menu", { name, exact: true }).getByRole("menuitem");
+    await menu.getByRole("menuitem", { name: "In Flowplan übernehmen" }).click();
+    await expect(second("In Flowplan übernehmen")).toHaveText(["Als Aufgabe …", "Als Seite …", "Zu Datensatz …", "In Seite einfügen …"]);
+    // Pointing at the other one is enough.
+    await menu.getByRole("menuitem", { name: "Mehr", exact: true }).hover();
+    await expect(second("Mehr")).toHaveText(["Allen antworten (A)", "Weiterleiten (F)", "Markieren (S)", "Als .eml herunterladen"]);
+    await expect(second("In Flowplan übernehmen")).toHaveCount(0);
     expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
 
     // Read, then unread again – on the server, without opening the mail.
@@ -484,6 +492,22 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     await page.keyboard.press("Shift+F10");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Öffnen" })).toBeFocused();
+    // Into the second level and out again; Escape there closes it alone.
+    const more = menu.getByRole("menuitem", { name: "Mehr", exact: true });
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
+    await expect(more).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(second("Mehr").first()).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(second("Mehr").last()).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(more).toBeFocused();
+    await expect(second("Mehr")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(second("Mehr").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(row.locator("a")).toBeFocused();
@@ -493,6 +517,30 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     // "Öffnen" opens the mail in the reader.
     await row.locator("a").click({ button: "right" });
     await menu.getByRole("menuitem", { name: "Öffnen" }).click();
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    await expect.poll(retroFlags).toContain("\\Seen");
+
+    // The reader's "⋯" is the same menu without the bar's buttons. Unread
+    // leaves the mail open, as the key does.
+    const bar = page.getByRole("toolbar", { name: "Aktionen für diese Mail" });
+    await expect(bar.getByRole("button", { name: "In den Papierkorb (#)" })).toHaveAttribute("title", "In den Papierkorb (#)");
+    const dots = bar.getByRole("button", { name: "Weitere Aktionen" });
+    await dots.click();
+    await expect(menu.getByRole("menuitem", { name: "Verschieben nach …" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Antworten|Papierkorb/ })).toHaveCount(0);
+    await dots.click();
+    await expect(menu).toHaveCount(0);
+    await dots.click();
+    await menu.getByRole("menuitem", { name: "Als ungelesen markieren (U)" }).click();
+    await expect.poll(retroFlags).not.toContain("\\Seen");
+    await expect(row).toHaveAttribute("data-unread", "");
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    await expect(dots).toBeFocused();
+    await dots.click();
+    await menu.getByRole("menuitem", { name: "Als gelesen markieren" }).click();
+    await expect.poll(retroFlags).toContain("\\Seen");
+    await page.keyboard.press("u");
+    await expect.poll(retroFlags).not.toContain("\\Seen");
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
   } finally {
     await fake.close();
@@ -1098,7 +1146,7 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await links.nth(1).click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Verschieben nach …" }).click();
-    await page.getByRole("menuitem", { name: "Papierkorb" }).click();
+    await page.getByRole("menuitem", { name: "Papierkorb", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await expect(bar).toHaveCount(0);
     await expect.poll(() => count("Trash")).toBe(3);
@@ -1149,14 +1197,14 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     // The row's own menu asks as well.
     const left = count("Trash");
     await links.nth(0).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "Endgültig löschen (#)" }).click();
     await expect(question).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(question).toBeHidden();
     await expect(rows).toHaveCount(1);
     expect(count("Trash")).toBe(left);
     await links.nth(0).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "Endgültig löschen (#)" }).click();
     await question.getByRole("button", { name: "Endgültig löschen" }).click();
     await expect(rows).toHaveCount(0);
     await expect.poll(() => count("Trash")).toBe(0);
@@ -1226,8 +1274,14 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     // One row: "Mehr" has its whole menu. Back closes the sheet, then the
     // selection, and the list is still there.
     await bar.getByRole("button", { name: "Mehr" }).tap();
+    const answer = page.getByRole("menuitem", { name: "Antworten (R)" });
+    await expect(answer).toBeVisible();
+    // The second level takes the sheet's place; back leaves it first.
+    await page.getByRole("menuitem", { name: "In Flowplan übernehmen …" }).tap();
     await expect(page.getByRole("menuitem", { name: "Als Aufgabe …" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toBeVisible();
+    await expect(answer).toHaveCount(0);
+    await page.goBack();
+    await expect(answer).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(bar).toContainText("1 ausgewählt");
@@ -1258,7 +1312,7 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     // Into the trash without a question; there for good only after one.
     await hold(0);
     await links.nth(1).tap();
-    await bar.getByRole("button", { name: "Löschen", exact: true }).tap();
+    await bar.getByRole("button", { name: "In den Papierkorb", exact: true }).tap();
     await expect(rows).toHaveCount(0);
     await expect.poll(() => count("INBOX")).toBe(0);
     const trashed = count("Trash");
@@ -1601,7 +1655,7 @@ test("mail: hits follow what is done to them, and the open mail outlives a searc
 
     // A hit deleted from its menu leaves the hits, "Rückgängig" brings it back.
     await hit.locator("a").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "In den Papierkorb (#)" }).click();
     await expect(rows).toHaveCount(0);
     await expect(page.getByText("Nichts gefunden")).toBeVisible();
     await expect.poll(() => offer()).toBeUndefined();

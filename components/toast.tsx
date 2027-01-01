@@ -179,7 +179,9 @@ export function Toaster() {
       ref={ref}
       key={toast.id}
       className={`toast toast-${toast.tone}${toast.tone === "error" ? " toast-error" : ""}${stacks(toast) ? " toast-stacks" : ""}`}
-      onPointerEnter={() => setPaused(true)}
+      // A finger does not hover: after a tap a phone still has the pointer
+      // there, and the toast would stay.
+      onPointerEnter={(e) => e.pointerType !== "touch" && window.matchMedia("(hover: hover)").matches && setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={(e) => {

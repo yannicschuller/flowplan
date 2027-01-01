@@ -48,7 +48,7 @@ The subfolders then say "From the folder above". When you switch it off at the t
 
 ## Work with files {since=0.17.0}
 
-A file's menu (**⋯**, right-click or long press) has **Download**, **Copy link**, **Insert into page …**, **Rename**, **Upload new version …**, **Versions …**, **Move …**, **Copy to folder …** and **Move to trash**. Tick several files to move, copy, download or delete them together; <kbd>Shift</kbd> selects everything in between.
+A file's menu (**⋯**, right-click or long press) has **Download**, **Copy link**, **Rename**, **Move …** and **Move to trash**, and under **More** also **Upload new version …**, **Versions …**, **Copy to folder …** and **Insert into page …**. {since=0.18.0} Tick several files to move, copy, download or delete them together; <kbd>Shift</kbd> selects everything in between.
 
 | Key | Effect |
 | --- | --- |

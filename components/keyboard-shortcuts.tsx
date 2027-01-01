@@ -128,6 +128,8 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       items: [
         { label: t("Blöcke und Befehle", "Blocks and commands"), keys: ["/"] },
         { label: t("Personen, Seiten und Daten erwähnen", "Mention people, pages and dates"), keys: ["@"] },
+        { label: t("Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü", "Open the text menu, with table cells selected their menu"), keys: [k("Alt+F10")] },
+        { label: t("Block auswählen, dann sein Menü öffnen (in einer Tabelle auch für Zeile und Spalte)", "Select the block, then open its menu (in a table also for the row and the column)"), keys: ["Esc", "/"] },
         { label: t("Fett / Kursiv / Unterstrichen", "Bold / italic / underline"), keys: [k("Mod+B"), k("Mod+I"), k("Mod+U")] },
         { label: t("Durchstreichen", "Strikethrough"), keys: [k("Mod+Shift+S")] },
         { label: t("Markieren", "Highlight"), keys: [k("Mod+Shift+H")] },

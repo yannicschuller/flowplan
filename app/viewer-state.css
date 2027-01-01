@@ -18,6 +18,10 @@
 .viewer-state:focus {
   outline: none;
 }
+/* What holds a viewer (components/viewer-layer.tsx). */
+.viewer-layer {
+  display: contents;
+}
 .viewer-state-bar {
   display: flex;
   align-items: center;

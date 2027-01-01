@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // On a phone a record always fills the screen, with its actions in one sheet
 // behind "Weitere Aktionen"; on a computer it is a dialog or a page of its
@@ -15,16 +16,27 @@ export async function recordSheet(page: Page, record: Locator) {
   return page.locator(".phone-action-sheet");
 }
 
+// "Mehr" in a record's open menu: a submenu, on a phone a level of the sheet.
+export async function recordMore(page: Page) {
+  if (onPhone(page)) await page.locator(".phone-action-sheet").getByRole("button", { name: "Mehr …", exact: true }).click();
+  else await menuLevel(page);
+}
+
 // One of a record's actions: a button at its top, on a phone an entry of the
 // sheet (`phone`: what it is called there).
 export async function recordAction(page: Page, record: Locator, name: string | RegExp, phone: string | RegExp = name) {
-  if (onPhone(page)) await (await recordSheet(page, record)).getByRole("button", { name: phone, exact: true }).click();
+  if (onPhone(page)) await recordMenuItem(page, record, phone);
   else await record.getByRole("button", { name, exact: true }).first().click();
 }
 
-// An entry of "Weitere Aktionen", which is a menu on a computer.
-export async function recordMenuItem(page: Page, record: Locator, name: string) {
-  if (onPhone(page)) return (await recordSheet(page, record)).getByRole("button", { name, exact: true }).click();
-  await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+// An entry of "Weitere Aktionen" (components/record-menu.tsx), on its first
+// level or under "Mehr".
+export async function recordMenuItem(page: Page, record: Locator, name: string | RegExp) {
+  const sheet = onPhone(page) ? await recordSheet(page, record) : null;
+  if (!sheet) await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+  const entry = sheet ? sheet.getByRole("button", { name, exact: true }) : page.getByRole("menuitem", { name, exact: true }).or(page.getByRole("menuitemcheckbox", { name, exact: true }));
+  // The first level is there at once, "Mehr" with it.
+  await (sheet ? sheet.getByRole("button", { name: "Mehr …", exact: true }) : page.getByRole("menuitem", { name: "Mehr", exact: true })).waitFor();
+  if (!(await entry.count())) await recordMore(page);
+  await entry.click();
 }

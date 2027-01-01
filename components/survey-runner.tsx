@@ -426,7 +426,7 @@ function Answer({
       const numbers = Array.from({ length: r.max! - r.min! + 1 }, (_, i) => r.min! + i);
       return (
         <div className="survey-scale-wrap">
-          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${numbers.length}, minmax(0, 1fr))` }}>
+          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties}>
             {numbers.map((n) => (
               <button
                 key={n}

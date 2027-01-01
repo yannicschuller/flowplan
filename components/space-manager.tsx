@@ -112,13 +112,11 @@ export function SpaceManager({
     ? t("Bereich endgültig löschen", "Delete space permanently")
     : removing
       ? sub
-        ? t("Unterbereich löschen", "Delete sub-space")
+        ? t("Unterbereich in den Papierkorb verschieben", "Move sub-space to trash")
         : t("Bereich in den Papierkorb verschieben", "Move space to trash")
       : duplicating
         ? t("Bereich duplizieren", "Duplicate space")
-        : sub
-          ? t(`Unterbereich „${space.name}“`, `Sub-space “${space.name}”`)
-          : t("Bereich verwalten", "Manage space");
+        : t("Bereichseinstellungen", "Space settings");
   async function submit() {
     setBusy(true);
     setError("");

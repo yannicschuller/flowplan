@@ -51,7 +51,7 @@ import { api, downloadBlob, Modal, needsConnection } from "../ui";
 import { InkLayer } from "../ink/ink-layer";
 import type { InkAiInsert } from "../ink/ai-convert";
 import { InkToolbar } from "../ink/ink-toolbar";
-import { useMenuPlacement } from "../ink/menu-placement";
+import { InkMenu } from "../ink/ink-menu";
 import { useInkEditor, useInkShortcuts } from "../ink/use-ink-editor";
 import { useSurfaceSync } from "../ink/use-surface-sync";
 import { convertSelection } from "../ink/convert";
@@ -102,7 +102,6 @@ import { notebookStructure, sheetAfterGone, type NotebookStructure } from "@/lib
 import { addOutlineHeading, NOTEBOOK_STRUCTURE_EVENT, type NotebookStructureEvent } from "./outline-api";
 import { TAPE_COLORS, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/lib/notebook-organize-model";
 import { shortcutLetter } from "@/lib/keymap";
-import { useBackLayer } from "../use-back-layer";
 
 export type { NotebookPayload };
 type CommandAnswer = {
@@ -157,8 +156,6 @@ export default function NotebookView({
   const keyHints = useKeyboardHints();
   // The menus of the bar open under their button, those of the overview
   // from the left edge of theirs; all stay inside the window.
-  const placeMenu = useMenuPlacement();
-  const placeStartMenu = useMenuPlacement("start");
   const canEdit = editable && notebook.canEdit;
   // What only members have.
   const member = !guest;
@@ -923,28 +920,9 @@ export default function NotebookView({
   const [menu, setMenu] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-menu-anchor")) setMenu(null);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setMenu(null);
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", escape, true);
-    };
-  }, [menu]);
-
-  useBackLayer(!!menu, () => setMenu(null));
 
   const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null)) => (
-    <div ref={placeStartMenu} className="ink-menu notebook-menu" role="menu" aria-label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)}>
+    <InkMenu label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)} className="notebook-menu" align="start" close={close}>
       {member && (<>
       <button type="button" role="menuitem" onClick={() => (close(), void bookmark([sheet.id], !sheet.bookmark))}>
         <BookmarkSimple size={16} weight={sheet.bookmark ? "fill" : "regular"} /> {sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
@@ -992,7 +970,7 @@ export default function NotebookView({
       <button type="button" role="menuitem" className="danger" disabled={sheets.length <= 1} onClick={() => (close(), void remove([sheet.id]))}>
         <Trash size={16} /> {t("Löschen", "Delete")}
       </button>
-    </div>
+    </InkMenu>
   );
 
   return (
@@ -1057,7 +1035,7 @@ export default function NotebookView({
                 <Plus size={18} />
               </button>
               {menu === "add" && (
-                <div ref={placeMenu} className="ink-menu notebook-menu" role="menu" aria-label={t("Blatt hinzufügen", "Add sheet")}>
+                <InkMenu label={t("Blatt hinzufügen", "Add sheet")} className="notebook-menu" close={() => setMenu(null)}>
                   <button type="button" role="menuitem" onClick={() => (setMenu(null), void addSheet(current || null))}>
                     {t("Nach dem aktuellen Blatt", "After the current sheet")}
                   </button>
@@ -1072,7 +1050,7 @@ export default function NotebookView({
                       <FilePdf size={16} /> {t("PDF einfügen …", "Insert PDF …")}
                     </button>
                   )}
-                </div>
+                </InkMenu>
               )}
             </div>
           )}
@@ -1108,7 +1086,7 @@ export default function NotebookView({
               <DotsThree size={18} weight="bold" />
             </button>
             {menu === "more" && (
-              <div ref={placeMenu} className="ink-menu notebook-menu notebook-menu-end" role="menu" aria-label={t("Weitere Aktionen", "More actions")}>
+              <InkMenu label={t("Weitere Aktionen", "More actions")} className="notebook-menu notebook-menu-end" close={() => setMenu(null)}>
                 {canEdit && member && (
                   <button type="button" role="menuitem" onClick={() => (setMenu(null), insertPdf())}>
                     <FilePdf size={16} /> {t("PDF einfügen …", "Insert PDF …")}
@@ -1142,7 +1120,7 @@ export default function NotebookView({
                     <ArrowCounterClockwise size={16} /> {t("Gelöschte Blätter …", "Deleted sheets …")}
                   </button>
                 )}
-              </div>
+              </InkMenu>
             )}
           </div>
           {canEdit && (

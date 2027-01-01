@@ -266,6 +266,14 @@ test("citation chips show their passage's time – also older numbered ones – 
   await chips.nth(0).click();
   await expect(block.getByRole("tab", { name: "Transkript" })).toHaveAttribute("aria-selected", "true");
   await expect(block.locator('[data-meeting-part="transcript"] [data-segment="s2"]')).toBeInViewport();
+  // The same with the keyboard (#2023): the focus shows the passage, Enter
+  // opens it and goes along to the transcript.
+  await block.getByRole("tab", { name: "Zusammenfassung" }).click();
+  await chips.nth(1).focus();
+  await expect(popover).toContainText("00:03");
+  await page.keyboard.press("Enter");
+  await expect(block.getByRole("tab", { name: "Transkript" })).toBeFocused();
+  await expect(popover).toHaveCount(0);
 });
 
 test("notes keep their place as a tab and stay editable after the recording", async ({ page }, testInfo) => {

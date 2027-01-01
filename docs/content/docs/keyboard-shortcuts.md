@@ -63,7 +63,7 @@ Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Fa
 
 <kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
 
-Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>, „strg l“ findet also <kbd>⌘</kbd> <kbd>L</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
+Das Suchfeld oben filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.
@@ -108,6 +108,7 @@ Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem M
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Bei ausgewählter Tabellenspalte: Spalte nach links / rechts |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte |
 | <kbd>Esc</kbd> | Block mit dem Cursor auswählen ([mehrere Blöcke auswählen](/blocks#mehrere-bloecke-auswaehlen)); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt <kbd>Tab</kbd> den Text {since=0.18.0} |
+| ++⌥ F10++ | Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.18.0} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | Ausgewählte Blöcke kopieren / ausschneiden – <kbd>⌘</kbd> <kbd>V</kbd> fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In einer Überschrift: ihren [Abschnitt ein- oder ausklappen](/reading-and-presenting#abschnitte-einklappen); in einem [aufklappbaren Block](/documents#aufklappbare-bloecke): ihn ein- oder ausklappen |

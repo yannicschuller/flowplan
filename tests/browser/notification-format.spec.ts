@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -81,6 +82,7 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
 
   await page.goto(`/#page=${base.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Automationen/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Eigene Regel" }).click();

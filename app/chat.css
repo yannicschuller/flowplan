@@ -315,6 +315,46 @@
   overscroll-behavior: contain;
   padding: 8px 0 12px;
 }
+/* Back to the newest message, over the end of the list. */
+.chat-latest {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+.chat-latest-button {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  max-width: calc(100% - var(--space-6));
+  padding: 0 var(--space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chat-latest-button > svg {
+  flex: none;
+  color: var(--blue);
+}
+@media (hover: hover) {
+  .chat-latest-button:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .chat-latest-button {
+    min-height: var(--control-touch);
+  }
+}
 .chat-top {
   min-height: 1px;
 }
@@ -367,6 +407,11 @@
 .chat-message:focus-within {
   background: var(--hover);
 }
+/* Reached with the arrow keys (components/chat/message-keys.ts). */
+html[data-modality="keyboard"] .chat-message:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 @media (hover: hover) {
   .chat-message:hover {
     background: var(--hover);
@@ -390,6 +435,8 @@
 }
 .chat-message-gutter time {
   visibility: hidden;
+  /* "7:32 PM" in two lines would push the messages apart. */
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--muted);
   line-height: 22px;
@@ -600,6 +647,7 @@
    right above the keyboard; the row ends before it while it shows
    (app/globals.css), and the tools scroll sideways where they do not fit. */
 html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
+  flex-wrap: nowrap;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -893,22 +941,29 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   border-radius: var(--radius-md);
   background: var(--bg);
 }
-.cs-page-results button {
+.cs-page-results li {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
   padding: 8px;
-  border: 0;
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  text-align: left;
+  cursor: pointer;
+}
+.cs-page-results li[aria-selected="true"] {
+  background: var(--hover);
 }
 @media (hover: hover) {
-  .cs-page-results button:hover {
+  .cs-page-results li:hover {
     background: var(--hover);
   }
+}
+@media (pointer: coarse) {
+  .cs-page-results li {
+    min-height: var(--control-touch);
+  }
+}
+.cs-page-search > .cs-empty {
+  margin-top: 4px;
 }
 .cs-empty {
   margin: 0;
@@ -1090,6 +1145,36 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   }
   .chat-message-tools {
     right: 8px;
+  }
+}
+/* Buttons side by side, as large as a finger. */
+@media (pointer: coarse) {
+  .chat-header {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .chat-header > :is(.icon-button, .chat-bookmark),
+  .chat-composer-bar :is(.icon-button, .button),
+  .chat-message-tools .icon-button {
+    flex-shrink: 0;
+    justify-content: center;
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  /* One row: attaching and mentioning first, the formatting scrolls in. */
+  .chat-composer-tools {
+    flex: 1 1 180px;
+    gap: 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chat-composer-tools > .chat-format {
+    order: 1;
+  }
+  .chat-composer-bar > .chat-later {
+    flex: 1 0 100%;
+    order: 2;
   }
 }
 @media (hover: none), (any-pointer: coarse) {

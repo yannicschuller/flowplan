@@ -14,7 +14,7 @@ import { useViewerDialog } from "./use-viewer-dialog";
 export function ViewerFrame({ title, onClose, children }: { title?: string; onClose?: () => void; children: ReactNode }) {
   const t = useT();
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") onClose?.();
   });
   const name = title || t("Datei", "File");

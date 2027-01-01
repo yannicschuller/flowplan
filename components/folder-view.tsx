@@ -9,15 +9,8 @@
 import "@/app/folder.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import {
-  ArrowSquareIn,
-  ArrowSquareOut,
   CaretDown,
-  ClockCounterClockwise,
-  CopySimple,
   DotsThree,
-  DownloadSimple,
-  EnvelopeSimple,
-  Eye,
   FileDoc,
   FilePlus,
   FilePpt,
@@ -25,21 +18,15 @@ import {
   FileZip,
   FolderSimple,
   FolderSimplePlus,
-  LinkSimple,
   ListBullets,
-  NotePencil,
-  PencilSimple,
-  SidebarSimple,
   SortAscending,
   SortDescending,
   SquaresFour,
-  Trash,
   TrayArrowDown,
   TreeStructure,
   UploadSimple,
   X,
 } from "@phosphor-icons/react";
-import { copyOrShow } from "./copy-refused";
 import { useLocale, useT } from "./i18n";
 import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
@@ -47,6 +34,7 @@ import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { CollectDialog } from "./collect-dialog";
 import { promptText } from "./confirm-dialog";
 import { FileThumb, fileViewerProps } from "./file-thumb";
+import { downloadFile, fileMenu, readableFile } from "./file-menu";
 import { fileImageProps } from "./file-image-viewer";
 import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
 import { FILE_RENAMED_EVENT, type FileRenamed } from "./file-rename";
@@ -58,7 +46,6 @@ import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
 import { useItemMenu } from "./item-menu";
 import { MediaTargetDialog } from "./media-target-dialog";
-import { openPdfPanel } from "./pdf-viewer";
 import { Select } from "./select";
 import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
@@ -320,50 +307,33 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   // One file as it is, several as one ZIP (#1660).
   function download(wanted: FolderFile[]) {
     if (wanted.length > 1) return void downloadZip(folderZipUrl(folderId, wanted.map((f) => f.id)), t);
-    const link = document.createElement("a");
-    link.href = wanted[0].url;
-    link.download = wanted[0].name;
-    document.body.append(link);
-    link.click();
-    link.remove();
+    downloadFile(wanted[0]);
   }
-  const copyLink = async (file: FolderFile) => {
-    if (await copyOrShow(`${location.origin}${file.url}`)) showToast({ text: t("Link kopiert", "Link copied"), tone: "info" });
-  };
   function menuItems(file: FolderFile, element: HTMLElement): ContextMenuItem[] {
     // On one of several selected files: for all of them.
     const many = selected.size > 1 && selected.has(file.id) ? chosen : null;
     const them = many ?? [file];
-    const items: ContextMenuItem[] = many
-      ? []
-      : [
-          { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".folder-file-link")?.click() },
-          ...(officeMode(file)
-            ? [{ icon: officeMode(file) === "edit" ? <NotePencil /> : <Eye />, label: officeMode(file) === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), run: () => void openOfficePage(file.id) }]
-            : []),
-          ...(file.kind === "pdf" ? [{ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(file.url, file.name) }] : []),
-        ];
-    items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: them.length > FILES_BULK_MAX, run: () => download(them) });
-    if (!many)
-      items.push(
-        { icon: <LinkSimple />, label: t("Link kopieren", "Copy link"), run: () => void copyLink(file) },
-        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setInsert(file) },
-        ...(canEdit
-          ? [
-              { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(file.id) },
-              { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(file) },
-              { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(file) },
-              // Sent through a link (#1661), with an address.
-              ...(file.sentBy?.email
-                ? [{ icon: <EnvelopeSimple />, label: t(`E-Mail an ${file.sentBy.email}`, `E-mail ${file.sentBy.email}`), run: () => void (location.href = `mailto:${encodeURIComponent(file.sentBy!.email)}`) }]
-                : []),
-            ]
-          : []),
-      );
-    if (canEdit) items.push({ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setTarget({ mode: "move", files: them }) });
-    items.push({ icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setTarget({ mode: "copy", files: them }) });
-    if (canEdit) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash(them) });
-    return items;
+    const mode = officeMode(file);
+    const sender = file.sentBy?.email;
+    return fileMenu(t, {
+      ...(many
+        ? { many: many.length }
+        : {
+            ...readableFile(file, t),
+            open: () => element.querySelector<HTMLElement>(".folder-file-link")?.click(),
+            office: mode ? { mode, run: () => void openOfficePage(file.id) } : undefined,
+            insert: () => setInsert(file),
+            ...(canEdit && {
+              rename: () => setRenaming(file.id),
+              newVersion: () => uploadFileVersion(file),
+              versions: () => openFileVersions(file),
+              email: sender ? { address: sender, run: () => void (location.href = `mailto:${encodeURIComponent(sender)}`) } : undefined,
+            }),
+          }),
+      download: { run: () => download(them), disabled: them.length > FILES_BULK_MAX },
+      copyTo: () => setTarget({ mode: "copy", files: them }),
+      ...(canEdit && { move: () => setTarget({ mode: "move", files: them }), trash: { run: () => void trash(them), disabled: busy } }),
+    });
   }
 
   // Dragging: files of this folder onto a folder; files from the computer

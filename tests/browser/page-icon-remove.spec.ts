@@ -89,11 +89,6 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
     await menuLevel(page, "Darstellung");
-    if (info.project.name !== "mobile") {
-      // "Darstellung" is a submenu on desktops.
-      await page.getByRole("menuitem", { name: "Darstellung", exact: true }).focus();
-      await page.keyboard.press("ArrowRight");
-    }
     await page.getByRole("menuitem", { name: "Icon ändern" }).click();
     const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
     await dialog.getByRole("button", { name: "Symbol entfernen" }).click();

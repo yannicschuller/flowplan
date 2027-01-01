@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // SLA tracking (#1264): switched on in the database's "…" menu, a new
 // record shows its traffic light in the table and in the record; a status
@@ -31,6 +32,7 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   });
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /SLA \(Fristen\)/ }).click();
   const dialog = page.getByRole("dialog", { name: /^SLA ·/ });
   await dialog.getByLabel("SLA für neue Einträge verfolgen").check();

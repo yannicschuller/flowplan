@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -46,6 +47,7 @@ test("a toast stays readable and clickable during a presentation (#683)", async 
   await expect(editor.getByText("Alpha")).toBeVisible({ timeout: 20_000 });
   await editor.getByText("Alpha").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).click();
+  await blockMenuLevel(page);
   await page.getByRole("menuitem", { name: "Kopieren", exact: true }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("1 Block kopiert");

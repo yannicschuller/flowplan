@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { recordAction } from "./phone-record";
+import { recordMenuItem } from "./phone-record";
 
 // #2008: a property added and changed from the open record, with the
 // database's own dialog. And the text of a record on a page of its own
@@ -27,7 +27,7 @@ test("a property is added and renamed from the open record", async ({ page }) =>
   await expect(entry.locator(".row-properties")).toBeVisible({ timeout: 30_000 });
   // Nothing extra until the layout settings are open.
   await expect(entry.getByRole("button", { name: "Eigenschaft", exact: true })).toHaveCount(0);
-  await recordAction(page, entry, "Layout anpassen");
+  await recordMenuItem(page, entry, "Layout anpassen");
   await entry.getByRole("button", { name: "Eigenschaft", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Eigenschaft hinzufügen" });
   await add.getByRole("textbox", { name: "Eigenschaftsname" }).fill("Klima");

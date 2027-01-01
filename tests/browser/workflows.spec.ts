@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // The issue's example (#168) without AI, end to end in the browser: built on
 // the canvas – "a new sub-page below the overview → append a link to it on
@@ -78,6 +79,22 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await page.locator(".react-flow__node").nth(2).focus();
   await page.keyboard.press("Control+z");
   await expect(nodes).toHaveCount(2);
+  // Without a keyboard (#2029): "Verbinden …" in the panel opens the same
+  // dialog, and a selected connection has a button that removes it.
+  // The canvas has moved with the added nodes: the first one lay under the list.
+  await page.getByRole("button", { name: "Alles zeigen" }).click();
+  await nodes.first().click();
+  await panel.getByRole("button", { name: "Verbinden …" }).click();
+  await expect(page.getByRole("dialog", { name: "„Neue Compose-Seite“ verbinden" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const edge = page.locator(".react-flow__edge");
+  await expect(page.locator(".wf-edge-remove")).toHaveCount(0);
+  await edge.locator(".react-flow__edge-interaction").dispatchEvent("click");
+  await page.locator(".wf-edge-remove").click();
+  await expect(edge).toHaveCount(0);
+  await nodes.first().focus();
+  await page.keyboard.press("Control+z");
+  await expect(edge).toHaveCount(1);
   // The focus stays among the nodes after "Knoten löschen" and after closing
   // the panel, so Ctrl+Z goes on working; in the list as well.
   await nodes.nth(1).focus();
@@ -92,8 +109,12 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Panel schließen" }).click();
   await expect(nodes.first()).toBeFocused();
-  // Closed with Escape as well: the node keeps the focus, L shows the list.
+  // Enter goes into the panel, Escape back to the node (#2023) and once more
+  // closes the panel: the node keeps the focus, L shows the list.
   await page.keyboard.press("Enter");
+  await expect(page.locator(".wf-panel").getByRole("heading").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nodes.first()).toBeFocused();
   await expect(page.locator(".wf-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".wf-panel")).toHaveCount(0);
@@ -219,7 +240,8 @@ test("outside data choosing recipients: an error until the workflow's settings a
     return;
   }
   await expect(page.locator(".wf-check-state")).toHaveText("1 Fehler", { timeout: 10_000 });
-  await page.getByRole("button", { name: "Einstellungen des Workflows" }).click();
+  await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Einstellungen des Workflows" }).click();
   const settings = page.getByRole("dialog", { name: "Einstellungen des Workflows" });
   const allow = settings.getByRole("checkbox", { name: "KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen" });
   await expect(allow).not.toBeChecked();
@@ -236,10 +258,18 @@ test("outside data choosing recipients: an error until the workflow's settings a
   await activate.getByRole("button", { name: "Aktivieren", exact: true }).click();
   await expect(page.locator(".wf-head .status-badge")).toHaveText("Aktiv");
   // Off again: the setting is gone from the draft, the error is back.
-  await page.getByRole("button", { name: "Einstellungen des Workflows" }).click();
+  await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Einstellungen des Workflows" }).click();
   await settings.getByRole("checkbox", { name: "KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen" }).uncheck();
   await page.keyboard.press("Escape");
   await expect(page.locator(".wf-check-state")).toHaveText("1 Fehler", { timeout: 10_000 });
+  // "Mehr" holds the rarer actions; back to the active version comes last.
+  await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Aufräumen", "Einstellungen des Workflows", "Verwerfen"]);
+  await expect(page.getByRole("menuitem", { name: "Verwerfen" })).toHaveClass(/danger/);
+  await page.getByRole("menuitem", { name: "Verwerfen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen" }).click();
+  await expect(page.locator(".wf-check-state")).toHaveText("1 Warnung", { timeout: 10_000 });
 });
 
 test("a database rule opens in the canvas; once activated, the rule links to its workflow", async ({ page }, info) => {
@@ -251,6 +281,7 @@ test("a database rule opens in the canvas; once activated, the rule links to its
   await command({ action: "database.settings", pageId: db, settings: { automations: [rule] } });
   await open(page, db);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Automationen/ }).click();
   await page.getByRole("button", { name: "„Neue Tickets melden“ im Canvas öffnen und erweitern" }).click();
   // The workflow page next to the database, the rule as its draft.
@@ -262,6 +293,7 @@ test("a database rule opens in the canvas; once activated, the rule links to its
   await expect(page.locator(".wf-head .status-badge")).toHaveText("Aktiv");
   await open(page, db);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /Automationen/ }).click();
   await expect(page.getByRole("button", { name: "Erweitert als Workflow → öffnen" })).toBeVisible();
 });
@@ -354,7 +386,8 @@ test("the editor for wave 2: switch cases, nested conditions, chips with filters
   await expect(page.locator(".wf-testbar")).toContainText("erfolgreich", { timeout: 30_000 });
 
   // Discarding the draft asks first.
-  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
+  await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Verwerfen", exact: true }).click();
   const question = page.getByRole("alertdialog");
   await expect(question).toContainText("Zurück zur aktiven Version?");
   await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
@@ -435,7 +468,8 @@ test.describe("time zone", () => {
     await command({ action: "workflow.draft", pageId: workflow, graph });
     await open(page, workflow);
     await expect(page.getByText("täglich · 23:55 (UTC)").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Einstellungen des Workflows" }).click();
+    await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Einstellungen des Workflows" }).click();
     const settings = page.getByRole("dialog", { name: "Einstellungen des Workflows" });
     const zone = settings.getByRole("combobox", { name: "Zeitzone" });
     await expect(zone).toHaveValue("UTC");

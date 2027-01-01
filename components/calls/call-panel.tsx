@@ -8,7 +8,7 @@
 // both. Everything it shows comes from the session (components/calls/
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (app/calls.css).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import {
   Aperture,
@@ -56,6 +56,8 @@ import { PreJoinPanel } from "./pre-join";
 import { CallFeatures, CaptionSender } from "./call-features";
 import { CallTabs, useCallTab, waitingCount, type CallTab } from "./call-tabs";
 import { useMenuKeys } from "../menu-keys";
+import { useMedia } from "../use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -67,6 +69,10 @@ const ConversationCallChat = dynamic(() => loadView(() => import("./call-convers
 
 // The displays a call can go to (#1518), loaded when somebody asks for them.
 const SendDisplay = dynamic(() => loadView(() => import("./send-display")), { ssr: false });
+
+// On phones "Reagieren" and "Mehr" are the bottom sheet of every menu there,
+// loaded when one opens.
+const MenuModal = dynamic(() => loadView(() => import("../ui").then((m) => ({ default: m.Modal }))), { ssr: false });
 
 type Self = { id: string; name: string; admin?: boolean };
 const noop = () => () => {};
@@ -480,13 +486,36 @@ function Controls({
   );
 }
 
+// A menu above the bar, or its sheet on a phone.
+function CallMenu({ sheet, title, side, className = "", menu, close, children }: { title: string; side: "start" | "end"; className?: string; sheet: boolean; menu: ReturnType<typeof useMenuKeys<HTMLDivElement>>; close: () => void; children: ReactNode }) {
+  const list = (
+    <div
+      ref={menu.ref}
+      className={sheet ? `call-menu-sheet-list ${className}` : `call-popover ${side} ${className}`}
+      role="menu"
+      aria-label={title}
+      onKeyDown={menu.onKeyDown}
+    >
+      {children}
+    </div>
+  );
+  return sheet ? (
+    <MenuModal open title={title} onClose={close} className="context-menu-sheet call-menu-sheet">
+      {list}
+    </MenuModal>
+  ) : (
+    list
+  );
+}
+
 // "Reagieren": the reactions and raising (or lowering) the hand, in one
 // menu above the bar. The button shows a raised hand.
 function ReactMenu({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const sheet = useMedia(SHEET_MEDIA);
   const button = useRef<HTMLButtonElement | null>(null);
-  const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button, orientation: "both" });
+  const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button, orientation: "both", dismissOnOutside: !sheet });
   const label = view.hand ? t("Reagieren oder Hand senken", "React or lower your hand") : t("Reagieren oder Hand heben", "React or raise your hand");
   return (
     <>
@@ -494,7 +523,7 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
         {view.hand ? <HandPalm size={20} weight="fill" /> : <Smiley size={20} />}
       </button>
       {open && (
-        <div ref={menu.ref} className="call-popover start call-react-menu" role="menu" aria-label={t("Reagieren", "React")} onKeyDown={menu.onKeyDown}>
+        <CallMenu sheet={sheet} title={t("Reagieren", "React")} side="start" className="call-react-menu" menu={menu} close={() => setOpen(false)}>
           <div className="call-reactions" role="group" aria-label={t("Reaktionen", "Reactions")}>
             {REACTIONS.map((emoji) => (
               <button
@@ -522,7 +551,7 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
           >
             <HandPalm size={18} weight={view.hand ? "fill" : "regular"} aria-hidden /> {view.hand ? t("Hand senken", "Lower hand") : t("Hand heben", "Raise hand")}
           </button>
-        </div>
+        </CallMenu>
       )}
     </>
   );
@@ -543,13 +572,16 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
   const t = useT();
   const [open, setOpen] = useState(false),
     [sending, setSending] = useState(false);
+  const sheet = useMedia(SHEET_MEDIA);
   const button = useRef<HTMLButtonElement | null>(null);
-  const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button });
+  const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button, dismissOnOutside: !sheet });
   const stopSending = useCallback(() => setSending(false), []);
   const video = videoAllowed(view.mode);
   const background = (view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background");
+  // What an entry of the sheet opens comes after the sheet, not under it.
   const pick = (run: () => void) => () => {
-    run();
+    if (sheet) setTimeout(run, 0);
+    else run();
     setOpen(false);
   };
   return (
@@ -559,7 +591,7 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
         {view.blur && <span className="call-control-dot" aria-hidden />}
       </button>
       {open && (
-        <div ref={menu.ref} className="call-popover end" role="menu" aria-label={t("Mehr", "More")} onKeyDown={menu.onKeyDown}>
+        <CallMenu sheet={sheet} title={t("Mehr", "More")} side="end" menu={menu} close={() => setOpen(false)}>
           {view.speaker && mediaSupported() && (
             <button type="button" role="menuitemcheckbox" aria-checked={view.blur} disabled={!video} className="call-menu-item" onClick={pick(() => void session.toggleBlur())}>
               <Aperture size={18} aria-hidden /> <span className="call-menu-text">{background}</span>
@@ -581,7 +613,7 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
           <button type="button" role="menuitem" className="call-menu-item" onClick={pick(onTools)}>
             <Wrench size={18} aria-hidden /> <span className="call-menu-text">{t("Werkzeuge", "Tools")}</span>
           </button>
-        </div>
+        </CallMenu>
       )}
       {sending && <SendDisplay view={view} session={session} onClose={stopSending} />}
     </>

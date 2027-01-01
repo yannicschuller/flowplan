@@ -10,6 +10,7 @@ import { safeInsets } from "./safe-area";
 import { Modal } from "./ui";
 import { onKeyboardMove, remeasureKeyboard } from "./mobile-tab-bar";
 import { useBackLayer } from "./use-back-layer";
+import { useSuggestAria } from "./suggest-aria";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -147,6 +148,8 @@ function SlashPopover({
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [onClose]);
+  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
+  useSuggestAria(search === undefined ? scrollAnchor : null, `${id}-list`, count ? `${id}-option-${active}` : undefined);
   // Beside the caret it belongs to the typing; with its own field it is a layer.
   useBackLayer(search !== undefined, onClose);
   // Placed inside the part of the screen the person sees (lib/caret-popover.ts):
@@ -270,6 +273,8 @@ function SlashPopover({
       style={style}
       // A swipe on it near the left edge is not the sidebar's swipe.
       data-no-edge-swipe=""
+      // Escape in its field closes it, not a dialog around the text.
+      data-layer=""
       // With its own search field the menu is a small dialog; next to the
       // caret it is just the list, the editor keeps the focus.
       role={search !== undefined ? "dialog" : undefined}
@@ -340,52 +345,51 @@ function SlashMenuBody({
         className="slash-menu-list"
         role="listbox"
         aria-label={parent ? parent.name : label}
-        aria-activedescendant={search === undefined ? activeId : undefined}
       >
-        {count ? (
-          sections.map((section) => {
-            const headingId = `${id}-group-${section.group}`;
-            return (
-              <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="slash-menu-group">
-                {!parent && (
-                  <div id={headingId} className="slash-menu-heading" role="presentation">
-                    {groupLabel[section.group]}
-                  </div>
-                )}
-                {section.items.map((item) => {
-                  const current = index++;
-                  return (
-                    <button
-                      key={`${section.group}:${item.id}`}
-                      type="button"
-                      role="option"
-                      id={`${id}-option-${current}`}
-                      data-index={current}
-                      data-active={current === active}
-                      aria-selected={current === active}
-                      aria-disabled={item.disabled || undefined}
-                      aria-haspopup={item.children ? "listbox" : undefined}
-                      onMouseMove={() => current !== active && onHover(current)}
-                      onClick={() => onPick(current)}
-                    >
-                      <span>
-                        <item.icon size={18} />
-                      </span>
-                      <div>
-                        <strong>{item.name}</strong>
-                        <small>{item.description}</small>
-                      </div>
-                      {item.children && <CaretRight size={14} className="slash-menu-more" aria-hidden />}
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })
-        ) : (
-          <p className="slash-menu-empty">{t("Kein passender Block", "No matching block")}</p>
-        )}
+        {sections.map((section) => {
+          const headingId = `${id}-group-${section.group}`;
+          return (
+            <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="slash-menu-group">
+              {!parent && (
+                <div id={headingId} className="slash-menu-heading" role="presentation">
+                  {groupLabel[section.group]}
+                </div>
+              )}
+              {section.items.map((item) => {
+                const current = index++;
+                return (
+                  <button
+                    key={`${section.group}:${item.id}`}
+                    type="button"
+                    role="option"
+                    id={`${id}-option-${current}`}
+                    data-index={current}
+                    data-active={current === active}
+                    aria-selected={current === active}
+                    aria-disabled={item.disabled || undefined}
+                    aria-haspopup={item.children ? "listbox" : undefined}
+                    onMouseMove={() => current !== active && onHover(current)}
+                    onClick={() => onPick(current)}
+                  >
+                    <span>
+                      <item.icon size={18} />
+                    </span>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small>{item.description}</small>
+                    </div>
+                    {item.children && <CaretRight size={14} className="slash-menu-more" aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
+      {/* There from the start, so its text is announced when it changes. */}
+      <p className={count ? "sr-only" : "slash-menu-empty"} role="status">
+        {count ? "" : t("Kein passender Block", "No matching block")}
+      </p>
     </>
   );
 }

@@ -1,18 +1,18 @@
 "use client";
 // One chat message (#951): name and time (left out while one person's
 // messages run on), the text, files, reactions, its thread's replies and
-// what was made of it; tools on hover and keyboard focus – react, reply in
-// the thread, and the menu: edit, delete, as a task or page, remind me
-// later, pin, copy link.
+// what was made of it; tools on hover and keyboard focus (message-keys.ts) –
+// react, reply in the thread, and the menu: edit, delete, as a task or page,
+// remind me later, pin, copy link.
 import { clockOptions, formatDateTime } from "@/lib/clock";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
-import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash, WebhooksLogo } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Trash, WebhooksLogo } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { safeCollisionPadding } from "../safe-area";
-import { Reactions, quickReactions } from "../reactions";
+import { ReactionPicker, Reactions } from "../reactions";
 import { fileSizeText, attachmentKind } from "../comment-body";
 import { ClipPlayer } from "../clip-player";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -21,8 +21,8 @@ import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
 import type { WebhookCard } from "@/lib/chat-webhook-format";
-import { useBackLayer } from "../use-back-layer";
 import { focusSoon } from "../focus-after";
+import { useToolbarKeys } from "../toolbar-keys";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -75,14 +75,14 @@ export function ChatMessageItem({
   const t = useT();
   const locale = useLocale();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
-  const [reacting, setReacting] = useState(false);
-  useBackLayer(reacting, () => setReacting(false));
   const root = useRef<HTMLElement>(null);
   // The editor goes away with the caret in it: on with the message.
   const endEdit = (from = document.activeElement) => {
     setEditing(null);
     focusSoon(() => root.current, from);
   };
+  const tools = useToolbarKeys<HTMLDivElement>();
+  const textId = useId();
   // Imported from Slack by someone without an account here (lib/chat-slack-import.ts),
   // or posted by an incoming webhook (lib/chat-webhooks.ts): never a person.
   const name =
@@ -97,6 +97,7 @@ export function ChatMessageItem({
       className={`chat-message${runOn ? " run-on" : ""}${highlight ? " flash" : ""}${m.pending ? " pending" : ""}${m.failed ? " failed" : ""}${m.deleted ? " deleted" : ""}${pinned ? " pinned" : ""}`}
       data-chat-message={m.id}
       aria-label={t(`${name}, ${full}`, `${name}, ${full}`)}
+      aria-describedby={editing ? undefined : textId}
       tabIndex={-1}
     >
       <div className="chat-message-gutter">
@@ -151,9 +152,9 @@ export function ChatMessageItem({
             }}
           />
         ) : m.deleted ? (
-          <p className="chat-message-text muted">{t("Diese Nachricht wurde gelöscht.", "This message was deleted.")}</p>
+          <p id={textId} className="chat-message-text muted">{t("Diese Nachricht wurde gelöscht.", "This message was deleted.")}</p>
         ) : readable ? (
-          <div className="chat-message-text">
+          <div id={textId} className="chat-message-text">
             {m.callId && (
               <p className="chat-call-note">
                 <PhoneCall size={14} aria-hidden="true" /> {t("hat einen Anruf gestartet", "started a call")}
@@ -168,7 +169,7 @@ export function ChatMessageItem({
             )}
           </div>
         ) : (
-          <p className="chat-message-text muted">
+          <p id={textId} className="chat-message-text muted">
             <Lock size={12} aria-hidden="true" /> {encrypted ? t("Verschlüsselte Nachricht – entsperre den Bereich, um sie zu lesen.", "Encrypted message – unlock the space to read it.") : ""}
           </p>
         )}
@@ -231,38 +232,16 @@ export function ChatMessageItem({
         )}
       </div>
       {live && !editing && (
-        <div className="chat-message-tools" role="toolbar" aria-label={t("Aktionen der Nachricht", "Message actions")}>
+        <div ref={tools} className="chat-message-tools" role="toolbar" aria-label={t("Aktionen der Nachricht", "Message actions")}>
           {mayPost && (
-            <span
+            <ReactionPicker
               className="chat-react"
-              onKeyDown={(e) => {
-                if (e.key !== "Escape" || !reacting) return;
-                e.preventDefault();
-                e.currentTarget.querySelector("button")?.focus();
-                setReacting(false);
-              }}
-            >
-              <button type="button" className="icon-button" aria-label={t("Reagieren", "React")} title={t("Reagieren", "React")} aria-expanded={reacting} onClick={() => setReacting(!reacting)}>
-                <Smiley size={16} />
-              </button>
-              {reacting && (
-                <span className="reaction-picker chat-reaction-picker" role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
-                  {quickReactions.map((emoji) => (
-                    <button
-                      type="button"
-                      key={emoji}
-                      aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
-                      onClick={() => {
-                        setReacting(false);
-                        actions.react(m, emoji, !m.reactions.find((r) => r.emoji === emoji)?.mine);
-                      }}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </span>
-              )}
-            </span>
+              pickerClassName="chat-reaction-picker"
+              label={t("Reagieren", "React")}
+              title={t("Reagieren", "React")}
+              reactions={m.reactions}
+              onToggle={(emoji, on) => actions.react(m, emoji, on)}
+            />
           )}
           {actions.thread && !m.threadId && mayPost && (
             <button type="button" className="icon-button" aria-label={t("Im Thread antworten", "Reply in thread")} title={t("Im Thread antworten", "Reply in thread")} onClick={() => actions.thread!(m)}>

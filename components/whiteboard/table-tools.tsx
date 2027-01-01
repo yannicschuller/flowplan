@@ -9,9 +9,8 @@ import { useT } from "../i18n";
 import { Select } from "../select";
 import { fillColors, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { cellFill, setFill, tableOwnColors, tableShape } from "@/lib/whiteboard-tables";
-import { fitBarMenu } from "./item-tools";
+import { useBarPopover } from "./item-tools";
 import { BoardColorPicker } from "./board-color-picker";
-import { useBackLayer } from "../use-back-layer";
 
 type Cell = { r: number; c: number };
 type Target = `row:${number}` | `col:${number}`;
@@ -49,7 +48,7 @@ export function TableTools({
   const t = useT();
   const { cells, cols } = tableShape(item);
   const [open, setOpen] = useState(false);
-  useBackLayer(open, () => setOpen(false));
+  const popover = useBarPopover(open, () => setOpen(false));
   const [, setChosen] = useState(0);
   listen();
   // The cell last edited or clicked picks the row (its column stays one
@@ -95,6 +94,7 @@ export function TableTools({
       </button>
       <span className="wb-arrange">
         <button
+          ref={popover.trigger}
           aria-label={t("Farbe von Zeile oder Spalte", "Colour of row or column")}
           title={t("Zeilen und Spalten färben", "Colour rows and columns")}
           aria-expanded={open}
@@ -103,7 +103,7 @@ export function TableTools({
           <PaintBucket size={16} />
         </button>
         {open && (
-          <span ref={fitBarMenu} className="wb-arrange-menu wb-table-colors" role="dialog" aria-label={t("Tabellenfarben", "Table colours")}>
+          <span {...popover.panel} className="wb-arrange-menu wb-table-colors" role="dialog" aria-label={t("Tabellenfarben", "Table colours")}>
             <small>{t("Färben", "Colour")}</small>
             <Select aria-label={t("Zeile oder Spalte", "Row or column")} value={`${kind}:${index}`} onChange={(e) => setTarget(e.target.value as Target)}>
               <optgroup label={t("Zeilen", "Rows")}>

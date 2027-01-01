@@ -28,7 +28,7 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 
 - A record always opens full screen – from every view, linked databases, **My tasks**, the search and links {since=0.17.0}: a slim bar at the top, then the title in large type and the properties as rows of one group – the name on the left, the value on the right. A tap on a row opens its editor as a sheet from the bottom (status, person, tags …). The content follows below; the formatting bar only appears while you write in the text.
 - The bar says where the record stands in the view, e.g. **3 of 24**. Swiping sideways, or the arrows next to it, opens the previous or next record – in the view's order and with its filters. If you came from elsewhere, back leads there again, and **Go to database** to the other records. {since=0.17.0}
-- **⋯** at the top right gathers everything else: favourite, copy link and share, reading mode, icon and cover, **Arrange properties**, **Adjust layout**, permissions, export and printing, and **Move to trash**.
+- **⋯** at the top right gathers everything else: favourite, copy link and share, reading mode, **Duplicate**, **Remind me …**, **Move to …** and **Copy to …**, with **Move to trash** at the very bottom. **More …** has export and printing, icon and cover, permissions, **Arrange properties** and **Adjust layout**. A card's **⋯** opens the same menu. {since=0.18.0}
 - **Arrange properties** shows a handle in front of each property; a tap on it offers **Move up** and **Move down**. **Done** hides the handles again.
 - **Dates:** a tap on a date opens a sheet of its own with **Today**, **Tomorrow**, **Next week** and **No date**, a calendar, the **Time** switch with hour and minute (in the 24- or 12-hour format of your setting) and the **Reminder**. Every choice applies at once; **Done** closes the sheet. A reminder that is set shows in small type below the date.
 - Whoever may only read sees the values without an editor; locked pages and locked properties cannot be changed here either.
@@ -36,7 +36,7 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 ## Swiping cards {since=0.14.0}
 
 - **To the right:** the record is done – its "Done" checkbox is ticked (or unticked when it already is). Without a checkbox the status moves on to the next option. **Undo** in the message takes it back.
-- **To the left:** **Move**, **Duplicate** and **Delete** appear behind the card. **Undo** brings deleted records back.
+- **To the left:** **Move**, **Duplicate** and **Move to trash** appear behind the card. **Undo** brings deleted records back.
 - Only sideways swipes count: scrolling up or down never triggers anything. In the apps a short vibration confirms it.
 - Without swiping, the card's **⋯** menu offers the same; **Change status …** there lets you choose any other status. {since=0.17.0}
 
@@ -50,7 +50,7 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 ## Selecting several records {since=0.14.0}
 
 - A long press on a card selects it; after that a tap selects or deselects further cards.
-- A bar appears at the bottom: **Status**, **Person** and **Date** set a value for all selected records, **Move** takes them to another database, **Delete** moves them to the trash. The ✕ clears the selection.
+- A bar appears at the bottom: **Status**, **Person** and **Date** set a value for all selected records, **Move** takes them to another database, **Move to trash** deletes them. The ✕ clears the selection.
 
 ## Folding groups {since=0.14.0}
 
@@ -74,6 +74,6 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 - Pull the cards, the table or the list down at the very top: a round arrow comes along, and if you let go past the threshold the database reloads. The inbox and **My tasks** work the same way. With reduced motion the arrow does not follow the finger.
 - A card's **⋯** and the menu after a long press open as a sheet from the bottom with a handle, title and **Close**; swipe down to close it.
 - In the table a date opens its editor as a sheet from the bottom with the property's name, no longer as a small box beside the cell.
-- **Save** in quick add and **Done** and **Delete** in a card's **⋯** give the same short vibration as swiping.
+- **Save** in quick add and **Done** and **Move to trash** in a card's **⋯** give the same short vibration as swiping.
 
 More about views: [Views](/views). About the apps: [Apps for iPhone, iPad and Android](/mobile-apps).

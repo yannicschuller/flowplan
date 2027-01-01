@@ -127,7 +127,7 @@ export default function ChatNav({
       <a
         key={c.id}
         href={`#${chatHash(c.id)}`}
-        className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${badge.count || badge.dot ? " unread" : ""}${c.notify === "muted" ? " muted" : ""}`}
+        className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${badge.count || badge.dot ? " unread" : ""}${c.notify === "muted" || (c.mutedUntil ?? 0) > Date.now() ? " muted" : ""}`}
         aria-current={current === c.id ? "page" : undefined}
         aria-label={unreadText ? `${title}, ${unreadText}` : title}
         data-chat-conversation={c.id}

@@ -44,6 +44,11 @@ test("the page preview closes when its link opens the page", async ({ page }, in
   await page.goto(`/#page=${doc.id}`);
   await open.hover();
   await expect(page.locator(".link-preview")).toBeVisible();
+  // Escape closes it, and it stays closed while the link has the pointer (#2023).
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".link-preview")).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(page.locator(".link-preview")).toHaveCount(0);
   await command({ action: "page.delete", pageId: doc.id });
   await command({ action: "page.delete", pageId: board.id });
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { recordMenuItem } from "./phone-record";
 
 // Issue #1070: the record layout's "Position der Eigenschaften" – "Rechts
 // neben dem Text" puts a record's properties into a sticky column right of
@@ -66,7 +67,7 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   await expect(entry.locator(".record-side-toggle")).toHaveCount(0);
 
   // Changed in the record's layout.
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
+  await recordMenuItem(page, entry, "Layout anpassen");
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Eigenschaften");
   await expect(place).toHaveValue("top");
@@ -74,7 +75,7 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   await place.selectOption("side");
   await expect.poll(async () => (await read()).database.recordLayout.properties).toBe("side");
   await expect(layout.getByText("Auf breiten Bildschirmen als Spalte")).toBeVisible();
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
+  await recordMenuItem(page, entry, "Layout anpassen");
 
   // The record's page: a column right of the text that stays in view.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);

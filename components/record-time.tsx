@@ -171,7 +171,7 @@ export function RecordTime({
             aria-label={t("Dauer (Minuten, h:mm oder 1,5h)", "Duration (minutes, h:mm or 1.5h)")}
             placeholder={t("z. B. 45 oder 1:30", "e.g. 45 or 1:30")}
             value={manual.minutes}
-            inputMode="numeric"
+            inputMode="text"
             aria-invalid={wrong ? true : undefined}
             aria-describedby={wrong ? wrongId : undefined}
             onChange={(e) => {

@@ -2055,6 +2055,10 @@ polyline.occlusion-draft {
 .dropdown.study-over {
   z-index: 1003;
 }
+/* The menu's second level ("Markierung"), over the menu itself. */
+body:has(.dropdown.study-over) .dropdown.page-menu-sub {
+  z-index: 1004;
+}
 .modal.study-over {
   z-index: 1002;
 }
