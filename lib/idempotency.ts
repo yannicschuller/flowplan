@@ -92,8 +92,11 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
     if (!match) return null;
     const tokenHash = sha256(match[1]);
     if (match[1].startsWith("fpd_")) {
-      const device = await one<{ id: string; user_id: string }>("SELECT id,user_id FROM mobile_devices WHERE token_hash=?", tokenHash);
-      return device ? { scope: `d:${device.id}`, userId: device.user_id } : null;
+      // By installation, not by entry: every registration (each start of the
+      // app) makes the entry anew, and a capture sent again after it was
+      // there twice.
+      const device = await one<{ installation_id: string; user_id: string }>("SELECT installation_id,user_id FROM mobile_devices WHERE token_hash=?", tokenHash);
+      return device ? { scope: `d:${device.user_id}:${device.installation_id}`, userId: device.user_id } : null;
     }
     if (match[1].startsWith("fpt_")) return await displayPrincipal(tokenHash);
     const token = await one<{ id: string; user_id: string }>(
