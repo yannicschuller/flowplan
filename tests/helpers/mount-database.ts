@@ -2,8 +2,8 @@
 // (react-page.ts): its effects run, it is drawn again with new records, and
 // what it sends waits for the test's answer.
 import { registerHooks } from "node:module";
-import { createElement } from "react";
-import { mount, pass } from "./react-page";
+import { createElement, useState } from "react";
+import { act, mount, pass } from "./react-page";
 import type { Field, Row, View } from "../../lib/types";
 
 registerHooks({
@@ -24,26 +24,39 @@ const none: never[] = [];
 const nothing = {};
 const members = [{ id: "anna", name: "Anna Schmidt" }];
 
+type Now = { rows: Row[]; views: View[]; version: number; data: Record<string, unknown> };
 export async function mountDatabase(input: { fields: Field[]; rows: Row[]; view: Partial<View>; version?: number; data?: Record<string, unknown>; props?: Record<string, unknown> }) {
   const page = mount();
-  const views = [{ id: "view", name: "Ansicht", type: "table", filters: [], sorts: [], ...input.view }] as View[];
-  let now = { rows: input.rows, views, version: input.version ?? 1, data: input.data ?? nothing };
-  // A new object around the same parts on every drawing, as its callers do.
-  const draw = (next: Partial<typeof now> = {}) => {
-    now = { ...now, ...next };
-    return page.draw(
-      createElement(DatabaseView as never, {
-        data: {
-          database: { page_id: DATABASE_ID, fields: input.fields, views: now.views, version: now.version, settings: nothing },
-          rows: now.rows, comments: none, related: nothing, relatedSchemas: nothing, role: "editor", rowTemplates: none, images: none, files: none, ...now.data,
-        },
-        page: { id: DATABASE_ID, title: "Datenbank", kind: "database", workspace_id: "w", space_id: "s", locked: 0 },
-        userId: "anna", members, pages: none, editable: true, viewEditable: true, mutate: async () => null, onRefresh: async () => {}, onError: () => {},
-        ...input.props,
-      } as never),
-    );
-  };
-  await draw();
+  const first: Now = { rows: input.rows, views: [{ id: "view", name: "Ansicht", type: "table", filters: [], sorts: [], ...input.view }] as View[], version: input.version ?? 1, data: input.data ?? nothing };
+  let now = first;
+  let change: (next: (now: Now) => Now) => void = () => {};
+  function Page() {
+    const [state, setState] = useState(first);
+    now = state;
+    change = setState;
+    // A new object around the same parts on every drawing, as its callers do.
+    return createElement(DatabaseView as never, {
+      data: {
+        database: { page_id: DATABASE_ID, fields: input.fields, views: state.views, version: state.version, settings: nothing },
+        rows: state.rows, comments: none, related: nothing, relatedSchemas: nothing, role: "editor", rowTemplates: none, images: none, files: none, ...state.data,
+      },
+      page: { id: DATABASE_ID, title: "Datenbank", kind: "database", workspace_id: "w", space_id: "s", locked: 0 },
+      userId: "anna", members, pages: none, editable: true, viewEditable: true, mutate: async () => null, onRefresh: async () => {}, onError: () => {},
+      // A large database's records as the view loads them
+      // (components/workspace-app.tsx setPageRows).
+      ...(state.data.rowsPaged
+        ? {
+            onRows: (update: (rows: Row[], info: unknown) => { rows: Row[]; info: unknown }) =>
+              setState((d) => {
+                const next = update(d.rows, d.data.rowsWindow);
+                return { ...d, rows: next.rows, data: { ...d.data, rowsWindow: next.info } };
+              }),
+          }
+        : {}),
+      ...input.props,
+    } as never);
+  }
+  await page.draw(createElement(Page));
   await pass(60);
-  return { ...page, draw };
+  return { ...page, now: () => now, draw: (next: Partial<Now> = {}) => act(async () => change((d) => ({ ...d, ...next }))) };
 }

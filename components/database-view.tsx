@@ -43,6 +43,8 @@ import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
 import { rowsSummary } from "./rows-summary";
+import { useKeptView } from "./kept-view";
+import { RecordsLoading } from "./records-loading";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
 import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
@@ -434,7 +436,7 @@ import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { copyOrShow, showCopyRefused } from "./copy-refused";
-import { LoadState } from "./load-state";
+import { SlowLoad } from "./load-state";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
@@ -1655,32 +1657,36 @@ function DatabaseViewBody({
     settling: schemaBusy,
     info: data.rowsWindow,
     loaded: data.rows.length,
+    count: data.rowsPaged?.total,
     rowId,
     onRows,
     page: pageSize ? { offset: pageIndex * pageSize, size: pageSize } : null,
     footer: view.type === "table",
   });
+  // The view itself, not its placeholder (or with what went wrong below it).
+  const drawn = paging.ready || paging.stale || paging.failed !== null;
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
   // loads on scrolling), a page too.
   const rowLimit = paging.window || pageSize ? Number.MAX_SAFE_INTEGER : rowSteps;
   const sprints = data.database.settings?.sprints;
+  const { view: recordsView, query: recordsQuery, searchIn: recordsIn } = useKeptView(paging.stale, view, appliedQuery, searchField);
   const shown = useMemo(
     () =>
-      !paging.ready ? [] : queryRows(
+      !paging.ready && !paging.stale ? [] : queryRows(
         data.rows,
         fields,
         // A window comes filtered from the server, which knows only the
         // view's own filters: personal ones are not offered there.
-        resolveThisRecord(paging.window ? view : withPersonalFilters(view, personalApplied), fields, data.thisRecord),
-        appliedQuery,
+        resolveThisRecord(paging.window ? recordsView : withPersonalFilters(recordsView, personalApplied), fields, data.thisRecord),
+        recordsQuery,
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints, me: userId, ...(searchField ? { searchIn: searchField } : {}) },
+        { members, sprints, me: userId, ...(recordsIn ? { searchIn: recordsIn } : {}) },
         queryCache,
       ),
     // Not the whole of `data`: some callers build it anew on every render.
-    [data.rows, data.relatedSchemas, data.thisRecord, sprints, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
+    [data.rows, data.relatedSchemas, data.thisRecord, sprints, fields, recordsView, personalApplied, recordsQuery, recordsIn, filterNow, members, related, queryCache, paging.ready, paging.stale, paging.window, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -1705,7 +1711,9 @@ function DatabaseViewBody({
   const long = view.type === "table" && !phoneCards && (pageSize ? Math.min(pageSize, shownCount) : shownCount) >= VIRTUAL_MIN;
   const longFor = JSON.stringify([view.id, view.type, view.groupBy, view.subGroupBy, view.filters, view.pageSize, phoneCards, appliedQuery, personalApplied]);
   const longNow = useRef({ key: "", long: false });
-  if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
+  // (While a changed filter loads its records: as it was.)
+  if (paging.stale) longNow.current.key = "";
+  else if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
   // Far more at once (an import, a search cleared whose result arrives later).
   else if (long && !editingCell && shownCount >= VIRTUAL_MIN + ROW_STEP) longNow.current.long = true;
   const virtual = longNow.current.long;
@@ -5806,7 +5814,7 @@ function DatabaseViewBody({
     const groupedCards = grouped && !treeParent;
     const all = groupedCards ? [] : viewOrder();
     return (
-      <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
+      <section className="phone-cards" aria-busy={paging.stale || undefined} aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
         {groupedCards
           ? groups
               .filter((g) => g.rows.length || !groupSettings.hideEmpty)
@@ -6586,9 +6594,9 @@ function DatabaseViewBody({
           taps of its first 100–200 ms to the .database around it (#338). */}
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
-      {phoneCards && phoneList()}
+      {phoneCards && drawn && phoneList()}
       {phoneBar && phoneQuickAdd()}
-      {view.type === "table" && !phoneCards && (
+      {view.type === "table" && !phoneCards && drawn && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
           after={
@@ -6616,6 +6624,7 @@ function DatabaseViewBody({
               if (e.relatedTarget || !usingKeyboard()) focusedCell.current = null;
             }}
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
+            aria-busy={paging.stale || undefined}
             className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
               // The selection column is wider on touch screens
@@ -6963,7 +6972,7 @@ function DatabaseViewBody({
           </table>
         </ScrollFade>
       )}
-      {lanes && (
+      {lanes && drawn && (
         <div className={`board board-swimlanes${tintColumns ? " board-tinted" : ""}`}>
           <div className="board-lane-head">
             {groups.map((g) => (
@@ -7098,7 +7107,7 @@ function DatabaseViewBody({
           </button>
         </p>
       )}
-      {view.type === "board" && !lanes && (
+      {view.type === "board" && !lanes && drawn && (
         <ScrollFade className={`board${keyLift ? " board-lifting" : ""}${tintColumns && groupField ? " board-tinted" : ""}`}>
           {groups.map((g) => (
             <section
@@ -7250,7 +7259,7 @@ function DatabaseViewBody({
           {view.type === "study" ? t("Lernkarten sind auf dieser Instanz ausgeschaltet. Die Karten und dein Lernstand bleiben erhalten.", "Flashcards are switched off on this instance. The cards and your progress are kept.") : t("Formulare sind auf dieser Instanz ausgeschaltet. Das Formular und seine Antworten bleiben erhalten.", "Forms are switched off on this instance. The form and its answers are kept.")}
         </p>
       )}
-      {view.type === "study" && !moduleOffHere("flashcards") && (
+      {view.type === "study" && !moduleOffHere("flashcards") && drawn && (
         <DatabaseStudy
           key={view.id}
           page={page}
@@ -7264,7 +7273,7 @@ function DatabaseViewBody({
           onSessionStarted={() => setStudyRequest(null)}
         />
       )}
-      {view.type === "sprint" && (
+      {view.type === "sprint" && drawn && (
         <DatabaseSprints
           pageId={page.id}
           database={data.database}
@@ -7310,7 +7319,7 @@ function DatabaseViewBody({
             {data.sourceVersion === undefined ? t("Wähle in den Einstellungen der Ansicht ein Flowlet.", "Choose a Flowlet in the view's settings.") : t("Flowlet-Ansichten gibt es nur in der Datenbank selbst.", "Flowlet views exist only in the database itself.")}
           </p>
         ))}
-      {view.type === "checklist" && (
+      {view.type === "checklist" && drawn && (
         <DatabaseChecklist
           key={view.id}
           databaseId={page.id}
@@ -7335,7 +7344,7 @@ function DatabaseViewBody({
           rowEvents={(r, key) => ({ className: dropClass(r, key) })}
         />
       )}
-      {view.type === "feed" && (
+      {view.type === "feed" && drawn && (
         <DatabaseFeed
           key={view.id}
           databaseId={page.id}
@@ -7406,7 +7415,7 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" &&
+      {view.type === "gallery" && drawn &&
         (grouped ? (
           <div className="gallery-groups">
             {groups.map((g) => (
@@ -7432,8 +7441,8 @@ function DatabaseViewBody({
             )}
           </div>
         ))}
-      {view.type === "list" && (
-        <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
+      {view.type === "list" && drawn && (
+        <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} aria-busy={paging.stale || undefined} ref={listRef}>
           {viewEditable && shown.length > 0 && (
             <ListTitleResizer
               listRef={listRef}
@@ -7470,7 +7479,7 @@ function DatabaseViewBody({
               ]}
         </div>
       )}
-      {view.type === "calendar" && (
+      {view.type === "calendar" && drawn && (
         <DatabaseCalendar
           key={view.id}
           pageId={page.id}
@@ -7489,7 +7498,7 @@ function DatabaseViewBody({
           colorOf={deviceColor ? () => deviceColor : undefined}
         />
       )}
-      {view.type === "timeline" && (
+      {view.type === "timeline" && drawn && (
         <DatabaseTimeline
           key={view.id}
           valueText={valueText}
@@ -7517,7 +7526,7 @@ function DatabaseViewBody({
           }
         />
       )}
-      {view.type === "chart" && (
+      {view.type === "chart" && drawn && (
         <DatabaseChart
           key={view.id}
           view={view}
@@ -7561,15 +7570,12 @@ function DatabaseViewBody({
           version={data.database.version}
         />
       )}
-      {!paging.ready && (
-        // A large database: the view's records are on their way.
-        <LoadState error={paging.failed} onRetry={paging.retry}>
-          <p className="database-loading muted" role="status" aria-busy="true">
-            {t("Einträge werden geladen …", "Loading records …")}
-          </p>
-        </LoadState>
+      {/* A large database: the view's records are on their way. */}
+      {paging.stale && <SlowLoad onRetry={paging.retry} />}
+      {!paging.ready && !paging.stale && (paging.failed !== null || !["form", "flowlet"].includes(view.type)) && (
+        <RecordsLoading type={phoneCards ? "list" : view.type} progress={paging.progress} error={paging.failed} onRetry={paging.retry} />
       )}
-      {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
+      {(paging.ready || paging.stale) && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717, #1601): the timeline, the feed
         // and the phone's cards show no notice of their own. The funnel only
         // while a search or filter hides records, with the way back (clear

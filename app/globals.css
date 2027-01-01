@@ -25961,9 +25961,30 @@ button.task-assignee {
   }
 }
 /* A large database's records on their way (components/row-window.ts). */
-.database-loading {
-  margin: 16px 10px;
+.records-loading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 12px 0;
+  color: var(--muted);
   font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  animation: records-loading-shown 0s 400ms both;
+}
+.records-loading .upload-placeholder-bar {
+  flex: 0 1 240px;
+  min-width: 120px;
+}
+@keyframes records-loading-shown {
+  from {
+    visibility: hidden;
+  }
+}
+/* The records of the last search, filter or sort while the new ones load. */
+:is(.data-table[aria-busy] > tbody, .record-list[aria-busy], .phone-cards[aria-busy]) {
+  opacity: 0.55;
+  transition: opacity var(--motion-base) var(--ease-out) 150ms;
 }
 
 .chart-measures {

@@ -66,7 +66,7 @@ export function windowState(info: RowWindowInfo | undefined, want: WindowWant, c
 }
 const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
 // What the person may see (the cursor's print, lib/row-delta.ts).
-const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
+export const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
 
 type AppRows = {
   page: { id: string };
