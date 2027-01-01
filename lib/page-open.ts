@@ -40,6 +40,8 @@ export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | 
 // header X-Flowplan-Rows; null for the API's answer.
 export type RowsKind = "all" | "delta" | "window";
 export function rowsKind(data: unknown): RowsKind | null {
+  // A document without its text (PageRowsOptions.haveText) is a part as well.
+  if (data && typeof data === "object" && "textLeftOut" in data) return "window";
   if (!data || typeof data !== "object" || !("rowsCursor" in data)) return null;
   // Every record, but not those of a related database the tab has: a part
   // of the page as well, not one to keep for offline use.

@@ -376,6 +376,7 @@ import { fileBlock } from "@/lib/file-blocks";
 import { useDatabaseEntries } from "./database-picker";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
+import { checkDocument } from "./document-check";
 import { LiveSource } from "./live-source";
 import { claimStream } from "./stream-budget";
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
@@ -1918,11 +1919,9 @@ function DocumentEditor({
         // check (new document version, missed updates) runs less often.
         if (live.current && Date.now() - lastPoll.current < 20_000) return;
         lastPoll.current = Date.now();
-        // With the ETag of the last answer: unchanged (304) is the same
-        // object, and its state was applied already.
-        const result = await apiIfChanged<{ state: string | null; generation: string }>(
-          rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`,
-        );
+        // Only what this editor lacks (components/document-check.ts).
+        // Unchanged it is the same object, and its state was applied already.
+        const result = await checkDocument(doc, { pageId, rowId, generation });
         if (result !== lastChecked.current) {
           lastChecked.current = result;
           // A restored or guest-edited document has a new CRDT identity. The parent

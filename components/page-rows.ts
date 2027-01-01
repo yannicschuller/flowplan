@@ -7,6 +7,7 @@
 // Above the threshold (`rowsPaged`) the answer has no records: the view
 // loads windows of them (components/row-window.ts) and keeps them in the
 // page's data; a refresh keeps those until the view loads them anew.
+import { textParam, withPageText } from "./page-text";
 import type { DocumentPreview } from "@/lib/document-preview";
 import type { Row, View } from "@/lib/types";
 
@@ -136,6 +137,10 @@ export function pageRequest(pageId: string, previous: AppRows | null | undefined
   return `/api/pages/${pageId}?rows=window${since ? `&rowsSince=${encodeURIComponent(since)}` : ""}${tags.length ? `&relatedSince=${tags.slice(0, TAGS_MAX).join(",")}` : ""}`;
 }
 
+// The refresh of the open page: an open document comes without its text
+// (components/page-text.ts).
+export const refreshRequest = (pageId: string, open: AppRows | null | undefined) => pageRequest(pageId, open) + textParam(pageId, open);
+
 // The related records the answer left out because the tab has them. They
 // stay the same objects (and, when nothing is new, all together), so the
 // views' memos stay valid.
@@ -159,9 +164,11 @@ function withRelated<T extends AppRows>(answer: T, previous: AppRows | null | un
 
 // The page's answer as the views use it: records whole, a delta merged
 // into the records the tab had, windows kept until the view loads anew.
-// An answer of the API's shape (no cursor) stays as it is.
+// An answer of the API's shape (no cursor) stays as it is; a document that
+// came without its text keeps the one it had.
 export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | null | undefined): T {
-  if (!answer || typeof answer !== "object" || !answer.rowsCursor) return answer;
+  if (!answer || typeof answer !== "object") return answer;
+  if (!answer.rowsCursor) return withPageText(answer, previous);
   answer = withRelated(answer, previous);
   const pageId = answer.page.id;
   const same = !!previous && previous.page.id === pageId;

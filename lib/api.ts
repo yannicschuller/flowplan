@@ -890,7 +890,9 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
 // Without it, every visible record in the API's shape.
 // `relatedSince`: the tags of the related databases the tab has
 // (lib/related-data.ts); the records of those unchanged are left out.
-export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string[] };
+// `haveText`: the document generation whose text the tab has already, as its
+// editor does (components/page-text.ts): that text is left out.
+export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string[]; haveText?: string };
 export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
@@ -1172,6 +1174,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       pid,
     );
   }
+  const textLeftOut = !!doc?.state && options.haveText === String(doc.generation);
   return {
     page: p,
     images: await pageImages(pid),
@@ -1182,6 +1185,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     snapshots,
     present,
     backlinks,
+    ...(textLeftOut ? { textLeftOut } : {}),
     ...(p.kind === "journal"
       ? {
           journal: {
@@ -1205,10 +1209,10 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
           },
         }
       : {}),
-    state: doc?.state ? Buffer.from(doc.state).toString("base64") : null,
+    state: doc?.state && !textLeftOut ? Buffer.from(doc.state).toString("base64") : null,
     // With the link titles this person may read; the editor takes from here
     // which ones it may show (components/page-link-icons-store.tsx).
-    html: await labelsFor(user, doc?.html || ""),
+    html: textLeftOut ? "" : await labelsFor(user, doc?.html || ""),
     generation: doc?.generation || "1",
   };
 }

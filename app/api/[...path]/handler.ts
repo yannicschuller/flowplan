@@ -84,6 +84,7 @@ import { olderEditor, requireKnownBlocks } from "@/lib/document-format-guard";
 import { knowsFormat } from "@/lib/document-format";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
 import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
+import { VECTOR_HEADER } from "@/lib/live-vector";
 import { watchChanges, watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -1296,8 +1297,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const presence = req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
         visit = req.headers.get("x-flowplan-visit") === "1";
       // The app's records of a database (lib/row-delta.ts): slim, only
-      // what changed since a cursor, or in windows above the threshold.
-      const rowsOptions = pageRowsOptions(url);
+      // what changed since a cursor, or in windows above the threshold; a
+      // document the tab has open, without its text. An older editor hears
+      // below whether it may still show that text.
+      const rowsOptions = pageRowsOptions(url, path.length === 2 && !olderEditor(req.headers, user));
       // The refresh of an open page (no visit): 304 right away while
       // nothing its last answer was read from changed (lib/kept-answers.ts);
       // the person stays present on the page as with a full answer.
@@ -1652,6 +1655,32 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         };
       });
     }
+    // The open editor's own check now and then: what it lacks of the stored
+    // document, for the state vector it sends, instead of the whole page
+    // (components/document-check.ts). `{ full: true }`: another generation, or
+    // nothing to compare with – it loads the page and hears why.
+    if (path.length === 2 && path[0] === "documents" && path[1] === "check") {
+      const pageId = z.uuid().parse(url.searchParams.get("page"));
+      const rowId = url.searchParams.get("row") ? z.uuid().parse(url.searchParams.get("row")) : null;
+      const generation = z.string().min(1).max(100).parse(url.searchParams.get("generation"));
+      const sent = req.headers.get(VECTOR_HEADER);
+      const vector = vectorParam(sent);
+      const older = olderEditor(req.headers, user);
+      // Kept as the page's own refresh is above (lib/kept-answers.ts).
+      const key = vector && !rowId ? `document-check\n${pageId}\n${generation}\n${older ? 1 : 0}\n${hash(sent!)}\n${JSON.stringify(user)}` : null;
+      const unchanged = key && keptNotModified(key, req.headers.get("if-none-match"));
+      const tracked = unchanged
+        ? null
+        : await trackedAnswer(async () => {
+            await requireDocument(user, pageId, rowId);
+            return (vector && (await documentCatchUp(pageId, rowId, generation, vector, older))) || { full: true };
+          });
+      // The person stays present on the page, as with a full answer.
+      if (!rowId) await notePresence(pageId, user.id);
+      if (!tracked) return unchanged as Response;
+      const response = jsonWithTag(req, tracked.value);
+      return key ? keepAnswer(key, tracked, response) : response;
+    }
     // Live stream of an open document or record content: changes and cursor
     // moves of the others arrive as they happen (lib/document-live.ts).
     if (path.length === 2 && path[0] === "documents" && path[1] === "live") {
@@ -1665,14 +1694,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const vector = vectorParam(url.searchParams.get("vector"));
       // An editor of before an update hears of newer blocks only as "check" (lib/document-format.ts).
       const older = !knowsFormat(url.searchParams.get("format"));
-      const check = async () => {
-        if (rowId) await requireRow(user, pageId, rowId);
-        else {
-          const page = await requirePage(user, pageId);
-          if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-          await requireUnlocked(user, page);
-        }
-      };
+      const check = () => requireDocument(user, pageId, rowId);
       await check();
       // Behind a protection: ends with the session's unlock (lib/unlock-streams.ts).
       const shield = await streamProtection(user, pageId);
@@ -2915,12 +2937,25 @@ function streamGuard(sessionToken: string, check: () => unknown) {
     }
   };
 }
+// Whether this person may read the text of a page or record now.
+async function requireDocument(user: Identity, pageId: string, rowId: string | null) {
+  if (rowId) {
+    await requireRow(user, pageId, rowId);
+    return;
+  }
+  const page = await requirePage(user, pageId);
+  if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
+  await requireUnlocked(user, page);
+}
 // `?rows=slim|window`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
 // GET /api/pages/{id} (lib/row-delta.ts, lib/related-data.ts); anything else
 // is the API's full answer.
-function pageRowsOptions(url: URL): PageRowsOptions {
+// `text=<generation>`: the tab has the text of this document (components/page-text.ts).
+function pageRowsOptions(url: URL, text = false): PageRowsOptions {
   const rows = url.searchParams.get("rows");
   if (rows !== "slim" && rows !== "window") return {};
+  const haveText = text ? url.searchParams.get("text") : null;
+  if (haveText && haveText.length <= 100) return { rows, haveText };
   const since = url.searchParams.get("rowsSince");
   const related = (url.searchParams.get("relatedSince") || "").split(",").filter((tag) => /^[\w-]{16}$/.test(tag));
   return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
