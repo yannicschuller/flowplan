@@ -435,7 +435,7 @@ import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { copyOrShow, showCopyRefused } from "./copy-refused";
 import { LoadState } from "./load-state";
-import { useRowWindow, type RowsUpdate } from "./row-window";
+import { useRowWindow, windowUrl, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
@@ -2770,7 +2770,7 @@ function DatabaseViewBody({
     // Read again after a change elsewhere: what is known stays meanwhile.
     setRelationTarget((known) => (known?.id === targetId ? known : { id: targetId }));
     api<{ database: Database; page: Page; role: string }>(
-      `/api/pages/${targetId}`,
+      `/api/pages/${targetId}?rows=none`,
     )
       .then((target) => {
         if (active)
@@ -2902,7 +2902,7 @@ function DatabaseViewBody({
         return await send(body);
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 409) throw e;
-        const now = await api<{ rows?: Row[] }>(`/api/pages/${page.id}`).catch(() => null);
+        const now = await api<{ rows?: Row[] }>(windowUrl(page.id, { row: String(body.rowId) })).catch(() => null);
         const row = now?.rows?.find((r) => r.id === body.rowId);
         asked = row ? changedMeanwhile(row.cells, body.base as Record<string, unknown>, body.cells as Record<string, unknown>) : [];
         if (!row || !asked.length) throw e;

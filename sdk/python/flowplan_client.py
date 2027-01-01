@@ -600,6 +600,7 @@ PageData = TypedDict("PageData", {
     "rows": list["Row"],  # Databases: the records you may see. With `rows=slim` or `rows=window` slim (see the parameter `rows`); left out when `rowsDelta` is sent.
     "rowsCursor": str,  # Only with `rows`: the state of the records in this answer; pass it as `rowsSince` to get only what changed since.
     "rowsDelta": dict[str, Any],  # Only with `rowsSince`, instead of `rows`: the records changed or added since the cursor (slim), and the IDs of those removed – deleted, moved away or no longer visible to you.
+    "rowsOmitted": bool,  # Only with `rows=none`, for a database: no `rows` were sent, whatever it holds.
     "rowsPaged": dict[str, Any],  # Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see.
     "related": dict[str, list["Row"]],  # Rows of related databases by page ID. With `relatedSince` without the databases that did not change.
     "relatedTags": dict[str, str],  # Since 0.18.0, only with `rows`: by page ID a tag of the state of a related database's records; pass them as `relatedSince` to get only the databases that changed. A database named here but not in `related` is unchanged.
@@ -5109,7 +5110,7 @@ WorkspaceSettingsQuery = TypedDict("WorkspaceSettingsQuery", {
 }, total=False)
 
 GetPageQuery = TypedDict("GetPageQuery", {
-    "rows": Literal["slim", "window"],  # Databases, since 0.14.1: `slim` sends the records without what each one repeats or leaves empty – no `page_id`; `content`, `icon`, `cover`, `recurrence`, `repeat` only when not empty; `number` only when set; `access` only when not `inherit`; `role` only when it differs from your role on the page; `preview` only with content; `updated_at`/`updated_by` only when they differ from `created_at`/`created_by` – and adds `rowsCursor`. `window` does the same, but for a database above the threshold sends no records (`rowsPaged`). Without it, the records keep the full shape.
+    "rows": Literal["slim", "window", "none"],  # Databases, since 0.14.1: `slim` sends the records without what each one repeats or leaves empty – no `page_id`; `content`, `icon`, `cover`, `recurrence`, `repeat` only when not empty; `number` only when set; `access` only when not `inherit`; `role` only when it differs from your role on the page; `preview` only with content; `updated_at`/`updated_by` only when they differ from `created_at`/`created_by` – and adds `rowsCursor`. `window` does the same, but for a database above the threshold sends no records (`rowsPaged`). `none`, since 0.18.0, sends only the page, your role and the properties (`rowsOmitted`). Without it, the records keep the full shape.
     "rowsSince": str,  # With `rows`: a `rowsCursor` of an earlier answer. The answer then carries `rowsDelta` instead of `rows` – or all records with a new cursor when the cursor is too old, unknown or what you may see changed.
     "relatedSince": str,  # Since 0.18.0, with `rows`: the `relatedTags` of an earlier answer, separated by commas. The records of related databases that still have one of these tags are left out of `related`.
 }, total=False)

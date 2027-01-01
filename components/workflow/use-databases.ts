@@ -20,7 +20,7 @@ type Answer = { database?: { fields: Field[]; views?: { id: string; name: string
 function read(pageId: string, again = false) {
   const running = reading.get(pageId);
   if (running && !again) return running;
-  const own: Promise<void> = api<Answer>(`/api/pages/${pageId}`)
+  const own: Promise<void> = api<Answer>(`/api/pages/${pageId}?rows=slim`)
     .then((d) => {
       if (reading.get(pageId) !== own) return reading.get(pageId);
       if (!d.database) return void known.delete(pageId);

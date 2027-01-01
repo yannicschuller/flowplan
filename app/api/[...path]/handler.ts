@@ -1290,8 +1290,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "pages" && path[1]) {
       // Offline refreshes (X-Flowplan-Offline) and loading ahead on hover
-      // (X-Flowplan-Prefetch, components/prefetch.ts) do not count as presence.
-      const presence = req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
+      // (X-Flowplan-Prefetch, components/prefetch.ts) do not count as presence,
+      // nor does a dialog that only lists the properties (`rows=none`).
+      const presence = url.searchParams.get("rows") !== "none" && req.headers.get("x-flowplan-offline") !== "1" && req.headers.get("x-flowplan-prefetch") !== "1",
         visit = req.headers.get("x-flowplan-visit") === "1";
       // The app's records of a database (lib/row-delta.ts): slim, only
       // what changed since a cursor, or in windows above the threshold.
@@ -2908,18 +2909,19 @@ function streamGuard(sessionToken: string, check: () => unknown) {
     }
   };
 }
-// `?rows=slim|window`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
+// `?rows=slim|window|none`, `rowsSince=<cursor>` and `relatedSince=<tag>,…` of
 // GET /api/pages/{id} (lib/row-delta.ts, lib/related-data.ts); anything else
 // is the API's full answer.
 function pageRowsOptions(url: URL): PageRowsOptions {
   const rows = url.searchParams.get("rows");
+  if (rows === "none") return { rows };
   if (rows !== "slim" && rows !== "window") return {};
   const since = url.searchParams.get("rowsSince");
   const related = (url.searchParams.get("relatedSince") || "").split(",").filter((tag) => /^[\w-]{16}$/.test(tag));
   return { rows, ...(since && since.length <= 40 ? { rowsSince: since } : {}), ...(related.length ? { relatedSince: related.slice(0, 200) } : {}) };
 }
 // What an answer with `rows` holds (X-Flowplan-Rows): every record ("all"),
-// a delta or none ("window") – the service worker keeps only "all" for
+// a delta, none ("window") or only the properties ("none") – the service worker keeps only "all" for
 // offline use (public/sw.js).
 function rowsHeader(kind: RowsKind | null): Record<string, string> {
   return kind ? { "X-Flowplan-Rows": kind } : {};

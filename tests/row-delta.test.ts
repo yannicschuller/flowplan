@@ -291,6 +291,22 @@ test("above the threshold the app's answer has no records", async () => {
   }
 });
 
+test("only the properties: no record, nothing hidden, not kept for offline use", async () => {
+  await create(owner, "Nicht dabei");
+  const answer = (await pageData(mia, pid, { rows: "none" })) as unknown as Record<string, unknown> & { database: { fields: Field[]; version: number }; page: { id: string; kind: string }; role: string };
+  assert.deepEqual([answer.page.id, answer.page.kind, answer.role, answer.rowsOmitted], [pid, "database", "editor", true]);
+  assert.deepEqual(answer.database, (await pageData(mia, pid, { presence: false }) as unknown as typeof answer).database);
+  assert.deepEqual(answer.database.fields.map((f) => f.id), ["title", "amount"]);
+  absent(answer, "Nicht dabei", "secret");
+  for (const key of ["rows", "related", "rowsCursor", "files", "snapshots"]) assert.equal(key in answer, false, key);
+  assert.equal(rowsKind(answer), "none");
+  // A page that is no database answers as without it.
+  const doc = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Text" })) as { id: string }).id;
+  const plain = (await pageData(owner, doc, { presence: false, rows: "none" })) as unknown as Record<string, unknown>;
+  assert.equal("html" in plain && !("rowsOmitted" in plain), true);
+  assert.equal(rowsKind(plain), null);
+});
+
 test("records of related databases come again only when they changed", async () => {
   const customers = await database("Kunden"),
     deals = await database("Deals");

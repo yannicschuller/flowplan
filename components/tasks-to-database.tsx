@@ -69,7 +69,7 @@ export default function TasksToDatabase({
   useEffect(() => {
     if (!target) return;
     let active = true;
-    api<{ database: Database; page: Page; role: string }>(`/api/pages/${target}`)
+    api<{ database: Database; page: Page; role: string }>(`/api/pages/${target}?rows=none`)
       .then((r) => {
         if (!active) return;
         const fields = r.database?.fields || [];

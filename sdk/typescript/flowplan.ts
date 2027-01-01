@@ -1018,6 +1018,8 @@ export type PageData = {
     changed: Record<string, unknown>[];
     removed: string[];
   };
+  /** Only with `rows=none`, for a database: no `rows` were sent, whatever it holds. */
+  rowsOmitted?: boolean;
   /** Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see. */
   rowsPaged?: {
     total: number;
@@ -8731,7 +8733,7 @@ export class FlowplanClient {
   }
 
   /** A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId}) */
-  async getPage(pageId: string, query?: { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string }, options?: RequestOptions): Promise<PageData> {
+  async getPage(pageId: string, query?: { rows?: "slim" | "window" | "none"; rowsSince?: string; relatedSince?: string }, options?: RequestOptions): Promise<PageData> {
     return this.json<PageData>("GET", `/api/pages/${encodeURIComponent(pageId)}`, { query }, options);
   }
 

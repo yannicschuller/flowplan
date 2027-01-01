@@ -887,11 +887,12 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
 // page unlocked for another 15 minutes (#950).
 // `rows` (databases): the app's records – "slim" (lib/row-delta.ts), with
 // `rowsSince` only what changed since that cursor; "window": above the
-// threshold none at all, the view loads them in windows (lib/row-window.ts).
-// Without it, every visible record in the API's shape.
+// threshold none at all, the view loads them in windows (lib/row-window.ts);
+// "none": only the page, the role and the properties, for a dialog that
+// offers them. Without it, every visible record in the API's shape.
 // `relatedSince`: the tags of the related databases the tab has
 // (lib/related-data.ts); the records of those unchanged are left out.
-export type PageRowsOptions = { rows?: "slim" | "window"; rowsSince?: string; relatedSince?: string[] };
+export type PageRowsOptions = { rows?: "slim" | "window" | "none"; rowsSince?: string; relatedSince?: string[] };
 export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
@@ -903,6 +904,7 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   // Inside a journal with a PIN: until when it stays unlocked.
   const pin = await journalUnlock(user, data.page);
   const shielded = { ...(protection ? { protection } : {}), ...(pin ? { journalUnlock: pin } : {}) };
+  if ("rowsOmitted" in data) return { ...data, ...shielded };
   // Whether this person folds the properties of the records (#186), per
   // kind of device, so a record opens in the right state without a jump.
   // Likewise "Verwandte Seiten" below them (null: never chosen, folded).
@@ -938,6 +940,19 @@ async function journalLockInfo(user: Identity, journal: Page) {
     appUnlock: await journalAppUnlock(user, journal),
   };
 }
+// A database without its records (`rows=none`): its properties as the person
+// may read them.
+async function databaseSchemaData(user: Identity, p: Page, role: Awaited<ReturnType<typeof pageRole>>) {
+  const data = await database(p.id);
+  return {
+    page: p,
+    role,
+    comments: [],
+    database: await readableDatabase(user, p, data),
+    readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
+    rowsOmitted: true as const,
+  };
+}
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
   const role = await pageRole(user, p);
@@ -969,6 +984,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // End-to-end encrypted: the content comes as ciphertext through its own
   // log (lib/e2ee-server.ts); here only what the page shell needs.
   if (await isEncryptedPage(p)) return { ...(await encryptedPageData(user, p)) };
+  // (Not part of this function's type, like the app's other answers below.)
+  if (options.rows === "none" && p.kind === "database") return (await databaseSchemaData(user, p, role)) as never;
   // Pages and records whose text links here, as the person chose to see them (#2011).
   const backlinks = await textBacklinks(user, p, undefined, undefined, { filter: await discoveryFilter(user, p) });
   const hidden = p.kind === "database" ? (await hiddenRowIds(user, p)) : new Set();
@@ -1039,7 +1056,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     // records are slim, a delta or a window (lib/row-delta.ts).
     // (Typed as the API's answer: the app's answer only goes out as JSON.)
     const records = options.rows
-      ? ((await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden: hidden as Set<string> }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
+      ? ((await appRows(user, p, role, { rows: options.rows as "slim" | "window", rowsSince: options.rowsSince, ownRows, hidden: hidden as Set<string> }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
       : { rows: await presentRows(user, p, await rows(pid)) };
     return {
       page: p,
