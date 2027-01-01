@@ -186,3 +186,57 @@ test("the toolbar's undo leaves the caret in the title", async ({ page }) => {
   await expect(title).toHaveText("Mehr neu");
   expect(await paragraphs(page)).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
 });
+
+// Android's keyboards keep the last word open (underlined) while one stops.
+test("a word still being composed in a title is saved, and Enter then leads into the content", async ({ page }, info) => {
+  test.skip(info.project.use.browserName !== "chromium", "Needs the DevTools protocol.");
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Wort ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await title.click();
+  await page.keyboard.press("End");
+  const session = await page.context().newCDPSession(page);
+  const compose = (text: string) => session.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+  await page.keyboard.type(" ");
+  await compose("Wo");
+  await compose("Wort");
+  await expect(title).toHaveText("Mehr Wort");
+  await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toContain("<summary>Mehr Wort</summary>");
+  // Going on with the same word: it was not broken off.
+  await compose("Worte");
+  await expect(title).toHaveText("Mehr Worte");
+  await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Unidentified", windowsVirtualKeyCode: 229, commands: ["insertLineBreak"] });
+  await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  await page.keyboard.type("Ganz ");
+  await expect(editor.locator("details p").first()).toHaveText("Ganz Geheim");
+  await expect(title).toHaveText("Mehr Worte");
+  await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr Worte<\/summary><div><p[^>]*>Ganz Geheim/);
+});
+
+// On a phone "Wiederholen" is only in the toolbar's "Mehr", which takes the focus.
+test("redo from the toolbar's menu goes on in the title", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The bar of a phone.");
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Mehr ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await page.waitForTimeout(800);
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ab", { delay: 20 });
+  const bar = page.getByRole("toolbar", { name: "Textformatierung" });
+  await bar.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(title).toHaveText("Mehr");
+  await bar.getByRole("button", { name: "Mehr Formatierung" }).click();
+  await page.getByRole("menuitem", { name: "Wiederholen" }).click();
+  await expect(title).toHaveText("Mehr ab");
+  await expect(title).toBeFocused();
+  await page.keyboard.type("c");
+  await expect(title).toHaveText("Mehr abc");
+  expect(await paragraphs(page)).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
+});
