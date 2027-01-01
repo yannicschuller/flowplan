@@ -360,7 +360,8 @@ export function FocusSession({
   }, [shown?.reviewId]);
   useEffect(() => {
     if (!shown?.revealed) return;
-    backRef.current?.focus();
+    // A typed or choice card whose back only repeats the answer has none.
+    (backRef.current ?? cardRef.current)?.focus({ preventScroll: !backRef.current });
     // Image occlusion: the labels of the masks asked, else which area opened.
     const occlusion = shown.card.occlusion;
     const answer = speechOf(shown.card.back) || (occlusion ? t(`Bereich ${occlusion.index} von ${occlusion.total} aufgedeckt`, `Area ${occlusion.index} of ${occlusion.total} revealed`) : "");
@@ -724,6 +725,8 @@ export function FocusSession({
   const spread = ([1, 2, 3, 4] as const).map((r) => ({ rating: r, n: rated.filter((x) => x.rating === r).length }));
   const percent = new Intl.NumberFormat(localeTag(locale), { style: "percent", maximumFractionDigits: 0 });
   const repeats = shown ? backRepeats(shown.card) : false;
+  const ownBack = !!shown && shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats;
+  const maskText = shown?.card.occlusion && "text" in shown.card.back ? shown.card.back.text : "";
   const flagNow = shown?.card.flag && shown.card.flag >= 1 && shown.card.flag <= 4 ? FLAG_NAMES[shown.card.flag as 1] : null;
   const flagLabel = flagNow ? t(`Markiert: ${t(flagNow.de, flagNow.en)}`, `Flagged: ${t(flagNow.de, flagNow.en)}`) : "";
   return (
@@ -930,17 +933,17 @@ export function FocusSession({
               {shown.revealed && (
                 <div className="study-answer-in">
                   {shown.card.typed && shown.result && <TypedVerdict result={shown.result} typed={shown.typed} />}
-                  <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
+                  {(ownBack || maskText || shown.card.note || shown.card.extra) && <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
                     {/* A typed or choice card whose back is just the expected
                         answer: shown once (the comparison, the marked option). */}
-                    {shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats && (
+                    {ownBack && (
                       <>
                         <hr />
                         {sideTools("back", shown.card.back, backRef)}
                         <Side side={shown.card.back} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </>
                     )}
-                    {shown.card.occlusion && "text" in shown.card.back && shown.card.back.text && <p className="study-text occlusion-answer">{shown.card.back.text}</p>}
+                    {maskText && <p className="study-text occlusion-answer">{maskText}</p>}
                     {shown.card.note && (
                       <div className="study-extra">
                         <Side side={shown.card.note} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
@@ -951,7 +954,7 @@ export function FocusSession({
                         <Side side={shown.card.extra} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </div>
                     )}
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>

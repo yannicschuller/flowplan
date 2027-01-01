@@ -34680,6 +34680,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding: 0;
   font-weight: 600;
 }
+.sheet-import-sheets > label {
+  margin: 0;
+}
 .sheet-import p {
   margin: 0 0 12px;
 }

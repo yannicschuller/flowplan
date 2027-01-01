@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Auf einer Lernkarte mit getippter Antwort steht kein leerer blauer Rahmen mehr unter der Lösung. Auf dem Handy passt der Dialog „Neue Regel“ der Mail wieder in die Breite, und die Tabellenblätter beim Import stehen enger beisammen.",
+  "en": "A study card with a typed answer no longer shows an empty blue frame below the solution. On phones, mail's “New rule” dialog fits the width again, and the sheets to choose from when importing stand closer together.",
+  "fr": "Une carte d’étude avec réponse saisie n’affiche plus de cadre bleu vide sous la solution. Sur téléphone, la fenêtre « Nouvelle règle » des mails tient de nouveau en largeur, et les feuilles à choisir lors d’un import sont plus rapprochées.",
+  "zh": "输入答案的学习卡片不再在解答下方显示空的蓝色边框。在手机上，邮件的“新规则”对话框宽度恢复正常，导入时可选的工作表排列更紧凑。",
+  "issues": [
+    2060
+  ]
+}

@@ -389,6 +389,9 @@
   padding: 0;
   border: 0;
 }
+.import-wizard-sheets > label {
+  margin: 0;
+}
 .import-wizard-pdf-as legend,
 .import-wizard-sheets legend {
   padding: 0;
