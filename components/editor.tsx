@@ -2499,7 +2499,7 @@ function DocumentEditor({
       request?.cancel();
       slot?.remove();
     };
-    const arrived = queue ? undefined : beginWork({ file: original.name, cancel });
+    let arrived: (() => void) | undefined;
     const slot =
       !queue && editor && !editor.isDestroyed
         ? addPlaceholder(
@@ -2523,6 +2523,9 @@ function DocumentEditor({
           onError((error as Error).message);
           return;
         }
+      // From here on leaving would lose it. Not before: a draft day that
+      // somebody created meanwhile opens in place of this one by itself.
+      if (!queue) arrived = beginWork({ file: original.name, cancel });
       // Photos shrink before upload; the alt text keeps the original name.
       const file = await compressImage(original);
       if (cancelled) return null;

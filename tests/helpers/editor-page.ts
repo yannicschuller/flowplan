@@ -96,7 +96,7 @@ const left = new Set<() => Promise<void>>();
 after(async () => {
   for (const end of left) await end();
 });
-export async function openEditor(props: { html: string; state?: string; generation?: string; pageId?: string; rowId?: string; embedded?: boolean; editable?: boolean }) {
+export async function openEditor(props: { html: string; state?: string; generation?: string; pageId?: string; rowId?: string; embedded?: boolean; editable?: boolean; draft?: { ensure: () => Promise<boolean>; journal?: boolean } }) {
   const { html, pageId = "p1", generation = "g1", editable = true } = props;
   const statuses: string[] = [],
     errors: string[] = [];
