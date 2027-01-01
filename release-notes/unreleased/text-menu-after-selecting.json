@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Das Textmenü erscheint nach dem Markieren auch auf langsamen Rechnern zuverlässig und verschwindet, sobald du mit ⌘A oder Strg+A ganze Blöcke auswählst.",
+  "en": "The text menu now opens reliably after selecting text on slow computers too, and goes away once you choose whole blocks with ⌘A or Ctrl+A.",
+  "fr": "Le menu de texte s’ouvre désormais de manière fiable après une sélection, même sur un ordinateur lent, et disparaît dès que vous sélectionnez des blocs entiers avec ⌘A ou Ctrl+A.",
+  "zh": "在较慢的电脑上选中文本后，文本菜单现在也能可靠地出现；使用 ⌘A 或 Ctrl+A 选择整个块时，它会自动消失。",
+  "issues": [2023]
+}

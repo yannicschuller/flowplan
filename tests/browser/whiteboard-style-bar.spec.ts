@@ -294,9 +294,11 @@ test("on a phone Delete of a note's bar is in view without swiping", async ({ pa
   const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
   const remove = bar.getByRole("button", { name: "Löschen", exact: true });
   await expect(remove).toBeInViewport({ ratio: 1 });
-  // Once the bar has grown to its size.
-  await expect.poll(async () => (await remove.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  await expect.poll(async () => (await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The bar grows to its size as it appears: measured once it has.
+  await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const box = (await remove.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
   await remove.tap();
   await expect(note).toHaveCount(0);
   await command({ action: "page.delete", pageId: doc.id });

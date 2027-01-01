@@ -248,6 +248,7 @@ export function TextMenu({
     // click instead of the text.
     const onPointerDown = (event: PointerEvent) => {
       lastInput = pointerInput(event.pointerType, coarse);
+      awaited = 0;
       const right = event.button === 2 || (event.button === 0 && event.ctrlKey);
       menuKey = false;
       browserMenu.current = right && lastInput === "mouse" && sameSpot(contextAt.current, { x: event.clientX, y: event.clientY });
@@ -282,9 +283,16 @@ export function TextMenu({
     // The browser reports a new selection shortly after the mouse or key is
     // released; the editor knows it only then.
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Where the page is busy that takes longer: until then the menu waits for
+    // the selection itself (onSelection), not past the next press or key.
+    let awaited = 0;
     const later = () => {
       clearTimeout(timer);
-      timer = setTimeout(showForSelection, 40);
+      timer = setTimeout(() => {
+        if (!mounted()) return;
+        if (editor.state.selection.empty) awaited = Date.now() + 3000;
+        else showForSelection();
+      }, 40);
     };
     // Touch: selecting by long press or dragging the handles sends no
     // mouseup; the menu follows the selection once it settles – unchanged
@@ -371,6 +379,7 @@ export function TextMenu({
       setPlace(mode === "context" ? { x: box.x, y: box.bottom, mode, enter: true } : { ...box, mode, enter: true });
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      awaited = 0;
       menuKey = event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
       if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inEditor(event)) return;
       const { selection } = editor.state;
@@ -411,7 +420,9 @@ export function TextMenu({
       setPlace({ x: event.clientX, y: event.clientY, mode: "context" });
     };
     const onSelection = () => {
-      if (editor.state.selection.empty) setPlace((p) => (p?.mode === "selection" || p?.touch ? null : p));
+      if (editor.state.selection.empty) return setPlace((p) => (p?.mode === "selection" || p?.touch ? null : p));
+      if (Date.now() < awaited) showForSelection();
+      awaited = 0;
     };
     const onSelectionChange = () => {
       if (!coarse && !longPress && lastInput !== "touch" && lastInput !== "pen") return;
