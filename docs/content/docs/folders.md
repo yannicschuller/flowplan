@@ -48,7 +48,7 @@ Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medie
 
 ## Mit Dateien arbeiten {since=0.17.0}
 
-Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterladen**, **Link kopieren**, **Umbenennen**, **Verschieben …** und **In den Papierkorb**, unter **Mehr** auch **Neue Version hochladen …**, **Versionen …**, **In Ordner kopieren …** und **In Seite einfügen …**. {since=0.18.0} Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit <kbd>Umschalt</kbd> wählst du alle dazwischen.
+Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterladen**, **Link kopieren**, **Umbenennen**, **Verschieben …** und **In den Papierkorb**, unter **Mehr** auch **Neue Version hochladen …**, **Versionen …**, **In Ordner kopieren …**, **Als Eintrag in Datenbank …** und **In Seite einfügen …**. {since=0.18.0} Die letzten beiden [verwenden die Datei wieder](/media-library#dateien-wiederverwenden): Sie bleibt im Ordner und wird nicht kopiert. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit <kbd>Umschalt</kbd> wählst du alle dazwischen.
 
 | Taste | Wirkung |
 | --- | --- |

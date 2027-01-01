@@ -85,7 +85,7 @@ Flowplan: ANOTHER CONTAINER IS USING THE DATA FOLDER /app/data.
 Flowplan versucht jede E-Mail acht Mal mit wachsenden Pausen und gibt sie dann auf. **Einstellungen → Instanz → E-Mail → Aufgegebene E-Mails** listet sie mit der gekürzten Adresse (nie Betreff oder Inhalt), dem Fehler und der Zeit. Bis du handelst, zählen sie auf der E-Mail-Kachel und im Zustand als Störung. Behebe zuerst die Ursache ([Wenn keine E-Mail ankommt](/configuration-integrations#wenn-keine-e-mail-ankommt)), dann:
 
 - **Erneut senden** stellt die E-Mail mit frischen Versuchen wieder in die Warteschlange.
-- **Erledigt** quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter **Erledigt**, mit Zeitpunkt und wer es war.
+- **Als erledigt markieren** quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter **Erledigt**, mit Zeitpunkt und wer es war.
 - **Verwerfen** löscht sie; sie wird nicht gesendet.
 
 Das geht für eine E-Mail oder oben für alle offenen. Geht später eine E-Mail an dieselbe Adresse raus, sind ältere Fehler an sie von selbst erledigt. Neue Fehler zählen wieder. Jede Aktion steht im Aktivitätsprotokoll.

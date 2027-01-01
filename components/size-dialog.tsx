@@ -14,6 +14,7 @@ export type SizeValues = { w?: number; h?: number; rotation?: number };
 export function SizeDialog({
   values,
   keepRatio = false,
+  line = false,
   min = 20,
   max = 10000,
   unit = "px",
@@ -24,6 +25,8 @@ export function SizeDialog({
   values: SizeValues;
   // Width and height follow each other, as at the element's handles.
   keepRatio?: boolean;
+  // A line: its one measure is its length.
+  line?: boolean;
   // The limits of width and height.
   min?: number;
   max?: number;
@@ -67,7 +70,7 @@ export function SizeDialog({
     onClose();
   };
   const fields: [keyof SizeValues, string, string][] = [
-    ["w", t("Breite", "Width"), unit],
+    ["w", line ? t("Länge", "Length") : t("Breite", "Width"), unit],
     ["h", t("Höhe", "Height"), unit],
     ["rotation", t("Drehung", "Rotation||angle"), "°"],
   ];

@@ -58,7 +58,7 @@ test("phones: the style bar's menus and a comment are sheets, their keys not the
   const note = wb.locator(".wb-sticky", { hasText: "Zettel" });
   await note.tap();
   const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
-  for (const [button, title] of [["Mehr", "Mehr Textformate"], ["Tags", "Tags"]]) {
+  for (const [button, title] of [["Mehr", "Mehr"], ["Tags", "Tags"]]) {
     await bar.getByRole("button", { name: button, exact: true }).tap();
     const sheet = page.getByRole("dialog", { name: title, exact: true });
     await expectSheet(page, sheet, title);

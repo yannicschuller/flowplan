@@ -187,6 +187,31 @@ test("write on a PDF with the pen, fingers scroll, save, reload, download with a
   expect(errors).toEqual([]);
 });
 
+test("the annotating bar: state, versions and “Fertig” close the first row when it needs several, and the one row when it is wide (#2099)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "On phones the bar is one row that scrolls.");
+  const { id } = await pdfPage(page, `Leiste ${Date.now()}`);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const viewer = await openViewer(page, id);
+  await viewer.getByRole("button", { name: "Anmerken" }).click();
+  const tools = page.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
+  // The end's row, and whether groups stand in rows below the first.
+  const rows = () =>
+    tools.evaluate((bar) => {
+      const middle = (el: Element) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
+      const groups = [...bar.children].filter((el) => !el.classList.contains("ink-end")).map(middle);
+      const end = bar.querySelector(":scope > .ink-end")!;
+      return { endInRow: [...new Set(groups)].findIndex((row) => Math.abs(row - middle(end)) < 3), several: groups.some((row) => row > groups[0] + 10), atTheRight: bar.getBoundingClientRect().right - end.getBoundingClientRect().right < 16 };
+    });
+  await expect.poll(rows).toEqual({ endInRow: 0, several: false, atTheRight: true });
+  for (const width of [1000, 720]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(rows, `${width} px`).toEqual({ endInRow: 0, several: true, atTheRight: true });
+  }
+  // … and back in one row.
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect.poll(rows).toEqual({ endInRow: 0, several: false, atTheRight: true });
+});
+
 test("holding the pen snaps a line; the lasso moves and recolours it; ⌘S saves a version", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers pen and touch.");
   const { id, url } = await pdfPage(page, `Lasso ${Date.now()}`);
@@ -365,7 +390,11 @@ test("two fingers zoom the pages smoothly around the pinch, the ink stays on the
   // With fingers drawing too, two fingers zoom and leave no stroke.
   await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
   await page.getByLabel("Nur mit dem Stift zeichnen").uncheck();
-  await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
+  // On phones they are a sheet over the viewer.
+  if (phone) await page.locator(".ink-sheet").getByRole("button", { name: "Schließen", exact: true }).click();
+  else await tools.getByRole("button", { name: "Stifteinstellungen" }).click();
+  await expect(page.locator(".ink-panel")).toHaveCount(0);
+  await expect(viewer).toBeVisible();
   await page.waitForTimeout(700);
   box = (await wrap.boundingBox())!;
   await pinch(cdp, { x: box.x + Math.min(box.width * 0.5, 180), y: Math.min(box.y + box.height * 0.5, page.viewportSize()!.height - 160) }, 160, 120);

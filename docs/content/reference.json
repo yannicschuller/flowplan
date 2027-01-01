@@ -1651,6 +1651,26 @@
         "combos": [
           "G I"
         ]
+      },
+      {
+        "id": "callAccept",
+        "name": [
+          "Eingehenden Anruf annehmen",
+          "Accept an incoming call"
+        ],
+        "combos": [
+          "Mod+Alt+Shift+A"
+        ]
+      },
+      {
+        "id": "callDecline",
+        "name": [
+          "Eingehenden Anruf ablehnen",
+          "Decline an incoming call"
+        ],
+        "combos": [
+          "Mod+Alt+Shift+D"
+        ]
       }
     ],
     "editor": [

@@ -202,6 +202,7 @@ export function StickerPanel({
                   ) : (
                     <span
                       className="notebook-library-ink"
+                      aria-hidden
                       dangerouslySetInnerHTML={{ __html: inkSvg(sticker.items || [], { width: Math.max(1, sticker.width), height: Math.max(1, sticker.height) }) }}
                     />
                   )}

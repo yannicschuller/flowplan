@@ -217,7 +217,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
           className="wb-import-text"
           aria-label={t("Diagrammtext", "Diagram text")}
           spellCheck={false}
-          placeholder={"flowchart TD\n  A[Start] --> B{?}\n  B -->|Ja| C[OK]"}
+          placeholder={`flowchart TD\n  A[Start] --> B{?}\n  B -->|${t("Ja", "Yes")}| C[OK]`}
           value={text}
           onChange={(e) => {
             setText(e.target.value);

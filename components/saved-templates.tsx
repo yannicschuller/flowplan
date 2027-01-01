@@ -573,7 +573,7 @@ export default function SavedTemplates({
         )}
         {editing && contentEditable(editing) && (
           <section className="template-content-edit" aria-labelledby="template-content-heading">
-            <h4 id="template-content-heading">{t("Inhalt", "Content")}</h4>
+            <h3 id="template-content-heading">{t("Inhalt", "Content")}</h3>
             <p className="muted">
               {t(
                 "Bearbeite den Inhalt in einem Entwurf, den nur du siehst, und speichere ihn mit „Vorlage speichern“ – oder nimm den Inhalt einer Seite. Bereits erstellte Seiten werden nicht verändert.",

@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Wer eine Seite öffnet, während Flowplan noch startet, landet auf ihr und nicht wieder auf der Startseite. „Nicht gespeichert“ und andere Warnungen sind besser lesbar, und tief eingerückte Absätze behalten auf dem Handy genug Breite.",
+  "en": "A page opened while Flowplan is still starting stays open instead of giving way to the start page. “Not saved” and other warnings are easier to read, and deeply indented paragraphs keep enough width on phones.",
+  "fr": "Une page ouverte pendant que Flowplan démarre encore reste ouverte au lieu de céder la place à l’accueil. « Non enregistré » et d’autres avertissements se lisent mieux, et les paragraphes très en retrait gardent assez de largeur sur téléphone.",
+  "zh": "在 Flowplan 仍在启动时打开的页面会保持打开，不再跳回起始页。“未保存”等警告更易读，缩进很深的段落在手机上也保留足够的宽度。",
+  "issues": [
+    2060
+  ]
+}

@@ -1,8 +1,9 @@
 // One menu per thing (#2032): a file has the same entries in the same order
 // in its folder, in an encrypted folder and in the media library
 // (components/file-menu.tsx), a mail in the list, for several chosen ones and
-// in the reader (components/mail/mail-menu.tsx). A place only leaves entries
-// out. The rarer ones are under "Mehr", the bin is last.
+// in the reader (components/mail/mail-menu.tsx), a notebook's sheet in the
+// strip and in the overview (components/notebook/sheet-menu.tsx). A place only
+// leaves entries out. The rarer ones are under "Mehr", the bin is last.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { join } from "node:path";
 import type { ContextMenuItem } from "../components/context-menu";
 import { fileMenu, type FileActions } from "../components/file-menu";
 import { mailMenu, removeText, type MailMenuActions } from "../components/mail/mail-menu";
+import { sheetMenuItems, type SheetActions } from "../components/notebook/sheet-menu";
 import { finalRemoval } from "../lib/mail-app/selection";
 import type { FolderEntry, ListedEnvelope } from "../lib/mail-app/inbox";
 
@@ -101,6 +103,24 @@ test("deleting a mail says whether it is for good, in the same words everywhere"
   assert.equal(finalRemoval([], known), false);
   assert.deepEqual([false, true].map((final) => removeText(en, final)), ["Move to trash", "Delete permanently"]);
   for (const final of [false, true]) assert.equal(labels(mailMenu(en, { remove: { final, run } }))[0], removeText(en, final));
+});
+
+test("a notebook's sheet has about eight entries, the rarer ones under “Mehr”", () => {
+  const guest: SheetActions = { bookmarked: false, add: run, duplicate: run, up: { run, disabled: true }, down: run, remove: run };
+  const member: SheetActions = { ...guest, bookmark: run, rename: run, chapter: run, link: run, pdfBefore: run, pdfAfter: run, paper: run, transfer: run };
+  const menu = sheetMenuItems(de, member);
+  assert.deepEqual(labels(menu), ["Als Lesezeichen", "Umbenennen …", "Neues Blatt danach", "Duplizieren", "Nach oben", "Nach unten", "Mehr", "Löschen"]);
+  assert.deepEqual(level(menu, "Mehr"), ["Seite als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
+  binLast(menu, "member");
+  assert.equal(labels(sheetMenuItems(en, { ...member, bookmarked: true }))[0], "Remove bookmark");
+  // A page of a PDF has no paper of its own, a guest nothing rarer at all.
+  const pdf = sheetMenuItems(de, { ...member, paper: undefined });
+  within(pdf, menu, "a PDF's page");
+  assert.equal(level(pdf, "Mehr").length, 5);
+  assert.deepEqual(labels(sheetMenuItems(de, guest)), ["Neues Blatt danach", "Duplizieren", "Nach oben", "Nach unten", "Löschen"]);
+  binLast(sheetMenuItems(de, guest), "guest");
+  // One or two rarer ones stand where “Mehr” would be.
+  assert.deepEqual(labels(sheetMenuItems(de, { ...guest, link: run, paper: run })).slice(-3), ["Link einfügen …", "Papier ändern …", "Löschen"]);
 });
 
 test("no place writes entries of its own", () => {

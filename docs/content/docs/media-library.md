@@ -11,7 +11,7 @@ keywords: mediathek, medien, wiederverwenden, vorhandenes bild, vorhandene datei
 - **In einem Dokument**: Tippe `/mediathek` (oder `/media`) und wähle **Aus der Mediathek**. Suche nach dem Namen, filtere **Bilder** oder **Dokumente** und klicke eine Datei an: Sie erscheint als derselbe Block wie beim Hochladen – ein Bild, eine PDF-Karte, eine Dateikarte. **Vom Gerät hochladen …** im selben Dialog führt zum gewohnten Hochladen.
 - **Als Cover**: In **Cover ändern** listet der Reiter **Mediathek** die Bilder des Arbeitsbereichs.
 - **Mit @**: Der [Erwähnen-Dialog](/links-and-mentions) findet auch Dateien nach ihrem Namen und fügt einen Link auf die Datei ein.
-- **Aus Medien**: Das Menü jeder Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter **Mehr** **Als Eintrag in Datenbank …** – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du [Dateien auf eine Datenbank ziehst](/databases#dateien-auf-eine-datenbank-ziehen) – und **In Seite einfügen …**, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}
+- **Aus Medien oder einem Ordner**: Das Menü einer Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter **Mehr** **Als Eintrag in Datenbank …** – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du [Dateien auf eine Datenbank ziehst](/databases#dateien-auf-eine-datenbank-ziehen) – und **In Seite einfügen …**, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}
 
 Bei Dateien aus einem [Ordner](/folders) nennt Medien den Ordner und öffnet ihn mit einem Klick. Ihr Menü hat **Verschieben …**, das Menü jeder Datei unter **Mehr** auch **In Ordner kopieren …**. {since=0.17.0}
 

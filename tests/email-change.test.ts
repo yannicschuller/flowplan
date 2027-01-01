@@ -8,6 +8,7 @@ process.env.APP_URL = "https://flowplan.example.test";
 const { one, all, run, id } = await import("../lib/db");
 const auth = await import("../lib/local-auth");
 const mail = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const change = await import("../lib/email-change");
 const events = await import("../lib/security-events");
 const { mySecurity } = await import("../lib/my-security");
@@ -63,7 +64,7 @@ test("the change waits for the link to the new address; the old one can cancel i
   assert.deepEqual(await change.pendingEmailChange(ada), pending);
   // Nothing changes before the link is opened.
   assert.deepEqual(await emailOf(ada), { user: "ada@example.test", local: "ada@example.test" });
-  await mail.flushMailQueue();
+  await mailsSent();
   const link = sent.find((m) => m.to === "ada.new@example.test")!;
   const notice = sent.find((m) => m.to === "ada@example.test")!;
   assert.match(link.subject, /Neue E-Mail-Adresse bestätigen/);
@@ -115,7 +116,7 @@ test("the link works once within 24 hours and moves what is keyed by the address
   await auth.requestPasswordReset({ email: "ben@example.test" }, "de");
   const now = Date.now();
   await change.requestEmailChange(ben, { email: "ben.neu@example.test" }, "de", address(), now);
-  await mail.flushMailQueue();
+  await mailsSent();
   const token = tokenIn(sent.find((m) => m.to === "ben.neu@example.test")!);
   const expires = (await one<{ expires: number }>("SELECT expires FROM auth_tokens WHERE user_id=? AND kind='email-change'", ben))!.expires;
   assert.equal(Number(expires), now + 24 * 3600_000, "valid for 24 hours");
@@ -159,7 +160,7 @@ test("an address of another account is never taken over, and the answer does not
     sent.length = 0;
     const answer = await change.requestEmailChange(cem, { email: taken }, "de", address(), Date.now() + addresses * 10 * 60_000);
     assert.equal(answer.email, taken.toLowerCase(), "the same answer as for a free address");
-    await mail.flushMailQueue();
+    await mailsSent();
     const note = sent.find((m) => m.to === taken.toLowerCase())!;
     assert.match(note.subject, /hat schon ein Konto/);
     assert.ok(!note.text.includes("/email-change"), "no confirmation link");
@@ -189,7 +190,7 @@ test("requests are limited like a password reset, and a new one replaces the old
   await change.requestEmailChange(gil, { email: "gil.2@example.test" }, "de", address(), now + 6 * 60_000);
   assert.equal((await change.pendingEmailChange(gil))!.email, "gil.2@example.test");
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM auth_tokens WHERE user_id=? AND kind='email-change'", gil))!.n), 1);
-  await mail.flushMailQueue();
+  await mailsSent();
   const first = sent.find((m) => m.to === "gil.1@example.test")!;
   await assert.rejects(change.confirmEmailChange(tokenIn(first), "de", now + 7 * 60_000), /abgelaufen/, "the earlier link stopped working");
   // Per client address: 20 an hour.

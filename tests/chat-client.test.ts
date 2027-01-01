@@ -17,6 +17,8 @@ import {
   matchPeople,
   mentionsOf,
   mergeMessages,
+  mutedNow,
+  nextUnmute,
   parseChatHash,
   protectTokens,
   readMark,
@@ -165,6 +167,25 @@ test("badges: direct messages and 'all' count every message, channels mentions, 
   assert.deepEqual(badgeOf({ ...base, kind: "direct", notify: "all" }), { count: 5, dot: false, strong: true });
   assert.deepEqual(badgeOf({ ...base, notify: "muted", mentions: 2 }), { count: 0, dot: false, strong: false });
   assert.deepEqual(chatBadgeTotal([base, { ...base, kind: "direct", notify: "all" }]), { count: 5, dot: true });
+});
+
+test("badges: muted until a time is muted until then, mentions included (#2099)", () => {
+  const now = 1_000_000;
+  const direct = { kind: "direct" as const, unread: 5, mentions: 1, notify: "all" as const, archived: false, mutedUntil: now + 1 };
+  const none = { count: 0, dot: false, strong: false };
+  assert.deepEqual(badgeOf(direct, now), none);
+  assert.deepEqual(badgeOf({ ...direct, kind: "channel", notify: "mentions" }, now), none, "no number for a mention and no dot, as for 'muted'");
+  assert.deepEqual(badgeOf({ ...direct, kind: "channel", notify: "mentions", mentions: 0 }, now), none);
+  assert.deepEqual(badgeOf({ ...direct, kind: "channel", joined: false }, now), none, "a channel one left");
+  // The time is over: as before.
+  assert.deepEqual(badgeOf(direct, now + 1), { count: 5, dot: false, strong: true });
+  const other = { ...direct, unread: 2, mutedUntil: null };
+  assert.deepEqual(chatBadgeTotal([direct, other], now), { count: 2, dot: false });
+  assert.deepEqual(chatBadgeTotal([direct, other], now + 1), { count: 7, dot: false });
+  assert.equal(mutedNow({ notify: "muted" }, now), true);
+  // When the lists are drawn again: at the next time that is not over.
+  assert.equal(nextUnmute([other, { mutedUntil: now - 1 }, { mutedUntil: now }], now), null);
+  assert.equal(nextUnmute([{ mutedUntil: now + 9 }, direct, other], now), now + 1);
 });
 
 test("conversation titles", () => {

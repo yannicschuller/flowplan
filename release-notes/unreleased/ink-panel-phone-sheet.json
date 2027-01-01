@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Stift, Textmarker, Text, Formen und Radierer: Am Handy öffnen sich ihre Einstellungen als Blatt von unten mit dem Namen des Werkzeugs und größeren Knöpfen, im Notizbuch, in Zeichnungen und auf PDFs. Am Computer und Tablet bleibt es das Feld am Knopf.",
+  "en": "Pen, highlighter, text, shapes and eraser: on phones their settings open as a sheet from the bottom with the tool’s name and bigger buttons, in notebooks, in drawings and on PDFs. On computers and tablets they stay the panel at the button.",
+  "fr": "Stylo, surligneur, texte, formes et gomme : sur téléphone, leurs réglages s’ouvrent dans un volet en bas de l’écran, avec le nom de l’outil et des boutons plus grands, dans les carnets, les dessins et les PDF. Sur ordinateur et tablette, ils restent près du bouton.",
+  "zh": "笔、荧光笔、文本、形状和橡皮擦：在手机上，它们的设置会从底部以面板形式打开，显示工具名称，按钮也更大，适用于笔记本、绘图和 PDF。在电脑和平板上仍是按钮旁的浮动面板。",
+  "issues": [
+    2099
+  ]
+}

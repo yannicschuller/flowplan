@@ -427,7 +427,9 @@ export function StudyAiCards({
             <ul className="study-ai-list" aria-label={t("Vorgeschlagene Karten", "Proposed cards")}>
               {cards.map((card) => (
                 <li key={card.id} className={card.picked ? "picked" : ""}>
-                  <input type="checkbox" checked={card.picked} onChange={(e) => change(card.id, { picked: e.target.checked })} aria-label={t(`Übernehmen: ${card.front}`, `Take: ${card.front}`)} />
+                  <label className="hit-check">
+                    <input type="checkbox" checked={card.picked} onChange={(e) => change(card.id, { picked: e.target.checked })} aria-label={t(`Übernehmen: ${card.front}`, `Take: ${card.front}`)} />
+                  </label>
                   <div className="study-ai-card">
                     {editing === card.id ? (
                       <div className="study-ai-edit">

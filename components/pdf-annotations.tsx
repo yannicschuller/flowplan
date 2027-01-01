@@ -9,7 +9,7 @@
 import { jumpedTo } from "@/lib/pdf-current-page";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ClockCounterClockwise, FileArrowDown, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import type { ContextMenuAction } from "./context-menu";
@@ -26,6 +26,7 @@ import { fileContentChanged, useFileContent } from "./file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
 import { PdfPageText } from "./pdf-page-text";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { keepEndInFirstRow } from "@/lib/ink/bar-rows";
 import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { moduleShown } from "@/lib/feature-modules-client";
@@ -355,15 +356,25 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
 export type PdfAnnotations = ReturnType<typeof usePdfAnnotations>;
 
 // The annotating bar: the ink tools, the save state, versions, save and –
-// in the viewer – "Fertig".
+// in the viewer – "Fertig". In more than one row those stand in the first
+// (lib/ink/bar-rows.ts).
 export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () => void }) {
   const t = useT();
   const keyHints = useKeyboardHints();
   const { editor, versions } = ann;
+  const status = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const bar = status.current?.closest<HTMLElement>(".ink-toolbar");
+    if (bar) return keepEndInFirstRow(bar);
+  }, []);
+  const saving = t("Wird gespeichert …", "Saving …"),
+    unsaved = t("Nicht gespeichert", "Not saved"),
+    saved = t("Gespeichert", "Saved");
   return (
     <InkToolbar editor={editor}>
-      <span className="ink-status" role="status">
-        {ann.saving ? t("Wird gespeichert …", "Saving …") : editor.dirty ? t("Nicht gespeichert", "Not saved") : t("Gespeichert", "Saved")}
+      {/* As wide as its widest text: no stroke moves the tools beside it. */}
+      <span ref={status} className="ink-status" role="status" data-texts={[saving, unsaved, saved].join("\n")}>
+        {ann.saving ? saving : editor.dirty ? unsaved : saved}
       </span>
       <div className="ink-menu-anchor">
         <button type="button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} aria-haspopup="menu" aria-expanded={!!versions} onClick={() => void ann.showVersions()}>

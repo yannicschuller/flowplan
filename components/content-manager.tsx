@@ -288,13 +288,15 @@ export default function ContentManager({
             {items.map((item) => (
               <li key={item.id} className="content-manager-item">
                 {editable.length > 0 && (
-                  <input
-                    type="checkbox"
-                    aria-label={t(`„${item.title || "Ohne Titel"}“ auswählen`, `Select “${item.title || "Untitled"}”`)}
-                    checked={selected.has(item.id)}
-                    disabled={!item.editable}
-                    onChange={() => toggle(item.id)}
-                  />
+                  <label className="hit-check">
+                    <input
+                      type="checkbox"
+                      aria-label={t(`„${item.title || "Ohne Titel"}“ auswählen`, `Select “${item.title || "Untitled"}”`)}
+                      checked={selected.has(item.id)}
+                      disabled={!item.editable}
+                      onChange={() => toggle(item.id)}
+                    />
+                  </label>
                 )}
                 <div className="content-manager-main">
                   <button type="button" className="content-manager-title" onClick={() => onOpen(item.id)}>

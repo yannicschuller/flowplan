@@ -179,7 +179,7 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
   await wb.locator(".wb-sticky", { hasText: "Eins" }).click();
   await back(bar.getByRole("button", { name: "Link", exact: true }), "Link");
   await back(bar.getByRole("button", { name: "Tags", exact: true }), "Tags");
-  await back(bar.getByRole("button", { name: "Mehr", exact: true }), "Mehr Textformate");
+  await back(bar.getByRole("button", { name: "Mehr", exact: true }), "Mehr");
   // The note is still chosen: Escape was the popover's.
   await expect(bar).toBeVisible();
   expect(errors).toEqual([]);

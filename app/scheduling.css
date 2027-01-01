@@ -214,7 +214,7 @@
 }
 .mv-status[data-status="poll"] {
   background: color-mix(in srgb, var(--warn) 14%, var(--bg));
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .mv-when {
   display: flex;

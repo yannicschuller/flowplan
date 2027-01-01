@@ -28,7 +28,7 @@ import {
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { safeHref } from "@/lib/whiteboard-links";
-import { startsWithHeading, type TextSize } from "@/lib/whiteboard-richtext";
+import { sizeOfText, startsWithHeading, type TextSize } from "@/lib/whiteboard-richtext";
 import { boardFont, stickyCover, type BoardFont } from "@/lib/whiteboard-text-style";
 import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
@@ -122,7 +122,10 @@ export function useBarPopover(shown: boolean, close: () => void, takeFocus = tru
     take.current = takeFocus;
   });
   useEffect(() => {
-    if (open && take.current && !panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    if (!open || !take.current || panel.current?.contains(document.activeElement)) return;
+    // Its first control; of a row of choices the one that is chosen.
+    const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
+    (first?.closest("[role=group]")?.querySelector<HTMLElement>("[aria-pressed=true]") ?? first)?.focus({ preventScroll: true });
   }, [open, panel]);
   const ref = useCallback(
     (node: HTMLElement | null) => {
@@ -246,7 +249,7 @@ export function ItemTools(props: Props) {
               {...keep}
               ref={morePopover.trigger}
               aria-label={t("Mehr", "More")}
-              title={t("Mehr Textformate", "More text formats")}
+              title={t("Mehr", "More")}
               aria-expanded={open === "more"}
               onClick={() => setOpen(open === "more" ? null : "more")}
             >
@@ -404,6 +407,8 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
   const first = selected[0];
   const single = selected.length === 1 ? first : null;
   const font = boardFont(first);
+  // While writing, a size goes on the selected words: nothing to mark then.
+  const textSize = props.editingText ? undefined : sizeOfText(first.text || "");
   const sizes: [TextSize | null, string][] = [
     ["s", t("Klein", "Small")],
     [null, t("Normal", "Normal")],
@@ -419,14 +424,15 @@ function MoreMenu(props: Props & { panel: ReturnType<typeof useBarPopover>["pane
   const cover = single?.type === "sticky" && !single.locked ? single : null;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr Textformate", "More text formats")} keepFocus={props.editingText} onClose={props.close}>
+    <BarMenu panel={props.panel} className="wb-more-menu" label={t("Mehr", "More")} keepFocus={props.editingText} onClose={props.close}>
       <small>{props.editingText ? t("Größe der Auswahl", "Size of the selection") : t("Textgröße", "Text size")}</small>
       <span className="wb-arrange-row" role="group" aria-label={t("Textgröße", "Text size")}>
         {sizes.map(([size, label]) => (
           <button
             key={size || "m"}
             {...keep}
-            className={`wb-size-choice wb-size-choice-${size || "m"}`}
+            className={`wb-size-choice wb-size-choice-${size || "m"}${textSize === size ? " active" : ""}`}
+            aria-pressed={props.editingText ? undefined : textSize === size}
             onClick={() => {
               textStyle.onSize(size);
               props.close();

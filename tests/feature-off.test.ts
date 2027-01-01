@@ -13,7 +13,7 @@ registerHooks({
 test("what is hidden by default is not called the person's own choice", async () => {
   const win = new Window({ url: "https://flowplan.test/" });
   Object.defineProperty(globalThis, "navigator", { value: win.navigator, configurable: true });
-  Object.assign(globalThis, { window: win, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, { window: win, EventTarget: win.EventTarget, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
   const { act, createElement } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { setFeatureModulesFromServer } = await import("../lib/feature-modules-client");

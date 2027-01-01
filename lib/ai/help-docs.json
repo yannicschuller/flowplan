@@ -2342,9 +2342,9 @@
     "– Direktnachricht: Der Anruf beginnt sofort und klingelt bei allen anderen der Unterhaltung.",
     "– Kanal: Zuerst fragt Flowplan nach einer Ankündigung (freiwillig). Im Kanal klingelt es nicht – alle sehen nur, dass ein Anruf läuft. Wen du in der Ankündigung mit @ erwähnst, bei dem klingelt es; @channel klingelt bei niemandem.",
     "– Ankündigung: Der Start erscheint als Nachricht „hat einen Anruf gestartet“ in der Unterhaltung, und über den Nachrichten steht Anruf läuft · 2 mit Beitreten, solange er läuft.",
-    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute lang, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
-    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und ohne Push.",
-    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und ohne Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
+    "– Es klingelt: Unten erscheint „… ruft dich an“ mit Ablehnen und Annehmen, eine halbe Minute, mit deinem Benachrichtigungston (bei „Aus“ einer Glocke). Annehmen öffnet die Unterhaltung und tritt bei. In der App kommt der Anruf als Push.",
+    "– Bitte nicht stören: Hast du „Bitte nicht stören“ oder eine Ruhezeit an, klingelt es ohne Ton und Push.",
+    "– Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen. Das Telefon daneben in der Seitenleiste tritt mit einem Klick bei, ohne Klingeln und Ankündigung; wer drin ist, steht unter dem Kanal. {since=0.14.0}"
    ]
   },
   {
@@ -2413,7 +2413,7 @@
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
     "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
-    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
+    "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
     "Tastenkürzel Was es tut",
@@ -2421,8 +2421,8 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
-    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0}",
-    "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Klingelnden Anruf annehmen / ablehnen, auch beim Schreiben (änderbar); mit dem Fokus in seiner Karte lehnt auch Esc ab {since=0.18.0}",
+    "Auf Windows und Linux steht Strg für ⌘ und Alt für ⌥. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
   {
@@ -2675,8 +2675,8 @@
     "– Alle Nachrichten – jede neue Nachricht meldet sich.",
     "– Nur Erwähnungen – der Standard für Kanäle.",
     "– Stumm – gar nichts, auch keine Erwähnungen.",
-    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe.",
-    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du wie gewohnt unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
+    "In den Kanaleinstellungen schaltest du eine Unterhaltung außerdem für eine Stunde oder bis morgen 8:00 stumm; danach gilt wieder deine Stufe. Stumme Unterhaltungen zeigen in der Seitenleiste eine durchgestrichene Glocke statt einer Zahl. {since=0.18.0}",
+    "Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du unter Benachrichtigungen ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.",
     "In den Apps für iPhone, iPad und Android beantwortet Antworten eine Nachricht direkt aus ihrer Benachrichtigung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet Teilen in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die Desktop-App zeigt Chatnachrichten und Erwähnungen als Benachrichtigung, außer bei Nicht stören und in Ruhezeiten."
    ]
   },
@@ -2689,14 +2689,14 @@
     "Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten der Seitenleiste, im Kopf einer Direktnachricht, in den Personenlisten und in der Auswahl nach @:",
     "Punkt Bedeutung",
     "grün Online – Flowplan ist offen und die Person arbeitet gerade darin.",
-    "orange Ring Abwesend – Flowplan ist offen, aber seit ein paar Minuten unberührt, oder die Person war vor Kurzem da.",
+    "orange Ring Abwesend – Flowplan ist offen, aber seit Minuten unberührt, oder die Person war vor Kurzem da.",
     "rot Im Anruf (oder im Meeting).",
     "leerer Ring Offline.",
     "roter Rand Bitte nicht stören.",
-    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.",
-    "Aus Kalendern {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
+    "Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand, keine Seiten, keine Anrufe. Gespeichert wird er nicht.",
+    "Aus Kalendern {since=0.16.0}: Wer belegt ist, erscheint mit Im Termin bis 15:00, wer abwesend ist, mit Abwesend bis … (ein orange gefüllter Punkt) – aus Meetings, verbundenen Kalendern und Kalendereinträgen, nie mit einem Titel. Ein selbst gesetzter Status geht vor; ist In der Terminsuche zeigen, wann ich beschäftigt bin aus, erscheint nichts davon.",
     "Dein Status (das Smiley im Abschnitt Chat oder Status auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:",
-    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und ohne Push. Der Posteingang sammelt weiter alles.",
+    "– Bitte nicht stören für 30 Minuten bis morgen früh: Keine Push-Benachrichtigungen, Anrufe klingeln ohne Ton und Push. Der Posteingang sammelt weiter alles.",
     "– Ruhezeit jeden Tag, etwa von 22 bis 7 Uhr in deiner Zeitzone – solange gilt „Bitte nicht stören“ von selbst."
    ]
   },
@@ -8413,7 +8413,7 @@
    "heading": "Mit Dateien arbeiten",
    "anchor": "mit-dateien-arbeiten",
    "paragraphs": [
-    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren … und In Seite einfügen …. {since=0.18.0} Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
+    "Das Menü einer Datei (⋯, Rechtsklick oder lange drücken) hat Herunterladen, Link kopieren, Umbenennen, Verschieben … und In den Papierkorb, unter Mehr auch Neue Version hochladen …, Versionen …, In Ordner kopieren …, Als Eintrag in Datenbank … und In Seite einfügen …. {since=0.18.0} Die letzten beiden verwenden die Datei wieder: Sie bleibt im Ordner und wird nicht kopiert. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit Umschalt wählst du alle dazwischen.",
     "Taste Wirkung",
     "Pfeiltasten Zur nächsten oder vorigen Datei",
     "Leertaste Auswählen, mit Umschalt bis hierher",
@@ -10282,7 +10282,8 @@
     "⌘ ⌥ O Alle Abschnitte ausklappen",
     "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
-    "– Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich)",
+    "⌘ ⌥ ⇧ A / D Eingehenden Anruf annehmen / ablehnen, auch beim Schreiben {since=0.18.0}",
+    "– Helles oder dunkles Design (nur mit eigenem Kürzel)",
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
@@ -10309,7 +10310,7 @@
    "heading": "Arbeitsbereiche wechseln",
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
-    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
+    "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
     "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa {), bleibt es dabei. {since=0.14.1}"
    ]
   },
@@ -10319,14 +10320,14 @@
    "heading": "Eigene Tastenkürzel",
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
-    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
+    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort auf allen deinen Geräten.",
+    "Das Suchfeld filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
-    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her.",
+    "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel, Alle zurücksetzen stellt alle Vorgaben wieder her.",
     "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.18.0}",
     "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
-    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) hältst du die neuen Tasten und drückst eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
+    "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst. {since=0.14.0}",
     "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥, auch deine eigenen, wenn du ⌘ hältst.",
     "Die Übersicht nennt die Tasten wie dein Gerät. Der API-Befehl shortcuts.save speichert dieselben Einstellungen (API und Webhooks)."
    ]
@@ -12752,7 +12753,7 @@
     "– In einem Dokument: Tippe /mediathek (oder /media) und wähle Aus der Mediathek. Suche nach dem Namen, filtere Bilder oder Dokumente und klicke eine Datei an: Sie erscheint als derselbe Block wie beim Hochladen – ein Bild, eine PDF-Karte, eine Dateikarte. Vom Gerät hochladen … im selben Dialog führt zum gewohnten Hochladen.",
     "– Als Cover: In Cover ändern listet der Reiter Mediathek die Bilder des Arbeitsbereichs.",
     "– Mit @: Der Erwähnen-Dialog findet auch Dateien nach ihrem Namen und fügt einen Link auf die Datei ein.",
-    "– Aus Medien: Das Menü jeder Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
+    "– Aus Medien oder einem Ordner: Das Menü einer Datei (Rechtsklick, auf Touchscreens lange drücken) hat unter Mehr Als Eintrag in Datenbank … – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du Dateien auf eine Datenbank ziehst – und In Seite einfügen …, das den Block der Datei ans Ende einer Seite setzt. {since=0.18.0}",
     "Bei Dateien aus einem Ordner nennt Medien den Ordner und öffnet ihn mit einem Klick. Ihr Menü hat Verschieben …, das Menü jeder Datei unter Mehr auch In Ordner kopieren …. {since=0.17.0}",
     "Beim Wiederverwenden wird die Datei nicht kopiert: Sie bleibt eine Datei ihrer Seite, belegt den Speicher einmal und behält ihre Adresse. Wer die Seite lesen kann, in die du sie eingefügt hast, sieht sie dort – solange die Seite sie zeigt, auch über einen Freigabelink oder eine Veröffentlichung dieser Seite. Sonst bekommt niemand so Zugriff: Eine Datei einer privaten Seite bleibt allen verborgen, die weder diese Seite noch eine Seite lesen können, die sie zeigt. In verschlüsselten Bereichen lassen sich Dateien nicht wiederverwenden. Eine Datei im Papierkorb fehlt überall, wo sie gezeigt wird."
    ]
@@ -13051,7 +13052,7 @@
     "Kopf des Blocks",
     "– Termin ▾: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter Weitere Einträge dieses Tages. Ein Termin übernimmt Titel, Datum und Teilnehmende.",
     "– Titel (Standard „Neue Besprechung“), Datum als Datums-Erwähnung, Teilnehmende (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile Gast „…“ hinzufügen die Person mit ihrem Namen hinzu.",
-    "– Ganze Seite vergrößert den Block, Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
+    "– Als ganze Seite vergrößert den Block, Zurück oben links oder Esc verkleinert ihn wieder {since=0.18.0}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
     "– Weiter aufnehmen (roter Punkt), Zusammenfassung neu erstellen, Erneut transkribieren (solange das Audio aufbewahrt wird),",
     "– Sprache der Besprechung (für Transkription und Zusammenfassung; Automatisch = Sprache der Oberfläche), Anweisungen (Vorlagen oder Eigene Anweisung … mit eigenem Text), Einwilligung (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), Aufnahme hochladen …, Eine gemeinsame Tonspur (wenn der Ton der Besprechung mit aufgenommen wird),",
     "– Link zur Besprechung kopieren,",
@@ -15013,7 +15014,7 @@
    "heading": "Werkzeuge, Lieblingsstifte und Radierer",
    "anchor": "werkzeuge-lieblingsstifte-und-radierer",
    "paragraphs": [
-    "Tippe auf das gewählte Werkzeug noch einmal (oder aufs Zahnrad), um seine Einstellungen zu öffnen: Strichstärke mit Vorgaben und Schieberegler, Farbe mit eigener Farbe (Farbfeld, Hex-Wert, Pipette wo der Browser sie kann), beim Text Größe und Schrift. Mit + speicherst du die aktuelle Einstellung als Lieblingsstift (bis zu 8, auch Text); sie stehen in der Werkzeugleiste und lassen sich über den Stift neben den Lieblingsstiften umsortieren oder entfernen. Lieblingsstifte gelten pro Gerät. Der Radierer kennt drei Arten: ganze Striche, nur Teile (Striche werden geteilt, Größe einstellbar) und nur Textmarker – die Schrift darunter bleibt. „Seite leeren“ löscht nach Rückfrage alles auf dem Blatt; Rückgängig holt es zurück.",
+    "Tippe auf das gewählte Werkzeug noch einmal (oder aufs Zahnrad), um seine Einstellungen zu öffnen: Strichstärke mit Vorgaben und Schieberegler, Farbe mit eigener Farbe (Farbfeld, Hex-Wert, Pipette wo der Browser sie kann), beim Text Größe und Schrift. Mit + speicherst du die aktuelle Einstellung als Lieblingsstift (bis zu 8, auch Text); sie stehen in der Werkzeugleiste und lassen sich über den Stift neben den Lieblingsstiften umsortieren oder entfernen. Lieblingsstifte gelten pro Gerät. Der Radierer kennt drei Arten: ganze Striche, nur Teile (Striche werden geteilt, Größe einstellbar) und nur Textmarker – die Schrift darunter bleibt. „Seite leeren“ löscht nach Rückfrage alles auf dem Blatt; Rückgängig holt es zurück. {since=0.18.0} Am Handy öffnen sich die Einstellungen als Blatt von unten mit dem Namen des Werkzeugs; ein Tipp daneben, „Zurück“ oder Herunterziehen schließt es.",
     "Stiftarten und Durchkritzeln {since=0.13.0}. Im Panel des Stifts wählst du die Stiftart: Füller (die Strichbreite folgt dem Druck, wie bisher), Kugelschreiber (immer gleich breit, ohne Druck) oder Pinsel (stark druckabhängig, die Enden laufen spitz aus – auch mit Maus und Finger). Die Stiftart gilt pro Gerät und gehört zu einem Lieblingsstift. Kritzelst du schnell im Zickzack über Striche, verschwinden sie samt Zickzack; ein Zickzack über leerem Papier bleibt als Tinte stehen, ebenso Text und Bilder. Rückgängig holt die Striche zurück. Ausschalten: Eingabe-Einstellungen → Durchkritzeln löscht.",
     "Text nachträglich gestalten. Mit dem Text-Werkzeug ein vorhandenes Textfeld antippen: Es öffnet sich zum Bearbeiten, darüber eine Leiste mit Schrift, Größe (Voreinstellungen, Regler oder Zahl, 8–96 pt), Fett, Kursiv, Unterstrichen, Ausrichtung (links, Mitte, rechts) mit Zeilenabstand und Farbe; ⌘ B, ⌘ I und ⌘ U gehen beim Tippen. Mehrere Textfelder auf einmal: mit dem Lasso auswählen – die Auswahlleiste zeigt dann eine zweite Zeile mit denselben Einstellungen, die für alle ausgewählten Textfelder gelten; wo sie sich unterscheiden, steht „—“. Jede Änderung lässt sich einzeln rückgängig machen. „Text bearbeiten“ in der Auswahlleiste öffnet ein einzelnes Textfeld zum Tippen. Im Panel des Text-Werkzeugs legst du fest, wie neuer Text aussieht. Im PDF-Export werden Fett und Kursiv mit den Standardschriften Helvetica, Times und Courier gesetzt; die Handschrift-Schriften erscheinen dort als Helvetica. Ältere App-Versionen zeigen solchen Text ohne diese Gestaltung an; speichern sie die Seite, bleibt der Text erhalten, die Gestaltung geht verloren.",
     "Textfelder verschieben und Größe ändern {since=0.13.1}. Tippe ein Textfeld mit dem Text-Werkzeug an: Um das Feld liegt ein Rahmen mit zwei runden Griffen. Zieh den Griff links (Pfeilkreuz), um das Textfeld zu verschieben; der Griff an der Ecke unten rechts macht die Schrift größer oder kleiner – das Feld ist immer so breit wie seine längste Zeile. Das geht mit Maus, Finger und Stift; die Tastatur bleibt dabei offen und du tippst weiter. Ohne Zeigegerät: mit Tab auf einen Griff, dann verschieben die Pfeiltasten um 1 pt (mit ⇧ um 10 pt) bzw. ändern die Größe (rechts/oben größer, links/unten kleiner); Enter oder Esc springt zurück ins Textfeld. Erst wenn das Feld fertig ist (Enter oder daneben tippen), wird die Änderung gespeichert – als ein Schritt, den du rückgängig machen kannst. Mehrere Textfelder (auch zusammen mit Strichen) verschiebst und skalierst du wie bisher mit dem Lasso."
@@ -15035,7 +15036,7 @@
    "anchor": "auswaehlen-mit-dem-lasso",
    "paragraphs": [
     "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen.",
-    "{since=0.18.0} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
+    "{since=0.18.0} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien und Pfeile haben nur Länge und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
    ]
   },
   {
@@ -15115,7 +15116,7 @@
     "Notenpapier 12 Notensysteme (im Querformat 8)",
     "Dazu A4 oder Letter, Hochformat oder Querformat und Hell oder Dunkel. Auf dunklem Papier erscheint schwarze Tinte hell, der Textmarker leuchtet.",
     "{since=0.13.0} Weitere Formate: A5, B5, Quadratisch, Breitbild 16:9 (wie eine Präsentation, im Querformat) und Eigenes Format mit Breite und Höhe in Millimetern (etwa 25 bis 1000 mm). Als Papierfarbe gibt es außerdem Creme, Grau, Hellblau und Hellgrün; die Linien passen sich der Farbe an. Der PDF-Export übernimmt Format und Farbe. Ältere App-Versionen zeigen ein Blatt in einem neuen Format oder einer neuen Farbe im Papier des Notizbuchs (oder A4, hell).",
-    "Das Rollen-Symbol in der Leiste (oder Papier ändern … im Menü eines Blatts) öffnet die Auswahl. Anwenden auf:",
+    "Das Rollen-Symbol in der Leiste (oder ⋮ → Mehr → Papier ändern … an einem Blatt) öffnet die Auswahl. Anwenden auf:",
     "– Dieses Blatt – nur das aktuelle Blatt bekommt eigenes Papier;",
     "– Standard des Notizbuchs – gilt für alle Blätter ohne eigenes Papier und für neue Blätter;",
     "– Alle Blätter – setzt den Standard und nimmt allen Blättern ihr eigenes Papier.",
@@ -15132,7 +15133,7 @@
     "Alles wird beim Schreiben gespeichert (rechts in der Leiste: Gespeichert). Jede Änderung eines Blatts ist eine Version. Schreiben zwei Personen gleichzeitig auf dasselbe Blatt, bleiben die Striche beider erhalten; ein Hinweis sagt, dass jemand mitgeschrieben hat. Was andere schreiben, erscheint nach wenigen Sekunden.",
     "Wer die Seite nur lesen darf, sieht alle Blätter, Zoom und Export, aber keine Werkzeuge.",
     "Neben den festen Breiten stellt der Regler-Knopf die Strichstärke frei ein, mit Vorschau. Das + hinter den Farben öffnet eine eigene Farbe (Farbfeld, Farbton, Hex-Wert); zuletzt benutzte eigene Farben merkt sich das Gerät. Beim Text wählst du dort die Größe (8–96 pt) und die Schrift: Standard, Instrument Sans, Instrument Serif, JetBrains Mono, Caveat oder Patrick Hand. Im PDF-Export erscheinen Caveat und Patrick Hand als Helvetica, Instrument Serif als Times und JetBrains Mono als Courier.",
-    "Über ‚PDF einfügen …' (im Plus-Menü oder unter ‚Weitere Aktionen') fügst du ein PDF in ein bestehendes Notizbuch ein – vor dem ersten Blatt, nach einem beliebigen Blatt oder am Ende; in der Seitenübersicht geht das auch direkt über ‚PDF davor/danach einfügen …' im Menü eines Blatts. Jede PDF-Seite wird ein eigenes Blatt mit der Seite als Hintergrund, auf dem du wie gewohnt schreibst (höchstens 500 Seiten pro PDF, 1000 Blätter pro Notizbuch). Mit zwei Fingern zoomst du stufenlos an der Stelle zwischen den Fingern und verschiebst die Blätter; auf dem Trackpad zoomst du mit der Pinch-Geste oder Strg + Scrollen, mit dem Apple Pencil schreibst du dabei ungestört weiter.",
+    "Über ‚PDF einfügen …' (im Plus-Menü oder unter ‚Weitere Aktionen') fügst du ein PDF in ein bestehendes Notizbuch ein – vor dem ersten Blatt, nach einem beliebigen Blatt oder am Ende; in der Seitenübersicht geht das auch direkt über ‚Mehr → PDF davor/danach einfügen …' im Menü eines Blatts. Jede PDF-Seite wird ein eigenes Blatt mit der Seite als Hintergrund, auf dem du wie gewohnt schreibst (höchstens 500 Seiten pro PDF, 1000 Blätter pro Notizbuch). Mit zwei Fingern zoomst du stufenlos an der Stelle zwischen den Fingern und verschiebst die Blätter; auf dem Trackpad zoomst du mit der Pinch-Geste oder Strg + Scrollen, mit dem Apple Pencil schreibst du dabei ungestört weiter.",
     "PDF als Anhang {since=0.11.0}: Im Dialog PDF einfügen wählst du Als Blätter (wie bisher) oder Als Anhang. Ein Anhang bleibt ein ganzes PDF und wird kein Blatt: Er steht in der Leiste Anhänge über den Blättern und öffnet sich mit einem Tipp im Seitenfenster neben deinen Blättern – zum Lesen, Anmerken und Übernehmen von Bereichen, die als Bild mit Link zur PDF-Seite auf dem Blatt landen. Das × am Anhang nimmt ihn aus der Leiste; die Datei bleibt an der Seite.",
     "Alle Werkzeuge im Einzelnen",
     "Links und Inhaltsverzeichnis des PDFs {since=0.13.0}: Links in einem importierten PDF funktionieren auf seinen Blättern weiter. Ein Link auf eine andere Seite des PDFs springt zum Blatt dieser Seite; ein Link auf eine Website oder eine E-Mail-Adresse fragt erst nach (Link öffnen: example.com?). Damit Links beim Schreiben nicht stören, reagieren sie nur, wenn kein Schreibwerkzeug in der Hand ist – mit dem Lasso oder dem Laserpointer, und für Leser des Notizbuchs immer; mit jedem anderen Werkzeug wirkt ein Tipp wie gewohnt auf dem Blatt. Hat das PDF ein Inhaltsverzeichnis, wird es beim Einfügen zum Inhalt des Notizbuchs: Seine Kapitel stehen im Reiter Inhalt der Seitenübersicht, auf den Blättern ihrer Seiten und in Blattreihenfolge zwischen deinen eigenen Kapiteln. – Tastenkürzel, Lieblingsstifte, Formen und Lineal, Lasso, Handschrift in Text, Bilder und Sticker, Audio – stehen unter Werkzeuge im Notizbuch."
@@ -15144,8 +15145,8 @@
    "heading": "Seitenübersicht",
    "anchor": "seitenuebersicht",
    "paragraphs": [
-    "Übersicht, Inhalt und Präsentieren. Über „Alle Blätter und Inhalt“ öffnest du alle Blätter als Raster. Tippe auf das Lesezeichen eines Blatts und filtere mit „Nur Lesezeichen“. Die Suche findet Titel, getippten Text und erkannte Handschrift und markiert die Treffer. Zum Umsortieren ziehst du ein Blatt mit der Maus, hältst es mit Finger oder Stift kurz und ziehst es, oder du verschiebst es mit Alt + Pfeiltasten. Unter „Auswählen“ (Shift für einen Bereich) duplizierst, verschiebst oder kopierst du mehrere Blätter in ein anderes Notizbuch, änderst ihr Papier, exportierst sie als PDF oder löschst sie. Gelöschte Blätter lassen sich sofort rückgängig machen und 30 Tage lang unter „Gelöschte Blätter …“ wiederherstellen. Im Tab „Inhalt“ stehen deine Kapitel (Menü eines Blatts → „Seite als Kapitel markieren“, ein- und ausrückbar, umbenennbar) und deine Lesezeichen. Ein Tipp springt hin. {since=0.18.0} Mit der Tastatur rückst du ein Kapitel mit Alt + → ein und mit Alt + ← aus. Mit „Link einfügen …“ verlinkst du ein anderes Blatt oder eine Seite. „Präsentieren“ zeigt das Notizbuch im Vollbild, Blatt für Blatt (Pfeiltasten, Bild↑/Bild↓, Wischen), mit Laserpointer und einem Marker, der nach ein paar Sekunden verblasst. Wer das Notizbuch gerade offen hat, auch nur lesend, sieht „Folgen“ und dann dein Blatt und deinen Zeiger live. Markierst du mit dem Lasso getippten Text, macht ‚Als Überschrift ins Inhaltsverzeichnis‘ daraus einen Eintrag im Inhalt, der an diese Stelle springt. Wählst du in der Übersicht mehrere Blätter aus, ändert ‚Papier …‘ das Papier aller ausgewählten Blätter auf einmal.",
-    "Das Seitenleisten-Symbol links in der Leiste zeigt alle Blätter als Vorschau; ein Tipp springt zum Blatt. Über ⋯ an einer Vorschau: Neues Blatt danach, Duplizieren (mit allem, was darauf steht), Papier ändern …, Nach oben, Nach unten und Löschen. Die Reihenfolge änderst du auch durch Ziehen einer Vorschau oder mit ⌥ ↑/↓ auf der ausgewählten Vorschau. + in der Leiste fügt ein Blatt nach dem aktuellen oder am Ende ein, Blatt hinzufügen unter dem letzten Blatt ebenso."
+    "Übersicht, Inhalt und Präsentieren. Über „Alle Blätter und Inhalt“ öffnest du alle Blätter als Raster. Tippe auf das Lesezeichen eines Blatts und filtere mit „Nur Lesezeichen“. Die Suche findet Titel, getippten Text und erkannte Handschrift und markiert die Treffer. Zum Umsortieren ziehst du ein Blatt mit der Maus, hältst es mit Finger oder Stift kurz und ziehst es, oder du verschiebst es mit Alt + Pfeiltasten. Unter „Auswählen“ (Shift für einen Bereich) duplizierst, verschiebst oder kopierst du mehrere Blätter in ein anderes Notizbuch, änderst ihr Papier, exportierst sie als PDF oder löschst sie. Gelöschte Blätter lassen sich sofort rückgängig machen und 30 Tage lang unter „Gelöschte Blätter …“ wiederherstellen. Im Tab „Inhalt“ stehen deine Kapitel (Menü eines Blatts → „Mehr“ → „Seite als Kapitel markieren“, ein- und ausrückbar, umbenennbar) und deine Lesezeichen. Ein Tipp springt hin. {since=0.18.0} Mit der Tastatur rückst du ein Kapitel mit Alt + → ein und mit Alt + ← aus. Mit „Link einfügen …“ (ebenfalls unter „Mehr“) verlinkst du ein anderes Blatt oder eine Seite. „Präsentieren“ zeigt das Notizbuch im Vollbild, Blatt für Blatt (Pfeiltasten, Bild↑/Bild↓, Wischen), mit Laserpointer und einem Marker, der nach ein paar Sekunden verblasst. Wer das Notizbuch gerade offen hat, auch nur lesend, sieht „Folgen“ und dann dein Blatt und deinen Zeiger live. Markierst du mit dem Lasso getippten Text, macht ‚Als Überschrift ins Inhaltsverzeichnis‘ daraus einen Eintrag im Inhalt, der an diese Stelle springt. Wählst du in der Übersicht mehrere Blätter aus, ändert ‚Papier …‘ das Papier aller ausgewählten Blätter auf einmal.",
+    "Das Seitenleisten-Symbol links in der Leiste zeigt alle Blätter als Vorschau; ein Tipp springt zum Blatt. Über ⋮ an einer Vorschau: Als Lesezeichen, Umbenennen …, Neues Blatt danach, Duplizieren (mit allem, was darauf steht), Nach oben, Nach unten und Löschen. {since=0.18.0} Seltenere Einträge stehen unter Mehr: Seite als Kapitel markieren, Link und PDF einfügen, Papier ändern und In anderes Notizbuch …. Die Reihenfolge änderst du auch durch Ziehen einer Vorschau oder mit ⌥ ↑/↓ auf der ausgewählten Vorschau. + in der Leiste fügt ein Blatt nach dem aktuellen oder am Ende ein, Blatt hinzufügen unter dem letzten Blatt ebenso."
    ]
   },
   {
@@ -18047,7 +18048,7 @@
    "heading": "Auf Bildschirm zeigen",
    "anchor": "auf-bildschirm-zeigen",
    "paragraphs": [
-    "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.",
+    "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest. {since=0.18.0} Läuft schon eine Präsentation von dir, auch auf einem anderen Display oder von einem anderen Gerät aus, fragt Flowplan ebenfalls; nach Beenden und hier zeigen endet sie sofort.",
     "Auf deinem Gerät öffnet sich die Fernbedienung mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:",
     "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.",
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
@@ -20900,7 +20901,7 @@
    "paragraphs": [
     "Flowplan versucht jede E-Mail acht Mal mit wachsenden Pausen und gibt sie dann auf. Einstellungen → Instanz → E-Mail → Aufgegebene E-Mails listet sie mit der gekürzten Adresse (nie Betreff oder Inhalt), dem Fehler und der Zeit. Bis du handelst, zählen sie auf der E-Mail-Kachel und im Zustand als Störung. Behebe zuerst die Ursache (Wenn keine E-Mail ankommt), dann:",
     "– Erneut senden stellt die E-Mail mit frischen Versuchen wieder in die Warteschlange.",
-    "– Erledigt quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
+    "– Als erledigt markieren quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter Erledigt, mit Zeitpunkt und wer es war.",
     "– Verwerfen löscht sie; sie wird nicht gesendet.",
     "Das geht für eine E-Mail oder oben für alle offenen. Geht später eine E-Mail an dieselbe Adresse raus, sind ältere Fehler an sie von selbst erledigt. Neue Fehler zählen wieder. Jede Aktion steht im Aktivitätsprotokoll."
    ]
@@ -25442,8 +25443,8 @@
     "– Channel: Flowplan first asks for an announcement (optional). Nothing rings in the channel – everyone just sees that a call is running. The people you mention with @ in the announcement are rung; @channel rings nobody.",
     "– Announcement: the start shows as a message “started a call” in the conversation, and Call running · 2 with Join sits above the messages while it runs.",
     "– It rings: “… is calling you” appears at the bottom with Decline and Accept, for half a minute, with your notification sound (a bell when it is off). Accept opens the conversation and joins. In the app the call arrives as a push.",
-    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound and without a push.",
-    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing and without an announcement; who is in it shows under the channel. {since=0.14.0}"
+    "– Do not disturb: with do not disturb or quiet hours on, it rings without a sound or push.",
+    "– Voice rooms: a channel can be a voice room – its call is always open. The phone next to it in the sidebar joins with one click, without ringing or an announcement; who is in it shows under the channel. {since=0.14.0}"
    ]
   },
   {
@@ -25508,20 +25509,20 @@
    "heading": "The view in a call",
    "anchor": "the-view-in-a-call",
    "paragraphs": [
-    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
+    "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
     "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
-    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
-    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
+    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top opens it any time.",
+    "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is under More too. {since=0.14.1}",
     "Shortcut What it does",
     "⌘ D Microphone on or off",
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
-    "Esc Decline a ringing call – with the focus in its card {since=0.18.0}",
-    "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
+    "⌘ ⌥ ⇧ A / ⌘ ⌥ ⇧ D Accept / decline a ringing call, also while writing (changeable); with the focus in its card, Esc declines too {since=0.18.0}",
+    "On Windows and Linux Ctrl stands for ⌘ and Alt for ⌥. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
   {
@@ -25553,7 +25554,7 @@
    "anchor": "on-more-than-one-device",
    "paragraphs": [
     "If you are already in a call and join it with the same account on another device or in another tab, Flowplan asks there: You are already in this call on another device.",
-    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and without sound – so there is no echo when both are in the same room. It is handy for sharing a screen or for the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
+    "– Add this device: both devices stay in the call. The added device comes in muted, without camera and sound, so there is no echo when both are in the same room. It is handy for sharing a screen or the whiteboard; switch its microphone and sound on there when you need them (Sound on on this device). The list shows you once, with the devices icon and the number of your devices on your tile and name; {since=0.14.1} microphone, screen and a raised hand are per device.",
     "– Transfer here: the call moves to the new device. The old one shows Transferred to another device. and offers Bring it back here.",
     "Good to know:",
     "– You can be in the same call with at most 3 devices. Every device counts towards the call's maximum (12 without a media server); for the picture quality an added device counts only while it sends its microphone, camera or screen.",
@@ -25656,7 +25657,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Channels in spaces, direct messages and threads – with the space's permissions, no permission model of its own."
+    "Channels in spaces, direct messages and threads, with the space's permissions and none of their own."
    ]
   },
   {
@@ -25677,7 +25678,7 @@
    "anchor": "channels",
    "paragraphs": [
     "Every space has its General channel. Whoever may edit the space creates more channels: in the sidebar with + → New channel, or on the Chat overview.",
-    "– Public channels can be read by everyone who may read the space. Whoever may comment may write – in Flowplan that is everyone who reads the space.",
+    "– Public channels can be read by everyone who may read the space. Whoever may comment may write; that is everyone who reads the space.",
     "– Private channels are seen by their members only. Members add more people who may read the space; whoever may edit the space removes people. Everyone can leave a private channel.",
     "– The gear in the channel's header opens its settings. Deleting it – with all its messages – is for whoever manages the space. General can't be renamed, archived, made private, left or deleted.",
     "A channel opens like a page: in the main area, with ⌘/Ctrl+Shift-click in the split view, with the middle mouse button in a new tab."
@@ -25719,7 +25720,7 @@
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
     "– The paper clip attaches files from the media library without copying them: whoever may read the conversation sees them there.",
-    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– Upload there uploads files from your device into the conversation. Only you see them until you send. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
     "– The clock next to Send sends the message later, up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
@@ -25774,8 +25775,8 @@
     "– All messages – every new message notifies you.",
     "– Mentions only – the default for channels.",
     "– Muted – nothing at all, not even mentions.",
-    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again.",
-    "How notifications reach you (inbox, push, e-mail) is set as usual under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
+    "In the channel settings you can also mute a conversation for an hour or until 8:00 tomorrow; afterwards your level applies again. The sidebar marks muted conversations with a crossed-out bell instead of a number. {since=0.18.0}",
+    "How notifications reach you (inbox, push, e-mail) is set under Notifications. Chat messages come by push only by default, mentions also into the inbox.",
     "In the apps for iPhone, iPad and Android, Reply answers a message right from its notification – into its thread if it was a reply there. On Android, Share in another app also offers your conversations: text, links and files become a message there. The desktop app shows chat messages and mentions as notifications, except during do not disturb and quiet hours."
    ]
   },
@@ -25785,16 +25786,16 @@
    "heading": "Presence and status",
    "anchor": "presence-and-status",
    "paragraphs": [
-    "A dot next to a name shows who is around – in the sidebar's direct messages, in the header of a direct message, in the people lists and in the picker after @:",
+    "A dot next to a name shows who is around – in the sidebar, in a direct message's header, in the people lists and in the picker after @:",
     "Dot Meaning",
     "green Online – Flowplan is open and the person is working in it.",
     "orange ring Away – Flowplan is open but untouched for a few minutes, or the person was here recently.",
     "red In a call (or in a meeting).",
     "empty ring Offline.",
     "red edge Do not disturb.",
-    "Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.",
+    "Only workspace members see this, and only the state, no pages or calls. It is not stored.",
     "From calendars {since=0.16.0}: someone busy shows as In a meeting until 15:00, someone out of office as Away until … (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off Show when I'm busy in finding a time hides it.",
-    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:",
+    "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, and an end if you like. There you also set:",
     "– Do not disturb from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.",
     "– Quiet hours every day, say from 22:00 to 7:00 in your time zone – do not disturb applies by itself then."
    ]
@@ -25805,7 +25806,7 @@
    "heading": "Calls in conversations",
    "anchor": "calls-in-conversations",
    "paragraphs": [
-    "With the Calls building block on as well, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; in a channel there is only a notice, and it rings for the people you mention with @ in the announcement. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
+    "With the Calls building block on, the phone in the header of a channel or direct message starts a call (Calls in the chat). In a direct message it rings for everyone else; a channel only gets a notice, and it rings for the people you mention in it with @. While the call runs, Call running with Join shows above the messages. The call's chat writes into the conversation.",
     "The phone next to Your status in the sidebar opens the call log with past and missed calls; a missed call also comes as a notification (Who was there). {since=0.14.0}",
     "A call at a set time with an invitation, an agenda and minutes is a scheduled meeting; calls with more than twelve people, recordings and webinars need a media server. {since=0.14.0}"
    ]
@@ -31512,7 +31513,7 @@
    "heading": "Work with files",
    "anchor": "work-with-files",
    "paragraphs": [
-    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder … and Insert into page …. {since=0.18.0} Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
+    "A file's menu (⋯, right-click or long press) has Download, Copy link, Rename, Move … and Move to trash, and under More also Upload new version …, Versions …, Copy to folder …, As a record in a database … and Insert into page …. {since=0.18.0} The last two reuse the file: it stays in the folder and isn't copied. Tick several files to move, copy, download or delete them together; Shift selects everything in between.",
     "Key Effect",
     "Arrow keys To the next or previous file",
     "Space Select, with Shift up to here",
@@ -33360,7 +33361,7 @@
    "paragraphs": [
     "Shortcut Effect",
     "⌘ K Quick search",
-    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
+    "⌘ F Find on the page: marks every match, Enter or ⇧ Enter jumps to the next or previous one, Esc closes. Selected text becomes the query. Also works in the apps; on a whiteboard it searches the board, in a database it jumps into the view's search field. {since=0.15.0}",
     "⌘ N New page",
     "⌘ ⌥ N Quick capture (record in the capture database)",
     "⇧ ⌘ Space / Ctrl Shift Space Desktop app: quick capture from any app (Quick capture (desktop))",
@@ -33378,7 +33379,8 @@
     "⌘ ⌥ O Expand all sections",
     "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
-    "– Light or dark theme (no default, your own shortcut possible)",
+    "⌘ ⌥ ⇧ A / D Accept / decline an incoming call, also while typing {since=0.18.0}",
+    "– Light or dark theme (own shortcut only)",
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
@@ -33392,7 +33394,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key follows within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33457,11 +33459,11 @@
     "Tab / ⇧ Tab Indent / outdent; right below a toggle: move into it / back out (in its title too)",
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
-    "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
+    "⌘ D Duplicate the block, selected blocks, a table row or column",
     "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.18.0}",
     "⌥ F10 Open the text menu, with table cells selected their menu {since=0.18.0}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -33545,7 +33547,7 @@
     "⌘ 1 … ⌘ 9 (desktop app only) Tab 1–8 / last tab",
     "Hold ⌘ (desktop app) Show the tabs' numbers {since=0.14.0}",
     "← → Home End (tab focused) Move between tabs; Enter opens, Delete closes, ⌥ ⇧ ←/⌥ ⇧ → moves",
-    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
+    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs. The tab shortcuts only act from two tabs on."
    ]
   },
   {
@@ -33651,7 +33653,7 @@
     "T Timeline (focused): jump to today {since=0.11.0}",
     "F Timeline (focused): fit everything {since=0.11.0}",
     "+ / − Timeline (focused): zoom in / out {since=0.11.0}",
-    "⌘ + mouse wheel Timeline: zoom around the pointer (on a touch screen with two fingers) {since=0.11.0}",
+    "⌘ + mouse wheel Timeline: zoom around the pointer (touch screen: two fingers) {since=0.11.0}",
     "⌥ ↑ / ↓ Month view: move a whole-day entry by one week",
     "Esc Cancel a drag in progress"
    ]
@@ -33662,7 +33664,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "All keys on a workflow's canvas are listed under Workflows → Keyboard."
+    "All keys on a workflow's canvas: Workflows → Keyboard."
    ]
   },
   {
@@ -35847,7 +35849,7 @@
     "– In a document: type /media (or /mediathek) and choose From the media library. Search by name, filter Images or Documents and click a file: it appears as the same block as an upload – a picture, a PDF card, a file card. Upload from device … in the same dialog leads to the usual upload.",
     "– As a cover: in Change cover, the Media library tab lists the images of the workspace.",
     "– With @: the mention dialog also finds files by name and inserts a link to the file.",
-    "– From Media: every file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
+    "– From Media or a folder: a file's menu (right-click, long-press on touch screens) has, under More, As a record in a database … – a new record named after the file, with the file in a Files property, as when you drop files onto a database – and Insert into page …, which adds the file's block at the end of a page. {since=0.18.0}",
     "For files from a folder, Media names the folder and opens it with a click. Their menu has Move …, and every file's menu has Copy to folder … under More. {since=0.17.0}",
     "Reusing doesn't copy the file: it stays a file of its page, takes up storage once and keeps its address. Whoever can read the page you inserted it into sees it there – as long as that page shows it, also through a share link or a publication of that page. Nobody else gets access this way: a file of a private page stays hidden from people who can read neither that page nor one that shows it. In encrypted spaces files can't be reused. A file moved to the trash is missing everywhere it is shown."
    ]
@@ -36146,7 +36148,7 @@
     "Header",
     "– Event ▾: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under Other entries of this day. An event fills in title, date and attendees.",
     "– Title (default \"New meeting\"), the date as a date mention, attendees (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row Add guest \"…\" adds the person by name.",
-    "– Full page enlarges the block, Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
+    "– Expand to full page enlarges the block, Back at the top left or Esc makes it small again {since=0.18.0}. Settings (gear) opens a menu – a bottom sheet on phones:",
     "– Continue recording (red dot), Re-generate summary, Transcribe again (while the audio is kept),",
     "– the meeting's Language (for transcription and summary; Automatic = the interface language), Instructions (presets or Custom … with your own text), Consent (confirm before recording, notice text, play the notice – applies to the whole workspace), Upload recording …, One combined track (when the meeting's sound is recorded too),",
     "– Copy link to meeting,",
@@ -38109,7 +38111,7 @@
    "heading": "Tools, favourite pens and eraser",
    "anchor": "tools-favourite-pens-and-eraser",
    "paragraphs": [
-    "Tap the selected tool again (or the gear) to open its settings: line width with presets and a slider, colour with a custom colour (colour area, hex value, eyedropper where the browser has one), and for text the size and font. + saves the current setting as a favourite pen (up to 8, text too); favourites appear in the toolbar and can be reordered or removed with the pencil button next to them. Favourites are kept per device. The eraser has three kinds: whole strokes, parts only (strokes are split, adjustable size) and highlighter only – the writing underneath stays. \"Clear page\" deletes everything on the sheet after asking; Undo brings it back.",
+    "Tap the selected tool again (or the gear) to open its settings: line width with presets and a slider, colour with a custom colour (colour area, hex value, eyedropper where the browser has one), and for text the size and font. + saves the current setting as a favourite pen (up to 8, text too); favourites appear in the toolbar and can be reordered or removed with the pencil button next to them. Favourites are kept per device. The eraser has three kinds: whole strokes, parts only (strokes are split, adjustable size) and highlighter only – the writing underneath stays. \"Clear page\" deletes everything on the sheet after asking; Undo brings it back. {since=0.18.0} On a phone the settings open as a sheet from the bottom with the tool's name; a tap beside it, going back or dragging it down closes it.",
     "Pen types and scratch-out {since=0.13.0}. In the pen's panel pick the pen type: Fountain pen (the width follows the pressure, as before), Ballpoint (always the same width, no pressure) or Brush (strongly pressure-sensitive, the ends taper – with mouse and finger too). The pen type is kept per device and is part of a favourite pen. Scribble a fast zigzag over strokes and they disappear together with the zigzag; a zigzag over empty paper stays as ink, and text and pictures are never erased. Undo brings the strokes back. To switch it off: input settings → Scratch out to erase.",
     "Restyle text afterwards. With the Text tool, tap an existing text box: it opens for editing with a bar above it – font, size (presets, slider or a number, 8–96 pt), bold, italic, underline, alignment (left, centre, right) with line spacing, and colour; ⌘ B, ⌘ I and ⌘ U work while typing. Several text boxes at once: select them with the lasso – the selection bar then shows a second row with the same settings, applied to every selected text box; where they differ it shows \"—\". Each change can be undone on its own. \"Edit text\" in the selection bar opens a single text box for typing. The Text tool's panel sets how new text looks. In the PDF export, bold and italic use the standard Helvetica, Times and Courier fonts; the handwriting fonts appear as Helvetica there. Older app versions show such text without this styling; if they save the page, the text stays but the styling is lost.",
     "Move and resize text boxes {since=0.13.1}. Tap a text box with the Text tool: a frame with two round handles appears around it. Drag the handle on the left (crossed arrows) to move the text box; the handle at the bottom right corner makes the text larger or smaller – the box is always as wide as its longest line. This works with the mouse, a finger and a pen; the keyboard stays open and you keep typing. Without a pointer: Tab to a handle, then the arrow keys move by 1 pt (with ⇧ by 10 pt) or change the size (right/up larger, left/down smaller); Enter or Esc goes back to the text. The change is saved once the box is done (Enter or a tap next to it) – as one step you can undo. Several text boxes (also together with strokes) you move and scale with the lasso as before."
@@ -38131,7 +38133,7 @@
    "anchor": "selecting-with-the-lasso",
    "paragraphs": [
     "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own.",
-    "{since=0.18.0} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines only have a length (as the width) and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
+    "{since=0.18.0} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines and arrows only have a length and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
    ]
   },
   {
@@ -38211,7 +38213,7 @@
     "Music staff 12 staves (8 in landscape)",
     "Plus A4 or Letter, portrait or landscape, and light or dark. On dark paper, black ink shows light and the highlighter glows.",
     "{since=0.13.0} More sizes: A5, B5, Square, Widescreen 16:9 (like a presentation, in landscape) and Custom size with width and height in millimetres (about 25 to 1000 mm). Paper also comes in Cream, Grey, Light blue and Light green; the lines match the colour. The PDF export keeps size and colour. Older app versions show a sheet in a new size or colour with the notebook's paper (or light A4).",
-    "The lines icon in the toolbar (or Change paper … in a sheet's menu) opens the choice. Apply to:",
+    "The lines icon in the toolbar (or ⋮ → More → Change paper … on a sheet) opens the choice. Apply to:",
     "– This sheet – only the current sheet gets its own paper;",
     "– Notebook default – for all sheets without their own paper and for new sheets;",
     "– All sheets – sets the default and removes every sheet's own paper.",
@@ -38228,7 +38230,7 @@
     "Everything is saved as you write (on the right of the toolbar: Saved). Every change of a sheet is a version. When two people write on the same sheet at the same time, both keep their strokes; a notice says that someone wrote along. What others write appears after a few seconds.",
     "Readers of the page see all sheets, zoom and export, but no tools.",
     "Besides the preset widths, the slider button sets any line width, with a preview. The + after the colours opens a custom colour (colour field, hue, hex value); your recent custom colours are remembered on the device. For Text you choose the size (8–96 pt) and the font there: Default, Instrument Sans, Instrument Serif, JetBrains Mono, Caveat or Patrick Hand. In the PDF export Caveat and Patrick Hand come out as Helvetica, Instrument Serif as Times and JetBrains Mono as Courier.",
-    "With 'Insert PDF …' (in the plus menu or under 'More actions') you add a PDF to an existing notebook – before the first sheet, after any sheet or at the end; in the page overview, a sheet's menu offers 'Insert PDF before/after …' directly. Each PDF page becomes a sheet of its own with the page as background that you write on as usual (at most 500 pages per PDF, 1000 sheets per notebook). Two fingers zoom smoothly at the spot between them and move the sheets; on a trackpad, pinch or use Ctrl + scroll, and the Apple Pencil keeps writing undisturbed.",
+    "With 'Insert PDF …' (in the plus menu or under 'More actions') you add a PDF to an existing notebook – before the first sheet, after any sheet or at the end; in the page overview, a sheet's menu offers 'Insert PDF before/after …' under 'More'. Each PDF page becomes a sheet of its own with the page as background that you write on as usual (at most 500 pages per PDF, 1000 sheets per notebook). Two fingers zoom smoothly at the spot between them and move the sheets; on a trackpad, pinch or use Ctrl + scroll, and the Apple Pencil keeps writing undisturbed.",
     "PDF as an attachment {since=0.11.0}: in the Insert PDF dialog you choose As sheets (as before) or As an attachment. An attachment stays a whole PDF and does not become a sheet: it sits in the Attachments strip above the sheets and opens with a tap in the side panel beside your sheets – to read, annotate and take regions from, which land on the sheet as a picture with a link to the PDF page. The × on an attachment takes it off the strip; the file stays on the page.",
     "Every tool in detail",
     "Links and contents of the PDF {since=0.13.0}: links in an imported PDF keep working on its sheets. A link to another page of the PDF jumps to the sheet made from that page; a link to a website or an email address asks first (Open link: example.com?). So that links don't get in the way of writing, they react only when no writing tool is in hand – with the Lasso or the Laser pointer, and always for readers of the notebook; with any other tool a tap works on the sheet as usual. If the PDF has a table of contents, it becomes the notebook's contents when you insert the PDF: its chapters appear in the Contents tab of the page overview, on the sheets of their pages and among your own chapters in sheet order. – keyboard shortcuts, favourite pens, shapes and ruler, lasso, handwriting to text, pictures and stickers, audio – is under Notebook tools."
@@ -38240,8 +38242,8 @@
    "heading": "Page overview",
    "anchor": "page-overview",
    "paragraphs": [
-    "Overview, contents and presenting. \"All sheets and contents\" opens every sheet as a grid. Tap a sheet's bookmark and filter with \"Bookmarks only\". Search finds titles, typed text and recognised handwriting and marks the matches. To reorder, drag a sheet with the mouse, hold and drag it with a finger or the Pencil, or move it with Alt + arrow keys. Under \"Select\" (Shift for a range) you duplicate, move or copy several sheets to another notebook, change their paper, export them as PDF or delete them. Deleting can be undone at once and restored for 30 days from \"Deleted sheets …\". The \"Contents\" tab lists your chapters (a sheet's menu → \"Mark page as a chapter\", indent, outdent, rename) and your bookmarks; a tap jumps there. {since=0.18.0} On a keyboard, Alt + → indents a chapter and Alt + ← outdents it. \"Insert link …\" links to another sheet or page. \"Present\" shows the notebook full screen, sheet by sheet (arrow keys, Page Up/Down, swipe), with a laser pointer and a marker that fades after a few seconds. Anyone who has the notebook open, even read-only, sees \"Follow\" and then your sheet and pointer live. Select typed text with the lasso and 'Add to the contents as a heading' adds an entry to the contents that jumps to that spot. With several sheets selected in the overview, 'Paper …' changes the paper of all of them at once.",
-    "The sidebar icon on the left of the toolbar shows all sheets as previews; a tap jumps to the sheet. With ⋯ on a preview: New sheet after, Duplicate (with everything on it), Change paper …, Move up, Move down and Delete. You also change the order by dragging a preview or with ⌥ ↑/↓ on the focused preview. + in the toolbar adds a sheet after the current sheet or at the end, as does Add sheet below the last sheet."
+    "Overview, contents and presenting. \"All sheets and contents\" opens every sheet as a grid. Tap a sheet's bookmark and filter with \"Bookmarks only\". Search finds titles, typed text and recognised handwriting and marks the matches. To reorder, drag a sheet with the mouse, hold and drag it with a finger or the Pencil, or move it with Alt + arrow keys. Under \"Select\" (Shift for a range) you duplicate, move or copy several sheets to another notebook, change their paper, export them as PDF or delete them. Deleting can be undone at once and restored for 30 days from \"Deleted sheets …\". The \"Contents\" tab lists your chapters (a sheet's menu → \"More\" → \"Mark page as a chapter\", indent, outdent, rename) and your bookmarks; a tap jumps there. {since=0.18.0} On a keyboard, Alt + → indents a chapter and Alt + ← outdents it. \"Insert link …\" (under \"More\" as well) links to another sheet or page. \"Present\" shows the notebook full screen, sheet by sheet (arrow keys, Page Up/Down, swipe), with a laser pointer and a marker that fades after a few seconds. Anyone who has the notebook open, even read-only, sees \"Follow\" and then your sheet and pointer live. Select typed text with the lasso and 'Add to the contents as a heading' adds an entry to the contents that jumps to that spot. With several sheets selected in the overview, 'Paper …' changes the paper of all of them at once.",
+    "The sidebar icon on the left of the toolbar shows all sheets as previews; a tap jumps to the sheet. With ⋮ on a preview: Bookmark, Rename …, New sheet after, Duplicate (with everything on it), Move up, Move down and Delete. {since=0.18.0} Rarer entries are under More: mark the page as a chapter, insert a link or a PDF, change the paper and To another notebook …. You also change the order by dragging a preview or with ⌥ ↑/↓ on the focused preview. + in the toolbar adds a sheet after the current sheet or at the end, as does Add sheet below the last sheet."
    ]
   },
   {
@@ -41142,7 +41144,7 @@
    "heading": "Show on a display",
    "anchor": "show-on-a-display",
    "paragraphs": [
-    "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over.",
+    "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over. {since=0.18.0} It also asks when a presentation of your own already runs, on another display or from another device too; after End it and show here that one ends at once.",
     "On your device the remote opens, with the current and the next slide, the speaker notes and the time:",
     "– Next and Back, also with the arrow keys or the TV's own remote control.",
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
@@ -43993,7 +43995,7 @@
    "paragraphs": [
     "Flowplan tries every e-mail eight times with growing pauses, then gives it up. Settings → Instance → E-mail → Given-up e-mails lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause (When e-mail does not go out), then:",
     "– Send again puts the e-mail back into the queue with fresh attempts.",
-    "– Resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
+    "– Mark as resolved acknowledges it: it no longer counts and stays 30 days under Resolved, with when and by whom.",
     "– Discard deletes it; it is not sent.",
     "Each works for one e-mail or, at the top, for all open ones. When a later e-mail to the same address is delivered, older failures to it are resolved by themselves. New failures count again. Every action is in the activity log."
    ]

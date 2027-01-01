@@ -32,7 +32,7 @@
   margin: 0;
   font-weight: 400;
 }
-.ai-results-card label :is(input, select, .fp-select) {
+.ai-results-card label :is(input:not([type="checkbox"]), select, .fp-select) {
   width: auto;
 }
 
@@ -147,8 +147,8 @@
   gap: 8px;
   min-width: 0;
 }
-.ai-results-row > input[type="checkbox"] {
-  margin: 0 2px 0 0;
+.ai-results-row > .hit-check {
+  margin-inline-end: 2px;
 }
 .ai-results :is(.ai-results-row, .ai-results-target) :is(input:not([type="checkbox"]), .fp-select) {
   height: var(--results-control);
@@ -333,7 +333,7 @@
       ". note note";
     row-gap: 0;
   }
-  .ai-results-row > input[type="checkbox"] {
+  .ai-results-row > .hit-check {
     grid-area: check;
   }
   .ai-results-row .ai-results-text {
