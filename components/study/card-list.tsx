@@ -21,7 +21,7 @@ import { useMedia } from "../use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { Modal, api } from "../ui";
+import { ApiError, Modal, api } from "../ui";
 import { Select } from "../select";
 import { safeCollisionPadding } from "../safe-area";
 import { inBatches } from "@/lib/batches";
@@ -187,9 +187,9 @@ export default function StudyCardList({
     } catch (e) {
       failed = (e as Error).message;
     }
-    setProgress(null);
     await load();
     if (failed) setError(failed);
+    setProgress(null);
     setBusy(false);
     return !failed;
   };
@@ -226,24 +226,33 @@ export default function StudyCardList({
   const undo = async () => {
     if (!last?.ids.length || busy) return;
     const left = [...last.ids];
-    let undone = 0;
+    let undone = 0,
+      refusal = "";
     const at = () => setProgress(last.ids.length > 1 ? { done: undone, total: last.changed } : null);
     at();
     await inParts([...left].reverse(), 1, async ([id]) => {
-      const answer = await api<StudyOverview & { cards: unknown[] }>("/api/command", {
-        action: "study.card.undo",
-        pageId,
-        id,
-        zone: studyZoneNow(),
-        ...(viewId ? { viewId } : {}),
-      });
-      onChanged(answer);
+      try {
+        const answer = await api<StudyOverview & { cards: unknown[] }>("/api/command", {
+          action: "study.card.undo",
+          pageId,
+          id,
+          zone: studyZoneNow(),
+          ...(viewId ? { viewId } : {}),
+        });
+        onChanged(answer);
+        undone += answer.cards.length;
+      } catch (e) {
+        // Taken back already (an answer that got lost) or too long ago:
+        // trying again changes nothing, and the other parts go on.
+        if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
+        refusal = e.message;
+      }
       left.splice(left.indexOf(id), 1);
-      undone += answer.cards.length;
       at();
     });
+    if (refusal) setError(refusal);
     // What could not be taken back can be tried again.
-    setLast(left.length ? { ids: left, changed: last.changed - undone, text: last.text } : { ids: [], changed: 0, text: t("Rückgängig gemacht.", "Undone.") });
+    setLast(left.length ? { ids: left, changed: last.changed - undone, text: last.text } : undone || !refusal ? { ids: [], changed: 0, text: t("Rückgängig gemacht.", "Undone.") } : null);
   };
   const toggle = (c: ListedCard) =>
     setSelected((s) => {
