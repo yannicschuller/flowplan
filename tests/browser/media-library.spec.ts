@@ -45,11 +45,14 @@ test("the media overview shows, filters and opens workspace files", async ({
   const grid = library.getByRole("list", { name: "Dateien" });
   await expect(grid.locator(".media-item")).toHaveCount(2);
   await expect(grid.locator(".media-thumb img")).toHaveCount(1);
-  expect(
-    await grid
-      .locator(".media-thumb img")
-      .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
-  ).toBe(1);
+  // In the list at once, loaded a moment later.
+  await expect
+    .poll(() =>
+      grid
+        .locator(".media-thumb img")
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth),
+    )
+    .toBe(1);
   await library.getByRole("radio", { name: "PDF" }).click();
   await expect(grid.locator(".media-item")).toHaveCount(1);
   await expect(grid).toContainText(`bericht-${tag}.pdf`);
@@ -182,7 +185,7 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
   await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", "Herunterladen", "Link kopieren", "Umbenennen", mobile ? "Mehr …" : "Mehr", "In den Papierkorb"]);
   const more = page.getByRole("menu", { name: "Mehr", exact: true });
   await menu.getByRole("menuitem", { name: /^Mehr/ }).click();
-  await expect(more.getByRole("menuitem")).toHaveText([...(mobile ? ["Zurück"] : []), "Neue Version hochladen …", "Versionen …", "Als Datenbank", "Als Eintrag in Datenbank …", "In Seite einfügen …", `Seite „Tabellenablage ${tag}“ öffnen`]);
+  await expect(more.getByRole("menuitem")).toHaveText([...(mobile ? ["Zurück"] : []), "Neue Version hochladen …", "Versionen …", "In Ordner kopieren …", "Als Datenbank", "Als Eintrag in Datenbank …", "In Seite einfügen …", `Seite „Tabellenablage ${tag}“ öffnen`]);
   // The press did not also open the file.
   await expect(page.locator(".sheet-viewer")).toHaveCount(0);
   await page.screenshot({ path: `test-results/media-library-verification/menu-${testInfo.project.name}.png` });
