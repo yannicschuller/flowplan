@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "„Verlinkt von“, „Nicht verlinkte Erwähnungen“ und „Verwandte Seiten“ lassen sich filtern und nach Bereich oder Datenbank gruppieren (Einstellungen → Darstellung & Sprache). Die ersten beiden gibt es auch als Block für den Text.",
+  "en": "“Linked from”, “Unlinked mentions” and “Related pages” can be filtered and grouped by space or database (Settings → Appearance & language). The first two are also available as blocks for the text.",
+  "fr": "« Lié depuis », « Mentions non liées » et « Pages associées » se filtrent et se regroupent par espace ou base de données (Paramètres → Apparence et langue). Vous pouvez aussi insérer les deux premières comme blocs dans le texte.",
+  "zh": "“链接自”、“未关联的提及”和“相关页面”现在可以筛选，并按空间或数据库分组（设置 → 外观与语言）。前两项也可以作为块插入正文。",
+  "issues": [
+    2011
+  ]
+}

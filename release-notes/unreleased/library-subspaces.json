@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Unterbereiche lassen sich als Bibliothek anzeigen, und unter „Übergeordneter Bereich“ legst du einen Bereich in einen anderen. So passen viele Regale in einen Bereich. In der Seitenleiste öffnet der Name die Bibliothek, der Pfeil klappt die Seiten auf; „Bibliothek öffnen“ entfällt.",
+  "en": "Sub-spaces can be shown as a library, and “Parent space” in a space's settings puts it into another one, so many shelves fit in one space. In the sidebar the name opens the library and the arrow expands the pages; the line “Open library” is gone.",
+  "fr": "Les sous-espaces s’affichent aussi comme bibliothèque, et « Espace parent » place un espace dans un autre : regroupez ainsi vos étagères. Dans la barre latérale, le nom ouvre la bibliothèque et la flèche déplie les pages ; « Ouvrir la bibliothèque » disparaît.",
+  "zh": "子空间也可以显示为书库；在空间设置的“上级空间”中，可以把一个空间放入另一个空间，从而集中多个书架。在侧边栏中，点击名称打开书库，箭头展开页面；“打开书库”一行已移除。",
+  "issues": [
+    2014
+  ]
+}

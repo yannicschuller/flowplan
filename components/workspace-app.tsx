@@ -450,6 +450,7 @@ import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
+import { primeDiscoveryLists, setDiscoveryListsFromServer } from "@/lib/discovery-lists-client";
 import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
@@ -714,7 +715,7 @@ type PageData = DatabaseData & {
     journalId: string;
     date: string;
     trackers: JournalSettings["trackers"];
-    options?: { place: boolean; events: boolean; completed?: boolean };
+    options?: { place: boolean; events: boolean; completed?: boolean; dayOverview?: boolean };
     entry: DayEntry;
   };
   // Behind a journal PIN that was not entered yet – or a protected page
@@ -1225,6 +1226,9 @@ export default function WorkspaceApp({
   // lib/discovery-folds.ts): folded from the first render.
   primeDiscoveryFolds(boot.discoveryFolds);
   useEffect(() => setDiscoveryFoldsFromServer(boot.discoveryFolds), [boot.discoveryFolds]);
+  // How they list their entries (#2011, lib/discovery-lists.ts).
+  primeDiscoveryLists(boot.discoveryLists);
+  useEffect(() => setDiscoveryListsFromServer(boot.discoveryLists), [boot.discoveryLists]);
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts): the editor's "> " rule.
   useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
   // Google embeds (#1095, lib/embed-consent.ts): allowed, and "always load".
@@ -4039,6 +4043,12 @@ export default function WorkspaceApp({
   // The library shown (#329) and the library the open page belongs to (its
   // book navigation): only spaces switched to "Als Bibliothek anzeigen".
   const librarySpace = screen === "library" && libraryPlace ? boot.spaces.find((sp) => sp.id === libraryPlace.spaceId && !sp.deleted_at) : undefined;
+  // A sub-space shown as a library has the library as its overview (#2014):
+  // its own address (an old link, or switched on right there) leads on.
+  const overviewLibrary = screen === "subspace" && !!subspaceId && boot.spaces.some((sp) => sp.id === subspaceId && sp.library && !sp.deleted_at);
+  useEffect(() => {
+    if (overviewLibrary && subspaceId) location.replace(`#${libraryHash(subspaceId)}`);
+  }, [overviewLibrary, subspaceId]);
   // "Bibliothek" in the main navigation: once a space one sees is a library.
   const hasLibrary = boot.spaces.some((sp) => sp.library && !sp.deleted_at);
   // Shelves whose access the person may change ("Wer sieht dieses Regal?").
@@ -4220,6 +4230,21 @@ export default function WorkspaceApp({
     () => activePages.map((p) => ({ id: p.id, title: p.title, icon: shownPageIcon(p.icon, p.kind), kind: p.kind, space_id: p.space_id })),
     [activePages],
   );
+  // A conversation of another workspace is open: its workspace around it
+  // (openPage does the same for a page).
+  const showChatWorkspace = useCallback(async (id: string) => {
+    const version = navigationVersion.current;
+    const place = location.hash;
+    try {
+      const next = await api<Bootstrap>(`/api/bootstrap?workspace=${id}`);
+      if (version !== navigationVersion.current || screenRef.current !== "chat" || location.hash !== place) return;
+      currentWorkspace.current = next.workspace.id;
+      setBoot(next);
+      setSpaceId(next.spaces[0]?.id || "");
+    } catch {
+      // The conversation stays readable where one is.
+    }
+  }, []);
   const chatCtx = useMemo<ChatContext>(
     () => ({
       workspaceId: boot.workspace.id,
@@ -4234,8 +4259,9 @@ export default function WorkspaceApp({
       navigate: (hash) => {
         location.hash = hash;
       },
+      onOtherWorkspace: (id) => void showChatWorkspace(id),
     }),
-    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
+    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages, showChatWorkspace],
   );
   // Scheduled meetings (#953): on for the workspace (opt-in), full members only.
   // Who sees the screen of a switched-off block (components/feature-off.tsx).
@@ -4455,6 +4481,22 @@ export default function WorkspaceApp({
   // A library (#329) starts folded: its tree opens by hand (so:<space>).
   const foldSpace = (id: string, fold: boolean) =>
     folds.change(boot.spaces.find((sp) => sp.id === id)?.library ? { [`so:${id}`]: !fold } : { [`s:${id}`]: fold });
+  // A space put into another one in its settings (#2014): its new place is
+  // unfolded, with undo for whoever may move it back.
+  const spaceMoved = (space: Space, to: { id: string | null; name: string }, back: boolean) => {
+    const reveal = (parentId: string | null | undefined) => {
+      const parent = boot.spaces.find((sp) => sp.id === parentId);
+      if (!parent) return;
+      const chain = [parent, ...spaceAncestors(boot.spaces, parent)];
+      folds.change(Object.fromEntries(chain.map((sp) => (sp.parent_id ? [`so:${sp.id}`, true] : [`s:${sp.id}`, false]))));
+    };
+    reveal(to.id);
+    const text = to.id ? t(`„${space.name}“ liegt jetzt in „${to.name}“.`, `“${space.name}” is now in “${to.name}”.`) : t(`„${space.name}“ liegt jetzt auf der obersten Ebene.`, `“${space.name}” is now at the top level.`);
+    if (!back) return void showToast({ text });
+    showUndo(text, async () => {
+      if (await act({ action: "space.move", workspaceId: boot.workspace.id, spaceId: space.id, parentId: space.parent_id ?? null })) reveal(space.parent_id);
+    });
+  };
   const journalFolders = useMemo(() => journalFolds(folds.keys), [folds.keys]);
   // The way to the open page unfolds, for this visit only (not stored):
   // nothing else folds. Folding one of those pages by hand closes it.
@@ -4607,12 +4649,13 @@ export default function WorkspaceApp({
   useEffect(() => {
     // Not a library (#329): its book navigation leads on, the tree stays folded.
     if (openSpaceId && !boot.spaces.find((sp) => sp.id === openSpaceId)?.library) foldSpace(openSpaceId, false);
-    // In a sub-space (#818): its folders and the space it sits in open too.
+    // In a sub-space (#818): its folders and the space it sits in open too,
+    // so a library among them is in sight – its own tree stays folded.
     const open = boot.spaces.find((sp) => sp.id === openSpaceId);
     if (open?.parent_id) {
       const chain = [open, ...spaceAncestors(boot.spaces, open)];
       const top = chain[chain.length - 1];
-      folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
+      folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id && !sp.library).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSpaceId]);
@@ -6100,8 +6143,9 @@ export default function WorkspaceApp({
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
                 onOpen={() => openSubspace(sub.id)}
-                selected={screen === "subspace" && subspaceId === sub.id}
+                selected={(screen === "subspace" && subspaceId === sub.id) || (screen === "library" && libraryPlace?.spaceId === sub.id)}
                 className="subspace-row"
+                badgeName={[count > 0 && pagesLabel(count), sub.visibility === "private" && t("Eigene Rechte", "Own access")].filter(Boolean).join(", ")}
                 badge={
                   <>
                     {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
@@ -6320,13 +6364,18 @@ export default function WorkspaceApp({
       key: `space:${sp.id}`,
       title: sp.name,
       icon: "folder",
-      hash: `#${subspaceHash(sp.id)}`,
+      hash: `#${sp.library ? libraryHash(sp.id) : subspaceHash(sp.id)}`,
       current: current && i === all.length - 1,
     }));
   }
-  // Opening a sub-space: its overview, or the page chosen as overview.
+  // Opening a sub-space: its overview, or the page chosen as overview; one
+  // shown as a library opens as its shelf (#2014).
   function openSubspace(id: string) {
     const sub = boot.spaces.find((sp) => sp.id === id);
+    if (sub?.library) {
+      location.hash = libraryHash(id);
+      return;
+    }
     if (sub?.overview === "page" && sub.overview_page && activePages.some((p) => p.id === sub.overview_page)) {
       void openPage(sub.overview_page);
       return;
@@ -7619,6 +7668,7 @@ export default function WorkspaceApp({
             page={data.page}
             pages={activePages}
             recordParents={boot.recordParents}
+            linkedOf={{ taxonomy: boot.taxonomy, meta: data.properties, members: boot.members, records: { userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError } }}
             onOpen={(id) => void openPage(id)}
             onAdd={writesIn(data.page.space_id) && editable && ui.subpageButton ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
           />
@@ -7996,12 +8046,33 @@ export default function WorkspaceApp({
             .filter((space) => spaceMatches(space.id))
             .map((space, spaceIndex, shownSpaces) => {
               // While filtering every space with a match stays open.
-              // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
+              // A library (#329) starts folded: its name opens it, the arrow
+              // before it folds the tree (#2014).
               const library = !!space.library,
                 folded = library ? !folds.has(`so:${space.id}`) : folds.has(`s:${space.id}`),
                 spaceClosed = !filterMatches && folded,
                 spaceOrder = rootSpaces(boot.spaces).map((s) => s.id),
-                reorderable = canReorderSpaces && !filterMatches;
+                reorderable = canReorderSpaces && !filterMatches,
+                foldLabel = spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`),
+                foldArrow = <CaretRight size={10} className="space-caret" aria-hidden="true" />,
+                spaceName = (
+                  <>
+                    {/* A quiet tree shows only a symbol someone chose (#1704). */}
+                    {library && !hasOwnSpaceIcon(space) ? (
+                      <span className="space-icon space-color-none" aria-hidden="true">
+                        <Books size={15} />
+                      </span>
+                    ) : (!ui.quietTree || hasOwnSpaceIcon(space)) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
+                    {(space as { encrypted?: number }).encrypted ? (
+                      <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
+                    ) : space.visibility === "private" && (
+                      <Lock size={12} aria-label={t("Privater Bereich", "Private space")} />
+                    )}{" "}
+                    <span className="space-name" title={space.name}>
+                      {space.name}
+                    </span>
+                  </>
+                );
               return (
             <section
               className={`nav-section${spaceDrop?.id === space.id ? ` space-drop-${spaceDrop.placement}` : ""}${spaceClosed ? " space-collapsed" : ""}${fileDrop === `s:${space.id}` ? " space-file-drop" : ""}`}
@@ -8071,24 +8142,28 @@ export default function WorkspaceApp({
               >
                 <button
                   type="button"
-                  className="space-toggle"
+                  className={`space-toggle${library ? " space-fold" : ""}`}
                   aria-expanded={!spaceClosed}
                   aria-controls={`space-tree-${space.id}`}
-                  title={spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`)}
+                  aria-label={library ? foldLabel : undefined}
+                  title={foldLabel}
                   onClick={() => foldSpace(space.id, !folded)}
                 >
-                  <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  {/* A quiet tree shows only a symbol someone chose (#1704). */}
-                  {(!ui.quietTree || hasOwnSpaceIcon(space)) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
-                  {(space as { encrypted?: number }).encrypted ? (
-                    <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
-                  ) : space.visibility === "private" && (
-                    <Lock size={12} aria-label={t("Privater Bereich", "Private space")} />
-                  )}{" "}
-                  <span className="space-name" title={space.name}>
-                    {space.name}
-                  </span>
+                  {foldArrow}
+                  {!library && spaceName}
                 </button>
+                {library && (
+                  // Not draggable itself: the title around it is (reordering).
+                  <a
+                    className={`space-toggle space-open${screen === "library" && libraryPlace?.spaceId === space.id ? " selected" : ""}`}
+                    href={`#${libraryHash(space.id)}`}
+                    draggable={false}
+                    aria-current={screen === "library" && libraryPlace?.spaceId === space.id && !libraryPlace.bookId ? "page" : undefined}
+                    onClick={() => closeNav()}
+                  >
+                    {spaceName}
+                  </a>
+                )}
                 {/* The tools wrap under a long name instead of squeezing it; Export
                     is in the … menu (#674), one icon fewer to wrap. */}
                 <span className="nav-section-tools">
@@ -8133,17 +8208,6 @@ export default function WorkspaceApp({
                   )}
                 </span>
               </div>
-              {library && !filterMatches && (
-                <a
-                  className={`favorite-nav library-nav${screen === "library" && libraryPlace?.spaceId === space.id ? " selected" : ""}`}
-                  href={`#${libraryHash(space.id)}`}
-                  aria-current={screen === "library" && libraryPlace?.spaceId === space.id && !libraryPlace.bookId ? "page" : undefined}
-                  onClick={() => closeNav()}
-                >
-                  <Books size={16} aria-hidden />
-                  <span>{t("Bibliothek öffnen", "Open library")}</span>
-                </a>
-              )}
               {/* Folding keeps the tree mounted only while open. */}
               <Collapse open={!spaceClosed} className="space-tree">
                 {!spaceClosed ? (
@@ -9365,6 +9429,7 @@ export default function WorkspaceApp({
                       onOpen={(id) => void openPage(id)}
                       onToday={() => void openJournalToday(data.journalDay!.journalId)}
                       onCreate={editable && canCreate ? (date) => void openJournalDate(data.journalDay!.journalId, date) : undefined}
+                      overview={data.journalDay.options?.dayOverview}
                     />
                   )}
                   {/* "Seitensymbol" (#214, app/page-icon-inline.css): the large
@@ -9560,6 +9625,8 @@ export default function WorkspaceApp({
                       spaceId={data.page.space_id}
                       days={data.journal.days}
                       settings={data.journal.settings}
+                      properties={contextOf(boot.taxonomy?.properties ?? [], data.page.space_id)}
+                      members={boot.members}
                       editable={editable}
                       onOpen={(id) => void openPage(id)}
                       onCreateDay={canCreate ? (date) => void openJournalDate(data.page.id, date) : undefined}
@@ -9802,7 +9869,7 @@ export default function WorkspaceApp({
               pages={activePages}
             />
           )}
-          {screen === "subspace" &&
+          {screen === "subspace" && !overviewLibrary &&
             (() => {
               const sub = subspaceId ? boot.spaces.find((sp) => sp.id === subspaceId && !sp.deleted_at) : undefined;
               if (!sub) return <div className="loading-content">{t("Unterbereich nicht verfügbar.", "Sub-space not available.")}</div>;
@@ -9845,13 +9912,14 @@ export default function WorkspaceApp({
             (librarySpace ? (
               <LibraryView
                 space={librarySpace}
+                subspaces={childSpaces(boot.spaces, librarySpace.id)}
                 pages={activePages}
                 bookId={libraryPlace?.bookId ?? null}
                 chapterId={libraryPlace?.chapterId ?? null}
                 workspaceId={boot.workspace.id}
                 visits={boot.recentVisits || []}
                 clock={clock}
-                canEdit={canCreate}
+                canEdit={writesIn(librarySpace.id)}
                 onCreate={(parentId, title) => createLibraryPage(librarySpace.id, parentId, title)}
                 onRename={(pageId, title) => act({ action: "page.update", pageId, patch: { title } })}
                 userId={boot.user.id}
@@ -10283,8 +10351,10 @@ export default function WorkspaceApp({
           manageAccess={boot.workspace.role === "owner"}
           parentName={spaceManager.space.parent_id ? boot.spaces.find((sp) => sp.id === spaceManager.space.parent_id)?.name : undefined}
           pages={activePages.filter((p) => p.space_id === spaceManager.space.id && !p.parent_id && !p.parent_row_id).map((p) => ({ id: p.id, title: p.title }))}
+          mayMove={manageableSpaces.has(spaceManager.space.id) && boot.spaces.some((sp) => sp.id === spaceManager.space.id)}
           onClose={() => setSpaceManager(null)}
           onDone={refresh}
+          onMoved={(to, back) => spaceMoved(spaceManager.space, to, back)}
         />
       )}
       <Modal sheet

@@ -1295,6 +1295,7 @@ async function refsOf(user: Identity, workspaceId: string, messages: ChatMessage
 
 export type ChannelSummary = {
   id: string;
+  workspaceId: string;
   kind: "channel" | "direct";
   spaceId: string | null;
   name: string | null;
@@ -1359,6 +1360,7 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
   const unread = await unreadOf(user.id, channel);
   return {
     id: channel.id,
+    workspaceId: channel.workspace_id,
     kind: channel.kind,
     spaceId: channel.space_id,
     name: channel.name,

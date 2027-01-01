@@ -76,6 +76,8 @@ export const field = z.object({
     .describe(
       "Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.",
     ),
+  // "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts).
+  showWithSubPages: z.boolean().optional().describe("Since 0.18.0, relations: also list the linked records below the record's sub-pages"),
   relationField: z.string().optional(),
   rollupField: z.string().optional(),
   aggregate: z.enum(rollupAggregates).optional(),

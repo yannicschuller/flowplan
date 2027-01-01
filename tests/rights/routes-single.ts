@@ -55,6 +55,7 @@ export const singleRoutes: Routes = {
   "GET collections/[doc]": none(),
   "GET import/source/job": none("id=[doc]", 410),
   "GET flowlets/versions": none("plugin=[doc]"),
+  "GET flowlets/updates": { list: MEMBERS, query: "workspace=[workspace]", ownerSeesNothingPrivate: "block extensions belong to the whole workspace" },
   "GET flowlets/bindings": read("page=[doc]", { shows: "Shown database" }),
   "GET flowlets/pinned": gate(READERS, 404, "no block extension has this id", { query: "plugin=[doc]&page=[doc]&version=1.0.0" }),
   "GET flowlets/editor": none("plugin=[doc]"),

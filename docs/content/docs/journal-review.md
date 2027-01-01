@@ -9,11 +9,25 @@ Serie, Heatmap und Tracker-Verlauf auf der Journalseite, dazu der Rückblick auf
 ## Überblick auf der Journalseite
 
 - **Serie**: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.
-- **Heatmap**: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag; auf dem Handy zeigt ein Tipp den Monat als Kalender, dort öffnest du den Tag. Mit der Tastatur wandern <kbd>↑</kbd>/<kbd>↓</kbd> von Eintrag zu Eintrag, <kbd>←</kbd>/<kbd>→</kbd> um eine Woche, <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum ersten und letzten. {since=0.18.0}
+- **Heatmap**: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an; auf dem Handy zeigt ein Tipp den Monat als Kalender. Mit der Tastatur wandern <kbd>↑</kbd>/<kbd>↓</kbd> von Tag zu Tag, <kbd>←</kbd>/<kbd>→</kbd> um eine Woche, <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum ersten und letzten. {since=0.18.0}
 - **An diesem Tag**: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.
 - **Letzte 30 Tage**: der Verlauf jedes Trackers.
 - **Liste oder Kalender**: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.
 - **Einen Tag im Kalender nachtragen:** Darfst du im Journal schreiben, legt ein Klick auf einen vergangenen Tag ohne Eintrag ihn an (**Eintrag erstellen**) – wie im [Monatskalender einer Tagesseite](/journal#von-tag-zu-tag). Tage nach heute bleiben gesperrt. {since=0.12.3}
+
+### Übersicht einrichten {since=0.18.0}
+
+Unter **Journal einrichten → Übersicht** legst du für das ganze Journal fest, was seine Seite zeigt. Alles ist voreingestellt an:
+
+- **Über den Tagen**: Serie, Einträge und Wörter, Heatmap, An diesem Tag, Letzte 30 Tage. Ist alles aus, bleiben „Heute“ und die Tage.
+- **Jeder Tag in der Liste**: Auszug, Ort, Stimmung und Foto.
+- **Dazu in der Liste**: weitere Tracker und bis zu 20 [Seiteneigenschaften](/page-tags#tags-und-eigenschaften) – auch Relationen und Rollups. Von verknüpften Datensätzen sieht jede Person nur die Titel, die sie lesen darf.
+
+Ändern kann das, wer im Journal schreiben darf. **Journal einrichten → Tagesleiste → Heatmap** (voreingestellt aus) stellt die Heatmap außerdem über jeden Tag: eine Zeile zum Aufklappen, mit der du zu jedem Tag kommst.
+
+### Tage nach Monat und Jahr {since=0.18.0}
+
+Die Liste steht nach Monaten, ab dem zweiten Jahr auch nach Jahren. Ein Klick auf die Überschrift klappt sie auf oder zu; zu Beginn sind die obersten Monate offen. **Springen zu …** bringt dich zu einem Monat oder Jahr, daneben wählst du **Neueste zuerst** oder **Älteste zuerst** – das merkt sich das Gerät.
 
 ## Rückblick
 

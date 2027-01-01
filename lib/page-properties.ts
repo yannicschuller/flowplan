@@ -48,10 +48,12 @@ export const isComputedProperty = (type: string) => type === "rollup" || isInfoP
 // a relation points to; a rollup names the relation property of the same
 // context, the property it reads there and the calculation. Stored as JSON in
 // page_property_defs.config.
-export type LinkConfig = { relationPage?: string; relationField?: string; rollupField?: string; aggregate?: RollupAggregate };
+// `showWithSubPages` (#2013): a relation whose records also show below the
+// page's sub-pages (lib/linked-sub-pages.ts).
+export type LinkConfig = { relationPage?: string; showWithSubPages?: boolean; relationField?: string; rollupField?: string; aggregate?: RollupAggregate };
 export const isLinkProperty = (type: string) => type === "relation" || type === "rollup";
 export function linkConfig(source: LinkConfig & { type: string }): LinkConfig {
-  if (source.type === "relation") return source.relationPage ? { relationPage: source.relationPage } : {};
+  if (source.type === "relation") return source.relationPage ? { relationPage: source.relationPage, ...(source.showWithSubPages ? { showWithSubPages: true } : {}) } : {};
   if (source.type !== "rollup") return {};
   return {
     ...(source.relationField ? { relationField: source.relationField } : {}),
@@ -131,7 +133,7 @@ export type PortableProperty = {
   options?: string[];
   value?: unknown;
   space?: boolean;
-} & Pick<LinkConfig, "relationPage" | "rollupField" | "aggregate"> & { relation?: string };
+} & Pick<LinkConfig, "relationPage" | "showWithSubPages" | "rollupField" | "aggregate"> & { relation?: string };
 
 // ---- Scopes (#136) ----
 //

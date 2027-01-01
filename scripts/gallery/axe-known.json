@@ -27,6 +27,7 @@
     {"rule":"skip-link","impact":"moderate","where":"a.button.compact","reason":"the address of a screen (#…), not a jump within the page"},
     {"rule":"skip-link","impact":"moderate","where":"a.favorite-nav","reason":"the address of a screen (#…), not a jump within the page"},
     {"rule":"skip-link","impact":"moderate","where":"a.favorite-nav.sidebar-event","reason":"the address of a screen (#…), not a jump within the page"},
+    {"rule":"skip-link","impact":"moderate","where":"a.space-toggle.space-open","reason":"the address of a screen (#…), not a jump within the page"},
     {"rule":"skip-link","impact":"moderate","where":"a.sidebar-calendar-link","reason":"the address of a screen (#…), not a jump within the page"},
     {"rule":"target-size","impact":"serious","where":"button.calendar-event","reason":"a phone's month has room for one line per record; the day's list below has large rows"},
     {"rule":"target-size","impact":"serious","where":"button.calendar-time-body","reason":"its height is the duration; the pencil beside it opens the same record"},

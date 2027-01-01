@@ -37,6 +37,7 @@ import { recordTitle } from "./ai/sources";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { recordSubPageIds } from "./record-pages";
+import { discoveryFilter } from "./discovery-lists-server";
 
 export type RelatedReason = "meaning" | "link" | "backlink" | "shared-links" | "tags" | "title";
 export type RelatedItem = {
@@ -49,6 +50,8 @@ export type RelatedItem = {
   kind: string;
   reasons: RelatedReason[];
   score: number;
+  // The space it is in (#2011).
+  space?: { id: string; name: string };
 };
 
 export const RELATED_LIMIT = 8;
@@ -247,13 +250,15 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
   if (!page.journal_date && title !== ENCRYPTED_TITLE)
     for (const hit of await similarByTitle(page.workspace_id, title || "")) add(hit.pageId, hit.rowId, 2 * hit.score, "title");
 
-  // What the person may see, best first.
+  // What the person may see and did not leave out (#2011), best first.
+  const filter = await discoveryFilter(user, page, rowId);
   const seen = visibility(user);
   const items: RelatedItem[] = [];
   for (const entry of [...found.values()].sort((a, b) => b.score - a.score)) {
     if (items.length >= limit) break;
     if (!(await seen.visible(entry.pageId, entry.rowId))) continue;
     const target = (await seen.page(entry.pageId))!;
+    if (filter.leavesOut(target, entry.rowId)) continue;
     items.push({
       pageId: entry.pageId,
       ...(entry.rowId ? { rowId: entry.rowId, pageTitle: target.title } : {}),
@@ -263,6 +268,7 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
       kind: entry.rowId ? "row" : target.kind,
       reasons: [...entry.reasons],
       score: Math.round(entry.score * 100) / 100,
+      space: filter.space(target),
     });
   }
   return { items, semantic };

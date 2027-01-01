@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Dateien aus dem Marketplace: Zieh eine heruntergeladene .flowplan-template-Datei irgendwo in Flowplan hinein, und die Vorschau zum Übernehmen oder Installieren öffnet sich. Auch „Importieren …“ erkennt sie.",
+  "en": "Files from the marketplace: drop a downloaded .flowplan-template file anywhere in Flowplan and the preview for taking it over or installing it opens. “Import …” recognises it too.",
+  "fr": "Fichiers du Marketplace : déposez un fichier .flowplan-template téléchargé n’importe où dans Flowplan et l’aperçu s’ouvre pour le reprendre ou l’installer. « Importer … » le reconnaît aussi.",
+  "zh": "来自 Marketplace 的文件：将下载的 .flowplan-template 文件拖到 Flowplan 的任意位置，即可打开预览以导入或安装。“导入…”也能识别它。",
+  "issues": [
+    2016
+  ]
+}
