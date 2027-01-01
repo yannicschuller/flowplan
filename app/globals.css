@@ -17468,14 +17468,9 @@ img.inline-comment-mark {
   display: block;
   height: 14px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(
-    90deg,
-    var(--hover) 0%,
-    color-mix(in srgb, var(--hover) 35%, var(--bg)) 50%,
-    var(--hover) 100%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  background: var(--hover);
+  /* Opacity only: it keeps going while a part's code is being read. */
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
 .sk-gap {
   height: 8px;
@@ -17492,12 +17487,9 @@ img.inline-comment-mark {
 .sk-row .sk {
   height: 28px;
 }
-@keyframes skeleton-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -100% 0;
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -47740,7 +47732,8 @@ svg.page-mark {
      they take no room, the toast inside is fixed as before.
    - .toast-undo: "… gelöscht · Rückgängig" with the shortcut on the button.
    - .skeleton and .sk-*: placeholders in the shape of what loads; the
-     shimmer is the .sk animation above (still with reduced motion).
+     pulse is the .sk animation above (still with reduced motion), when they
+     appear is in app/page-loading.css.
    ========================================================================== */
 .toast-live {
   display: contents;
@@ -47800,7 +47793,6 @@ svg.page-mark {
   display: grid;
   gap: 12px;
   padding: 8px 0;
-  animation: fade-in 0.25s ease both;
 }
 .skeleton > div {
   display: grid;

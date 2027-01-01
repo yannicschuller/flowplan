@@ -15,6 +15,7 @@ import { CalendarCheck, CheckSquare } from "@phosphor-icons/react";
 import { pageContentClass } from "./page-chrome";
 import { useT } from "./i18n";
 import { ListSkeleton, SettingsSkeleton, ViewShapeBody, type ViewShape } from "./skeleton";
+import { usePlaceholderFollows } from "@/lib/placeholder-chain";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { pageSkeletonVariant, skeletonBlockRoom, type PageSkeletonVariant } from "@/lib/page-skeleton";
 import type { PageKind } from "@/lib/types";
@@ -111,7 +112,7 @@ function DatabaseBodyShape({ view }: { view?: ViewShape }) {
 // The board: its canvas and the tool rail at the left edge (at the bottom
 // on phones), no text. With `label` it stands alone (the board's code
 // loads below a head that is there) and says what loads.
-function BoardShape({ label }: { label?: string }) {
+function BoardShape({ label, follows }: { label?: string; follows?: true }) {
   const rail = (
     <div className="sk-board-rail" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => (
@@ -126,7 +127,7 @@ function BoardShape({ label }: { label?: string }) {
       </div>
     );
   return (
-    <div className="sk-board-canvas page-skeleton" data-skeleton="whiteboard" role="status" aria-live="polite" aria-busy="true">
+    <div className="sk-board-canvas page-skeleton" data-skeleton="whiteboard" data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {rail}
     </div>
@@ -192,6 +193,7 @@ export function pageLoadingLayoutClass(variant: Variant) {
 export function PageLoadingContent({ page, variant: given, fullWidth = false, editable = true, view, marker = true }: PageLoadingProps) {
   const variant = given ?? pageSkeletonVariant(page?.kind);
   const label = useLabel(variant);
+  const follows = usePlaceholderFollows(!marker);
   const board = variant === "whiteboard";
   // Locked pages show no handles, no toolbar and no "+ Tag".
   const writable = editable && !page?.locked;
@@ -201,7 +203,7 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, ed
     { fullWidth, blockRoom: skeletonBlockRoom({ kind: variant, locked: page?.locked }, editable), extra: `${marker ? "page-skeleton" : "route-skeleton"}${board ? " board-full" : ""}` },
   );
   return (
-    <div className={className} data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
+    <div className={className} data-skeleton={variant} data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {board ? (
         <>
@@ -234,6 +236,7 @@ export function PageLoading(props: PageLoadingProps) {
  *  a whiteboard's canvas is the board's own box). */
 export function PageBodyLoading({ variant, view, editable = true }: { variant: Variant; view?: ViewShape; editable?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows();
   const label =
     variant === "whiteboard"
       ? t("Whiteboard wird geöffnet …", "Opening whiteboard …")
@@ -242,9 +245,9 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
         : variant === "document"
           ? t("Dokument wird geöffnet …", "Opening document …")
           : t("Wird geladen …", "Loading …");
-  if (variant === "whiteboard") return <BoardShape label={label} />;
+  if (variant === "whiteboard") return <BoardShape label={label} follows={follows} />;
   return (
-    <div className="page-skeleton page-body-skeleton" data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
+    <div className="page-skeleton page-body-skeleton" data-skeleton={variant} data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       <BodyShape variant={variant} view={view} editable={editable} />
     </div>
@@ -255,8 +258,9 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
  *  a section's head and cards (`home`: the start page's head and tiles). */
 export function SettingsScreenLoading({ home = false, marker = true }: { home?: boolean; marker?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows(!marker);
   return (
-    <div className={`utility-content settings-shell settings-page sv ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="settings" data-area="settings" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content settings-shell settings-page sv ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="settings" data-follows={follows} data-area="settings" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sv-layout" data-home={home ? "true" : "false"} aria-hidden="true">
         <div className="sk-settings-side">
@@ -379,8 +383,9 @@ export function MyTasksLoading() {
  *  first paint knows which: the utility screens' column, a heading, rows. */
 export function UtilityListLoading({ marker = true }: { marker?: boolean }) {
   const t = useT();
+  const follows = usePlaceholderFollows(!marker);
   return (
-    <div className={`utility-content ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="list" role="status" aria-live="polite" aria-busy="true">
+    <div className={`utility-content ${marker ? "page-skeleton" : "route-skeleton"}`} data-skeleton="list" data-follows={follows} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{t("Wird geladen …", "Loading …")}</span>
       <div className="sk-utility-head" aria-hidden="true">
         <span className="sk sk-text sk-utility-title" />
