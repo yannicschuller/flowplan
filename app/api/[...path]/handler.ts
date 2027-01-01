@@ -57,7 +57,7 @@ import { resolveEmbed } from "@/lib/oembed";
 import { instanceSettings } from "@/lib/instance-settings";
 import { publicSharingStatus } from "@/lib/public-sharing";
 import { pendingRestore } from "@/lib/instance-backup";
-import { linkedDatabaseData } from "@/lib/linked-databases";
+import { linkedAnswer } from "@/lib/linked-answer";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
 import { officeServerFromEnv } from "@/lib/office-server";
@@ -1160,7 +1160,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     }
     if (path[0] === "pages" && path[2] === "linked" && path[3])
-      return NextResponse.json(await linkedDatabaseData(user, path[1], path[3]));
+      return await linkedAnswer(req, user, { host: path[1], block: path[3] });
     // Embeddings inside a record document.
     if (
       path[0] === "pages" &&
@@ -1169,9 +1169,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       path[4] === "linked" &&
       path[5]
     )
-      return NextResponse.json(
-        await linkedDatabaseData(user, path[1], path[5], z.uuid().parse(path[3])),
-      );
+      return await linkedAnswer(req, user, { host: path[1], row: z.uuid().parse(path[3]), block: path[5] });
     if (
       path[0] === "pages" &&
       path[2] === "snapshots" &&

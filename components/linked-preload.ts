@@ -2,12 +2,12 @@
 // linked-database.tsx) start loading with the document's data: their view's
 // code and their first answer – before, both waited until the editor's code
 // had loaded and drawn the block. The block takes the answer once.
-import { api } from "./ui";
+import { apiWithTag } from "./ui";
 
 const LINKED = /data-linked-database="([0-9a-f-]{36})"/g;
 // At most this many blocks of a document are loaded ahead.
 const MAX_BLOCKS = 4;
-// An answer loaded ahead counts this long (the block asks again every 2.5 s).
+// An answer loaded ahead counts this long.
 const FRESH_MS = 10_000;
 const waiting = new Map<string, { at: number; answer: Promise<unknown> }>();
 
@@ -28,7 +28,7 @@ export function preloadLinked(host: string, html: string, loadView: () => Promis
     const url = linkedUrl(host, block);
     const known = waiting.get(url);
     if (known && now - known.at < FRESH_MS) continue;
-    const answer = api(url);
+    const answer = apiWithTag(url);
     // Not taken (the block was not drawn): nobody waits for its failure.
     answer.catch(() => {});
     waiting.set(url, { at: now, answer });
@@ -38,8 +38,8 @@ export function preloadLinked(host: string, html: string, loadView: () => Promis
 
 // The answer loaded ahead for this block, once; null when there is none or
 // it is too old.
-export function takeLinked<T>(url: string, now = Date.now()): Promise<T> | null {
+export function takeLinked<T>(url: string, now = Date.now()): ReturnType<typeof apiWithTag<T>> | null {
   const known = waiting.get(url);
   waiting.delete(url);
-  return known && now - known.at < FRESH_MS ? (known.answer as Promise<T>) : null;
+  return known && now - known.at < FRESH_MS ? (known.answer as ReturnType<typeof apiWithTag<T>>) : null;
 }

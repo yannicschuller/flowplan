@@ -718,6 +718,17 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   }
   return data;
 }
+// The same for who keeps the last answer and its ETag itself (an embedded
+// database, a dashboard tile): null when `tag` still names the answer.
+export async function apiWithTag<T = Record<string, unknown>>(url: string, tag?: string | null, headers: Record<string, string> = {}): Promise<{ data: T; tag: string | null } | null> {
+  if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
+  const r = await serverFetch(tr, url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(tag ? { "If-None-Match": tag } : {}) } });
+  if (r.status === 304 && tag) {
+    noticeBuild(r.headers);
+    return null;
+  }
+  return { data: await readAnswer<T>(r, url, undefined), tag: r.headers.get("ETag") };
+}
 export async function api<T = Record<string, unknown>>(
   url: string,
   body?: unknown,
