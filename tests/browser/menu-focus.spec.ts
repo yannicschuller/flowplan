@@ -65,3 +65,70 @@ test("letting go of the mouse over a menu that just opened as a sheet chooses no
   await menu.getByRole("menuitemradio", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en", { timeout: 30_000 });
 });
+
+// The menus of the page tree, of a favourite record and of a dashboard tile:
+// the marked entry shows by a line, not by its grey alone, Escape leads back
+// to the row, and a choice says which one holds.
+test("the sidebar's menus and a tile's menu work by keyboard", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
+  const tag = `${Date.now()}`;
+  const db = (await command({ action: "page.create", ...where, title: `Kunden ${tag}`, kind: "database" })).id as string;
+  const row = (await command({ action: "row.create", pageId: db, cells: { title: `Meier ${tag}` } })).id as string;
+  await command({ action: "favorite.row", pageId: db, rowId: row, value: true });
+  const dashboard = (await command({ action: "page.create", ...where, title: `Übersicht ${tag}`, kind: "dashboard" })).id as string;
+  await command({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "count", type: "number", size: "small", source: db, aggregate: "count" }] });
+  await page.goto(`/#page=${dashboard}`);
+
+  // A page in the tree.
+  const entry = page.locator(`aside.sidebar [data-tree-id="${dashboard}"]`);
+  await expect(entry).toBeVisible({ timeout: 30_000 });
+  await entry.focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  const marked = menu.locator("[data-highlighted]");
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveCSS("outline-style", "solid");
+  await expect(marked).toHaveCSS("outline-width", "2px");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(entry).toBeFocused();
+
+  // The tile's sizes: a choice, the current one checked and not greyed out.
+  await page.locator(".dashboard").getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  const tile = page.getByRole("button", { name: "Kachel-Menü", exact: true });
+  await tile.click();
+  await expect(menu.getByRole("menuitemradio", { name: "Klein", exact: true })).toBeChecked();
+  await expect(menu.getByRole("menuitemradio", { name: "Klein", exact: true })).toBeEnabled();
+  await menu.getByRole("menuitemradio", { name: "Groß", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await tile.click();
+  await expect(menu.getByRole("menuitemradio", { name: "Groß", exact: true })).toBeChecked();
+  await expect(menu.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // A favourite record has the app's menu, not the browser's.
+  const favourite = page.locator("#favorites-list").getByRole("link", { name: `Eintrag Meier ${tag}` });
+  await favourite.click({ button: "right" });
+  await expect(page.getByRole("menu", { name: `Aktionen für Meier ${tag}` })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Aus Favoriten entfernen", exact: true }).click();
+  await expect(favourite).toHaveCount(0);
+  await expect
+    .poll(async () => JSON.stringify((await (await page.request.get("/api/bootstrap")).json()).favoriteRows ?? []))
+    .not.toContain(row);
+  expect(errors).toEqual([]);
+});

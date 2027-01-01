@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 
 // A new block between existing ones (#261): the "+" beside the handle of
 // every kind of block (tables, images, formulas, columns) adds an empty
@@ -246,6 +247,7 @@ test("touch: the block menu adds a block below an image (#261)", async ({ page }
   await expect(editor.locator("img")).toBeVisible();
   await editor.locator("img").tap();
   await page.getByRole("button", { name: /^Blockaktionen: Bild/ }).tap();
+  await blockMenuLevel(page);
   await page.getByRole("menuitem", { name: "Block darunter einfügen", exact: true }).tap();
   await expect(page.locator(".slash-menu")).toBeVisible();
   await expect.poll(() => outline(page)).toEqual(["p:Start", "image", "p:/", "table", "p:Ende"]);

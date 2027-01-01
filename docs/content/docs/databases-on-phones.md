@@ -28,15 +28,15 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 
 - Ein Eintrag öffnet sich immer bildschirmfüllend – aus jeder Ansicht, aus verknüpften Datenbanken, **Meine Aufgaben**, der Suche und über Links {since=0.17.0}: oben eine schmale Leiste, darunter groß der Titel und die Eigenschaften als Zeilen einer Gruppe – links der Name, rechts der Wert. Tippen auf eine Zeile öffnet ihren Editor als Bereich vom unteren Rand (Status, Person, Tags …). Darunter folgt der Inhalt; die Leiste zum Formatieren erscheint erst, wenn du im Text schreibst.
 - In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa **3 von 24**. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht. Kommst du von woanders, führt Zurück wieder dorthin und **Zur Datenbank** zu den anderen Einträgen. {since=0.17.0}
-- **⋯** rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, Symbol und Cover, **Eigenschaften anordnen**, **Layout anpassen**, die Rechte, Export und Drucken sowie **In den Papierkorb**.
-- **Eigenschaften anordnen** zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet **Nach oben** und **Nach unten**. **Fertig** blendet die Griffe wieder aus.
+- **⋯** rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, **Duplizieren**, **Erinnern …**, **Verschieben nach …** und **Kopieren nach …**, ganz unten **In den Papierkorb**. **Mehr …** hat Export und Drucken, Symbol und Cover, die Rechte, **Eigenschaften anordnen** und **Layout anpassen**. Der Knopf **⋯** einer Karte öffnet dasselbe Menü. {since=0.18.0}
+- **Mehr … → Eigenschaften anordnen** zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet **Nach oben** und **Nach unten**. **Fertig** blendet die Griffe wieder aus.
 - **Datum:** Tippen auf ein Datum öffnet einen eigenen Bereich mit **Heute**, **Morgen**, **Nächste Woche** und **Kein Datum**, einem Kalender, dem Schalter **Uhrzeit** mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der **Erinnerung**. Jede Wahl gilt sofort; **Fertig** schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum.
 - Wer nur lesen darf, sieht die Werte ohne Editor; gesperrte Seiten und gesperrte Eigenschaften lassen sich auch hier nicht ändern.
 
 ## Wischen auf Karten {since=0.14.0}
 
 - **Nach rechts:** Der Eintrag ist erledigt – die Checkbox „Erledigt“ wird angehakt (ist sie schon angehakt, wird der Haken entfernt). Ohne Checkbox springt der Status zur nächsten Option. **Rückgängig** in der Meldung nimmt das zurück.
-- **Nach links:** **Verschieben**, **Duplizieren** und **Löschen** erscheinen hinter der Karte. Gelöschte Einträge holt **Rückgängig** zurück.
+- **Nach links:** **Verschieben**, **Duplizieren** und **In den Papierkorb** erscheinen hinter der Karte. Gelöschte Einträge holt **Rückgängig** zurück.
 - Nur seitliches Wischen zählt: Wer nach oben oder unten scrollt, löst nichts aus. In den Apps gibt es dazu eine kurze Vibration.
 - Ohne Wischen geht dasselbe über das Menü **⋯** jeder Karte; dort wählst du mit **Status ändern …** auch jeden anderen Status. {since=0.17.0}
 
@@ -50,7 +50,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 ## Mehrere Einträge auswählen {since=0.14.0}
 
 - Lang auf eine Karte drücken wählt sie aus; danach wählt ein Tippen weitere Karten aus oder ab.
-- Unten erscheint eine Leiste: **Status**, **Person** und **Datum** setzen einen Wert für alle ausgewählten Einträge, **Verschieben** bringt sie in eine andere Datenbank, **Löschen** legt sie in den Papierkorb. Das ✕ hebt die Auswahl auf.
+- Unten erscheint eine Leiste: **Status**, **Person** und **Datum** setzen einen Wert für alle ausgewählten Einträge, **Verschieben** bringt sie in eine andere Datenbank, **In den Papierkorb** löscht sie. Das ✕ hebt die Auswahl auf.
 
 ## Gruppen einklappen {since=0.14.0}
 
@@ -74,6 +74,6 @@ Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einer Check
 - Ganz oben die Karten, die Tabelle oder die Liste nach unten ziehen: Ein runder Pfeil kommt mit, und lässt du hinter der Schwelle los, lädt die Datenbank neu. Posteingang und **Meine Aufgaben** gehen genauso. Bei reduzierten Bewegungen folgt der Pfeil dem Finger nicht.
 - Das **⋯** einer Karte und das Menü nach langem Drücken öffnen als Blatt von unten mit Griff, Titel und **Schließen**; nach unten wischen schließt es.
 - In der Tabelle öffnet ein Datum seinen Editor als Bereich vom unteren Rand mit dem Namen der Eigenschaft, nicht mehr als kleines Feld neben der Zelle.
-- **Speichern** beim Schnell hinzufügen sowie **Erledigt** und **Löschen** im **⋯** einer Karte geben dieselbe kurze Vibration wie das Wischen.
+- **Speichern** beim Schnell hinzufügen sowie **Erledigt** und **In den Papierkorb** im **⋯** einer Karte geben dieselbe kurze Vibration wie das Wischen.
 
 Mehr zu den Ansichten: [Ansichten](/views). Zu den Apps: [Apps für iPhone, iPad und Android](/mobile-apps).

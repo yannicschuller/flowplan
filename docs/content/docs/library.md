@@ -10,7 +10,7 @@ Für Wissen mit Hunderten Seiten – Handbücher, Richtlinien, Dokumentation –
 
 ## Bereich als Bibliothek {since=0.10.0}
 
-Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek**: `…` neben dem Bereich → **Bereich bearbeiten …** → **Als Bibliothek anzeigen**. Eine zweite Ordnung gibt es nicht: Die Seiten oben im Bereich sind die **Bücher**, ihre Unterseiten die **Kapitel**, deren Unterseiten die **Seiten**.
+Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek**: `…` neben dem Bereich → **Bereichseinstellungen …** → **Als Bibliothek anzeigen**. Eine zweite Ordnung gibt es nicht: Die Seiten oben im Bereich sind die **Bücher**, ihre Unterseiten die **Kapitel**, deren Unterseiten die **Seiten**.
 
 - **Seitenleiste:** Der Bereich bleibt zugeklappt. Ein Klick auf seinen Namen öffnet die Bibliothek, der Pfeil davor klappt den Seitenbaum auf und zu, zum Umsortieren. {since=0.18.0}
 - **Übersicht:** Jedes Buch ist eine Kachel mit Symbol, Cover, Zahl der Seiten und letzter Bearbeitung, in der Reihenfolge des Seitenbaums. Ein Klick zeigt das Inhaltsverzeichnis mit zuklappbaren Kapiteln, **Lesen beginnen** und **Weiterlesen** (die Seite des Buchs, die du zuletzt geöffnet hast).

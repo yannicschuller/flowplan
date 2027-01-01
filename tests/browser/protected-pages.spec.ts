@@ -30,7 +30,7 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.prepare("UPDATE documents SET html=?,state=NULL WHERE page_id=?").run("<p>Geheimer Inhalt der Seite</p>", id);
   db.close();
-  // The space's protection password (also in "Bereich verwalten").
+  // The space's protection password (also in "Bereichseinstellungen").
   await command({ action: "protection.set", spaceId, password: "geheim-und-lang", current: "geheim-und-lang" });
 
   await page.goto(`/#page=${id}`);

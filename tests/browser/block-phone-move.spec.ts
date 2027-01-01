@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 import { menuLevel } from "./page-top-bar";
 
-// Moving blocks on a phone (#1315): Up/Down in the block menu keep the sheet
+// Moving blocks on a phone (#1315): Up/Down under "Verschieben" keep the sheet
 // open (several steps in a row), "Verschieben nach …" lists every place of
 // the page, and "Blöcke anordnen" shows the page's blocks as rows to move
 // with ↑/↓ or by holding and dragging a grip – each move one undo step.
@@ -38,6 +39,7 @@ test("phone: Up and Down keep the block menu open for the next step", async ({ p
   page.on("pageerror", (e) => errors.push(e.message));
   const { f, editor, order } = await open(page, "Nach unten");
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).tap();
+  await blockMenuLevel(page, "Verschieben");
   const down = page.getByRole("menuitem", { name: "Nach unten", exact: true });
   await down.tap();
   await expect(order()).toHaveText(["Ziele", "Bravo", "Alpha", "Charlie", "Delta"]);
@@ -56,6 +58,7 @@ test("phone: “Move to …” lists every place of the page", async ({ page }, 
   test.skip(info.project.name !== "mobile", "Phones only.");
   const { f, order } = await open(page, "Verschieben nach");
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Delta", exact: true }).tap();
+  await blockMenuLevel(page, "Verschieben");
   await page.getByRole("menuitem", { name: "Verschieben nach …", exact: true }).tap();
   // The top, below every other block (not below its neighbour above: that
   // is where it is), no "end" for the last block.

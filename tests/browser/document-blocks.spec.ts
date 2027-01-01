@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 import { wholeBar } from "./phone-bar";
 import { pageErrors, touchDrag } from "./engines";
 async function fixture(page: Page, title: string, kind = "document") {
@@ -115,6 +116,7 @@ test("block handles drag with mouse or touch, bulk actions preserve content and 
   await page
     .getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true })
     .click();
+  await blockMenuLevel(page);
   await page
     .getByRole("menuitem", { name: "Mehrere auswählen", exact: true })
     .click();
@@ -245,8 +247,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
   await entry
     .getByRole("button", { name: "Blockaktionen: Absatz · First", exact: true })
     .click();
-  // With a mouse, moving is in the "Verschieben" flyout (#238).
-  if (info.project.name !== "mobile") await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+  await blockMenuLevel(page, "Verschieben");
   await page.getByRole("menuitem", { name: "Nach unten", exact: true }).click();
   // On phones the sheet stays open for the next step (#1315).
   if (info.project.name === "mobile") await page.locator(".block-menu-sheet").getByRole("button", { name: "Schließen", exact: true }).click();
@@ -295,7 +296,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
       name: "Blockaktionen: Absatz · First",
       exact: true,
     });
-    if (info.project.name !== "mobile") await guest.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+    await blockMenuLevel(guest, "Verschieben");
     await guest.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
     // On phones the sheet stays open for the next step (#1315).
     const closeSheet = async () => {
@@ -316,7 +317,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
     await expect(
       guest.getByRole("menuitem", { name: "Duplizieren", exact: true }),
     ).toBeDisabled();
-    if (info.project.name !== "mobile") await guest.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+    await blockMenuLevel(guest, "Verschieben");
     await guest.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
     await closeSheet();
     await guest
@@ -383,6 +384,7 @@ test("block selections track remote edits and a remote transaction cancels an ac
   await page
     .getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true })
     .click();
+  await blockMenuLevel(page);
   await page
     .getByRole("menuitem", { name: "Mehrere auswählen", exact: true })
     .click();

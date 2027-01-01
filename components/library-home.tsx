@@ -114,8 +114,8 @@ export default function LibraryHome({
           icon={<Books />}
           title={t("Noch keine Regale", "No shelves yet")}
           text={t(
-            "Stelle einen Bereich unter „Bereich bearbeiten …“ auf „Als Bibliothek anzeigen“: Er wird hier ein Regal, seine Seiten oben im Bereich sind die Bücher.",
-            "Switch a space to “Show as library” in “Edit space …”: it becomes a shelf here, the pages at the top of the space are its books.",
+            "Stelle einen Bereich unter „Bereichseinstellungen …“ auf „Als Bibliothek anzeigen“: Er wird hier ein Regal, seine Seiten oben im Bereich sind die Bücher.",
+            "Switch a space to “Show as library” in “Space settings …”: it becomes a shelf here, the pages at the top of the space are its books.",
           )}
         />
       )}

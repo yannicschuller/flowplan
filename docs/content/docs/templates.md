@@ -135,7 +135,7 @@ Eine Vorlage kann keine eigene Datenbank enthalten, wohl aber eine [verknüpfte 
 
 ### Vorlage auf einen bestehenden Eintrag anwenden
 
-Im Menü **…** eines geöffneten Eintrags oder per Rechtsklick auf eine Zeile wählst du **Vorlage anwenden …**, dann die Vorlage und was mit dem vorhandenen Inhalt geschieht:
+Im Menü **…** eines geöffneten Eintrags oder per Rechtsklick auf eine Zeile wählst du **Mehr → Vorlage anwenden …** {since=0.18.0}, dann die Vorlage und was mit dem vorhandenen Inhalt geschieht:
 
 - **Nur anwenden, wenn der Inhalt leer ist** – hat der Eintrag schon Text, sagt Flowplan das und ändert nichts.
 - **Unten anhängen** – der Text der Vorlage kommt unter den vorhandenen Text.

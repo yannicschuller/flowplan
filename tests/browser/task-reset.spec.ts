@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel, closeBlockMenu } from "./block-menu";
 
 // All tasks of a checklist at once (#309): "Alle als offen markieren" and
 // "Alle abhaken" in the block handle menu (the whole checklist of a task,
@@ -88,28 +89,34 @@ test("the handle menu marks a whole checklist as open, one undo brings it back, 
 
   // From a nested task: the whole checklist, the other list stays.
   await openHandleMenu(page, "Socken", mobile);
+  await blockMenuLevel(page);
   await press(page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true }));
   await expect.poll(() => states(page, [...TRIP, "Anderes"])).toEqual({ Pass: " ", Koffer: " ", Socken: " ", Hemden: " ", Ticket: " ", Anderes: "x" });
 
   // Nothing left to reset: greyed out.
   await openHandleMenu(page, "Ticket", mobile);
+  await blockMenuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true })).toBeDisabled();
   await expect(page.getByRole("menuitem", { name: "Alle abhaken", exact: true })).toBeEnabled();
-  await page.keyboard.press("Escape");
+  await closeBlockMenu(page);
   await expect(page.getByRole("menuitem", { name: "Alle abhaken", exact: true })).toHaveCount(0);
 
   await undo(page, mobile);
   await expect.poll(() => states(page, TRIP)).toEqual(before);
 
   await openHandleMenu(page, "Pass", mobile);
+  await blockMenuLevel(page);
   await press(page.getByRole("menuitem", { name: "Alle abhaken", exact: true }));
   await expect.poll(() => states(page, TRIP)).toEqual({ Pass: "x", Koffer: "x", Socken: "x", Hemden: "x", Ticket: "x" });
   await openHandleMenu(page, "Pass", mobile);
+  await blockMenuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Alle abhaken", exact: true })).toBeDisabled();
   // Not offered for a block without tasks.
-  await page.keyboard.press("Escape");
+  await closeBlockMenu(page);
   await openHandleMenu(page, "Reise", mobile);
   await expect(page.getByRole("menuitem", { name: "Umwandeln in …" })).toBeVisible();
+  await blockMenuLevel(page);
+  await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -120,11 +127,13 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
   const editor = await setup(page);
   if (mobile) {
     await openHandleMenu(page, "Koffer", true);
+    await blockMenuLevel(page);
     await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();
     await page.getByRole("checkbox", { name: /· Ticket$/ }).tap();
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Blöcke" });
     await expect(bar).toContainText("2 Blöcke");
     await bar.getByRole("button", { name: "Weitere Aktionen" }).tap();
+    await blockMenuLevel(page);
     await page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true }).tap();
     await bar.getByRole("button", { name: "Fertig" }).tap();
   } else {
@@ -134,6 +143,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("/");
     await expect(page.getByRole("menu", { name: "2 Blöcke" })).toBeVisible();
+    await blockMenuLevel(page);
     await page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true }).click();
   }
   // Pass (not chosen) stays done.
@@ -141,6 +151,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
   // Once more: nothing left to reset in them, ticking all is offered.
   if (mobile) {
     await openHandleMenu(page, "Koffer", true);
+    await blockMenuLevel(page);
     await page.getByRole("menuitem", { name: "Mehrere auswählen", exact: true }).tap();
     await page.getByRole("checkbox", { name: /· Ticket$/ }).tap();
     await page.getByRole("toolbar", { name: "Ausgewählte Blöcke" }).getByRole("button", { name: "Weitere Aktionen" }).tap();
@@ -150,6 +161,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("/");
   }
+  await blockMenuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Alle als offen markieren", exact: true })).toBeDisabled();
   await tapOrClick(mobile)(page.getByRole("menuitem", { name: "Alle abhaken", exact: true }));
   await expect.poll(() => states(page, [...TRIP, "Anderes"])).toEqual({ Pass: "x", Koffer: "x", Socken: "x", Hemden: "x", Ticket: "x", Anderes: "x" });

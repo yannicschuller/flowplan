@@ -385,6 +385,12 @@ label.hit-check {
       .hit-check,
       .home-customize,
       .inline-comment-tools > .button,
+      .password-toggle,
+      .language-switch,
+      .legal-footer a,
+      .icon-color,
+      .survey-accents button,
+      .meeting-add-person,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     )::after {
@@ -396,6 +402,11 @@ label.hit-check {
       .hit-check,
       .home-customize,
       .inline-comment-tools > .button,
+      .language-switch,
+      .legal-footer a,
+      .icon-color,
+      .survey-accents button,
+      .meeting-add-person,
       .row-document-heading > :is(.icon-button, .button),
       .document-editor ul[data-type="taskList"] > li > label
     ) {
@@ -1966,4 +1977,126 @@ label.hit-check {
 .slash-menu-in-sheet > .slash-menu-list {
   overflow: visible;
   padding-inline: 0;
+}
+
+/* ===== Small controls of dialogs, menus and messages (#2029): 44 px for a
+   finger. An area (::after) where there is room, else the real size. ===== */
+@media (pointer: coarse) {
+  /* The message: × and its action, each up to the edge and the other. */
+  .toast :is(.icon-button, .toast-action) {
+    position: relative;
+  }
+  .toast .icon-button::after {
+    content: "";
+    position: absolute;
+    inset: -11px -12px -11px -9px;
+  }
+  .toast .toast-action::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
+  }
+  .segmented:not(.record-feed-switch, .record-comment-kind) > :is(label, button) {
+    min-height: var(--control-touch);
+  }
+  .segmented:not(.record-feed-switch, .record-comment-kind) > button {
+    min-width: var(--control-touch);
+  }
+  .icon-tabs {
+    flex-wrap: wrap;
+  }
+  .icon-tabs .chip,
+  .cover-tabs .cover-tab {
+    min-height: var(--control-touch);
+  }
+  /* 32 px with 12 px between: their areas touch. */
+  .icon-colors {
+    gap: var(--space-3);
+    padding-block: 6px;
+  }
+  .icon-color {
+    width: 32px;
+    height: 32px;
+  }
+  .color-swatches {
+    grid-template-columns: repeat(5, var(--control-touch));
+  }
+  .color-swatches .color-swatch {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .toolbar-more .color-swatches {
+    grid-template-columns: repeat(auto-fill, minmax(var(--control-touch), 1fr));
+  }
+  .toolbar-more .color-swatches .color-swatch {
+    width: auto;
+    height: var(--control-touch);
+  }
+  /* The people of a meeting: room between the chips for their areas. */
+  .meeting-meta {
+    gap: 20px var(--space-3);
+    margin-block: var(--space-1);
+  }
+  .meeting-person button {
+    position: relative;
+  }
+  .meeting-person button::after {
+    content: "";
+    position: absolute;
+    inset: -16px -6px -16px -26px;
+  }
+  .meeting-date input[type="date"] {
+    inset: -10px 0 auto;
+    height: var(--control-touch);
+    min-height: 0;
+  }
+  .meeting-tabs button {
+    min-height: var(--control-touch);
+  }
+  .meeting-bar-button {
+    height: var(--control-touch);
+  }
+  /* The survey builder: up, down and delete go below a title they would
+     leave no room for. */
+  .survey-outline li {
+    flex-wrap: wrap;
+  }
+  .survey-outline-item {
+    flex-basis: 160px;
+    min-height: var(--control-touch);
+  }
+  .survey-outline-actions {
+    margin-left: auto;
+  }
+  .survey-outline-actions .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .survey-accents {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding-block: 7px;
+  }
+  /* The answers of a public form. */
+  .form-scale button {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .form-question .rating-input {
+    flex-wrap: wrap;
+  }
+  .form-question .rating-input button {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .login-footer-links,
+  .legal-footer:has(.legal-footer-note) {
+    row-gap: var(--space-7);
+  }
+  .journal-month-picker {
+    width: min(330px, calc(100vw - 32px));
+  }
+  .task-due-popover:has(.task-repeat) {
+    max-width: min(322px, calc(100vw - 16px));
+  }
 }

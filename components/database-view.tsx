@@ -59,8 +59,10 @@ import { RowTimerButton, addTimerCopy, useRunningTimer } from "./row-timer";
 import { TIMER_VIEWS, timerButtonShown, viewTimerField } from "@/lib/view-timer";
 import { RecordGit } from "./record-git";
 import { IssueSyncChip } from "./issue-sync-database";
-import { RecordMenu, TransferDialog } from "./record-transfer";
+import { TransferDialog } from "./record-transfer";
+import { RecordContextMenu, RecordMoreMenu, type RecordMenuActions } from "./record-menu";
 import { openPageReminder } from "./page-reminder-open";
+import { haptic } from "@/lib/haptics";
 import { ApplyTemplateDialog } from "./apply-template";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { recordContentTip } from "@/lib/content-mark";
@@ -220,7 +222,7 @@ import type { AiSummaryTarget } from "./ai-summary";
 import { DuplicateHint } from "./related-pages";
 import { RecordLists } from "./record-lists";
 import { MarkdownRecordsImport } from "./markdown-records-import";
-import { DatabaseExportMenu, RecordExportMenu } from "./record-export";
+import { DatabaseExportMenu } from "./record-export";
 import { DatabaseImportMenu } from "./database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked, type ContactsData } from "./contacts";
 import { DeviceCalendarNotice, deviceLocked, type DeviceCalendarData } from "./device-calendar-notice";
@@ -293,11 +295,9 @@ import {
   ArrowsOutLineVertical,
   LockSimple,
   LockSimpleOpen,
-  UsersThree,
   Smiley,
   Image as ImageIcon,
   PencilSimple,
-  ArrowsOutLineHorizontal,
   BookOpen,
   Copy,
   CopySimple,
@@ -310,7 +310,6 @@ import {
   TrayArrowDown,
   GearSix,
   Columns,
-  ArrowsDownUp,
   Repeat,
   PushPin,
   EnvelopeSimple,
@@ -1473,7 +1472,11 @@ function DatabaseViewBody({
   async function addDoneProperty() {
     await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done||state"), type: "checkbox" }]);
   }
-  // Duplicate or delete the records of the right-click menu.
+  // The open record's last words belong to its copy, and move with it.
+  const saveOpenRecord = async (rowIds: string[]) => {
+    if (rowId && rowIds.includes(rowId)) await flushOpenDocuments().catch(() => {});
+  };
+  // Duplicate or delete the records of a record's menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
     const list = data.rows.filter((r) => rowIds.includes(r.id));
     // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
@@ -1481,9 +1484,14 @@ function DatabaseViewBody({
     if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
+    else await saveOpenRecord(rowIds);
     const result = await act({ action: "rows.bulk", operation, rows: list.map((r) => ({ id: r.id, version: r.version })) });
     if (result) {
       setSelection(new Map());
+      const [copy] = (result as { ids?: string[] }).ids || [];
+      // From the open record its copy is not to be seen.
+      if (operation === "duplicate" && copy && list.length === 1 && list[0].id === rowId)
+        showToast({ text: t("1 Eintrag dupliziert.", "1 record duplicated."), action: { label: t("Öffnen", "Open"), run: () => setRowId(copy) } });
       // The workspace offers "Rückgängig" for the deletion itself.
       if ((list.length > 1 || operation === "delete") && !undoShownSince(since))
         showToast({
@@ -1501,6 +1509,7 @@ function DatabaseViewBody({
   async function duplicateBelow(rowId: string) {
     const row = data.rows.find((r) => r.id === rowId);
     if (!row) return;
+    await saveOpenRecord([rowId]);
     const result = (await act({ action: "rows.bulk", operation: "duplicate", asSubRecord: true, rows: [{ id: row.id, version: row.version }] })) as { ids?: string[] } | null;
     if (result?.ids?.[0]) setRowId(result.ids[0]);
   }
@@ -1845,12 +1854,74 @@ function DatabaseViewBody({
   }
   const canManageAccess = (row: Row) =>
     editable && (data.role === "owner" || row.created_by === userId);
-  // The record's header: open as a page, favorite, permissions, layout.
+  // What a record's menu does (components/record-menu.tsx), wherever it opens.
+  const recordMenuActions = (row: Row): RecordMenuActions => {
+    const name = cellText(row.cells[fields[0]?.id || "title"]);
+    const title = name || t("Ohne Titel", "Untitled");
+    const writes = rowEditable(row) && !page.locked;
+    const creates = editable && !page.locked;
+    return {
+      duplicate: creates ? () => void recordsAction([row.id], "duplicate") : undefined,
+      duplicateBelow: creates && subtaskParent && !lockedFields.has(subtaskParent.id) ? () => void duplicateBelow(row.id) : undefined,
+      remind: () => openPageReminder({ pageId: page.id, rowId: row.id, title: name }),
+      move: writes ? () => setTransfer({ rowIds: [row.id], mode: "move" }) : undefined,
+      copy: () => setTransfer({ rowIds: [row.id], mode: "copy" }),
+      exports: { pageId: page.id, rowId: row.id, title: name || t("Eintrag", "Record"), onError },
+      qr: () => setRecordQr({ id: row.id, title }),
+      applyTemplate: writes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+      toPage: writes ? () => setToPage(row.id) : undefined,
+      unschedule: unschedulable(row.id) || undefined,
+      remove: writes ? () => void recordsAction([row.id], "delete") : undefined,
+    };
+  };
+  // The open record: what needs it open comes on top; while reading nothing
+  // changes it (#1837), back to editing first.
+  const openRecordMenu = (row: Row, printRoot: string): RecordMenuActions => {
+    const actions = recordMenuActions(row);
+    const reading = rowReading(row);
+    return {
+      ...actions,
+      ...(reading ? { move: undefined, applyTemplate: undefined, unschedule: undefined } : {}),
+      exports: { ...actions.exports!, printRoot: () => document.querySelector<HTMLElement>(printRoot) },
+      suggestTitle:
+        rowEditable(row) && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
+          ? () => setTitleSuggest(row.id)
+          : undefined,
+      access: canManageAccess(row) ? { on: accessOpen, run: () => toggleRecordPanel("access") } : undefined,
+      layout: editable && allowFieldChanges ? { on: layoutOpen, run: () => toggleRecordPanel("layout") } : undefined,
+      remove:
+        actions.remove && !reading
+          ? () => {
+              // Gone at once; "Rückgängig" in the toast brings it back.
+              closeRecord();
+              void act({ action: "row.delete", rowId: row.id });
+            }
+          : undefined,
+    };
+  };
+  // A right click, on one record or on several selected ones.
+  const contextMenuActions = (rowIds: string[]): RecordMenuActions => {
+    const row = rowIds.length === 1 && data.rows.find((r) => r.id === rowIds[0]);
+    if (row) return { ...recordMenuActions(row), open: (mode) => openRecordAs(row.id, mode), opensOneWay: phoneLayout };
+    const all = editable && writableIds(rowIds);
+    return {
+      count: rowIds.length,
+      duplicate: editable ? () => void recordsAction(rowIds, "duplicate") : undefined,
+      move: all ? () => setTransfer({ rowIds, mode: "move" }) : undefined,
+      copy: () => setTransfer({ rowIds, mode: "copy" }),
+      qr: () => setQrLabels({ rowIds }),
+      remove: all ? () => void recordsAction(rowIds, "delete") : undefined,
+    };
+  };
+  const toggleRecordPanel = (panel: "access" | "layout") => {
+    setAccessOpen((open) => panel === "access" && !open);
+    setLayoutOpen((open) => panel === "layout" && !open);
+  };
+  // The record's header: the rarer actions wait in its menu.
   const recordActions = (row: Row) => {
     const starred = favoriteRows.some((f) => f.rowId === row.id);
     const access = row.access || "inherit";
-    const AccessIcon =
-      access === "inherit" ? UsersThree : access === "private" ? LockSimple : LockSimpleOpen;
+    const AccessIcon = access === "private" ? LockSimple : LockSimpleOpen;
     const backLabel = t(`Zurück zur Ansicht „${t(recordOpenLabels[viewRecordMode])}“`, `Back to “${t(recordOpenLabels[viewRecordMode])}”`);
     // The record as a page of its own (#231): a real link, so it also
     // opens in a new tab or window.
@@ -1908,23 +1979,6 @@ function DatabaseViewBody({
             onClick={() => setRowId(row.id, undefined, undefined, "side")}
           >
             <SidebarSimple size={17} />
-          </button>
-        )}
-        {recordMode === "full" && (
-          <button
-            type="button"
-            className={`icon-button${recordFullWidth ? " active" : ""}`}
-            aria-pressed={recordFullWidth}
-            aria-label={t("Volle Breite", "Full width")}
-            title={
-              allWide
-                ? t("Volle Breite – deine Einstellung „Seiten in voller Breite anzeigen“ ist an", "Full width – your setting “Show pages at full width” is on")
-                : t("Volle Breite", "Full width")
-            }
-            disabled={allWide}
-            onClick={toggleRecordWide}
-          >
-            <ArrowsOutLineHorizontal size={17} />
           </button>
         )}
         <span className="modal-heading-divider" aria-hidden="true" />
@@ -1986,52 +2040,32 @@ function DatabaseViewBody({
             <Sparkle size={17} />
           </button>
         )}
-        <RecordExportMenu
-          pageId={page.id}
-          rowId={row.id}
-          title={cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record")}
-          printRoot={() => document.querySelector<HTMLElement>(pageRecord ? ".record-page .row-detail" : ".modal .row-detail")}
-          onError={onError}
-          onToPage={editable && row.role !== "viewer" ? () => setToPage(row.id) : undefined}
-          onApplyTemplate={editable && row.role !== "viewer" && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
-          onQr={() => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
-          onSuggestTitle={
-            editable && row.role !== "viewer" && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
-              ? () => setTitleSuggest(row.id)
-              : undefined
-          }
+        <RecordMoreMenu
+          actions={{
+            ...openRecordMenu(row, pageRecord ? ".record-page .row-detail" : ".modal .row-detail"),
+            fullWidth:
+              recordMode === "full"
+                ? {
+                    on: recordFullWidth,
+                    run: toggleRecordWide,
+                    disabled: allWide,
+                    title: allWide ? t("Volle Breite – deine Einstellung „Seiten in voller Breite anzeigen“ ist an", "Full width – your setting “Show pages at full width” is on") : undefined,
+                  }
+                : undefined,
+          }}
         />
-        {canManageAccess(row) && (
+        {/* Only where it is restricted: that has to be seen. */}
+        {canManageAccess(row) && access !== "inherit" && (
           <button
             type="button"
-            className={`icon-button record-access-button${access !== "inherit" ? " restricted" : ""}`}
+            className="icon-button record-access-button restricted"
             aria-expanded={accessOpen}
             aria-label={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
             title={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
-            onClick={() => {
-              setAccessOpen((v) => !v);
-              setLayoutOpen(false);
-            }}
+            onClick={() => toggleRecordPanel("access")}
           >
             <AccessIcon size={17} />
-            {access !== "inherit" && (
-              <span>{access === "private" ? t("Privat", "Private") : t("Nur lesen", "Read only")}</span>
-            )}
-          </button>
-        )}
-        {editable && allowFieldChanges && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-expanded={layoutOpen}
-            aria-label={t("Layout anpassen", "Adjust layout")}
-            title={t("Layout anpassen", "Adjust layout")}
-            onClick={() => {
-              setLayoutOpen((v) => !v);
-              setAccessOpen(false);
-            }}
-          >
-            <SlidersHorizontal size={17} />
+            <span>{access === "private" ? t("Privat", "Private") : t("Nur lesen", "Read only")}</span>
           </button>
         )}
       </>
@@ -2064,60 +2098,16 @@ function DatabaseViewBody({
         ? [{ id: "share", icon: <ShareNetwork size={22} />, label: t("Teilen", "Share"), run: () => setShareRecord({ id: row.id, title }) }]
         : []),
     ];
-    const open: SheetAction[] = [
-      ...(changes
-        ? [{ id: "reading", icon: <BookOpen size={18} />, label: t("Lesemodus", "Reading mode"), active: rowReading(row), run: () => toggleRecordReading(row) }]
-        : []),
-      ...(aiSummarize !== "hidden"
-        ? [
-            {
-              id: "summary",
-              icon: <Sparkle size={18} />,
-              label: t("Mit KI zusammenfassen", "Summarise with AI"),
-              disabled: aiSummarize !== "ok",
-              run: () => setAiSummary({ pageId: page.id, rowId: row.id, title, kind: "record" }),
-            },
-          ]
-        : []),
-    ];
-    const look: SheetAction[] = changes
-      ? [
-          // Icon and cover not while reading (#1836).
-          ...(rowReading(row) ? [] : [
-          { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
-          { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
-          ]),
-          ...(allowFieldChanges
-            ? [
-                { id: "arrange", icon: <ArrowsDownUp size={18} />, label: t("Eigenschaften anordnen", "Arrange properties"), active: phoneArrange, run: () => setPhoneArrange((v) => !v) },
-                {
-                  id: "layout",
-                  icon: <SlidersHorizontal size={18} />,
-                  label: t("Layout anpassen", "Adjust layout"),
-                  active: layoutOpen,
-                  run: () => {
-                    setLayoutOpen((v) => !v);
-                    setAccessOpen(false);
-                  },
-                },
-              ]
-            : []),
-          ...(canManageAccess(row)
-            ? [
-                {
-                  id: "access",
-                  icon: <UsersThree size={18} />,
-                  label: t("Rechte des Eintrags", "Record permissions"),
-                  active: accessOpen,
-                  run: () => {
-                    setAccessOpen((v) => !v);
-                    setLayoutOpen(false);
-                  },
-                },
-              ]
-            : []),
-        ]
-      : [];
+    const reading = rowReading(row);
+    const actions: RecordMenuActions = {
+      ...openRecordMenu(row, ".modal .row-detail"),
+      reading: changes ? { on: reading, run: () => toggleRecordReading(row) } : undefined,
+      summarize: aiSummarize !== "hidden" ? { disabled: aiSummarize !== "ok", run: () => setAiSummary({ pageId: page.id, rowId: row.id, title, kind: "record" }) } : undefined,
+      // Icon and cover not while reading (#1836).
+      icon: changes && !reading ? { set: !!row.icon, run: () => setRowIconPicker(true) } : undefined,
+      cover: changes && !reading ? { set: !!row.cover, run: () => setRowCoverPicker(true) } : undefined,
+      arrange: changes && allowFieldChanges ? { on: phoneArrange, run: () => setPhoneArrange((v) => !v) } : undefined,
+    };
     return (
       <>
         {stepPosition && stepPosition.total > 1 && (
@@ -2128,39 +2118,7 @@ function DatabaseViewBody({
             onNext={stepNext}
           />
         )}
-        <PhoneRecordMenu
-          title={title}
-          quick={quick}
-          groups={[open, look]}
-          exportProps={{
-            pageId: page.id,
-            rowId: row.id,
-            title,
-            printRoot: () => document.querySelector<HTMLElement>(".modal .row-detail"),
-            onError,
-            onToPage: changes ? () => setToPage(row.id) : undefined,
-            onApplyTemplate: changes && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
-            onQr: () => setRecordQr({ id: row.id, title }),
-            onSuggestTitle:
-              changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
-                ? () => setTitleSuggest(row.id)
-                : undefined,
-          }}
-          danger={
-            rowEditable(row) && !rowReading(row)
-              ? {
-                  id: "delete",
-                  icon: <Trash size={18} />,
-                  label: t("In den Papierkorb", "Move to trash"),
-                  run: () => {
-                    // Gone at once; "Rückgängig" in the toast brings it back.
-                    closeRecord();
-                    void act({ action: "row.delete", rowId: row.id });
-                  },
-                }
-              : null
-          }
-        />
+        <PhoneRecordMenu title={title} quick={quick} actions={actions} />
       </>
     );
   };
@@ -5390,8 +5348,8 @@ function DatabaseViewBody({
                   value={r.cells[f.id]}
                   members={members}
                   related={related}
-                  // A multi-select's search stays open for more (#423), several people (#535) and linked records (#1941) too.
-                  onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
+                  // A multi-select's search stays open for more (#423), several people (#535), linked records (#1941) and a checklist too.
+                  onChange={(v, from) => updateCell(r, f, v, from, f.type === "checklist" || (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
                   keepRequired={requiredIn(f, r.cells, fields)}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
@@ -5576,7 +5534,12 @@ function DatabaseViewBody({
       ));
   }
   function phoneCard(r: Row, groupKey?: string) {
-    const canChange = rowEditable(r) && !phoneLocked;
+    const menu = recordMenuActions(r);
+    // Deleting ticks in the hand (lib/haptics.ts).
+    const remove = menu.remove && (() => {
+      haptic("warning");
+      void act({ action: "row.delete", rowId: r.id });
+    });
     return (
       <PhoneCard
         key={r.id}
@@ -5590,12 +5553,8 @@ function DatabaseViewBody({
         docked={dockedId === r.id}
         primary={phonePrimary(r)}
         status={phoneStatus(r)}
-        actions={cardActions(t, {
-          move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
-          duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,
-          duplicateBelow: editable && !phoneLocked && subtaskParent && !lockedFields.has(subtaskParent.id) ? () => void duplicateBelow(r.id) : undefined,
-          remove: canChange ? () => void act({ action: "row.delete", rowId: r.id }) : undefined,
-        })}
+        actions={cardActions(t, { ...menu, remove })}
+        menu={{ ...menu, remove }}
         onOpen={() => setRowId(r.id)}
         onSelect={(on) => selectRow(r, on)}
       />
@@ -5778,9 +5737,28 @@ function DatabaseViewBody({
       </section>
     );
   }
+  // The database's ⋯; on phones pinned beside the row of tools.
+  function databaseTools() {
+    if (!editable) return null;
+    return (
+      <DatabaseTools
+        onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
+        // Not in an embedded view: the source database has it.
+        onCheckLinks={editable && data.sourceVersion === undefined && fields.some((f) => f.type === "url") ? () => setLinkCheck(true) : undefined}
+        page={page}
+        database={data.database}
+        members={members}
+        editable={editable}
+        act={act}
+        onTemplates={() => setManageTemplates(true)}
+        templates={data.rowTemplates}
+        databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
+      />
+    );
+  }
   // The toolbar's actions on the right (AI summary, export, import, new,
-  // tools); on phones with cards in the tools row.
-  function toolbarRightItems() {
+  // the ⋯); on phones with cards in the tools row, without the ⋯.
+  function toolbarRightItems(tools = true) {
     return (
       <>
           {aiSummarize !== "hidden" && (
@@ -5886,19 +5864,7 @@ function DatabaseViewBody({
                   {t("Neu", "New")}
                 </button>
               )}{" "}
-              <DatabaseTools
-                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
-                // Not in an embedded view: the source database has it.
-                onCheckLinks={editable && data.sourceVersion === undefined && fields.some((f) => f.type === "url") ? () => setLinkCheck(true) : undefined}
-                page={page}
-                database={data.database}
-                members={members}
-                editable={editable}
-                act={act}
-                onTemplates={() => setManageTemplates(true)}
-                templates={data.rowTemplates}
-                databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
-              />
+              {tools && databaseTools()}
             </>
           )}
       </>
@@ -5957,7 +5923,8 @@ function DatabaseViewBody({
               }
             : undefined
         }
-        extra={<span className="phone-tool-extra">{toolbarRightItems()}</span>}
+        extra={<span className="phone-tool-extra">{toolbarRightItems(false)}</span>}
+        pinned={databaseTools()}
         sheetBody={(sheet) =>
           sheet === "search" ? (
             <>
@@ -6377,6 +6344,12 @@ function DatabaseViewBody({
           ) : (
             <strong>{selectionRows.length} {t("ausgewählt", "selected")}</strong>
           )}
+          {/* With the whole view selected it stands beside the number. */}
+          {header.offer !== "all" && (
+            <button className="button compact" onClick={() => setSelection(new Map())}>
+              {t("Auswahl aufheben", "Clear selection")}
+            </button>
+          )}
           {tooManyRows && (
             <span className="bulk-toolbar-limit" role="status">
               {t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`)}
@@ -6427,13 +6400,7 @@ function DatabaseViewBody({
             title={selectionHint}
             onClick={() => setBulk("delete")}
           >
-            {t("Löschen", "Delete")}
-          </button>
-          <button
-            className="button compact"
-            onClick={() => setSelection(new Map())}
-          >
-            {t("Auswahl aufheben", "Clear selection")}
+            {t("In den Papierkorb", "Move to trash")}
           </button>
         </div>
       )}
@@ -10596,41 +10563,7 @@ function DatabaseViewBody({
             </Suspense>
           );
         })()}
-      {recordMenu && (
-        <RecordMenu
-          x={recordMenu.x}
-          y={recordMenu.y}
-          count={recordMenu.rowIds.length}
-          editable={editable}
-          changeable={writableIds(recordMenu.rowIds)}
-          onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
-          onDuplicate={() => void recordsAction(recordMenu.rowIds, "duplicate")}
-          onDuplicateBelow={subtaskParent && !lockedFields.has(subtaskParent.id) ? () => void duplicateBelow(recordMenu.rowIds[0]) : undefined}
-          onDelete={() => void recordsAction(recordMenu.rowIds, "delete")}
-          onTransfer={(mode) => setTransfer({ rowIds: recordMenu.rowIds, mode })}
-          onToPage={
-            editable && data.rows.find((r) => r.id === recordMenu.rowIds[0])?.role !== "viewer"
-              ? () => setToPage(recordMenu.rowIds[0])
-              : undefined
-          }
-          onApplyTemplate={
-            editable && data.rowTemplates?.length && data.rows.find((r) => r.id === recordMenu.rowIds[0])?.role !== "viewer"
-              ? () => setApplyTo(recordMenu.rowIds[0])
-              : undefined
-          }
-          onQr={() => {
-            const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
-            if (row) setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") });
-          }}
-          onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
-          onUnschedule={recordMenu.rowIds.length === 1 ? unschedulable(recordMenu.rowIds[0]) || undefined : undefined}
-          onRemind={() => {
-            const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
-            if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });
-          }}
-          onClose={() => setRecordMenu(null)}
-        />
-      )}
+      {recordMenu && <RecordContextMenu x={recordMenu.x} y={recordMenu.y} actions={contextMenuActions(recordMenu.rowIds)} onClose={() => setRecordMenu(null)} />}
       {recordQr && (
         <ItemQrDialog
           pageId={page.id}
@@ -10704,12 +10637,16 @@ function DatabaseViewBody({
           rowIds={transfer.rowIds}
           initialMode={transfer.mode}
           canMove={writableIds(transfer.rowIds)}
-          act={act}
+          act={async (b) => {
+            await saveOpenRecord(transfer.rowIds);
+            return act(b);
+          }}
           onClose={() => setTransfer(null)}
-          onDone={(message) => {
+          onDone={(message, mode) => {
             setTransfer(null);
             setSelection(new Map());
-            if (transfer.rowIds.includes(rowId || "")) setRowId(null);
+            // A copy leaves the open record open.
+            if (mode === "move" && transfer.rowIds.includes(rowId || "")) closeRecord();
             showToast({ text: message });
           }}
         />

@@ -126,6 +126,10 @@ export function unreadLineOlder(line: UnreadLine, messages: readonly ChatMessage
   return older.at ? older : line;
 }
 
+// How many messages of others came after `seq` (those below, while one reads
+// further up).
+export const countSince = (messages: readonly ChatMessage[], seq: number, me: string) => messages.filter((m) => !m.pending && m.seq > seq && m.seq < PENDING_SEQ && countsAsUnread(m, me)).length;
+
 // A day as the list's separators name it (local time).
 export function dayKey(ms: number) {
   const d = new Date(ms);

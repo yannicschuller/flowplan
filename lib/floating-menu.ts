@@ -2,7 +2,8 @@
 // (components/text-menu.tsx), a block's menu (components/document-block-
 // controls.tsx) and the "/" menu (components/editor.tsx) are components of
 // their own and open by mouse, keys and touch in any order. Whichever opens
-// says so on the editor's element; the others close.
+// says so on the editor's element; the others close. So do chosen blocks
+// (⌘A twice, a handle), as "block".
 const FLOATING_MENU_EVENT = "flowplan:floating-menu";
 export type FloatingMenu = "text" | "block" | "slash";
 

@@ -92,7 +92,7 @@ In Markdown a rule is written as in Obsidian Tasks, before the date: `- [ ] Bins
 
 ## Reminders for pages {since=0.13.0}
 
-**⋯ → Remind me …** in a page's menu (for a record: in its **⋯** menu or the right-click menu in the table) reminds you of the page at a time you choose: **In 1 hour**, **Tomorrow, 9:00**, **Next Monday, 9:00** or **Custom …** with date and time, in your device's time zone. At that minute a **Page reminders** notification arrives with your optional note (as set under [notifications](/notifications)); a click opens the page.
+**⋯ → More → Remind me …** in a page's menu (for a record: in its **⋯** menu or the right-click menu in the table) reminds you of the page at a time you choose: **In 1 hour**, **Tomorrow, 9:00**, **Next Monday, 9:00** or **Custom …** with date and time, in your device's time zone. At that minute a **Page reminders** notification arrives with your optional note (as set under [notifications](/notifications)); a click opens the page.
 
 Reminders are private: not seen by others, not in the page's activity. **My reminders** at the top of **My tasks** lists your open ones, soonest first – change the time or note, open the page or delete one. Without read access by then, or with the page in the trash, it lapses unseen; reminders of [archived pages](/archive-and-upkeep) still arrive. Deleting the page for good removes them.
 
@@ -100,7 +100,7 @@ Reminders are private: not seen by others, not in the page's activity. **My remi
 
 ## Moving tasks to a database {since=0.11.1}
 
-To move a document's tasks into a task database: **⋯** → **Move tasks to a database …** (only for documents with tasks that you may edit). Choose a database you may add records to and map the fields:
+To move a document's tasks into a task database: **⋯ → More** → **Move tasks to a database …** (only for documents with tasks that you may edit). Choose a database you may add records to and map the fields:
 
 - The task's text becomes the title, further paragraphs below it the record's content.
 - **Done** goes into a status (you pick the option for done and for open tasks) or a checkbox. Cancelled tasks count as done, "In progress" and "Deferred" as open.

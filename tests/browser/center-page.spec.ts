@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // A page in the middle (#859, components/center-page.tsx): right-click on a
 // page of a sub-space's overview → "In der Mitte öffnen" → a large window
@@ -173,7 +174,9 @@ test("“In der Mitte” as the default: a click in a database view opens the re
 
   // Right-click on the record: the three ways.
   await record.click({ button: "right" });
-  const menu = page.getByRole("menu", { name: "Eintrag" });
+  await expect(page.getByRole("menu", { name: "Eintrag" }).getByRole("menuitem").first()).toHaveText("Öffnen");
+  await menuLevel(page, "Öffnen");
+  const menu = page.getByRole("menu", { name: "Öffnen" });
   await expect(menu.getByRole("menuitem").first()).toHaveText("In der Mitte öffnen");
   await expect(menu.getByRole("menuitem", { name: "Daneben öffnen" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Ganz öffnen" })).toBeVisible();

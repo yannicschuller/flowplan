@@ -9,6 +9,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
+import { ViewerLayer } from "./viewer-layer";
 import { isPreviewableSheet } from "@/lib/sheet-files";
 import { fileLink } from "./pdf-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
@@ -51,8 +52,10 @@ export function SheetViewerHost() {
   }, [setOpen]);
   if (!open) return null;
   return (
-    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-      <SheetViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
-    </Suspense>
+    <ViewerLayer>
+      <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
+        <SheetViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
+      </Suspense>
+    </ViewerLayer>
   );
 }

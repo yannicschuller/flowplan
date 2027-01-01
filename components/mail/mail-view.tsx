@@ -17,7 +17,7 @@ import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
 import { withChanges } from "@/lib/mail-app/envelope-changes";
-import { chooseRange, chosenRows, mailGroups, NOTHING, pruneChosen, rowChosen, toggleRow, type Chosen } from "@/lib/mail-app/selection";
+import { chooseRange, chosenRows, finalRemoval, mailGroups, NOTHING, pruneChosen, rowChosen, toggleRow, type Chosen } from "@/lib/mail-app/selection";
 import { isMacPlatform } from "@/lib/keymap";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
@@ -33,6 +33,7 @@ import { isEditableDraft } from "@/lib/mail-app/draft";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
 import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
+import { removeText } from "./mail-menu";
 import { MailRowMenu } from "./mail-row-menu";
 import { MailSelectBar } from "./mail-select-bar";
 import { useBackLayer } from "../use-back-layer";
@@ -738,14 +739,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const choosing = picked.length > 0;
   useLayoutEffect(() => void window.dispatchEvent(new Event("resize")), [choosing]);
   // The bar's button says what it does (once the folders are known).
-  const pickedFinal =
-    picked.length > 0 &&
-    picked.every((r) =>
-      r.messages.every((m) => {
-        const trash = runtime.folderOf(m.account, "trash");
-        return !!snapshot.folders[m.account]?.length && (!trash || trash.path === m.folder);
-      }),
-    );
+  const pickedFinal = finalRemoval(picked.flatMap((r) => r.messages), snapshot.folders);
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
@@ -1050,7 +1044,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 {t("Auswahl aufheben", "Clear selection")}
               </Button>
               <Button size="sm" variant={pickedFinal ? "danger" : "secondary"} icon={<Trash size={16} />} onClick={() => void removeMails()}>
-                {pickedFinal ? t("Endgültig löschen", "Delete permanently") : t("In den Papierkorb", "Move to trash")}
+                {removeText(t, pickedFinal)}
               </Button>
             </div>
           )}

@@ -58,7 +58,31 @@
   outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
   outline-offset: 1px;
 }
-/* The × at an arrow's end removes the link. */
+/* The × at an arrow's end removes the link; several stand side by side,
+   away from the bar (--unlink-at: its start or end). */
+.timeline-unlink.at-start {
+  left: calc(var(--unlink-at) - 22px - var(--unlink-index) * 22px);
+}
+.timeline-unlink.at-end {
+  left: calc(var(--unlink-at) + 4px + var(--unlink-index) * 22px);
+}
+@media (pointer: coarse) {
+  .timeline-unlink.at-start {
+    left: calc(var(--unlink-at) - 31px - var(--unlink-index) * var(--control-touch));
+  }
+  .timeline-unlink.at-end {
+    left: calc(var(--unlink-at) + 13px + var(--unlink-index) * var(--control-touch));
+  }
+  /* Behind the area of the bar's own handle. */
+  .timeline-range:has(.timeline-link-handle) ~ .timeline-unlink.at-end {
+    left: calc(var(--unlink-at) + 53px + var(--unlink-index) * var(--control-touch));
+  }
+  .timeline-unlink::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+}
 .timeline-unlink {
   position: absolute;
   top: 50%;
@@ -223,6 +247,32 @@
   .timeline-outline-toggle:hover {
     background: var(--hover);
     color: var(--text);
+  }
+}
+/* Touch: the arrow is as large as a finger, and the title column gets the
+   room it takes from the titles. */
+@media (pointer: coarse) {
+  .timeline-entry-label > :is(.timeline-outline-toggle, .timeline-outline-spacer) {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .timeline-grid:has(.timeline-outline) {
+    --timeline-label: 226px;
+    width: calc(226px + var(--timeline-width));
+  }
+}
+@media (pointer: coarse) and (max-width: 650px) {
+  .timeline-grid:has(.timeline-outline) {
+    --timeline-label: 170px;
+    width: calc(170px + var(--timeline-width));
+  }
+}
+@container main (max-width: 650px) {
+  @media (pointer: coarse) {
+    .timeline-grid:has(.timeline-outline) {
+      --timeline-label: 170px;
+      width: calc(170px + var(--timeline-width));
+    }
   }
 }
 .timeline-entry.is-parent .timeline-name {

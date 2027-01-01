@@ -19,7 +19,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
     shown = sheets.filter((sheet) => !sheet.hidden),
     here = view.sheet;
   const [naming, setNaming] = useState<string | null>(null),
-    [menu, setMenu] = useState<{ id: string; x: number; y: number; colours?: boolean } | null>(null);
+    [menu, setMenu] = useState<{ id: string; x: number; y: number; colours?: boolean; keys?: boolean } | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -91,6 +91,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               role="tab"
               className="sheet-tab"
               aria-selected={sheet.id === here}
+              aria-haspopup={readOnly ? undefined : "menu"}
               tabIndex={sheet.id === here ? 0 : -1}
               ref={(el) => el?.style.setProperty("--sheet-swatch", sheet.color ? view.live.resolveColor(sheet.color) : "transparent")}
               onClick={() => open(sheet.id)}
@@ -104,6 +105,13 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               onKeyDown={(event) => {
                 const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
                 if (event.key === "F2" && !readOnly) return setNaming(sheet.id);
+                // A Mac has no key for the context menu.
+                if (!readOnly && ((event.shiftKey && event.key === "F10") || (event.altKey && event.key === "ArrowDown"))) {
+                  event.preventDefault();
+                  grid.settle();
+                  const box = event.currentTarget.getBoundingClientRect();
+                  return setMenu({ id: sheet.id, x: box.left, y: box.top, keys: true });
+                }
                 const next = step && shown[i + step];
                 if (!next) return;
                 event.preventDefault();
@@ -159,7 +167,10 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               aria-label={menu.colours ? t("Farbe des Blatts", "Sheet colour") : t(`Aktionen für ${chosen.name}`, `Actions for ${chosen.name}`)}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
-                if (!naming) grid.focus();
+                if (naming) return;
+                const tab = menu.keys && strip.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+                if (tab) tab.focus();
+                else grid.focus();
               }}
             >
               {menu.colours ? (

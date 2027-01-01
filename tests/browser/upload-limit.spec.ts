@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
@@ -30,6 +31,7 @@ test("a file above the upload limit is refused at once, with the limit and where
     await page.goto("/");
     await page.getByRole("button", { name: `Bereich ${space.name} verwalten` }).click();
     const chooser = page.waitForEvent("filechooser");
+    await menuLevel(page);
     await page.getByRole("menuitem", { name: "Datei hochladen …" }).click();
     // 12 MB: more than the connection holds on its way to a server that has
     // stopped reading.

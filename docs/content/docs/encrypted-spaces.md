@@ -102,7 +102,7 @@ Nicht jede vertrauliche Seite braucht einen verschlüsselten Bereich. Eine **ges
 
 ### Schutzpasswort festlegen
 
-Unter **Bereich verwalten → Schutzpasswort** legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen. Fehlt es noch, wenn du eine Seite schützen willst, öffnet **Schutzpasswort festlegen** in der Meldung diese Stelle. {since=0.17.1}
+Unter **Bereichseinstellungen … → Schutzpasswort** legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen. Fehlt es noch, wenn du eine Seite schützen willst, öffnet **Schutzpasswort festlegen** in der Meldung diese Stelle. {since=0.17.1}
 
 ### Seite schützen
 

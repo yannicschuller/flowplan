@@ -6,7 +6,7 @@
 // hear "menu" and the checked entry. Used by the app's toolbar
 // (components/editor.tsx) and the one of shared pages
 // (components/shared-editor.tsx).
-import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ComponentPropsWithoutRef, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { turnIntoText } from "@/lib/block-turn";
 import { heldRange, holdRange, type HeldRange } from "@/lib/held-position";
 import type { Editor } from "@tiptap/react";
@@ -35,6 +35,8 @@ import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { wasTap } from "@/lib/touch-press";
+import { highlightColors, textColors } from "@/lib/text-marks";
+import { blockColorLabels } from "@/lib/block-colors";
 import {
   ALIGNMENTS,
   ALIGN_SHORTCUTS,
@@ -112,6 +114,75 @@ export function ToolbarDropdown({ trigger, onOpen, children }: { trigger: ReactE
   );
 }
 
+// The content of such a menu. A chosen entry goes on in the text (or in a
+// dialog of its own), so the focus stays off the button; closed without a
+// choice (Escape), it goes back to it.
+export function FormatMenuContent({ onClickCapture, ...props }: ComponentPropsWithoutRef<typeof MenuContent>) {
+  const chosen = useRef(false);
+  return (
+    <MenuContent
+      {...props}
+      onClickCapture={(event) => {
+        onClickCapture?.(event);
+        // Radix chooses with a click, from the keys as well.
+        if ((event.target as Element).closest("[role^='menuitem']:not([data-disabled])")) chosen.current = true;
+      }}
+      onCloseAutoFocus={(event) => {
+        if (chosen.current) event.preventDefault();
+        chosen.current = false;
+      }}
+    />
+  );
+}
+
+// The text and background colours of the toolbar and the text menu, the one
+// the text has marked.
+export function ColourItems({ editor, onText, onHighlight, onClear }: { editor: Editor | null; onText: (color: string) => void; onHighlight: (color: string) => void; onClear: () => void }) {
+  const t = useT();
+  const names = blockColorLabels(t);
+  return (
+    <>
+      <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
+      <div className="color-swatches">
+        {textColors.map(([id, color]) => (
+          <Dropdown.CheckboxItem
+            key={color}
+            role="menuitemradio"
+            checked={!!editor?.isActive("textColor", { color })}
+            className="color-swatch"
+            aria-label={t(`Textfarbe ${names[id]}`, `Text colour ${names[id]}`)}
+            title={names[id]}
+            style={{ color }}
+            onSelect={() => onText(color)}
+          >
+            A
+          </Dropdown.CheckboxItem>
+        ))}
+      </div>
+      <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
+      <div className="color-swatches">
+        {highlightColors.map(([id, color]) => (
+          <Dropdown.CheckboxItem
+            key={color}
+            role="menuitemradio"
+            checked={!!editor?.isActive("highlight", { color })}
+            className="color-swatch"
+            aria-label={t(`Hintergrund ${names[id]}`, `Background ${names[id]}`)}
+            title={names[id]}
+            style={{ background: color }}
+            onSelect={() => onHighlight(color)}
+          >
+            A
+          </Dropdown.CheckboxItem>
+        ))}
+      </div>
+      <Dropdown.Item className="dropdown-item" onSelect={onClear}>
+        {t("Farben entfernen", "Remove colours")}
+      </Dropdown.Item>
+    </>
+  );
+}
+
 // One menu of the toolbar: a button with the current value and a caret,
 // radio entries with icon, name and shortcut.
 function FormatMenu<V extends string>({
@@ -179,13 +250,12 @@ function FormatMenu<V extends string>({
       }
     >
       <Dropdown.Portal>
-        <MenuContent
+        <FormatMenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown toolbar-format-menu"
           sideOffset={6}
           align="start"
           aria-label={label}
-          onCloseAutoFocus={(event) => event.preventDefault()}
         >
           <Dropdown.RadioGroup value={current ?? ""}>
             {entries.map((entry) => {
@@ -213,7 +283,7 @@ function FormatMenu<V extends string>({
               );
             })}
           </Dropdown.RadioGroup>
-        </MenuContent>
+        </FormatMenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>
   );
@@ -390,7 +460,7 @@ export function ToolbarMoreMenu({ sections, onOpen }: { sections: ToolbarMoreSec
       }
     >
       <Dropdown.Portal>
-        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown toolbar-format-menu toolbar-more" sideOffset={6} aria-label={label} onCloseAutoFocus={(event) => event.preventDefault()}>
+        <FormatMenuContent collisionPadding={safeCollisionPadding()} className="dropdown toolbar-format-menu toolbar-more" sideOffset={6} aria-label={label}>
           {sections.map((section) => (
             <Dropdown.Group key={section.key} aria-label={section.title}>
               <Dropdown.Label className="toolbar-more-label">{section.title}</Dropdown.Label>
@@ -402,7 +472,7 @@ export function ToolbarMoreMenu({ sections, onOpen }: { sections: ToolbarMoreSec
               </div>
             </Dropdown.Group>
           ))}
-        </MenuContent>
+        </FormatMenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>
   );
@@ -437,16 +507,15 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
       }
     >
       <Dropdown.Portal>
-        <MenuContent
+        <FormatMenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown toolbar-format-menu"
           sideOffset={6}
           align="start"
           aria-label={label}
-          onCloseAutoFocus={(event) => event.preventDefault()}
         >
           <GroupItems entries={entries} choose={choose} />
-        </MenuContent>
+        </FormatMenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>
   );

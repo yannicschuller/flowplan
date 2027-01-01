@@ -7,7 +7,6 @@
 // paste: docs/specs/mail.md "Mail cards"), and the AI's
 // summary, task suggestions and reply drafts after the notice "Diese Mail
 // wird an den KI-Dienst der Instanz geschickt".
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
 import { CheckSquare, Database, FileText, Sparkle, ListChecks, ArrowBendUpLeft, Info, EnvelopeSimple } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/lib/mail/mime";
@@ -24,31 +23,6 @@ import { Button } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 
 export type MailLinkAction = "task" | "page" | "record" | "card";
-
-export function MailLinkMenuItems({ onSelect }: { onSelect: (action: MailLinkAction) => void }) {
-  const t = useT();
-  return (
-    <>
-      <Dropdown.Separator className="dropdown-separator" />
-      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("task")}>
-        <CheckSquare />
-        {t("Als Aufgabe …", "As a task …")}
-      </Dropdown.Item>
-      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("page")}>
-        <FileText />
-        {t("Als Seite …", "As a page …")}
-      </Dropdown.Item>
-      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("record")}>
-        <Database />
-        {t("Zu Datensatz …", "To a record …")}
-      </Dropdown.Item>
-      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("card")}>
-        <EnvelopeSimple />
-        {t("In Seite einfügen …", "Insert into a page …")}
-      </Dropdown.Item>
-    </>
-  );
-}
 
 const today = () => {
   const d = new Date();
