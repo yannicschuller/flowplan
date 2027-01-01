@@ -1904,6 +1904,32 @@ const officeScenes: Scene[] = [
     steps: async (page, ctx) =>
       await ownSlidesScene(page, ctx, "Renovation (own slides)"),
   },
+  // What is chosen on a slide has its tools in the second bar: a text, a table.
+  {
+    id: "office-own-slides-text",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: the tools of a text",
+    covers: ["components/office/slides/tools.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own slide text)");
+      await page.locator(".os-slide-button").nth(1).click();
+      await page.locator(".os-room").getByText("Tiles in February").first().click();
+      await button(page.getByRole("toolbar", { name: "Formatting", exact: true }), "Bulleted list").waitFor();
+    },
+  },
+  {
+    id: "office-own-slides-table",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: the tools of a table",
+    covers: ["components/office/slides/tools.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own slide table)");
+      await page.locator(".os-slide-button").nth(2).click();
+      await page.locator(".os-room").getByText("Worktop", { exact: true }).first().click();
+      await button(page.getByRole("toolbar", { name: "Formatting", exact: true }), "Rows").click();
+      await page.getByRole("menuitem", { name: "Insert row below", exact: true }).waitFor();
+    },
+  },
   {
     id: "office-own-slides-present",
     group: "Pages",
@@ -10478,6 +10504,7 @@ const whiteboardScenes: Scene[] = [
   ...(
     [
       ["media", "Search images and icons", "Images and symbols", "components/whiteboard/media-search.tsx"],
+      ["media-icons", "Search images and icons", "Icons and their colours", "components/whiteboard/media-search.tsx"],
       ["embed", "Embed", "Embed", "components/whiteboard/embed-dialog.tsx"],
       ["mermaid", "Import Mermaid/PlantUML …", "Import Mermaid/PlantUML", "components/whiteboard/diagram-panels.tsx"],
       ["racks", "Racks", "Racks and devices", "components/whiteboard/rack-panels.tsx"],
@@ -10496,6 +10523,7 @@ const whiteboardScenes: Scene[] = [
         await boardInsert(page, name);
         // Stamps and emoji open a panel at the rail, the others a dialog.
         if (id !== "stamp" && id !== "emoji") await page.getByRole("dialog").last().waitFor();
+        if (id === "media-icons") await page.getByRole("tab", { name: "Icons", exact: true }).click();
       },
     }),
   ),
