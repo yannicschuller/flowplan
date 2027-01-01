@@ -97,9 +97,9 @@ test("a large attachment is fetched once, with its progress, and not again while
   loads[0].onProgress(27 << 18, 27 << 20);
   await wait(450);
   const bar = el.querySelector("[role=progressbar]")!;
-  assert.deepEqual([bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuetext")], ["25", "5 MB von 20 MB"]);
+  assert.deepEqual([bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuetext")], ["25", "5\u00a0MB von 20\u00a0MB"]);
   await act(async () => loads[0].onProgress(27 << 19, 27 << 20));
-  assert.match(el.textContent!, /10 MB von 20 MB/);
+  assert.match(el.textContent!, /10\sMB von 20\sMB/);
   await act(async () => loads[0].done.resolve(new Uint8Array(7)));
   assert.deepEqual([el.querySelector("[role=progressbar]"), saved], [null, [7]]);
   await click(".open");

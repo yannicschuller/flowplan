@@ -75,7 +75,7 @@ test("a large mail shows how much of it has gone up, a small one nothing", async
   assert.equal(host.textContent, "");
   await act(async () => held.resolve());
   await act(async () => void queue.enqueue(mail("groß"), 0));
-  assert.match(host.textContent!, /groß.*3 MB von 12 MB/);
+  assert.match(host.textContent!, /groß.*3\sMB von 12\sMB/);
   assert.equal(host.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow"), "25");
   await act(async () => held.resolve());
   assert.equal(host.textContent, "");

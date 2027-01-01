@@ -15,6 +15,29 @@ registerHooks({
 const { act, mount, server, until, win } = await import("./helpers/editor-page");
 const g = globalThis as Record<string, unknown>;
 g.history = win.history;
+// The request of an upload, answered when the test says so.
+type Sent = { answer: (body: object) => Promise<void> };
+let sent: Sent | null = null;
+g.XMLHttpRequest = class {
+  upload = {};
+  status = 200;
+  responseText = "";
+  onload = () => {};
+  onabort = () => {};
+  open() {}
+  setRequestHeader() {}
+  send() {
+    sent = this;
+  }
+  answer = (body: object) =>
+    act(async () => {
+      this.responseText = JSON.stringify(body);
+      this.onload();
+    });
+  abort() {
+    this.onabort();
+  }
+};
 const { createElement } = await import("react");
 const e2ee = await import("../lib/e2ee");
 g.testKey = await e2ee.spaceKeyFromRaw(1, e2ee.randomBytes(32));
@@ -31,11 +54,8 @@ async function uploading() {
   win.location.hash = `#page=${PAGE}`;
   [asked, answer] = [[], false];
   const errors: string[] = [];
-  let arrive!: (response: Response) => void;
-  server.answer = ({ path }) => {
-    if (path.endsWith("/log")) return { updates: [], more: false, pending: 0 };
-    if (path === "/api/upload") return new Promise((done) => (arrive = done));
-  };
+  sent = null;
+  server.answer = ({ path }) => (path.endsWith("/log") ? { updates: [], more: false, pending: 0 } : undefined);
   const page = mount();
   await page.draw(createElement(EncryptedEditor, { pageId: PAGE, spaceId: "s", title: "Secret", editable: true, onStatus: () => {}, onError: (e) => void errors.push(e) }));
   // The caret set: the toolbar follows it.
@@ -45,8 +65,8 @@ async function uploading() {
   const input = page.host.querySelector("input[type=file]") as unknown as HTMLInputElement;
   Object.defineProperty(input, "files", { value: [new File([new Uint8Array(10)], "plan.pdf", { type: "application/pdf" })] });
   await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
-  await until(() => assert.ok(arrive));
-  return { page, errors, arrive: () => act(async () => arrive(Response.json({ id: "f1" }))) };
+  await until(() => assert.ok(sent));
+  return { page, errors, arrive: () => sent!.answer({ id: "f1" }) };
 }
 
 test("leaving the page asks; staying, the file arrives in it", async () => {

@@ -3,8 +3,12 @@
 // order and words; a place only leaves some out. The first level stays short,
 // and what moves the record to the trash comes last.
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { recordMenu, type RecordMenuActions, type RecordMenuModel } from "../components/record-menu";
+import type { RecordMenuActions, RecordMenuModel } from "../components/record-menu";
+
+registerHooks({ load: (url, context, next) => (url.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(url, context)) });
+const { recordMenu } = await import("../components/record-menu");
 
 const t = ((de: string) => de) as Parameters<typeof recordMenu>[0];
 const run = () => {};

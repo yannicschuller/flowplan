@@ -2093,6 +2093,17 @@ async function holdDownload(page: Page, url: string, share: number, total: numbe
   );
 }
 const MB = 1024 * 1024;
+// A file of a folder opened in its viewer, which waits for the rest of it.
+async function openArriving(page: Page, ctx: SceneContext, title: string, name: string) {
+  const folder = await ctx.fixture({ kind: "folder", title });
+  const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: folder, file: { name, mimeType: "application/octet-stream", buffer: Buffer.from("Bridge") } } });
+  if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+  const { id } = (await response.json()) as { id: string };
+  await ctx.open(`#page=${folder}`);
+  await holdDownload(page, id, 0.43, 48 * MB);
+  await page.getByRole("link", { name }).click();
+  await page.getByText("21 MB of 48 MB").waitFor();
+}
 const uploadScenes: Scene[] = [
   {
     // One on its way, one waiting, one refused with its reason.
@@ -2251,28 +2262,20 @@ const uploadScenes: Scene[] = [
       await page.getByText("21 MB of 48 MB").waitFor();
     },
   },
-  ...(["glb", "dxf"] as const).map(
-    (format): Scene => ({
-      id: `${format}-downloading`,
-      group: "Dialogs",
-      title: format === "glb" ? "3D viewer while a large file arrives" : "Drawing viewer while a large file arrives",
-      covers: format === "glb" ? ["components/viewer3d/dialog.tsx", "components/viewer3d/load.ts", "components/download-status.tsx"] : ["components/viewer2d/dialog.tsx", "components/viewer2d/load.ts", "components/download-status.tsx"],
-      steps: async (page, ctx) => {
-        const name = `Bridge.${format}`;
-        const sent = async (pageId: string) => {
-          const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType: "application/octet-stream", buffer: Buffer.from("Bridge") } } });
-          if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
-          return (await response.json()) as { id: string };
-        };
-        const folder = await ctx.fixture({ kind: "folder", title: format === "glb" ? "Models" : "Drawings" });
-        const { id } = await sent(folder);
-        await ctx.open(`#page=${folder}`);
-        await holdDownload(page, id, 0.43, 48 * MB);
-        await page.getByRole("link", { name }).click();
-        await page.getByText("21 MB of 48 MB").waitFor();
-      },
-    }),
-  ),
+  {
+    id: "glb-downloading",
+    group: "Dialogs",
+    title: "3D viewer while a large file arrives",
+    covers: ["components/viewer3d/dialog.tsx", "components/viewer3d/load.ts", "components/download-status.tsx"],
+    steps: (page, ctx) => openArriving(page, ctx, "Models", "Bridge.glb"),
+  },
+  {
+    id: "dxf-downloading",
+    group: "Dialogs",
+    title: "Drawing viewer while a large file arrives",
+    covers: ["components/viewer2d/dialog.tsx", "components/viewer2d/load.ts", "components/download-status.tsx"],
+    steps: (page, ctx) => openArriving(page, ctx, "Drawings", "Bridge.dxf"),
+  },
 ];
 const fileVersionScenes: Scene[] = [
   {
