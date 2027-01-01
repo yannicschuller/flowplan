@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { reachOf } from "./hit-reach";
 import { switchOn } from "./workspace-modules";
 
 // "Reagieren" and "Mehr" of a call on a phone: the bottom sheet of every menu
@@ -33,6 +34,14 @@ test("a call's menus are sheets on a phone", async ({ page }, info) => {
   await page.locator(".call-start").first().dispatchEvent("click", {}, { timeout: 30_000 });
   const panel = page.locator(".side-panel-call");
   await panel.getByRole("button", { name: "Direkt beitreten" }).click({ timeout: 15_000 });
+
+  // The buttons on a tile, drawn small: a finger hits each (#2081).
+  const onTile = panel.locator(".call-tile-action");
+  await expect(onTile.first()).toBeVisible({ timeout: 30_000 });
+  for (const button of await onTile.all()) {
+    const { width, height } = await button.evaluate(reachOf);
+    expect(Math.min(width, height), `${await button.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
 
   await panel.getByRole("button", { name: "Reagieren oder Hand heben" }).click();
   const react = page.getByRole("dialog", { name: "Reagieren" });

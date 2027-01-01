@@ -148,6 +148,12 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       return next;
     } catch (e) {
       onError((e as Error).message);
+      // One runs already (the schedule, another device): followed like one's own.
+      if (key === "run")
+        await api<SftpState>("/api/admin/sftp-backup").then(
+          (now) => setState((before) => ({ ...before, status: now.status })),
+          () => {},
+        );
       return null;
     } finally {
       setBusy("");

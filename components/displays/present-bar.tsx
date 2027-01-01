@@ -6,15 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { api, showNotice } from "../ui";
-import { ALIVE_MS, isEnded } from "./present-alive";
+import { ALIVE_MS, endedText, isEnded } from "./present-alive";
 import "@/app/present-remote.css";
 
 export function PresentBar({ id, onOpen, onEnded }: { id: string; onOpen: () => void; onEnded: () => void }) {
   const t = useT();
   const [failed, setFailed] = useState(false);
-  const over = useRef(() => {});
-  over.current = () => {
-    showNotice(t("Die Präsentation auf dem Bildschirm ist beendet. Vielleicht präsentiert dort jetzt jemand anderes.", "The presentation on the display has ended. Maybe somebody else presents there now."));
+  const over = useRef<(e: unknown) => void>(() => {});
+  over.current = (e) => {
+    showNotice(endedText(e, t));
     onEnded();
   };
   const alive = useCallback(
@@ -24,7 +24,7 @@ export function PresentBar({ id, onOpen, onEnded }: { id: string; onOpen: () => 
         if (on.current) setFailed(false);
       } catch (e) {
         if (!on.current) return;
-        if (isEnded(e)) over.current();
+        if (isEnded(e)) over.current(e);
         else setFailed(true);
       }
     },

@@ -46,7 +46,7 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
     void load();
     const changed = (e: Event) => {
       const ids = (e as CustomEvent<string[] | null>).detail;
-      if (!ids || ids.includes(channelId)) void load();
+      if (!ids?.length || ids.includes(channelId)) void load();
     };
     window.addEventListener(CHAT_CHANGED_EVENT, changed);
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);

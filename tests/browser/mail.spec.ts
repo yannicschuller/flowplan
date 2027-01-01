@@ -149,6 +149,14 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
     // Plain text with its links; R once the mail is loaded.
     await expect(page.locator(".mail-text")).toContainText("Notizen der letzten Retro");
+    // The actions are one Tab stop, the arrow keys move between them.
+    const actions = page.getByRole("toolbar", { name: "Aktionen für diese Mail" });
+    await expect(actions.locator("button[tabindex='0']")).toHaveCount(1);
+    await actions.getByRole("button", { name: /^Antworten/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(actions.getByRole("button", { name: /^Allen antworten/ })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(actions.getByRole("button", { name: "Weitere Aktionen" })).toBeFocused();
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("r");
     const compose = page.getByTestId("mail-compose");
@@ -1156,6 +1164,11 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
     await expect(bar).toContainText("2 ausgewählt");
     expect(page.context().pages()).toHaveLength(1);
+    // The bar is one Tab stop, the arrow keys move between its buttons.
+    await expect(bar.locator("button[tabindex='0']")).toHaveCount(1);
+    await bar.getByRole("button", { name: "Auswahl aufheben" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "In den Papierkorb" })).toBeFocused();
     // Typing in the search does not delete, Escape clears the choice.
     await page.getByRole("searchbox").focus();
     await page.keyboard.press("Delete");
@@ -1309,6 +1322,10 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     const rows = page.locator(".mail-list .mail-row");
     const links = rows.locator("> a");
     await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    // The folder's name in full, the tools beside or below it (#2081).
+    const folder = page.getByRole("heading", { name: "Posteingang" });
+    expect(await folder.evaluate((h) => h.scrollWidth - h.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" })).toBeInViewport({ ratio: 1 });
     const bar = page.getByRole("toolbar", { name: "Ausgewählte Mails" });
     const count = (path: string) => fake.mailboxes.get(path)!.messages.length;
     const cdp = await page.context().newCDPSession(page);
@@ -1350,6 +1367,10 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
       expect(b.right).toBeLessThanOrEqual(320);
       expect(b.bottom).toBeLessThanOrEqual(tabs.y + 1);
     }
+    // With a hardware keyboard: the arrow keys move between the buttons.
+    await bar.getByRole("button", { name: "Auswahl aufheben" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(bar.getByRole("button", { name: "Verschieben" })).toBeFocused();
 
     // One row: "Mehr" has its whole menu. Back closes the sheet, then the
     // selection, and the list is still there.

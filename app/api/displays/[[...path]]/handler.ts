@@ -29,7 +29,7 @@ import { readTextLimited } from "@/lib/request-body";
 import { noteRequestCaller, serverError } from "@/lib/request-context";
 import { openDisplayStream } from "@/lib/displays/events";
 import { memberDisplayAction, memberDisplays } from "@/lib/displays/member";
-import { PresentBusy, PresentOwn, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
+import { PresentBusy, PresentEnded, PresentOwn, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
 import { sendCall, sendTargets, takeBack } from "@/lib/displays/send";
 import { remoteChannel } from "@/lib/displays/present-store";
 import { MEDIA_WIDTHS } from "@/lib/displays/render";
@@ -49,6 +49,8 @@ function failure(e: unknown) {
     {
       error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
       ...(e instanceof DisplayError ? { code: e.code } : {}),
+      // How it ended, for the other devices of the presenter.
+      ...(e instanceof PresentEnded && e.reason ? { reason: e.reason } : {}),
       // Whom the question before taking over names.
       ...(e instanceof PresentBusy ? { running: { id: e.presentation, by: e.by } } : {}),
       // Which display the question before ending one's own names.

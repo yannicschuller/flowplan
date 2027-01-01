@@ -10,9 +10,9 @@ import { videoAllowed } from "@/lib/calls/limits";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { SettingsBlock, SettingsDialog, SettingsGroup, SettingsRow, SettingsSection } from "../settings-dialog";
-import { noticeText } from "./call-extras";
+import { noticeText, useNoticeRole } from "./call-extras";
 import { CallBackgroundSettings, CallSoundSettings } from "./call-media-settings";
-import type { CallSession, SessionView } from "./call-session";
+import type { CallSession, Notice, SessionView } from "./call-session";
 import { Video } from "./call-stage";
 import { CallViewSettings } from "./call-view-controls";
 import { mediaSupported, outputSelectable, type Device } from "./media";
@@ -25,7 +25,7 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
   const notice = session.notice();
   // A device or effect that would not start: said here too, the call's own
   // notice lies behind the dialog.
-  const problem = notice && (notice.text.startsWith("media:") || notice.text === "effect:unavailable") ? noticeText(t, notice.text) : null;
+  const problem = notice && (notice.text.startsWith("media:") || notice.text === "effect:unavailable") ? notice : null;
   return (
     <SettingsDialog
       title={t("Geräte und Einstellungen", "Devices and settings")}
@@ -42,7 +42,7 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
     >
       {section === "audio" && (
         <SettingsSection title={t("Audio", "Audio")}>
-          {problem && <Problem text={problem} />}
+          {problem && <Problem notice={problem} />}
           <SettingsGroup>
             <DeviceRow view={view} session={session} kind="audioinput" label={t("Mikrofon", "Microphone")} />
             {outputSelectable() && <DeviceRow view={view} session={session} kind="audiooutput" label={t("Lautsprecher", "Speaker")} />}
@@ -53,7 +53,7 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
       )}
       {section === "video" && (
         <SettingsSection title={t("Video und Hintergrund", "Video and background")}>
-          {problem && <Problem text={problem} />}
+          {problem && <Problem notice={problem} />}
           <div className="call-settings-camera">
             {sends && <Preview view={view} session={session} />}
             <SettingsGroup>
@@ -81,11 +81,15 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
   );
 }
 
-const Problem = ({ text }: { text: string }) => (
-  <p className="call-hint warn" role="alert">
-    {text}
-  </p>
-);
+function Problem({ notice }: { notice: Notice }) {
+  const t = useT();
+  const role = useNoticeRole(notice);
+  return (
+    <p key={notice.at} className="call-hint warn" role={role}>
+      {noticeText(t, notice.text)}
+    </p>
+  );
+}
 
 function NoDevices() {
   const t = useT();

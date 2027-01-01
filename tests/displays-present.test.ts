@@ -277,7 +277,11 @@ test("one presentation per display: somebody else is asked, and names the one th
   assert.equal((await start(anna, d, second, { takeover: first })).status, 409);
   assert.equal((await start(anna, d, second, { takeover: newer })).status, 200);
   assert.equal((await present(d))!.by, "Anna");
-  assert.equal((await own(ben, `present/${newer}/alive`, { body: {} })).status, 410);
+  // Their remote hears why; nobody else does.
+  const over = await own(ben, `present/${newer}/alive`, { body: {} });
+  assert.deepEqual([over.status, over.body.code, over.body.reason], [410, "ended", "taken"]);
+  const stranger = await own(anna, `present/${newer}/alive`, { body: {} });
+  assert.deepEqual([stranger.status, stranger.body.reason], [410, undefined]);
   assert.equal((await all("SELECT 1 FROM display_presentations WHERE display_id=?", d.id)).length, 1);
   // Two at the same moment: one gets it.
   const free = await paired();
@@ -310,7 +314,8 @@ test("one presentation per person: one that runs already is asked about, and end
   await screen.until("event: state");
   assert.equal(await remote.end(), true);
   assert.equal(await present(first), null);
-  assert.equal((await own(cleo, `present/${a.body.id}/alive`, { body: {} })).status, 410, "ended, not an error");
+  const over = await own(cleo, `present/${a.body.id}/alive`, { body: {} });
+  assert.deepEqual([over.status, over.body.reason], [410, "restarted"], "ended, not an error");
   assert.equal((await present(second))!.id, b.body.id);
   await screen.cancel();
   // The same display from the first device again: asked as well.
@@ -346,7 +351,10 @@ test("one presentation per person: one that runs already is asked about, and end
   assert.equal((await present(first))!.by, "Dora");
   // One that was not heard of for two minutes is over: no question.
   await run("UPDATE display_presentations SET seen_at=? WHERE user_id=?", Date.now() - 121_000, dora.id);
-  assert.equal((await start(dora, second, deck, { ends: [] })).status, 200);
+  const last = (await start(dora, second, deck, { ends: [] })).body.id;
+  // Stopped on one device: the other one hears that it was she.
+  assert.equal((await own(dora, `present/${last}`, { method: "DELETE" })).status, 200);
+  assert.equal((await own(dora, `present/${last}/alive`, { body: {} })).body.reason, "stopped");
 });
 
 test("it ends with the session, the page, the membership, the switch, and after two minutes of silence", async () => {

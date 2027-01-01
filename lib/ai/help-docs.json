@@ -18040,13 +18040,13 @@
    "paragraphs": [
     "Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem Display, das du selbst gekoppelt hast, und auf Displays im Büro, die die Administration zum Präsentieren freigegeben hat. Wähle Auf Bildschirm zeigen … im Menü … oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest. {since=0.18.0} Läuft schon eine Präsentation von dir, auch auf einem anderen Display oder von einem anderen Gerät aus, fragt Flowplan ebenfalls; nach Beenden und hier zeigen endet sie sofort.",
     "Auf deinem Gerät öffnet sich die Fernbedienung mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:",
-    "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.",
+    "– Weiter und Zurück, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers. {since=0.18.0} Nach Tab in die Leiste der Fernbedienung gehen ← und → zwischen ihren Knöpfen hin und her; ↑ und ↓ blättern weiterhin.",
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
     "– Vergrößern zoomt an die Stelle, auf die du zeigst.",
     "– Mit dem Handy steuern zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.",
     "– {since=0.18.0} Zurück zu Flowplan verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann Du präsentierst gerade.; Weiter steuern öffnet die Fernbedienung wieder.",
     "Der Bildschirm zeigt die Seite mit deinen Leserechten, Sprechernotizen nie. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.",
-    "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist."
+    "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist. {since=0.18.0} Eine Fernbedienung, die woanders offen ist, sagt dann, was geschehen ist: Du hast sie auf einem anderen Gerät oder in einem anderen Fenster beendet, du hast eine neue Präsentation gestartet, oder jemand anderes präsentiert dort jetzt."
    ]
   },
   {
@@ -41127,13 +41127,13 @@
    "paragraphs": [
     "You can show documents and whiteboards on a TV instead of in your own full screen: on every display you paired yourself, and on displays in the office that the administration has opened for presenting. Choose Show on a display … in the … menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are on right now. If somebody presents there already, Flowplan asks whether you want to take over. {since=0.18.0} It also asks when a presentation of your own already runs, on another display or from another device too; after End it and show here that one ends at once.",
     "On your device the remote opens, with the current and the next slide, the speaker notes and the time:",
-    "– Next and Back, also with the arrow keys or the TV's own remote control.",
+    "– Next and Back, also with the arrow keys or the TV's own remote control. {since=0.18.0} After Tab into the remote's bar, ← and → move between its buttons; ↑ and ↓ still turn the slides.",
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
     "– Zoom in enlarges the place you point at.",
     "– Control with a phone shows a QR code that opens the same remote on your phone. It obeys only you.",
     "– {since=0.18.0} Back to Flowplan leaves the remote, the presentation goes on. You are presenting. then stands at the bottom; Go on controlling opens the remote again.",
     "The display shows the page with your read rights, and never the speaker notes. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.",
-    "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes."
+    "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes. {since=0.18.0} A remote that is open elsewhere then says what happened: you ended it on another device or in another window, you started a new presentation, or somebody else is presenting there now."
    ]
   },
   {

@@ -14,8 +14,9 @@ import { loadFailure } from "@/lib/load-failure";
 import { QR_QUIET_ZONE, qrModules, qrPath } from "@/lib/qr";
 import { useT } from "../i18n";
 import { LoadState } from "../load-state";
+import { useToolbarKeys } from "../toolbar-keys";
 import { api, ApiError, Modal, reportError } from "../ui";
-import { ALIVE_MS, isEnded } from "./present-alive";
+import { ALIVE_MS, endedText, isEnded } from "./present-alive";
 import { Blocks } from "./render-blocks";
 import { keepPresentation } from "./show-on-display";
 import "@/app/present-remote.css";
@@ -26,6 +27,8 @@ const MOVE_MS = 70;
 const SCALES = [1, 1.5, 2, 3, 4];
 // A step of one's own comes back over the stream: not taken for a new one.
 const ECHO_MS = 800;
+// What components/toolbar-keys.ts takes.
+const BAR_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
 // `onClose`: it is over. `onLeave`: back to the app while it goes on.
 export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: () => void; onLeave: () => void }) {
@@ -34,6 +37,8 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
   const [info, setInfo] = useState<RemoteState | null>(null),
     [index, setIndex] = useState(0),
     [ended, setEnded] = useState(false),
+    // The answer that said so, with what happened.
+    [last, setLast] = useState<unknown>(null),
     // What the last request said while it failed.
     [failed, setFailed] = useState<unknown>(null),
     [slides, setSlides] = useState<Record<number, RemoteSlide>>({}),
@@ -44,9 +49,10 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
     [now, setNow] = useState(0);
   const live = useRef({ index: 0, count: 1, pointer: null as Point | null, zoom, moved: 0, ended: false });
   live.current.count = info?.count ?? 1;
-  const finish = useCallback(() => {
+  const finish = useCallback((e: unknown) => {
     live.current.ended = true;
     keepPresentation(null);
+    setLast(e);
     setEnded(true);
   }, []);
 
@@ -63,7 +69,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
         setIndex(next.index);
       }
     } catch (e) {
-      if (isEnded(e)) finish();
+      if (isEnded(e)) finish(e);
       else setFailed(e);
     }
   }, [base, finish]);
@@ -164,7 +170,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
         await new Promise((done) => setTimeout(done, Math.max(0, MOVE_MS - (Date.now() - started))));
       } while (s.again && !live.current.ended);
     } catch (e) {
-      if (isEnded(e)) finish();
+      if (isEnded(e)) finish(e);
       else setFailed(e);
     } finally {
       s.busy = false;
@@ -207,8 +213,16 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
   };
   const goRef = useRef(go);
   goRef.current = go;
+  // The arrows turn the slides, also after a click on a button of the bar.
+  // Who came into the bar with Tab moves between its buttons with Left,
+  // Right, Home and End; the other keys turn the slides there as well.
+  const bar = useToolbarKeys<HTMLDivElement>();
+  const byTab = useRef(false);
   useEffect(() => {
+    const press = () => void (byTab.current = false);
     const key = (e: KeyboardEvent) => {
+      if (e.key === "Tab") byTab.current = true;
+      if (byTab.current && BAR_KEYS.has(e.key) && (e.target as HTMLElement | null)?.closest?.("[role=toolbar]")) return;
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("[role=dialog]:not(.present-remote-overlay), [role=alertdialog]")) return;
       const at = live.current.index;
       const step: Record<string, number> = {
@@ -228,7 +242,11 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
       goRef.current(step[e.key]);
     };
     window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", press, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", press, true);
+    };
   }, []);
   const stop = async () => {
     setStopping(true);
@@ -251,7 +269,7 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
   if (ended)
     return (
       <div className="present-remote present-remote-ended">
-        <p role="status">{t("Die Präsentation auf dem Bildschirm ist beendet. Vielleicht präsentiert dort jetzt jemand anderes.", "The presentation on the display has ended. Maybe somebody else presents there now.")}</p>
+        <p role="status">{endedText(last, t)}</p>
         <button type="button" className="button primary" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
@@ -311,21 +329,23 @@ export function PresentRemote({ id, onClose, onLeave }: { id: string; onClose: (
       <section className="present-remote-current" aria-label={t("Aktuelle Folie", "Current slide")}>
         <SlideStage slide={slide} pointer={pointer} zoom={zoom} onPoint={follow} />
       </section>
-      <div className="present-remote-tools" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
-        <button type="button" className="button present-remote-back" onClick={() => go(index - 1)} disabled={index === 0}>
+      {/* Not "disabled" at their ends: the focus would go on to the button
+          beside it, and the next Enter would zoom in front of the room. */}
+      <div ref={bar} className="present-remote-tools" role="toolbar" aria-label={t("Präsentation steuern", "Control the presentation")}>
+        <button type="button" className="button present-remote-back" onClick={() => go(index - 1)} aria-disabled={index === 0 || undefined}>
           <ArrowLeft size={20} />
           {t("Zurück", "Back")}
         </button>
         <span className="present-remote-counter" aria-live="polite">
           {t(`Folie ${index + 1} von ${info.count}`, `Slide ${index + 1} of ${info.count}`)}
         </span>
-        <button type="button" className="icon-button" onClick={() => zoomTo(SCALES[Math.max(0, at - 1)])} disabled={zoom.scale <= 1} aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")}>
+        <button type="button" className="icon-button" onClick={() => zoom.scale > 1 && zoomTo(SCALES[Math.max(0, at - 1)])} aria-disabled={zoom.scale <= 1 || undefined} aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")}>
           <MagnifyingGlassMinus size={20} />
         </button>
-        <button type="button" className="icon-button" onClick={() => zoomTo(SCALES[Math.min(SCALES.length - 1, at + 1)])} disabled={zoom.scale >= SCALES[SCALES.length - 1]} aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")}>
+        <button type="button" className="icon-button" onClick={() => at < SCALES.length - 1 && zoomTo(SCALES[at + 1])} aria-disabled={at >= SCALES.length - 1 || undefined} aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in")}>
           <MagnifyingGlassPlus size={20} />
         </button>
-        <button type="button" className="button primary present-remote-forward" onClick={() => go(index + 1)} disabled={index >= info.count - 1}>
+        <button type="button" className="button primary present-remote-forward" onClick={() => go(index + 1)} aria-disabled={index >= info.count - 1 || undefined}>
           {t("Weiter", "Next")}
           <ArrowRight size={20} />
         </button>

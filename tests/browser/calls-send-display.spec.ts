@@ -36,8 +36,14 @@ const open = async (page: Page) => {
 test("a free room, one's own display, the room taken meanwhile, and out again", async ({ page }) => {
   const server = await routeSend(page, sendList());
   await inCall(page);
+  // A list that cannot be loaded keeps the dialog, with another try.
+  const list = /\/api\/displays\/send\?call=/;
+  await page.route(list, (route) => route.fulfill({ status: 500, json: { error: "kaputt" } }));
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Send to a display" });
+  await expect(dialog.locator(".load-failed")).toContainText("Something went wrong on the server.");
+  await page.unroute(list);
+  await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(dialog.getByRole("button", { name: /Alster/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Elbe/ })).toContainText("free until");
   await expect(dialog.getByRole("button", { name: /Living room/ })).toContainText("only watches and listens");

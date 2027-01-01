@@ -9,7 +9,8 @@ import type { SendTargets } from "@/lib/displays/send";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
-import { api, Modal, reportError } from "../ui";
+import { LoadState } from "../load-state";
+import { api, Modal } from "../ui";
 import type { CallSession, SessionView } from "./call-session";
 import "@/app/present-remote.css";
 
@@ -17,15 +18,16 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
   const t = useT();
   const call = view.call?.id;
   const [list, setList] = useState<SendTargets | null>(null),
+    [failed, setFailed] = useState<unknown>(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const load = useCallback(async () => {
     if (!call) return onClose();
+    setFailed(null);
     try {
       setList(await api<SendTargets>(`/api/displays/send?call=${encodeURIComponent(call)}&client=${encodeURIComponent(session.client)}`));
     } catch (e) {
-      reportError(e);
-      onClose();
+      setFailed(e);
     }
   }, [call, session.client, onClose]);
   // Read again when a display comes into the call or leaves it.
@@ -64,8 +66,10 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
           {error}
         </p>
       )}
-      {!list ? (
-        <p role="status">{t("Wird geladen …", "Loading …")}</p>
+      {!list || failed !== null ? (
+        <LoadState size="sm" error={failed} onRetry={() => void load()}>
+          <p role="status">{t("Wird geladen …", "Loading …")}</p>
+        </LoadState>
       ) : (
         <>
           {list.sent.length > 0 && (

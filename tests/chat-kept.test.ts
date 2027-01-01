@@ -142,6 +142,16 @@ test("a change that comes while the first answer is on its way is asked for afte
   await c.close();
 });
 
+test("a message from before the live signals began shows once they do", async () => {
+  const c = await open();
+  await c.settle();
+  add("dazwischen");
+  await act(async () => void window.dispatchEvent(new CustomEvent(CHAT_CHANGED_EVENT, { detail: [] })));
+  await c.settle();
+  assert.deepEqual([c.texts().at(-1), asked], ["dazwischen", 2]);
+  await c.close();
+});
+
 test("the last few conversations of one account", async () => {
   for (let i = 0; i <= KEPT_CONVERSATIONS; i++) keepConversation("ich", `c${i}`, i);
   assert.deepEqual([keptConversation("ich", "c0"), keptConversation("ich", "c1")], [undefined, 1]);

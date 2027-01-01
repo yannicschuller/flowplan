@@ -7,7 +7,7 @@
 // actions: reply, reply all, forward, archive, delete, flag, unread, move,
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { loadView } from "../load-view";
 import {
@@ -41,6 +41,7 @@ import { useLocale, useT } from "../i18n";
 import { useLocalFileViewer } from "../local-file-viewer";
 import { layerHost } from "../layer-host";
 import { fadeAtEnd } from "../scroll-fade";
+import { useToolbarKeys } from "../toolbar-keys";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { ListSkeleton } from "../skeleton";
@@ -119,6 +120,14 @@ export function MailReader({
   const [menu, setMenu] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const wasOpen = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const barKeys = useToolbarKeys<HTMLDivElement>();
+  const bar = useCallback(
+    (el: HTMLDivElement | null) => {
+      const offs = [fadeAtEnd(el), barKeys(el)];
+      return () => offs.forEach((off) => off?.());
+    },
+    [barKeys],
+  );
   const ownId = useId();
   const headingId = embedded ? ownId : "mail-reader-subject";
   const { account, folder, uid } = envelope;
@@ -262,7 +271,7 @@ export function MailReader({
   return (
     <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
       {embedded && head}
-      <div className="mail-reader-bar" ref={fadeAtEnd} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
+      <div className="mail-reader-bar" ref={bar} role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         {onEdit && (
           <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>

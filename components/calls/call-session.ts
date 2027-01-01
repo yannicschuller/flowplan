@@ -291,6 +291,29 @@ export function devicePeers(people: Participant[], self: string) {
   return out;
 }
 
+// A page reloaded while it still joined: the server may have let this tab in
+// and not know that it went. Joining again as the same tab takes that place
+// over at once, instead of asking about "another device". Written only when
+// the page goes and taken once, soon: a duplicated tab copies the storage, and
+// two tabs must never be the same one.
+const PLACE = "flowplan:call-place";
+const PLACE_MS = 60_000;
+const placeOf = (context: CallContext, userId: string) => `${context.kind}:${context.id}:${userId}`;
+function keepPlace(place: string, client: string) {
+  try {
+    sessionStorage.setItem(PLACE, JSON.stringify({ place, client, at: Date.now() }));
+  } catch {}
+}
+function takePlace(place: string): string | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACE) ?? "null") as { place?: unknown; client?: unknown; at?: unknown } | null;
+    sessionStorage.removeItem(PLACE);
+    return kept?.place === place && typeof kept.client === "string" && Math.abs(Date.now() - Number(kept.at)) < PLACE_MS ? kept.client : null;
+  } catch {
+    return null;
+  }
+}
+
 // Where the session talks to: the members' /api/calls, or a meeting's guest
 // link (#953, /api/meet/guest/call) with the guest's credentials in every
 // request (`extra`: in the bodies and the stream's address).
@@ -311,7 +334,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   const extraQuery = Object.entries(extra)
     .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join("");
-  const client = crypto.randomUUID();
+  const place = placeOf(context, self.id);
+  const client = (how && takePlace(place)) || crypto.randomUUID();
   const listeners = new Set<() => void>();
   const prefs = readCallPrefs();
   let view: SessionView = {
@@ -409,14 +433,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     view = { ...view, ...change };
     for (const listener of [...listeners]) listener();
   };
-  const fail = (error: unknown) => {
-    if (error instanceof MediaFailure && !error.message) return;
-    notice = { text: (error as Error)?.message || String(error), at: Date.now() };
-    for (const listener of [...listeners]) listener();
-  };
+  // Through `set`: the screen draws again only for a new view.
   const say = (text: string) => {
     notice = { text, at: Date.now() };
-    for (const listener of [...listeners]) listener();
+    set({});
+  };
+  const fail = (error: unknown) => {
+    if (error instanceof MediaFailure && !error.message) return;
+    say((error as Error)?.message || String(error));
   };
   // Pointers on a shared screen: a person's latest point, and the dots of
   // their marks (a stroke) – points fading after POINTER_MS, strokes after
@@ -724,7 +748,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // Out of the call and its devices off here as well: the browser may keep
   // the page and show it again.
   function onPageHide() {
-    if (!callId || ended) return;
+    if (ended) return;
+    if (!callId) {
+      if (how && view.status === "joining") keepPlace(place, client);
+      return;
+    }
     try {
       navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
     } catch {}
@@ -1230,6 +1258,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   }
 
   async function join(consent = false) {
+    window.addEventListener("pagehide", onPageHide);
     try {
       let joined: Joined;
       try {
@@ -1249,7 +1278,6 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (ended) return void sayLeft(joined.call.id);
       callId = joined.call.id;
       lastRun = Date.now();
-      window.addEventListener("pagehide", onPageHide);
       // The id the others know this tab by (older servers: the account's).
       const peer = joined.me?.device ?? self.id;
       const added = !!joined.me?.added;

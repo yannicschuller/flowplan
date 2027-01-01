@@ -11,6 +11,7 @@ const worker = Object.assign(new EventTarget(), { controller: { postMessage: (da
 class Stream {
   static last: Stream;
   onmessage: ((e: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
   readyState = 1;
   constructor() {
     Stream.last = this;
@@ -23,7 +24,7 @@ Object.defineProperty(globalThis, "navigator", { value: { userAgent: "", service
 
 const React = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { useWorkspaceSignals } = await import("../components/use-workspace-signals");
+const { CHAT_CHANGED_EVENT, useWorkspaceSignals } = await import("../components/use-workspace-signals");
 
 test("the server answers: the tree and the open page are loaded again, once", async () => {
   const asked: unknown[] = [];
@@ -35,7 +36,7 @@ test("the server answers: the tree and the open page are loaded again, once", as
   }
   const root = createRoot(win.document.body.appendChild(win.document.createElement("div")) as unknown as HTMLElement);
   await React.act(async () => root.render(React.createElement(App)));
-  assert.deepEqual(said, [{ type: "flowplan-start" }]);
+  assert.deepEqual(said.splice(0), [{ type: "flowplan-start" }]);
   const wait = () => new Promise((resolve) => setTimeout(resolve, 1300));
   const answered = () => worker.dispatchEvent(new MessageEvent("message", { data: { type: "flowplan-answered" } }));
   // The start of the stream alone loads nothing: the page comes from the server.
@@ -50,4 +51,29 @@ test("the server answers: the tree and the open page are loaded again, once", as
   answered();
   await wait();
   assert.equal(asked.length, 1);
+});
+
+test("the chat hears once that signals arrive from here on, and after a reconnect that all may have changed", async () => {
+  const heard: unknown[] = [];
+  const hear = (e: unknown) => heard.push((e as CustomEvent).detail);
+  win.addEventListener(CHAT_CHANGED_EVENT, hear as never);
+  const openPage = { current: null };
+  const refresh = async () => {};
+  function App() {
+    useWorkspaceSignals("u", "w", openPage, refresh);
+    return null;
+  }
+  const root = createRoot(win.document.body.appendChild(win.document.createElement("div")) as unknown as HTMLElement);
+  await React.act(async () => root.render(React.createElement(App)));
+  const say = (event: object) => React.act(async () => Stream.last.onmessage?.({ data: JSON.stringify(event) }));
+  assert.deepEqual(heard, []);
+  await say({ type: "ready" });
+  assert.deepEqual(heard, [[]]);
+  await say({ type: "changed", parts: ["chat"], chats: ["c"] });
+  // The stream breaks and comes back.
+  await React.act(async () => Stream.last.onerror?.());
+  await say({ type: "ready" });
+  assert.deepEqual(heard, [[], ["c"], null]);
+  await React.act(async () => root.unmount());
+  win.removeEventListener(CHAT_CHANGED_EVENT, hear as never);
 });

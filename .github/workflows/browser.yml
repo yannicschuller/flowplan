@@ -450,7 +450,7 @@ jobs:
           node -e '
             const [scenes, out, pr, sha] = process.argv.slice(1);
             const s = require(scenes);
-            require("fs").writeFileSync(out, JSON.stringify({ pr: Number(pr), sha, scenes: s.scenes, files: s.files, dropped: s.dropped }, null, 2));
+            require("fs").writeFileSync(out, JSON.stringify({ pr: Number(pr), sha, scenes: s.scenes, files: s.files, dropped: s.dropped, without: s.without }, null, 2));
           ' "$RUNNER_TEMP/scenes.json" "$RUNNER_TEMP/pr-screenshots/screenshots.json" "$PR" "$HEAD"
           ls -l "$RUNNER_TEMP/pr-screenshots"
       - uses: actions/upload-artifact@v7

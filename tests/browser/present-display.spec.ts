@@ -73,7 +73,13 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
   await menuLevel(page, "More");
+  // A list that cannot be loaded keeps the dialog, with another try.
+  const list = /\/api\/displays\/present\?page=/;
+  await page.route(list, (route) => route.fulfill({ status: 500, json: { error: "kaputt" } }));
   await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await expect(page.getByRole("dialog").locator(".load-failed")).toContainText("Something went wrong on the server.");
+  await page.unroute(list);
+  await page.getByRole("dialog").getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
   // Pictures for the report of the run.
   await page.screenshot({ path: info.outputPath("choose.png") });
@@ -126,6 +132,34 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(current.getByText("12 new customers")).toBeVisible();
   await expect.poll(async () => (await display.get("state")).present.index).toBe(1);
+  if (!phone) {
+    // The arrows turn the slides, also after a click on a button of the bar.
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await page.keyboard.press("ArrowRight");
+    await expect(current.getByText("Two hires")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    // Reached with Tab the bar is one stop, and they move between its buttons.
+    await page.getByRole("button", { name: "Stop", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    await page.keyboard.press("PageDown");
+    await expect(current.getByText("Two hires")).toBeVisible();
+    await page.keyboard.press("PageUp");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+    // At the last slide the focus stays: the next Enter does not zoom.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(next).toBeDisabled();
+    await page.keyboard.press("Enter");
+    await expect(next).toBeFocused();
+    await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    await page.keyboard.press("PageUp");
+    await expect(current.getByText("12 new customers")).toBeVisible();
+  }
   // The pointer goes out as part of a slide's place, zoom with it.
   const box = (await page.locator(".present-remote-current .present-remote-area").boundingBox())!;
   const pointed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(`/api/displays/present/${shown.id}`) && !!r.postDataJSON().pointer);
@@ -171,7 +205,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await theirs.screenshot({ path: info.outputPath("take-over.png") });
   await theirs.getByRole("button", { name: "Take over" }).click();
   await expect(theirs.locator(".present-remote-current").getByText("Where we stand")).toBeVisible();
-  await expect(page.getByText("The presentation on the display has ended.")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("Somebody else is presenting on the display now.")).toBeVisible({ timeout: 40_000 });
   expect((await display.get("state")).present.by).toBe("Eli Next");
   await theirs.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(theirs.locator(".present-remote")).toHaveCount(0);
@@ -233,13 +267,17 @@ test("one's own presentation on another display ends only after a question, and 
   // At once, not after two minutes; the first remote says so, as an end.
   expect(await shownOn(first)).toBeNull();
   expect((await shownOn(second)).by).toBe("Dana Twice");
-  await expect(page.locator(".present-remote-ended")).toContainText("The presentation on the display has ended.", { timeout: 40_000 });
+  await expect(page.locator(".present-remote-ended")).toContainText("This presentation has ended because you started a new one.", { timeout: 40_000 });
   await expect(page.locator(".load-failed, .present-remote-offline")).toHaveCount(0);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".present-remote, .present-bar")).toHaveCount(0);
 
+  // Stopped on one device, the other says so: nobody else is suspected (#2081).
+  await page.goto(`${origin}/remote/${(await shownOn(second)).id}`);
+  await expect(page.locator(".present-remote-where")).toContainText(second.name);
   await other.getByRole("button", { name: "Stop", exact: true }).click();
   await expect.poll(async () => await shownOn(second)).toBeNull();
+  await expect(page.locator(".present-remote-ended")).toContainText("You ended this presentation on another device or in another window.", { timeout: 40_000 });
   await first.remove();
   await second.remove();
   await context.close();
