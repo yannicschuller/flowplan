@@ -491,9 +491,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       action: { label: t("Ansehen", "View||action"), run: () => setScheduledOpen(true) },
     });
   };
-  const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
-    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
+  const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, storing?: Promise<ComposeDraft["saved"]>) => {
+    const job: SendJob = { accountId: account.id, message, draft: draft.saved, storing, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
     sendDrafts.set(job, draft);
+    void storing?.then((saved) => sendDrafts.set(job, { ...draft, saved }));
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
     const id = runtime.send(job);

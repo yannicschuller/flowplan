@@ -246,8 +246,9 @@ export function MailCompose({
   onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, planned: () => void) => void;
   // Closed: sent, discarded or kept as a draft.
   onClose: () => void;
-  // Queued for sending (the undo toast is the caller's).
-  onSend: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
+  // Queued for sending (the undo toast is the caller's). `storing`: a copy
+  // of it is still going into "Entwürfe", and where it is then.
+  onSend: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, storing?: Promise<ComposeDraft["saved"]>) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -499,7 +500,7 @@ export function MailCompose({
       settled.current = true;
       const unsaved = changed.current;
       changed.current = false;
-      onSend({ ...filled, unsaved }, built.message, account);
+      onSend({ ...filled, unsaved }, built.message, account, storing.current ? savingRef.current.then(() => draftRef.current.saved) : undefined);
     }
   };
 

@@ -44,7 +44,8 @@ const runtime = mailRuntime(boot as never, "me");
 
 let close: () => Promise<void> = async () => {};
 afterEach(() => close());
-async function writing(t: import("node:test").TestContext, attachment: number, takes = 0) {
+type Sent = Parameters<Parameters<typeof MailCompose>[0]["onSend"]>;
+async function writing(t: import("node:test").TestContext, attachment: number, takes = 0, to = "") {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1e12 });
   const saves: { at: number; text: string; files: number }[] = [];
   let now = 0;
@@ -59,8 +60,9 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
   document.body.append(host);
   const root = createRoot(host);
   const ctx = { boot, userId: "me", phone: false, dark: false, members: [], spaces: [], databases: [], notifyError() {}, navigate() {} };
-  const initial = { ...blankDraft(account as never), attachments: attachment ? [file(attachment)] : [] };
-  const props = { initial, onLost() {}, onReopen: () => false, onClose() {}, onSend() {} };
+  const sent: Sent[] = [];
+  const initial = { ...blankDraft(account as never), to, attachments: attachment ? [file(attachment)] : [] };
+  const props = { initial, onLost() {}, onReopen: () => false, onClose() {}, onSend: (...args: Sent) => void sent.push(args) };
   await act(async () => root.render(h(MailCtx.Provider, { value: ctx as never }, h(MailCompose, props))));
   close = async () => {
     close = async () => {};
@@ -80,6 +82,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
       await new Promise((done) => setImmediate(done));
     });
   const detach = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-attachments button")!.click());
+  const send = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-foot button")!.click());
   const seconds = async (n: number) => {
     for (let i = 0; i < n; i++) {
       now++;
@@ -98,7 +101,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     window.dispatchEvent(event);
     return !event.defaultPrevented;
   };
-  return { saves, type, attach, detach, seconds, keepTyping, leaves };
+  return { saves, sent, type, attach, detach, send, seconds, keepTyping, leaves };
 }
 
 test("how long a draft waits, by its attachments", () => {
@@ -162,6 +165,20 @@ test("closed while it still goes up: the browser asks until it is there", async 
   await seconds(21);
   assert.equal(leaves(), true);
   assert.equal(saves.length, 1);
+});
+
+test("sent while a copy of it still goes up: the sender learns where that one is", async (t) => {
+  const { saves, sent, type, seconds, send } = await writing(t, 20 * MB, 20, "lena@x.test");
+  await type("eins");
+  await seconds(30);
+  await type("zwei");
+  await seconds(60);
+  assert.equal(saves.length, 2);
+  await send();
+  const [[draft, , , storing]] = sent;
+  assert.equal(draft.saved?.uid, 1);
+  await seconds(20);
+  assert.equal((await storing)?.uid, 2);
 });
 
 test("the large file taken out again: saved as any other mail", async (t) => {

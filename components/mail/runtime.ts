@@ -181,6 +181,8 @@ export type SendJob = {
   message: OutgoingMessage;
   // The draft this mail was written in, removed after sending.
   draft: { folder: string; uid: number } | null;
+  // Where that draft is once the save still under way is through.
+  storing?: Promise<SendJob["draft"]>;
   // Answered mail: gets \Answered.
   answered: { folder: string; uid: number } | null;
   // "Erinnern, wenn keine Antwort" after this many days (components/mail/organise.ts).
@@ -1882,7 +1884,8 @@ export class MailRuntime {
     const sent = this.folderOf(account.id, "sent");
     if (sent && !account.sentSavedByServer)
       await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
-    if (job.draft) await this.discardDraft(account.id, job.draft).catch(() => undefined);
+    const draft = job.storing ? await job.storing : job.draft;
+    if (draft) await this.discardDraft(account.id, draft).catch(() => undefined);
     if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
     if (options.serial) return;
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
