@@ -1560,9 +1560,6 @@ td {
   flex: none;
   width: calc(var(--u) * 20);
 }
-.portrait .share-code {
-  font-size: var(--text-l);
-}
 .share-how {
   flex: 1 1 0;
   min-width: 0;
@@ -1575,12 +1572,13 @@ td {
   font-size: var(--text-s);
   overflow-wrap: break-word;
 }
+/* Whole beside the QR code: larger, its end was cut off. One of wide letters
+   breaks between its halves. */
 .share-code {
-  font-size: var(--text-xl);
+  font-size: var(--text-l);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
-  white-space: nowrap;
 }
 .call,
 .watch {

@@ -523,6 +523,13 @@ test("a laptop's screen: the code in the room view, then the screen, stopped fro
   const server = await routeDisplay(page, shared(null));
   await open(page);
   await expect(page.getByText("7K4M 2QXP")).toBeVisible();
+  // To its last letter: the column cuts off what is wider.
+  const over = (text: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return range.getBoundingClientRect().right - text.closest(".later")!.getBoundingClientRect().right;
+  };
+  expect(await page.getByText("7K4M 2QXP").evaluate(over)).toBeLessThanOrEqual(0);
   await expect(page.getByText("flowplan.example/share-screen", { exact: false })).toBeVisible();
   server.state = shared("Laptop of Ben");
   server.events.push({ event: "state" });

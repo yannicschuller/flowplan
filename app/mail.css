@@ -134,6 +134,7 @@
   .mail-gate-card .mail-form > .ui-button {
     align-self: stretch;
     justify-content: center;
+    height: var(--control-touch);
   }
 }
 .mail-form-pair {
