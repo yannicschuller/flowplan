@@ -34,7 +34,13 @@ const { forgetVisitors } = await import("../lib/appointments/rounds");
 type Mail = { to: string; subject: string; text: string };
 const sent: Mail[] = [];
 setMailSender(async (m) => void sent.push(m as Mail));
-const mails = async () => (await flushMailQueue(Date.now() + 1000), sent.splice(0));
+const mails = async () => {
+  await flushMailQueue(Date.now() + 1000);
+  // A booking sends its mails in the background as well: one that run has
+  // claimed is not in `sent` yet (as in scheduling.test.ts).
+  for (let i = 0; i < 200 && (await one("SELECT id FROM mail_queue WHERE sent_at IS NULL LIMIT 1")); i++) await new Promise((done) => setTimeout(done, 10));
+  return sent.splice(0);
+};
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
