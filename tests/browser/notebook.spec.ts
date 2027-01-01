@@ -210,6 +210,35 @@ test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleti
   await expect(menu).toHaveCount(0);
 });
 
+// Under a finger the rows are 44 px high, which the menu only knows once it
+// stands there: above its button it must not reach out of the window.
+test("a sheet's menu stays in a low window, its first and its last entry to be seen", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The phone has a sheet.");
+  const { create, command } = await setup(page);
+  const id = await create(`Heft niedrig ${Date.now()}`, "notebook");
+  await command({ action: "notebook.sheet.add", pageId: id, count: 7 });
+  await page.setViewportSize({ width: 1024, height: 690 });
+  await openNotebook(page, id, 8);
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 4" });
+  const menu = page.getByRole("menu", { name: "Blatt 4", exact: true });
+  for (const top of [300, 346, 380, 560]) {
+    await button.evaluate((el, to) => {
+      let box: HTMLElement | null = el.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      box!.scrollTop += el.getBoundingClientRect().top - to;
+    }, top);
+    await expect.poll(async () => Math.abs((await button.boundingBox())!.y - top), { message: `the button at ${top}` }).toBeLessThan(40);
+    await button.click();
+    await expect(menu.getByRole("menuitem", { name: "Als Lesezeichen" })).toBeInViewport({ ratio: 1 });
+    await expect(menu.getByRole("menuitem", { name: "Löschen" })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  }
+});
+
 test("a PDF becomes a notebook: one sheet per page, ink on top, exported again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run is enough.");
   const { create } = await setup(page);

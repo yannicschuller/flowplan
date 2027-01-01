@@ -136,11 +136,17 @@ function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyO
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
   const at = above !== undefined && top < y && above - height > 8 + safe.top ? { left, bottom: window.innerHeight - above } : { left, top };
   // Rows taller than reckoned (44 px for a finger): up, until the last one,
-  // which deletes, is inside the window.
+  // which deletes, is inside the window. One that stands above its button and
+  // would reach out at the top goes below it, as far as there is room.
   useLayoutEffect(() => {
     const el = menu.current!,
-      bottom = window.innerHeight - 8 - safeInsets().bottom;
-    if (el.style.top && el.offsetTop + el.offsetHeight > bottom) el.style.top = `${Math.max(8 + safeInsets().top, bottom - el.offsetHeight)}px`;
+      insets = safeInsets(),
+      first = 8 + insets.top,
+      last = window.innerHeight - 8 - insets.bottom - el.offsetHeight;
+    const over = !!el.style.bottom && el.style.bottom !== "auto" && el.offsetTop < first;
+    if (!over && !(el.style.top && el.offsetTop > last)) return;
+    el.style.bottom = "auto";
+    el.style.top = `${Math.max(first, over ? Math.min(y, last) : last)}px`;
   });
   const rows = (list: ContextMenuItem[], first: boolean) =>
     list.map((item, index) =>

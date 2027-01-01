@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { menuLevel } from "./page-top-bar";
 
 // #2099: an incoming call is accepted with Ctrl + Alt + Shift + A (⌥ ⇧ ⌘ A)
 // and declined with D, wherever the focus is, also while writing, and only
@@ -138,6 +139,33 @@ test("an incoming call is accepted and declined with keys, also while writing", 
     await page.keyboard.press("Control+Alt+Shift+J");
     await expect(card).toHaveCount(0);
     await expect.poll(() => place(page)).toContain(meeting);
+
+    // The ring may also start while a new combination is being recorded: the
+    // key that is pressed then belongs to the recorder alone.
+    await open(page, note);
+    await page.keyboard.press("ControlOrMeta+/");
+    await dialog.getByRole("searchbox", { name: "Tastenkürzel durchsuchen" }).fill("eingehenden anruf");
+    await dialog.getByRole("button", { name: "Eingehenden Anruf ablehnen: Kombination ändern" }).click();
+    await ring(page, meeting);
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Control+Alt+Shift+J");
+    await expect(card).toBeVisible();
+    expect(await place(page)).toContain(note);
+
+    // In the own full-screen presentation the card is only heard. Answered
+    // there, the slides make room for the call.
+    await open(page, note);
+    await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+    await menuLevel(page);
+    await page.getByRole("menuitem", { name: "Präsentieren" }).click();
+    await expect(page.locator(".presentation")).toBeVisible();
+    await ring(page, meeting);
+    await expect(card).toBeAttached();
+    await page.keyboard.press("Control+Alt+Shift+J");
+    await expect(page.locator(".presentation")).toHaveCount(0);
+    await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 30_000 });
+    expect(await place(page)).toContain(meeting);
+    await page.locator(".side-panel-call").getByRole("button", { name: "Auflegen" }).click();
 
     // Calls switched off in the workspace: nothing rings, the keys are idle.
     await modules({ turnOff: ["calls"] });

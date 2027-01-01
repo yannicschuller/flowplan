@@ -51310,8 +51310,10 @@ html.native-app body {
    transcript scrolls under it. Edge to edge, over the block's padding. */
 .meeting-back-bar {
   position: sticky;
-  top: 0;
-  z-index: 2;
+  /* Counted from inside the block's padding, which it covers. */
+  top: -10px;
+  /* Over the tools of a drawing in the agenda, like a dialog's heading. */
+  z-index: 20;
   display: flex;
   margin: -10px -14px 0;
   padding: var(--space-2) var(--space-1);
@@ -52130,6 +52132,10 @@ sup.meeting-cite,
 @media (max-width: 640px) {
   .meeting-block {
     padding: 8px 10px 10px;
+  }
+  .meeting-back-bar {
+    top: -8px;
+    margin: -8px -10px 0;
   }
   .meeting-tabs button {
     padding-inline: var(--space-2);

@@ -1574,7 +1574,7 @@ export default function WorkspaceApp({
   }, [overlayWidth]);
   const askNarrowWindow = useMedia(ASK_OVERLAY_MEDIA);
   // Presentation mode of the open document (components/presentation.tsx).
-  const [presenting, setPresenting] = useState<{ html: string; title: string } | null>(null);
+  const [presenting, setPresenting] = useState<{ html: string; title: string; pageId: string; encrypted: boolean } | null>(null);
   // Split view (components/split-pane.tsx): the frames beside the main one
   // (components/frame-tabs.tsx, #279; up to four, split side by side or
   // top and bottom as a tree, #910, #993) – the second frame's active page
@@ -3675,7 +3675,7 @@ export default function WorkspaceApp({
     }
     palette.current?.hide();
     setShortcuts(false);
-    setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled") });
+    setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled"), pageId: d.page.id, encrypted: !!d.encrypted });
   };
   // On a display of the workspace (#1479), where one is opened for it.
   const presentDisplays = !!boot.instance?.presentDisplays;
@@ -10284,7 +10284,7 @@ export default function WorkspaceApp({
       )}
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
-      {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
+      {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} onAccept={() => setPresenting(null)} />}
       <AppPromo paused={onboarding} firstSession={!!initial.onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
@@ -11913,11 +11913,10 @@ export default function WorkspaceApp({
         title={presenting.title}
         // The full screen ends: the display shows the page instead.
         onShow={
-          presentDisplays && !dataRef.current?.encrypted
+          presentDisplays && !presenting.encrypted
             ? (index) => {
-                const pageId = dataRef.current?.page.id;
                 setPresenting(null);
-                if (pageId) showOnDisplay({ pageId, index });
+                showOnDisplay({ pageId: presenting.pageId, index });
               }
             : undefined
         }

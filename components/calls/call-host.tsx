@@ -36,7 +36,9 @@ type Ring = { call: string; context: string; by: string; at: number; quiet?: boo
 const RING_MS = 30_000;
 const RING_EVERY_MS = 3_000;
 
-export function CallHost({ self }: { self: { id: string; name: string; admin?: boolean } }) {
+// `onAccept`: what covers the workspace goes before the call opens (the own
+// full-screen presentation, where the card is only heard).
+export function CallHost({ self, onAccept }: { self: { id: string; name: string; admin?: boolean }; onAccept?: () => void }) {
   const t = useT();
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const shown = moduleShownIn(useHiddenModules(), "calls");
@@ -57,10 +59,11 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   const accept = useCallback(() => {
     const [k, i] = ringRef.current?.context.split(":") ?? [];
     setRing(null);
+    onAccept?.();
     if (k === "page") window.location.hash = `page=${i}`;
     else if (k === "channel" || k === "direct") window.location.hash = `chat/${i}`;
     if (k && i) void joinCall({ kind: k as CallContextKind, id: i }, self);
-  }, [self]);
+  }, [self, onAccept]);
   useEffect(() => {
     const heard = (e: Event) => {
       const r = (e as CustomEvent<Ring>).detail;
@@ -135,8 +138,10 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
       announce(t("Anruf abgelehnt.", "Call declined."), document.activeElement);
     });
     const key = (e: KeyboardEvent) => {
-      // A new combination being recorded takes every key (components/keyboard-shortcuts.tsx).
-      if (e.repeat || e.isComposing || document.querySelector(".shortcut-recording")) return;
+      // A new combination being recorded takes every key
+      // (components/keyboard-shortcuts.tsx): heard here first it still
+      // records, heard there first it has taken this one and is done.
+      if (e.defaultPrevented || e.repeat || e.isComposing || document.querySelector(".shortcut-recording")) return;
       const action = matchAction(e, true);
       if (!action || !answerRing(action)) return;
       e.preventDefault();

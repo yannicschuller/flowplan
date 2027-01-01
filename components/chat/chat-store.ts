@@ -32,13 +32,16 @@ const entryOf = (workspaceId: string) => {
 // Muted for a while: nothing comes from the server when that time is over,
 // so the lists are drawn again then and the numbers are back (at most eight
 // days ahead, lib/chat.ts SNOOZE_MAX_MS).
+// A delay above about 24 days fires at once: a device whose clock is that far
+// behind would redraw without end, so it looks again after that time instead.
+const LONGEST_DELAY_MS = 2_147_000_000;
 let unmuteTimer: number | null = null;
 function watchUnmute() {
   if (typeof window === "undefined") return;
   if (unmuteTimer !== null) window.clearTimeout(unmuteTimer);
   const now = Date.now();
   const at = nextUnmute([...entries.values()].flatMap(({ list }) => (list ? [...list.channels, ...list.direct] : [])), now);
-  unmuteTimer = at === null ? null : window.setTimeout(emit, at - now + 1);
+  unmuteTimer = at === null ? null : window.setTimeout(emit, Math.min(at - now + 1, LONGEST_DELAY_MS));
 }
 
 // `anew`: asked for by hand ("Erneut versuchen"), without waiting for a
