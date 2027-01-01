@@ -370,6 +370,8 @@ import { ensureReadable } from "@/lib/unreadable-file";
 import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
+import { editorHtml, editorWords } from "@/lib/editor-html";
+import { registerWords } from "@/lib/word-count";
 import { fileBlock } from "@/lib/file-blocks";
 import { useDatabaseEntries } from "./database-picker";
 import { useMedia } from "./use-media";
@@ -682,9 +684,10 @@ function DocumentEditor({
     });
   };
   useEffect(() => () => cancelAnimationFrame(tickFrame.current), []);
-  // The document as HTML (for the save, the page's export and print): the
-  // whole document serialised, so not on every keystroke – when saving, and
-  // otherwise at most once a second.
+  // The document as HTML (for the page's export and presentation, and the
+  // pages it links): not on every keystroke but at most once a second, and
+  // only the blocks that changed (lib/editor-html.ts). The server makes its
+  // own from the saved state.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const currentHtml = useRef(() => lastHtml.current);
@@ -1654,7 +1657,7 @@ function DocumentEditor({
         currentHtml.current = () => {
           if (htmlStale.current && !editor.isDestroyed) {
             htmlStale.current = false;
-            lastHtml.current = editor.getHTML();
+            lastHtml.current = editorHtml(editor.state.doc);
             onHtml(lastHtml.current);
           }
           return lastHtml.current;
@@ -1885,7 +1888,6 @@ function DocumentEditor({
             update: bytesTo64(update),
             vector: bytesTo64(Y.encodeStateVector(doc)),
             client: liveId,
-            html: currentHtml.current(),
             ...(ride ? { presence: ride.presence } : {}),
           }, accountHeaders());
           ride?.done(result.peers || null);
@@ -2240,7 +2242,7 @@ function DocumentEditor({
         editable
       )
         editor.commands.setContent(initial.current.html);
-      lastHtml.current = editor.getHTML();
+      lastHtml.current = editorHtml(editor.state.doc);
       htmlStale.current = false;
       onHtml(lastHtml.current);
       ready.current = true;
@@ -2408,6 +2410,10 @@ function DocumentEditor({
   useEffect(() => {
     if (!editor || embedded) return;
     return registerAiReader(pageId, rowId, () => (editor.isDestroyed ? "" : selectionText(editor.state.doc, 0, editor.state.doc.content.size)));
+  }, [editor, pageId, rowId, embedded]);
+  useEffect(() => {
+    if (!editor || embedded || rowId) return;
+    return registerWords(pageId, () => (ready.current && !editor.isDestroyed ? editorWords(editor.state.doc) : undefined));
   }, [editor, pageId, rowId, embedded]);
   // Summaries from the side panel or a record's dialog land here.
   useEffect(() => {

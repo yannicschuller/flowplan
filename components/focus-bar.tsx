@@ -3,18 +3,10 @@
 // bar counts words towards an optional goal (kept per page on this device).
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import { announce } from "@/lib/announce";
-
-export function countWords(html: string) {
-  const text = html
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&[a-z#0-9]+;/gi, " ")
-    .trim();
-  return text ? text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0;
-}
+import { countWords, openWords } from "@/lib/word-count";
 
 // Menus, popovers and dialogs that take Escape themselves: closing one of
 // them leaves focus mode on (#709).
@@ -32,8 +24,10 @@ export function FocusBar({
 }) {
   const t = useT();
   const key = `flowplan:word-goal:${pageId}`;
-  const [words, setWords] = useState(() => countWords(html()));
-  const [start] = useState(() => countWords(html()));
+  // The editor counts its own text; until it is there the page's is read.
+  const count = useCallback(() => openWords(pageId) ?? countWords(html()), [pageId, html]);
+  const [words, setWords] = useState(count);
+  const [start] = useState(words);
   const [goal, setGoal] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(key)) || 0;
@@ -54,7 +48,7 @@ export function FocusBar({
     if (bar.current?.contains(document.activeElement)) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
   };
   useEffect(() => {
-    const timer = setInterval(() => setWords(countWords(html())), 800);
+    const timer = setInterval(() => setWords(count()), 800);
     // Whether a layer was open when Escape was pressed: seen first (window,
     // capture), before the layer closes and is gone from the page.
     let layered = false;
@@ -77,7 +71,7 @@ export function FocusBar({
       window.removeEventListener("keydown", before, true);
       window.removeEventListener("keydown", key);
     };
-  }, [html, onClose]);
+  }, [count, onClose]);
   const saveGoal = (value: number) => {
     setGoal(value);
     try {

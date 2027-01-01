@@ -64,6 +64,7 @@ import { BlockGaps } from "@/lib/block-gaps";
 import { TextTurnShortcut, turnIntoText } from "@/lib/block-turn";
 import { EditableCodeBlock } from "./code-block";
 import { BlockCaptions } from "./block-captions-view";
+import { editorHtml } from "@/lib/editor-html";
 import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
 import { storedNextcloudShare } from "@/lib/nextcloud-links";
 import { guestCursors } from "@/lib/guest-cursors";
@@ -269,7 +270,7 @@ export default function SharedEditor({
         return false;
       },
     },
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => onChange(editorHtml(editor.state.doc)),
     onBlur: () => {
       if (slashRef.current?.mode === "inline") setSlash(null);
     },
