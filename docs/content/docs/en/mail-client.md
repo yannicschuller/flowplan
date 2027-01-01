@@ -63,7 +63,7 @@ Right-clicking a mail in the list (phones: long press, then **More**; keyboard: 
 
 ### Selecting several mails {since=0.17.1}
 
-`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, `E` archives it, else the open mail; `Esc` clears it. Deleting for good asks first.
+`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete`/`#`, `E`, `S`, `U` act on the selection, else focused row, else open mail; `Esc` clears it. Permanent deletion asks first.
 
 On phones, long-press a mail, tap others. Below: **Move**, **More**, **Move to trash**. Back ends the selection.
 

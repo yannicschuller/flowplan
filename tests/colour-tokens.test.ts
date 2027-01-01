@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { contrast } from "../lib/workspace-theme";
+import { BACKGROUND_PRESETS, contrast } from "../lib/workspace-theme";
 
 const css = readFileSync("app/globals.css", "utf8");
 const light = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
@@ -36,6 +36,16 @@ test("grey text keeps 4.5:1 on every ground it stands on, selected rows and tint
       const ratio = contrast(token(block, "muted"), token(block, ground));
       assert.ok(ratio >= 4.5, `${name}: --muted on --${ground} ${ratio.toFixed(2)}`);
     }
+});
+
+test("a switch that is off is seen on every ground, in every background a workspace can choose", () => {
+  for (const [mode, block] of [["light", light], ["dark", dark]] as const)
+    for (const preset of BACKGROUND_PRESETS)
+      for (const ground of ["bg", "surface", "sidebar", "hover"] as const) {
+        const ratio = contrast(token(block, "switch-off"), preset[mode][ground]);
+        assert.ok(ratio >= 3, `${preset.id}, ${mode}: --switch-off on --${ground} ${ratio.toFixed(2)}`);
+      }
+  assert.match(css, /\n\.switch \{[^}]*background: var\(--switch-off\);/);
 });
 
 test("no style sheet uses the undefined --red or --background, nor a fallback for --danger (#678)", () => {

@@ -12,10 +12,15 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
   await page.goto("/#settings/api");
   const name = `Skript ${Date.now()}`;
   await page.getByRole("textbox", { name: "Name des Tokens" }).fill(name);
+  await page.getByRole("combobox", { name: "Gültigkeit des Tokens" }).selectOption("90");
   await page.getByRole("button", { name: "Token erstellen" }).click();
   const token = (await page.locator(".integration-secret code").textContent())!.trim();
   expect(token).toMatch(/^fp_/);
   await expect(page.locator(".integration-list", { hasText: name })).toBeVisible();
+  // With an end the security check has nothing to say about it; the table shows it.
+  await expect(page.locator(".integration-list").getByRole("columnheader", { name: "Gültig bis" })).toBeVisible();
+  const stored = ((await (await page.request.get("/api/tokens")).json()) as { name: string; created_at: number; expires_at: number }[]).find((entry) => entry.name === name)!;
+  expect(Math.round((stored.expires_at - stored.created_at) / 86400_000)).toBe(90);
   const bare = await playwright.request.newContext({ baseURL: origin });
   const withToken = await bare.get("/api/bootstrap", { headers: { Authorization: `Bearer ${token}` } });
   expect(withToken.ok()).toBe(true);

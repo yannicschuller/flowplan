@@ -56,7 +56,7 @@ With the keyboard: <kbd>Alt</kbd>+<kbd>↓</kbd> in a date field opens the calen
 
 ### Adding links to the web {since=0.11.6}
 
-**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, <kbd>Esc</kbd> cancels.
+**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text or a link at the cursor is prefilled. Without a selection, an empty text inserts the address itself. {since=0.18.0} Flowplan adds a missing `https://` or `mailto:`. Changed text keeps its formatting. Saving is one undo step, <kbd>Esc</kbd> cancels.
 
 ### Automatic links
 

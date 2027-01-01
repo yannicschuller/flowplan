@@ -11,6 +11,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CaretRight, Globe, MagnifyingGlass, MapPin, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Modal, api, reportError } from "../ui";
 import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
@@ -246,15 +247,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 <>
                   <label className="mp-inline">
                     <span>{t("alle", "every")}</span>
-                    <input
-                      className="input mp-number"
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={interval}
-                      aria-label={t("Alle … (Intervall)", "Every … (interval)")}
-                      onChange={(e) => setInterval(Number(e.target.value))}
-                    />
+                    <NumberInput className="input mp-number" min={1} max={99} value={interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} onValue={setInterval} />
                   </label>
                   <label className="mp-inline">
                     <span>{t("bis", "until")}</span>
@@ -262,15 +255,15 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                   </label>
                   <label className="mp-inline">
                     <span>{t("oder", "or")}</span>
-                    <input
+                    <NumberInput
                       className="input mp-number"
-                      type="number"
                       min={2}
                       max={1000}
-                      value={count}
+                      value={count === "" ? null : count}
                       disabled={!!until}
                       aria-label={t("Oder Anzahl", "Or count")}
-                      onChange={(e) => setCount(e.target.value ? Number(e.target.value) : "")}
+                      empty
+                      onValue={(n) => setCount(n ?? "")}
                     />
                     <span>{t("mal", "times")}</span>
                   </label>

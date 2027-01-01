@@ -28,13 +28,13 @@ A form view collects answers directly as records in the database – from member
 
 Flowplan checks required fields and input types in the browser and on the server. {since=0.16.0} Number questions take a decimal comma or point, whatever the browser's language (“199,99” stays 199.99, see [Properties](/database-properties#properties)); what is not a number is marked and not sent. Files properties allow uploads in the form. Flowplan does not take a completely empty answer, even when no question is required; a form that shows only checkboxes can be sent with none ticked {since=0.16.1}.
 
-**Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form; existing descriptions stay as they are.
+**Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form.
 
 ### Long text with formatting and pictures {since=0.16.0}
 
 A long text question can take formatted text and pictures, like a record's document. Switch on **Formatting and pictures** at the question in **Design form**; new long text questions have it on, existing forms keep their plain text field until you switch it on.
 
-- The field gets a small toolbar: **bold**, *italic*, bulleted and numbered lists, a link (http, https or mailto) and `code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ and ++⌘ K++ work too, and `- ` or `1. ` at the start of a line starts a list. It works with the keyboard, on phones, in public and anonymous forms and in the [customer portal](#customer-portal).
+- The field gets a small toolbar: **bold**, *italic*, bulleted and numbered lists, a link (http, https or mailto) and `code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ and ++⌘ K++ work too, and `- ` or `1. ` at the start of a line starts a list. It works on phones, in public and anonymous forms and in the [customer portal](#customer-portal).
 - **Pictures** (PNG, JPEG, GIF or WebP) come from **Insert picture**, the clipboard or by dropping them in: up to 10 per answer, at most 10 MB each. They follow the rules of [file uploads](#share-a-form) – the 25 MB per answer, the storage limits and, in anonymous forms, the daily budget and the [spam protection](#spam-protection) – and become files of the database.
 - **Save the answer in**: **the record's document** shows the answer with its lists and pictures as blocks; the question's property then stays empty. **Property** keeps bold, italic, code and links in the text property; list items become lines and pictures links to their files. The title holds plain text only.
 - Flowplan cleans every answer on the server: only these formats, only safe links and only the pictures uploaded with the answer. A [draft](#continue-later) keeps the text but not the pictures; add them again before sending.
@@ -59,7 +59,7 @@ Under **After sending**, **Confirmation by e-mail** and **Notify the team** – 
 
 ### Fixed suggestion lists {since=0.11.0}
 
-For a short text question that should offer set answers – places, departments, items –, enter them in **Design form** at the question with **Enter fixed suggestions**, **one per line**. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, <kbd>↓</kbd> shows the list from the top. The answer stays free – anyone who needs something else just types it.
+For a short text question that should offer set answers – places, departments, items –, enter them in **Design form** at the question with **Enter fixed suggestions**, **one per line**. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, <kbd>↓</kbd> shows the list from the top. The answer stays free: anything else can be typed.
 
 - The list works in **every** form, public and anonymous ones too: it only holds what you entered yourself, no answers of other people.
 - Spaces at the start and end and empty lines are dropped, duplicate entries (also in other upper and lower case) count once.
@@ -126,7 +126,7 @@ Every answer is a normal record: it appears in all views and can be filtered, as
 
 **Turn into a survey** makes a form a survey – or create a new page from the **Survey** template. The builder has five tabs: **Questions**, **Preview**, **Settings**, **Share** and **Results**.
 
-On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types grouped into choice, rating, and text and details. Everything is **saved automatically**; the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without `https://`), saving waits and says why.
+On the left is the flow with questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types in groups. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.18.0} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
 
 ### Question types
 

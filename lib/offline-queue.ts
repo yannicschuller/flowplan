@@ -26,6 +26,10 @@ export type QueuedChange = { key?: string } & (
       // anlegen"). Changes queued before have none.
       snapshot?: Record<string, unknown>;
       at: number;
+      // The server has it: the record's version after it. Shown until the
+      // views have that version, else the value from before would come back
+      // for a moment, and a change made then would be made on it.
+      sent?: number;
     }
   | {
       id: string;
@@ -43,6 +47,8 @@ export type QueuedChange = { key?: string } & (
       pageId: string;
       rowId: string;
       at: number;
+      // Deleted on the server; leaves the queue once the views know.
+      sent?: boolean;
     }
   // Quick capture: title and text go into a new record once online.
   | {
@@ -195,13 +201,15 @@ export function applyQueue(
     else if (change.kind === "capture" || change.kind === "title" || change.kind === "page" || change.kind === "upload") continue;
     else
       result = result.map((r) =>
-        r.id === change.rowId
+        r.id === change.rowId && !(change.sent !== undefined && r.version >= change.sent)
           ? { ...r, cells: { ...r.cells, ...change.cells } }
           : r,
       );
   }
   return result;
 }
+// On the server already, in the queue only until the views have it.
+export const isSent = (change: QueuedChange) => "sent" in change && change.sent !== undefined && change.sent !== false;
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(
   change: Extract<QueuedChange, { kind: "update" }>,

@@ -427,11 +427,11 @@
   height: 22px;
   padding: 0;
   border-radius: var(--radius-full);
-  background: var(--hover);
+  background: var(--switch-off);
 }
 @media (hover: hover) {
   .ink-toolbar .ink-panel button.switch:hover:not(:disabled) {
-    background: var(--hover);
+    background: var(--switch-off);
   }
 }
 .ink-toolbar .ink-panel button.switch[aria-checked="true"] {

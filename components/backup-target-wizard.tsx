@@ -43,6 +43,7 @@ import {
 } from "@/lib/backup-setup";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { api } from "./ui";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Switch } from "./settings-ui";
@@ -419,7 +420,7 @@ function ConnectionStep({ draft, change }: StepProps) {
           </label>
           <label>
             {t("Port", "Port")}
-            <input type="number" min={1} max={65535} value={draft.port} onChange={(e) => change({ port: Number(e.target.value) || 0 })} />
+            <NumberInput min={1} max={65535} value={draft.port} live onValue={(port) => change({ port })} />
           </label>
           <label className="wide">
             {t("Benutzer", "User")}
@@ -676,7 +677,7 @@ function ScheduleStep({ draft, change }: StepProps) {
       </div>
       <label className="setup-field">
         {t("Aufbewahrte Sicherungen auf dem Ziel", "Backups kept on the target")}
-        <input type="number" min={1} max={365} value={draft.keep} onChange={(e) => change({ keep: Math.min(365, Math.max(1, Number(e.target.value) || 1)) })} />
+        <NumberInput min={1} max={365} value={draft.keep} live onValue={(keep) => change({ keep })} />
         <small>
           {t(
             `Die neuesten ${draft.keep} bleiben, ältere werden entfernt – das reicht ${Math.round(keptSpan(draft) / 24) || 1} Tage zurück.`,

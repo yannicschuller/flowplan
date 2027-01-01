@@ -65,6 +65,8 @@ const CURRENCIES: AiCurrency[] = ["EUR", "USD", "CHF", "GBP"];
 // statistics show tokens only.
 function PriceRows({ prices, currency, model, onChange }: { prices: AiPriceRow[]; currency: AiCurrency; model?: string; onChange: (prices: AiPriceRow[], currency: AiCurrency) => void }) {
   const t = useT();
+  // Each row's key goes away with it: the price fields keep their own text.
+  const [keys, setKeys] = useState(() => prices.map((_, i) => i));
   const set = (i: number, patch: Partial<AiPriceRow>) => onChange(prices.map((p, k) => (k === i ? { ...p, ...patch } : p)), currency);
   const price = (raw: string) => {
     const n = Number(raw.replace(",", "."));
@@ -82,7 +84,7 @@ function PriceRows({ prices, currency, model, onChange }: { prices: AiPriceRow[]
         </Select>
       </SettingRow>
       {prices.map((p, i) => (
-        <div className="ai-price-row" key={i} role="group" aria-label={t(`Preis ${i + 1}`, `Price ${i + 1}`)}>
+        <div className="ai-price-row" key={keys[i]} role="group" aria-label={t(`Preis ${i + 1}`, `Price ${i + 1}`)}>
           <label>
             <span>{t("Modell", "Model")}</span>
             <input type="text" value={p.model} maxLength={120} onChange={(e) => set(i, { model: e.target.value })} />
@@ -95,13 +97,28 @@ function PriceRows({ prices, currency, model, onChange }: { prices: AiPriceRow[]
             <span>{t(`Ausgabe je 1 Mio. Tokens (${currency})`, `Output per 1M tokens (${currency})`)}</span>
             <input type="text" inputMode="decimal" defaultValue={p.output ? String(p.output) : ""} onChange={(e) => set(i, { output: price(e.target.value) })} />
           </label>
-          <button type="button" className="button compact" onClick={() => onChange(prices.filter((_, k) => k !== i), currency)}>
+          <button
+            type="button"
+            className="button compact"
+            onClick={() => {
+              setKeys(keys.filter((_, k) => k !== i));
+              onChange(prices.filter((_, k) => k !== i), currency);
+            }}
+          >
             {t("Entfernen", "Remove")}
           </button>
         </div>
       ))}
       <div className="ai-price-add">
-        <button type="button" className="button compact" disabled={prices.length >= 50} onClick={() => onChange([...prices, { model: prices.some((p) => p.model === model) ? "" : model || "", input: 0, output: 0 }], currency)}>
+        <button
+          type="button"
+          className="button compact"
+          disabled={prices.length >= 50}
+          onClick={() => {
+            setKeys([...keys, Math.max(-1, ...keys) + 1]);
+            onChange([...prices, { model: prices.some((p) => p.model === model) ? "" : model || "", input: 0, output: 0 }], currency);
+          }}
+        >
           {t("Preis für ein Modell hinzufügen", "Add a price for a model")}
         </button>
       </div>

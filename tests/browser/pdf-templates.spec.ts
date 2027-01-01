@@ -37,6 +37,9 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await pane("Vorschau");
   await expect(editor.locator(".pdf-template-page").first()).toBeVisible({ timeout: 30_000 });
   await pane("Quelltext");
+  // A template without a name is not saved: "Neue Vorlage" is only the hint.
+  await expect(editor.getByLabel("Name")).toHaveValue("");
+  await expect(editor.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await editor.getByLabel("Name").fill("Servicebericht");
   const source = editor.getByLabel("Typst-Quelltext");
   // A mistake: the message names its line.

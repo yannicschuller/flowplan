@@ -236,7 +236,7 @@ function optionError(field: TitleField, t: Translate) {
 // ---- Showing the title ----
 
 // One person's name, or several (#535) separated by commas.
-const peopleNames = (value: unknown, members: Member[] = []) =>
+const peopleNames = (value: unknown, members: readonly Member[] = []) =>
   personIds(value)
     .map((id) => members.find((m) => m.id === id)?.name ?? "")
     .filter(Boolean)
@@ -264,7 +264,7 @@ export function titleEditText(field: TitleField, value: unknown, context: { zone
 }
 // The title as the table's first column shows it (the breadcrumb, the
 // record's header): dates and numbers formatted, people by name.
-export function titleDisplayText(field: TitleField, value: unknown, context: { zone?: string; members?: Member[] } & CellLabelContext = {}): string {
+export function titleDisplayText(field: TitleField, value: unknown, context: { zone?: string; members?: readonly Member[] } & CellLabelContext = {}): string {
   // Results as their cells say them: a yes/no in words, a rollup in the
   // currency of what it sums up.
   if (field.type === "formula" || field.type === "rollup") return cellLabel(field as Field, value, context);

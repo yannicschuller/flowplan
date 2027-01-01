@@ -14,7 +14,6 @@ import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { usePhoneGroupFolds } from "./database-phone";
-import { cellText } from "@/lib/cell-text";
 import {
   checklistGroupField,
   canTick,
@@ -50,6 +49,7 @@ export default function DatabaseChecklist({
   editable,
   readOnlyFields,
   display,
+  titleText,
   onOpen,
   onTick,
   onAdd,
@@ -73,6 +73,7 @@ export default function DatabaseChecklist({
   editable: boolean;
   readOnlyFields?: string[];
   display: (row: Row, field: Field) => ReactNode;
+  titleText: (row: Row) => string;
   onOpen: (id: string) => void;
   onTick: (row: Row, ticked: boolean) => void;
   // A new record from a group's add line (title and group value).
@@ -112,7 +113,7 @@ export default function DatabaseChecklist({
   const openCount = rows.length - allDone.length;
   const who = { editable, readOnlyFields };
   const line = (row: Row, groupKey: string | undefined, ticked: boolean) => {
-    const title = cellText(row.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled");
+    const title = titleText(row) || t("Ohne Titel", "Untitled");
     const tickable = canTick(row, who, rule);
     const shown = meta.filter((f) => !empty(row.cells[f.id]));
     const events = rowEvents(row, groupKey);

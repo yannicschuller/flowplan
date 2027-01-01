@@ -61,7 +61,7 @@ Two letters one after the other – first <kbd>G</kbd>, then the second – take
 
 ## Your own shortcuts
 
-<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> in the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button, then press the new combination – <kbd>Esc</kbd> cancels. It applies at once, for your account on all devices.
+<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> in the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, press **Change** beside an action, then the new combination (<kbd>Esc</kbd> cancels). It applies at once on all your devices.
 
 The search field at the top filters by action or keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> are the same, as are <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
@@ -126,7 +126,7 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between pages |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages – also the year and month folders of a [journal](/journal#in-the-sidebar) |
-| <kbd>Enter</kbd> | Open the page |
+| <kbd>Enter</kbd> | Open the page; in **Select pages** select it (<kbd>Space</kbd> too) |
 | <kbd>⇧</kbd>-click | Select several pages |
 | <kbd>⌘</kbd>-click / middle mouse button | Open in a new [tab](/tabs-and-split-view#tabs) {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-click | Open in the [split view](#split-view) {since=0.9.6} |

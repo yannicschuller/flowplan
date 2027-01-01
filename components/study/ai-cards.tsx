@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsClockwise, PencilSimple, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Modal, api, needsConnection } from "../ui";
 import { confirmDiscard } from "../confirm-dialog";
 import { Select } from "../select";
@@ -325,25 +326,9 @@ export function StudyAiCards({
                     <input type="radio" name="study-ai-pages" checked={!!range} onChange={() => setRange(start.file?.pages || { from: 1, to: Math.min(pageCount || 1, 10) })} />
                     {t("Seiten von", "Pages from")}
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={pageCount || undefined}
-                    value={range?.from ?? ""}
-                    disabled={!range}
-                    aria-label={t("Erste Seite", "First page")}
-                    onChange={(e) => range && setRange({ ...range, from: Number(e.target.value) })}
-                  />
+                  <NumberInput min={1} max={pageCount || undefined} value={range?.from} disabled={!range} aria-label={t("Erste Seite", "First page")} live onValue={(from) => range && setRange({ ...range, from })} />
                   <span>{t("bis", "to||range")}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={pageCount || undefined}
-                    value={range?.to ?? ""}
-                    disabled={!range}
-                    aria-label={t("Letzte Seite", "Last page")}
-                    onChange={(e) => range && setRange({ ...range, to: Number(e.target.value) })}
-                  />
+                  <NumberInput min={1} max={pageCount || undefined} value={range?.to} disabled={!range} aria-label={t("Letzte Seite", "Last page")} live onValue={(to) => range && setRange({ ...range, to })} />
                 </span>
                 {range && pages && (
                   <p className="muted" role="status">
@@ -396,7 +381,7 @@ export function StudyAiCards({
               )}
               <label>
                 {t("Höchstens", "At most")}
-                <input type="number" min={1} max={AI_CARDS_MAX} value={count} onChange={(e) => setCount(Math.max(1, Math.min(AI_CARDS_MAX, Math.round(Number(e.target.value)) || 1)))} />
+                <NumberInput min={1} max={AI_CARDS_MAX} value={count} onValue={setCount} />
               </label>
             </div>
             <fieldset className="study-ai-types">

@@ -74,6 +74,16 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await form.getByLabel("Plätze", { exact: true }).fill("8");
     await form.getByLabel("Gebäude", { exact: true }).fill("Haus 1");
     await form.getByRole("checkbox", { name: "Kamera" }).check();
+    // Minutes typed digit by digit: the 1 of 15 is below the minimum of 5.
+    await form.getByRole("checkbox", { name: "Einchecken nötig" }).click();
+    const minutes = form.getByLabel("Zeit zum Einchecken", { exact: true });
+    await minutes.press("ControlOrMeta+a");
+    await minutes.pressSequentially("15");
+    await expect(minutes).toHaveValue("15");
+    await minutes.fill("3");
+    await minutes.press("Tab");
+    await expect(minutes).toHaveValue("5");
+    await form.getByRole("checkbox", { name: "Einchecken nötig" }).click();
     // The guest Wi-Fi for the room's display.
     await expect(form.getByRole("button", { name: "Speichern" })).toBeEnabled();
     await form.getByRole("button", { name: "QR-Code hinzufügen" }).click();

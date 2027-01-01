@@ -16,6 +16,7 @@ import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Modal } from "./ui";
 import { Select } from "./select";
 import { DialogFooter, Segmented, SettingsDisclosure, SettingsGroup, SettingsToggle } from "./settings-dialog";
@@ -778,15 +779,7 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
       </Select>
       {parts.mode === "last" && (
         <>
-          <input
-            type="number"
-            className="collection-input collection-number"
-            min={1}
-            max={9999}
-            value={parts.n}
-            aria-label={t("Anzahl", "Number||count")}
-            onChange={(e) => set({ ...parts, n: Number(e.target.value) || 1 })}
-          />
+          <NumberInput className="collection-input collection-number" min={1} max={9999} value={parts.n} aria-label={t("Anzahl", "Number||count")} live onValue={(n) => set({ ...parts, n })} />
           <Select aria-label={t("Einheit", "Unit")} value={parts.unit} onChange={(e) => set({ ...parts, unit: e.target.value as "d" })}>
             <option value="d">{t("Tagen", "days")}</option>
             <option value="w">{t("Wochen", "weeks")}</option>

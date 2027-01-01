@@ -12,6 +12,7 @@ import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { LANGUAGES, LOCALES } from "@/lib/i18n";
 import { ConfirmButton } from "../../../confirm-button";
 import { useT } from "../../../i18n";
+import { NumberInput } from "../../../number-field";
 import { confirmDanger, confirmDiscard } from "../../../confirm-dialog";
 import { Select } from "../../../select";
 import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "../../../settings-dialog";
@@ -295,17 +296,7 @@ function ContentTab({ value, onChange, onTyped, display, view, endpoint }: { end
                   )}
                   <span className="display-item-tools">
                     <span className="number-field">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={5}
-                        max={3600}
-                        aria-label={t(`Sekunden für ${name}`, `Seconds for ${name}`)}
-                        placeholder={String(value.rotateSeconds)}
-                        value={item.seconds ?? ""}
-                        onChange={(e) => put(item, { seconds: e.target.value === "" ? null : Math.min(3600, Math.max(1, Math.round(Number(e.target.value)) || 1)) })}
-                        onBlur={() => item.seconds !== null && item.seconds < 5 && put(item, { seconds: 5 })}
-                      />
+                      <NumberInput min={5} max={3600} aria-label={t(`Sekunden für ${name}`, `Seconds for ${name}`)} placeholder={String(value.rotateSeconds)} value={item.seconds} empty live onValue={(seconds) => put(item, { seconds })} />
                       <span aria-hidden>{t("Sek.", "sec")}</span>
                     </span>
                     <button type="button" className="icon-button" aria-label={t(`${name} nach oben`, `Move ${name} up`)} disabled={!index} onClick={() => move(item, -1)}>
@@ -337,21 +328,7 @@ function ContentTab({ value, onChange, onTyped, display, view, endpoint }: { end
       <SettingsGroup>
         <SettingsRow label={t("Wechsel", "Rotation")} htmlFor={`${id}-rotate`} hint={t("Wie lange ein Inhalt ohne eigene Zeit steht.", "How long an item without a time of its own stays.")}>
           <span className="number-field">
-            <input
-              id={`${id}-rotate`}
-              type="number"
-              inputMode="numeric"
-              min={5}
-              max={3600}
-              defaultValue={value.rotateSeconds}
-              onChange={(e) => onTyped(e.target.value !== String(value.rotateSeconds))}
-              onBlur={(e) => {
-                onTyped(false);
-                const seconds = Math.min(3600, Math.max(5, Math.round(Number(e.target.value)) || 30));
-                e.target.value = String(seconds);
-                if (seconds !== value.rotateSeconds) onChange({ rotateSeconds: seconds });
-              }}
-            />
+            <NumberInput id={`${id}-rotate`} min={5} max={3600} value={value.rotateSeconds} live onValue={(rotateSeconds) => onChange({ rotateSeconds })} />
             <span aria-hidden>{t("Sek.", "sec")}</span>
           </span>
         </SettingsRow>

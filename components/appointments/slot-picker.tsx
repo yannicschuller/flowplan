@@ -17,7 +17,9 @@ const dayIn = (ms: number, zone: string) => localOf(ms, zone).slice(0, 10);
 // A month with a day around it, whatever the zone.
 const spanOf = (month: string) => ({ from: Math.max(0, Date.parse(`${month}-01T00:00:00Z`) - DAY), to: Date.parse(`${addMonths(`${month}-01`, 1)}T00:00:00Z`) + DAY });
 
-export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; onPick: (start: number) => void }) {
+// `back`: the time chosen before, when one returns to choose another one. The
+// picker opens on its day and the focus goes there.
+export function SlotPicker({ load, zone, onZone, lastDay, start, back = null, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; back?: number | null; onPick: (start: number) => void }) {
   const t = useT();
   const id = useId();
   const [now] = useState(() => Date.now());
@@ -25,7 +27,8 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
   const asked = useRef(new Set<string>());
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState(() => (back === null ? null : dayIn(back, zone)));
+  const heading = useRef<HTMLHeadingElement>(null);
   const today = dayIn(now, zone),
     last = dayIn(lastDay, zone);
   const fetchMonth = useCallback(
@@ -45,14 +48,17 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
     },
     [load],
   );
-  // Opens on the first month with a free time.
+  // Opens on the month of the day chosen before, else on the first one with a free time.
   useEffect(() => {
     let gone = false;
     void (async () => {
       const from = dayIn(Date.now(), "UTC").slice(0, 7);
       const until = dayIn(lastDay, "UTC").slice(0, 7);
       let found = `${from}-01`;
-      for (let month = from; month <= until && !gone; month = addMonths(`${month}-01`, 1).slice(0, 7)) {
+      const order = back === null ? [] : [dayIn(back, zone).slice(0, 7)];
+      for (let month = from; month <= until; month = addMonths(`${month}-01`, 1).slice(0, 7)) order.push(month);
+      for (const month of order) {
+        if (gone) break;
         const starts = await fetchMonth(month);
         if (starts === null) break;
         if (starts.length) {
@@ -68,6 +74,11 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
     // Once: the months after come as they are shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (first && back !== null) heading.current?.focus();
+    // Once, when the times are there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first]);
   const days = useMemo(() => {
     const out = new Map<string, number[]>();
     for (const ms of [...new Set(Object.values(months).flat())].sort((a, b) => a - b)) {
@@ -76,8 +87,10 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
     }
     return out;
   }, [months, zone]);
-  // Another zone may put the times on another day.
-  const shown = day && days.has(day) ? day : ([...days.keys()][0] ?? null);
+  // Another zone may put the times on another day, and the last time of a day
+  // may be taken meanwhile: then the next day with a free one.
+  const free = [...days.keys()];
+  const shown = free.find((d) => !day || d >= day) ?? free.at(-1) ?? null;
   const times = shown ? (days.get(shown) ?? []) : [];
   const zones = useMemo(() => [...new Set([zone, ...timeZones()])], [zone]);
   const dayName = shown && new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${shown}T00:00:00Z`));
@@ -114,7 +127,7 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
         </div>
       </div>
       <section className="booking-times" aria-labelledby={`${id}-day`}>
-        <h2 id={`${id}-day`} aria-live="polite">
+        <h2 ref={heading} tabIndex={-1} id={`${id}-day`} aria-live="polite">
           {dayName ?? t("Keine freien Zeiten", "No free times")}
         </h2>
         {!shown && <p className="muted">{t("Hier ist gerade nichts frei. Schau später noch einmal vorbei.", "Nothing is free here right now. Please look again later.")}</p>}

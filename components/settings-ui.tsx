@@ -12,6 +12,7 @@ import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { DONE_MS, type ConfirmState } from "@/lib/confirmation";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import type { SettingsLevel } from "@/lib/settings-level";
 import { LevelDot, LevelHidden, LevelScope, useLevelGate } from "./settings-level";
 import { useLeaveGuard } from "./use-leave-guard";
@@ -147,7 +148,8 @@ export function SwitchRow({
   );
 }
 
-// A number with its unit; empty means "not set" (null).
+// A number with its unit, for a draft with a save button; empty means "not
+// set" (null), a required one left empty keeps its value.
 export function NumberField({
   value,
   onChange,
@@ -172,23 +174,7 @@ export function NumberField({
   const own = useId();
   return (
     <span className="number-field">
-      <input
-        id={id || own}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        required={required}
-        aria-label={label}
-        placeholder={placeholder}
-        value={value ?? ""}
-        onChange={(e) => {
-          const raw = e.target.value.trim();
-          if (raw === "") return onChange(null);
-          const n = Math.round(Number(raw));
-          if (Number.isFinite(n)) onChange(Math.min(max ?? n, Math.max(min, n)));
-        }}
-      />
+      <NumberInput id={id || own} min={min} max={max} required={required} aria-label={label} placeholder={placeholder} value={value} empty={!required} live onValue={onChange} />
       {unit && <span aria-hidden>{unit}</span>}
     </span>
   );

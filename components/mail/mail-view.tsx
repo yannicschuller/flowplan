@@ -352,6 +352,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; since: number; done: boolean; error?: unknown; all?: { done: number; total: number } } | null>(null);
   // Search in every folder (components/mail/organise.ts searchAll).
   const [allFolders, setAllFolders] = useState(false);
+  const searchRun = useRef(0);
   const keepSearch = useRef(false);
   const org = useOrganiser(runtime);
   const [scheduledOpen, setScheduledOpen] = useState(false);
@@ -602,23 +603,28 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     [ctx, unified, place.account, place.folder, results?.all],
   );
 
-  const runSearch = (text: string) => {
+  const runSearch = (text: string, everywhere = allFolders) => {
     const q = text.trim();
     if (!q) return setResults(null);
+    // Only the latest search writes: the one before may ask for the same words elsewhere.
+    const run = ++searchRun.current;
+    const update = (change: (r: NonNullable<typeof results>) => typeof results) => {
+      if (run === searchRun.current) setResults((r) => (r && r.query === q ? change(r) : r));
+    };
     const since = snapshot.changes.seq;
-    if (allFolders && org) {
+    if (everywhere && org) {
       setResults({ query: q, envelopes: [], since, done: false, all: { done: 0, total: 0 } });
       org
-        .searchAll(place.account, q, (hits, done, total) => setResults((r) => (r && r.query === q ? { ...r, envelopes: hits, all: { done, total } } : r)))
-        .then((found) => setResults((r) => (r && r.query === q ? { ...r, envelopes: found, done: true } : r)))
-        .catch((error) => setResults((r) => (r && r.query === q ? { ...r, done: true, error } : r)));
+        .searchAll(place.account, q, (hits, done, total) => update((r) => ({ ...r, envelopes: hits, all: { done, total } })))
+        .then((found) => update((r) => ({ ...r, envelopes: found, done: true })))
+        .catch((error) => update((r) => ({ ...r, done: true, error })));
       return;
     }
     setResults({ query: q, envelopes: [], since, done: false });
     runtime
-      .search(place.account, place.folder, q, (local) => setResults((r) => (r && r.query === q && !r.done ? { ...r, envelopes: local } : r)))
-      .then((found) => setResults((r) => (r && r.query === q ? { ...r, envelopes: found, done: true } : r)))
-      .catch((error) => setResults((r) => (r && r.query === q ? { ...r, done: true, error } : r)));
+      .search(place.account, place.folder, q, (local) => update((r) => (r.done ? r : { ...r, envelopes: local })))
+      .then((found) => update((r) => ({ ...r, envelopes: found, done: true })))
+      .catch((error) => update((r) => ({ ...r, done: true, error })));
   };
   // "Rückgängig" brought a mail back as a new one of its folder: searched for again.
   useEffect(() => {
@@ -691,15 +697,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     clearChosen();
     focusList(Math.max(0, index));
   };
-  // Deletes the chosen rows, or the open mail: into the trash. What would go
+  // Deletes these rows, or without any the open mail: into the trash. What would go
   // for good – from the trash, or without one – is asked for first.
   const removing = useRef(false);
   const moveFailed = (err: unknown) => ctx.notifyError(mailErrorText(err, t, ctx.boot));
-  const removeMails = async () => {
-    const messages = picked.length ? picked.flatMap((r) => r.messages) : selected ? [selected] : [];
+  const removeMails = async (gone: ThreadRow[] = picked) => {
+    const messages = gone.length ? gone.flatMap((r) => r.messages) : selected ? [selected] : [];
     if (!messages.length || removing.current) return;
-    const index = picked.length ? listRows.indexOf(picked[0]) : -1;
-    const closes = !picked.length || (!!selectedRow && picked.includes(selectedRow));
+    const index = gone.length ? listRows.indexOf(gone[0]) : -1;
+    const closes = !gone.length || (!!selectedRow && gone.includes(selectedRow));
     removing.current = true;
     try {
       const groups = mailGroups(messages);
@@ -725,12 +731,14 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     void moving(runtime, groups.map((g) => runtime.move(g.account, g.folder, g.uids, folder)), t, moveFailed).catch(moveFailed);
     focusList(Math.max(0, index));
   };
-  const archivePicked = () => {
+  const archiveRows = (gone: ThreadRow[]) => {
     const archiveOf = (account: string) => runtime.folderOf(account, "archive")?.path;
-    const groups = mailGroups(picked.flatMap((r) => r.messages)).filter((g) => archiveOf(g.account) && archiveOf(g.account) !== g.folder);
+    const groups = mailGroups(gone.flatMap((r) => r.messages)).filter((g) => archiveOf(g.account) && archiveOf(g.account) !== g.folder);
     if (!groups.length) return;
-    if (selectedRow && picked.includes(selectedRow)) open(null);
-    dropChosen();
+    if (selectedRow && gone.includes(selectedRow)) open(null);
+    const index = listRows.indexOf(gone[0]);
+    clearChosen();
+    focusList(Math.max(0, index));
     void moving(runtime, groups.map((g) => runtime.move(g.account, g.folder, g.uids, archiveOf(g.account)!)), t, moveFailed).catch(moveFailed);
   };
   // The menu of a row chosen together with others is the choice's.
@@ -743,7 +751,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const state = { rows: listRows, selected, selectedRow, busy: !!(compose || link || settingsOpen || rowMenu || snoozing || scheduledOpen || rulesOpen || sendLater || editing), reply, draftish, editDraftOf, picked, choose, dropChosen, removeMails, archivePicked };
+  const state = { rows: listRows, selected, selectedRow, busy: !!(compose || link || settingsOpen || rowMenu || snoozing || scheduledOpen || rulesOpen || sendLater || editing), replyTo, draftish, editDraftOf, picked, choose, dropChosen, removeMails, archiveRows };
   const stateRef = useRef(state);
   stateRef.current = state;
   useEffect(() => {
@@ -759,11 +767,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));
       const e = s.selected;
       const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
+      // What a key acts on: the chosen rows, else the focused one with all
+      // its mails (as its menu), else – no targets – the open mail.
+      const focusedKey = target?.closest<HTMLElement>(".mail-row")?.dataset.key;
+      const focused = (focusedKey && s.rows.find((r) => r.key === focusedKey)) || null;
+      const other = focused && focused.key !== s.selectedRow?.key ? focused : null;
+      const targets = s.picked.length ? s.picked : other ? [other] : [];
+      const flag = (messages: ListedEnvelope[], name: "\\Seen" | "\\Flagged", on: boolean) => act(() => Promise.all(mailGroups(messages).map((g) => runtime.setFlag(g.account, g.folder, g.uids, name, on))));
       switch (event.key) {
         case "j":
         case "k": {
           const next = s.rows[event.key === "j" ? (index < 0 ? 0 : index + 1) : index - 1];
-          if (next) open(next.latest);
+          if (next) {
+            open(next.latest);
+            // The focus does not stay behind on another row: the next key would act on that one.
+            if (focused) listRef.current?.querySelector<HTMLElement>(`.mail-row[data-key="${CSS.escape(next.key)}"] > a`)?.focus();
+          }
           break;
         }
         case "c":
@@ -774,16 +793,20 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           break;
         case "r":
         case "a":
-        case "f":
-          // The open mail's content (parsed once, kept by the runtime).
-          if (e) {
+        case "f": {
+          // One mail's content (parsed once, kept by the runtime): the focused row's newest or the open one.
+          const one = other?.latest ?? e;
+          if (one) {
             const kind = event.key === "r" ? "reply" : event.key === "a" ? "replyAll" : "forward";
-            act(() => runtime.message(e.account, e.folder, e.uid).then((mail) => s.reply(kind, mail)));
+            act(() => runtime.message(one.account, one.folder, one.uid).then((mail) => s.replyTo(kind, mail, one)));
           }
           break;
+        }
         case "e": {
-          if (s.picked.length) {
-            s.archivePicked();
+          // Held down it would take row after row: the focus goes to the next one.
+          if (event.repeat) break;
+          if (targets.length) {
+            s.archiveRows(targets);
             break;
           }
           const archive = e && runtime.folderOf(e.account, "archive");
@@ -796,8 +819,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
         // Choosing without the mouse: the focused row, else the open one.
         case "x":
         case "X": {
-          const key = target?.closest<HTMLElement>(".mail-row")?.dataset.key;
-          const row = key ? s.rows.find((r) => r.key === key) : s.selectedRow;
+          const row = focused ?? s.selectedRow;
           if (row) s.choose(row, event.shiftKey);
           break;
         }
@@ -808,14 +830,18 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           if (event.key === "Backspace" && !isMacPlatform()) return;
           // Not for a focused item of the sidebar, and once per press.
           if (event.key !== "#" && (event.shiftKey || (target && target !== document.body && !target.closest(".mail-screen")))) return;
-          if (!event.repeat) void s.removeMails();
+          if (!event.repeat) void s.removeMails(targets);
           break;
         case "s":
-          if (e) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Flagged", !isFlagged(e)));
+          if (targets.length) flag(targets.flatMap((r) => r.messages), "\\Flagged", !targets.every((r) => r.flagged));
+          else if (e) flag([e], "\\Flagged", !isFlagged(e));
           break;
-        case "u":
-          if (e && !isUnread(e)) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Seen", false));
+        case "u": {
+          // The newest mail of each row, as in the menu.
+          const read = (targets.length ? targets.map((r) => r.latest) : e ? [e] : []).filter((m) => !isUnread(m));
+          if (read.length) flag(read, "\\Seen", false);
           break;
+        }
         case "Escape":
           if (s.picked.length) s.dropChosen();
           else if (e) open(null);
@@ -946,7 +972,14 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             )}
           </form>
           <label className="checkbox-label mail-check mail-search-scope">
-            <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={allFolders}
+              onChange={(e) => {
+                setAllFolders(e.target.checked);
+                if (results) runSearch(results.query, e.target.checked);
+              }}
+            />
             {t("In allen Ordnern suchen", "Search all folders")}
           </label>
           {org && <Suspense fallback={null}><OverdueBar org={org} /></Suspense>}

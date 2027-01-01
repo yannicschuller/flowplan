@@ -41,6 +41,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { Select } from "../select";
@@ -312,16 +313,16 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
         <Line icon={<Clock size={18} />} label={t("Dauer und Zeitzone", "Length and time zone")}>
           <div className="mp-times">
             <label className="mp-inline">
-              <input
+              <NumberInput
                 className="input mp-number"
-                type="number"
                 min={5}
                 max={1440}
                 step={5}
                 value={draft.duration}
                 aria-label={t("Dauer (Minuten)", "Length (minutes)")}
                 aria-invalid={missing.includes("duration") || undefined}
-                onChange={(e) => change({ duration: Number(e.target.value) })}
+                live
+                onValue={(duration) => change({ duration })}
               />
               <span>{t("Min.", "min")}</span>
             </label>
@@ -409,15 +410,7 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
             <>
               <label className="mp-inline">
                 <span>{t("alle", "every")}</span>
-                <input
-                  className="input mp-number"
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={draft.interval}
-                  aria-label={t("Alle … (Intervall)", "Every … (interval)")}
-                  onChange={(e) => change({ interval: Number(e.target.value) })}
-                />
+                <NumberInput className="input mp-number" min={1} max={99} value={draft.interval} aria-label={t("Alle … (Intervall)", "Every … (interval)")} live onValue={(interval) => change({ interval })} />
               </label>
               <label className="mp-inline">
                 <span>{t("bis", "until")}</span>
@@ -432,15 +425,16 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
               </label>
               <label className="mp-inline">
                 <span>{t("oder", "or")}</span>
-                <input
+                <NumberInput
                   className="input mp-number"
-                  type="number"
                   min={2}
                   max={1000}
-                  value={draft.count}
+                  value={draft.count === "" ? null : draft.count}
                   disabled={!!draft.until}
                   aria-label={t("Oder Anzahl", "Or count")}
-                  onChange={(e) => change({ count: e.target.value ? Number(e.target.value) : "" })}
+                  empty
+                  live
+                  onValue={(count) => change({ count: count ?? "" })}
                 />
                 <span>{t("mal", "times")}</span>
               </label>

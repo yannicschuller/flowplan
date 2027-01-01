@@ -102,7 +102,7 @@ Angeboten werden nur Eigenschaften, die du sehen und ändern darfst – nie der 
 
 - **Dateien:** Bilder, PDFs, Markdown- und Textdateien ins Fenster ziehen oder mit **Anhängen …** wählen. Geprüft wird wie beim [Hineinziehen ins Hauptfenster](/desktop-app#mehr-aus-der-desktop-app), höchstens 10 Anhänge. Die Liste unter dem Text zeigt sie, **×** entfernt einen. Bilder und PDFs landen in der Datei-Eigenschaft der Datenbank und im Text; Markdown und Text werden zu Text.
 - **Bildschirmausschnitt:** **Ausschnitt** – das Fenster tritt zur Seite, du ziehst einen Bereich auf; er wird als PNG angehängt. Auf dem Mac nimmt das die Bildschirmaufnahme des Systems auf (Leertaste wählt ein Fenster, <kbd>Esc</kbd> bricht ab); unter Windows und Linux zeigt Flowplan den Bildschirm unter dem Mauszeiger, du ziehst den Bereich, <kbd>Enter</kbd> nimmt den ganzen Bildschirm, <kbd>Esc</kbd> bricht ab. Zwischendateien werden sofort gelöscht.
-- **Sprachnotiz:** **Halten zum Sprechen** gedrückt halten (oder ++⌘/Strg Umschalt R++), loslassen beendet. Hat deine Instanz eine Transkription (Whisper, siehe [Konfiguration](/configuration)), wird die Aufnahme dort zu Text und erscheint im Feld – zum Prüfen vor dem Speichern; die Aufnahme bleibt als Anhang dabei (in den Einstellungen unter **Aufnahme behalten** abschaltbar, ab Desktop-App 1.4.3). Ohne Transkription, ohne Verbindung oder wenn sie scheitert, wird die Aufnahme angehängt; die Instanz versucht es beim Speichern noch einmal.
+- **Sprachnotiz:** **Halten zum Sprechen** gedrückt halten (oder ++⌘/Strg Umschalt R++), loslassen beendet. Nach 1.6.3 startet und beendet mit der Tastatur je ein Druck. Hat deine Instanz eine Transkription (Whisper, siehe [Konfiguration](/configuration)), wird die Aufnahme dort zu Text und erscheint im Feld – zum Prüfen vor dem Speichern; die Aufnahme bleibt als Anhang dabei (in den Einstellungen unter **Aufnahme behalten** abschaltbar, ab Desktop-App 1.4.3). Ohne Transkription, ohne Verbindung oder wenn sie scheitert, wird die Aufnahme angehängt; die Instanz versucht es beim Speichern noch einmal.
 
 ### Berechtigungen je System
 
@@ -112,15 +112,15 @@ Angeboten werden nur Eigenschaften, die du sehen und ändern darfst – nie der 
 | **Windows** | keine Freigabe nötig | **Einstellungen → Datenschutz & Sicherheit → Mikrofon** muss Desktop-Apps erlauben |
 | **Linux** | X11: keine Freigabe. Wayland: der Desktop fragt (Portal) und bietet oft Bildschirm oder Fenster an – Flowplan nimmt, was er übergibt. | je nach Desktop (PipeWire/PulseAudio) |
 
-Die Kamera nutzt Flowplan nie, und das Erfassen-Fenster darf nur das Mikrofon – und das nur, solange du die Taste hältst.
+Die Kamera nutzt Flowplan nie, und das Erfassen-Fenster darf nur das Mikrofon – und das nur, solange eine Aufnahme läuft.
 
 ## Ohne Verbindung: die Warteschlange
 
-Ist die Instanz nicht erreichbar, landet die Erfassung in einer **Warteschlange** – mit Text, Ziel, Kürzeln, Link und Anhängen. Das Fenster sagt „Ohne Verbindung … – in der Warteschlange, wird automatisch gesendet“, oben steht „1 in der Warteschlange“, das Symbol im Infobereich und die Einstellungen zeigen die Zahl ebenfalls.
+Ist die Instanz nicht erreichbar, landet die Erfassung in einer **Warteschlange** – mit Text, Ziel, Kürzeln, Link und Anhängen. Das Fenster sagt „Ohne Verbindung … – in der Warteschlange, wird automatisch gesendet“; Fenster, Symbol und Einstellungen zeigen die Zahl.
 
 - **Gesendet wird von selbst:** sobald die Verbindung zurück ist, der Computer aufwacht oder entsperrt wird, sonst mit wachsenden Pausen (5 s, 15 s, 30 s … höchstens alle 15 Minuten). **Jetzt senden** (Fenster, Symbol, Einstellungen) versucht es sofort.
 - **Nichts doppelt:** Jede Erfassung hat vom ersten Moment an einen eigenen Schlüssel (`Idempotency-Key`), und jeder Versuch schickt genau dieselbe Anfrage. Geht eine Antwort unterwegs verloren, nachdem die Instanz schon gespeichert hat, bekommt der nächste Versuch die gespeicherte Antwort statt eines zweiten Eintrags.
-- **Nichts geht verloren:** Lehnt die Instanz etwas endgültig ab (Ziel gelöscht, Datei zu groß), bleibt es in der Warteschlange und das Fenster zeigt es mit **Kopieren** (zurück ins Feld) und **Verwerfen**. Abgemeldet wartet die Erfassung, bis du wieder angemeldet bist.
+- **Nichts geht verloren:** Lehnt die Instanz etwas endgültig ab (Ziel gelöscht, Datei zu groß), bleibt es in der Warteschlange und das Fenster zeigt es mit **Kopieren** (bis 1.6.3 ins Feld, danach in die Zwischenablage) und **Verwerfen**. Abgemeldet wartet die Erfassung, bis du wieder angemeldet bist.
 - **Verschlüsselt gespeichert:** Warteschlange und „Zuletzt erfasst“ liegen je Profil im Datenordner der App (`capture/`), verschlüsselt mit dem Schlüsselbund des Systems (macOS-Schlüsselbund, Windows DPAPI, unter Linux Secret Service/KWallet). Gibt es unter Linux keinen Schlüsselbund, liegen sie unverschlüsselt, nur für dein Benutzerkonto lesbar – die Einstellungen sagen, was gilt. Beim Entfernen eines Profils werden sie gelöscht.
 
 ## Rückgängig und „Zuletzt erfasst“
@@ -142,7 +142,7 @@ Unter **Einstellungen → Schnellaktionen** legst du weitere Tastenkürzel an, d
 | **Besprechungsnotiz** | mit einer gewählten Datenbank und einer ihrer Vorlagen (Standard oder z. B. „Besprechung“), Text beginnt mit „Besprechung: “ |
 | **Notiz** | mit einem festen Ziel, auf Wunsch als Aufgabe |
 
-Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen**. Ohne Tastenkürzel ist keine aktiv – nach dem Update ist nur das Haupt-Tastenkürzel an. Ist ein Kürzel schon von einer anderen App belegt, steht das an der Aktion; ein Kürzel gehört immer nur einer Aktion und nie zugleich dem Haupt-Kürzel. Höchstens acht Schnellaktionen.
+Jede hat Name, Ziel, Tastenkürzel (**Ändern**, **Aus**), **Ausprobieren** und **Entfernen**. Ohne Tastenkürzel ist keine aktiv. Ist ein Kürzel schon von einer anderen App belegt, steht das an der Aktion; ein Kürzel gehört immer nur einer Aktion und nie zugleich dem Haupt-Kürzel. Höchstens acht Schnellaktionen.
 
 ## KI-Vorschlag (optional)
 

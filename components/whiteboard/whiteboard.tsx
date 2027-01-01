@@ -1963,6 +1963,9 @@ export default function Whiteboard({
     },
     [itemsMap, read],
   );
+  // A note keeps who wrote it: for "Nach Person gruppieren" and for the
+  // records made of notes. Not in private mode (lib/whiteboard-private-mode.ts).
+  const noteBy = userId ? { author: userId } : {};
   const selected = items.filter((i) => selection.has(i.id));
   // The card of a device (#187, rack-card.tsx): not while presenting, with
   // a tool other than selecting, while a text is edited or a menu or dialog
@@ -2098,9 +2101,10 @@ export default function Whiteboard({
     else if (action === "row") place(stackItems(list, "x"));
     else if (action === "column") place(stackItems(list, "y"));
     else {
-      const names = new Map(presence.map((p) => [p.user_id, p.name]));
-      if (userId) names.set(userId, userName || "Ich");
-      const { positions, labels } = clusterItems(list, action as ClusterMode, (id) => names.get(id) || "Unbekannt");
+      // Not only who is here now: whoever has left the board is a member still.
+      const names = new Map([...members.map((m) => [m.id, m.name] as const), ...presence.map((p) => [p.user_id, p.name] as const)]);
+      if (userId) names.set(userId, userName || t("Ich", "Me"));
+      const { positions, labels } = clusterItems(list, action as ClusterMode, (id) => names.get(id) || t("Unbekannt", "Unknown"));
       change(() => {
         place(positions);
         for (const label of labels)
@@ -2133,7 +2137,7 @@ export default function Whiteboard({
     change(() => {
       child =
         parent.type === "sticky"
-          ? addItem({ type: "sticky", x: parent.x + parent.w + 80, y: parent.y, w: 160, h: 120, fill: parent.fill || stickyColor, text: "" })
+          ? addItem({ type: "sticky", x: parent.x + parent.w + 80, y: parent.y, w: 160, h: 120, fill: parent.fill || stickyColor, text: "", ...noteBy })
           : addItem({
               type: "shape",
               shape: "rounded",
@@ -2182,7 +2186,7 @@ export default function Whiteboard({
     undo.stopCapturing();
     change(() => {
       // New shapes grow with their text (#1017).
-      id = addItem({ ...draft, ...box, ...(hasTextFit(draft) && !draft.textFit ? { textFit: NEW_TEXT_FIT } : {}) });
+      id = addItem({ ...draft, ...box, ...(draft.type === "sticky" ? noteBy : {}), ...(hasTextFit(draft) && !draft.textFit ? { textFit: NEW_TEXT_FIT } : {}) });
       const target = { ...draft, ...box, id, z: 0 } as WhiteboardItem;
       addItem(connectingLine(source!, side, target, sideMidpoint(drop ? facingSide(target, from) : oppositeSide(side))));
     });
@@ -2402,6 +2406,7 @@ export default function Whiteboard({
           fill: stickyColor,
           ownColors: ownColorsFor(stickyColor, stickyColors),
           text: "",
+          ...noteBy,
         });
       else if (kind === "text")
         id = addItem({
@@ -3148,6 +3153,7 @@ export default function Whiteboard({
           fill: stickyColor,
           ownColors: ownColorsFor(stickyColor, stickyColors),
           text: "",
+          ...noteBy,
         });
       });
       setSelection(new Set([id]));

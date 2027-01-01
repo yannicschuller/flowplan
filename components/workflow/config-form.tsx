@@ -31,6 +31,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import type { DatabaseInfo } from "./use-databases";
 import { useLocale } from "../i18n";
+import { NumberInput } from "../number-field";
 import { DatabaseOptions, useDatabaseGroups } from "../database-picker";
 
 type Schema = {
@@ -484,16 +485,17 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
   if (type === "integer" || type === "number")
     return (
       <Labeled id={id} label={label}>
-        <input
+        <NumberInput
           id={id}
-          type="number"
           className="wf-number"
           min={schema.minimum}
           max={schema.maximum}
-          value={value === undefined || value === null ? "" : String(value)}
+          whole={type === "integer"}
+          value={typeof value === "number" ? value : null}
           placeholder={schema.default !== undefined ? String(schema.default) : ""}
           disabled={ctx.disabled}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+          empty
+          onValue={(n) => onChange(n ?? undefined)}
         />
       </Labeled>
     );
@@ -734,17 +736,7 @@ function ComparedWith<C extends Comparison>({ label, value: c, field, ctx, onCha
           ))}
         </Select>
         {counted && (
-          <input
-            type="number"
-            className="wf-number"
-            aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`}
-            min={1}
-            max={36600}
-            step={1}
-            value={c.days ?? ""}
-            disabled={ctx.disabled}
-            onChange={(e) => onChange({ ...c, days: e.target.value ? Math.min(36600, Math.max(1, Math.round(Number(e.target.value)))) : undefined })}
-          />
+          <NumberInput className="wf-number" aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`} min={1} max={36600} value={c.days} disabled={ctx.disabled} empty onValue={(days) => onChange({ ...c, days: days ?? undefined })} />
         )}
       </>
     );
@@ -1053,7 +1045,7 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
       </label>
       {value && (
         <div className="wf-inline">
-          <input id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} type="number" className="wf-number" min={1} value={value.amount} disabled={disabled} onChange={(e) => onChange({ ...value, amount: Math.max(1, Number(e.target.value) || 1) })} />
+          <NumberInput id={id} aria-label={t("Frist: Dauer", "Deadline: duration")} className="wf-number" min={1} value={value.amount} disabled={disabled} onValue={(amount) => onChange({ ...value, amount })} />
           <Select aria-label={t("Frist: Einheit", "Deadline: unit")} value={value.unit} disabled={disabled} onChange={(e) => onChange({ ...value, unit: e.target.value as Deadline["unit"] })}>
             {["minutes", "hours", "days"].map((u) => <option key={u} value={u}>{enumLabel("unit", u, t)}</option>)}
           </Select>

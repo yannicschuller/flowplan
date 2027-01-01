@@ -22,6 +22,8 @@ export function BookingManage({ token }: { token: string }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
+  // The time that was taken meanwhile: the picker opens on its day again.
+  const [taken, setTaken] = useState<number | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -43,11 +45,13 @@ export function BookingManage({ token }: { token: string }) {
       setDone(text);
       setMode("view");
       setStart(null);
+      setTaken(null);
       setReason("");
       heading.current?.focus();
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof AskError && e.status === 409 && path === "move") {
+        setTaken(start);
         setStart(null);
         setRound((n) => n + 1);
       }
@@ -137,7 +141,7 @@ export function BookingManage({ token }: { token: string }) {
       )}
       {b.state === "confirmed" && mode === "move" && (
         <>
-          <SlotPicker key={round} load={load} zone={zone} onZone={setZone} lastDay={b.lastDay} start={start} onPick={setStart} />
+          <SlotPicker key={round} load={load} zone={zone} onZone={setZone} lastDay={b.lastDay} start={start} back={start ?? taken} onPick={setStart} />
           <div className="booking-form">
             {start !== null && (
               <>

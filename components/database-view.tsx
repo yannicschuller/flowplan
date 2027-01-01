@@ -353,6 +353,8 @@ import {
   unitFormat,
 } from "@/lib/field-format";
 import { DraftInput } from "./draft-input";
+import { NumberInput } from "./number-field";
+import { SkipOccurrence } from "./skip-occurrence";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
 import { recordAddresses } from "@/lib/record-mail";
@@ -401,6 +403,7 @@ const LinkCheckDialog = dynamic(() => loadView(() => import("./link-check")), { 
 const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
 import { useAppliedSearch } from "./use-applied-search";
+import { recordTitleText as titleTextOf } from "@/lib/record-title-text";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
 import type {
   Database,
@@ -1813,12 +1816,7 @@ function DatabaseViewBody({
   function computedTitleText(row: Row) {
     return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], labelContext);
   }
-  function recordTitleText(row: Row) {
-    const mode = titleMode(fields[0]);
-    if (mode === "readonly") return computedTitleText(row);
-    const v = row.cells[fields[0]?.id || "title"];
-    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, labelContext);
-  }
+  const recordTitleText = (row: Row) => titleTextOf(row, fields, labelContext, data.relatedSchemas);
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
   const labelContext = { fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints: data.database.settings?.sprints, files: data.files, t };
@@ -4469,6 +4467,12 @@ function DatabaseViewBody({
         recurrence: next,
       });
     const base: Recurrence = rule || { freq: "weekly", interval: 1 };
+    // The earliest date of the record: each of them can repeat.
+    const seriesStart = fields
+      .filter((f) => f.type === "date")
+      .map((f) => String(row.cells[f.id] ?? "").slice(0, 10))
+      .filter(validDateValue)
+      .sort()[0];
     return (
       <div className="row-property recurrence-property">
         <span className="row-property-name">
@@ -4510,21 +4514,13 @@ function DatabaseViewBody({
                     <>
                       <label>
                         {t("Alle", "Every")}
-                        <input
-                          type="number"
+                        <NumberInput
                           min={1}
                           max={99}
                           aria-label={t("Wiederholungsintervall", "Recurrence interval")}
                           disabled={!rowEditable(row)}
-                          defaultValue={rule.interval}
-                          onBlur={(e) => {
-                            const interval = Math.min(
-                              99,
-                              Math.max(1, Math.round(Number(e.target.value) || 1)),
-                            );
-                            if (interval !== rule.interval)
-                              void save({ ...rule, interval });
-                          }}
+                          value={rule.interval}
+                          onValue={(interval) => void save({ ...rule, interval })}
                         />
                         {t(recurrenceLabels[rule.freq][1])}
                       </label>
@@ -4544,14 +4540,12 @@ function DatabaseViewBody({
                       </label>
                       <label>
                         {t("Termin auslassen", "Skip occurrence")}
-                        <input
-                          type="date"
-                          aria-label={t("Termin auslassen am", "Skip occurrence on")}
+                        <SkipOccurrence
+                          label={t("Termin auslassen am", "Skip occurrence on")}
                           disabled={!rowEditable(row)}
-                          onChange={(e) => {
-                            const date = e.target.value;
-                            e.target.value = "";
-                            if (date && !rule.exclude?.includes(date))
+                          start={seriesStart}
+                          onSkip={(date) => {
+                            if (!rule.exclude?.includes(date))
                               void save({
                                 ...rule,
                                 exclude: [...(rule.exclude || []), date].sort(),
@@ -7154,6 +7148,7 @@ function DatabaseViewBody({
           members={members}
           editable={editable}
           readOnlyFields={data.readOnlyFields}
+          titleText={recordTitleText}
           act={act}
           onOpen={setRowId}
         />
@@ -7205,6 +7200,7 @@ function DatabaseViewBody({
           editable={editable}
           readOnlyFields={data.readOnlyFields}
           display={(r, f) => display(r, f, "button")}
+          titleText={recordTitleText}
           onOpen={setRowId}
           onTick={(r, ticked) => {
             if (checklistRuleNow) void updateCell(r, checklistRuleNow.field, tickValue(checklistRuleNow, ticked));
@@ -7219,6 +7215,7 @@ function DatabaseViewBody({
       {view.type === "feed" && (
         <DatabaseFeed
           key={view.id}
+          titleText={recordTitleText}
           databaseId={page.id}
           folds={data.feedFolds?.[view.id]}
           rows={shown}
@@ -9093,23 +9090,13 @@ function DatabaseViewBody({
               {fieldDraft.rollupDisplay === "rating" && (
                 <label>
                   {t("Anzahl Sterne", "Number of stars")}
-                  <input
+                  <NumberInput
                     aria-label={t("Anzahl Sterne", "Number of stars")}
-                    type="number"
-                    min="1"
-                    max="10"
-                    step="1"
+                    min={1}
+                    max={10}
                     required
                     value={ratingMax(fieldDraft)}
-                    onChange={(e) =>
-                      setFieldDraft((f) => ({
-                        ...f,
-                        rollupMax: Math.min(
-                          10,
-                          Math.max(1, Math.round(Number(e.target.value) || 5)),
-                        ),
-                      }))
-                    }
+                    onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                   />
                 </label>
               )}
@@ -9118,19 +9105,14 @@ function DatabaseViewBody({
                 fieldDraft.rollupDisplay !== "rating" && (
                   <label>
                     {t("Zielwert", "Target value")}
-                    <input
+                    <NumberInput
                       aria-label={t("Zielwert", "Target value")}
-                      type="number"
-                      min="0.000001"
+                      min={0.000001}
                       step="any"
+                      whole={false}
                       required
                       value={fieldDraft.rollupMax || 100}
-                      onChange={(e) =>
-                        setFieldDraft((f) => ({
-                          ...f,
-                          rollupMax: Number(e.target.value),
-                        }))
-                      }
+                      onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                     />
                   </label>
                 )}
@@ -9467,19 +9449,14 @@ function DatabaseViewBody({
                     !percentAggregate(fieldDraft.aggregate) && (
                       <label>
                         {t("Zielwert", "Target value")}
-                        <input
+                        <NumberInput
                           aria-label={t("Rollup-Zielwert", "Rollup target value")}
-                          type="number"
-                          min="0.000001"
+                          min={0.000001}
                           step="any"
+                          whole={false}
                           required
                           value={fieldDraft.rollupMax || 100}
-                          onChange={(e) =>
-                            setFieldDraft((f) => ({
-                              ...f,
-                              rollupMax: Number(e.target.value),
-                            }))
-                          }
+                          onValue={(rollupMax) => setFieldDraft((f) => ({ ...f, rollupMax }))}
                         />
                       </label>
                     )}

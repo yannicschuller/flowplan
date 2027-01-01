@@ -5,6 +5,7 @@
 import { useEffect, useId, useState } from "react";
 import { Lightning, Trash, X, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
+import { NumberInput } from "../number-field";
 import { localizedMessage } from "@/lib/i18n-errors";
 import { Select } from "../select";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
@@ -145,16 +146,7 @@ export function NodePanel({
                 <label className="wf-field-label" htmlFor={retryId}>
                   {t("Wiederholen", "Retries")}
                 </label>
-                <input
-                  id={retryId}
-                  type="number"
-                  className="wf-number"
-                  min={0}
-                  max={5}
-                  value={node.onError?.retry ?? 0}
-                  disabled={!editable}
-                  onChange={(e) => onChange({ ...node, onError: { then: node.onError?.then || "fail", retry: Math.max(0, Math.min(5, Number(e.target.value) || 0)) } })}
-                />
+                <NumberInput id={retryId} className="wf-number" min={0} max={5} value={node.onError?.retry ?? 0} disabled={!editable} onValue={(retry) => onChange({ ...node, onError: { then: node.onError?.then || "fail", retry } })} />
               </div>
               <div className="wf-field">
                 <label className="wf-field-label" htmlFor={thenId}>

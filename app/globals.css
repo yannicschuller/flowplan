@@ -23,6 +23,9 @@
   --focus-ring: #3b3fd81a;
   /* Every disabled control, whatever it is (#1354, DESIGN.md "Zustände"). */
   --disabled-opacity: 0.45;
+  /* The track of a switch that is off: 3:1 and more on --bg, --surface and
+     --hover, also in a workspace's own look. */
+  --switch-off: #837e75;
   --cell-selection: #3b3fd81f;
   /* A selected row, column or block of cells (#240): clearly marked. */
   --cell-selection-strong: #3b3fd833;
@@ -8881,8 +8884,7 @@ mark[data-color],
   height: 24px;
   padding: 0;
   border-radius: var(--radius-full);
-  background: var(--hover);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--switch-off);
   transition: background var(--motion-base) var(--ease-out);
 }
 .switch > span {
@@ -8898,7 +8900,6 @@ mark[data-color],
 }
 .switch[aria-checked="true"] {
   background: var(--blue);
-  box-shadow: none;
 }
 .switch[aria-checked="true"] > span {
   transform: translateX(16px);
@@ -10055,6 +10056,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --text: #ecebf1;
   --muted: #9995a3;
   --secondary: #b3afbd;
+  --switch-off: #7d7989;
   --blue: #959bff;
   --blue-light: #2a2a55;
   --count-emphasis: var(--blue-light);

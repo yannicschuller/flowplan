@@ -162,6 +162,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
   const [tokens, setTokens] = useState<Token[] | null>(null),
     [tokenName, setTokenName] = useState(""),
     [scope, setScope] = useState<"read" | "write" | "clipper">("read"),
+    [days, setDays] = useState(""),
     // Off unless chosen (#199): AI, transcription and meeting notes.
     [ai, setAi] = useState(false),
     // Off unless chosen: the import check of marketplace packages only.
@@ -238,6 +239,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
                   },
                   { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (token) => when(token.last_used_at) },
                   { key: "created", header: t("Erstellt", "Created"), hideOnPhone: true, render: (token) => when(token.created_at) },
+                  { key: "expires", header: t("Gültig bis", "Valid until"), render: (token) => (token.expires_at ? when(token.expires_at) : t("Unbegrenzt", "No limit")) },
                   {
                     key: "actions",
                     header: t("Aktionen", "Actions"),
@@ -260,9 +262,10 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
             e.preventDefault();
             setBusy(true);
             try {
-              const r = await api<{ token: string }>("/api/command", { action: "token.create", name: tokenName, scope, ai: aiShown && ai && scope !== "clipper", marketplaceCheck: marketplaceCheck && scope !== "clipper" });
+              const r = await api<{ token: string }>("/api/command", { action: "token.create", name: tokenName, scope, days: days ? Number(days) : null, ai: aiShown && ai && scope !== "clipper", marketplaceCheck: marketplaceCheck && scope !== "clipper" });
               setFresh({ label: t(`Token „${tokenName}“`, `Token “${tokenName}”`), value: r.token });
               setTokenName("");
+              setDays("");
               setAi(false);
               setMarketplaceCheck(false);
               await load();
@@ -283,6 +286,15 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
               <option value="read">{t("Nur lesen", "Read only")}</option>
               <option value="write">{t("Lesen und schreiben", "Read and write")}</option>
               <option value="clipper">{t("Nur Browser-Erweiterung (Web-Clipper)", "Browser extension only (web clipper)")}</option>
+            </Select>
+          </label>
+          <label>
+            {t("Gültig", "Valid")}
+            <Select className={CONTROL.md} value={days} onChange={(e) => setDays(e.target.value)} aria-label={t("Gültigkeit des Tokens", "Token validity")}>
+              <option value="">{t("Unbegrenzt", "No limit")}</option>
+              <option value="30">{t("30 Tage", "30 days")}</option>
+              <option value="90">{t("90 Tage", "90 days")}</option>
+              <option value="365">{t("1 Jahr", "1 year")}</option>
             </Select>
           </label>
           {aiShown && (

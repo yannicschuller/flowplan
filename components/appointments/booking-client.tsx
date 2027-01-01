@@ -33,6 +33,8 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
   // The time as the history's listener sees it.
   const picked = useRef(start);
   picked.current = start;
+  // The time chosen last, also when it was taken meanwhile.
+  const [chosen, setChosen] = useState<number | null>(null);
   const [step, setStep] = useState<"time" | "details" | "held" | "confirmed">("time");
   const [round, setRound] = useState(0);
   const [name, setName] = useState(""),
@@ -160,8 +162,10 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onZone={setZone}
             lastDay={offer.lastDay}
             start={start}
+            back={chosen}
             onPick={(ms) => {
               setStart(ms);
+              setChosen(ms);
               setError(null);
               toForm();
             }}

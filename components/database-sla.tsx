@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { DraftConflict, useReportDirty, useStoredDraft } from "./settings-draft";
 import { browserZone } from "@/lib/date-values";
@@ -282,13 +283,7 @@ export function DatabaseSla({
         <div className="automation-row">
           <label>
             {t("Gefährdet ab", "At risk from")}
-            <input
-              type="number"
-              min={1}
-              max={draft.warn.unit === "percent" ? 99 : 43200}
-              value={draft.warn.value}
-              onChange={(e) => set({ warn: { ...draft.warn, value: Math.max(1, Math.round(Number(e.target.value) || 1)) } })}
-            />
+            <NumberInput min={1} max={draft.warn.unit === "percent" ? 99 : 43200} value={draft.warn.value} onValue={(value) => set({ warn: { ...draft.warn, value } })} />
           </label>
           <label>
             {t("Einheit", "Unit")}

@@ -60,6 +60,7 @@ test("the title node: added from the palette, its settings checked and saved wit
   await expect(panel.getByText("Das Muster braucht genau ein")).toHaveCount(0);
   await expect(panel.getByText("Eigenschaften wie {…}")).toHaveCount(0);
   await panel.getByLabel("Höchstens Zeichen").fill("60");
+  await panel.getByLabel("Höchstens Zeichen").press("Enter");
   await panel.getByLabel("Titel ersetzen").selectOption("always");
 
   // Saved with the draft.

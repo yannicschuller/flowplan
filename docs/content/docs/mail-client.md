@@ -63,7 +63,7 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 ### Mehrere Mails auswählen {since=0.17.1}
 
-`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, `E` archiviert sie, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; Tastatur: `X`, `Umschalt`+`X`. `Entf`/`#`, `E`, `S` und `U` gelten der Auswahl, sonst der Zeile mit dem Fokus, sonst der offenen Mail. `Esc` hebt die Auswahl auf. Endgültiges Löschen fragt nach.
 
 Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **In den Papierkorb**. Zurück beendet die Auswahl.
 

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import { PdfBackground } from "./paper";
@@ -242,7 +243,7 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
         {pdf && pages > 1 && (
           <label>
             {t("Seite", "Page")}
-            <input className="input" type="number" min={1} max={pages} value={page} onChange={(e) => setPage(Math.max(1, Math.min(pages, Number(e.target.value) || 1)))} />
+            <NumberInput className="input" min={1} max={pages} value={page} live onValue={setPage} />
             <span className="notebook-insert-hint">{t(`von ${pages}`, `of ${pages}`)}</span>
           </label>
         )}

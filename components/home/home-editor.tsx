@@ -26,6 +26,7 @@ import {
 } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "../safe-area";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { HOME_WIDGET_MODULE, moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { HOME_WIDGET_PLACE, placeShownIn, type WorkspaceNavigation } from "@/lib/workspace-navigation";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -1061,7 +1062,7 @@ function Count({ label, value, min, max, onChange }: { label: string; value: num
   return (
     <label>
       {label}
-      <input type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(Number(e.target.value) || min))))} />
+      <NumberInput min={min} max={max} value={value} onValue={onChange} />
     </label>
   );
 }

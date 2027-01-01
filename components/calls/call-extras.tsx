@@ -12,6 +12,7 @@ import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour,
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import type { CallSession, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
@@ -268,11 +269,11 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                 <div className="call-tool-row">
                   <label className="call-device">
                     <span>{t("Räume", "Rooms")}</span>
-                    <input type="number" min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onChange={(e) => setRooms(Math.max(1, Math.min(BREAKOUT_MAX_ROOMS, Number(e.target.value) || 1)))} />
+                    <NumberInput min={1} max={BREAKOUT_MAX_ROOMS} value={rooms} onValue={setRooms} />
                   </label>
                   <label className="call-device">
                     <span>{t("Minuten (0: ohne Uhr)", "Minutes (0: no timer)")}</span>
-                    <input type="number" min={0} max={240} value={minutes} onChange={(e) => setMinutes(Math.max(0, Math.min(240, Number(e.target.value) || 0)))} />
+                    <NumberInput min={0} max={240} fallback={0} value={minutes} onValue={setMinutes} />
                   </label>
                 </div>
                 <input type="text" value={message} maxLength={500} placeholder={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} aria-label={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} onChange={(e) => setMessage(e.target.value)} />
