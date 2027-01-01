@@ -500,7 +500,7 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   expect(found, found.join("\n")).toEqual([]);
 });
 
-test("a whiteboard's stamps, shape sets and icon colours reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page }, info) => {
+test("a whiteboard's stamps, shape sets and icon colours reach 44 × 44 px on a phone, the shape library cuts no name", async ({ page, browserName }, info) => {
   test.skip(info.project.name !== "mobile", "A phone's touch targets.");
   test.setTimeout(90_000);
   await setup(page);
@@ -529,6 +529,10 @@ test("a whiteboard's stamps, shape sets and icon colours reach 44 × 44 px on a 
   await still();
   found.push(...report("icon colours", await smallTargets(page, ".wb-icon-colors")));
   expect(found, found.join("\n")).toEqual([]);
+  // In a contrast theme a colour to choose stays that colour.
+  if (browserName !== "chromium") return;
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator(".wb-icon-colors button").first()).toHaveCSS("forced-color-adjust", "none");
 });
 
 test("a notebook's table of contents and search reach 44 × 44 px on a phone", async ({ page }, info) => {
