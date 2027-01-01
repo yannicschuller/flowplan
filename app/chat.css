@@ -609,11 +609,14 @@ html[data-modality="keyboard"] .chat-message:focus-visible {
 .chat-react {
   position: relative;
 }
+/* Below its button and to the left, not above as under a comment. */
 .chat-reaction-picker {
-  position: absolute;
   right: 0;
-  top: 100%;
+  left: auto;
+  top: calc(100% + 4px);
+  bottom: auto;
   z-index: 2;
+  transform-origin: top right;
 }
 
 /* ---- Composer ---- */
@@ -740,6 +743,29 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:not(.chat-call-annou
   right: 2px;
   background: var(--surface);
   border: 1px solid var(--border);
+}
+/* 44 px for a finger, drawn as small. A picture's × reaches outwards: its
+   middle still opens it. */
+@media (pointer: coarse) {
+  .chat-composer-files {
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+  .chat-composer-files > .chip > .icon-button {
+    position: relative;
+  }
+  .chat-composer-image > .icon-button {
+    top: -1px;
+    right: -1px;
+  }
+  .chat-composer-files > :is(.chip, .chat-composer-image) > .icon-button::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--control-touch)) / 2);
+  }
+  .chat-composer-files > .chat-composer-image > .icon-button::after {
+    inset: calc(100% - var(--control-touch)) calc(100% - var(--control-touch)) 0 0;
+  }
 }
 /* "Auch in den Kanal senden" (threads): its own line below the tools and
    the send button, checkbox and text side by side – in a narrow thread it

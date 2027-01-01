@@ -17294,6 +17294,42 @@ img.inline-comment-mark {
     transform: scale(1.18);
   }
 }
+/* 44 px for a finger, drawn as small: a reaction's area has the room of its
+   row. The emojis in two rows, from the start of the line: they fit a phone
+   wherever the smiley stands. */
+@media (pointer: coarse) {
+  .reactions {
+    position: relative;
+    gap: 0 4px;
+    margin: 0;
+  }
+  .reactions .reaction-button {
+    position: relative;
+    min-width: var(--control-touch);
+    margin-block: calc((var(--control-touch) - 24px) / 2);
+  }
+  .reactions .reaction-button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+  .reactions .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .reaction-add {
+    position: static;
+  }
+  .reaction-picker {
+    display: grid;
+    grid-template-columns: repeat(4, var(--control-touch));
+    border-radius: var(--radius-lg);
+  }
+  .reaction-picker button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
 @keyframes reaction-pop {
   from {
     opacity: 0;

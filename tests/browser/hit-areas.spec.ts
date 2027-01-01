@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { reachOf } from "./hit-reach";
 import { openShare } from "./page-top-bar";
 import { press } from "./phone-bar";
 import { boardInsert } from "./whiteboard-ui";
@@ -382,26 +383,6 @@ async function drawnSizes(page: Page) {
 // #1612: the switches (38 × 22 px) and a feature card's arrow in Settings, and
 // the (i) beside a label in the share dialog, measured by what a finger hits –
 // and nothing drawn larger for it.
-const reachOf = (el: Element) => {
-  el.scrollIntoView({ block: "center" });
-  const r = el.getBoundingClientRect();
-  const x = r.left + r.width / 2,
-    y = r.top + r.height / 2;
-  const reach = (dx: number, dy: number) => {
-    let n = 0;
-    const hits = (by: number) => {
-      const px = x + dx * by,
-        py = y + dy * by;
-      // The screen's edge ends no target, as in smallTargets.
-      if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return true;
-      const at = document.elementFromPoint(px, py);
-      return !!at && (at === el || el.contains(at));
-    };
-    while (n < 60 && hits(n + 1)) n++;
-    return n;
-  };
-  return { drawn: `${Math.round(r.width)}×${Math.round(r.height)}`, width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
-};
 test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "A phone's touch targets.");
   test.setTimeout(120_000);
@@ -562,11 +543,51 @@ test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", asy
   const { id: workspaceId } = await command(page, { action: "workspace.create", name: "Chat für Finger" });
   await command(page, { action: "workspace.modules", workspaceId, turnOn: ["chat"] });
   const { channels } = await (await page.request.get(`/api/chat/channels?workspace=${workspaceId}`)).json();
-  await page.goto(`/#chat/${channels.find((c: { general: boolean }) => c.general).id}`);
+  const general = channels.find((c: { general: boolean }) => c.general).id;
+  await page.goto(`/#chat/${general}`);
   await expect(page.locator(".chat-composer textarea").first()).toBeEnabled({ timeout: 60_000 });
   found.push(...report("chat", await smallTargets(page, ".chat-header")), ...report("chat", await smallTargets(page, ".chat-composer-bar")));
   // Still one row: the tools that do not fit scroll sideways.
   expect((await page.locator(".chat-composer-bar").boundingBox())!.height).toBeLessThan(60);
+
+  // #2081: a message's reactions, the emojis to choose from, and the × of a
+  // picture and a file before sending. The picture itself still opens.
+  const messageId = randomUUID();
+  await command(page, { action: "chat.send", channelId: general, messageId, text: "Wer bringt Kaffee mit?" });
+  for (const emoji of ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏"]) await command(page, { action: "chat.react", messageId, emoji, on: true });
+  const message = page.locator("[data-chat-message]").filter({ hasText: "Kaffee" });
+  await expect(message.locator(".reaction-button")).toHaveCount(7, { timeout: 30_000 });
+  found.push(...report("reactions", await smallTargets(page, ".reactions")));
+  for (const smiley of [message.getByRole("button", { name: "Reaktion hinzufügen" }), message.getByRole("button", { name: "Reagieren", exact: true })]) {
+    // The tools come with a press on the message.
+    await message.locator(".chat-message-text").tap();
+    await smiley.tap();
+    const picker = message.getByRole("group", { name: "Emoji wählen" });
+    await expect(picker).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const box = (await picker.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    for (const emoji of await picker.getByRole("button").all()) {
+      const { width, height } = await emoji.evaluate(reachOf);
+      expect(Math.min(width, height), `${await emoji.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+    }
+    await smiley.tap();
+    await expect(picker).toHaveCount(0);
+  }
+  await page.locator(".chat-composer textarea").first().evaluate((el) => {
+    const data = new DataTransfer();
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    for (const name of ["eins.png", "zwei.png"]) data.items.add(new File([png], name, { type: "image/png" }));
+    data.items.add(new File(["Text"], "notiz.txt", { type: "text/plain" }));
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  const attached = page.locator(".chat-composer-files");
+  await expect(attached.getByRole("button", { name: /entfernen$/ })).toHaveCount(3, { timeout: 30_000 });
+  for (const target of [...(await attached.getByRole("button", { name: /entfernen$/ }).all()), ...(await attached.getByRole("link").all())]) {
+    const { width, height } = await target.evaluate(reachOf);
+    expect(Math.min(width, height), `${await target.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
+  }
   expect(found, found.join("\n")).toEqual([]);
 });
 

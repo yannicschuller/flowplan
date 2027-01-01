@@ -8,6 +8,9 @@ import type { Reaction } from "@/lib/types";
 import { useBackLayer } from "./use-back-layer";
 import { usingKeyboard } from "./input-modality";
 
+// Opened at the edge of a list, the emojis would be cut off.
+const scrollIntoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+
 const quickReactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 
 export function Reactions({
@@ -109,7 +112,7 @@ export function ReactionPicker({
         <Smiley size={16} />
       </button>
       {open && (
-        <span className={`reaction-picker ${pickerClassName}`.trim()} role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
+        <span ref={scrollIntoSight} className={`reaction-picker ${pickerClassName}`.trim()} role="group" aria-label={t("Emoji wählen", "Choose emoji")}>
           {quickReactions.map((emoji) => (
             <button
               type="button"
