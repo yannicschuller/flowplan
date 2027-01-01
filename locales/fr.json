@@ -613,6 +613,7 @@
   "{0} copied to “{1}”": "{0} : copie dans « {1} » terminée",
   "{0} copied to “{1}”.": "{0} copié(s) vers « {1} ».",
   "{0} cores": "{0} cœurs",
+  "{0} could not be undone: {1}": "{0} n’ont pas pu être annulés : {1}",
   "{0} covered.": "{0} masquée.",
   "{0} created {1}": "{0} l’a créé {1}",
   "{0} critical": "{0} critiques",

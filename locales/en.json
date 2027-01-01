@@ -613,6 +613,7 @@
   "{0} copied to “{1}”": "{0} copied to “{1}”",
   "{0} copied to “{1}”.": "{0} copied to “{1}”.",
   "{0} cores": "{0} cores",
+  "{0} could not be undone: {1}": "{0} could not be undone: {1}",
   "{0} covered.": "{0} covered.",
   "{0} created {1}": "{0} created {1}",
   "{0} critical": "{0} critical",

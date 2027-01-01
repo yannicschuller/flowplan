@@ -157,6 +157,7 @@ import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
 import { moveMyTask, taskMoveTargets, undoMoveMyTask } from "./my-task-move";
 import { assignablePeople } from "./my-task-assign";
 import { runTasksBatch, undoTasksBatch } from "./my-tasks-batch";
+import { undoBatch } from "./undo-batch";
 import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
@@ -2929,6 +2930,10 @@ async function runCommand(
         break;
       case "tasks.batch.undo":
         result = await undoTasksBatch(user, b, afterCommit);
+        break;
+      // "Rückgängig" for many records or pages (lib/undo-batch.ts).
+      case "undo.batch":
+        result = await undoBatch(user, b, afterCommit);
         break;
       // "Zuweisen …" in My tasks (#1089, lib/my-task-assign.ts): whom to offer.
       case "tasks.assignable":

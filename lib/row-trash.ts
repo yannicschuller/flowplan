@@ -15,6 +15,8 @@ import type { Field, Identity, Page, Role } from "./types";
 import { filterAsync } from "./each-async";
 import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
 import { withRowActivity } from "./row-activity-context";
+import { afterTransaction } from "./db-driver/context";
+import { pagesChanged } from "./workspace-live";
 import { returnRecordEntries, takeRecordEntries, type TrashedEntries } from "./record-entries-trash";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages, type TrashedSubPages } from "./record-pages";
 
@@ -213,7 +215,9 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
           !!(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", target, f.relationPage || ""))),
     );
   }
-  // A restored record is a change of its database (#369).
+  // A restored record is a change of its database (#369); the command names
+  // only the record, so whoever has the database open hears it here.
+  afterTransaction(() => pagesChanged([page.id]));
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
   // The ticket number comes back too (unless another record took it); new
   // records continue after it, also when the counter was set lower since

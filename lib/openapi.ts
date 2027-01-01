@@ -6,6 +6,7 @@
 // /api/openapi.json, readable at /api/docs; tests/openapi.test.ts keeps the
 // routes, the command actions and the SDKs in step with it.
 import { rollupAggregates } from "./rollups";
+import { UNDO_ACTIONS, UNDO_STEPS_MAX } from "./bulk-limits";
 import { COLLECT_DEFAULT_DAYS, COLLECT_EMAIL_DAYS, COLLECT_LIMITS, COLLECT_STATES, collectOptions } from "./collect-config";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS } from "./appointments/shared";
 import { WORKSPACE_PLACES } from "./workspace-navigation";
@@ -166,7 +167,7 @@ export const commandActionNames = [
   "database.update", "database.flowlet", "database.settings", "database.recordLayout",
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
-  "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
+  "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge", "undo.batch",
   "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.linkCheck", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save", "dashboard.flowlet",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
@@ -2327,6 +2328,13 @@ export const commandActions: ActionDoc[] = [
     description: "Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Opening a completed one again also takes back what its completion did, as the server noted it (for 7 days): subtasks closed with it, and of a recurring one the next occurrence, the rule and the reminders. One whose next occurrence was changed in the meantime stays completed: 409 when nothing else was undone, otherwise counted in `skipped`, with the first one's reason in `reason`. Needs the same rights.",
     input: z.object({ action: z.literal("tasks.batch.undo"), undo: z.array(z.record(z.string(), z.unknown())).max(400) }),
     result: okResult.extend({ skipped: z.number().int().optional(), reason: z.string().optional() }),
+  },
+  {
+    action: "undo.batch",
+    summary: "Undo a change of many records, pages or files",
+    description: "Runs up to 500 `steps` in one transaction, each a command that takes back one record, page or file: `row.update` (the old values, on the record's version), `row.trash.restore`, `page.restore`, `page.unarchive`, `page.move` and `file.restore`, with the rights and checks of that command. A step that is refused (changed meanwhile, already restored) is left out: `done` and `skipped` count, `reason` is why the first one was refused. When every step is refused, the first refusal is the answer.",
+    input: z.object({ action: z.literal("undo.batch"), steps: z.array(z.object({ action: z.enum(UNDO_ACTIONS) }).catchall(z.unknown())).min(1).max(UNDO_STEPS_MAX) }),
+    result: okResult.extend({ done: z.number().int(), skipped: z.number().int(), reason: z.string().optional() }),
   },
   {
     action: "tasks.assignable",

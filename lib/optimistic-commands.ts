@@ -191,6 +191,18 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
   const pageId = str(b.pageId);
   const onPage = (change: (data: D) => D) => (data: D) => (data.page.id === pageId ? change(data) : data);
   switch (b.action) {
+    // Many records or pages taken back at once (lib/undo-batch.ts): the
+    // records' values in one pass; pages while they are few, each of them
+    // goes through the whole tree.
+    case "undo.batch": {
+      const steps = Array.isArray(b.steps) ? (b.steps as Command[]) : [];
+      const values = new Map(steps.flatMap((s) => (s.action === "row.update" && typeof s.rowId === "string" ? [[s.rowId, s.cells as Record<string, unknown>] as const] : [])));
+      const tree = steps.length > 50 ? [] : steps.flatMap((s) => commandOverlay<D>(s, ctx)?.boot ?? []);
+      return {
+        ...(tree.length ? { boot: (boot) => tree.reduce((now, change) => change(now), boot) } : {}),
+        ...(values.size ? { page: (data) => ({ ...data, rows: data.rows?.map((r) => (values.has(r.id) ? { ...r, cells: { ...r.cells, ...values.get(r.id) } } : r)) }) } : {}),
+      };
+    }
     case "favorite": {
       if (!pageId) return null;
       return {

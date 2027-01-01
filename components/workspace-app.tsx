@@ -175,6 +175,7 @@ import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
 import { leftOverMessage } from "@/lib/transfer-left-over";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
+import { runUndo } from "./run-undo";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
 import { pageSteps } from "@/lib/page-steps";
 import { useSidebarFolds } from "./sidebar-folds-state";
@@ -2698,17 +2699,17 @@ export default function WorkspaceApp({
   };
   const reorderCollections = (order: string[]) => void act({ action: "collection.reorder", workspaceId: boot.workspace.id, order });
   // "Rückgängig" in the toast (or Mod+Z while it shows): the inverse
-  // commands, built from the current state, one after the other.
+  // commands, built from the current state (components/run-undo.ts).
   undoRef.current = async (plan: UndoPlan) => {
     try {
-      for (const command of plan.commands({ boot: bootRef.current, data: dataRef.current })) {
+      await runUndo(plan.commands({ boot: bootRef.current, data: dataRef.current }), (command) => {
         undoing.add(command);
-        await mutate(command);
-      }
-      showToast({ text: tr("Rückgängig gemacht", "Undone") });
+        return mutate(command);
+      });
       if (plan.reopen) void openPageRef.current(plan.reopen);
     } catch (e) {
       notifyError(e);
+      void refresh().catch(() => {});
     }
   };
   // "Zuletzt angesehen" on the start page follows along without a reload.
