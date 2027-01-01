@@ -71,6 +71,13 @@ test("phones: the style bar's menus and a comment are sheets, their keys not the
     await expect(sheet).toHaveCount(0);
     await expect(bar).toBeVisible();
   }
+  // The colour picker's hue is as easy to hit here as in the pen's panel.
+  await bar.getByRole("button", { name: "Eigene Zettelfarbe", exact: true }).tap();
+  const colour = page.getByRole("dialog", { name: "Eigene Zettelfarbe", exact: true });
+  await expectSheet(page, colour, "Eigene Zettelfarbe");
+  expect(Math.round((await colour.getByRole("slider", { name: "Farbton" }).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  await page.locator(".modal-overlay").tap({ position: { x: 180, y: 40 } });
+  await expect(colour).toHaveCount(0);
   const height = async () => Math.round((await wb.boundingBox())!.height);
   const full = await height();
   await wb.locator('[data-item="pin"]').tap();

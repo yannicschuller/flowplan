@@ -552,6 +552,7 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   await page.getByRole("toolbar", { name: "Schreibwerkzeuge" }).getByRole("button", { name: "Eigene Farbe" }).click();
   const picker = page.getByRole("dialog", { name: "Eigene Farbe" });
   await isSheet(picker);
+  expect(Math.round((await picker.getByRole("slider", { name: "Farbton" }).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   await beside();
   await expect(picker).toHaveCount(0);
 });
