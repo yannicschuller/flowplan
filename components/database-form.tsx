@@ -42,6 +42,7 @@ import { FormText } from "./inline-text";
 import { FormTextInput } from "./form-text-input";
 import { FormSpamSettings, type BlockedAnswers } from "./form-spam-settings";
 import { useChanged } from "./use-changed";
+import { firstField, focusSoon } from "./focus-after";
 import { plainRichAnswers, type RichTarget } from "@/lib/form-rich-text";
 type Form = {
   token: string;
@@ -190,9 +191,22 @@ export default function DatabaseForm({
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} onDirty={setUnfinished} />}
     </Modal>
   );
+  // The button goes with the thank-you screen: on in the new answer.
+  const shown = useRef<HTMLDivElement>(null);
+  const another = (start: () => void) => (
+    <button
+      className="button"
+      onClick={() => {
+        start();
+        focusSoon(() => firstField(shown.current?.querySelector(".form-flow, .survey")));
+      }}
+    >
+      {t("Weitere Antwort", "Another answer")}
+    </button>
+  );
   if (survey)
     return (
-      <div className="form-preview survey-in-app">
+      <div ref={shown} className="form-preview survey-in-app">
         <div className="survey-form-cta">
           <button className="button primary" onClick={() => setBuilder(true)}>
             <SlidersHorizontal /> {editable ? t("Umfrage bearbeiten", "Edit survey") : t("Umfrage ansehen", "View survey")}
@@ -213,17 +227,13 @@ export default function DatabaseForm({
             requireConnection();
             if (!(await act({ action: "form.submit", cells: answers }))) throw new Error(t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
           }}
-          after={
-            <button className="button" onClick={() => setDone((d) => !d)}>
-              {t("Weitere Antwort", "Another answer")}
-            </button>
-          }
+          after={another(() => setDone((d) => !d))}
         />
         {builderModal}
       </div>
     );
   return (
-    <div className="form-preview">
+    <div ref={shown} className="form-preview">
       {builderModal}
       <div className="form-heading">
         <h2>{config.title || page.title}</h2>
@@ -252,9 +262,7 @@ export default function DatabaseForm({
       </div>
       {sent ? (
         <FormThanks heading="h3" title={texts.successTitle} message={texts.successMessage} fields={fields} values={sent} redirect={formRedirect(config)} stay={config.portal} preview>
-          <button className="button" onClick={() => setSent(null)}>
-            {t("Weitere Antwort", "Another answer")}
-          </button>
+          {another(() => setSent(null))}
         </FormThanks>
       ) : (
         <FormFlow
