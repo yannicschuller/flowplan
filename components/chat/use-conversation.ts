@@ -28,9 +28,11 @@ export type Conversation = {
 const mergeRefs = (a: ChatRefs, b: ChatRefs): ChatRefs => ({ users: { ...a.users, ...b.users }, pages: { ...a.pages, ...b.pages } });
 const EMPTY: Conversation = { channel: null, messages: [], refs: { users: {}, pages: {} }, hasOlder: false, hasNewer: false, olderAnswers: 0, error: null, loaded: false, pinned: [] };
 
-async function fetchPage(channelId: string, params: Record<string, string>): Promise<Page> {
-  return await api<Page>(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`);
+async function fetchPage(channelId: string, params: Record<string, string>, signal?: AbortSignal): Promise<Page> {
+  return await api<Page>(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`, undefined, undefined, signal);
 }
+// A request that does not answer holds up the next one at most this long.
+const CATCH_UP_MS = 20_000;
 
 export function useConversation(channelId: string, around: number | null) {
   const [state, setState] = useState<Conversation>(EMPTY);
@@ -61,13 +63,13 @@ export function useConversation(channelId: string, around: number | null) {
   }, [channelId, around, attempt]);
 
   // What is new and what changed in the loaded window.
-  const catchUp = useCallback(async () => {
+  const look = useCallback(async () => {
     const before = current.current;
     if (!before.loaded || before.error) return;
     const loaded = before.messages.filter((m) => !m.pending).length;
     // Not at the newest messages yet: only what changed in the loaded ones.
     const until = before.hasNewer ? lastStoredSeq(before.messages) : null;
-    const page = await fetchPage(channelId, { limit: String(Math.min(100, Math.max(50, loaded))), ...(until !== null ? { before: String(until + 1) } : {}) }).catch(() => null);
+    const page = await fetchPage(channelId, { limit: String(Math.min(100, Math.max(50, loaded))), ...(until !== null ? { before: String(until + 1) } : {}) }, AbortSignal.timeout(CATCH_UP_MS)).catch(() => null);
     if (!page) return;
     setState((s) => ({
       ...s,
@@ -77,6 +79,23 @@ export function useConversation(channelId: string, around: number | null) {
       pinned: page.pinned ?? s.pinned,
     }));
   }, [channelId]);
+  // One request at a time – two answers could overtake each other – and one
+  // more for everything that changed meanwhile.
+  const looking = useRef<Promise<void> | null>(null);
+  const lookAgain = useRef(false);
+  const catchUp = useCallback(() => {
+    lookAgain.current = true;
+    return (looking.current ??= (async () => {
+      try {
+        while (lookAgain.current) {
+          lookAgain.current = false;
+          await look();
+        }
+      } finally {
+        looking.current = null;
+      }
+    })());
+  }, [look]);
   // At the newest messages: also what came in while the last page was on its way.
   const behind = useRef(false);
   useEffect(() => {

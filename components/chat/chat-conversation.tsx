@@ -374,7 +374,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     const seq = readMark(conv.messages, readSent.current);
     if (seq === null || (conv.channel && conv.channel.unread === 0 && readSent.current > 0)) return;
     readSent.current = seq;
-    patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0 });
+    patchConversation(ctx.workspaceId, channelId, { unread: 0, mentions: 0, readSeq: seq });
     void api("/api/command", { action: "chat.read", channelId, seq }).catch(() => {});
   }, [conv.messages, conv.hasNewer, conv.channel, ctx.workspaceId, channelId]);
   useEffect(() => {

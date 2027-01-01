@@ -7817,8 +7817,8 @@ export class FlowplanClient {
     return this.json<Bootstrap>("GET", `/api/bootstrap`, { query }, options);
   }
 
-  /** Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels) */
-  async chatChannels(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  /** Chat conversations of a workspace — The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with `unread` and `mentions` counts, your notification level and what you may do. `enabled`: whether chat is switched on for the workspace (off until its owners switch it on). With `ids` only these conversations, and `order`: all you may read as `[id, last message, read up to]`, in the list's order. Full members only (403 for guests). Answered with `Cache-Control: no-store`. (GET /api/chat/channels) */
+  async chatChannels(query: { workspace: string; ids?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/chat/channels`, { query }, options);
   }
 

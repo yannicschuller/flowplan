@@ -27,6 +27,7 @@ import {
   toComposer,
   toTokens,
   triggerAt,
+  withConversations,
   withLatest,
   withNewer,
   withOlder,
@@ -235,4 +236,17 @@ test("while reading further up, the messages of others below are counted", () =>
   const list = [message(1, "du"), message(2, "du"), message(3, "ich"), message(4, "du", { deleted: true }), message(5, "du", { threadId: "1" }), message(6, "du", { threadId: "1", alsoChannel: true }), message(PENDING_SEQ + 1, "ich", { pending: true })];
   assert.equal(countSince(list, 1, "ich"), 2);
   assert.equal(countSince(list, 6, "ich"), 0);
+});
+
+test("conversations asked for by id go into the list in the server's order, and what else changed is named", () => {
+  const c = (id: string, lastSeq = 1, readSeq = 1, kind = "channel") => ({ id, kind: kind as "channel" | "direct", lastSeq, readSeq });
+  const list = { enabled: true, channels: [c("a"), c("b"), c("gone")], direct: [c("x", 1, 1, "direct"), c("y", 1, 1, "direct")] };
+  // y has a new message and comes first; a is as it was; b was read elsewhere; n is new here.
+  const part = { enabled: true, channels: [], direct: [c("y", 2, 1, "direct")], order: [["a", 1, 1], ["n", 0, 0], ["b", 1, 0], ["y", 2, 1], ["x", 1, 1]] as [string, number, number][] };
+  const merged = withConversations(list, part);
+  assert.deepEqual(merged.list.channels.map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(merged.list.direct, [c("y", 2, 1, "direct"), c("x", 1, 1, "direct")]);
+  assert.equal(merged.list.channels[0], list.channels[0], "unchanged ones stay the same object");
+  assert.deepEqual(merged.also, ["n", "b"]);
+  assert.ok(!("order" in merged.list));
 });

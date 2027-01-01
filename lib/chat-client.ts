@@ -5,7 +5,7 @@
 // and pages show as "@Name" and "#Title" while typing, and go to the server
 // as the tokens <@id>, <!channel> and <#page:id>). Pure: no browser or Node
 // APIs, so tests/chat-client.test.ts runs it as it is.
-import type { ChannelSummary, ChatMessageView, NotifyLevel } from "./chat";
+import type { ChannelPlace, ChannelSummary, ChatMessageView, NotifyLevel } from "./chat";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -202,6 +202,25 @@ export function chatBadgeTotal(list: readonly (Pick<ChannelSummary, "kind" | "un
     dot ||= b.dot;
   }
   return { count, dot };
+}
+// At most this many conversations are asked for by id (GET /api/chat/channels).
+export const CHANNELS_ASKED = 50;
+// The list with the conversations asked for by id (`part`) in their place,
+// without those the person no longer reads, and `also`: the ids of others
+// that changed meanwhile, or that are new here, still to be asked for.
+type Listed = Pick<ChannelSummary, "id" | "kind" | "lastSeq" | "readSeq">;
+export function withConversations<C extends Listed, L extends { channels: C[]; direct: C[] }>(list: L, part: L & { order: ChannelPlace[] }): { list: L; also: string[] } {
+  const { order, ...rest } = part;
+  const fresh = new Map([...part.channels, ...part.direct].map((c) => [c.id, c]));
+  const known = new Map([...list.channels, ...list.direct].map((c) => [c.id, c]));
+  const shown: C[] = [];
+  const also: string[] = [];
+  for (const [id, lastSeq, readSeq] of order) {
+    const c = fresh.get(id) ?? known.get(id);
+    if (c) shown.push(c);
+    if (!c || (!fresh.has(id) && (c.lastSeq !== lastSeq || c.readSeq !== readSeq))) also.push(id);
+  }
+  return { list: { ...list, ...rest, channels: shown.filter((c) => c.kind !== "direct"), direct: shown.filter((c) => c.kind === "direct") }, also };
 }
 export const NOTIFY_LEVELS: readonly NotifyLevel[] = ["all", "mentions", "muted"];
 
