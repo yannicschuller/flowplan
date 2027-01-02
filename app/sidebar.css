@@ -295,6 +295,21 @@
   .sidebar .ui-section-header {
     min-height: 44px;
   }
+  /* Several tools beside a title (the chat's): a finger apart, so their
+     areas lie side by side, as beside a space's name. */
+  .sidebar .ui-section-header-actions {
+    gap: var(--space-5);
+  }
+  /* The call log, an icon button of its own kind, as large as the others. */
+  .sidebar .ui-section-header-actions .call-log-button {
+    width: 24px;
+    height: 24px;
+  }
+  .sidebar .ui-section-header-actions .call-log-button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
 }
 
 /* ---------- The trees: guide lines and carets ---------- */
