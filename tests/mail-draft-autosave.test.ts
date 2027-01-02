@@ -87,6 +87,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     });
   const detach = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-attachments button")!.click());
   const send = () => act(async () => host.querySelector<HTMLElement>(".mail-compose-foot button")!.click());
+  const discard = () => act(async () => host.querySelector<HTMLElement>("[aria-label='Entwurf verwerfen']")!.click());
   const from = (value: string) =>
     act(async () => {
       const select = host.querySelector<HTMLSelectElement>(".mail-compose-fields select")!;
@@ -111,7 +112,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     window.dispatchEvent(event);
     return !event.defaultPrevented;
   };
-  return { saves, sent, type, attach, detach, send, from, seconds, keepTyping, leaves };
+  return { saves, sent, type, attach, detach, send, discard, from, seconds, keepTyping, leaves };
 }
 
 test("how long a draft waits, by its attachments", () => {
@@ -249,6 +250,38 @@ test("another sender chosen while it is stored by itself: the same", async (t) =
       ["two", undefined],
     ],
   );
+});
+
+test("its account is removed while it is written: the next one's mail with that number stays", async (t) => {
+  const alias = { ...two, aliases: ["mail@y.test"] };
+  const discarded = t.mock.method(runtime, "discardDraft", async () => {});
+  const removed = async (takes = 0) => {
+    t.mock.timers.reset();
+    accounts([account, alias]);
+    const mail = await writing(t, 0, takes, "lena@x.test");
+    await mail.type("eins");
+    await mail.seconds(takes ? 5 : 10);
+    assert.equal(mail.saves.length, 1);
+    await act(async () => accounts([alias]));
+    return mail;
+  };
+  const gone = await removed();
+  await gone.send();
+  assert.deepEqual([gone.sent[0][2].id, gone.sent[0][0].saved], ["two", null]);
+  await close();
+  // Its copy still goes up when it is sent.
+  const slow = await removed(20);
+  await slow.send();
+  await slow.seconds(20);
+  assert.equal(await slow.sent[0][3], null);
+  await close();
+  const other = await removed();
+  await other.from("two mail@y.test");
+  await other.seconds(10);
+  assert.deepEqual([other.saves[1].account, other.saves[1].replaces], ["two", undefined]);
+  await close();
+  await (await removed()).discard();
+  assert.equal(discarded.mock.callCount(), 0);
 });
 
 test("the large file taken out again: saved as any other mail", async (t) => {
